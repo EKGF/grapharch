@@ -231,6 +231,8 @@ fn outcome(
     Ok(())
 }
 
+mod image_fragments;
+mod image_source;
 mod image_variants;
 
 mod inline_icons;

@@ -274,6 +274,33 @@ impl Collector for MkDocs {
                 ] {
                     stream.write(quad).await?;
                 }
+                if let Some(theme) = hint.theme() {
+                    let dark = plantuml_hint::PlantUmlHint::dark_destination(
+                        Path::new(&output),
+                    )
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("PlantUML output has no name")
+                    })?;
+                    for quad in [
+                        q(
+                            &collector,
+                            "darkDestination",
+                            lit(&path_text(&dark)?),
+                        ),
+                        q(
+                            &collector,
+                            "lightThemeInclude",
+                            lit(&path_text(&theme.light)?),
+                        ),
+                        q(
+                            &collector,
+                            "darkThemeInclude",
+                            lit(&path_text(&theme.dark)?),
+                        ),
+                    ] {
+                        stream.write(quad).await?;
+                    }
+                }
             }
         }
         for warning in config.warnings {

@@ -13,16 +13,36 @@ pub(super) struct Expanded {
     pub code:    String,
     pub sources: BTreeMap<PathBuf, String>,
 }
-pub(super) async fn expand(root: &Path, entry: &Path) -> Result<Expanded> {
+/// One include file replaced by another while expanding, as
+/// `build_plantuml` renders a `_dark` variant with its dark theme.
+pub(super) struct Substitution {
+    /// Canonical path of the include that is replaced.
+    pub from: PathBuf,
+    /// Canonical path of its replacement.
+    pub to:   PathBuf,
+}
+pub(super) async fn expand(
+    root: &Path,
+    entry: &Path,
+    substitution: Option<&Substitution>,
+) -> Result<Expanded> {
     let root = tokio::fs::canonicalize(root).await?;
     let mut result =
         Expanded { code: String::new(), sources: BTreeMap::new() };
-    visit(&root, entry, &mut Vec::new(), &mut result).await?;
+    visit(
+        &root,
+        entry,
+        substitution,
+        &mut Vec::new(),
+        &mut result,
+    )
+    .await?;
     Ok(result)
 }
 fn visit<'a>(
     root: &'a Path,
     entry: &'a Path,
+    substitution: Option<&'a Substitution>,
     active: &'a mut Vec<PathBuf>,
     result: &'a mut Expanded,
 ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
@@ -32,6 +52,10 @@ fn visit<'a>(
             "PlantUML include depth exceeds 8 files"
         );
         let path = tokio::fs::canonicalize(entry).await?;
+        let path = match substitution {
+            Some(Substitution { from, to }) if *from == path => to.clone(),
+            _ => path,
+        };
         ensure!(
             path.starts_with(root),
             "PlantUML include escapes project root"
@@ -79,7 +103,7 @@ fn visit<'a>(
                     .parent()
                     .expect("canonical file has parent")
                     .join(include);
-                visit(root, &include, active, result).await?;
+                visit(root, &include, substitution, active, result).await?;
             } else {
                 ensure!(
                     !trimmed.starts_with("!include") &&
@@ -119,7 +143,7 @@ mod tests {
             "@startuml\n!include theme/light.puml\nclass A\n@enduml\n",
         )
         .await?;
-        let output = expand(root.path(), &entry).await?;
+        let output = expand(root.path(), &entry, None).await?;
         assert!(
             output
                 .code
@@ -132,7 +156,7 @@ mod tests {
         ] {
             tokio::fs::write(&entry, invalid).await?;
             assert!(
-                expand(root.path(), &entry).await.is_err(),
+                expand(root.path(), &entry, None).await.is_err(),
                 "{invalid}"
             );
         }

@@ -1,5 +1,6 @@
 //! Isolated, source-owned SVG navigation projected from the pinned publication
 //! KG.
+mod inline;
 mod projection;
 use {
     super::catalog::{Catalog, Page},
@@ -17,6 +18,8 @@ use {
 pub(super) struct Projection {
     pub route:  String,
     pub aspect: String,
+    /// The diagram as inline markup, unless it carries a stylesheet.
+    pub inline: Option<inline::InlineSvg>,
 }
 pub(super) async fn prepare(
     plan: &Plan,
@@ -66,10 +69,13 @@ pub(super) async fn prepare(
                 anyhow::anyhow!("unresolved interactive image link {value}")
             })
         })?;
-        let route = format!(
-            "assets/interactive-{}.svg",
-            hex::encode(Sha256::digest(&projection.bytes))
-        );
+        let digest = hex::encode(Sha256::digest(&projection.bytes));
+        let route = format!("assets/interactive-{digest}.svg");
+        let inline = inline::InlineSvg::try_new(
+            std::str::from_utf8(&projection.bytes)?,
+            &format!("ga{}-", &digest[..10]),
+            projection.width,
+        )?;
         if files.insert(route.clone()) {
             tokio::fs::create_dir_all(stage.join("assets")).await?;
             tokio::fs::write(stage.join(&route), projection.bytes).await?;
@@ -77,6 +83,7 @@ pub(super) async fn prepare(
         catalog.projections.insert(asset, Projection {
             route,
             aspect: projection.aspect,
+            inline,
         });
     }
     Ok(files.into_iter().collect())
@@ -86,9 +93,10 @@ pub(super) fn replace<'a>(
     index: usize,
     projection: Option<&Projection>,
     path: &str,
-    title: Option<&str>,
-    scheme: Option<crate::publication::image_hints::ColorScheme>,
+    hints: &crate::publication::image_hints::ImageHints,
 ) -> Result<()> {
+    let title = hints.title.as_deref();
+    let scheme = hints.color_scheme;
     let mut alt = String::new();
     let mut end = None;
     for (relative, event) in events[index + 1..].iter().enumerate() {
@@ -120,29 +128,72 @@ pub(super) fn replace<'a>(
     let attributes = scheme
         .map(|value| format!(" data-image-scheme=\"{value}\""))
         .unwrap_or_default();
-    let html = if let Some(projection) = projection {
-        format!(
-            "<span class=\"interactive-svg-frame\" \
-             style=\"aspect-ratio:{}\"{}><object class=\"interactive-svg\" \
-             type=\"image/svg+xml\" data=\"{}\" aria-label=\"{}\" \
-             style=\"display:block;width:100%;height:100%;color-scheme:\
-             inherit\"{}><a href=\"{}\">{}</a></object></span>",
-            esc(&projection.aspect),
-            attributes,
-            esc(path),
-            esc(&alt),
-            title,
-            esc(path),
-            esc(&alt)
-        )
-    } else {
-        format!(
-            "<img class=\"image-color-variant\"{} src=\"{}\" alt=\"{}\"{}>",
-            attributes,
-            esc(path),
-            esc(&alt),
-            title
-        )
+    let size = [
+        hints
+            .width
+            .as_ref()
+            .map(|width| format!("width:{};max-width:100%", width.css())),
+        hints
+            .height
+            .as_ref()
+            .map(|height| format!("height:{}", height.css())),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(";");
+    let html = match projection {
+        Some(Projection { inline: Some(svg), .. }) => {
+            let size = if size.is_empty() {
+                format!("max-width:{}px", svg.width)
+            } else {
+                size
+            };
+            format!(
+                "<span class=\"inline-svg-frame\" style=\"{}\"{}{}>{}</span>",
+                esc(&size),
+                attributes,
+                title,
+                svg.html(&alt)
+            )
+        },
+        Some(projection) => {
+            format!(
+                "<span class=\"interactive-svg-frame\" \
+                 style=\"aspect-ratio:{}{}\"{}><object \
+                 class=\"interactive-svg\" type=\"image/svg+xml\" data=\"{}\" \
+                 aria-label=\"{}\" \
+                 style=\"display:block;width:100%;height:100%;color-scheme:\
+                 inherit\"{}><a href=\"{}\">{}</a></object></span>",
+                esc(&projection.aspect),
+                if size.is_empty() {
+                    String::new()
+                } else {
+                    format!(";{}", esc(&size))
+                },
+                attributes,
+                esc(path),
+                esc(&alt),
+                title,
+                esc(path),
+                esc(&alt)
+            )
+        },
+        None => {
+            format!(
+                "<img class=\"image-color-variant\"{} src=\"{}\" \
+                 alt=\"{}\"{}{}>",
+                attributes,
+                esc(path),
+                esc(&alt),
+                title,
+                if size.is_empty() {
+                    String::new()
+                } else {
+                    format!(" style=\"{}\"", esc(&size))
+                }
+            )
+        },
     };
     events[index] = Event::InlineHtml(html.into());
     for event in &mut events[index + 1..=end] {

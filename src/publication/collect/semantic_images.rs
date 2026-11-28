@@ -1,5 +1,6 @@
 //! Safe authored SVG objects become ordinary retained Markdown images.
 use {
+    crate::publication::image_hints::{CssLength, ImageHints},
     anyhow::{Result, ensure},
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     regex::Regex,
@@ -60,17 +61,46 @@ pub(super) fn normalize(body: &str) -> Result<String> {
         let object = parsed.select(&selector).next().expect("matched object");
         let attributes = object.value();
         ensure!(
-            attributes.attrs().count() == 2 &&
-                attributes.attr("type") == Some("image/svg+xml"),
-            "authored objects support only SVG data/type attributes"
+            attributes.attr("type") == Some("image/svg+xml") &&
+                attributes.attrs().all(|(name, _)| {
+                    matches!(
+                        name,
+                        "data" |
+                            "type" |
+                            "width" |
+                            "height" |
+                            "aria-label" |
+                            "title"
+                    )
+                }),
+            "authored objects support only SVG data, type, width, height, \
+             aria-label and title attributes"
         );
         ensure!(
             object.children().all(|node| {
-                node.value()
-                    .as_text()
-                    .is_some_and(|text| text.trim().is_empty())
+                node.value().is_text() ||
+                    node.value().as_element().is_some_and(|element| {
+                        matches!(
+                            element.name(),
+                            "a" | "p" |
+                                "span" |
+                                "em" |
+                                "strong" |
+                                "b" |
+                                "i" |
+                                "code" |
+                                "br"
+                        )
+                    })
+            }) && object.descendants().skip(1).all(|node| {
+                node.value().as_element().is_none_or(|element| {
+                    element
+                        .attrs()
+                        .all(|(name, _)| matches!(name, "href" | "title"))
+                })
             }),
-            "authored SVG object cannot contain executable or fallback content"
+            "authored SVG object fallback may contain only text and simple \
+             inline markup"
         );
         let data = attributes
             .attr("data")
@@ -91,16 +121,51 @@ pub(super) fn normalize(body: &str) -> Result<String> {
                 ),
             "SVG object requires a local .svg asset"
         );
+        // The fallback stays the diagram's accessible text alternative.
+        let fallback = object.text().collect::<Vec<_>>().join(" ");
+        let fallback =
+            fallback.split_whitespace().collect::<Vec<_>>().join(" ");
+        let alt = [
+            Some(fallback.as_str()),
+            attributes.attr("aria-label"),
+            attributes.attr("title"),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|value| !value.trim().is_empty())
+        .unwrap_or("Diagram");
+        ensure!(
+            alt.len() <= 1024,
+            "SVG object text alternative exceeds 1024 bytes"
+        );
+        let hints = ImageHints {
+            interactive_svg: true,
+            width: attributes
+                .attr("width")
+                .map(CssLength::try_new)
+                .transpose()?,
+            height: attributes
+                .attr("height")
+                .map(CssLength::try_new)
+                .transpose()?,
+            title: attributes.attr("title").map(str::to_owned),
+            ..ImageHints::default()
+        };
+        let alt = alt
+            .replace('\\', "\\\\")
+            .replace('[', "\\[")
+            .replace(']', "\\]");
         result.push_str(&body[offset..matched.start()]);
-        result.push_str(&format!(
-            "![Diagram](<{data}> \"{}\")",
-            crate::publication::image_assets::INTERACTIVE_SVG_TITLE
+        result.push_str(&super::image_source::image(
+            &format!("![{alt}"),
+            data,
+            &hints.encoded()?,
         ));
         offset = matched.end();
     }
     result.push_str(&body[offset..]);
     let figures = Regex::new(
-        r#"(?is)<figure(?:\s+markdown)?\s*>\s*(!\[Diagram\]\(<[^>]+> "grapharch:interactive-svg"\))\s*</figure\s*>"#,
+        r#"(?is)<figure(?:\s+markdown)?\s*>\s*(!\[[^\n]*?\]\(<[^>]+> "grapharch:image [^\n]*?"\))\s*</figure\s*>"#,
     )?;
     Ok(figures.replace_all(&result, "$1").into_owned())
 }
@@ -113,10 +178,52 @@ mod tests {
         let source = "<figure markdown>\n<object \
                       data=\"/diagrams/out/example.svg#darkable\" \
                       type=\"image/svg+xml\"></object>\n</figure>";
-        assert_eq!(
-            normalize(source).unwrap(),
-            "![Diagram](</diagrams/out/example.svg#darkable> \
-             \"grapharch:interactive-svg\")"
+        let image = |markdown: &str| {
+            pulldown_cmark::Parser::new(markdown)
+                .find_map(|event| {
+                    match event {
+                        pulldown_cmark::Event::Start(
+                            pulldown_cmark::Tag::Image {
+                                dest_url, title, ..
+                            },
+                        ) => Some((
+                            dest_url.to_string(),
+                            crate::publication::image_hints::ImageHints::parse(
+                                &title,
+                            )
+                            .unwrap(),
+                        )),
+                        _ => None,
+                    }
+                })
+                .unwrap()
+        };
+        let normalized = normalize(source).unwrap();
+        assert!(
+            normalized.starts_with("![Diagram]("),
+            "{normalized}"
+        );
+        let (url, hints) = image(&normalized);
+        assert_eq!(url, "/diagrams/out/example.svg#darkable");
+        assert!(hints.interactive_svg && hints.width.is_none());
+        let sized = normalize(
+            "<object data=\"a.svg\" type=\"image/svg+xml\" width=\"640\" \
+             height=\"20em\">The <em>process</em> diagram</object>",
+        )
+        .unwrap();
+        assert!(
+            sized.starts_with("![The process diagram]("),
+            "{sized}"
+        );
+        let (_, hints) = image(&sized);
+        assert_eq!(hints.width.unwrap().css(), "640px");
+        assert_eq!(hints.height.unwrap().css(), "20em");
+        assert!(
+            normalize(
+                "<object data=\"a.svg\" \
+                 type=\"image/svg+xml\"><script>x</script></object>"
+            )
+            .is_err()
         );
         assert!(
             normalize(

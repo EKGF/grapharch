@@ -280,7 +280,17 @@ impl Collector for MarkdownFile {
         let containers = super::material_blocks::normalize(&expansion.body)?;
         let icons = super::inline_icons::normalize(&containers)?;
         let semantic_images = super::semantic_images::normalize(&icons.body)?;
-        let variants = super::image_variants::normalize(&semantic_images)?;
+        let image_fragments = super::image_fragments::normalize(
+            &semantic_images,
+            &super::image_fragments::VariantProbe {
+                project:  self.0.project.as_str(),
+                root:     self.1.as_deref(),
+                source:   &self.0.path,
+                bindings: self.6.as_deref(),
+            },
+        )
+        .await?;
+        let variants = super::image_variants::normalize(&image_fragments.body)?;
         let figures = super::figures::normalize(&variants)?;
         let normalized_blocks = super::badges::normalize(
             &figures,
@@ -343,6 +353,10 @@ impl Collector for MarkdownFile {
         let mut metadata = expansion.metadata;
         for warning in &icons.warnings {
             eprintln!("{}: {}", self.0.path.display(), warning.message);
+            metadata.extend(warning.quads(&input, &input.fragment_id()));
+        }
+        for warning in &image_fragments.warnings {
+            eprintln!("{}: {}", self.0.path.display(), warning.message());
             metadata.extend(warning.quads(&input, &input.fragment_id()));
         }
         let (display_body, repository_sections) =

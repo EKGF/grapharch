@@ -10,9 +10,56 @@ pub(crate) enum ColorScheme {
     Light,
     Dark,
 }
+/// An authored width or height: a number with an optional `px`, `em`, `rem`
+/// or `%` unit, as HTML attributes and Material attribute lists write it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub(crate) struct CssLength(String);
+impl CssLength {
+    pub(crate) fn try_new(value: &str) -> Result<Self> {
+        let number = value
+            .strip_suffix("px")
+            .or_else(|| value.strip_suffix("rem"))
+            .or_else(|| value.strip_suffix("em"))
+            .or_else(|| value.strip_suffix('%'))
+            .unwrap_or(value);
+        ensure!(
+            !number.is_empty() &&
+                number.len() <= 8 &&
+                number.bytes().all(|b| b.is_ascii_digit() || b == b'.') &&
+                number.parse::<f64>().is_ok_and(|n| n > 0.0),
+            "image length must be a positive number with px, em, rem or %: \
+             {value}"
+        );
+        Ok(Self(value.into()))
+    }
+
+    /// The CSS value; a bare number is in pixels.
+    pub(crate) fn css(&self) -> String {
+        if self.0.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+            format!("{}px", self.0)
+        } else {
+            self.0.clone()
+        }
+    }
+}
+impl TryFrom<String> for CssLength {
+    type Error = anyhow::Error;
+
+    fn try_from(value: String) -> Result<Self> { Self::try_new(&value) }
+}
+impl From<CssLength> for String {
+    fn from(value: CssLength) -> Self { value.0 }
+}
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ImageHints {
+    /// The authored display width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width:           Option<CssLength>,
+    /// The authored display height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height:          Option<CssLength>,
     #[serde(default)]
     pub interactive_svg: bool,
     #[serde(default)]
@@ -111,6 +158,21 @@ mod tests {
         assert!(ImageHints::parse("grapharch:onclick=alert(1)").is_err());
         assert!(
             ImageHints::parse("grapharch:image {\"unknown\":true}").is_err()
+        );
+        let sized = ImageHints {
+            width: Some(super::CssLength::try_new("640").unwrap()),
+            height: Some(super::CssLength::try_new("50%").unwrap()),
+            ..ImageHints::default()
+        };
+        assert_eq!(
+            ImageHints::parse(&sized.encoded().unwrap()).unwrap(),
+            sized
+        );
+        assert_eq!(sized.width.unwrap().css(), "640px");
+        assert!(super::CssLength::try_new("1;x").is_err());
+        assert!(
+            ImageHints::parse("grapharch:image {\"width\":\"calc(1)\"}")
+                .is_err()
         );
     }
 }

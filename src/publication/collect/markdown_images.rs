@@ -54,7 +54,7 @@ pub(crate) fn cached_http_image(
     ))
 }
 
-fn generated_binding<'a>(
+pub(super) fn generated_binding<'a>(
     root: Option<&Path>,
     source: &Path,
     destination: &str,

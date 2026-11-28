@@ -10,6 +10,8 @@ struct Edit {
 pub(super) struct Prepared {
     pub bytes:  Vec<u8>,
     pub aspect: String,
+    /// Natural width in CSS pixels.
+    pub width:  f64,
 }
 pub(super) fn project(
     bytes: &[u8],
@@ -143,8 +145,9 @@ pub(super) fn project(
         "image/svg+xml",
     )?;
     Ok(Prepared {
-        bytes:  output.into_bytes(),
+        bytes: output.into_bytes(),
         aspect: format!("{width} / {height}"),
+        width,
     })
 }
 

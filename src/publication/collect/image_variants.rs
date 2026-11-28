@@ -42,45 +42,16 @@ pub(super) fn normalize(body: &str) -> Result<String> {
         );
         hints.color_scheme = Some(scheme);
         let raw = &body[range.clone()];
-        let mut depth = 0;
-        let mut escaped = false;
-        let mut alt_end = None;
-        for (index, ch) in raw.char_indices().skip(1) {
-            if escaped {
-                escaped = false;
-                continue;
-            }
-            if ch == '\\' {
-                escaped = true;
-                continue;
-            }
-            if ch == '[' {
-                depth += 1;
-            }
-            if ch == ']' {
-                depth -= 1;
-                if depth == 0 {
-                    alt_end = Some(index);
-                    break;
-                }
-            }
-        }
-        let alt_end = alt_end.ok_or_else(|| {
-            anyhow::anyhow!(
-                "image variant requires a bracketed alternative text"
-            )
-        })?;
+        let alt_end = super::image_source::alt_end(raw)?;
         ensure!(
             !dest_url.contains(['<', '>', '\n', '\r']),
             "image variant destination must be a bounded Markdown URL"
         );
-        let title = hints.encoded()?.replace('\\', "\\\\").replace('"', "\\\"");
         output.push_str(&body[offset..range.start]);
-        output.push_str(&format!(
-            "{}](<{}> \"{}\")",
+        output.push_str(&super::image_source::image(
             &raw[..alt_end],
-            dest_url,
-            title
+            &dest_url,
+            &hints.encoded()?,
         ));
         offset = range.end + capture.get(0).unwrap().end();
     }

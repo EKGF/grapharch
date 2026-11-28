@@ -847,6 +847,30 @@ ga:destination a owl:DatatypeProperty ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Target ga:Plan ga:CollectorUse ) ] ;
     rdfs:range xsd:string .
 
+ga:darkDestination a owl:DatatypeProperty ;
+    rdfs:label "Dark output destination"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies the project-relative SVG path of a diagram collector's dark-theme rendition, rendered from the same source with its light theme include replaced."@en ;
+    dct:description "Specifies the project-relative SVG path of a diagram collector's dark-theme rendition, rendered from the same source with its light theme include replaced."@en ;
+    rdfs:domain ga:CollectorUse ;
+    rdfs:range xsd:string .
+
+ga:lightThemeInclude a owl:DatatypeProperty ;
+    rdfs:label "Light theme include"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies the project-relative diagram include that a dark-theme rendition replaces."@en ;
+    dct:description "Specifies the project-relative diagram include that a dark-theme rendition replaces."@en ;
+    rdfs:domain ga:CollectorUse ;
+    rdfs:range xsd:string .
+
+ga:darkThemeInclude a owl:DatatypeProperty ;
+    rdfs:label "Dark theme include"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies the project-relative diagram include that replaces the light theme include in a dark-theme rendition."@en ;
+    dct:description "Specifies the project-relative diagram include that replaces the light theme include in a dark-theme rendition."@en ;
+    rdfs:domain ga:CollectorUse ;
+    rdfs:range xsd:string .
+
 ga:order a owl:DatatypeProperty ;
     rdfs:label "Local position"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

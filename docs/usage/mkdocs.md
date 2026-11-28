@@ -102,7 +102,7 @@ plugin never fails the import and is never executed:
 | `awesome-pages` | Directory navigation from `.pages` and `.pages.yaml` |
 | `include-markdown` | Bounded include collector |
 | `exclude` | Each `glob` becomes a `ga:excludeSourcePattern`; `regex` is a warning |
-| `build_plantuml` | One `ga:PlantUmlFileCollector` use per `.puml` file under `diagram_root`/`input_folder`, written to the plugin's `output_folder`; rendering is local, no server is contacted |
+| `build_plantuml` | One `ga:PlantUmlFileCollector` use per `.puml` file under `diagram_root`/`input_folder`, written to the plugin's `output_folder`; rendering is local, no server is contacted. With `theme_enabled`, the same use also renders `<name>_dark.svg` with the `theme_light` include replaced by `theme_dark` (`ga:darkDestination`, `ga:lightThemeInclude`, `ga:darkThemeInclude`) |
 | `material-ekgf` | The EKGF documentation theme, through the mapping table; plugin options are warnings |
 | `git-revision-date-localized` | Git provenance; display options are warnings |
 | `exclude-search`, `kroki`, `gen-files`, `redirects`, `social`, `tags`, unknown plugins | Warnings (`mkdocs-native-equivalent`, `mkdocs-not-executed`, `mkdocs-presentation-substitution`) |
@@ -116,6 +116,22 @@ Any other tag drops its option with an `mkdocs-unknown-yaml-tag` warning.
 `extra` keys other than `generator` and `social`, `extra_css`, `extra_javascript`, `hooks` and `theme.custom_dir` are
 never injected, rendered or executed; each entry is a warning that names the
 native equivalent where one exists.
+
+Image URL fragments are presentation hints. `#only-light` and `#only-dark`
+show an image in one colour scheme only, like the `{ .only-light }` attribute
+list. `#darkable` pairs an SVG with its `_dark` sibling, the name
+`build_plantuml` gives a themed rendition: the light file shows in the light
+scheme and the dark file in the dark scheme. When no `_dark` sibling exists,
+the image shows in both schemes and an `image-dark-variant-missing` warning is
+recorded. Both files are ordinary collected image references.
+
+An `<object type="image/svg+xml" data="...">` diagram may carry `width`,
+`height`, `title` and `aria-label`. Its fallback content, limited to text and
+simple inline markup, becomes the diagram's text alternative. A diagram
+without a stylesheet is inlined in the page as an SVG with `role="img"`, its
+IDs namespaced per diagram, and its links resolved like page links. A diagram
+with a `<style>` element stays an isolated `<object>` document, so its rules
+cannot restyle the page.
 
 Markdown extensions are an explicit list. Unknown extension options still fail
 with their configuration path, because an extension changes the meaning of the
