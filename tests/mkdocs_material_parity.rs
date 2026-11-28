@@ -143,13 +143,12 @@ fn material_ekgf_selects_the_ekgf_documentation_theme() -> Result<()> {
     let site = build(root.path());
     let home = page(&site, "index.html");
     assert!(home.contains("class=\"theme-ekgf ekgf-documentation\""));
-    // A page with a hero keeps the skin.
+    // An introduction hero stays in the documentation layout: the skin, the
+    // sidebar and the hero card.
     let guide = page(&site, "guide/index.html");
-    assert!(
-        guide.contains(
-            "class=\"theme-ekgf ekgf-documentation project-website\""
-        )
-    );
+    assert!(guide.contains("<body class=\"theme-ekgf ekgf-documentation\""));
+    assert!(guide.contains("<aside class=\"site-navigation"));
+    assert!(guide.contains("project-hero project-hero-introduction"));
     // EKGF logo at the start, the centred site title, the OMG mark at the end.
     let logo = home.find("class=\"brand-identity\"").expect("brand logo");
     let title = home.find("class=\"site-title\"").expect("site title");
@@ -324,5 +323,34 @@ fn theme_rdf_places_marks_and_the_content_edge_rule() -> Result<()> {
     assert!(home.contains(" data-content-edge-rule"));
     let style = page(&site, "style.css");
     assert!(style.contains(".ga-tab:focus:not(:focus-visible){outline:none}"));
+    Ok(())
+}
+
+#[test]
+fn material_type_scales_with_the_root_size_and_heroes_are_image_cards()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    material_ekgf_site(root.path(), MATERIAL_EKGF);
+    let site = build(root.path());
+    let style = page(&site, "style.css");
+    // Material's root grows from 20px to 22px at 100em and 24px at 125em;
+    // the skin's 16px rem grows in the same proportion.
+    for rule in [
+        "html:has(>body.ekgf-documentation){font-size:16px}",
+        "@media(min-width:100em){html:has(>body.ekgf-documentation){font-size:\
+         17.6px}}",
+        "@media(min-width:125em){html:has(>body.ekgf-documentation){font-size:\
+         19.2px}}",
+    ] {
+        assert!(style.contains(rule), "{rule}");
+    }
+    // An introduction hero is presented as Material's theme card banner.
+    assert!(
+        style.contains(
+            "html body.ekgf-documentation .project-hero-introduction{"
+        )
+    );
+    let guide = page(&site, "guide/index.html");
+    assert!(guide.contains("project-hero project-hero-introduction"));
     Ok(())
 }

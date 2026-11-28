@@ -63,9 +63,16 @@ pub(super) fn render(
         outline: page_outline,
         ..
     } = page;
+    // A documentation identity skin keeps an introduction hero inside its
+    // documentation layout, as Material's theme card banner.
+    let hero_card = header.theme.documentation_identity() &&
+        page.presentation.explicit_hero &&
+        !page.presentation.landing &&
+        !page.report;
     let project_page = (header.theme.project() ||
         page.presentation.explicit_hero) &&
-        !page.report;
+        !page.report &&
+        !hero_card;
     let section_sidebar = if header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation()
     {
@@ -294,7 +301,7 @@ pub(super) fn render(
     } else {
         String::new()
     };
-    let body = if project_page {
+    let body = if project_page || hero_card {
         super::project::sections(
             &format!("{heading}{}", page.body),
             page.panels,
@@ -303,7 +310,11 @@ pub(super) fn render(
     } else {
         page.body.into()
     };
-    let heading = if project_page { "" } else { heading };
+    let heading = if project_page || hero_card {
+        ""
+    } else {
+        heading
+    };
     let (root_label, root_route) =
         page.breadcrumb_root.unwrap_or(("Docs", prefix));
     let trail = if project_page || !header.chrome.breadcrumbs() {
