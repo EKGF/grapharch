@@ -348,7 +348,7 @@ pub(super) fn render(
 <header class="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
 <main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{quality_link}{article_footer}</main>
-{page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<script>{navigation_script}</script></body></html>"##,
+{page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<button type="button" class="back-to-top" hidden><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>Back to top</button><script>{navigation_script}{back_to_top_script}</script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),
         extra_head = page.extra_head,
@@ -358,6 +358,7 @@ pub(super) fn render(
         target = esc(plan.target.as_str()),
         navigation_script = include_str!("nav.js"),
         decorations = header.decorations.body_attributes(),
+        back_to_top_script = include_str!("back_to_top.js"),
         id = esc(page.id),
         fragment_count = page.fragment_count,
         body = body,
