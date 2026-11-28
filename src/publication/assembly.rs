@@ -100,8 +100,8 @@ impl Assembler {
                     let blocked = format!(
                         "ASK {{ GRAPH <{CONTROL}> {{ ?owner ?state ?attempt . \
                          ?attempt {} {project} ; {} ?stage . VALUES ?state {{ \
-                         {} {} }} VALUES ?stage {{ \"collect\" \"document\" \
-                         }} }} }}",
+                         {} {} }} VALUES ?stage {{ \"collect\" \"reason\" \
+                         \"document\" }} }} }}",
                         term("project"),
                         term("stage"),
                         term("pending"),
@@ -164,7 +164,7 @@ fn input_heads(project: &NamedNode) -> String {
     format!(
         "GRAPH <{CONTROL}> {{ ?owner {} ?version . ?version {} ?attempt . \
          ?attempt {} {project} ; {} ?stage . VALUES ?stage {{ \"collect\" \
-         \"document\" }} }}",
+         \"reason\" \"document\" }} }}",
         term("head"),
         term("data"),
         term("project"),

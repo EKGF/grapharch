@@ -261,6 +261,33 @@ pub enum PublicationCommand {
         #[arg(long)]
         source_url: Option<String>,
     },
+    /// Run the exact RDFS subclass profile over one explicit logical graph.
+    Reason {
+        #[command(flatten)]
+        store:         StoreOptions,
+        #[arg(long)]
+        project:       String,
+        #[arg(long, value_parser = ["rdfs-subclass"])]
+        profile:       String,
+        /// Select one original named graph by its IRI.
+        #[arg(
+            long,
+            required_unless_present = "default_graph",
+            conflicts_with = "default_graph"
+        )]
+        graph:         Option<String>,
+        /// Select the original default graph.
+        #[arg(long)]
+        default_graph: bool,
+        #[arg(long)]
+        rounds:        std::num::NonZeroU32,
+        #[arg(long)]
+        inferred:      std::num::NonZeroU64,
+        #[arg(long)]
+        matches:       std::num::NonZeroU64,
+        #[arg(long)]
+        scratch_bytes: std::num::NonZeroU64,
+    },
     /// Pin current complete source contributions without copying their
     /// assertions.
     Snapshot {
@@ -769,6 +796,56 @@ pub async fn run(
             drop(writer);
             task.await??;
             result?;
+        },
+        PublicationCommand::Reason {
+            store,
+            project,
+            profile,
+            graph,
+            default_graph,
+            rounds,
+            inferred,
+            matches,
+            scratch_bytes,
+        } => {
+            ensure!(
+                profile == "rdfs-subclass",
+                "unsupported reasoning profile: {profile}"
+            );
+            let graph = match (graph, default_graph) {
+                (Some(iri), false) => {
+                    oxrdf::GraphName::NamedNode(NamedNode::new(iri)?)
+                },
+                (None, true) => oxrdf::GraphName::DefaultGraph,
+                _ => {
+                    anyhow::bail!(
+                        "select exactly one named graph or the default graph"
+                    )
+                },
+            };
+            let dataset = store.open().await?;
+            let cancellation = tokio_util::sync::CancellationToken::new();
+            let mut run = Box::pin(dataset.reason_subclasses(
+                project,
+                super::dataset::reasoning::ReasoningConfig::new(
+                    graph,
+                    inference_engine::reasoning::RunLimits::new(
+                        *rounds, *inferred, *matches,
+                    ),
+                    *scratch_bytes,
+                ),
+                cancellation.clone(),
+            ));
+            let report = tokio::select! {
+                result = &mut run => result?,
+                signal = tokio::signal::ctrl_c() => {
+                    cancellation.cancel();
+                    let result = run.await;
+                    signal?;
+                    result?
+                },
+            };
+            println!("{}", serde_json::to_string(&report)?);
         },
         PublicationCommand::Snapshot { store } => {
             let dataset = store.open().await?;

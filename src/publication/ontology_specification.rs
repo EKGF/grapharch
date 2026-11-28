@@ -173,7 +173,8 @@ async fn build(
         !known.is_empty(),
         "ontology specification has no defined terms"
     );
-    let collected_snapshot = dataset.snapshot_collected_for(project).await?;
+    let collected_snapshot =
+        dataset.snapshot_document_input_for(project).await?;
     let collected_view =
         RevisionView::new(dataset.clone(), collected_snapshot.clone());
     let external =

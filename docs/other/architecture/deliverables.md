@@ -72,6 +72,14 @@ Use five explicit stages:
 5. **Render:** read a target's resolved plan and content from the same dataset;
    generate HTML, Typst/PDF, or a future format, and record the publication result.
 
+An optional Reason phase between collection and documentation reads an immutable
+collected-only snapshot and publishes a separate owned inference contribution.
+Documentors may consume current assertions and inference; inference never consumes
+its own earlier output. Record the precise executable profile, rule catalogue,
+engine version, input selection, resource limits and statement origins. Reject
+stale inference after source changes. The initial [RDFS subclass profile](../../usage/reasoning.md)
+is deliberately narrower than full RDFS entailment.
+
 Stages expose Rust library interfaces and independently invocable CLI operations,
 plus an orchestration command for running a complete pipeline. The shared RDF
 dataset is the handoff between stages. Rendered files are output artifacts, not

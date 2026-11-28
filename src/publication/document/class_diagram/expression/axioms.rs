@@ -75,6 +75,7 @@ impl AxiomRelation {
             (class, expression)
         };
         Edge {
+            inferred:  false,
             from:      from.clone(),
             relation:  compact(&predicate, sources.prefixes),
             predicate: Some(predicate),
@@ -167,6 +168,7 @@ impl Axioms {
                 _ => continue,
             };
             edges.push(Edge {
+                inferred: false,
                 from: expression.clone(),
                 relation: compact(predicate.as_str(), sources.prefixes),
                 predicate: Some(predicate.as_str().into()),

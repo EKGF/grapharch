@@ -20,7 +20,7 @@ pub(crate) async fn document(
     project: &str,
     writer: &GraphWriter,
 ) -> Result<()> {
-    let snapshot = dataset.snapshot_collected_for(project).await?;
+    let snapshot = dataset.snapshot_document_input_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let Some(job) =
         configured_job(dataset, &view, &NamedNode::new(project)?).await?

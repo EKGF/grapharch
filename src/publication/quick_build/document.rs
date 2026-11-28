@@ -161,7 +161,9 @@ pub(super) async fn rdf_pages(
     project: &NamedNode,
     inventory: &Inventory,
 ) -> Result<()> {
-    let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
+    let snapshot = dataset
+        .snapshot_document_input_for(project.as_str())
+        .await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let mut rows = dataset
         .select(format!(

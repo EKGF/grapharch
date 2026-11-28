@@ -336,3 +336,8 @@ the publication URL, the content repository and commit, the definitions reposito
 blob and SHA-256 digest, the declared generator revision with its version and
 executable digest, the graph file, and each publication manifest with its
 destination.
+
+## Optional reasoning
+
+See [RDFS reasoning](reasoning.md) for the independently invocable Reason stage,
+its exact two-rule profile, explicit graph selection and finite budgets.

@@ -20,6 +20,7 @@ fn retained(link: &str) -> String {
             limited: false,
             context: Default::default(),
             edges:   vec![Edge {
+                inferred:  false,
                 predicate: None,
                 from:      node.clone(),
                 relation:  "rdfs:subClassOf".into(),

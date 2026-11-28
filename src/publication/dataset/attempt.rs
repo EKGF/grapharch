@@ -170,11 +170,28 @@ impl Attempt {
     /// Atomically publish a complete contribution; unchanged versions are
     /// reused.
     pub async fn complete(self) -> Result<()> {
+        self.complete_cancellable(tokio_util::sync::CancellationToken::new())
+            .await
+    }
+
+    pub(super) async fn complete_cancellable(
+        self,
+        cancellation: tokio_util::sync::CancellationToken,
+    ) -> Result<()> {
         let attempt = self.clone();
         self.dataset
             .run(move |store| {
                 store.transaction::<_, io::Error>(|mut transaction| {
                     attempt.check_pending(&transaction)?;
+                    super::reason_guard::check_pending_input(
+                        &transaction,
+                        &attempt,
+                    )?;
+                    if cancellation.is_cancelled() {
+                        return Err(io::Error::other(
+                            "contribution cancelled before promotion",
+                        ));
+                    }
                     // A cold version has no old quad set to compare. Resolve
                     // this indexed pointer before constructing a set
                     // difference; leaving it as a SPARQL join can scan
@@ -216,9 +233,9 @@ impl Attempt {
                     transaction
                         .update(update.as_str())
                         .map_err(io::Error::other)?;
+                    discard_unreferenced(&mut transaction, &attempt.id)?;
                     Ok(())
                 })?;
-                discard_unreferenced(store, &attempt.id)?;
                 Ok(())
             })
             .await
@@ -294,8 +311,11 @@ impl Attempt {
                     term("pending"),
                     attempt.id
                 );
-                store.update(update.as_str())?;
-                discard_unreferenced(store, &attempt.id)?;
+                store.transaction::<_, io::Error>(|mut transaction| {
+                    transaction.update(update.as_str())?;
+                    discard_unreferenced(&mut transaction, &attempt.id)?;
+                    Ok(())
+                })?;
                 Ok(())
             })
             .await
@@ -303,55 +323,48 @@ impl Attempt {
 }
 
 fn discard_unreferenced(
-    store: &super::backend::BackendStore,
+    transaction: &mut Transaction<'_, '_>,
     attempt: &NamedNode,
-) -> Result<()> {
-    store.transaction::<_, io::Error>(|mut transaction| {
-        if transaction
+) -> io::Result<()> {
+    // Only existence is needed here. Decoding a freshly inserted ga:data
+    // quad before commit asks Oxigraph's disk dictionary for uncommitted
+    // strings. ASK stays in the encoded transaction view and also avoids
+    // materializing a quad for this guard.
+    if let QueryResults::Boolean(true) = transaction.query(&format!(
+        "ASK {{ GRAPH <{CONTROL}> {{ ?version {} {attempt} }} }}",
+        term("data"),
+    ))? {
+        return Ok(());
+    }
+    let mappings = transaction
+        .quads_for_pattern(
+            None,
+            Some(term("attempt").as_ref()),
+            Some(attempt.as_ref().into()),
+            Some(NamedNode::new_unchecked(CONTROL).as_ref().into()),
+        )
+        .take(100_001)
+        .collect::<io::Result<Vec<_>>>()?;
+    ensure_metadata_budget(mappings.len())?;
+    for mapping in mappings {
+        let oxrdf::NamedOrBlankNode::NamedNode(graph) = mapping.subject else {
+            return Err(io::Error::other("invalid physical graph mapping"));
+        };
+        transaction.remove_named_graph(graph.as_ref())?;
+        let metadata = transaction
             .quads_for_pattern(
+                Some(graph.as_ref().into()),
                 None,
-                Some(term("data").as_ref()),
-                Some(attempt.as_ref().into()),
-                Some(NamedNode::new_unchecked(CONTROL).as_ref().into()),
-            )
-            .next()
-            .transpose()?
-            .is_some()
-        {
-            return Ok(());
-        }
-        let mappings = transaction
-            .quads_for_pattern(
                 None,
-                Some(term("attempt").as_ref()),
-                Some(attempt.as_ref().into()),
                 Some(NamedNode::new_unchecked(CONTROL).as_ref().into()),
             )
             .take(100_001)
             .collect::<io::Result<Vec<_>>>()?;
-        ensure_metadata_budget(mappings.len())?;
-        for mapping in mappings {
-            let oxrdf::NamedOrBlankNode::NamedNode(graph) = mapping.subject
-            else {
-                return Err(io::Error::other("invalid physical graph mapping"));
-            };
-            transaction.remove_named_graph(graph.as_ref())?;
-            let metadata = transaction
-                .quads_for_pattern(
-                    Some(graph.as_ref().into()),
-                    None,
-                    None,
-                    Some(NamedNode::new_unchecked(CONTROL).as_ref().into()),
-                )
-                .take(100_001)
-                .collect::<io::Result<Vec<_>>>()?;
-            ensure_metadata_budget(metadata.len())?;
-            for metadata in metadata {
-                transaction.remove(metadata.as_ref())?;
-            }
+        ensure_metadata_budget(metadata.len())?;
+        for metadata in metadata {
+            transaction.remove(metadata.as_ref())?;
         }
-        Ok(())
-    })?;
+    }
     Ok(())
 }
 

@@ -27,6 +27,7 @@ fn projection() -> Projection {
     let restriction = node("expression-1", NodeKind::OwlRestriction);
     let edge = |to: &Node| {
         Edge {
+            inferred:  false,
             from:      focus.clone(),
             relation:  "rdfs:subClassOf".into(),
             predicate: None,

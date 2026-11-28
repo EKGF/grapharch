@@ -19,6 +19,8 @@ mod backend;
 use backend::BackendStore;
 pub use backend::SparqlStoreConfig;
 mod reader;
+mod reason_guard;
+pub mod reasoning;
 mod snapshot;
 pub use reader::Rows;
 mod transfer;
@@ -34,6 +36,7 @@ pub const MAX_CHUNK_QUADS: usize = 256;
 #[derive(Clone, Copy, Debug)]
 pub enum Stage {
     Collect,
+    Reason,
     Document,
     Plan,
 }
@@ -41,6 +44,7 @@ impl Stage {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Collect => "collect",
+            Self::Reason => "reason",
             Self::Document => "document",
             Self::Plan => "plan",
         }

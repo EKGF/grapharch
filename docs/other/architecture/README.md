@@ -12,12 +12,13 @@ grapharch:
 The [design goals](../../design-goals/README.md) describe the priorities behind
 GraphArch. The delivery contract is
 [the architecture and deliverables specification](deliverables.md).
-It defines five stages sharing one RDF dataset:
+It defines five publication stages sharing one RDF dataset, with an optional
+[Reason stage](../../usage/reasoning.md) between collection and documentation:
 
 ```mermaid
 flowchart TB
-    C[Collect sources] --> D[(Shared RDF dataset)]
-    D --> G[Document subjects]
+    C[Collect sources] --> D[(Shared KG)]
+    D -->|optional Reason| G[Document]
     G --> D
     D --> A[Assemble revision]
     A --> P[Resolve target plan]

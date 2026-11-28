@@ -26,7 +26,7 @@ pub(crate) async fn document(
     writer: &GraphWriter,
 ) -> Result<()> {
     let started = Instant::now();
-    let snapshot = dataset.snapshot_collected_for(project).await?;
+    let snapshot = dataset.snapshot_document_input_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let bound_pages = super::authored_pages::read(dataset, &view).await?;
     tracing::debug!(
