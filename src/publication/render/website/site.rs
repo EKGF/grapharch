@@ -109,6 +109,7 @@ pub(in crate::publication::render) async fn write(
         chrome,
         footer: site_chrome::SiteFooter::read(plan, &sources).await?,
         status_band,
+        decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software: super::software::Software::read(plan).await?,
     };
     header.metadata.indexes(stage, &catalog, &mut files).await?;

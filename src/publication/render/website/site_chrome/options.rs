@@ -13,34 +13,40 @@ const PAGE_NEIGHBORS: Flag<'static> = Flag::new("pageNeighbors", true);
 const PRIMARY_NAVIGATION: Flag<'static> = Flag::new("primaryNavigation", true);
 const OUTLINE_IN_SIDEBAR: Flag<'static> = Flag::new("outlineInSidebar", false);
 const SIDEBAR_SECTIONS: Flag<'static> = Flag::new("sidebarSections", false);
+const SIDEBAR_FOLLOWS_TAB: Flag<'static> =
+    Flag::new("sidebarFollowsTab", false);
 const SMART_SYMBOLS: Flag<'static> = Flag::new("smartSymbols", false);
 
 #[derive(Clone, Copy)]
 pub(in crate::publication::render::website) struct Options {
-    project_navigation: bool,
-    search:             bool,
-    generator_credit:   bool,
-    breadcrumbs:        bool,
-    page_neighbors:     bool,
-    primary_navigation: bool,
-    outline_in_sidebar: bool,
-    sidebar_sections:   bool,
-    smart_symbols:      bool,
+    project_navigation:  bool,
+    search:              bool,
+    generator_credit:    bool,
+    breadcrumbs:         bool,
+    page_neighbors:      bool,
+    primary_navigation:  bool,
+    outline_in_sidebar:  bool,
+    sidebar_sections:    bool,
+    smart_symbols:       bool,
+    sidebar_follows_tab: bool,
 }
 
 impl Options {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let profile = &plan.profile;
         Ok(Self {
-            project_navigation: PROJECT_NAVIGATION.read(plan, profile).await?,
-            search:             SITE_SEARCH.read(plan, profile).await?,
-            generator_credit:   GENERATOR_CREDIT.read(plan, profile).await?,
-            breadcrumbs:        BREADCRUMBS.read(plan, profile).await?,
-            page_neighbors:     PAGE_NEIGHBORS.read(plan, profile).await?,
-            primary_navigation: PRIMARY_NAVIGATION.read(plan, profile).await?,
-            outline_in_sidebar: OUTLINE_IN_SIDEBAR.read(plan, profile).await?,
-            sidebar_sections:   SIDEBAR_SECTIONS.read(plan, profile).await?,
-            smart_symbols:      SMART_SYMBOLS.read(plan, profile).await?,
+            project_navigation:  PROJECT_NAVIGATION.read(plan, profile).await?,
+            search:              SITE_SEARCH.read(plan, profile).await?,
+            generator_credit:    GENERATOR_CREDIT.read(plan, profile).await?,
+            breadcrumbs:         BREADCRUMBS.read(plan, profile).await?,
+            page_neighbors:      PAGE_NEIGHBORS.read(plan, profile).await?,
+            primary_navigation:  PRIMARY_NAVIGATION.read(plan, profile).await?,
+            outline_in_sidebar:  OUTLINE_IN_SIDEBAR.read(plan, profile).await?,
+            sidebar_sections:    SIDEBAR_SECTIONS.read(plan, profile).await?,
+            smart_symbols:       SMART_SYMBOLS.read(plan, profile).await?,
+            sidebar_follows_tab: SIDEBAR_FOLLOWS_TAB
+                .read(plan, profile)
+                .await?,
         })
     }
 
@@ -68,6 +74,9 @@ impl Options {
 
     /// Whether the sidebar's top-level entries are expanded sections.
     pub fn sidebar_sections(self) -> bool { self.sidebar_sections }
+
+    /// Whether the sidebar lists only the active tab's section.
+    pub fn sidebar_follows_tab(self) -> bool { self.sidebar_follows_tab }
 
     /// Whether prose presents typographic symbols.
     pub fn smart_symbols(self) -> bool { self.smart_symbols }

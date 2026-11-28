@@ -87,6 +87,25 @@ impl Navigations {
 
     pub fn sectioned(&self) -> bool { self.sections.is_some() }
 
+    /// The sidebar of tabs mode: only the active top-level section's pages
+    /// under its title, or none when the section has no pages beneath it.
+    pub fn tab_sidebar(&self, active: &str, prefix: &str) -> Option<String> {
+        let tree = self.trees.get("sidebar")?;
+        let root = tree
+            .children
+            .get(&None)?
+            .iter()
+            .find(|id| tree.active(id, active))?;
+        tree.children.get(&Some(root.clone()))?;
+        Some(format!(
+            "<nav class=\"sidebar-navigation tab-sidebar\" \
+             aria-label=\"{label}\"><p \
+             class=\"sidebar-section-title\">{label}</p>{}</nav>",
+            tree.html(Some(root), active, prefix),
+            label = esc(&tree.entries[root].label),
+        ))
+    }
+
     pub fn html(
         &self,
         region: &str,

@@ -103,6 +103,13 @@ impl SitePresentation<'_> {
                 "primaryNavigation",
                 Literal::from(material.has(Feature::Tabs)),
             ));
+            if material.has(Feature::Tabs) {
+                quads.push(q(
+                    profile,
+                    "sidebarFollowsTab",
+                    Literal::from(true),
+                ));
+            }
         }
         if material.has(Feature::TocIntegrate) {
             quads.push(q(

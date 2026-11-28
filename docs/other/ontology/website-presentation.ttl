@@ -111,3 +111,30 @@ ga:sidebarSections a owl:DatatypeProperty ;
     dct:description "States whether the navigation sidebar presents its top-level entries as always expanded, titled sections instead of collapsible entries; the default is false."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
+
+ga:sidebarFollowsTab a owl:DatatypeProperty ;
+    rdfs:label "Sidebar follows the tab"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States whether, while the primary navigation is shown as tabs, the navigation sidebar lists only the active tab's section under its title instead of the whole tree; the default is false."@en ;
+    dct:description "States whether, while the primary navigation is shown as tabs, the navigation sidebar lists only the active tab's section under its title instead of the whole tree; the default is false."@en ;
+    skos:scopeNote "A section without pages beneath it shows no sidebar. Material for MkDocs' navigation.tabs selects it."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:boolean .
+
+ga:contentEdgeRule a owl:DatatypeProperty ;
+    rdfs:label "Content edge rule"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States whether website pages draw a thin vertical rule along the right edge of the content column; the default is false."@en ;
+    dct:description "States whether website pages draw a thin vertical rule along the right edge of the content column; the default is false."@en ;
+    skos:scopeNote "The profile's value, else that of the nearest theme of its lineage declaring one, applies."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
+    rdfs:range xsd:boolean .
+
+ga:edgeAnchor a owl:DatatypeProperty ;
+    rdfs:label "Edge anchor"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Places a header brand mark against the content column's edge: the decimal fraction, from 0 to 1, of the mark's image width that lies inside the column, so that the rest overhangs it."@en ;
+    dct:description "Places a header brand mark against the content column's edge: the decimal fraction, from 0 to 1, of the mark's image width that lies inside the column, so that the rest overhangs it."@en ;
+    skos:scopeNote "A brand logo with 0 has its image outside the column and its wordmark at the column's start; an identity mark with 0.6 crosses the column's end at 60 % of its width. Without it, a mark sits inside the column. Narrow screens keep marks inside."@en ;
+    rdfs:domain ga:BrandMark ;
+    rdfs:range xsd:decimal .

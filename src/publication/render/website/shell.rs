@@ -66,9 +66,17 @@ pub(super) fn render(
     let project_page = (header.theme.project() ||
         page.presentation.explicit_hero) &&
         !page.report;
-    let section_sidebar = header.navigation.html("sidebar", active, prefix);
-    let without_sidebar =
-        header.navigation.sectioned() && section_sidebar.is_none();
+    let section_sidebar = if header.chrome.sidebar_follows_tab() &&
+        header.chrome.primary_navigation()
+    {
+        header.navigation.tab_sidebar(active, prefix)
+    } else {
+        header.navigation.html("sidebar", active, prefix)
+    };
+    let tab_sidebar = header.chrome.sidebar_follows_tab() &&
+        header.chrome.primary_navigation();
+    let without_sidebar = (header.navigation.sectioned() || tab_sidebar) &&
+        section_sidebar.is_none();
     let layout = if without_sidebar && !gallery.is_empty() {
         "site-layout gallery-layout gallery-home"
     } else if without_sidebar {
@@ -236,17 +244,12 @@ pub(super) fn render(
         .navigation
         .html("footer", active, prefix)
         .unwrap_or_default();
-    let outline_in_sidebar =
-        header.chrome.outline_in_sidebar() && !page_outline.is_empty();
-    let integrated_outline = if outline_in_sidebar && !page.hidden.outline() {
-        page_outline.replacen(
-            "class=\"page-outline\"",
-            "class=\"integrated-outline\"",
-            1,
-        )
-    } else {
-        String::new()
-    };
+    let integrated_outline =
+        if header.chrome.outline_in_sidebar() && !page.hidden.outline() {
+            super::integrated_outline::IntegratedOutline::of(page_outline)
+        } else {
+            None
+        };
     let sidebar_class = if header.chrome.sidebar_sections() {
         "site-navigation sidebar-sections"
     } else {
@@ -261,10 +264,13 @@ pub(super) fn render(
         format!(
             "<aside class=\"{sidebar_class}\" data-project=\"{}\" \
              data-target=\"{}\"><details open><summary>Browse \
-             documentation</summary>{sidebar}{integrated_outline}</details></\
-             aside>",
+             documentation</summary>{}</details></aside>",
             esc(plan.project.as_str()),
-            esc(plan.target.as_str())
+            esc(plan.target.as_str()),
+            match &integrated_outline {
+                Some(outline) => outline.place(&sidebar),
+                None => sidebar,
+            }
         )
     } else if project_page && !header.chrome.project_navigation() {
         String::new()
@@ -326,7 +332,9 @@ pub(super) fn render(
     };
     let prepaint = header.theme.prepaint();
     let body_attribute = if project_page && !header.theme.project() {
-        if header.theme.community() {
+        if header.theme.documentation_identity() {
+            " class=\"theme-ekgf ekgf-documentation project-website\""
+        } else if header.theme.community() {
             " class=\"theme-ekgf project-website\""
         } else {
             " class=\"project-website\""
@@ -348,7 +356,7 @@ pub(super) fn render(
     Ok(format!(
         r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {project_title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-fragment-count" content="{fragment_count}">{prepaint}{extra_head}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head>
-<body{body_attribute}{layout_attribute}{band_attribute}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
+<body{body_attribute}{layout_attribute}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
 <header class="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
 <main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{quality_link}{article_footer}</main>
@@ -359,6 +367,7 @@ pub(super) fn render(
         revision = esc(plan.revision.as_str()),
         target = esc(plan.target.as_str()),
         navigation_script = include_str!("nav.js"),
+        decorations = header.decorations.body_attributes(),
         id = esc(page.id),
         fragment_count = page.fragment_count,
         body = with_facts(&body, &facts),
