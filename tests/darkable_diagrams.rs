@@ -140,5 +140,16 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
     );
     assert!(!html.contains("#darkable") && !html.contains("#only-dark"));
     assert!(html.contains("alt=\"No pair\""));
+    // Only the page's own colour-scheme choice swaps variants: a theme
+    // without dark mode never shows a dark diagram on a light page.
+    let css =
+        tokio::fs::read_to_string(publication.directory.join("style.css"))
+            .await?;
+    assert!(css.contains(
+        "html[data-color-scheme=\"dark\"] [data-image-scheme=\"dark\"]"
+    ));
+    assert!(!css.contains(
+        "html:not([data-color-scheme=\"light\"]) [data-image-scheme"
+    ));
     Ok(())
 }
