@@ -8,6 +8,7 @@ mod documentation_header;
 mod gallery;
 mod header;
 mod header_links;
+mod integrated_outline;
 mod interactive_svg;
 mod markdown;
 mod metadata;

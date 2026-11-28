@@ -1,7 +1,11 @@
 //! One organization identity of a website header: an image linking to the
 //! organization, with an accessible name and an optional visible wordmark.
 use {
-    super::{super::super::markup::html_escape as esc, mark_image::MarkImage},
+    super::{
+        super::super::markup::html_escape as esc,
+        edge_anchor::EdgeAnchor,
+        mark_image::MarkImage,
+    },
     crate::publication::render::{
         model::Plan,
         website::{
@@ -22,6 +26,7 @@ pub(super) struct BrandMark {
     image:    MarkImage,
     wordmark: Option<String>,
     order:    u32,
+    anchor:   Option<EdgeAnchor>,
 }
 
 impl BrandMark {
@@ -62,7 +67,8 @@ impl BrandMark {
                 )?
             },
         };
-        Ok(Self { title, url, image, wordmark, order })
+        let anchor = EdgeAnchor::read(plan, mark).await?;
+        Ok(Self { title, url, image, wordmark, order, anchor })
     }
 
     async fn literal(
@@ -103,10 +109,11 @@ impl BrandMark {
             None => (self.title.clone(), String::new()),
         };
         format!(
-            "<a class=\"brand-identity\" href=\"{}\" aria-label=\"{}\"><img \
+            "<a class=\"brand-identity\" href=\"{}\" aria-label=\"{}\"{}><img \
              src=\"{}\" alt=\"\">{wordmark}</a>",
             esc(&self.url.href(prefix)),
             esc(&label),
+            self.anchor.map(EdgeAnchor::attributes).unwrap_or_default(),
             esc(&self.image.src(prefix))
         )
     }
@@ -115,9 +122,10 @@ impl BrandMark {
     /// organization's mark.
     pub fn mark_html(&self, prefix: &str) -> String {
         format!(
-            "<a class=\"identity-mark\" href=\"{}\"><img src=\"{}\" \
+            "<a class=\"identity-mark\" href=\"{}\"{}><img src=\"{}\" \
              alt=\"{}\"></a>",
             esc(&self.url.href(prefix)),
+            self.anchor.map(EdgeAnchor::attributes).unwrap_or_default(),
             esc(&self.image.src(prefix)),
             esc(&self.title)
         )

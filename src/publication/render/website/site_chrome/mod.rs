@@ -2,6 +2,8 @@
 //! generated regions, an authored footer, theme tokens and the status band.
 mod brand_mark;
 mod chrome_sources;
+mod decorations;
+mod edge_anchor;
 mod flag;
 mod footer;
 mod footer_license;
@@ -18,6 +20,7 @@ mod theme_tokens;
 
 pub(super) use {
     chrome_sources::ChromeSources,
+    decorations::Decorations,
     footer::SiteFooter,
     identity::SiteIdentity,
     options::Options,

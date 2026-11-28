@@ -59,7 +59,7 @@ Material's presentation options become profile switches and footer content:
 
 | Material option | GraphArch behavior |
 | --- | --- |
-| `navigation.tabs` | Primary navigation as header tabs; without it `ga:primaryNavigation false` |
+| `navigation.tabs` | Primary navigation as header tabs, and `ga:sidebarFollowsTab true`: the sidebar lists only the active tab's section under its title; without it `ga:primaryNavigation false` |
 | `navigation.sections` | `ga:sidebarSections true`: top-level sidebar entries as expanded sections |
 | `navigation.indexes` | Section index pages (GraphArch's default) |
 | `toc.integrate` | `ga:outlineInSidebar true`: the page outline ends the sidebar |

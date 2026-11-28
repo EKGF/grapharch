@@ -82,7 +82,7 @@ fn material_ekgf_site(root: &Path, configuration: &str) {
     write(
         root,
         "docs/guide/index.md",
-        "# Guide\n\nStart here.\n",
+        "---\ngrapharch:\n  hero: introduction\n---\n# Guide\n\nStart here.\n",
     );
     write(
         root,
@@ -143,6 +143,13 @@ fn material_ekgf_selects_the_ekgf_documentation_theme() -> Result<()> {
     let site = build(root.path());
     let home = page(&site, "index.html");
     assert!(home.contains("class=\"theme-ekgf ekgf-documentation\""));
+    // A page with a hero keeps the skin.
+    let guide = page(&site, "guide/index.html");
+    assert!(
+        guide.contains(
+            "class=\"theme-ekgf ekgf-documentation project-website\""
+        )
+    );
     // EKGF logo at the start, the centred site title, the OMG mark at the end.
     let logo = home.find("class=\"brand-identity\"").expect("brand logo");
     let title = home.find("class=\"site-title\"").expect("site title");
@@ -274,5 +281,48 @@ fn the_ekgf_footer_carries_social_links_copyright_and_licence() -> Result<()> {
     }
     // The documentation site lists the EKGF sites, not GraphArch itself.
     assert!(!footer.contains("GraphArch license"));
+    Ok(())
+}
+
+#[test]
+fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    material_ekgf_site(root.path(), MATERIAL_EKGF);
+    let site = build(root.path());
+    let pruning = page(&site, "guide/pruning/index.html");
+    let start = pruning
+        .find("<aside class=\"site-navigation")
+        .expect("sidebar");
+    let end = start + pruning[start..].find("</aside>").unwrap();
+    let sidebar = &pruning[start..end];
+    assert!(
+        sidebar.contains("<p class=\"sidebar-section-title\">Guide</p>"),
+        "{sidebar}"
+    );
+    assert!(
+        sidebar.contains("aria-current=\"page\">Pruning</a>"),
+        "{sidebar}"
+    );
+    // The other tabs are not repeated in the sidebar.
+    assert!(!sidebar.contains("Manifesto"), "{sidebar}");
+    Ok(())
+}
+
+#[test]
+fn theme_rdf_places_marks_and_the_content_edge_rule() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    material_ekgf_site(root.path(), MATERIAL_EKGF);
+    let site = build(root.path());
+    let home = page(&site, "index.html");
+    // The EKGF logo's image overhangs the column; the OMG mark crosses the
+    // column's end at its divider.
+    assert!(
+        home.contains("style=\"--edge-anchor:0\""),
+        "{home}"
+    );
+    assert!(home.contains("style=\"--edge-anchor:0.605\""));
+    assert!(home.contains(" data-content-edge-rule"));
+    let style = page(&site, "style.css");
+    assert!(style.contains(".ga-tab:focus:not(:focus-visible){outline:none}"));
     Ok(())
 }
