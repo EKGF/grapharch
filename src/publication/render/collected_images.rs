@@ -119,11 +119,6 @@ impl Images {
         let mut count = 0;
         let mut bytes = 0;
         while let Some(row) = rows.next().await? {
-            count += 1;
-            ensure!(
-                count <= 16384,
-                "publication reference index exceeds entry budget"
-            );
             let fragment = node(&row["fragment"])?;
             let (Term::Literal(original), Term::Literal(url)) =
                 (&row["original"], &row["url"])
@@ -132,6 +127,25 @@ impl Images {
                     "collected reference identifier and URL must be literals"
                 )
             };
+            let asset = row.get("asset").map(node).transpose()?.cloned();
+            if plan.renderer == crate::publication::Renderer::Website {
+                let image = asset
+                    .as_ref()
+                    .is_some_and(|asset| images.assets.contains_key(asset));
+                let badge = url::Url::parse(url.value()).is_ok_and(|url| {
+                    crate::publication::reference::is_badge(&url)
+                });
+                if !image && !badge {
+                    // Other website references are resolved by the site
+                    // catalog.
+                    continue;
+                }
+            }
+            count += 1;
+            ensure!(
+                count <= 16384,
+                "publication reference index exceeds entry budget"
+            );
             let original = original.value().to_owned();
             let url = url.value().to_owned();
             bytes += original.len() + url.len() + fragment.as_str().len();
@@ -140,7 +154,6 @@ impl Images {
                 "publication reference index exceeds byte budget"
             );
             let parsed = url::Url::parse(&url)?;
-            let asset = row.get("asset").map(node).transpose()?.cloned();
             let retained = asset.as_ref().is_some_and(|asset| {
                 parsed.scheme() == "urn" && url == asset.as_str()
             });
