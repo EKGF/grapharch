@@ -330,3 +330,67 @@ async fn configured_themes_keep_code_outside_authored_sections() -> Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn code_roots_identify_packages_with_the_same_crate_name() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    write(
+        source.path(),
+        "Cargo.toml",
+        "[workspace]\nmembers=['core','bindings']\n",
+    )
+    .await?;
+    write(source.path(), "README.md", "# Catalog\n").await?;
+    for (folder, package, item) in [
+        ("core", "catalog-core", "Core"),
+        ("bindings", "catalog-bindings", "Binding"),
+    ] {
+        write(
+            source.path(),
+            &format!("{folder}/Cargo.toml"),
+            &format!(
+                "[package]\nname='{package}'\nversion='0.1.0'\n[lib]\nname='\
+                 catalog'\n"
+            ),
+        )
+        .await?;
+        write(
+            source.path(),
+            &format!("{folder}/src/lib.rs"),
+            &format!("pub struct {item};\n"),
+        )
+        .await?;
+    }
+    let output = tempfile::tempdir()?;
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path())
+        .output()
+        .await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html =
+        fs::read_to_string(output.path().join("site/code/modules/index.html"))
+            .await?;
+    for package in ["catalog-core", "catalog-bindings"] {
+        assert!(
+            html.contains(&format!("Rust · {package} / catalog (library)")),
+            "missing package identity {package}"
+        );
+        assert!(
+            output
+                .path()
+                .join(format!(
+                    "site/code/rust/{package}/library/modules/catalog/index.\
+                     html"
+                ))
+                .exists()
+        );
+    }
+    Ok(())
+}

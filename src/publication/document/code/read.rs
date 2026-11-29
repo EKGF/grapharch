@@ -58,6 +58,7 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
         .await?;
     while let Some(row) = rows.next().await? {
         let name = text(&row, "name")?;
+        let package = text(&row, "packageName")?;
         let kind = text(&row, "kind")?;
         let module = matches!(
             kind,
@@ -71,7 +72,7 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
         );
         let base = format!(
             "code/rust/{}/{}/",
-            segment(text(&row, "packageName")?)?,
+            segment(package)?,
             segment(text(&row, "target")?)?
         );
         let qualified = name
@@ -102,7 +103,12 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
             route,
             observation: Some(iri(&row, "item")?),
             name: if name == text(&row, "rootName")? {
-                format!("Rust · {name} ({})", text(&row, "target")?)
+                let label = if package.replace('-', "_") == name {
+                    package.to_owned()
+                } else {
+                    format!("{package} / {name}")
+                };
+                format!("Rust · {label} ({})", text(&row, "target")?)
             } else {
                 name.into()
             },
