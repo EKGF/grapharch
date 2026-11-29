@@ -53,13 +53,13 @@ impl Navigation {
                 "code navigation page budget exceeded"
             );
             let parent = page.parent.as_ref().map(|p| p.as_str().to_owned());
-            if row.get("module").is_some() {
-                if let Some(parent) = &parent {
-                    nav.children
-                        .entry(parent.clone())
-                        .or_default()
-                        .push(id.as_str().into());
-                }
+            if row.get("module").is_some() &&
+                let Some(parent) = &parent
+            {
+                nav.children
+                    .entry(parent.clone())
+                    .or_default()
+                    .push(id.as_str().into());
             }
             nav.pages.insert(id.as_str().into(), Entry {
                 title: page.title.clone(),
@@ -80,8 +80,6 @@ impl Navigation {
     pub(super) fn contains(&self, id: &str) -> bool {
         self.pages.contains_key(id)
     }
-
-    pub(super) fn len(&self) -> usize { self.pages.len() }
 
     pub(super) fn tab(&self, prefix: &str, active: &str) -> String {
         if self.pages.is_empty() {
