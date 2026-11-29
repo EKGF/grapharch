@@ -10,7 +10,7 @@ use {
         ServerHandler,
         ServiceExt,
         handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-        model::{ServerCapabilities, ServerInfo},
+        model::{ServerCapabilities, ServerConfig},
         schemars::{self, JsonSchema},
         tool,
         tool_handler,
@@ -200,8 +200,8 @@ impl SnapshotServer {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for SnapshotServer {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_instructions(
                 "Inspect source-backed facts from one pinned GraphArch \
                  documentation snapshot.",
