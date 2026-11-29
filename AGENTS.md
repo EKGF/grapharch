@@ -16,7 +16,26 @@ instructions in a directory before changing files there.
   the implementation until the test passes.
 - Preserve unrelated working-tree changes. Other contributors may be editing
   this repository or sibling repositories concurrently.
-- Do not commit, push, or publish externally unless requested.
+
+## Git workflow
+
+- Attempt a commit as soon as an authorized, reviewable slice is ready and you
+  reasonably expect its lints and tests to pass. Do not hold changes uncommitted
+  while pre-running checks that the installed commit hooks already enforce.
+- Inspect the installed hooks and let a normal commit run their checks. Never
+  bypass hooks. If a hook fails, fix the root cause and retry the commit promptly.
+- Run relevant regression tests and any required checks not covered by hooks.
+  Establish a failing regression before fixing a bug; broader validation can run
+  after the commit. Commit any resulting repair promptly.
+- Commit only the current task's files. Preserve unrelated edits and check the
+  index before staging so another contributor's staged changes are not included.
+- Work on a non-default branch. Never push directly to the default branch.
+- For each reviewable slice, push its branch and create a pull request as ready
+  for review. Do this without asking for additional commit, push, or PR approval
+  when the implementation is already authorized. Use a separate branch and PR
+  for the next independent slice.
+- Repository commits, branch pushes, and PRs do not authorize unrelated changes,
+  a package release, or deployment. Honor the task's release and deployment scope.
 
 ## Architecture
 
@@ -62,7 +81,8 @@ surface conflicts instead of silently disregarding them.
 
 ## Verification
 
-Run the relevant regression tests and checks for the change:
+Run the relevant regression tests and checks for the change, relying on commit
+hooks for checks they already enforce rather than running them twice:
 
 ```sh
 cargo test --test <relevant_integration_test>
