@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
       - name: Install the verified GraphArch release
         id: grapharch
-        uses: EKGF/grapharch@2477fb8968738ab67ce16c9f17e2aff8a591ac14 # v0.2.39
+        uses: EKGF/grapharch@7658a95413d0cda7638ff1880f24624586d5876e # v0.2.41
         with:
           mode: install
       - name: Build the site and record its source revision
