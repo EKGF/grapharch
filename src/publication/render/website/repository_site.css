@@ -22,3 +22,9 @@
 
 /* Other named skins retain access to canonical repository topics. */
 .repository-topic-links{display:flex;flex-wrap:wrap;gap:16px 24px;max-width:1440px;margin:auto;padding:24px 40px;font-size:14px;border-top:1px solid var(--line)}
+
+/* Named themes preserve authored navigation and intentional hidden rails. */
+.repository-tabs>.primary-navigation{min-width:0;align-self:stretch;display:flex;align-items:stretch}
+.repository-tabs .primary-navigation>ul{align-items:stretch;height:100%}
+.repository-tabs .primary-navigation li{display:flex;align-items:stretch}
+.repository-site[data-sidebar-hidden] .repository-frame{display:block}

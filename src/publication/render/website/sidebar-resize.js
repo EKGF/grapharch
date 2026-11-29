@@ -1,5 +1,6 @@
 (()=>{
  const root=document.querySelector('[data-repository-project]'),handle=document.getElementById('sidebar-resize');
+ if(!handle)return;
  const key='grapharch:sidebar-width:'+root.dataset.repositoryProject;
  const saved=localStorage.getItem(key);
  let preferred=saved===null?240:Number(saved);
