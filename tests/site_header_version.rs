@@ -90,15 +90,24 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
         String::from_utf8(canonical.stdout)?.trim(),
         format!("grapharch {}", env!("CARGO_PKG_VERSION"))
     );
-    let context = document
+    let selected = document
         .select(
-            &scraper::Selector::parse(".site-header .brand-context").unwrap(),
+            &scraper::Selector::parse("meta[name='grapharch-theme']").unwrap(),
         )
         .next()
-        .expect("documentation context");
+        .expect("named website theme");
     assert_eq!(
-        context.text().collect::<String>(),
-        "Documentation"
+        selected.value().attr("content"),
+        Some("https://ekgf.org/ontology/grapharch#EkgfDocumentationTheme")
+    );
+    assert!(
+        document
+            .select(
+                &scraper::Selector::parse("header .brand-identity").unwrap()
+            )
+            .next()
+            .is_some(),
+        "the EKGF owner selects its documented identity"
     );
     let footer = document
         .select(&scraper::Selector::parse("footer").unwrap())

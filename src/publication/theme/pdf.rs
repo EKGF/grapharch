@@ -217,6 +217,7 @@ mod tests {
     async fn every_catalogue_theme_is_complete() -> anyhow::Result<()> {
         for theme in [
             super::Builtin::Reader,
+            super::Builtin::Repository,
             super::Builtin::Specification,
             super::Builtin::Overview,
             super::Builtin::Ekgf,

@@ -6,6 +6,7 @@ use {crate::publication::term, oxrdf::NamedNode};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Builtin {
     Reader,
+    Repository,
     Specification,
     Overview,
     Ekgf,
@@ -15,8 +16,9 @@ pub(crate) enum Builtin {
 
 impl Builtin {
     // bounded: the fixed catalogue.
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Reader,
+        Self::Repository,
         Self::Specification,
         Self::Overview,
         Self::Ekgf,
@@ -27,6 +29,7 @@ impl Builtin {
     fn local(self) -> &'static str {
         match self {
             Self::Reader => "ReaderTheme",
+            Self::Repository => "RepositoryTheme",
             Self::Specification => "SpecificationTheme",
             Self::Overview => "OverviewTheme",
             Self::Ekgf => "EkgfTheme",
@@ -43,6 +46,7 @@ impl Builtin {
         matches!(
             self,
             Self::Reader |
+                Self::Repository |
                 Self::Ekgf |
                 Self::EkgfProject |
                 Self::EkgfDocumentation

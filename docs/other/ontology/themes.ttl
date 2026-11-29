@@ -1,14 +1,32 @@
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 # Built-in house styles. A profile selects one with ga:theme; a consumer theme
 # refines one with ga:baseTheme and overrides only the tokens it changes.
 
+ga:defaultWebsiteTheme a owl:ObjectProperty ;
+    rdfs:label "Default website theme"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Selects the named website theme used for a repository owner when the publication profile declares no explicit theme."@en ;
+    dct:description "Selects the named website theme used for a repository owner when the publication profile declares no explicit theme."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range ga:Theme .
+
+<https://github.com/ekgf> ga:defaultWebsiteTheme ga:EkgfDocumentationTheme .
+<https://github.com/legra-ai> ga:defaultWebsiteTheme ga:RepositoryTheme .
+
+ga:RepositoryTheme a ga:Theme ;
+    rdfs:label "Repository"@en ;
+    dct:description "Modern documentation theme with aligned navigation, a resizable sidebar and a shared footer, used by dotenvage. The default website theme outside the EKGF GitHub organization; repository facts populate optional pages without selecting the layout."@en ;
+    ga:baseTheme ga:ReaderTheme .
+
 ga:ReaderTheme a ga:Theme ;
     rdfs:label "Reader"@en ;
-    dct:description "Companion-site slate and teal palette with a reading-oriented cover; the default for PDF and website targets."@en ;
+    dct:description "Companion-site slate and teal palette with a reading-oriented cover; the default for reader PDF targets and the explicit classic website skin."@en ;
     ga:coverBlock <https://ekgf.org/ontology/grapharch/theme/reader#top>, <https://ekgf.org/ontology/grapharch/theme/reader#publisher>, <https://ekgf.org/ontology/grapharch/theme/reader#publisher-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#publisher-rule>, <https://ekgf.org/ontology/grapharch/theme/reader#title-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#title>, <https://ekgf.org/ontology/grapharch/theme/reader#subtitle>, <https://ekgf.org/ontology/grapharch/theme/reader#bar-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#bar>, <https://ekgf.org/ontology/grapharch/theme/reader#summary-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#summary> ;
     ga:paper "a4" ;
     ga:marginTop "25mm" ;
