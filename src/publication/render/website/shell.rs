@@ -30,30 +30,12 @@ pub(super) fn render(
     header: &Header,
     page: Page<'_>,
 ) -> anyhow::Result<String> {
+    if header.repository_area.is_some() {
+        return super::repository_layout::render(plan, header, page);
+    }
     let active = page.navigation_owner.unwrap_or(page.id);
     let project_title = &header.title;
-    // The chip names only the documented project's own version. The
-    // generator build is credited in the footer and the provenance page and
-    // never stands in for it: without a project version there is no chip.
-    let version_chip = header
-        .software
-        .as_ref()
-        .and_then(super::software::Software::version)
-        .map(|version| {
-            let version = version.trim_start_matches('v');
-            format!(
-                "<span class=\"brand-version\" title=\"Version {0}\"><span \
-                 class=\"visually-hidden\">Version </span>v{0}</span>",
-                esc(version)
-            )
-        })
-        .unwrap_or_default();
-    let facts = match &header.software {
-        Some(software) if page.prefix.is_empty() && !page.report => {
-            software.facts_html()
-        },
-        _ => String::new(),
-    };
+    let version_chip = "";
     let repository = &header.repository;
     let Page {
         prefix,
@@ -365,17 +347,6 @@ pub(super) fn render(
         decorations = header.decorations.body_attributes(),
         id = esc(page.id),
         fragment_count = page.fragment_count,
-        body = with_facts(&body, &facts),
+        body = body,
     ))
-}
-
-/// Place the project facts after the page's first heading, else first.
-fn with_facts(body: &str, facts: &str) -> String {
-    if facts.is_empty() {
-        return body.to_owned();
-    }
-    match body.find("</h1>") {
-        Some(at) => format!("{}{facts}{}", &body[..at + 5], &body[at + 5..]),
-        None => format!("{facts}{body}"),
-    }
 }

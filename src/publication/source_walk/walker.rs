@@ -20,7 +20,7 @@ const MAX_NAVIGATED: usize = 4096;
 pub(crate) const GRAPHARCH_IGNORE: &str = ".grapharchignore";
 
 /// Which files a discovery selects.
-pub(crate) type Accept = fn(&Path) -> bool;
+type Accept = dyn Fn(&Path) -> bool + Send + Sync;
 
 /// Discovery of the sources beneath one root.
 ///
@@ -32,7 +32,7 @@ pub(crate) type Accept = fn(&Path) -> bool;
 /// are never followed.
 pub(crate) struct SourceWalk {
     root:       PathBuf,
-    accept:     Accept,
+    accept:     Box<Accept>,
     skip:       Option<PathBuf>,
     authored:   SourceExclusions,
     inclusions: Vec<SourcePattern>, // bounded: MAX_INCLUSIONS.
@@ -42,15 +42,18 @@ pub(crate) struct SourceWalk {
 }
 
 impl SourceWalk {
-    pub(crate) fn new(root: &Path, accept: Accept) -> Self {
+    pub(crate) fn new(
+        root: &Path,
+        accept: impl Fn(&Path) -> bool + Send + Sync + 'static,
+    ) -> Self {
         Self {
-            root: root.to_owned(),
-            accept,
-            skip: None,
-            authored: SourceExclusions::default(),
+            root:       root.to_owned(),
+            accept:     Box::new(accept),
+            skip:       None,
+            authored:   SourceExclusions::default(),
             inclusions: Vec::new(),
-            navigated: std::collections::BTreeSet::new(),
-            budget: SourceBudget::DEFAULT,
+            navigated:  std::collections::BTreeSet::new(),
+            budget:     SourceBudget::DEFAULT,
         }
     }
 

@@ -50,6 +50,26 @@ impl PageWriter<'_> {
             !page.binary,
             "binary artifacts must be selected as plan assets"
         );
+        if let Some(area) = &header.repository_area &&
+            !page.asset
+        {
+            let prefix = "../".repeat(page.route.matches('/').count());
+            if let Some(target) = area.alias(&page.route, &prefix) {
+                let html = format!(
+                    "<!doctype html><html lang=\"en\"><meta \
+                     charset=\"utf-8\"><meta http-equiv=\"refresh\" \
+                     content=\"0;url={}\"><link rel=\"canonical\" \
+                     href=\"{}\"><title>Repository information</title><a \
+                     href=\"{}\">Repository information</a></html>",
+                    esc(&target),
+                    esc(&target),
+                    esc(&target)
+                );
+                tokio::fs::write(output, html).await?;
+                files.push(path);
+                return Ok(());
+            }
+        }
         if page.asset {
             tokio::fs::write(output, body).await?;
         } else {

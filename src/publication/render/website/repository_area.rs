@@ -1,0 +1,303 @@
+//! Canonical repository reports consume only retained, selected source content.
+use {
+    super::{
+        catalog::Catalog,
+        header::Header,
+        markdown,
+        project,
+        shell,
+        software::Software,
+    },
+    crate::publication::{
+        render::{content::Entries, markup::html_escape as esc, model::Plan},
+        repository::topic::Topic,
+        term,
+    },
+    anyhow::{Result, ensure},
+    oxrdf::{NamedNode, Term},
+    std::{collections::BTreeMap, path::Path},
+};
+
+pub(super) struct Area {
+    // bounded: at most 17 conventional documents, each source <=256 KiB.
+    resources:     BTreeMap<String, Topic>,
+    documentation: Vec<(String, String)>,
+    // bounded: four canonical topics, each at most 1 MiB.
+    bodies:        BTreeMap<Topic, String>,
+}
+impl Area {
+    pub(super) async fn read(
+        plan: &Plan,
+        catalog: &mut Catalog,
+        software: &Software,
+    ) -> Result<Self> {
+        let mut resources = BTreeMap::new();
+        for license in &software.licenses {
+            resources.insert(license.url.clone(), Topic::Licensing);
+        }
+        if let Some(guide) = &software.contributing {
+            resources.insert(guide.url.clone(), Topic::Contributing);
+        }
+        ensure!(
+            resources.len() <= 17,
+            "repository documents exceed budget"
+        );
+        let mut area = Self {
+            resources,
+            documentation: Vec::new(),
+            bodies: BTreeMap::new(),
+        };
+        for page in catalog.pages.values_mut() {
+            if area.resources.contains_key(&page.route) {
+                page.hidden = true;
+            }
+        }
+        // bounded: three footer guide links plus one candidate during
+        // selection.
+        let mut guides = Vec::new();
+        for page in catalog.pages.values().filter(|p| {
+            !p.asset && !p.hidden && !p.route.is_empty() && p.parent.is_none()
+        }) {
+            guides.push(page);
+            guides
+                .sort_by(|a, b| (a.order, &a.title).cmp(&(b.order, &b.title)));
+            guides.truncate(3);
+        }
+        area.documentation = guides
+            .into_iter()
+            .map(|p| (p.title.clone(), p.route.clone()))
+            .collect();
+        let mut entries = Entries::new(plan).await?;
+        let mut current = None;
+        // bounded: concatenate one selected source page, at most 1 MiB.
+        let mut body = String::new();
+        while let Some(entry) = entries.next(plan).await? {
+            let owner = catalog.owner(&entry.fragment)?;
+            if current.as_ref().is_some_and(|previous| previous != &owner) {
+                area.retain_page(catalog, current.as_ref().unwrap(), &body)?;
+                body.clear();
+            }
+            current = Some(owner.clone());
+            if area.resources.contains_key(&catalog.page(&owner)?.route) {
+                ensure!(
+                    body.len() + entry.body.len() <= 1024 * 1024,
+                    "repository source page exceeds 1 MiB content budget"
+                );
+                body.push_str(&entry.body);
+            }
+        }
+        if let Some(owner) = current {
+            area.retain_page(catalog, &owner, &body)?;
+        }
+        if let Some(home) =
+            catalog.pages.values().find(|page| page.route.is_empty())
+        {
+            let view = &plan.source;
+            let query = format!(
+                "SELECT ?topic ?body WHERE {{ {} {} {} }}",
+                view.pattern(
+                    &format!("{} {} ?part", home.id, term("repositorySection")),
+                    0
+                ),
+                view.pattern(
+                    &format!("?part {} ?topic", term("repositoryTopic")),
+                    1
+                ),
+                view.pattern(&format!("?part {} ?body", term("body")), 2)
+            );
+            let mut rows = plan.dataset.select(query).await?;
+            let mut count = 0;
+            while let Some(row) = rows.next().await? {
+                count += 1;
+                ensure!(
+                    count <= 64,
+                    "README repository sections exceed budget"
+                );
+                let (Term::NamedNode(topic), Term::Literal(body)) =
+                    (&row["topic"], &row["body"])
+                else {
+                    anyhow::bail!(
+                        "repository section must have an IRI topic and \
+                         literal body"
+                    )
+                };
+                let topic = Topic::ALL
+                    .into_iter()
+                    .find(|candidate| term(candidate.term()) == *topic)
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("unsupported repository topic {topic}")
+                    })?;
+                let mut page = home.clone();
+                page.route = topic.route();
+                let html = markdown::render(
+                    strip_title(body.value()),
+                    &page,
+                    catalog,
+                    false,
+                )?
+                .html;
+                area.append(topic, &html)?;
+            }
+        }
+        for topic in Topic::ALL {
+            ensure!(
+                !catalog
+                    .pages
+                    .values()
+                    .any(|page| page.route == topic.route()),
+                "authored route collides with canonical repository page: {}",
+                topic.route()
+            );
+        }
+        Ok(area)
+    }
+
+    fn retain_page(
+        &mut self,
+        catalog: &Catalog,
+        owner: &NamedNode,
+        source: &str,
+    ) -> Result<()> {
+        let page = catalog.page(owner)?;
+        let Some(topic) = self.resources.get(&page.route).copied() else {
+            return Ok(())
+        };
+        let mut canonical = page.clone();
+        canonical.route = topic.route();
+        let body =
+            markdown::render(strip_title(source), &canonical, catalog, false)?
+                .html;
+        let heading = if topic == Topic::Licensing {
+            format!("<h2>{}</h2>", esc(&page.source))
+        } else {
+            String::new()
+        };
+        self.append(topic, &format!("{heading}{body}"))
+    }
+
+    fn append(&mut self, topic: Topic, body: &str) -> Result<()> {
+        let output = self.bodies.entry(topic).or_default();
+        ensure!(
+            output.len() + body.len() <= 1024 * 1024,
+            "repository topic exceeds 1 MiB content budget"
+        );
+        output.push_str(body);
+        Ok(())
+    }
+
+    pub(super) fn topic(plan: &Plan, id: &str) -> Option<Topic> {
+        Topic::ALL
+            .into_iter()
+            .find(|topic| Self::id(plan, *topic).as_str() == id)
+    }
+
+    fn id(plan: &Plan, topic: Topic) -> NamedNode {
+        crate::publication::dataset::identity("repository-report", &[
+            plan.target.as_str(),
+            topic.slug(),
+        ])
+    }
+
+    pub(super) fn documentation_links(&self, prefix: &str) -> String {
+        self.documentation
+            .iter()
+            .map(|(title, route)| {
+                format!(
+                    "<a href=\"{prefix}{}\">{}</a>",
+                    esc(route),
+                    esc(title)
+                )
+            })
+            .collect()
+    }
+
+    pub(super) fn alias(&self, route: &str, prefix: &str) -> Option<String> {
+        self.resources
+            .get(route)
+            .map(|topic| format!("{prefix}{}", topic.route()))
+    }
+
+    pub(super) fn body(
+        &self,
+        topic: Topic,
+        software: &Software,
+    ) -> Result<String> {
+        let facts = if topic == Topic::Contributing &&
+            self.bodies.contains_key(&topic)
+        {
+            String::new()
+        } else {
+            software.topic_body(topic)?
+        };
+        Ok(format!(
+            "{facts}{}",
+            self.bodies.get(&topic).map(String::as_str).unwrap_or("")
+        ))
+    }
+
+    pub(super) async fn write(
+        &self,
+        plan: &Plan,
+        catalog: &Catalog,
+        header: &Header,
+        stage: &Path,
+        files: &mut Vec<String>,
+    ) -> Result<()> {
+        let software = header
+            .software
+            .as_ref()
+            .expect("repository area requires software metadata");
+        for topic in Topic::ALL {
+            let id = Self::id(plan, topic);
+            let prefix = "../../";
+            let navigation = catalog.report_navigation(&id, prefix);
+            let body = self.body(topic, software)?;
+            let html = shell::render(plan, header, shell::Page {
+                report: true,
+                panels: &[],
+                presentation: &project::Presentation::default(),
+                extra_head: "",
+                title: topic.title(),
+                id: id.as_str(),
+                navigation_owner: None,
+                fragment_count: 0,
+                prefix,
+                navigation: &navigation,
+                breadcrumb_root: None,
+                breadcrumbs: "",
+                heading: &format!("<h1>{}</h1>", esc(topic.title())),
+                body: &body,
+                gallery: "",
+                previous_next: "",
+                outline: "",
+                hidden: Default::default(),
+            })?;
+            let route = format!("{}index.html", topic.route());
+            let output = stage.join(&route);
+            tokio::fs::create_dir_all(output.parent().ok_or_else(|| {
+                anyhow::anyhow!("repository page has no parent")
+            })?)
+            .await?;
+            tokio::fs::write(output, html).await?;
+            files.push(route);
+        }
+        Ok(())
+    }
+}
+fn strip_title(body: &str) -> &str {
+    let mut title = false;
+    for (event, range) in pulldown_cmark::Parser::new(body).into_offset_iter() {
+        match event {
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::Heading {
+                ..
+            }) if body[..range.start].trim().is_empty() => title = true,
+            pulldown_cmark::Event::End(pulldown_cmark::TagEnd::Heading(_))
+                if title =>
+            {
+                return &body[range.end..]
+            },
+            _ => {},
+        }
+    }
+    body
+}

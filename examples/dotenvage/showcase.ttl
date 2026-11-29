@@ -6,9 +6,9 @@
 # names and versions the site; it is parsed, never built.
 <urn:grapharch:showcase:dotenvage> a ga:Showcase ;
     ga:gitRepository "https://github.com/legra-ai/dotenvage.git" ;
-    ga:gitCommit "f8810672ced3648cfc32db00898abb84a6515eb0" ;
+    ga:gitCommit "234d7d31cd16a6b80623e0c6325877c8852f8e4d" ;
     ga:materializedPath "README.md", "CONTRIBUTING.md", "Cargo.toml", "npm",
-        "python",
+        "python", "docs",
         "LICENSE-MIT", "LICENSE-APACHE" ;
     ga:licensePath "LICENSE-MIT", "LICENSE-APACHE", "npm/LICENSE-MIT",
         "npm/LICENSE-APACHE" .

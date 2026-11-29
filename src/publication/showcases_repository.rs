@@ -109,11 +109,12 @@ impl Source {
                 root.clone(),
                 root.join(path),
             )?
-            .with_source_identity(blob.source())?;
+            .with_source_identity(blob.source())?
+            .with_repository_license();
             extra.push(Arc::new(license));
             extra.push(blob.provenance_collector());
         }
-        pinned::collect(&root, &source, extra).await
+        pinned::collect(&root, &source, extra, &self.licenses).await
     }
 }
 

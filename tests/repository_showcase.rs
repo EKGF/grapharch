@@ -122,6 +122,13 @@ async fn pinned_code_repository_publishes_only_selected_paths() -> Result<()> {
         tokio::fs::read_to_string(site.directory.join("index.html")).await?;
     assert!(home.contains("example-crate"));
     assert!(home.contains("A library."));
+    assert!(!home.contains("class=\"project-facts\""));
+    let licensing = tokio::fs::read_to_string(
+        site.directory.join("repository/licensing/index.html"),
+    )
+    .await?;
+    assert!(licensing.contains("Redistribution permitted"));
+    assert!(licensing.contains("LICENSE-APACHE"));
     assert!(
         tokio::fs::read_to_string(site.directory.join("docs/guide/index.html"))
             .await?

@@ -96,8 +96,8 @@ ex:code-highlighting dct:abstract "Python, Bash, JavaScript, TypeScript, JSON, J
 ex:dprod dct:abstract "The EKGF community and OMG submission-preview PDF editions share the same pinned repository revision and technical chapters. Publication profiles select different front matter and publisher branding. The submission preview does not claim OMG approval or an assigned OMG document number. A separate illustrated overview explains the bigger picture and adoption path." .
 
 ex:dotenvage a ga:Showcase ; ga:slug "dotenvage" ;
-    dct:title "Rust crate without configuration" ;
-    dct:description "A Rust crate with Node.js and Python bindings, published from a pinned commit with the zero-configuration defaults. The README becomes the home page; binding guides, search and provenance need no GraphArch files in the repository." ;
+    dct:title "Rust project documentation" ;
+    dct:description "The authored guides and frontmatter used by dotenvage’s own documentation site, published from a pinned commit with automatic project configuration." ;
     ga:order 13 ; ga:showcaseRunner ga:RepositoryShowcaseRunner ; ga:source "dotenvage/showcase.ttl" ;
     ga:previewPath "site/index.html" ;
     ga:showcaseInput "Markdown" ;
@@ -105,7 +105,7 @@ ex:dotenvage a ga:Showcase ; ga:slug "dotenvage" ;
     ga:showcaseUseCase "Code project documentation" ;
     dct:source <https://github.com/legra-ai/dotenvage> ;
     dct:rights "dotenvage by DataRoad Inc, MIT or Apache-2.0 license. This is a GraphArch rendering of the repository documentation at a pinned commit." ;
-    dct:abstract "Selected README, contributing and binding guides are read from immutable Git blobs at one commit and published with the zero-configuration defaults. No repository file is executed, and agent instructions and build files are not selected. Rust API reference is not yet extracted from rustdoc." .
+    dct:abstract "Selected README, documentation, contributing and binding guides are read from immutable Git blobs at one commit. Frontmatter supplies titles, routes and navigation order; project configuration is automatic. No repository file is executed, and agent instructions and build files are not selected. Rust API reference is not yet extracted from rustdoc." .
 
 ex:dr-ts-versioning a ga:Showcase ; ga:slug "dr-ts-versioning" ;
     dct:title "TypeScript package without configuration" ;

@@ -17,14 +17,14 @@
     for (const branch of branches) {
       if (Object.hasOwn(saved.branches, branch.dataset.id)) branch.open = saved.branches[branch.dataset.id];
     }
-    browse.open = !mobile() || mobileOpen;
+    if (browse) browse.open = !mobile() || mobileOpen;
     sidebar.scrollTop = saved.desktopScroll;
     navigation.scrollTop = saved.mobileScroll;
   };
   restore();
-  browse.open = !mobile() || mobileOpen;
+  if (browse) browse.open = !mobile() || mobileOpen;
   const save = () => {
-    if (mobile()) mobileOpen = browse.open;
+    if (browse && mobile()) mobileOpen = browse.open;
     sessionStorage.setItem(key, JSON.stringify({
       branches: Object.fromEntries(branches.map(branch => [branch.dataset.id, branch.open])),
       mobileOpen,
@@ -35,8 +35,8 @@
   // Snapshot every branch, including closed ones, before the next page replaces
   // this document. Identity follows the graph subject, not a label or route.
   for (const branch of branches) branch.addEventListener('toggle', save);
-  browse.addEventListener('toggle', save);
-  breakpoint.addEventListener('change', () => { browse.open = !mobile() || mobileOpen; });
+  browse?.addEventListener('toggle', save);
+  breakpoint.addEventListener('change', () => { if (browse) browse.open = !mobile() || mobileOpen; });
   sidebar.addEventListener('scroll', save, { passive: true });
   navigation.addEventListener('scroll', save, { passive: true });
   navigation.addEventListener('click', event => {

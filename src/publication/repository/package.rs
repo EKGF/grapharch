@@ -25,6 +25,17 @@ impl Ecosystem {
         }
     }
 
+    pub(super) fn registry_page(self, name: &PackageName) -> Option<Url> {
+        let name = name.as_str();
+        Url::parse(&match self {
+            Self::Cargo => format!("https://crates.io/crates/{name}"),
+            Self::PyPI => format!("https://pypi.org/project/{name}/"),
+            Self::Npm => format!("https://www.npmjs.com/package/{name}"),
+            Self::Go => format!("https://pkg.go.dev/{name}"),
+        })
+        .ok()
+    }
+
     /// Local name of the ecosystem's individual in the GraphArch vocabulary.
     pub(crate) fn term(self) -> &'static str {
         match self {
@@ -164,14 +175,7 @@ impl CodePackage {
         if !self.published {
             return None;
         }
-        let name = self.name.as_str();
-        Url::parse(&match self.ecosystem {
-            Ecosystem::Cargo => format!("https://crates.io/crates/{name}"),
-            Ecosystem::PyPI => format!("https://pypi.org/project/{name}/"),
-            Ecosystem::Npm => format!("https://www.npmjs.com/package/{name}"),
-            Ecosystem::Go => format!("https://pkg.go.dev/{name}"),
-        })
-        .ok()
+        self.ecosystem.registry_page(&self.name)
     }
 
     /// The package's API reference: declared, else docs.rs for a crate.

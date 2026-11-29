@@ -86,33 +86,25 @@ async fn archive_copies_build_with_manifest_identity_and_no_meta_files()
     assert!(!graph.contains("Agent instructions"));
     let home = std::fs::read_to_string(site.join("index.html"))?;
     let document = scraper::Html::parse_document(&home);
-    let chip = document
-        .select(&scraper::Selector::parse(".brand-version").unwrap())
-        .next()
-        .expect("version chip");
     assert!(
-        chip.text().collect::<String>().contains("v3.1.4"),
-        "package version chip"
+        document
+            .select(
+                &scraper::Selector::parse(".brand-version,.project-facts")
+                    .unwrap()
+            )
+            .next()
+            .is_none()
     );
-    assert_eq!(
-        chip.value().attr("title"),
-        Some("Version 3.1.4"),
-        "the chip's title names the project version, not the generator build"
-    );
-    let facts = document
-        .select(&scraper::Selector::parse(".project-facts").unwrap())
-        .next()
-        .expect("project facts")
-        .html();
-    for expected in [
-        "https://github.com/example/pets",
-        "https://github.com/example/pets/issues",
-        "https://crates.io/crates/pets",
-        "https://docs.rs/pets",
-        "MIT",
-    ] {
-        assert!(facts.contains(expected), "{expected} in {facts}");
-    }
+    let releases =
+        std::fs::read_to_string(site.join("repository/releases/index.html"))?;
+    assert!(releases.contains("3.1.4"));
+    let licensing =
+        std::fs::read_to_string(site.join("repository/licensing/index.html"))?;
+    assert!(licensing.contains("MIT"));
+    assert!(home.contains("https://github.com/example/pets"));
+    assert!(home.contains("https://github.com/example/pets/issues"));
+    // Manifest candidates remain in the KG, but do not claim publication.
+    assert!(!home.contains("href=\"https://crates.io/crates/pets\""));
     assert!(
         home.contains("<title>Home · pets</title>") ||
             home.contains("· pets</title>")
@@ -298,20 +290,16 @@ async fn workspaces_without_one_version_list_their_crates() -> Result<()> {
             .is_none(),
         "no single version: no chip, and never the generator's version"
     );
-    let facts = document
-        .select(&scraper::Selector::parse(".project-facts").unwrap())
-        .next()
-        .expect("project facts")
-        .html();
-    for expected in [
-        "kit-a",
-        "0.1.0",
-        "kit-b",
-        "0.2.0",
-        "https://crates.io/crates/kit-b",
-    ] {
-        assert!(facts.contains(expected), "{expected} in {facts}");
+    let releases = std::fs::read_to_string(
+        r.join("output/grapharch/site/repository/releases/index.html"),
+    )?;
+    for expected in ["kit-a", "0.1.0", "kit-b", "0.2.0"] {
+        assert!(
+            releases.contains(expected),
+            "{expected} in {releases}"
+        );
     }
+    assert!(!home.contains("href=\"https://crates.io/crates/kit-b\""));
     Ok(())
 }
 
@@ -462,5 +450,94 @@ async fn pages_show_their_last_git_change() -> Result<()> {
     assert!(result.status.success());
     let home = std::fs::read_to_string(site.join("index.html"))?;
     assert!(!home.contains("page-dates"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn repository_conventions_become_documentable_resources() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    archive_copy(root.path());
+    write(
+        root.path(),
+        "LICENSE-MIT",
+        "Permission is hereby granted.\n",
+    );
+    write(
+        root.path(),
+        "LICENSE-APACHE",
+        "Apache License text.\n",
+    );
+    write(
+        root.path(),
+        "CONTRIBUTING.md",
+        "# Help us contribute\n\nSend patches.\n",
+    );
+    write(
+        root.path(),
+        "docs/LICENSE-MIT",
+        "A nested unrelated text.\n",
+    );
+    write(
+        root.path(),
+        "README.md",
+        "# Pets\n\n[MIT](LICENSE-MIT)\n\n\
+         [![npm](https://img.shields.io/npm/v/@example/pets)](https://www.npmjs.com/package/@example/pets)\n\n\
+         [![Python](https://img.shields.io/pypi/v/pets.svg)](https://pypi.org/project/pets/)\n\n\
+         [![Cargo](https://img.shields.io/crates/v/pets.svg)](http://crates.io/crates/pets/?source=badge)\n\n\
+         [Dependency](https://crates.io/crates/age)\n\n\
+         [![Registry](https://img.shields.io/badge/registry-pypi-blue.svg)](https://pypi.org/)\n",
+    );
+    let result = build(root.path(), &["--strict"]).await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let output = root.path().join("output/grapharch");
+    let graph = std::fs::read_to_string(output.join("documentation.nq"))?;
+    for kind in [
+        "RepositoryLicense",
+        "ContributionGuide",
+        "PackageRegistryListing",
+    ] {
+        assert!(graph.contains(&format!("#{kind}>")), "{kind}");
+    }
+    let licenses = std::fs::read_to_string(
+        output.join("site/repository/licensing/index.html"),
+    )?;
+    assert!(licenses.contains("Permission is hereby granted."));
+    assert!(!graph.contains("A nested unrelated text."));
+    assert!(
+        graph.contains(
+            "#linkedRegistryListing> <https://pypi.org/project/pets/>"
+        )
+    );
+    let home = std::fs::read_to_string(output.join("site/index.html"))?;
+    assert!(!home.contains("class=\"project-facts\""));
+    let packages = std::fs::read_to_string(
+        output.join("site/repository/packages/index.html"),
+    )?;
+    for expected in [
+        "https://www.npmjs.com/package/@example/pets",
+        "https://pypi.org/project/pets/",
+    ] {
+        assert!(
+            packages.contains(expected),
+            "{expected} in {packages}"
+        );
+    }
+    assert_eq!(
+        packages
+            .matches("href=\"https://crates.io/crates/pets\"")
+            .count(),
+        2,
+        "one package listing and one footer link"
+    );
+    assert!(!packages.contains("href=\"https://pypi.org/\""));
+    assert!(!packages.contains("https://crates.io/crates/age"));
+    let contributing = std::fs::read_to_string(
+        output.join("site/repository/contributing/index.html"),
+    )?;
+    assert!(contributing.contains("Contributing"));
     Ok(())
 }

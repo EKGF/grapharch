@@ -383,17 +383,19 @@ The model uses DOAP for the software project, its Git repository and releases,
 schema.org for versions, dates, keywords and the discussion URL, and SPDX
 license IRIs; `ga:softwareProject` links the documentation project to it and
 each manifest package is a `ga:CodePackage` (see `repository.ttl`). The site
-takes its title from the package or repository name, its version chip shows
-the project version: the root package's, else the version every package shares,
-else the highest release tag (`vX.Y.Z`) at or before the documented commit.
-A forge's latest release is not used, since it may postdate that commit. When
-no version is determinable there is no chip. The GraphArch build never stands
-in for it; it appears only in the footer credit and on the provenance page.
-When two sidebar pages share a title, such as a repository README and a
-binding's README, each label adds its source directory, else its source path.
-The home page lists the version, license, and links to the repository,
-issues, discussions, latest release, homepage, registry page (crates.io, PyPI,
-npm, pkg.go.dev) and API reference (docs.rs).
+takes its title from the package or repository name. Documentation contains
+the introduction and guides. A separate Repository tab opens four topic pages:
+Releases, Packages & downloads, Licensing & copyright, and Contributing.
+
+The Releases page shows the root package version, the shared workspace version,
+or the highest reachable release tag at or before the documented commit. A
+forge's latest release is not substituted for a pinned revision. The generator
+version is credited separately in the footer with the generation date.
+Conventional README sections and license/contribution documents are retained in
+the graph and presented in their canonical topic, rather than repeated in the
+sidebar, overview facts box and badge strip. See the
+[repository collector](../collectors/repositories.md#repository-documents-and-package-listings)
+for recognized inputs and evidence limits.
 
 Each page collected from a Git work tree also records its newest and oldest
 change at the build commit (`ga:PageRevision` with `dct:modified`,

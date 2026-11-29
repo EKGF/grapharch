@@ -131,6 +131,10 @@ separate from fenced Mermaid support.
 | `permalink` | Gives the page an explicit website route. |
 | `grapharch.fragment` and `grapharch.fragments` | Identify reusable whole-page or selected-section content. |
 
+Without an explicit `nav_order`, the website home page appears first; other
+pages sort alphabetically by title. Explicit navigation orders and configured
+navigation trees remain authoritative.
+
 Logical identity and navigation are independent of the physical filename.
 See [content and documentation hints](../features/content-and-hints.md) for the
 relationship between subjects, fragments, scopes, profiles, and publication

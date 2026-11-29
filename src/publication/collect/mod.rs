@@ -36,6 +36,7 @@ pub(crate) mod published_artifact;
 mod rdf;
 mod reference_facts;
 mod repository_publications;
+mod repository_sections;
 pub(crate) mod semantic_images;
 mod source;
 pub(crate) mod source_checkout;
@@ -50,7 +51,7 @@ use {
     tokio::task::JoinSet,
 };
 pub(crate) use {
-    authored::GeneratedPage,
+    authored::{GeneratedPage, RepositoryInput},
     image::ImageAsset,
     markdown_images::default_http_image_factory,
 };

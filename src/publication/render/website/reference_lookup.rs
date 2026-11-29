@@ -46,6 +46,23 @@ impl PageLookup<'_> {
 impl ReferenceLookup for PageLookup<'_> {
     fn semantic(&self, value: &str) -> Result<Option<String>> {
         let (page, catalog) = (self.page, self.catalog);
+        if !catalog.relocated_sections.is_empty() {
+            let base = Url::parse(&format!(
+                "https://grapharch.invalid/{}",
+                page.source
+            ))?;
+            if let Ok(resolved) = base.join(value) &&
+                resolved.host_str() == Some("grapharch.invalid") &&
+                resolved.query().is_none() &&
+                let Some(anchor) = resolved.fragment() &&
+                let Some(route) = catalog.relocated_sections.get(&(
+                    resolved.path().trim_start_matches('/').into(),
+                    anchor.into(),
+                ))
+            {
+                return Ok(Some(format!("{}{route}", self.prefix())));
+            }
+        }
         if let Some(href) = catalog
             .targets
             .resolve(value, &format!("{}index.html", page.route))?

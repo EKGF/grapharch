@@ -24,6 +24,7 @@ struct Record<'a> {
 pub(super) async fn write(
     plan: &Plan,
     catalog: &Catalog,
+    header: &super::header::Header,
     stage: &Path,
     files: &mut Vec<String>,
 ) -> Result<()> {
@@ -72,6 +73,24 @@ pub(super) async fn write(
         )
         .await?;
     }
+    if let Some(area) = &header.repository_area {
+        let software = header.software.as_ref().expect("repository metadata");
+        for topic in crate::publication::repository::topic::Topic::ALL {
+            let html = area.body(topic, software)?;
+            let text = {
+                let document = scraper::Html::parse_fragment(&html);
+                // bounded: one capped repository topic body.
+                document.root_element().text().collect::<Vec<_>>().join(" ")
+            };
+            append_record(
+                &mut output,
+                Record { title: topic.title(), route: &topic.route(), text },
+                &mut bytes,
+                &mut count,
+            )
+            .await?;
+        }
+    }
     output.write_all(b"]").await?;
     output.flush().await?;
     tokio::fs::write(stage.join("search.js"), include_str!("search.js"))
@@ -94,6 +113,14 @@ async fn append(
         route: &page.route,
         text:  text(body)?,
     };
+    append_record(output, record, bytes, count).await
+}
+async fn append_record(
+    output: &mut tokio::fs::File,
+    record: Record<'_>,
+    bytes: &mut usize,
+    count: &mut usize,
+) -> Result<()> {
     let data = serde_json::to_vec(&record)?;
     *bytes += data.len() + 1;
     ensure!(
