@@ -1,4 +1,5 @@
 mod decisions;
+mod footer;
 mod metadata;
 #[cfg(test)]
 mod metadata_tests;

@@ -37,6 +37,38 @@ All local links and heading references must resolve. Invalid navigation,
 colliding routes, and unsupported constructs are hard errors. The previous
 complete site remains available if a later generation fails.
 
+## Choose a named website theme
+
+`grapharch build` and `grapharch publication build-site` use the same theme
+selection and website renderer. The command selects how inputs are collected;
+it does not select a design. Repository metadata supplies content, not a theme.
+
+A profile needs only the theme IRI to choose a bundled design:
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+<urn:my:profile> ga:theme ga:RepositoryTheme .
+```
+
+| Theme | Design |
+| --- | --- |
+| `ga:RepositoryTheme` — Repository | The dotenvage design: aligned header, resizable sidebar, wide responsive frame and shared footer. Works with or without software-project facts. |
+| `ga:ReaderTheme` — Reader | The classic reading-oriented website skin. |
+| `ga:EkgfDocumentationTheme` — EKGF documentation | EKGF and OMG identity, documentation tabs and the EKGF footer. |
+| `ga:EkgfProjectTheme` — EKGF project | EKGF project and landing-page presentation. |
+| `ga:EkgfTheme` — EKGF | EKGF community presentation. |
+
+An explicit theme always wins. Without one, the retained `ga:repository` URL
+identifies the GitHub owner. The theme catalogue maps `ekgf` to EKGF documentation
+and `legra-ai` to Repository. Other owners, repositories without a recognized
+owner mapping, and publications without a repository use Repository.
+
+Owner defaults are RDF: a canonical, lowercase GitHub owner IRI can declare
+`ga:defaultWebsiteTheme` in the retained publication definitions. Custom themes
+can inherit a named design with `ga:baseTheme`. Unknown themes and ambiguous
+owner defaults are errors. No GitHub API request is needed to select a theme.
+The selected IRI is visible in the generated `grapharch-theme` meta tag.
+
 ## Model topics, not filenames
 
 Markdown frontmatter supplies a stable logical identity and publication hints:

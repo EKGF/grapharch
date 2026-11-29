@@ -57,7 +57,8 @@ pub(super) async fn begin(
     .builtin()
     {
         crate::publication::theme::Builtin::Specification => "specification",
-        crate::publication::theme::Builtin::Reader => "reader",
+        crate::publication::theme::Builtin::Reader |
+        crate::publication::theme::Builtin::Repository => "reader",
         theme => anyhow::bail!("unsupported HTML profile theme {theme:?}"),
     };
     file.write_all(

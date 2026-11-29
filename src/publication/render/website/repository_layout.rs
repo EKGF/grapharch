@@ -15,10 +15,6 @@ pub(super) fn render(
 ) -> Result<String> {
     let prefix = page.prefix;
     let topic = Area::topic(plan, page.id);
-    let software = header
-        .software
-        .as_ref()
-        .expect("repository layout requires software metadata");
     let docs_current = if topic.is_none() {
         " aria-current=\"page\""
     } else {
@@ -61,14 +57,7 @@ pub(super) fn render(
     } else {
         String::new()
     };
-    let mut repo_links = String::new();
-    for item in Topic::ALL {
-        repo_links.push_str(&format!(
-            "<a href=\"{prefix}{}\">{}</a>",
-            item.route(),
-            esc(item.title())
-        ));
-    }
+    let repo_links = header.repository_links(prefix);
     let search = if header.chrome.search() {
         super::search::button()
     } else {
@@ -81,19 +70,57 @@ pub(super) fn render(
     };
     let body_attr = header.theme.body_attribute();
     let title = esc(&header.title);
-    let heading = page.heading;
-    let body = page.body;
-    let outline = page.outline;
+    let presented = if page.presentation.explicit_hero && !page.report {
+        Some(super::project::sections(
+            &format!("{}{}", page.heading, page.body),
+            page.panels,
+            page.presentation,
+        )?)
+    } else {
+        None
+    };
+    let heading = if presented.is_some() {
+        ""
+    } else {
+        page.heading
+    };
+    let body = presented.as_deref().unwrap_or(page.body);
+    let outline = if page.hidden.outline() {
+        ""
+    } else {
+        page.outline
+    };
     let sidebar_title = if topic.is_some() {
         "Project information"
     } else {
         "Guides"
     };
-    let docs_links = header
-        .repository_area
-        .as_ref()
-        .expect("repository area")
-        .documentation_links(prefix);
+    let docs_links = header.documentation_links(prefix);
+    let repository_nav = if header.repository_area.is_some() {
+        format!(
+            "<nav aria-label=\"Footer \
+             repository\"><h2>Repository</h2>{repo_links}</nav>"
+        )
+    } else {
+        String::new()
+    };
+    let repository_tab = if header.repository_area.is_some() {
+        format!(
+            "<a href=\"{prefix}repository/releases/\"\
+             {repo_current}>Repository</a>"
+        )
+    } else {
+        String::new()
+    };
+    let resources = if header.repository_resources.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<nav class=\"repository-resources\" aria-label=\"Repository \
+             resources\"><h2>Resources</h2>{}</nav>",
+            header.repository_resources
+        )
+    };
     let footer = if let Some(authored) = &header.footer {
         authored.html(prefix, header.chrome.generator_credit())?
     } else {
@@ -104,20 +131,17 @@ pub(super) fn render(
              class=\"repository-wordmark\" \
              href=\"{prefix}\">{title}</a></div><nav aria-label=\"Footer \
              documentation\"><h2>Documentation</h2><a \
-             href=\"{prefix}\">Overview</a>{docs_links}</nav><nav \
-             aria-label=\"Footer \
-             repository\"><h2>Repository</h2>{repo_links}</nav><nav \
-             class=\"repository-resources\" aria-label=\"Repository \
-             resources\"><h2>Resources</h2>{}</nav></div><div \
+             href=\"{prefix}\">Overview</a>{docs_links}</\
+             nav>{repository_nav}{resources}</div><div \
              class=\"repository-footer-bottom\"><div><span \
              class=\"site-footer-credit\">{credit}</span><a \
              href=\"{prefix}provenance.html\">Document \
-             provenance</a></div></div></footer>",
-            software.resource_links()
+             provenance</a></div></div></footer>"
         )
     };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}><div class="repository-site" data-repository-project="{project}"><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header"><div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a><nav class="repository-tabs" aria-label="Main sections"><a href="{prefix}"{docs_current}>Documentation</a><a href="{prefix}repository/releases/"{repo_current}>Repository</a></nav><div class="repository-controls">{search}{source}</div></div></header><div class="repository-frame"><aside class="site-navigation repository-sidebar" data-project="{project}" data-target="{target}"><div class="repository-sidebar-content"><p class="repository-eyebrow">{sidebar_title}</p><nav aria-label="{sidebar_title}">{nav}</nav></div><div id="sidebar-resize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="560" aria-valuenow="240" title="Drag to resize. Arrow keys adjust the width; Enter resets it."></div></aside><div class="repository-content"><main id="main-content" tabindex="-1"><article>{heading}{body}</article>{gallery}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}><div class="repository-site" data-repository-project="{project}"><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header"><div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a><nav class="repository-tabs" aria-label="Main sections"><a href="{prefix}"{docs_current}>Documentation</a>{repository_tab}</nav><div class="repository-controls">{search}{source}</div></div></header><div class="repository-frame"><aside class="site-navigation repository-sidebar" data-project="{project}" data-target="{target}"><div class="repository-sidebar-content"><p class="repository-eyebrow">{sidebar_title}</p><nav aria-label="{sidebar_title}">{nav}</nav></div><div id="sidebar-resize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="560" aria-valuenow="240" title="Drag to resize. Arrow keys adjust the width; Enter resets it."></div></aside><div class="repository-content"><main id="main-content" tabindex="-1"><article>{heading}{body}</article>{gallery}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        theme_iri = esc(header.theme_iri.as_str()),
         page_title = esc(page.title),
         id = esc(page.id),
         revision = esc(plan.revision.as_str()),

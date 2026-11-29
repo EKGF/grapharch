@@ -20,10 +20,9 @@ use {
 
 pub(super) struct Area {
     // bounded: at most 17 conventional documents, each source <=256 KiB.
-    resources:     BTreeMap<String, Topic>,
-    documentation: Vec<(String, String)>,
+    resources: BTreeMap<String, Topic>,
     // bounded: four canonical topics, each at most 1 MiB.
-    bodies:        BTreeMap<Topic, String>,
+    bodies:    BTreeMap<Topic, String>,
 }
 impl Area {
     pub(super) async fn read(
@@ -42,31 +41,12 @@ impl Area {
             resources.len() <= 17,
             "repository documents exceed budget"
         );
-        let mut area = Self {
-            resources,
-            documentation: Vec::new(),
-            bodies: BTreeMap::new(),
-        };
+        let mut area = Self { resources, bodies: BTreeMap::new() };
         for page in catalog.pages.values_mut() {
             if area.resources.contains_key(&page.route) {
                 page.hidden = true;
             }
         }
-        // bounded: three footer guide links plus one candidate during
-        // selection.
-        let mut guides = Vec::new();
-        for page in catalog.pages.values().filter(|p| {
-            !p.asset && !p.hidden && !p.route.is_empty() && p.parent.is_none()
-        }) {
-            guides.push(page);
-            guides
-                .sort_by(|a, b| (a.order, &a.title).cmp(&(b.order, &b.title)));
-            guides.truncate(3);
-        }
-        area.documentation = guides
-            .into_iter()
-            .map(|p| (p.title.clone(), p.route.clone()))
-            .collect();
         let mut entries = Entries::new(plan).await?;
         let mut current = None;
         // bounded: concatenate one selected source page, at most 1 MiB.
@@ -196,19 +176,6 @@ impl Area {
             plan.target.as_str(),
             topic.slug(),
         ])
-    }
-
-    pub(super) fn documentation_links(&self, prefix: &str) -> String {
-        self.documentation
-            .iter()
-            .map(|(title, route)| {
-                format!(
-                    "<a href=\"{prefix}{}\">{}</a>",
-                    esc(route),
-                    esc(title)
-                )
-            })
-            .collect()
     }
 
     pub(super) fn alias(&self, route: &str, prefix: &str) -> Option<String> {
