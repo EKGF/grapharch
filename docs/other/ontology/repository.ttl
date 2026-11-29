@@ -726,6 +726,7 @@ ga:rustModule a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Links a Cargo package to a crate root or a Rust module to a module it declares."@en ;
     dct:description "Links a Cargo package to a crate root or a Rust module to a module it declares."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CodePackage ga:RustModule ) ] ;
     rdfs:range ga:RustModule .
 
 ga:rustModuleBody a owl:ObjectProperty ;
@@ -733,6 +734,7 @@ ga:rustModuleBody a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Links a Rust module to the observed file containing its body."@en ;
     dct:description "Links a Rust module to the observed file containing its body."@en ;
+    rdfs:domain ga:RustModule ;
     rdfs:range ga:RustSourceFile .
 
 ga:rustDeclaration a owl:ObjectProperty ;
@@ -740,6 +742,7 @@ ga:rustDeclaration a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Links a Rust module to a public declaration observed in its body."@en ;
     dct:description "Links a Rust module to a public declaration observed in its body."@en ;
+    rdfs:domain ga:RustModule ;
     rdfs:range ga:RustDeclaration .
 
 ga:rustSourceFile a owl:ObjectProperty ;
@@ -747,6 +750,7 @@ ga:rustSourceFile a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the exact observed input file where a module or declaration was declared."@en ;
     dct:description "Identifies the exact observed input file where a module or declaration was declared."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range ga:RustSourceFile .
 
 ga:rustQualifiedName a owl:DatatypeProperty ;
@@ -754,6 +758,7 @@ ga:rustQualifiedName a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the name as written in its lexical crate and module context."@en ;
     dct:description "Identifies the name as written in its lexical crate and module context."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range xsd:string .
 
 ga:rustKind a owl:DatatypeProperty ;
@@ -761,6 +766,7 @@ ga:rustKind a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The kind observed in the source, such as module, library, function, struct, or trait."@en ;
     dct:description "The kind observed in the source, such as module, library, function, struct, or trait."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range xsd:string .
 
 ga:rustVisibility a owl:DatatypeProperty ;
@@ -768,6 +774,7 @@ ga:rustVisibility a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the visibility as written on a Rust declaration or module."@en ;
     dct:description "Records the visibility as written on a Rust declaration or module."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range xsd:string .
 
 ga:rustSignature a owl:DatatypeProperty ;
@@ -775,6 +782,7 @@ ga:rustSignature a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the declaration header as normalized Rust tokens without executing or storing its body."@en ;
     dct:description "Records the declaration header as normalized Rust tokens without executing or storing its body."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range xsd:string .
 
 ga:rustDocComment a owl:DatatypeProperty ;
@@ -782,6 +790,7 @@ ga:rustDocComment a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A literal authored Rust doc comment or doc attribute observed on a source file, module, or declaration."@en ;
     dct:description "A literal authored Rust doc comment or doc attribute observed on a source file, module, or declaration."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ga:RustSourceFile ) ] ;
     rdfs:range xsd:string .
 
 ga:rustCondition a owl:DatatypeProperty ;
@@ -789,6 +798,7 @@ ga:rustCondition a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A cfg or cfg_attr attached to a collected Rust declaration. Its condition has not been evaluated."@en ;
     dct:description "A cfg or cfg_attr attached to a collected Rust declaration. Its condition has not been evaluated."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range xsd:string .
 
 ga:rustModuleStatus a owl:DatatypeProperty ;
@@ -796,6 +806,7 @@ ga:rustModuleStatus a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records why the source body of a declared module could not be observed."@en ;
     dct:description "Records why the source body of a declared module could not be observed."@en ;
+    rdfs:domain ga:RustModule ;
     rdfs:range xsd:string .
 
 ga:sourceLine a owl:DatatypeProperty ;
@@ -803,6 +814,7 @@ ga:sourceLine a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The one-based line of the source observation."@en ;
     dct:description "The one-based line of the source observation."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range xsd:positiveInteger .
 
 ga:sourceColumn a owl:DatatypeProperty ;
@@ -810,6 +822,7 @@ ga:sourceColumn a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The one-based column of the source observation."@en ;
     dct:description "The one-based column of the source observation."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range xsd:positiveInteger .
 
 ga:rustSourceCommit a owl:DatatypeProperty ;
