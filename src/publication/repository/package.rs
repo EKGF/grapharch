@@ -129,6 +129,7 @@ impl SpdxExpression {
 /// One package declared by a manifest in the repository.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CodePackage {
+    pub(crate) python:        Option<PythonMetadata>,
     pub(crate) ecosystem:     Ecosystem,
     pub(crate) name:          PackageName,
     pub(crate) version:       Option<PackageVersion>,
@@ -148,6 +149,13 @@ pub(crate) struct CodePackage {
 /// Most keywords or categories retained per package.
 pub(crate) const MAX_KEYWORDS: usize = 32;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PythonMetadata {
+    pub(crate) requires_python: Option<String>,
+    pub(crate) dependencies:    Vec<String>, // bounded: manifest field budget.
+    pub(crate) scripts:         std::collections::BTreeMap<String, String>, /* bounded: manifest field budget. */
+}
+
 impl CodePackage {
     pub(crate) fn new(
         ecosystem: Ecosystem,
@@ -157,6 +165,7 @@ impl CodePackage {
         Self {
             ecosystem,
             name,
+            python: None,
             version: None,
             description: None,
             license: None,

@@ -33,6 +33,7 @@ pub(crate) mod people;
 pub mod plantuml;
 mod preamble;
 pub(crate) mod published_artifact;
+pub(crate) mod python;
 mod rdf;
 mod reference_facts;
 mod repository_publications;
