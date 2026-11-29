@@ -155,6 +155,23 @@ Imports reject nonempty datasets. Export includes ownership metadata, retained
 versions, and snapshots. Large-import transaction memory behavior still needs
 scale verification before D2 can be considered complete.
 
+## Inspect a snapshot with MCP
+
+For a retained local publication store, use the snapshot IRI returned by
+`grapharch publication snapshot --store output/kg` to configure a local MCP
+client. Launch GraphArch as the client's stdio server.
+
+```sh
+grapharch publication mcp --store output/kg --snapshot '<snapshot IRI>'
+```
+
+Call `list_packages` to find package IRIs, then `describe_subject` to inspect
+the recorded statements about one IRI. Results include the snapshot IRI and
+indicate truncation. The tools read logical statements in the selected
+snapshot. They expose no writes, arbitrary query execution, or access to
+other revisions in that session. The server holds the existing local store
+open exclusively until the client disconnects.
+
 ## Specialized adapters
 
 `--kind markdown`, `--kind sparql`, `--kind rdf`, and `--kind w3c-specification`
