@@ -7,7 +7,8 @@ impl Catalog {
         // bounded: three selected guides and one candidate.
         let mut guides = Vec::new();
         for page in self.pages.values().filter(|page| {
-            !page.asset &&
+            !self.code.contains(page.id.as_str()) &&
+                !page.asset &&
                 !page.hidden &&
                 !page.route.is_empty() &&
                 page.parent.is_none()

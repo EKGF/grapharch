@@ -450,11 +450,8 @@ async fn plain(
             repository.policy,
         )
         .await?;
-        let rust = super::document::rust_source::overview(
-            &dataset, &view, &writer, &project, &snapshot,
-        )
-        .await?;
-        document::rdf_pages(&dataset, &writer, &project, inventory, rust)
+        let has_code = super::document::code::available(&view).await?;
+        document::rdf_pages(&dataset, &writer, &project, inventory, has_code)
             .await?;
         document::home(&dataset, &writer, &project, &title).await?;
         let images =

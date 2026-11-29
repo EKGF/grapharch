@@ -1,0 +1,245 @@
+//! Code navigation is independent of source file placement and retained in the
+//! KG.
+use {
+    anyhow::Result,
+    std::path::Path,
+    tokio::{fs, process::Command},
+};
+
+async fn write(root: &Path, path: &str, body: &str) -> Result<()> {
+    let file = root.join(path);
+    fs::create_dir_all(file.parent().unwrap()).await?;
+    fs::write(file, body).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[package]\nname='catalog'\nversion='0.1.0'\n",
+    )
+    .await?;
+    write(
+        root.path(),
+        "README.md",
+        "# Catalog\n\nA handbook.\n",
+    )
+    .await?;
+    write(
+        root.path(),
+        "src/lib.rs",
+        "//! Catalog API.\npub mod parser {\n/// A token.\npub struct \
+         Token;\npub type Alias = Token;\npub struct Café;\n}\n",
+    )
+    .await?;
+    write(
+        root.path(),
+        "src/main.rs",
+        "pub struct Runner;\nfn main() {}\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(root.path())
+        .arg("--output")
+        .arg(output.path())
+        .output()
+        .await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let home =
+        fs::read_to_string(output.path().join("site/index.html")).await?;
+    assert!(home.contains(">Code</a>"), "Code tab missing");
+    for route in [
+        "code/modules/",
+        "code/rust/catalog/library/modules/catalog/",
+        "code/rust/catalog/library/modules/catalog/parser/",
+        "code/rust/catalog/library/struct/catalog/parser/Token/",
+        "code/rust/catalog/binary/modules/catalog/",
+        "code/rust/catalog/library/type~20alias/catalog/parser/Alias/",
+        "code/rust/catalog/library/struct/catalog/parser/Caf~c3~a9/",
+    ] {
+        let html = fs::read_to_string(
+            output.path().join("site").join(route).join("index.html"),
+        )
+        .await?;
+        assert!(
+            html.contains("Modules"),
+            "missing module navigation at {route}"
+        );
+        assert!(html.contains("aria-current=\"page\""));
+    }
+    let module = fs::read_to_string(output.path().join(
+        "site/code/rust/catalog/library/modules/catalog/parser/index.html",
+    ))
+    .await?;
+    assert!(module.contains("Token"));
+    assert!(module.contains("A token."));
+    Ok(())
+}
+
+#[tokio::test]
+async fn source_moves_preserve_urls_and_source_free_rendering() -> Result<()> {
+    use grapharch::publication::{
+        dataset::Dataset,
+        quick_build::{BuildOptions, BuildRequest},
+        render::{PublishOutcome, Publisher},
+    };
+    let root = tempfile::tempdir()?;
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[package]\nname='catalog'\nversion='0.1.0'\n",
+    )
+    .await?;
+    write(
+        root.path(),
+        "README.md",
+        "# Catalog\n\nHandbook.\n",
+    )
+    .await?;
+    write(
+        root.path(),
+        "pyproject.toml",
+        "[project]\nname='scraper'\nversion='0.1.0'\n",
+    )
+    .await?;
+    write(root.path(), "src/lib.rs", "pub mod parser;\n").await?;
+    write(
+        root.path(),
+        "src/parser.rs",
+        "/// A token.\npub struct Token;\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    write(
+        root.path(),
+        "src/scraper/__init__.py",
+        "\"\"\"Scraper package.\"\"\"\n",
+    )
+    .await?;
+    write(
+        root.path(),
+        "src/scraper/cli.py",
+        "class Crawler:\n    pass\n",
+    )
+    .await?;
+    for moved in [false, true] {
+        if moved {
+            write(
+                root.path(),
+                "src/lib.rs",
+                "#[path = \"internal/parse.rs\"]\npub mod parser;\n",
+            )
+            .await?;
+            fs::create_dir(root.path().join("src/internal")).await?;
+            fs::rename(
+                root.path().join("src/parser.rs"),
+                root.path().join("src/internal/parse.rs"),
+            )
+            .await?;
+            fs::rename(
+                root.path().join("src/scraper"),
+                root.path().join("scraper"),
+            )
+            .await?;
+        }
+        let (dataset, plan) = BuildRequest {
+            source:  root.path().into(),
+            output:  output.path().join("build"),
+            options: BuildOptions::offline(),
+        }
+        .collect()
+        .await?;
+        let archive = output.path().join("graph.nq");
+        dataset.export(archive.clone()).await?;
+        if moved {
+            fs::remove_dir_all(root.path()).await?;
+        }
+        let restored = Dataset::memory()?;
+        restored.import(archive).await?;
+        let PublishOutcome::Published(site) = Publisher::new(restored)
+            .render(
+                &plan,
+                &output.path().join(if moved { "after" } else { "before" }),
+            )
+            .await?
+        else {
+            panic!("website expected")
+        };
+        let route =
+            "code/rust/catalog/library/struct/catalog/parser/Token/index.html";
+        let html = fs::read_to_string(site.directory.join(route)).await?;
+        assert!(html.contains("A token."));
+        assert!(html.contains(
+            if moved {
+                "src/internal/parse.rs:2"
+            } else {
+                "src/parser.rs:2"
+            }
+        ));
+        let search =
+            fs::read_to_string(site.directory.join("search-index.json"))
+                .await?;
+        assert!(search.contains(
+            "code/rust/catalog/library/struct/catalog/parser/Token/"
+        ));
+        let python =
+            fs::read_to_string(site.directory.join(
+                "code/python/modules/scraper/cli/class/Crawler/index.html",
+            ))
+            .await?;
+        assert!(python.contains(
+            if moved {
+                "scraper/cli.py:1"
+            } else {
+                "src/scraper/cli.py:1"
+            }
+        ));
+        if moved {
+            break;
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn ambiguous_semantic_urls_fail_instead_of_getting_numeric_suffixes()
+-> Result<()> {
+    let source = tempfile::tempdir()?;
+    write(
+        source.path(),
+        "Cargo.toml",
+        "[package]\nname='catalog'\nversion='0.1.0'\n",
+    )
+    .await?;
+    write(source.path(), "README.md", "# Catalog\n").await?;
+    write(
+        source.path(),
+        "src/lib.rs",
+        "#[cfg(feature=\"a\")]\npub struct \
+         Token;\n#[cfg(not(feature=\"a\"))]\npub struct Token;\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path())
+        .output()
+        .await?;
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr)
+            .contains("ambiguous code reference URL")
+    );
+    Ok(())
+}

@@ -1,7 +1,7 @@
 //! Python package and declaration views over the pinned documentation graph.
 use {
     crate::publication::{
-        render::{markup::html_escape as esc, model::Plan},
+        render::markup::html_escape as esc,
         term,
         view::RevisionView,
     },
@@ -105,68 +105,4 @@ fn text(value: &Term) -> Result<&str> {
         Term::Literal(value) => Ok(value.value()),
         _ => anyhow::bail!("Python reference metadata must be literal"),
     }
-}
-
-pub(super) async fn reference_html(plan: &Plan) -> Result<String> {
-    let view = &plan.source;
-    let modules = view.pattern(
-        &format!(
-            "{} {} ?module . ?module {} ?path",
-            plan.project,
-            term("pythonCodeModule"),
-            term("sourcePath")
-        ),
-        0,
-    );
-    let declarations = view.pattern(
-        &format!(
-            "?module {} ?item . ?item {} ?name ; {} ?kind ; {} ?line",
-            term("pythonCodeDeclaration"),
-            term("declarationName"),
-            term("declarationKind"),
-            term("declarationLine")
-        ),
-        1,
-    );
-    let mut rows = plan
-        .dataset
-        .select(format!(
-            "SELECT DISTINCT ?path ?name ?kind ?line WHERE {{ {modules} \
-             OPTIONAL {{ {declarations} }} }}
-         ORDER BY ?path ?line ?name"
-        ))
-        .await?;
-    let mut html = String::new(); // bounded: repository report has a 1 MiB budget.
-    let mut previous = String::new();
-    while let Some(row) = rows.next().await? {
-        let path = text(&row["path"])?;
-        if path != previous {
-            if previous.is_empty() {
-                html.push_str("<section><h2>Python code components</h2>");
-            } else {
-                html.push_str("</ul>");
-            }
-            html.push_str(&format!(
-                "<h3><code>{}</code></h3><ul>",
-                esc(path)
-            ));
-            path.clone_into(&mut previous);
-        }
-        if let Some(name) = row.get("name") {
-            html.push_str(&format!(
-                "<li><code>{}</code> · {} · line {}</li>",
-                esc(text(name)?),
-                esc(text(&row["kind"])?),
-                esc(text(&row["line"])?)
-            ));
-        }
-        ensure!(
-            html.len() <= 1024 * 1024,
-            "Python reference exceeds 1 MiB"
-        );
-    }
-    if !previous.is_empty() {
-        html.push_str("</ul></section>");
-    }
-    Ok(html)
 }

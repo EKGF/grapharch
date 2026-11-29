@@ -143,6 +143,7 @@ impl Navigations {
                             .map(|sections| sections.anchor(owner))
                             .unwrap_or(owner),
                         prefix,
+                        "",
                     )
                 } else {
                     tree.html(None, active, prefix)
@@ -228,7 +229,13 @@ impl Tree {
         self.destination(&self.children[&Some(id.to_owned())][0])
     }
 
-    fn tabs(&self, active: &str, section: &str, prefix: &str) -> String {
+    fn tabs(
+        &self,
+        active: &str,
+        section: &str,
+        prefix: &str,
+        additional: &str,
+    ) -> String {
         let mut html = String::from("<ul>");
         if let Some(roots) = self.children.get(&None) {
             for id in roots {
@@ -256,6 +263,9 @@ impl Tree {
                     esc(&entry.label),
                 ));
             }
+        }
+        if !additional.is_empty() {
+            html.push_str(&format!("<li>{additional}</li>"));
         }
         html.push_str("</ul>");
         html

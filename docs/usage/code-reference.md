@@ -1,0 +1,66 @@
+---
+title: Code reference
+parent: Usage
+grapharch:
+  subject: urn:grapharch:docs:usage:code-reference
+---
+# Code reference
+
+When a repository build collects Rust or Python code, the website adds **Code**
+to its primary navigation. **Code → Modules** shows the complete module tree.
+The sidebar provides a collapsible module tree; module pages list their child
+modules and declarations, grouped by kind. Every declaration has its own page.
+Authored guides remain in Documentation. Repository retains project facts.
+No Code tab is emitted for a publication without selected code-reference pages.
+
+The document stage creates these pages from collected observations. The resolved
+publication plan retains their routes and hierarchy. Rendering and search use
+that pinned graph, including after export/import and removal of the source tree.
+The same behavior applies to repository builds and configured website builds.
+
+## Canonical URLs
+
+Rust routes include the Cargo package, target kind, qualified name and item kind:
+
+- `/code/modules/` — the module overview.
+- `/code/rust/catalog/library/modules/catalog/parser/` — a Rust module.
+- `/code/rust/catalog/library/struct/catalog/parser/Token/` — a Rust structure.
+- `/code/python/modules/scraper/cli/` — a Python module.
+- `/code/python/modules/scraper/cli/class/Crawler/` — a Python class.
+
+Routes do not contain source line numbers, source content hashes or internal
+observation IDs. Moving a Rust module to another file using `#[path]` preserves
+its route. Python qualified names are collected using the repository root or
+conventional `src/` source root, with `__init__.py` representing its package.
+Moving between those two layouts preserves a module's route. Renaming a package,
+module or declaration changes its public identity and route.
+
+Letters, digits, hyphens, underscores and periods retain their spelling. Other
+UTF-8 bytes use reversible `~hh` escapes; the escape character is escaped too.
+Case is preserved. Library and binary target namespaces are distinct even when
+they share a name. Conflicting observations for the same canonical URL fail the
+build instead of choosing one or assigning an unstable numeric suffix.
+
+## Current coverage
+
+Rust collection follows declared modules, including inline modules and external
+module files. It records public declarations, documentation, signatures and
+source evidence without compiling the repository or running macros. Conditional
+compilation, expansion, re-exports, trait implementation members and semantic
+name resolution remain outside this collector's coverage. Documentation comments
+are currently displayed as inert text; rustdoc intra-doc links and executable
+doctests are not interpreted. Verified source links
+identify the observed Git revision; changed local files retain a location without
+claiming to match that revision.
+
+Python collection parses declarations without executing source. Its hierarchy
+uses the collected module names and package directories. Custom import roots,
+runtime import hooks and generated modules require additional collector support.
+Python signatures and documentation comments are not yet collected.
+
+Code-reference generation admits at most 8,192 pages, 32 MiB of retained metadata,
+and 200 KiB per generated page. These are separate from the 256 authored-page
+limit. Exceeding a budget is an explicit error; the module tree is not silently
+truncated. Additional language collectors can contribute their own native module
+or package hierarchy; languages without such a hierarchy can use source
+directories. This release collects Rust and Python only.

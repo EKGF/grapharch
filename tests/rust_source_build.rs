@@ -79,18 +79,33 @@ async fn cargo_workspace_source_becomes_a_linked_documentation_page()
     );
 
     let page = fs::read_to_string(
-        output.join("site/reference/rust-source/index.html"),
+        output
+            .join("site/code/rust/catalog/library/modules/catalog/index.html"),
     )
     .await?;
-    assert!(page.contains("Rust source"));
-    assert!(page.contains("catalog::category::Category"));
-    assert!(page.contains("catalog::category::mapping::parse"));
-    assert!(page.contains("The category recorded by the catalog."));
-    assert!(page.contains("crates/catalog/code/category.rs:2"));
+    assert!(page.contains("Rust"));
+    let category = fs::read_to_string(output.join(
+        "site/code/rust/catalog/library/modules/catalog/category/index.html",
+    ))
+    .await?;
+    let mapping = fs::read_to_string(output.join(
+        "site/code/rust/catalog/library/modules/catalog/category/mapping/\
+         index.html",
+    ))
+    .await?;
+    let item = fs::read_to_string(output.join(
+        "site/code/rust/catalog/library/struct/catalog/category/Category/\
+         index.html",
+    ))
+    .await?;
+    assert!(category.contains("catalog::category::Category"));
+    assert!(mapping.contains("catalog::category::mapping::parse"));
+    assert!(category.contains("The category recorded by the catalog."));
+    assert!(item.contains("crates/catalog/code/category.rs:2"));
     assert!(!page.contains("private_detail"));
     let home = fs::read_to_string(output.join("site/index.html")).await?;
     assert!(home.contains("Authored handbook."));
-    assert!(home.contains("reference/rust-source/"));
+    assert!(home.contains("code/modules/"));
     let graph = fs::read_to_string(output.join("documentation.nq")).await?;
     for fact in [
         "#RustModule>",
@@ -181,22 +196,32 @@ async fn source_links_require_matching_git_bytes_and_selected_checkout_root()
     let checkout_out = output.path().join("checkout");
     build(root, &checkout_out).await?;
     let reference = fs::read_to_string(
-        checkout_out.join("site/reference/rust-source/index.html"),
+        checkout_out
+            .join("site/code/rust/catalog/library/modules/catalog/index.html"),
     )
     .await?;
     assert!(reference.contains("catalog::Tracked"));
-    assert!(reference.contains(&format!(
+    let tracked = fs::read_to_string(checkout_out.join(
+        "site/code/rust/catalog/library/struct/catalog/Tracked/index.html",
+    ))
+    .await?;
+    assert!(tracked.contains(&format!(
         "https://github.com/example/catalog/blob/{commit}/src/lib.rs#L1"
     )));
-    assert!(reference.contains("catalog::generated::Local"));
-    assert!(reference.contains("src/generated.rs:2"));
-    assert!(!reference.contains(&format!("/blob/{commit}/src/generated.rs")));
+    let local = fs::read_to_string(checkout_out.join(
+        "site/code/rust/catalog/library/struct/catalog/generated/Local/index.\
+         html",
+    ))
+    .await?;
+    assert!(local.contains("catalog::generated::Local"));
+    assert!(local.contains("src/generated.rs:2"));
+    assert!(!local.contains(&format!("/blob/{commit}/src/generated.rs")));
 
     let scoped_out = output.path().join("scoped");
     build(&root.join("examples/nested"), &scoped_out).await?;
     assert!(
         !scoped_out
-            .join("site/reference/rust-source/index.html")
+            .join("site/code/rust/catalog/library/modules/catalog/index.html")
             .exists()
     );
     let graph = fs::read_to_string(scoped_out.join("documentation.nq")).await?;

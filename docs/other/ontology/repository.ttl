@@ -832,3 +832,27 @@ ga:rustSourceCommit a owl:DatatypeProperty ;
     dct:description "Identifies the Git commit whose file blob matches the observed Rust source bytes at the recorded path."@en ;
     rdfs:domain ga:RustSourceFile ;
     rdfs:range xsd:string .
+
+
+ga:CodeReferencePage a owl:Class ;
+    rdfs:subClassOf ga:Page ;
+    rdfs:label "Code reference page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A generated reference page for a collected code module or declaration with a canonical semantic route."@en ;
+    dct:description "A generated reference page for a collected code module or declaration with a canonical semantic route."@en .
+
+ga:CodeModulePage a owl:Class ;
+    rdfs:subClassOf ga:CodeReferencePage ;
+    rdfs:label "Code module page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A code reference page representing a package, module or source directory in the module hierarchy."@en ;
+    dct:description "A code reference page representing a package, module or source directory in the module hierarchy."@en .
+
+
+ga:pythonQualifiedName a owl:DatatypeProperty ;
+    rdfs:label "Python qualified module name"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The logical dotted module path collected from a repository-root or src Python package layout, independent of source lines."@en ;
+    dct:description "The logical dotted module path collected from a repository-root or src Python package layout, independent of source lines."@en ;
+    rdfs:domain ga:PythonCodeModule ;
+    rdfs:range xsd:string .

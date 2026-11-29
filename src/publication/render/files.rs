@@ -364,14 +364,15 @@ pub(super) fn validate_artifact_path(value: &str) -> Result<()> {
         !value.is_empty() &&
             value.len() <= 1024 &&
             !value.contains('\\') &&
-            value.split('/').count() <= 16 &&
+            value.split('/').count() <=
+                if value.starts_with("code/") { 72 } else { 16 } &&
             value.split('/').all(|part| {
                 !part.is_empty() &&
                     part != "." &&
                     part != ".." &&
                     part.chars().all(|c| {
                         c.is_ascii_alphanumeric() ||
-                            matches!(c, '.' | '-' | '_')
+                            matches!(c, '.' | '-' | '_' | '~')
                     })
             }),
         "invalid website artifact path {value}"
