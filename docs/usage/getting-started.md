@@ -217,6 +217,19 @@ collects module-level public declarations. A
 declared module whose external source is unavailable is recorded with its
 location and coverage status.
 
+If collected RDF explicitly declares EKGF Data Element Concepts, the website
+includes **Data Elements**. The inventory links to a page per concept, with
+its asserted label or preferred business term, IRI, identifiers, available
+definition, manifestations, and sightings. The pages join assertions across
+the selected RDF contributions and render from the retained graph.
+
+A sighting lists the artifacts, statement roles, and source coordinates the
+RDF declares. A recognized source repository, full commit, relative file
+path, and identified artifact can supply a commit-qualified file link.
+GraphArch preserves declared coordinates because the source vocabulary does
+not specify their indexing convention. The website does not infer concepts
+or sightings from matching field names.
+
 For an existing MkDocs repository, the same command reads `mkdocs.yml` or
 `mkdocs.yaml` and translates supported metadata, navigation, and content settings.
 See [Import MkDocs sites](mkdocs.md) for supported constructs, explicit diagnostics,

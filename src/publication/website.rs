@@ -240,6 +240,7 @@ pub(crate) async fn bind(
     )?
     .document(writer)
     .await?;
+    super::document::data_elements::document(dataset, writer, project).await?;
     navigation::bind(dataset, writer, project).await?;
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
