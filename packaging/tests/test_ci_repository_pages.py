@@ -9,6 +9,16 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/publish-repo
 
 
 class RepositoryPagesWorkflowTests(unittest.TestCase):
+    def test_installer_uses_a_release_with_repository_sections(self):
+        workflow = WORKFLOW.read_text()
+        pin = re.search(
+            r"uses: EKGF/grapharch@[0-9a-f]{40} # v(\d+)\.(\d+)\.(\d+)$",
+            workflow,
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(pin)
+        self.assertGreaterEqual(tuple(map(int, pin.groups())), (0, 2, 41))
+
     def test_build_checks_out_event_revision_and_uploads_only_the_site(self):
         workflow = WORKFLOW.read_text()
         self.assertIn("ref: ${{ github.sha }}", workflow)
