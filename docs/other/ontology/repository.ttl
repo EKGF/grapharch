@@ -702,3 +702,120 @@ ga:PythonConsoleScript a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A console command declared by a Python package manifest."@en ;
     dct:description "A console command declared by a Python package manifest."@en .
+
+ga:RustModule a owl:Class ;
+    rdfs:label "Rust module"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Cargo crate root or a lexically declared Rust module, observed without expanding macros or evaluating the build configuration."@en ;
+    dct:description "A Cargo crate root or a lexically declared Rust module, observed without expanding macros or evaluating the build configuration."@en .
+
+ga:RustDeclaration a owl:Class ;
+    rdfs:label "Rust declaration"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A module-level Rust declaration whose visibility is written as public in the source. This does not assert that the item is reachable from the public crate API."@en ;
+    dct:description "A module-level Rust declaration whose visibility is written as public in the source. This does not assert that the item is reachable from the public crate API."@en .
+
+ga:RustSourceFile a owl:Class ;
+    rdfs:label "Rust source file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A collected repository-relative Rust file at a particular content digest. Locations use one-based lines and columns in the observed source."@en ;
+    dct:description "A collected repository-relative Rust file at a particular content digest. Locations use one-based lines and columns in the observed source."@en .
+
+ga:rustModule a owl:ObjectProperty ;
+    rdfs:label "Rust module"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a Cargo package to a crate root or a Rust module to a module it declares."@en ;
+    dct:description "Links a Cargo package to a crate root or a Rust module to a module it declares."@en ;
+    rdfs:range ga:RustModule .
+
+ga:rustModuleBody a owl:ObjectProperty ;
+    rdfs:label "Rust module body file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a Rust module to the observed file containing its body."@en ;
+    dct:description "Links a Rust module to the observed file containing its body."@en ;
+    rdfs:range ga:RustSourceFile .
+
+ga:rustDeclaration a owl:ObjectProperty ;
+    rdfs:label "Rust module declaration"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a Rust module to a public declaration observed in its body."@en ;
+    dct:description "Links a Rust module to a public declaration observed in its body."@en ;
+    rdfs:range ga:RustDeclaration .
+
+ga:rustSourceFile a owl:ObjectProperty ;
+    rdfs:label "Rust declaration source file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Identifies the exact observed input file where a module or declaration was declared."@en ;
+    dct:description "Identifies the exact observed input file where a module or declaration was declared."@en ;
+    rdfs:range ga:RustSourceFile .
+
+ga:rustQualifiedName a owl:DatatypeProperty ;
+    rdfs:label "Rust lexical qualified name"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Identifies the name as written in its lexical crate and module context."@en ;
+    dct:description "Identifies the name as written in its lexical crate and module context."@en ;
+    rdfs:range xsd:string .
+
+ga:rustKind a owl:DatatypeProperty ;
+    rdfs:label "Rust source kind"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The kind observed in the source, such as module, library, function, struct, or trait."@en ;
+    dct:description "The kind observed in the source, such as module, library, function, struct, or trait."@en ;
+    rdfs:range xsd:string .
+
+ga:rustVisibility a owl:DatatypeProperty ;
+    rdfs:label "Rust lexical visibility"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the visibility as written on a Rust declaration or module."@en ;
+    dct:description "Records the visibility as written on a Rust declaration or module."@en ;
+    rdfs:range xsd:string .
+
+ga:rustSignature a owl:DatatypeProperty ;
+    rdfs:label "Rust declaration signature"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the declaration header as normalized Rust tokens without executing or storing its body."@en ;
+    dct:description "Records the declaration header as normalized Rust tokens without executing or storing its body."@en ;
+    rdfs:range xsd:string .
+
+ga:rustDocComment a owl:DatatypeProperty ;
+    rdfs:label "Rust doc comment"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A literal authored Rust doc comment or doc attribute observed on a source file, module, or declaration."@en ;
+    dct:description "A literal authored Rust doc comment or doc attribute observed on a source file, module, or declaration."@en ;
+    rdfs:range xsd:string .
+
+ga:rustCondition a owl:DatatypeProperty ;
+    rdfs:label "Rust source condition"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A cfg or cfg_attr attached to a collected Rust declaration. Its condition has not been evaluated."@en ;
+    dct:description "A cfg or cfg_attr attached to a collected Rust declaration. Its condition has not been evaluated."@en ;
+    rdfs:range xsd:string .
+
+ga:rustModuleStatus a owl:DatatypeProperty ;
+    rdfs:label "Rust module source status"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records why the source body of a declared module could not be observed."@en ;
+    dct:description "Records why the source body of a declared module could not be observed."@en ;
+    rdfs:range xsd:string .
+
+ga:sourceLine a owl:DatatypeProperty ;
+    rdfs:label "Source line"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The one-based line of the source observation."@en ;
+    dct:description "The one-based line of the source observation."@en ;
+    rdfs:range xsd:positiveInteger .
+
+ga:sourceColumn a owl:DatatypeProperty ;
+    rdfs:label "Source column"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The one-based column of the source observation."@en ;
+    dct:description "The one-based column of the source observation."@en ;
+    rdfs:range xsd:positiveInteger .
+
+ga:rustSourceCommit a owl:DatatypeProperty ;
+    rdfs:label "Verified Rust source commit"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Identifies the Git commit whose file blob matches the observed Rust source bytes at the recorded path."@en ;
+    dct:description "Identifies the Git commit whose file blob matches the observed Rust source bytes at the recorded path."@en ;
+    rdfs:domain ga:RustSourceFile ;
+    rdfs:range xsd:string .

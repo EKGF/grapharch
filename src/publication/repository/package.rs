@@ -144,6 +144,17 @@ pub(crate) struct CodePackage {
     pub(crate) manifest:      String,
     /// Whether the package may be published to its registry.
     pub(crate) published:     bool,
+    pub(super) rust_targets:  Vec<RustTarget>, /* bounded by the Cargo
+                                                * target limit. */
+}
+
+/// A library or binary explicitly named by Cargo or conventionally located.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct RustTarget {
+    pub(super) name:  String,
+    pub(super) kind:  &'static str,
+    pub(super) paths: Vec<String>, /* bounded: at most three conventional
+                                    * locations. */
 }
 
 /// Most keywords or categories retained per package.
@@ -176,6 +187,7 @@ impl CodePackage {
             categories: Vec::new(),
             manifest,
             published: true,
+            rust_targets: Vec::new(),
         }
     }
 

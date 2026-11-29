@@ -144,11 +144,6 @@ impl Inventory {
         .with_budget(budget)
         .files()
         .await?;
-        ensure!(
-            !files.is_empty(),
-            "no supported Markdown or RDF sources found in {}",
-            source.display()
-        );
         Ok(Self {
             root: source.to_owned(),
             files,
