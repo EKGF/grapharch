@@ -1,6 +1,7 @@
 //! The documented software project, read from the repository facts in the
 //! pinned graph, for canonical repository pages and resource links.
 mod presentation;
+mod python;
 
 use {
     super::{super::model::Plan, catalog::Catalog},
@@ -28,6 +29,7 @@ pub(super) struct FactLink {
 #[derive(Default)]
 pub(super) struct Software {
     pub(super) version:      Option<String>,
+    python_code:             String,
     pub(super) license:      Option<(String, Option<String>)>,
     pub(super) links:        Vec<FactLink>, // bounded: MAX_LINKS.
     pub(super) listings:     Vec<FactLink>, // bounded: MAX_LINKS.
@@ -44,6 +46,9 @@ const MAX_PACKAGES: usize = 64;
 /// One package of a workspace: name, version and registry page.
 pub(super) struct PackageFact {
     pub(super) name:    String,
+    manifest:           String,
+    description:        Option<String>,
+    python:             python::PackageMetadata,
     pub(super) version: Option<String>,
 }
 
@@ -89,6 +94,7 @@ impl Software {
                 literal(view.optional(&repository, "latestTag").await?);
         }
         software.packages = Self::packages(view, &project).await?;
+        software.python_code = python::reference_html(plan).await?;
         if let Some(expression) =
             literal(view.optional(&project, "licenseExpression").await?)
         {
@@ -258,6 +264,12 @@ impl Software {
             };
             packages.push(PackageFact {
                 name,
+                manifest: view.text(package, "manifestPath").await?,
+                description: text(
+                    view.optional_by(package, &predicate(DOAP, "shortdesc"))
+                        .await?,
+                ),
+                python: python::PackageMetadata::read(view, package).await?,
                 version: text(
                     view.optional_by(
                         package,

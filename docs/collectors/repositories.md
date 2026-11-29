@@ -122,3 +122,18 @@ is stored per documentation-project IRI in browser local storage. Mobile screens
 use compact navigation; wider screens expand the frame to 2,160 pixels. The
 footer records the generator version and UTC generation date and links to the
 repository host and recorded package listings.
+
+## Python package metadata and source declarations
+
+For a zero-configuration build, GraphArch reads PEP 621 project metadata
+from `pyproject.toml`. **Repository → Packages & downloads** shows the
+package description, supported Python versions, runtime requirements and
+console commands with their declared entry points. These details can
+be shown for a package that has no observed registry listing.
+
+When the documentation root contains `pyproject.toml`, the source
+collector parses Python files at the root and beneath `src/`, subject
+to the usual discovery exclusions. It records source paths and the
+names and line numbers of top-level functions, classes and class
+methods. GraphArch never executes the Python it collects. The same
+Packages page renders the code components from the retained graph.
