@@ -396,7 +396,7 @@ impl Collector for MarkdownFile {
                 ]);
                 revision = format!("repository-document-v1:{revision}");
             }
-            revision = format!("site-page-v11:{source}:{revision}");
+            revision = format!("site-page-v12:{source}:{revision}");
             subject = Some(fragment.clone());
             metadata.push(input.quad(
                 &input.fragment_id(),

@@ -15,8 +15,8 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
     let source = tempfile::tempdir()?;
     for (path,text) in [
         ("Cargo.toml", "[package]\nname=\"pets\"\nversion=\"3.1.4\"\nlicense=\"MIT\"\nrepository=\"https://github.com/example/pets\"\n"),
-        ("README.md", "---\ngrapharch:\n  subject: urn:pets:overview\n---\n# Pets\n\n[![Crates](https://img.shields.io/crates/v/pets.svg)](https://crates.io/crates/pets)\n\nPet care.\n\n## License\n\nCopyright the pet authors. Extra source attribution. See [MIT](LICENSE-MIT).\n\n## Contributing\n\nRead the [guide](CONTRIBUTING.md).\n"),
-        ("CONTRIBUTING.md", "# Contributing\n\nRun the pet tests before submitting.\n"),
+        ("README.md", "---\ngrapharch:\n  subject: urn:pets:overview\n---\n# Pets\n\n[![Crates](https://img.shields.io/crates/v/pets.svg)](https://crates.io/crates/pets)\n\nPet care. [Legal](#license) and [terms](README.md#license).\n\n## License\n\nCopyright the pet authors. Extra source attribution. See [MIT](LICENSE-MIT).\n\n## Contributing\n\nRead the [guide](CONTRIBUTING.md).\n"),
+        ("CONTRIBUTING.md", "# Contributing\n\nRun the pet tests before submitting.\n\n## Development setup\n\nInstall the tools.\n\n## Tests\n\nRun cargo test.\n"),
         ("LICENSE-MIT", "MIT License\n\nCopyright the pet authors.\n"),
     ] { tokio::fs::write(source.path().join(path),text).await?; }
     let out = tempfile::tempdir()?;
@@ -52,6 +52,11 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
         .text()
         .collect::<String>();
     assert!(article.contains("Pet care"));
+    assert_eq!(
+        doc.select(&sel("article a[href=\"repository/licensing/\"]"))
+            .count(),
+        2
+    );
     assert!(!article.contains("Copyright"), "{article}");
     assert_eq!(
         doc.select(&sel("article img")).count(),
@@ -125,6 +130,14 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
     )
     .await?;
     assert!(contributing.contains("Run the pet tests"));
+    assert!(
+        contributing.contains(">Development setup</h2>"),
+        "{contributing}"
+    );
+    assert!(
+        contributing.contains(">Tests</h2>"),
+        "{contributing}"
+    );
     assert!(
         tokio::fs::read_to_string(site.directory.join("sidebar-resize.js"))
             .await?

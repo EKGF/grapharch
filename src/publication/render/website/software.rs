@@ -1,5 +1,5 @@
 //! The documented software project, read from the repository facts in the
-//! pinned graph: the version chip and the home page's project facts.
+//! pinned graph, for canonical repository pages and resource links.
 mod presentation;
 
 use {

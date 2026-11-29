@@ -292,8 +292,15 @@ pub(super) fn link(
             .decisions
             .get(&(page.source.clone(), value.to_owned()))
         {
-            Some(decided) => decided.clone(),
-            None => {
+            Some(decided)
+                if catalog
+                    .pages
+                    .get(page.id.as_str())
+                    .is_some_and(|original| original.route == page.route) =>
+            {
+                decided.clone()
+            },
+            _ => {
                 let lookup =
                     super::reference_lookup::PageLookup { page, catalog };
                 ReferenceClassifier::new(&lookup, catalog.link_policy)

@@ -4,6 +4,7 @@ mod metadata;
 mod metadata_tests;
 mod navigation_labels;
 mod references;
+mod repository_sections;
 pub(super) mod revisions;
 mod source_aliases;
 use {
@@ -38,70 +39,73 @@ pub(super) struct Page {
 pub(super) struct Catalog {
     pub abbreviations:
         std::sync::Arc<super::super::abbreviations::Abbreviations>,
-    pub conformance:      super::super::normative::Conformance,
-    pub pages:            BTreeMap<String, Page>,
+    pub conformance:        super::super::normative::Conformance,
+    pub pages:              BTreeMap<String, Page>,
     // bounded: one owner per selected fragment, at most PUBLICATION_ENTRIES.
-    owners:               HashMap<NamedNode, NamedNode>,
-    pub fragment_anchors: HashMap<String, String>,
-    pub sources:          HashMap<String, String>,
-    pub subjects:         HashMap<String, (String, String)>,
-    pub routes:           HashMap<String, String>,
+    owners:                 HashMap<NamedNode, NamedNode>,
+    pub fragment_anchors:   HashMap<String, String>,
+    pub sources:            HashMap<String, String>,
+    pub subjects:           HashMap<String, (String, String)>,
+    pub routes:             HashMap<String, String>,
+    pub relocated_sections: HashMap<(String, String), String>,
     pub references: HashMap<(String, String), (String, String, Option<String>)>,
-    pub presentations:    HashSet<(String, String)>,
-    pub projections:      HashMap<String, super::interactive_svg::Projection>,
+    pub presentations:      HashSet<(String, String)>,
+    pub projections:        HashMap<String, super::interactive_svg::Projection>,
     /// Entry files of the project's targets, for links by target IRI.
-    pub targets:          crate::publication::target_links::TargetLinks,
+    pub targets:            crate::publication::target_links::TargetLinks,
     /// The website's own public locations, for links into the website.
-    pub bases:            super::site_base::SiteBases,
+    pub bases:              super::site_base::SiteBases,
     /// Where links to uncollected repository files point, when declared.
-    pub source_links:     Option<crate::publication::source_link::SourceLinks>,
+    pub source_links: Option<crate::publication::source_link::SourceLinks>,
     /// Registered sibling websites that repository links lead to.
-    pub siblings:         super::site_registry::SiteRegistry,
+    pub siblings:           super::site_registry::SiteRegistry,
     /// Whether broken references fail the build.
-    pub link_policy:      crate::publication::reference::LinkPolicy,
+    pub link_policy:        crate::publication::reference::LinkPolicy,
     /// Every decided reference, published as RDF.
-    pub recorder:         crate::publication::reference::ReferenceRecorder,
+    pub recorder:           crate::publication::reference::ReferenceRecorder,
     /// Whether each recorded relative reference names a repository file.
-    pub repository_files: HashMap<(String, String), bool>,
+    pub repository_files:   HashMap<(String, String), bool>,
     /// The decision for each recorded reference, made before rendering.
-    pub decisions:        decisions::Decisions,
+    pub decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
-    pub last_updated:     HashMap<String, revisions::PageDates>,
+    pub last_updated:       HashMap<String, revisions::PageDates>,
 }
 impl Catalog {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let started = Instant::now();
         let mut catalog = Self {
-            abbreviations:    plan.abbreviations.clone(),
-            conformance:      plan.conformance,
-            pages:            BTreeMap::new(),
-            owners:           HashMap::new(),
-            fragment_anchors: HashMap::new(),
-            sources:          HashMap::new(),
-            subjects:         HashMap::new(),
-            routes:           HashMap::new(),
-            references:       HashMap::new(),
-            presentations:    HashSet::new(),
-            projections:      HashMap::new(),
-            targets:          plan.targets.clone(),
-            bases:            super::site_base::SiteBases::read(plan).await?,
+            abbreviations:      plan.abbreviations.clone(),
+            conformance:        plan.conformance,
+            pages:              BTreeMap::new(),
+            owners:             HashMap::new(),
+            fragment_anchors:   HashMap::new(),
+            sources:            HashMap::new(),
+            subjects:           HashMap::new(),
+            routes:             HashMap::new(),
+            references:         HashMap::new(),
+            relocated_sections: HashMap::new(),
+            presentations:      HashSet::new(),
+            projections:        HashMap::new(),
+            targets:            plan.targets.clone(),
+            bases:              super::site_base::SiteBases::read(plan).await?,
             source_links:
                 crate::publication::source_link::SourceLinks::read(
                     &plan.source,
                     &plan.project,
                 )
                 .await?,
-            siblings:         super::site_registry::SiteRegistry::read(plan)
+            siblings:           super::site_registry::SiteRegistry::read(plan)
                 .await?,
-            link_policy:      crate::publication::reference::LinkPolicy::read(
-                &plan.source,
-                &plan.project,
-            )
-            .await?,
-            recorder:         Default::default(),
-            repository_files: HashMap::new(),
-            decisions:        HashMap::new(),
-            last_updated:     HashMap::new(),
+            link_policy:
+                crate::publication::reference::LinkPolicy::read(
+                    &plan.source,
+                    &plan.project,
+                )
+                .await?,
+            recorder:           Default::default(),
+            repository_files:   HashMap::new(),
+            decisions:          HashMap::new(),
+            last_updated:       HashMap::new(),
         };
         let mut rows = plan.entries().await?;
         let mut current: Option<NamedNode> = None;
@@ -225,6 +229,7 @@ impl Catalog {
             routes = catalog.pages.len()
         );
         references::read(plan, &mut catalog).await?;
+        repository_sections::read(plan, &mut catalog).await?;
         decisions::read(plan, &mut catalog).await?;
         revisions::read(plan, &mut catalog).await?;
         // Keep only compact headings and page metadata after indexing.

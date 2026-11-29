@@ -68,27 +68,26 @@ impl Area {
             .map(|p| (p.title.clone(), p.route.clone()))
             .collect();
         let mut entries = Entries::new(plan).await?;
+        let mut current = None;
+        // bounded: concatenate one selected source page, at most 1 MiB.
+        let mut body = String::new();
         while let Some(entry) = entries.next(plan).await? {
             let owner = catalog.owner(&entry.fragment)?;
-            let page = catalog.page(&owner)?;
-            let Some(topic) = area.resources.get(&page.route).copied() else {
-                continue
-            };
-            let mut canonical = page.clone();
-            canonical.route = topic.route();
-            let body = markdown::render(
-                strip_title(&entry.body),
-                &canonical,
-                catalog,
-                false,
-            )?
-            .html;
-            let heading = if topic == Topic::Licensing {
-                format!("<h2>{}</h2>", esc(&page.source))
-            } else {
-                String::new()
-            };
-            area.append(topic, &format!("{heading}{body}"))?;
+            if current.as_ref().is_some_and(|previous| previous != &owner) {
+                area.retain_page(catalog, current.as_ref().unwrap(), &body)?;
+                body.clear();
+            }
+            current = Some(owner.clone());
+            if area.resources.contains_key(&catalog.page(&owner)?.route) {
+                ensure!(
+                    body.len() + entry.body.len() <= 1024 * 1024,
+                    "repository source page exceeds 1 MiB content budget"
+                );
+                body.push_str(&entry.body);
+            }
+        }
+        if let Some(owner) = current {
+            area.retain_page(catalog, &owner, &body)?;
         }
         if let Some(home) =
             catalog.pages.values().find(|page| page.route.is_empty())
@@ -151,6 +150,29 @@ impl Area {
             );
         }
         Ok(area)
+    }
+
+    fn retain_page(
+        &mut self,
+        catalog: &Catalog,
+        owner: &NamedNode,
+        source: &str,
+    ) -> Result<()> {
+        let page = catalog.page(owner)?;
+        let Some(topic) = self.resources.get(&page.route).copied() else {
+            return Ok(())
+        };
+        let mut canonical = page.clone();
+        canonical.route = topic.route();
+        let body =
+            markdown::render(strip_title(source), &canonical, catalog, false)?
+                .html;
+        let heading = if topic == Topic::Licensing {
+            format!("<h2>{}</h2>", esc(&page.source))
+        } else {
+            String::new()
+        };
+        self.append(topic, &format!("{heading}{body}"))
     }
 
     fn append(&mut self, topic: Topic, body: &str) -> Result<()> {

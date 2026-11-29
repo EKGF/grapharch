@@ -50,24 +50,23 @@ impl Software {
                         ));
                     }
                 }
-                if let Some((_, url)) = self.forge() {
-                    if let Ok(parsed) = url::Url::parse(url) &&
-                        matches!(
-                            parsed.host_str(),
-                            Some("github.com" | "gitlab.com")
-                        )
-                    {
-                        let path = if parsed.host_str() == Some("gitlab.com") {
-                            "/-/releases"
-                        } else {
-                            "/releases"
-                        };
-                        body.push_str(&format!(
-                            "<p><a href=\"{}{path}\">Previous releases and \
-                             changelogs</a></p>",
-                            esc(url.trim_end_matches('/'))
-                        ));
-                    }
+                if let Some((_, url)) = self.forge() &&
+                    let Ok(parsed) = url::Url::parse(url) &&
+                    matches!(
+                        parsed.host_str(),
+                        Some("github.com" | "gitlab.com")
+                    )
+                {
+                    let path = if parsed.host_str() == Some("gitlab.com") {
+                        "/-/releases"
+                    } else {
+                        "/releases"
+                    };
+                    body.push_str(&format!(
+                        "<p><a href=\"{}{path}\">Previous releases and \
+                         changelogs</a></p>",
+                        esc(url.trim_end_matches('/'))
+                    ));
                 }
                 body
             },

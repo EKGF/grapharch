@@ -97,6 +97,11 @@ pub(super) fn collect(
             ),
             input.quad(
                 &part,
+                "headingAnchor",
+                Literal::new_simple_literal(super::page::slug(title)),
+            ),
+            input.quad(
+                &part,
                 "format",
                 Literal::new_simple_literal("text/markdown"),
             ),
