@@ -142,8 +142,9 @@ impl PageWriter<'_> {
                     esc(&ancestor.title)
                 ));
             }
-            let previous_next = if let Some((authored_breadcrumbs, neighbors)) =
-                header.navigation.context(id.as_str(), &prefix)
+            let previous_next = if !catalog.code.contains(id.as_str()) &&
+                let Some((authored_breadcrumbs, neighbors)) =
+                    header.navigation.context(id.as_str(), &prefix)
             {
                 breadcrumbs = authored_breadcrumbs;
                 neighbors

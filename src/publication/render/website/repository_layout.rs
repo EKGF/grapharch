@@ -118,7 +118,10 @@ pub(super) fn render(
         page.heading
     };
     let body = presented.as_deref().unwrap_or(page.body);
-    let trail = if code_page && !page.breadcrumbs.is_empty() {
+    let trail = if code_page &&
+        header.chrome.breadcrumbs() &&
+        !page.breadcrumbs.is_empty()
+    {
         format!(
             "<nav class=\"breadcrumbs code-breadcrumbs\" \
              aria-label=\"Breadcrumb\">{}{}</nav>",

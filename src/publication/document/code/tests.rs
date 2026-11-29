@@ -1,7 +1,7 @@
 use {
     super::*,
     crate::publication::{dataset::identity, view::RevisionView},
-    oxrdf::Literal,
+    oxrdf::{Literal, Term},
 };
 
 async fn source(
@@ -22,7 +22,7 @@ async fn source(
             revision,
         )
         .await?;
-    for (s, predicate, o) in [
+    let facts: [(NamedNode, NamedNode, Term); 8] = [
         (
             p.clone(),
             term("codePackage"),
@@ -59,7 +59,8 @@ async fn source(
             term("sourcePath"),
             Literal::new_simple_literal("src/lib.rs").into(),
         ),
-    ] {
+    ];
+    for (s, predicate, o) in facts {
         stream
             .write(Quad::new(
                 s,
@@ -70,7 +71,7 @@ async fn source(
             .await?;
     }
     if member {
-        for (s, predicate, o) in [
+        let facts: [(NamedNode, NamedNode, Term); 5] = [
             (
                 root,
                 term("rustDeclaration"),
@@ -96,7 +97,8 @@ async fn source(
                 term("sourceLine"),
                 Literal::from(2).into(),
             ),
-        ] {
+        ];
+        for (s, predicate, o) in facts {
             stream
                 .write(Quad::new(
                     s,

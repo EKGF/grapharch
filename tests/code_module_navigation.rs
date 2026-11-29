@@ -243,3 +243,90 @@ async fn ambiguous_semantic_urls_fail_instead_of_getting_numeric_suffixes()
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn configured_themes_keep_code_outside_authored_sections() -> Result<()> {
+    use grapharch::publication::{
+        dataset::Dataset,
+        render::{PublishOutcome, Publisher},
+        website,
+    };
+    for theme in [
+        "RepositoryTheme",
+        "ReaderTheme",
+        "EkgfDocumentationTheme",
+        "EkgfProjectTheme",
+    ] {
+        let source = tempfile::tempdir()?;
+        write(
+            source.path(),
+            "index.md",
+            "---\ngrapharch:\n  subject: urn:home\n---\n# Home\n",
+        )
+        .await?;
+        let definitions = format!(
+            r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>.
+@prefix dct:<http://purl.org/dc/terms/>.
+<urn:p> a ga:Project; dct:title "Catalog"; ga:target <urn:t>; ga:codePackage <urn:package>.
+<urn:t> a ga:Target; ga:scope <urn:s>; ga:profile <urn:f>; ga:renderer ga:WebsiteRenderer; ga:destination "site".
+<urn:s> a ga:Scope.
+<urn:f> a ga:Profile; ga:theme ga:{theme}; ga:layout "sectioned"; ga:navigation <urn:nav>.
+<urn:nav> a ga:Navigation; dct:title "Main"; ga:navigationRegion "primary"; ga:navigationEntry <urn:entry>.
+<urn:entry> a ga:NavigationEntry; ga:order 1; dct:title "Documentation"; ga:page <urn:home>.
+<urn:package> a ga:CodePackage; <http://usefulinc.com/ns/doap#name> "catalog"; ga:manifestPath "Cargo.toml"; ga:ecosystem ga:CargoEcosystem; ga:rustModule <urn:root>.
+<urn:root> a ga:RustModule; ga:rustQualifiedName "catalog"; ga:rustKind "library"; ga:rustSourceFile <urn:file>; ga:sourceLine 1; ga:rustDeclaration <urn:item>.
+<urn:file> a ga:RustSourceFile; ga:sourcePath "src/lib.rs".
+<urn:item> a ga:RustDeclaration; ga:rustQualifiedName "catalog::Token"; ga:rustKind "struct"; ga:rustSourceFile <urn:file>; ga:sourceLine 2.
+"#
+        );
+        write(source.path(), "project.ttl", &definitions).await?;
+        let built = website::collect(
+            source.path(),
+            &source.path().join("project.ttl"),
+            "urn:p",
+            "urn:t",
+            2,
+        )
+        .await?;
+        let output = tempfile::tempdir()?;
+        let archive = output.path().join("graph.nq");
+        built.dataset.export(archive.clone()).await?;
+        source.close()?;
+        let restored = Dataset::memory()?;
+        restored.import(archive).await?;
+        let PublishOutcome::Published(site) = Publisher::new(restored)
+            .render(&built.plan, output.path())
+            .await?
+        else {
+            panic!("website expected")
+        };
+        let html =
+            fs::read_to_string(site.directory.join(
+                "code/rust/catalog/library/struct/catalog/Token/index.html",
+            ))
+            .await?;
+        assert!(
+            html.contains(">Code</a>"),
+            "{theme}: missing Code tab"
+        );
+        assert!(
+            html.contains("code-navigation"),
+            "{theme}: missing code hierarchy"
+        );
+        assert!(
+            html.contains("code/modules/\">Modules</a>"),
+            "{theme}: missing module breadcrumb"
+        );
+        let doc = scraper::Html::parse_document(&html);
+        let trail = scraper::Selector::parse(".breadcrumbs a").unwrap();
+        assert!(
+            doc.select(&trail).any(|a| {
+                a.value()
+                    .attr("href")
+                    .is_some_and(|v| v.ends_with("code/modules/"))
+            }),
+            "{theme}: missing canonical module breadcrumbs"
+        );
+    }
+    Ok(())
+}
