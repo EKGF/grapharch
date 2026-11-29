@@ -3,23 +3,23 @@
 Generate documentation websites, specifications, and PDFs from a documentation
 knowledge graph. The package installs the `grapharch` command.
 
-After the first package release is published, choose an installation method:
+Install with uv:
 
 ```sh
 uv tool install grapharch
-```
-
-Or install GraphArch in a project environment:
-
-```sh
-python -m pip install grapharch
-grapharch --help
 ```
 
 For an isolated one-off invocation:
 
 ```sh
 uvx grapharch --help
+```
+
+Or install GraphArch in an activated Python virtual environment:
+
+```sh
+python -m pip install grapharch
+grapharch --help
 ```
 
 Pin a GraphArch version in your dependency configuration for reproducible CI.

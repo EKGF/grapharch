@@ -10,67 +10,153 @@ permalink: /usage/getting-started/
 
 # Getting started
 
-Install GraphArch and point it at your content. Start without configuration;
-add publication hints when you need to control the result.
+GraphArch is a native command-line executable. Choose one installation method
+below; uv is the recommended option. Python packages include the executable
+and need no Python dependencies or Rust compiler.
 
-Standalone binaries are available from GitHub Releases. Package-manager channels
-remain subject to their separate publication status below.
+## Install with uv
 
-## Install a prebuilt binary
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then:
 
-Download the archive for your platform from
-[GitHub Releases](https://github.com/EKGF/grapharch/releases). Each archive has an
-adjacent SHA-256 checksum file. Verify the download, extract it, and put
-`grapharch` (or `grapharch.exe` on Windows) in a directory on your `PATH`.
+```sh
+uv tool install grapharch
+```
 
-The release platforms are:
+Run once in an isolated environment without a persistent tool installation:
 
-| System | CPU | Requirement |
-| --- | --- | --- |
-| Linux | x64 or ARM64 | glibc 2.28 or newer |
-| macOS | Apple silicon (ARM64) | macOS 11 or newer; Intel Macs are not supported |
-| Windows | x64 or ARM64 | Native Windows executable |
+```sh
+uvx grapharch --help
+```
 
-Musl-based Linux distributions and 32-bit systems are not included in this
-release matrix. Select the archive for the system where GraphArch will run.
+For a uv-managed project, add it to the project's development dependencies:
 
-### Install with cargo-binstall
+```sh
+uv add --dev grapharch
+uv run grapharch --help
+```
 
-With [cargo-binstall](https://github.com/cargo-bins/cargo-binstall) installed:
+Commit `uv.lock` to keep the project's tool version reproducible.
+
+Upgrade an installed tool with `uv tool upgrade grapharch`. If the command is
+not on your `PATH`, run `uv tool update-shell` and restart your terminal.
+
+## Install with pip
+
+In an activated Python virtual environment:
+
+```sh
+python -m pip install grapharch
+```
+
+Upgrade with `python -m pip install --upgrade grapharch`. On Windows you can
+use `py -m pip` instead of `python -m pip`.
+
+## Install with pipx
+
+For an isolated installation using pipx:
+
+```sh
+pipx install grapharch
+```
+
+Upgrade with `pipx upgrade grapharch`.
+
+## Install with Homebrew
+
+On macOS (Apple silicon) or Linux, use the
+[EKGF tap](https://github.com/EKGF/homebrew-tap):
+
+```sh
+brew install ekgf/tap/grapharch
+```
+
+Upgrade with `brew upgrade grapharch`.
+
+## Download a standalone executable
+
+Download the ZIP for your system from
+[GitHub Releases](https://github.com/EKGF/grapharch/releases). Check its
+SHA-256 checksum against the adjacent `.sha256` file, extract the archive,
+and put `grapharch` (or `grapharch.exe` on Windows) in a directory on your
+`PATH`. No Python, Node.js or Rust installation is needed.
+
+Choose the archive ending in the target from the platform table below.
+To upgrade, replace the executable with the one from the desired release.
+
+## Install with Cargo
+
+With [cargo-binstall](https://github.com/cargo-bins/cargo-binstall) installed,
+download the prebuilt executable:
 
 ```sh
 cargo binstall grapharch
 ```
 
-This downloads the prebuilt executable for your system. Unsupported platforms
-or missing release files fail installation.
+To compile and install the published Rust crate instead:
 
-### Other installation channels
+```sh
+cargo install grapharch --locked
+```
 
-These commands require a published package version; see [PyPI](https://pypi.org/project/grapharch/)
-and [npm](https://www.npmjs.com/package/@ekgf/grapharch) for available versions.
-Each channel installs the same CLI:
+Cargo installs into `~/.cargo/bin`; ensure that directory is on your `PATH`.
+Compiling requires a Rust toolchain and the tool's build prerequisites;
+see the contributor guide linked below.
 
-| Channel | Install or run |
-| --- | --- |
-| Homebrew (macOS on Apple silicon, Linux) | `brew install ekgf/tap/grapharch` |
-| Python with uv | `uv tool install grapharch`, or `uvx grapharch --help` for an isolated run |
-| Python with pip | `python -m pip install grapharch` |
-| npm project dependency | `npm install --save-dev @ekgf/grapharch`, then `npx grapharch --help` |
+## Install with npm
 
-For a repeatable CI build, pin an exact released version instead of tracking the
-latest package. A missing binary or unsupported platform is an installation
-error; these installers do not silently compile GraphArch from source.
+For a Node.js project:
+
+```sh
+npm install --save-dev @ekgf/grapharch
+npx grapharch --help
+```
+
+For a global installation:
+
+```sh
+npm install --global @ekgf/grapharch
+```
+
+The npm package requires Node.js 20 or newer and installs the native
+executable through an exact-version platform package. Keep optional
+dependencies enabled. It does not download a replacement or compile at runtime.
+Upgrade a project with `npm install --save-dev @ekgf/grapharch@latest`, or a
+global installation with `npm install --global @ekgf/grapharch@latest`.
+
+## Supported platforms
+
+Prebuilt executables, Python wheels and npm platform packages share this matrix:
+
+| System | CPU | Archive target | Requirement |
+| --- | --- | --- | --- |
+| Linux | x64 | `x86_64-unknown-linux-gnu` | glibc 2.28 or newer |
+| Linux | ARM64 | `aarch64-unknown-linux-gnu` | glibc 2.28 or newer |
+| macOS | Apple silicon | `aarch64-apple-darwin` | macOS 11 or newer |
+| Windows | x64 | `x86_64-pc-windows-msvc` | Native Windows executable |
+| Windows | ARM64 | `aarch64-pc-windows-msvc` | Native Windows executable |
+
+Intel Macs, musl-based Linux distributions and 32-bit systems have no prebuilt
+package. Python installation requires Python 3.10 or newer. Unsupported platforms
+and missing native packages are installation errors.
 
 ## Check the installation
 
 ```sh
 grapharch --version
-grapharch publication --help
+grapharch --help
 ```
 
 If the command is not found, check that its installation directory is on your
-`PATH`. In an npm project, use `npx grapharch` instead of `grapharch`.
+`PATH`. For an npm project installation, use `npx grapharch`.
+
+For repeatable builds, pin the same released version in every environment:
+`uv tool install grapharch==X.Y.Z`, `uvx grapharch==X.Y.Z --help`,
+`python -m pip install grapharch==X.Y.Z`, `pipx install grapharch==X.Y.Z`,
+`cargo binstall grapharch --version X.Y.Z`,
+`cargo install grapharch --version X.Y.Z --locked`, or
+`npm install --save-dev --save-exact @ekgf/grapharch@X.Y.Z`.
+
+For source builds, see [Contributing](../other/contribute/rust.md#build-from-source).
 
 ## Start without configuration
 
@@ -160,37 +246,3 @@ generated files to GitHub Pages or another static host. Browse the
 [showcase gallery](../showcases.md) for working output before choosing your
 publication style.
 
-## Build from source
-
-Build from source when contributing or testing unreleased changes. Normal
-installation uses the prebuilt channels above.
-
-Install the [development prerequisites](../other/contribute/rust-install.md),
-then run:
-
-```sh
-git clone https://github.com/EKGF/grapharch.git
-cd grapharch
-cargo build --release --locked
-./target/release/grapharch --help
-```
-
-On Windows, the executable is `target\release\grapharch.exe`. To generate this
-repository's documentation with the built executable:
-
-```sh
-./target/release/grapharch publication build-site \
-  --source docs \
-  --definitions docs/grapharch.ttl \
-  --project urn:grapharch:docs \
-  --target urn:grapharch:docs:website \
-  --output-root output/docs
-```
-
-Open `output/docs/site/index.html`, or serve that directory with your preferred
-local web server. The [examples guide](examples.md) contains contributor commands
-for running individual fixtures and their tests.
-
-For separate collection, planning, rendering, and inspection commands, see the
-[publication pipeline guide](publication-pipeline.md). Check the
-[status page](../other/status.md) before relying on a planned capability.
