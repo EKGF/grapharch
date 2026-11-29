@@ -3,10 +3,7 @@
 //! property applies, so a house theme can carry identity, header links and a
 //! footer to every website selecting it, and a profile can replace them.
 use {
-    crate::publication::{
-        render::model::Plan,
-        theme::{Builtin, Lineage},
-    },
+    crate::publication::{render::model::Plan, theme::Lineage},
     anyhow::Result,
     oxrdf::NamedNode,
 };
@@ -20,7 +17,8 @@ pub(in crate::publication::render::website) struct ChromeSources {
 impl ChromeSources {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let lineage =
-            Lineage::read(&plan.source, &plan.profile, Builtin::Reader).await?;
+            Lineage::website(&plan.source, &plan.profile, &plan.project)
+                .await?;
         Ok(Self {
             profile: plan.profile.clone(),
             themes:  lineage.themes().to_vec(),

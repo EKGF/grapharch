@@ -67,11 +67,22 @@ async fn ekgf_website_theme_is_opt_in_and_survives_source_removal() -> Result<()
                 tokio::fs::read_to_string(publication.directory.join(route))
                     .await?;
             let report = scraper::Html::parse_document(&report_html);
-            for selector in [
-                "header.site-header .brand",
-                ".site-layout .site-navigation nav[aria-label='Documentation']",
-                "a.skip-link[href='#main-content']",
-            ] {
+            let selectors = if theme.is_none() {
+                [
+                    "header.repository-header .repository-wordmark",
+                    ".repository-frame .site-navigation \
+                     nav[aria-label='Documentation']",
+                    "a.skip-link[href='#main-content']",
+                ]
+            } else {
+                [
+                    "header.site-header .brand",
+                    ".site-layout .site-navigation \
+                     nav[aria-label='Documentation']",
+                    "a.skip-link[href='#main-content']",
+                ]
+            };
+            for selector in selectors {
                 assert!(
                     report
                         .select(&scraper::Selector::parse(selector).unwrap())
@@ -99,6 +110,23 @@ async fn ekgf_website_theme_is_opt_in_and_survives_source_removal() -> Result<()
             );
             let base =
                 url::Url::parse(&format!("https://example.org/docs/{route}"))?;
+            if theme.is_none() {
+                let home_link = report
+                    .select(
+                        &scraper::Selector::parse(
+                            ".repository-footer nav[aria-label='Footer \
+                             documentation'] a",
+                        )
+                        .unwrap(),
+                    )
+                    .next()
+                    .expect("footer home link");
+                assert_eq!(
+                    base.join(home_link.value().attr("href").unwrap())?
+                        .as_str(),
+                    "https://example.org/docs/"
+                );
+            }
             for link in report
                 .select(&scraper::Selector::parse("a").unwrap())
                 .filter(|link| {

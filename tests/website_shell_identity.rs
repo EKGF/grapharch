@@ -23,7 +23,7 @@ fn definitions(profile: &str) -> String {
 <urn:project> a ga:Project; dct:title "Records"; ga:target <urn:target>; ga:repository <https://github.com/example-org/records> .
 <urn:scope> a ga:Scope .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" .
-<urn:profile> a ga:Profile; ga:layout "documentation"; ga:navigation <urn:primary> {profile} .
+<urn:profile> a ga:Profile; ga:theme ga:ReaderTheme; ga:layout "documentation"; ga:navigation <urn:primary> {profile} .
 <urn:primary> a ga:Navigation; dct:title "Sections"; ga:navigationRegion "primary"; ga:navigationEntry <urn:home-entry> .
 <urn:home-entry> a ga:NavigationEntry; ga:order 1; dct:title "Overview"; ga:page <urn:home> .
 <urn:brand> a ga:BrandMark; dct:title "Example Org"; ga:wordmark "Example"; ga:url "https://example.org/"; ga:image "data:image/svg+xml;base64,{mark}" .

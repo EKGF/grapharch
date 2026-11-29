@@ -2,19 +2,54 @@
 use super::{header_links, metadata, navigation, site_chrome, theme};
 
 pub(super) struct Header {
-    pub(super) repository_area: Option<super::repository_area::Area>,
-    pub(super) generated_on:    chrono::NaiveDate,
-    pub(super) title:           String,
-    pub(super) repository:      String,
-    pub(super) theme:           theme::Theme,
-    pub(super) identity:        site_chrome::SiteIdentity,
-    pub(super) links:           header_links::Links,
-    pub(super) metadata:        metadata::Metadata,
-    pub(super) navigation:      navigation::Navigations,
-    pub(super) chrome:          site_chrome::Options,
-    pub(super) footer:          Option<site_chrome::SiteFooter>,
-    pub(super) status_band:     site_chrome::StatusBand,
-    pub(super) decorations:     site_chrome::Decorations,
+    pub(super) repository_area:      Option<super::repository_area::Area>,
+    // bounded: three footer guide links.
+    pub(super) documentation:        Vec<(String, String)>,
+    pub(super) theme_iri:            oxrdf::NamedNode,
+    pub(super) repository_resources: String,
+    pub(super) generated_on:         chrono::NaiveDate,
+    pub(super) title:                String,
+    pub(super) repository:           String,
+    pub(super) theme:                theme::Theme,
+    pub(super) identity:             site_chrome::SiteIdentity,
+    pub(super) links:                header_links::Links,
+    pub(super) metadata:             metadata::Metadata,
+    pub(super) navigation:           navigation::Navigations,
+    pub(super) chrome:               site_chrome::Options,
+    pub(super) footer:               Option<site_chrome::SiteFooter>,
+    pub(super) status_band:          site_chrome::StatusBand,
+    pub(super) decorations:          site_chrome::Decorations,
     /// The documented software project, when the repository was discovered.
-    pub(super) software:        Option<super::software::Software>,
+    pub(super) software:             Option<super::software::Software>,
+}
+
+impl Header {
+    pub(super) fn repository_links(&self, prefix: &str) -> String {
+        if self.repository_area.is_none() {
+            return String::new()
+        }
+        crate::publication::repository::topic::Topic::ALL
+            .into_iter()
+            .map(|topic| {
+                format!(
+                    "<a href=\"{prefix}{}\">{}</a>",
+                    topic.route(),
+                    super::super::markup::html_escape(topic.title())
+                )
+            })
+            .collect()
+    }
+
+    pub(super) fn documentation_links(&self, prefix: &str) -> String {
+        self.documentation
+            .iter()
+            .map(|(title, route)| {
+                format!(
+                    "<a href=\"{prefix}{}\">{}</a>",
+                    super::super::markup::html_escape(route),
+                    super::super::markup::html_escape(title)
+                )
+            })
+            .collect()
+    }
 }

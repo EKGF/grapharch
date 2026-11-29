@@ -48,3 +48,28 @@ pub(super) async fn link(plan: &Plan, theme: Theme) -> Result<String> {
         esc(repository.as_str())
     ))
 }
+
+/// Footer resources can use a declared repository even when the publication
+/// collected no software-project metadata.
+pub(super) async fn footer(
+    plan: &Plan,
+    software: Option<&super::software::Software>,
+) -> Result<String> {
+    if let Some(software) = software {
+        return Ok(software.resource_links())
+    }
+    let Some(repository) =
+        plan.source.optional(&plan.project, "repository").await?
+    else {
+        return Ok(String::new())
+    };
+    let Term::NamedNode(repository) = repository else {
+        anyhow::bail!("project repository must be an IRI")
+    };
+    let mut source = super::software::Software::default();
+    source.links.push(super::software::FactLink {
+        label: "Repository".into(),
+        url:   repository.into_string(),
+    });
+    Ok(source.resource_links())
+}

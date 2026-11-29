@@ -10,7 +10,8 @@ use {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Theme {
-    Default,
+    Reader,
+    Repository,
     Ekgf,
     EkgfProject,
     /// EKGF's documentation sites: identity row, tabs, EKGF footer.
@@ -18,21 +19,23 @@ pub(super) enum Theme {
 }
 
 impl Theme {
-    pub async fn read(plan: &Plan) -> Result<Self> {
-        Ok(
-            match Lineage::read(&plan.source, &plan.profile, Builtin::Reader)
-                .await?
-                .builtin()
-            {
-                Builtin::Reader |
-                Builtin::Specification |
-                Builtin::Overview => Self::Default,
-                Builtin::Ekgf => Self::Ekgf,
-                Builtin::EkgfProject => Self::EkgfProject,
-                Builtin::EkgfDocumentation => Self::EkgfDocumentation,
+    pub async fn read(plan: &Plan) -> Result<(Self, oxrdf::NamedNode)> {
+        let lineage =
+            Lineage::website(&plan.source, &plan.profile, &plan.project)
+                .await?;
+        let theme = match lineage.builtin() {
+            Builtin::Repository => Self::Repository,
+            Builtin::Reader | Builtin::Specification | Builtin::Overview => {
+                Self::Reader
             },
-        )
+            Builtin::Ekgf => Self::Ekgf,
+            Builtin::EkgfProject => Self::EkgfProject,
+            Builtin::EkgfDocumentation => Self::EkgfDocumentation,
+        };
+        Ok((theme, lineage.selected().clone()))
     }
+
+    pub fn repository(self) -> bool { self == Self::Repository }
 
     /// The selector of the skin's root, where theme tokens apply.
     pub fn root(self) -> &'static str {
@@ -45,7 +48,12 @@ impl Theme {
 
     pub fn project(self) -> bool { self == Self::EkgfProject }
 
-    pub fn community(self) -> bool { self != Self::Default }
+    pub fn community(self) -> bool {
+        matches!(
+            self,
+            Self::Ekgf | Self::EkgfProject | Self::EkgfDocumentation
+        )
+    }
 
     /// Whether the header is the documentation identity row: brand logo,
     /// centred site title and identity marks above the tabs.
@@ -55,7 +63,8 @@ impl Theme {
 
     pub fn css(self) -> &'static str {
         match self {
-            Self::Default => {
+            Self::Repository => include_str!("project.css"),
+            Self::Reader => {
                 concat!(
                     include_str!("project.css"),
                     "\n",
@@ -109,7 +118,8 @@ impl Theme {
 
     pub fn body_attribute(self) -> &'static str {
         match self {
-            Self::Default => "",
+            Self::Reader => "",
+            Self::Repository => " class=\"theme-repository\"",
             Self::Ekgf => " class=\"theme-ekgf\"",
             Self::EkgfProject => " class=\"theme-ekgf project-website\"",
             Self::EkgfDocumentation => {
@@ -152,7 +162,7 @@ impl Theme {
         stage: &Path,
         files: &mut Vec<String>,
     ) -> Result<()> {
-        if self == Self::Default {
+        if !self.community() {
             return Ok(());
         }
         tokio::fs::create_dir_all(stage.join("brand")).await?;

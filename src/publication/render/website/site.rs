@@ -48,7 +48,7 @@ pub(in crate::publication::render) async fn write(
         catalog.pages.values().filter(|page| page.asset).count(),
         interactive_files.len(),
     )?;
-    let theme = theme::Theme::read(plan).await?;
+    let (theme, theme_iri) = theme::Theme::read(plan).await?;
     let chrome = site_chrome::Options::read(plan).await?;
     let tokens = site_chrome::ThemeTokens::read(plan).await?;
     let theme_tokens = tokens.css(theme.root())?;
@@ -111,7 +111,12 @@ pub(in crate::publication::render) async fn write(
     } else {
         None
     };
+    let repository_resources =
+        repository::footer(plan, software.as_ref()).await?;
     let header = Header {
+        documentation: catalog.footer_guides(),
+        theme_iri,
+        repository_resources,
         repository_area,
         generated_on: chrono::Utc::now().date_naive(),
         title: title(&plan.source, &plan.project).await?,
@@ -127,7 +132,7 @@ pub(in crate::publication::render) async fn write(
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
     };
-    if header.repository_area.is_some() {
+    if header.theme.repository() {
         tokio::fs::write(
             stage.join("sidebar-resize.js"),
             include_str!("sidebar-resize.js"),

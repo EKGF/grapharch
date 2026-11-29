@@ -16,15 +16,74 @@ pub(crate) struct Lineage {
 const MAX_DEPTH: usize = 8;
 
 impl Lineage {
-    /// Resolve the profile's `ga:theme`, or the renderer's catalogue default
-    /// when the profile selects none.
+    /// Website themes use one explicit/profile or owner-default resolution,
+    /// independent of the CLI entry point and software-project metadata.
+    pub(crate) async fn website(
+        view: &RevisionView,
+        profile: &NamedNode,
+        project: &NamedNode,
+    ) -> Result<Self> {
+        let default = if view.optional(profile, "theme").await?.is_some() {
+            Builtin::Repository.iri()
+        } else {
+            Self::website_default(view, project).await?
+        };
+        Self::selected_theme(view, profile, default).await
+    }
+
+    async fn website_default(
+        view: &RevisionView,
+        project: &NamedNode,
+    ) -> Result<NamedNode> {
+        if let Some(repository) = view.optional(project, "repository").await? {
+            let Term::NamedNode(repository) = repository else {
+                bail!("project repository must be an IRI")
+            };
+            let url = url::Url::parse(repository.as_str())?;
+            if matches!(
+                url.host_str(),
+                Some("github.com" | "www.github.com")
+            ) && let Some(owner) = url
+                .path_segments()
+                .and_then(|mut path| path.next())
+                .filter(|owner| !owner.is_empty())
+            {
+                let owner = NamedNode::new(format!(
+                    "https://github.com/{}",
+                    owner.to_ascii_lowercase()
+                ))?;
+                if let Some(theme) =
+                    view.optional(&owner, "defaultWebsiteTheme").await?
+                {
+                    let Term::NamedNode(theme) = theme else {
+                        bail!(
+                            "owner {owner} ga:defaultWebsiteTheme must be a \
+                             theme IRI"
+                        )
+                    };
+                    return Ok(theme);
+                }
+            }
+        }
+        Ok(Builtin::Repository.iri())
+    }
+
+    /// Resolve a profile's explicit theme or the renderer's named default.
     pub(crate) async fn read(
         view: &RevisionView,
         profile: &NamedNode,
         default: Builtin,
     ) -> Result<Self> {
+        Self::selected_theme(view, profile, default.iri()).await
+    }
+
+    async fn selected_theme(
+        view: &RevisionView,
+        profile: &NamedNode,
+        default: NamedNode,
+    ) -> Result<Self> {
         let mut current = match view.optional(profile, "theme").await? {
-            None => default.iri(),
+            None => default,
             Some(Term::NamedNode(theme)) => theme,
             Some(_) => bail!("profile {profile} ga:theme must be a theme IRI"),
         };

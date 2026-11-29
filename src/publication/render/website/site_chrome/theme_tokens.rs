@@ -28,7 +28,8 @@ pub(in crate::publication::render::website) struct ThemeTokens {
 impl ThemeTokens {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let lineage =
-            Lineage::read(&plan.source, &plan.profile, Builtin::Reader).await?;
+            Lineage::website(&plan.source, &plan.profile, &plan.project)
+                .await?;
         let mut values: Vec<(&'static ScreenToken, Term)> = Vec::new();
         for theme in lineage.themes() {
             if Builtin::from_iri(theme).is_some_and(Builtin::website_skin) {

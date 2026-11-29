@@ -1,0 +1,230 @@
+//! A named website theme is independent of the input command and facts
+//! collected.
+use {
+    anyhow::Result,
+    grapharch::publication::{
+        dataset::Dataset,
+        render::{PublishOutcome, Publisher},
+        website,
+    },
+    scraper::{Html, Selector},
+};
+
+async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
+    let source = tempfile::tempdir()?;
+    let output = tempfile::tempdir()?;
+    let config = source.path().join("project.ttl");
+    let facts = if owner == "with-facts" {
+        "<urn:p> ga:softwareProject <urn:software> . <urn:software> <https://schema.org/softwareVersion> \"1.0.0\" ."
+    } else {
+        ""
+    };
+    let chrome = if owner == "chrome" {
+        r#"
+<urn:profile> ga:primaryNavigation false; ga:siteSearch false; ga:generatorCredit false; ga:navigation <urn:footer-nav> .
+<urn:footer-nav> a ga:Navigation; dct:title "Project resources"; ga:navigationRegion "footer"; ga:navigationEntry <urn:support> .
+<urn:support> a ga:NavigationEntry; dct:title "Support this project"; ga:url "https://example.org/support/"; ga:order 1 .
+"#
+    } else {
+        ""
+    };
+    let theme = theme
+        .map(|name| {
+            if name.contains(':') {
+                format!("; ga:theme <{name}>")
+            } else {
+                format!("; ga:theme ga:{name}")
+            }
+        })
+        .unwrap_or_default();
+    tokio::fs::write(&config, format!(r#"
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+<urn:p> a ga:Project; dct:title "Example"; ga:repository <https://github.com/{owner}/example>; ga:target <urn:site> .
+<urn:site> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" .
+<urn:scope> a ga:Scope . <urn:profile> a ga:Profile {theme} .
+<https://github.com/custom-org> ga:defaultWebsiteTheme ga:ReaderTheme .
+{facts}
+{chrome}
+"#)).await?;
+    tokio::fs::write(
+        source.path().join("index.md"),
+        if owner == "with-hero" {
+            "---\ngrapharch:\n  hero: introduction\n---\n# Example\n\nA \
+             guide.\n"
+        } else {
+            "# Example\n\nA guide.\n"
+        },
+    )
+    .await?;
+    let built =
+        website::collect(source.path(), &config, "urn:p", "urn:site", 2)
+            .await?;
+    let archive = output.path().join("kg.nq");
+    built.dataset.export(archive.clone()).await?;
+    source.close()?;
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    let PublishOutcome::Published(site) = Publisher::new(restored)
+        .render(&built.plan, output.path())
+        .await?
+    else {
+        panic!("site required")
+    };
+    Ok(tokio::fs::read_to_string(site.directory.join("index.html")).await?)
+}
+
+#[tokio::test]
+async fn configured_repository_theme_uses_the_modern_shell_without_software_facts()
+-> Result<()> {
+    let html = render("EKGF", Some("RepositoryTheme")).await?;
+    let doc = Html::parse_document(&html);
+    assert_eq!(
+        doc.select(&Selector::parse(".repository-site").unwrap())
+            .count(),
+        1
+    );
+    assert_eq!(
+        doc.select(&Selector::parse(".repository-footer").unwrap())
+            .count(),
+        1
+    );
+    assert!(html.contains("sidebar-resize.js"));
+    assert!(html.contains("class=\"repository-resources\""));
+    let resources = doc
+        .select(&Selector::parse(".repository-resources a").unwrap())
+        .next()
+        .unwrap();
+    assert_eq!(
+        resources.text().collect::<String>().trim(),
+        "GitHub"
+    );
+    assert!(
+        !html.contains("href=\"repository/releases/\""),
+        "no invented software facts"
+    );
+    assert!(html.contains(
+        "content=\"https://ekgf.org/ontology/grapharch#RepositoryTheme\""
+    ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn default_theme_follows_known_github_owner_and_explicit_selection_wins()
+-> Result<()> {
+    for (owner, explicit, expected) in [
+        ("eKgF", None, "EkgfDocumentationTheme"),
+        ("legra-ai", None, "RepositoryTheme"),
+        ("another-org", None, "RepositoryTheme"),
+        ("custom-org", None, "ReaderTheme"),
+        ("EKGF", Some("ReaderTheme"), "ReaderTheme"),
+        ("EKGF", Some("RepositoryTheme"), "RepositoryTheme"),
+        (
+            "legra-ai",
+            Some("EkgfDocumentationTheme"),
+            "EkgfDocumentationTheme",
+        ),
+    ] {
+        let html = render(owner, explicit).await?;
+        assert!(html.contains(&format!("name=\"grapharch-theme\" content=\"https://ekgf.org/ontology/grapharch#{expected}\"")), "{owner}: {expected}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn unknown_explicit_theme_fails_instead_of_using_the_owner_default() {
+    let error = render("EKGF", Some("urn:missing:theme")).await.unwrap_err();
+    assert!(
+        format!("{error:#}").contains("not a declared ga:Theme"),
+        "{error:#}"
+    );
+}
+
+#[tokio::test]
+async fn automatic_build_selects_the_same_named_repository_theme() -> Result<()>
+{
+    use grapharch::publication::quick_build::{BuildOptions, BuildRequest};
+    let source = tempfile::tempdir()?;
+    let output = tempfile::tempdir()?;
+    tokio::fs::write(source.path().join("Cargo.toml"), "[package]\nname=\"theme-example\"\nversion=\"1.0.0\"\nrepository=\"https://github.com/legra-ai/theme-example\"\n").await?;
+    tokio::fs::write(
+        source.path().join("README.md"),
+        "# Theme example\n\nA guide.\n",
+    )
+    .await?;
+    let (dataset, plan) = BuildRequest {
+        source:  source.path().into(),
+        output:  output.path().into(),
+        options: BuildOptions::offline(),
+    }
+    .collect()
+    .await?;
+    let PublishOutcome::Published(site) =
+        Publisher::new(dataset).render(&plan, output.path()).await?
+    else {
+        panic!("site required")
+    };
+    let html =
+        tokio::fs::read_to_string(site.directory.join("index.html")).await?;
+    assert!(html.contains("class=\"repository-site\""));
+    assert!(html.contains("name=\"grapharch-theme\" content=\"https://ekgf.org/ontology/grapharch#RepositoryTheme\""));
+    Ok(())
+}
+
+#[tokio::test]
+async fn software_facts_do_not_override_an_explicit_classic_theme() -> Result<()>
+{
+    let html = render("with-facts", Some("ReaderTheme")).await?;
+    assert!(!html.contains("class=\"repository-site\""));
+    assert!(html.contains("name=\"grapharch-theme\" content=\"https://ekgf.org/ontology/grapharch#ReaderTheme\""));
+    for topic in ["releases", "packages", "licensing", "contributing"] {
+        assert!(
+            html.contains(&format!("href=\"repository/{topic}/\"")),
+            "{topic} remains accessible"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_repository_theme_preserves_authored_hero_presentation()
+-> Result<()> {
+    let html = render("with-hero", Some("RepositoryTheme")).await?;
+    let doc = Html::parse_document(&html);
+    assert_eq!(
+        doc.select(&Selector::parse("main h1").unwrap()).count(),
+        1
+    );
+    assert_eq!(
+        doc.select(&Selector::parse(".project-hero").unwrap())
+            .count(),
+        1
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_repository_theme_keeps_authored_footer_navigation() -> Result<()> {
+    let html = render("chrome", Some("RepositoryTheme")).await?;
+    assert!(html.contains("Support this project"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_repository_theme_honors_chrome_opt_outs() -> Result<()> {
+    let html = render("chrome", Some("RepositoryTheme")).await?;
+    let doc = Html::parse_document(&html);
+    for selector in [
+        ".repository-tabs",
+        ".site-search-open",
+        ".repository-footer a[href$='provenance.html']",
+        ".generator-build",
+    ] {
+        assert_eq!(
+            doc.select(&Selector::parse(selector).unwrap()).count(),
+            0,
+            "{selector}"
+        );
+    }
+    Ok(())
+}
