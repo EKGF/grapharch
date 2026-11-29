@@ -543,12 +543,64 @@ ga:linkedRegistryListing a owl:ObjectProperty ;
     rdfs:range ga:PackageRegistryListing .
 
 # Source-native README sections retained separately from the overview.
-ga:RepositorySection a owl:Class ; rdfs:label "Repository information section"@en ; rdfs:subClassOf ga:Fragment ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "A conventional README section retained with its canonical repository topic."@en .
-ga:RepositoryTopic a owl:Class ; rdfs:label "Repository topic"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "A canonical repository information page."@en .
-ga:repositorySection a owl:ObjectProperty ; rdfs:label "Repository section"@en ; rdfs:domain ga:Fragment ; rdfs:range ga:RepositorySection ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "Links a README fragment to a retained repository information section."@en .
-ga:repositoryTopic a owl:ObjectProperty ; rdfs:label "Repository topic"@en ; rdfs:domain ga:RepositorySection ; rdfs:range ga:RepositoryTopic ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "Identifies the canonical topic of a retained section."@en .
-ga:repositoryBadge a owl:DatatypeProperty ; rdfs:label "Original repository badge"@en ; rdfs:domain ga:Fragment ; rdfs:range rdfs:Literal ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "Preserves a README badge replaced by canonical repository facts in the publication."@en .
-ga:RepositoryReleases a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Releases"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .
-ga:RepositoryPackages a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Packages and downloads"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .
-ga:RepositoryLicensing a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Licensing and copyright"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .
-ga:RepositoryContributing a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Contributing"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .
+ga:RepositorySection a owl:Class ;
+    rdfs:label "Repository information section"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A conventional README section retained with its original content and canonical repository topic."@en ;
+    dct:description "A conventional README section retained with its original content and canonical repository topic."@en ;
+    rdfs:subClassOf ga:Fragment .
+
+ga:RepositoryTopic a owl:Class ;
+    rdfs:label "Repository topic"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A canonical repository information topic that groups retained facts and source documents into a publication page."@en ;
+    dct:description "A canonical repository information topic that groups retained facts and source documents into a publication page."@en .
+
+ga:repositorySection a owl:ObjectProperty ;
+    rdfs:label "Repository section"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a README fragment to a retained information section whose repository topic determines its publication page."@en ;
+    dct:description "Links a README fragment to a retained information section whose repository topic determines its publication page."@en ;
+    rdfs:domain ga:Fragment ;
+    rdfs:range ga:RepositorySection .
+
+ga:repositoryTopic a owl:ObjectProperty ;
+    rdfs:label "Repository topic"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Identifies the canonical repository information topic of a retained section of an authored document."@en ;
+    dct:description "Identifies the canonical repository information topic of a retained section of an authored document."@en ;
+    rdfs:domain ga:RepositorySection ;
+    rdfs:range ga:RepositoryTopic .
+
+ga:repositoryBadge a owl:DatatypeProperty ;
+    rdfs:label "Original repository badge"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Preserves the original Markdown of a README badge whose facts are presented on canonical repository pages."@en ;
+    dct:description "Preserves the original Markdown of a README badge whose facts are presented on canonical repository pages."@en ;
+    rdfs:domain ga:Fragment ;
+    rdfs:range rdfs:Literal .
+
+ga:RepositoryReleases a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Releases"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The repository information topic for current versions, release notes and links to previous releases."@en ;
+    dct:description "The repository information topic for current versions, release notes and links to previous releases."@en .
+
+ga:RepositoryPackages a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Packages and downloads"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The repository information topic for published package listings, installation instructions and source downloads."@en ;
+    dct:description "The repository information topic for published package listings, installation instructions and source downloads."@en .
+
+ga:RepositoryLicensing a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Licensing and copyright"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The repository information topic for declared licensing, collected license documents and copyright notices."@en ;
+    dct:description "The repository information topic for declared licensing, collected license documents and copyright notices."@en .
+
+ga:RepositoryContributing a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Contributing"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The repository information topic for the retained contribution guide and authored contribution instructions."@en ;
+    dct:description "The repository information topic for the retained contribution guide and authored contribution instructions."@en .
+
