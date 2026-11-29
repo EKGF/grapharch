@@ -187,7 +187,7 @@ pub(super) async fn write(
     mode: crate::publication::diagnostics::FailureMode,
 ) -> Result<Vec<crate::publication::diagnostics::Diagnostic>> {
     if plan.renderer == crate::publication::Renderer::Typst {
-        write_typst(plan, stage, &plan.quality).await?;
+        write_typst(plan, stage, &plan.quality, None).await?;
         return Ok(plan.quality.clone());
     }
     if plan.renderer == crate::publication::Renderer::Specification {
@@ -300,6 +300,7 @@ pub(super) async fn write_typst(
     plan: &Plan,
     stage: &Path,
     diagnostics: &[crate::publication::diagnostics::Diagnostic],
+    site: Option<&super::website::Catalog>,
 ) -> Result<()> {
     let mut file = BufWriter::new(File::create(stage.join("main.typ")).await?);
     typst::begin(&mut file, plan, diagnostics).await?;
@@ -328,12 +329,13 @@ pub(super) async fn write_typst(
         }
         let anchor = plan.anchor(&entry.placement, Some(&entry.fragment));
         let markdown = if entry.format == "text/markdown" {
-            let mut markdown = Markdown::parse(
+            let mut markdown = Markdown::parse_with_site(
                 &entry.body,
                 plan,
                 &anchor,
                 &entry.fragment,
                 entry.depth,
+                site,
             )
             .await?;
             if !class_diagrams {

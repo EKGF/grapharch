@@ -23,6 +23,25 @@ impl<'a> Markdown<'a> {
         fragment: &oxrdf::NamedNode,
         component_depth: usize,
     ) -> Result<Self> {
+        Self::parse_with_site(
+            body,
+            plan,
+            prefix,
+            fragment,
+            component_depth,
+            None,
+        )
+        .await
+    }
+
+    pub(super) async fn parse_with_site(
+        body: &'a str,
+        plan: &Plan,
+        prefix: &str,
+        fragment: &oxrdf::NamedNode,
+        component_depth: usize,
+        site: Option<&super::website::Catalog>,
+    ) -> Result<Self> {
         ensure!(
             body.len() <= 1024 * 1024,
             "fragment exceeds Markdown rendering limit"
@@ -92,6 +111,8 @@ impl<'a> Markdown<'a> {
         let mut headings = HashMap::new();
         let mut heading_ids = HashSet::new();
         let mut links = HashMap::new();
+        // bounded: one replacement per image in this capped fragment.
+        let mut external_images = Vec::new();
         for index in 0..events.len() {
             match &events[index] {
                 Event::Html(_) |
@@ -113,6 +134,7 @@ impl<'a> Markdown<'a> {
                         continue;
                     }
                     let mut alt = String::new();
+                    let mut end = index + 1;
                     for part in &events[index + 1..] {
                         match part {
                             Event::End(TagEnd::Image) => break,
@@ -127,18 +149,34 @@ impl<'a> Markdown<'a> {
                             },
                             _ => {},
                         }
+                        end += 1;
                     }
                     ensure!(
                         !alt.trim().is_empty() && alt.len() <= 1024,
                         "Markdown image alternative text must be nonempty and \
                          at most 1024 bytes"
                     );
-                    let path =
-                        plan.images.image(fragment, dest_url)?.to_owned();
-                    if let Event::Start(Tag::Image { dest_url, .. }) =
-                        &mut events[index]
-                    {
-                        *dest_url = path.into();
+                    match plan.images.image(fragment, dest_url)? {
+                        Some(path) => {
+                            let path = path.to_owned();
+                            if let Event::Start(Tag::Image {
+                                dest_url, ..
+                            }) = &mut events[index]
+                            {
+                                *dest_url = path.into();
+                            }
+                        },
+                        None if site.is_some() => {
+                            // An offline PDF represents external images using
+                            // the author's alt text.
+                            external_images.push((index..=end, alt));
+                        },
+                        None => {
+                            bail!(
+                                "Markdown image reference has no retained \
+                                 image bytes: {dest_url}"
+                            )
+                        },
                     }
                 },
                 Event::Start(Tag::Table(columns)) => {
@@ -213,11 +251,16 @@ impl<'a> Markdown<'a> {
                     {
                         resolved
                     } else {
-                        let resolved =
+                        let resolved = if let Some(site) = site &&
+                            !original.starts_with('#')
+                        {
+                            site.pdf_link(plan, fragment, &original)?
+                        } else {
                             match plan.images.link(fragment, &original) {
                                 Some(url) => url.to_owned(),
                                 None => plan.link(&original, prefix).await?,
-                            };
+                            }
+                        };
                         links.entry(original).or_insert(resolved)
                     }
                     .clone();
@@ -230,15 +273,34 @@ impl<'a> Markdown<'a> {
                 _ => {},
             }
         }
+        // Website pages can contain multiple fragments. A heading outside
+        // this fragment keeps its resolved website destination.
+        let mut cross_fragment = HashMap::new(); // bounded: links in this fragment.
         for (original, resolved) in links {
-            if original.starts_with('#') {
-                ensure!(
-                    resolved == format!("#{prefix}") ||
-                        heading_ids
-                            .contains(resolved.trim_start_matches('#')),
-                    "unresolved local heading reference {original}"
+            if original.starts_with('#') &&
+                resolved != format!("#{prefix}") &&
+                !heading_ids.contains(resolved.trim_start_matches('#'))
+            {
+                let Some(site) = site else {
+                    bail!("unresolved local heading reference {original}");
+                };
+                cross_fragment.insert(
+                    resolved,
+                    site.pdf_link(plan, fragment, &original)?,
                 );
             }
+        }
+        if !cross_fragment.is_empty() {
+            for event in &mut events {
+                if let Event::Start(Tag::Link { dest_url, .. }) = event &&
+                    let Some(href) = cross_fragment.get(dest_url.as_ref())
+                {
+                    *dest_url = href.clone().into();
+                }
+            }
+        }
+        for (range, alt) in external_images.into_iter().rev() {
+            events.splice(range, [Event::Text(alt.into())]);
         }
         let events = super::class_diagram::resolve(events, |iri| {
             plan.diagram_link(iri)

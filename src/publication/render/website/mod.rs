@@ -35,4 +35,4 @@ mod smart_symbols;
 mod software;
 mod theme;
 
-pub(super) use {budget::MAX_ARTIFACTS, site::write};
+pub(super) use {budget::MAX_ARTIFACTS, catalog::Catalog, site::write};

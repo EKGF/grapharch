@@ -37,40 +37,42 @@ pub(super) struct Page {
     pub parent_title:     Option<String>,
     pub headings:         HashSet<String>,
 }
-pub(super) struct Catalog {
-    pub code:               std::sync::Arc<super::code_navigation::Navigation>,
-    pub abbreviations:
+pub(in crate::publication::render) struct Catalog {
+    pub(super) code: std::sync::Arc<super::code_navigation::Navigation>,
+    pub(super) abbreviations:
         std::sync::Arc<super::super::abbreviations::Abbreviations>,
-    pub conformance:        super::super::normative::Conformance,
-    pub pages:              BTreeMap<String, Page>,
+    pub(super) conformance:        super::super::normative::Conformance,
+    pub(super) pages:              BTreeMap<String, Page>,
     // bounded: one owner per selected fragment, at most PUBLICATION_ENTRIES.
-    owners:                 HashMap<NamedNode, NamedNode>,
-    pub fragment_anchors:   HashMap<String, String>,
-    pub sources:            HashMap<String, String>,
-    pub subjects:           HashMap<String, (String, String)>,
-    pub routes:             HashMap<String, String>,
-    pub relocated_sections: HashMap<(String, String), String>,
-    pub references: HashMap<(String, String), (String, String, Option<String>)>,
-    pub presentations:      HashSet<(String, String)>,
-    pub projections:        HashMap<String, super::interactive_svg::Projection>,
+    owners:                        HashMap<NamedNode, NamedNode>,
+    pub(super) fragment_anchors:   HashMap<String, String>,
+    pub(super) sources:            HashMap<String, String>,
+    pub(super) subjects:           HashMap<String, (String, String)>,
+    pub(super) routes:             HashMap<String, String>,
+    pub(super) relocated_sections: HashMap<(String, String), String>,
+    pub(super) references:
+        HashMap<(String, String), (String, String, Option<String>)>,
+    pub(super) presentations:      HashSet<(String, String)>,
+    pub(super) projections: HashMap<String, super::interactive_svg::Projection>,
     /// Entry files of the project's targets, for links by target IRI.
-    pub targets:            crate::publication::target_links::TargetLinks,
+    pub(super) targets: crate::publication::target_links::TargetLinks,
     /// The website's own public locations, for links into the website.
-    pub bases:              super::site_base::SiteBases,
+    pub(super) bases:              super::site_base::SiteBases,
     /// Where links to uncollected repository files point, when declared.
-    pub source_links: Option<crate::publication::source_link::SourceLinks>,
+    pub(super) source_links:
+        Option<crate::publication::source_link::SourceLinks>,
     /// Registered sibling websites that repository links lead to.
-    pub siblings:           super::site_registry::SiteRegistry,
+    pub(super) siblings:           super::site_registry::SiteRegistry,
     /// Whether broken references fail the build.
-    pub link_policy:        crate::publication::reference::LinkPolicy,
+    pub(super) link_policy:        crate::publication::reference::LinkPolicy,
     /// Every decided reference, published as RDF.
-    pub recorder:           crate::publication::reference::ReferenceRecorder,
+    pub(super) recorder: crate::publication::reference::ReferenceRecorder,
     /// Whether each recorded relative reference names a repository file.
-    pub repository_files:   HashMap<(String, String), bool>,
+    pub(super) repository_files:   HashMap<(String, String), bool>,
     /// The decision for each recorded reference, made before rendering.
-    pub decisions:          decisions::Decisions,
+    pub(super) decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
-    pub last_updated:       HashMap<String, revisions::PageDates>,
+    pub(super) last_updated:       HashMap<String, revisions::PageDates>,
 }
 impl Catalog {
     pub async fn read(plan: &Plan) -> Result<Self> {
@@ -417,7 +419,37 @@ impl Catalog {
         Ok(())
     }
 
-    pub fn owner(&self, fragment: &NamedNode) -> Result<NamedNode> {
+    /// Resolve the same authored link for the companion book. Prefer a book
+    /// destination for a page, or rebase a website link beside the PDF.
+    pub(in crate::publication::render) fn pdf_link(
+        &self,
+        plan: &Plan,
+        fragment: &NamedNode,
+        value: &str,
+    ) -> Result<String> {
+        let owner = self.owner(fragment)?;
+        let page = self.page(&owner)?;
+        let Some(href) = super::markdown::link(value, page, self)? else {
+            return Ok(String::new());
+        };
+        if url::Url::parse(&href).is_ok() {
+            return Ok(href);
+        }
+        let root = url::Url::parse("https://grapharch.invalid/")?;
+        let resolved = root.join(&page.route)?.join(&href)?;
+        let route = resolved.path().trim_start_matches('/');
+        if resolved.query().is_none() &&
+            resolved.fragment().is_none() &&
+            let Some(id) = self.routes.get(route) &&
+            let Some(target) = self.pages.get(id).filter(|page| !page.asset) &&
+            let Some(anchor) = plan.content_anchor(&target.id)
+        {
+            return Ok(anchor.to_owned());
+        }
+        self.bases.pdf_link(&root, &resolved)
+    }
+
+    pub(super) fn owner(&self, fragment: &NamedNode) -> Result<NamedNode> {
         self.owners.get(fragment).cloned().ok_or_else(|| {
             anyhow::anyhow!(
                 "fragment is absent from the selected website owner index: \
@@ -426,13 +458,13 @@ impl Catalog {
         })
     }
 
-    pub fn page(&self, id: &NamedNode) -> Result<&Page> {
+    pub(super) fn page(&self, id: &NamedNode) -> Result<&Page> {
         self.pages
             .get(id.as_str())
             .ok_or_else(|| anyhow::anyhow!("website owner not selected: {id}"))
     }
 
-    pub fn ancestors(&self, id: &NamedNode) -> Result<Vec<&Page>> {
+    pub(super) fn ancestors(&self, id: &NamedNode) -> Result<Vec<&Page>> {
         let mut result = Vec::new();
         let mut current = self.page(id)?;
         let mut visited = HashSet::from([id.clone()]);

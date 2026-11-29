@@ -26,7 +26,7 @@ ga:RepositoryTheme a ga:Theme ;
 
 ga:ReaderTheme a ga:Theme ;
     rdfs:label "Reader"@en ;
-    dct:description "Companion-site slate and teal palette with a reading-oriented cover; the default for reader PDF targets and the explicit classic website skin."@en ;
+    dct:description "Companion-site slate and teal palette with a reading-oriented cover; the default for reader PDF targets. Websites use the Repository layout."@en ;
     ga:coverBlock <https://ekgf.org/ontology/grapharch/theme/reader#top>, <https://ekgf.org/ontology/grapharch/theme/reader#publisher>, <https://ekgf.org/ontology/grapharch/theme/reader#publisher-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#publisher-rule>, <https://ekgf.org/ontology/grapharch/theme/reader#title-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#title>, <https://ekgf.org/ontology/grapharch/theme/reader#subtitle>, <https://ekgf.org/ontology/grapharch/theme/reader#bar-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#bar>, <https://ekgf.org/ontology/grapharch/theme/reader#summary-gap>, <https://ekgf.org/ontology/grapharch/theme/reader#summary> ;
     ga:paper "a4" ;
     ga:marginTop "25mm" ;

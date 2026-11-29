@@ -28,7 +28,7 @@ use {
 pub(in crate::publication::render) async fn write(
     plan: &Plan,
     stage: &Path,
-) -> Result<Vec<String>> {
+) -> Result<(Vec<String>, Catalog)> {
     let started = Instant::now();
     let mut catalog = Catalog::read(plan).await?;
     tracing::debug!(
@@ -93,7 +93,14 @@ pub(in crate::publication::render) async fn write(
             include_str!("documentation.css"),
             include_str!("search.css"),
             include_str!("gallery.css"),
-            include_str!("site_footer.css")
+            concat!(
+                include_str!("site_footer.css"),
+                "\n.site-pdf-download{display:inline-grid;place-items:center;\
+                 min-width:32px;min-height:36px;color:var(--muted);flex:none}.\
+                 site-pdf-download:hover{color:var(--ink)}.site-pdf-download:\
+                 focus-visible{outline:2px solid \
+                 var(--accent);outline-offset:2px}"
+            )
         ),
     )
     .await?;
@@ -124,6 +131,9 @@ pub(in crate::publication::render) async fn write(
         repository::footer(plan, software.as_ref()).await?;
     let header = Header {
         code: catalog.code.clone(),
+        pdf_file: plan.pdf_file.clone().ok_or_else(|| {
+            anyhow::anyhow!("website plan has no PDF download name")
+        })?,
         documentation: catalog.footer_guides(),
         theme_iri,
         repository_resources,
@@ -284,5 +294,5 @@ pub(in crate::publication::render) async fn write(
         elapsed_ms = started.elapsed().as_millis(),
         files = files.len()
     );
-    Ok(files)
+    Ok((files, catalog))
 }

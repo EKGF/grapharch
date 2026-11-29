@@ -36,7 +36,11 @@ pub(super) fn render(
     let active = page.navigation_owner.unwrap_or(page.id);
     let project_title = &header.title;
     let version_chip = "";
-    let repository = &header.repository;
+    let repository = format!(
+        "{}{}",
+        header.pdf_download(page.prefix),
+        header.repository
+    );
     let Page {
         prefix,
         navigation,
@@ -105,13 +109,13 @@ pub(super) fn render(
         header.identity.organization(),
         &header.links.html(prefix),
         super::theme::Controls {
-            search: if header.chrome.search() {
+            search:     if header.chrome.search() {
                 super::search::button()
             } else {
                 ""
             },
-            repository,
-            marks: &identity_marks,
+            repository: &repository,
+            marks:      &identity_marks,
         },
     );
     // A header without organization identity or header links keeps its

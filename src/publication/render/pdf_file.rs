@@ -91,6 +91,30 @@ impl Publisher {
         result
     }
 
+    pub(super) async fn compile_website_pdf(
+        &self,
+        plan: &Plan,
+        catalog: &super::website::Catalog,
+        site_stage: &Path,
+    ) -> Result<Vec<u8>> {
+        let stage = super::staging::Staging::new(site_stage).await?;
+        let result = async {
+            plan.images.write(plan, &stage.path).await?;
+            let theme = super::typst::theme(plan).await?;
+            super::cover::write_logo(plan, &theme, &stage.path).await?;
+            super::content::write_typst(
+                plan,
+                &stage.path,
+                &plan.quality,
+                Some(catalog),
+            )
+            .await?;
+            self.compile(&stage.path).await
+        }
+        .await;
+        stage.finish(result).await
+    }
+
     pub(super) async fn compile(&self, stage: &Path) -> Result<Vec<u8>> {
         ensure!(
             tokio::fs::metadata(stage.join("main.typ")).await?.len() <=

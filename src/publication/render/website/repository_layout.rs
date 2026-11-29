@@ -102,6 +102,12 @@ pub(super) fn render(
         String::new()
     };
     let body_attr = header.theme.body_attribute();
+    let status_band = header.status_band.html();
+    let band_attribute = if header.status_band.shown() {
+        " data-status-band"
+    } else {
+        ""
+    };
     let title = esc(&header.title);
     let presented = if page.presentation.explicit_hero && !page.report {
         Some(super::project::sections(
@@ -245,8 +251,22 @@ pub(super) fn render(
              nav>{repository_nav}{resources}</div>{footer_credit}</footer>"
         )
     };
+    let header_links = header.links.html(prefix);
+    let organization = if header.identity.is_empty() && header_links.is_empty()
+    {
+        String::new()
+    } else {
+        format!(
+            "<div class=\"repository-identity-row\">{brand}<nav \
+             aria-label=\"{label}\">{header_links}</nav><div \
+             class=\"identity-marks\">{marks}</div></div>",
+            brand = header.identity.brand_html(prefix),
+            label = esc(header.identity.organization().unwrap_or("Site")),
+            marks = header.identity.marks_html(prefix),
+        )
+    };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}><div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header"><div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a>{primary_navigation}<div class="repository-controls">{search}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer_navigation}{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}{band_attribute}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a>{primary_navigation}<div class="repository-controls">{search}{pdf}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer_navigation}{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         page_title = esc(page.title),
         id = esc(page.id),
@@ -256,6 +276,8 @@ pub(super) fn render(
         target = esc(plan.target.as_str()),
         extra = page.extra_head,
         source = header.repository,
+        decorations = header.decorations.body_attributes(),
+        pdf = header.pdf_download(prefix),
         gallery = page.gallery,
         navigation_script = include_str!("nav.js")
     ))

@@ -254,10 +254,12 @@ impl Publisher {
             return self.run_rdf(handle, root, job).await;
         }
         let mut plan = Plan::read(self.dataset.clone(), handle).await?;
-        if paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
-            .await? ==
-            paired_pdf::PairedPdf::Compiled
-        {
+        let paired_pdf =
+            paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
+                .await?;
+        if renderer == crate::publication::Renderer::Website {
+            plan.pdf_file = Some("documentation.pdf".into());
+        } else if paired_pdf == paired_pdf::PairedPdf::Compiled {
             plan.pdf_file = Some(
                 crate::publication::pdf_name::PdfName::read(
                     &plan.source,
@@ -294,9 +296,7 @@ impl Publisher {
         )
         .await?;
         let result = async {
-            if plan.renderer != crate::publication::Renderer::Website {
-                plan.images = collected_images::Images::read(&plan).await?;
-            }
+            plan.images = collected_images::Images::read(&plan).await?;
             if plan.renderer == crate::publication::Renderer::Typst {
                 self.publish_pdf_file(&plan, &root, destination, &job).await
             } else {
@@ -424,12 +424,22 @@ impl Publisher {
                 .await?;
             }
             if let Some(name) = &plan.pdf_file {
-                let pdf = self.compile(&stage.path).await?;
+                let pdf = if let Some((_, catalog)) = &website_files {
+                    ensure!(
+                        !tokio::fs::try_exists(stage.path.join(name)).await?,
+                        "website PDF route conflicts with a published \
+                         resource: {name}"
+                    );
+                    self.compile_website_pdf(plan, catalog, &stage.path).await?
+                } else {
+                    self.compile(&stage.path).await?
+                };
                 tokio::fs::write(stage.path.join(name), pdf).await?;
             }
             let mut manifest = plan.manifest(job);
-            if let Some(files) = website_files {
+            if let Some((files, _)) = website_files {
                 manifest.files = files;
+                manifest.files.extend(plan.pdf_file.iter().cloned());
             }
             if let Some((files, _)) = page_files {
                 manifest.files = files;

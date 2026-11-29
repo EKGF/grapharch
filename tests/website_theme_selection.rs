@@ -52,6 +52,8 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
         if owner == "with-hero" {
             "---\ngrapharch:\n  hero: introduction\n---\n# Example\n\nA \
              guide.\n"
+        } else if owner == "with-remote-image" {
+            "# Example\n\n[![Package version](https://img.shields.io/badge/version-1.0-blue)](https://example.org/package)\n"
         } else {
             "# Example\n\nA guide.\n"
         },
@@ -71,7 +73,22 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
     else {
         panic!("site required")
     };
-    Ok(tokio::fs::read_to_string(site.directory.join("index.html")).await?)
+    let pdf = site.manifest.pdf.as_deref().expect("website PDF");
+    assert!(site.manifest.files.iter().any(|file| file == pdf));
+    let bytes = tokio::fs::read(site.directory.join(pdf)).await?;
+    assert!(bytes.starts_with(b"%PDF-"));
+    let html =
+        tokio::fs::read_to_string(site.directory.join("index.html")).await?;
+    let page = Html::parse_document(&html);
+    let download =
+        Selector::parse("header a[type='application/pdf'][download]").unwrap();
+    assert_eq!(
+        page.select(&download)
+            .next()
+            .and_then(|link| link.value().attr("href")),
+        Some(pdf)
+    );
+    Ok(html)
 }
 
 #[tokio::test]
@@ -172,10 +189,9 @@ async fn automatic_build_selects_the_same_named_repository_theme() -> Result<()>
 }
 
 #[tokio::test]
-async fn software_facts_do_not_override_an_explicit_classic_theme() -> Result<()>
-{
+async fn reader_print_theme_uses_repository_website_chrome() -> Result<()> {
     let html = render("with-facts", Some("ReaderTheme")).await?;
-    assert!(!html.contains("class=\"repository-site\""));
+    assert!(html.contains("class=\"repository-site\""));
     assert!(html.contains("name=\"grapharch-theme\" content=\"https://ekgf.org/ontology/grapharch#ReaderTheme\""));
     for topic in ["releases", "packages", "licensing", "contributing"] {
         assert!(
@@ -226,5 +242,13 @@ async fn the_repository_theme_honors_chrome_opt_outs() -> Result<()> {
             "{selector}"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn offline_website_keeps_remote_badges_and_publishes_a_pdf() -> Result<()>
+{
+    let html = render("with-remote-image", None).await?;
+    assert!(html.contains("https://img.shields.io/badge/version-1.0-blue"));
     Ok(())
 }

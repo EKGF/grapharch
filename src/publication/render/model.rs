@@ -499,6 +499,10 @@ impl Plan {
         Ok(destination.into())
     }
 
+    pub(super) fn content_anchor(&self, subject: &NamedNode) -> Option<&str> {
+        self.link_index.get(subject).map(String::as_str)
+    }
+
     pub async fn link(
         &self,
         destination: &str,

@@ -78,14 +78,17 @@ fn select(html: &str, selector: &str) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn profile_identity_and_links_fill_the_reader_header() -> Result<()> {
+async fn profile_identity_and_links_fill_the_repository_header() -> Result<()> {
     let (_output, site) = publish(
         "; ga:brandLogo <urn:brand>; ga:identityMark <urn:umbrella>; \
          ga:headerLink <urn:about>",
     )
     .await?;
     let html = tokio::fs::read_to_string(site.join("index.html")).await?;
-    let brand = select(&html, ".community-header-row > a.brand-identity");
+    let brand = select(
+        &html,
+        ".repository-identity-row > a.brand-identity",
+    );
     assert_eq!(brand.len(), 1);
     assert!(brand[0].contains("aria-label=\"Example Org home\""));
     assert!(brand[0].contains("<span>Example</span>"));
@@ -104,12 +107,12 @@ async fn profile_identity_and_links_fill_the_reader_header() -> Result<()> {
     assert_eq!(
         select(
             &html,
-            ".community-menu nav.header-navigation[aria-label='Example Org'] a"
+            ".repository-identity-row nav[aria-label='Example Org'] a"
         )
         .len(),
         1
     );
-    let marks = select(&html, ".site-links a.identity-mark img");
+    let marks = select(&html, ".identity-marks a.identity-mark img");
     assert_eq!(marks.len(), 1);
     assert!(marks[0].contains("alt=\"Umbrella Body\""));
     assert!(
@@ -120,16 +123,16 @@ async fn profile_identity_and_links_fill_the_reader_header() -> Result<()> {
 }
 
 #[tokio::test]
-async fn reader_header_without_identity_is_one_row() -> Result<()> {
+async fn repository_header_without_identity_is_one_row() -> Result<()> {
     let (_output, site) = publish("").await?;
     let html = tokio::fs::read_to_string(site.join("index.html")).await?;
-    assert!(select(&html, ".community-header-row").is_empty());
-    let row = select(&html, "header .documentation-product-row");
+    assert!(select(&html, ".repository-identity-row").is_empty());
+    let row = select(&html, "header .repository-topbar");
     assert_eq!(row.len(), 1);
     for part in [
-        ".documentation-title",
+        ".repository-wordmark",
         ".primary-navigation",
-        ".site-links .source-link",
+        ".repository-controls .source-link",
     ] {
         assert_eq!(
             select(&row[0], part).len(),
