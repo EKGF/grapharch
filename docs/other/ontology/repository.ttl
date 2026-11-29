@@ -621,58 +621,84 @@ ga:pythonCodeModule a owl:ObjectProperty ;
     rdfs:label "Python code module"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Links a documentation project to a Python source module it collected."@en ;
-    dct:description "Links a documentation project to a Python source module it collected."@en .
+    dct:description "Links a documentation project to a Python source module it collected."@en ;
+    rdfs:domain ga:Project ;
+    rdfs:range ga:PythonCodeModule .
 
 ga:pythonCodeDeclaration a owl:ObjectProperty ;
     rdfs:label "Python code declaration"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Links a Python source module to a declaration it contains."@en ;
-    dct:description "Links a Python source module to a declaration it contains."@en .
+    dct:description "Links a Python source module to a declaration it contains."@en ;
+    rdfs:domain ga:PythonCodeModule ;
+    rdfs:range ga:PythonCodeDeclaration .
 
 ga:declarationName a owl:DatatypeProperty ;
     rdfs:label "Declaration name"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A declaration name qualified by its enclosing classes within the source file."@en ;
-    dct:description "A declaration name qualified by its enclosing classes within the source file."@en .
+    dct:description "A declaration name qualified by its enclosing classes within the source file."@en ;
+    rdfs:domain ga:PythonCodeDeclaration ;
+    rdfs:range xsd:string .
 
 ga:declarationKind a owl:DatatypeProperty ;
     rdfs:label "Declaration kind"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The observed kind of a Python declaration."@en ;
-    dct:description "The observed kind of a Python declaration."@en .
+    dct:description "The observed kind of a Python declaration."@en ;
+    rdfs:domain ga:PythonCodeDeclaration ;
+    rdfs:range xsd:string .
 
 ga:declarationLine a owl:DatatypeProperty ;
     rdfs:label "Declaration line"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The one-based source line where a Python declaration starts."@en ;
-    dct:description "The one-based source line where a Python declaration starts."@en .
+    dct:description "The one-based source line where a Python declaration starts."@en ;
+    rdfs:domain ga:PythonCodeDeclaration ;
+    rdfs:range xsd:unsignedLong .
 
 ga:requiresPython a owl:DatatypeProperty ;
     rdfs:label "Python requirement"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The supported Python version constraint declared by a package manifest."@en ;
-    dct:description "The supported Python version constraint declared by a package manifest."@en .
+    dct:description "The supported Python version constraint declared by a package manifest."@en ;
+    rdfs:domain ga:CodePackage ;
+    rdfs:range xsd:string .
 
 ga:pythonDependency a owl:DatatypeProperty ;
     rdfs:label "Python dependency"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A runtime requirement declared by a Python package manifest."@en ;
-    dct:description "A runtime requirement declared by a Python package manifest."@en .
+    dct:description "A runtime requirement declared by a Python package manifest."@en ;
+    rdfs:domain ga:CodePackage ;
+    rdfs:range xsd:string .
 
 ga:pythonScript a owl:ObjectProperty ;
     rdfs:label "Python command"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Links a Python package to a console script entry point declared by its manifest."@en ;
-    dct:description "Links a Python package to a console script entry point declared by its manifest."@en .
+    dct:description "Links a Python package to a console script entry point declared by its manifest."@en ;
+    rdfs:domain ga:CodePackage ;
+    rdfs:range ga:PythonConsoleScript .
 
 ga:scriptName a owl:DatatypeProperty ;
     rdfs:label "Script name"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The console command name declared by a Python package manifest."@en ;
-    dct:description "The console command name declared by a Python package manifest."@en .
+    dct:description "The console command name declared by a Python package manifest."@en ;
+    rdfs:domain ga:PythonConsoleScript ;
+    rdfs:range xsd:string .
 
 ga:scriptTarget a owl:DatatypeProperty ;
     rdfs:label "Script target"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The module and callable target declared for a Python console command."@en ;
-    dct:description "The module and callable target declared for a Python console command."@en .
+    dct:description "The module and callable target declared for a Python console command."@en ;
+    rdfs:domain ga:PythonConsoleScript ;
+    rdfs:range xsd:string .
+
+ga:PythonConsoleScript a owl:Class ;
+    rdfs:label "Python console script"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A console command declared by a Python package manifest."@en ;
+    dct:description "A console command declared by a Python package manifest."@en .

@@ -350,6 +350,11 @@ fn package_quads(
         for (name, target) in &python.scripts {
             let script = identity("python-script", &[node.as_str(), name]);
             put(node, term("pythonScript"), script.clone().into());
+            put(
+                &script,
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("PythonConsoleScript").into(),
+            );
             put(&script, term("scriptName"), text(name));
             put(&script, term("scriptTarget"), text(target));
         }
