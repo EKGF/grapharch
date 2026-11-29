@@ -16,6 +16,7 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
     for (path,text) in [
         ("Cargo.toml", "[package]\nname=\"pets\"\nversion=\"3.1.4\"\nlicense=\"MIT\"\nrepository=\"https://github.com/example/pets\"\n"),
         ("README.md", "---\ngrapharch:\n  subject: urn:pets:overview\n---\n# Pets\n\n[![Crates](https://img.shields.io/crates/v/pets.svg)](https://crates.io/crates/pets)\n\nPet care. [Legal](#license) and [terms](README.md#license).\n\n## License\n\nCopyright the pet authors. Extra source attribution. See [MIT](LICENSE-MIT).\n\n## Contributing\n\nRead the [guide](CONTRIBUTING.md).\n"),
+        ("overview.md", "---\ntitle: Overview\nnav_order: 0\npermalink: /overview/\n---\n# Overview\n\nAn authored guide.\n"),
         ("CONTRIBUTING.md", "# Contributing\n\nRun the pet tests before submitting.\n\n## Development setup\n\nInstall the tools.\n\n## Tests\n\nRun cargo test.\n"),
         ("LICENSE-MIT", "MIT License\n\nCopyright the pet authors.\n"),
     ] { tokio::fs::write(source.path().join(path),text).await?; }
@@ -45,6 +46,21 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
         doc.select(&sel(".project-facts,.brand-version")).count(),
         0
     );
+    let footer_docs = doc
+        .select(&sel(
+            "footer nav[aria-label='Footer documentation'] a"
+        ))
+        .map(|link| {
+            (
+                link.value().attr("href").unwrap(),
+                link.text().collect::<String>(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(footer_docs, [
+        ("", String::from("Documentation home")),
+        ("overview/", String::from("Overview")),
+    ]);
     let article = doc
         .select(&sel("article"))
         .next()

@@ -222,8 +222,9 @@ pub(super) fn render(
              class=\"repository-wordmark\" \
              href=\"{prefix}\">{title}</a></div><nav aria-label=\"Footer \
              documentation\"><h2>Documentation</h2><a \
-             href=\"{prefix}\">Overview</a>{docs_links}</\
-             nav>{repository_nav}{resources}</div>{footer_credit}</footer>"
+             href=\"{prefix}\">Documentation \
+             home</a>{docs_links}</nav>{repository_nav}{resources}</\
+             div>{footer_credit}</footer>"
         )
     };
     Ok(format!(
