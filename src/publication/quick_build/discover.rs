@@ -119,13 +119,26 @@ impl Inventory {
         } else {
             std::env::current_dir()?.join(output)
         };
+        let collect_python =
+            match tokio::fs::symlink_metadata(source.join("pyproject.toml"))
+                .await
+            {
+                Ok(metadata) => metadata.is_file(),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    false
+                },
+                Err(error) => return Err(error.into()),
+            };
         let root = source.to_owned();
         let files = SourceWalk::new(source, move |path| {
             quick_source(path) ||
-                path.strip_prefix(&root)
-                    .ok()
-                    .and_then(Document::at)
-                    .is_some()
+                path.strip_prefix(&root).ok().is_some_and(|relative| {
+                    Document::at(relative).is_some() ||
+                        (collect_python &&
+                            super::super::collect::python::supported(
+                                relative,
+                            ))
+                })
         })
         .skipping(excluded)
         .with_budget(budget)

@@ -340,6 +340,25 @@ fn package_quads(
             put(node, predicate, iri(url));
         }
     }
+    if let Some(python) = &package.python {
+        if let Some(requirement) = &python.requires_python {
+            put(node, term("requiresPython"), text(requirement));
+        }
+        for requirement in &python.dependencies {
+            put(node, term("pythonDependency"), text(requirement));
+        }
+        for (name, target) in &python.scripts {
+            let script = identity("python-script", &[node.as_str(), name]);
+            put(node, term("pythonScript"), script.clone().into());
+            put(
+                &script,
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("PythonConsoleScript").into(),
+            );
+            put(&script, term("scriptName"), text(name));
+            put(&script, term("scriptTarget"), text(target));
+        }
+    }
     for keyword in &package.keywords {
         put(node, schema("keywords"), text(keyword));
     }

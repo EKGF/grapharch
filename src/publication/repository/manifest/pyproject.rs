@@ -6,12 +6,13 @@ use {
         Ecosystem,
         PackageName,
         PackageVersion,
+        PythonMetadata,
         SpdxExpression,
         text,
         web_url,
         words,
     },
-    anyhow::{Context, Result},
+    anyhow::{Context, Result, ensure},
     serde::Deserialize,
     std::collections::BTreeMap,
 };
@@ -24,18 +25,24 @@ enum License {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
 struct Project {
-    name:        String,
-    version:     Option<String>,
-    description: Option<String>,
-    license:     Option<License>,
+    name:            String,
+    version:         Option<String>,
+    description:     Option<String>,
+    license:         Option<License>,
+    requires_python: Option<String>,
     #[serde(default)]
-    keywords:    Vec<String>,
+    dependencies:    Vec<String>,
     #[serde(default)]
-    classifiers: Vec<String>,
+    scripts:         BTreeMap<String, String>,
     #[serde(default)]
-    urls:        BTreeMap<String, String>, /* bounded: the manifest's URL
-                                            * table. */
+    keywords:        Vec<String>,
+    #[serde(default)]
+    classifiers:     Vec<String>,
+    #[serde(default)]
+    urls:            BTreeMap<String, String>, /* bounded: the manifest's
+                                                * URL table. */
 }
 
 #[derive(Deserialize)]
@@ -74,6 +81,16 @@ pub(super) fn package(
             PackageName::try_new(&project.name)?,
             manifest.to_owned(),
         );
+        ensure!(
+            project.dependencies.len() <= 256 && project.scripts.len() <= 128,
+            "Python package metadata exceeds the dependency or script budget \
+             in {manifest}"
+        );
+        package.python = Some(PythonMetadata {
+            requires_python: project.requires_python,
+            dependencies:    project.dependencies,
+            scripts:         project.scripts,
+        });
         package.version = project
             .version
             .as_deref()

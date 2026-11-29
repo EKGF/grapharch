@@ -382,6 +382,13 @@ async fn plain(
                             }),
                     ),
                 ));
+            } else if path.extension().is_some_and(|ext| ext == "py") {
+                inputs.push(Arc::new(super::collect::python::PythonFile::new(
+                    &project,
+                    &collector,
+                    path.clone(),
+                    relative,
+                )?));
             } else if LocalImageFile::supported(path) {
                 inputs.push(Arc::new(
                     LocalImageFile::new(

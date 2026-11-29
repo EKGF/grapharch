@@ -74,9 +74,20 @@ impl Software {
                 let mut body = String::new();
                 for package in &self.packages {
                     body.push_str(&format!(
-                        "<p><code>{}</code></p>",
-                        esc(&package.name)
+                        "<section><h2><code>{}</code></h2><p>Declared in \
+                         <code>{}</code></p>",
+                        esc(&package.name),
+                        esc(&package.manifest)
                     ));
+                    if let Some(description) = &package.description {
+                        body.push_str(&format!("<p>{}</p>", esc(description)));
+                    }
+                    package.python.render(&mut body);
+                    body.push_str("</section>");
+                    anyhow::ensure!(
+                        body.len() <= 1024 * 1024,
+                        "package manifest details exceed 1 MiB"
+                    );
                 }
                 if self.listings.is_empty() {
                     body.push_str(
@@ -84,7 +95,6 @@ impl Software {
                          the selected sources.</p>",
                     );
                 } else {
-                    body.clear();
                     for link in &self.listings {
                         let url = url::Url::parse(&link.url)?;
                         let (name, command) = match url.host_str() {
@@ -131,6 +141,11 @@ impl Software {
                         esc(url)
                     ));
                 }
+                anyhow::ensure!(
+                    body.len() + self.python_code.len() <= 1024 * 1024,
+                    "repository package page exceeds 1 MiB"
+                );
+                body.push_str(&self.python_code);
                 body
             },
             Topic::Licensing => {
