@@ -143,5 +143,23 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
             .await?
             .contains("localStorage")
     );
+    #[derive(serde::Deserialize)]
+    struct SearchRecord {
+        route: String,
+        text:  String,
+    }
+    let index: Vec<SearchRecord> = serde_json::from_str(
+        &tokio::fs::read_to_string(site.directory.join("search-index.json"))
+            .await?,
+    )?;
+    let contribution = index
+        .iter()
+        .find(|record| record.route == "repository/contributing/")
+        .expect("canonical contribution search result");
+    assert!(contribution.text.contains("Run the pet tests"));
+    assert!(index.iter().any(|record| {
+        record.route == "repository/licensing/" &&
+            record.text.contains("Extra source attribution")
+    }));
     Ok(())
 }

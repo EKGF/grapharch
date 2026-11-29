@@ -290,20 +290,16 @@ async fn workspaces_without_one_version_list_their_crates() -> Result<()> {
             .is_none(),
         "no single version: no chip, and never the generator's version"
     );
-    let facts = document
-        .select(&scraper::Selector::parse(".project-facts").unwrap())
-        .next()
-        .expect("project facts")
-        .html();
-    for expected in [
-        "kit-a",
-        "0.1.0",
-        "kit-b",
-        "0.2.0",
-        "https://crates.io/crates/kit-b",
-    ] {
-        assert!(facts.contains(expected), "{expected} in {facts}");
+    let releases = std::fs::read_to_string(
+        r.join("output/grapharch/site/repository/releases/index.html"),
+    )?;
+    for expected in ["kit-a", "0.1.0", "kit-b", "0.2.0"] {
+        assert!(
+            releases.contains(expected),
+            "{expected} in {releases}"
+        );
     }
+    assert!(!home.contains("href=\"https://crates.io/crates/kit-b\""));
     Ok(())
 }
 

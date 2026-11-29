@@ -217,6 +217,24 @@ impl Area {
             .map(|topic| format!("{prefix}{}", topic.route()))
     }
 
+    pub(super) fn body(
+        &self,
+        topic: Topic,
+        software: &Software,
+    ) -> Result<String> {
+        let facts = if topic == Topic::Contributing &&
+            self.bodies.contains_key(&topic)
+        {
+            String::new()
+        } else {
+            software.topic_body(topic)?
+        };
+        Ok(format!(
+            "{facts}{}",
+            self.bodies.get(&topic).map(String::as_str).unwrap_or("")
+        ))
+    }
+
     pub(super) async fn write(
         &self,
         plan: &Plan,
@@ -233,18 +251,7 @@ impl Area {
             let id = Self::id(plan, topic);
             let prefix = "../../";
             let navigation = catalog.report_navigation(&id, prefix);
-            let fact_body = if topic == Topic::Contributing &&
-                self.bodies.contains_key(&topic)
-            {
-                String::new()
-            } else {
-                software.topic_body(topic)?
-            };
-            let body = format!(
-                "{}{}",
-                fact_body,
-                self.bodies.get(&topic).map(String::as_str).unwrap_or("")
-            );
+            let body = self.body(topic, software)?;
             let html = shell::render(plan, header, shell::Page {
                 report: true,
                 panels: &[],

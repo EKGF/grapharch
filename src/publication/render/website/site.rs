@@ -249,7 +249,7 @@ pub(in crate::publication::render) async fn write(
     files.push("provenance.html".into());
     pages.write_assets(&mut files).await?;
     if header.chrome.search() {
-        search::write(plan, &catalog, stage, &mut files).await?;
+        search::write(plan, &catalog, &header, stage, &mut files).await?;
     }
     tokio::fs::write(
         stage.join(crate::publication::reference::RECORD_FILE),
