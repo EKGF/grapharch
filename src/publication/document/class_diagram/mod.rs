@@ -1,4 +1,5 @@
-//! A bounded, asserted OWL neighborhood retained as typed publication content.
+//! A bounded OWL neighborhood with retained assertion and inference origins
+//! retained as typed publication content.
 mod axiom_plan;
 mod constraint_projection;
 mod constraints;
@@ -19,6 +20,7 @@ mod metaclass;
 mod model;
 mod multiplicity;
 mod ontology;
+mod origin;
 mod plantuml_source;
 mod policy;
 mod projection;

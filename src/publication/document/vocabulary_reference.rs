@@ -57,8 +57,9 @@ impl VocabularyReferenceDocumentor {
         project: &NamedNode,
         processor: NamedNode,
     ) -> Result<Self> {
-        let collected =
-            dataset.snapshot_collected_for(project.as_str()).await?;
+        let collected = dataset
+            .snapshot_document_input_for(project.as_str())
+            .await?;
         Ok(Self {
             dataset,
             definitions,

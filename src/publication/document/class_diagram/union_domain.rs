@@ -107,6 +107,7 @@ FILTER(?p NOT IN (
     }
     for member in members {
         group.push(Edge {
+            inferred:  false,
             from:      expression.clone(),
             predicate: Some(UNION.into()),
             relation:  "owl:unionOf member".into(),

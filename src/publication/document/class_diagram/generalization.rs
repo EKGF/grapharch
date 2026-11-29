@@ -12,9 +12,10 @@ const DISJOINT: &str = "http://www.w3.org/2002/07/owl#disjointWith";
 
 /// One drawn generalization.
 pub(super) struct Arrow<'a> {
-    pub child:  &'a Node,
-    pub parent: &'a Node,
-    pub tags:   Vec<&'static str>, // bounded: two set constraints.
+    pub inferred: bool,
+    pub child:    &'a Node,
+    pub parent:   &'a Node,
+    pub tags:     Vec<&'static str>, // bounded: two set constraints.
 }
 /// Every generalization and remaining disjointness of one diagram.
 pub(super) struct Generalizations<'a> {
@@ -38,7 +39,7 @@ impl<'a> Generalizations<'a> {
         for (index, edge) in diagram.edges.iter().enumerate() {
             if !consumed.contains(&index) && layout::is_generalization(edge) {
                 result.drawn.insert(index);
-                result.add(&edge.from, &edge.to, None);
+                result.add(&edge.from, &edge.to, None, edge.inferred);
             }
         }
         for generalization in &plan.generalizations {
@@ -46,6 +47,7 @@ impl<'a> Generalizations<'a> {
                 generalization.child,
                 generalization.parent,
                 generalization.complete.then_some("complete"),
+                false,
             );
         }
         for (index, edge) in diagram.edges.iter().enumerate() {
@@ -74,15 +76,24 @@ impl<'a> Generalizations<'a> {
         child: &'a Node,
         parent: &'a Node,
         tag: Option<&'static str>,
+        inferred: bool,
     ) {
         let arrow = match self
             .arrows
             .iter_mut()
             .find(|a| a.child.id == child.id && a.parent.id == parent.id)
         {
-            Some(arrow) => arrow,
+            Some(arrow) => {
+                arrow.inferred &= inferred;
+                arrow
+            },
             None => {
-                self.arrows.push(Arrow { child, parent, tags: Vec::new() });
+                self.arrows.push(Arrow {
+                    child,
+                    parent,
+                    inferred,
+                    tags: Vec::new(),
+                });
                 self.arrows.last_mut().unwrap_or_else(|| unreachable!())
             },
         };

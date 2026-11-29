@@ -47,7 +47,7 @@ pub(super) async fn collect(
     project: &str,
     _concurrency: usize,
 ) -> Result<()> {
-    let snapshot = dataset.snapshot_collected_for(project).await?;
+    let snapshot = dataset.snapshot_document_input_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let mut definitions = view
         .objects(&NamedNode::new(project)?, "documentor")

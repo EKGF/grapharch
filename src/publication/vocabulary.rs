@@ -11,8 +11,9 @@ use {
 };
 
 /// The vocabulary, shapes and catalogues that declare GraphArch terms.
-const DECLARATIONS: [&str; 15] = [
+const DECLARATIONS: [&str; 16] = [
     include_str!("../../docs/other/ontology/publication.ttl"),
+    include_str!("../../docs/other/ontology/reasoning.ttl"),
     include_str!("../../docs/other/ontology/publication.shacl.ttl"),
     include_str!("../../docs/other/ontology/collectors.ttl"),
     include_str!("../../docs/other/ontology/conformance-languages.ttl"),

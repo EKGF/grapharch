@@ -53,13 +53,15 @@ pub(crate) const LEGEND: &str =
      C} for a complement. Malformed OWL expressions keep their authored facts \
      as explicit boxes named after their form, such as Anonymous OWL \
      restriction 1. Types and counts from simple property shapes enrich the \
-     UML notation. Identical qualifiers are shown once; where declaring \
-     shapes disagree, the disputed type or multiplicity is omitted from the \
-     drawing and remains in the dedicated shape documentation. No shape is \
-     chosen arbitrarily and conflicting counts are not silently intersected. \
-     An absent count imposes no lower or upper bound beyond zero or \
-     unbounded, respectively. Complex constraints require the linked full \
-     shape definition. Original OWL facts and shape provenance remain in the \
+     UML notation. Dashed generalizations labelled {inferred} are derived by \
+     the selected reasoning profile; asserted duplicates remain solid. \
+     Identical qualifiers are shown once; where declaring shapes disagree, \
+     the disputed type or multiplicity is omitted from the drawing and \
+     remains in the dedicated shape documentation. No shape is chosen \
+     arbitrarily and conflicting counts are not silently intersected. An \
+     absent count imposes no lower or upper bound beyond zero or unbounded, \
+     respectively. Complex constraints require the linked full shape \
+     definition. Original OWL facts and shape provenance remain in the \
      published source graph. Some diagrams show at most five complete OWL \
      relationship groups within an eighteen-fact budget and at most eight \
      class expressions, selected in deterministic order; omitted groups \

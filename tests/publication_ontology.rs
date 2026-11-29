@@ -18,6 +18,7 @@ fn ontology() -> Result<Store> {
         include_bytes!("../docs/other/ontology/publication.ttl").as_slice(),
     )?;
     for catalogue in [
+        include_bytes!("../docs/other/ontology/reasoning.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/renderers.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/document-types.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/conformance-languages.ttl")

@@ -22,7 +22,7 @@ impl Dataset {
         let project = NamedNode::new(project)?;
         let filter = format!(
             "?version {} ?attempt . ?attempt {} {project} ; {} ?stage . \
-             VALUES ?stage {{ \"collect\" \"document\" }}",
+             VALUES ?stage {{ \"collect\" \"reason\" \"document\" }}",
             term("data"),
             term("project"),
             term("stage")
@@ -45,6 +45,24 @@ impl Dataset {
             term("data"),
             term("project"),
             term("stage")
+        ))
+        .await
+    }
+
+    /// Pin current collected and inferred facts, excluding generated
+    /// documentation.
+    pub(crate) async fn snapshot_document_input_for(
+        &self,
+        project: &str,
+    ) -> Result<NamedNode> {
+        crate::publication::catalogue::retain(self, project).await?;
+        let project = NamedNode::new(project)?;
+        self.snapshot_matching(format!(
+            "?version {} ?attempt . ?attempt {} {project} ; {} ?stage . \
+             VALUES ?stage {{ \"collect\" \"reason\" }}",
+            term("data"),
+            term("project"),
+            term("stage"),
         ))
         .await
     }
@@ -86,6 +104,12 @@ impl Dataset {
                 )
                 .as_str(),
             )?;
+            if let Err(error) =
+                super::reason_guard::check_capture(store, &capture)
+            {
+                store.update(&format!("DROP SILENT GRAPH {capture}"))?;
+                return Err(error);
+            }
             let mut digest = Sha256::new();
             if let QueryResults::Solutions(rows) = store.query(
                 format!(

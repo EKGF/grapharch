@@ -34,6 +34,10 @@
     skos:scopeNote "This ontology describes GraphArch publication settings and documentation records. Its version tracks the GraphArch application release."@en ;
     rdfs:comment "OWL and RDFS define the vocabulary's classes, properties, and logical relationships. The companion SHACL shapes express constraints on publication definitions, such as required properties and allowed values. Broad rdfs:Resource domains and ranges allow properties to describe resources from other vocabularies. RDF examples illustrate individual relationships. Publishing authorities use artgov:Authority directly from the imported Artifact Governance Ontology."@en .
 
+# Keep optional module imports independent of the release-version header.
+<https://ekgf.org/ontology/grapharch>
+    owl:imports <https://ekgf.org/ontology/grapharch/reasoning> .
+
 <https://ekgf.org/> rdfs:label "Enterprise Knowledge Graph Forum"@en .
 
 # Classes
@@ -894,7 +898,7 @@ ga:stage a owl:DatatypeProperty ;
     dct:description "Records the contribution lifecycle stage used to distinguish collected content, generated documentation, and derived plans."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string ;
-    skos:scopeNote "Current contribution stage values are collect, document, and plan. Assembly and rendering have separate revision and job records."@en .
+    skos:scopeNote "Current contribution stage values are collect, reason, document, and plan. Assembly and rendering have separate revision and job records."@en .
 
 ga:sectionKind a owl:DatatypeProperty ;
     rdfs:label "Publication section kind"@en ;

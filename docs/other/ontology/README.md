@@ -25,6 +25,8 @@ and development status.
 
 - [Ontology in Turtle](publication.ttl): classes and properties with English
   definitions, ontology membership, domains, ranges, scope notes, and RDF examples.
+- [Reasoning provenance module](reasoning.ttl): execution identities and retained
+  statement evidence, imported by the publication ontology.
 - [Companion SHACL constraints](publication.shacl.ttl): structural constraints for
   project definitions and selected derived records.
 - [Pipeline contract](../architecture/deliverables.md): stage boundaries and

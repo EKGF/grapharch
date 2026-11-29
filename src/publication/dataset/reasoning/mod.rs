@@ -1,0 +1,338 @@
+//! Store adapter for the exact two-rule RDFS executor.
+use {
+    super::{Dataset, Rows, identity, original_graph},
+    crate::publication::term,
+    inference_engine::reasoning::{
+        Evidence,
+        Inference,
+        ReasoningStore,
+        TripleCursor,
+        TripleSource,
+    },
+    oxigraph::sparql::QueryResults,
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    std::io,
+    tokio_util::sync::CancellationToken,
+    uuid::Uuid,
+};
+
+mod evidence;
+mod run;
+pub use run::ReasoningConfig;
+#[cfg(test)]
+mod tests;
+
+fn error(error: impl std::fmt::Display) -> io::Error {
+    io::Error::other(error.to_string())
+}
+
+/// Exact term spellings are indexed as literals, including blank identifiers.
+/// This also permits generalized triples without invalid RDF subjects.
+fn encoded(value: &Term) -> Literal {
+    Literal::new_simple_literal(value.to_string())
+}
+
+pub(super) struct Adapter {
+    dataset:      Dataset,
+    graph:        NamedNode,
+    ordinal:      u64,
+    bytes:        u64,
+    byte_limit:   u64,
+    cancellation: CancellationToken,
+}
+
+impl Adapter {
+    #[cfg(test)]
+    pub(super) async fn new(
+        dataset: Dataset,
+        snapshot: NamedNode,
+        selected: GraphName,
+    ) -> io::Result<Self> {
+        Self::configured(
+            dataset,
+            snapshot,
+            selected,
+            1024 * 1024 * 1024,
+            CancellationToken::new(),
+        )
+        .await
+    }
+
+    async fn configured(
+        dataset: Dataset,
+        snapshot: NamedNode,
+        selected: GraphName,
+        byte_limit: u64,
+        cancellation: CancellationToken,
+    ) -> io::Result<Self> {
+        let mut adapter = Self {
+            dataset,
+            graph: NamedNode::new_unchecked(format!(
+                "urn:grapharch:reason-scratch:{}",
+                Uuid::new_v4()
+            )),
+            ordinal: 0,
+            bytes: 0,
+            byte_limit,
+            cancellation,
+        };
+        let result: io::Result<()> = async {
+            let pattern = Dataset::logical_pattern(&snapshot, "?s ?p ?o", 0);
+            let query = format!(
+                "SELECT ?s ?p ?o WHERE {{ {pattern} FILTER(?_original0 = {}) \
+                 }}",
+                original_graph(&selected)
+            );
+            let mut rows =
+                adapter.dataset.select(query).await.map_err(error)?;
+            while let Some(row) = rows.next().await.map_err(error)? {
+                let triple =
+                    [row["s"].clone(), row["p"].clone(), row["o"].clone()];
+                adapter.stage(triple, None).await?;
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(failure) = result {
+            adapter.discard().await?;
+            return Err(failure);
+        }
+        Ok(adapter)
+    }
+
+    async fn stage(
+        &mut self,
+        triple: [Term; 3],
+        inference: Option<Inference<Term>>,
+    ) -> io::Result<bool> {
+        if self.is_cancelled() {
+            return Err(error("reasoning cancelled"));
+        }
+        if self.contains(&triple).await? {
+            return Ok(false);
+        }
+        let spelling = triple.each_ref().map(ToString::to_string);
+        let id = identity("reason-tuple", &[
+            &spelling[0],
+            &spelling[1],
+            &spelling[2],
+        ]);
+        // bounded: four tuple fields and one fixed two-premise proof.
+        let mut quads = Vec::with_capacity(11);
+        for (name, value) in
+            ["reasonSubject", "reasonPredicate", "reasonObject"]
+                .into_iter()
+                .zip(&triple)
+        {
+            quads.push(Quad::new(
+                id.clone(),
+                term(name),
+                encoded(value),
+                self.graph.clone(),
+            ));
+        }
+        let next = if inference.is_some() {
+            self.ordinal
+                .checked_add(1)
+                .ok_or_else(|| error("inference ordinal overflow"))?
+        } else {
+            0
+        };
+        quads.push(Quad::new(
+            id.clone(),
+            term("reasonOrdinal"),
+            Literal::from(next),
+            self.graph.clone(),
+        ));
+        if let Some(inference) = inference {
+            let Evidence::Rule { rule, premises } = inference.evidence else {
+                return Err(error(
+                    "subclass executor supplied unsupported non-rule evidence",
+                ));
+            };
+            quads.push(Quad::new(
+                id.clone(),
+                term("reasonRule"),
+                Literal::new_simple_literal(format!("{rule:?}")),
+                self.graph.clone(),
+            ));
+            for (index, premise) in premises.iter().enumerate() {
+                let spelling = premise.each_ref().map(ToString::to_string);
+                let premise_id = identity("reason-tuple", &[
+                    &spelling[0],
+                    &spelling[1],
+                    &spelling[2],
+                ]);
+                quads.push(Quad::new(
+                    id.clone(),
+                    term(
+                        if index == 0 {
+                            "reasonPremiseOne"
+                        } else {
+                            "reasonPremiseTwo"
+                        },
+                    ),
+                    premise_id,
+                    self.graph.clone(),
+                ));
+            }
+        }
+        let bytes = quads.iter().try_fold(0u64, |n, q| {
+            n.checked_add(q.to_string().len() as u64)
+                .ok_or_else(|| error("scratch byte overflow"))
+        })?;
+        let total = self
+            .bytes
+            .checked_add(bytes)
+            .ok_or_else(|| error("scratch byte overflow"))?;
+        if total > self.byte_limit {
+            return Err(error("reasoning scratch byte limit exceeded"));
+        }
+        self.dataset
+            .run(move |store| {
+                store.transaction::<_, io::Error>(|mut tx| {
+                    for quad in &quads {
+                        tx.insert(quad.as_ref())?;
+                    }
+                    Ok(())
+                })?;
+                Ok(())
+            })
+            .await
+            .map_err(error)?;
+        self.bytes = total;
+        self.ordinal = self.ordinal.max(next);
+        Ok(true)
+    }
+
+    pub(super) async fn discard(self) -> io::Result<()> {
+        self.dataset
+            .run(move |store| {
+                store.update(&format!("DROP SILENT GRAPH {}", self.graph))?;
+                Ok(())
+            })
+            .await
+            .map_err(error)
+    }
+}
+
+pub(super) struct Round {
+    dataset:       Dataset,
+    graph:         NamedNode,
+    watermark:     u64,
+    inferred_only: bool,
+    cancellation:  CancellationToken,
+}
+
+pub(super) struct Cursor(Rows, CancellationToken);
+
+impl TripleCursor for Cursor {
+    type Error = io::Error;
+    type Term = Term;
+
+    async fn next(&mut self) -> io::Result<Option<[Term; 3]>> {
+        let row = tokio::select! {
+            biased;
+            _ = self.1.cancelled() => return Err(error("reasoning cancelled")),
+            row = self.0.next() => row.map_err(error)?,
+        };
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let parse = |name: &str| -> io::Result<Term> {
+            let Some(Term::Literal(value)) = row.get(name) else {
+                return Err(error("invalid reasoning scratch term"));
+            };
+            value.value().parse().map_err(error)
+        };
+        Ok(Some([parse("s")?, parse("p")?, parse("o")?]))
+    }
+}
+
+impl TripleSource for Round {
+    type Cursor = Cursor;
+    type Error = io::Error;
+    type Term = Term;
+
+    async fn scan(&self, pattern: [Option<Term>; 3]) -> io::Result<Cursor> {
+        let mut filters = if self.inferred_only {
+            " FILTER(?ordinal > 0)".to_owned()
+        } else {
+            String::new()
+        };
+        for (name, value) in ["s", "p", "o"].into_iter().zip(pattern) {
+            if let Some(value) = value {
+                filters.push_str(&format!(
+                    " FILTER(sameTerm(?{name}, {}))",
+                    encoded(&value)
+                ));
+            }
+        }
+        let query = format!(
+            "SELECT ?s ?p ?o WHERE {{ GRAPH {} {{ ?tuple {} ?s ; {} ?p ; {} \
+             ?o ; {} ?ordinal . FILTER(?ordinal <= {}) {filters} }} }} ORDER \
+             BY ?s ?p ?o",
+            self.graph,
+            term("reasonSubject"),
+            term("reasonPredicate"),
+            term("reasonObject"),
+            term("reasonOrdinal"),
+            self.watermark
+        );
+        Ok(Cursor(
+            self.dataset.select(query).await.map_err(error)?,
+            self.cancellation.clone(),
+        ))
+    }
+}
+
+impl ReasoningStore for Adapter {
+    type Error = io::Error;
+    type Snapshot = Round;
+    type Term = Term;
+
+    async fn resolve_iri(&mut self, iri: &str) -> io::Result<Term> {
+        Ok(NamedNode::new(iri).map_err(error)?.into())
+    }
+
+    async fn snapshot(&mut self) -> io::Result<Round> {
+        Ok(Round {
+            dataset:       self.dataset.clone(),
+            graph:         self.graph.clone(),
+            watermark:     self.ordinal,
+            inferred_only: false,
+            cancellation:  self.cancellation.clone(),
+        })
+    }
+
+    async fn contains(&mut self, triple: &[Term; 3]) -> io::Result<bool> {
+        let query = format!(
+            "ASK {{ GRAPH {} {{ ?tuple {} {} ; {} {} ; {} {} }} }}",
+            self.graph,
+            term("reasonSubject"),
+            encoded(&triple[0]),
+            term("reasonPredicate"),
+            encoded(&triple[1]),
+            term("reasonObject"),
+            encoded(&triple[2])
+        );
+        self.dataset
+            .run(move |store| {
+                match store.query(&query)? {
+                    QueryResults::Boolean(found) => Ok(found),
+                    _ => anyhow::bail!("expected inference membership result"),
+                }
+            })
+            .await
+            .map_err(error)
+    }
+
+    async fn insert_inferred(
+        &mut self,
+        inference: Inference<Term>,
+    ) -> io::Result<bool> {
+        self.stage(inference.triple.clone(), Some(inference)).await
+    }
+
+    fn is_cancelled(&self) -> bool { self.cancellation.is_cancelled() }
+}

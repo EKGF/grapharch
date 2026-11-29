@@ -167,18 +167,28 @@ impl PlantUmlSource<'_> {
         );
         let mut lines = String::new();
         for arrow in &set.arrows {
-            self.words
-                .generalization(arrow.child, arrow.parent, &arrow.tags);
+            let mut tags = arrow.tags.clone(); // bounded: two constraints and inference origin.
+            if arrow.inferred {
+                tags.push("inferred");
+            }
+            self.words.generalization(arrow.child, arrow.parent, &tags);
+            let line = self
+                .layout
+                .generalization_arrow(&arrow.child.id, &arrow.parent.id);
+            let line = if arrow.inferred {
+                line.replace('-', ".")
+            } else {
+                line.to_owned()
+            };
             lines.push_str(&format!(
                 "n{} {} n{}{}\n",
                 self.id(arrow.child),
-                self.layout
-                    .generalization_arrow(&arrow.child.id, &arrow.parent.id),
+                line,
                 self.id(arrow.parent),
-                if arrow.tags.is_empty() {
+                if tags.is_empty() {
                     String::new()
                 } else {
-                    format!(" : {{{}}}", arrow.tags.join(", "))
+                    format!(" : {{{}}}", tags.join(", "))
                 }
             ));
         }

@@ -30,6 +30,9 @@ pub(crate) struct Node {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Edge {
+    /// A consequence absent from the selected collected assertions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inferred:  bool,
     pub from:      Node,
     pub relation:  String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

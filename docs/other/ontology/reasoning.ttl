@@ -1,0 +1,159 @@
+# GraphArch reasoning provenance module.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+<https://ekgf.org/ontology/grapharch/reasoning> a owl:Ontology ;
+    dct:title "GraphArch reasoning provenance"@en ;
+    dct:description "Execution identity and statement evidence retained by the optional Reason stage."@en ;
+    dct:license <https://spdx.org/licenses/MIT> .
+
+# Retained reasoning provenance
+
+ga:reasonInput a owl:ObjectProperty ;
+    rdfs:label "Pinned reasoning input"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a reasoning contribution attempt to its immutable collected-only input snapshot."@en ;
+    dct:description "Links a reasoning contribution attempt to its immutable collected-only input snapshot."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range rdfs:Resource .
+
+ga:reasonRun a owl:ObjectProperty ;
+    rdfs:label "Reasoning run"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a retained statement record to the execution identity that supplied it."@en ;
+    dct:description "Links a retained statement record to the execution identity that supplied it."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range rdfs:Resource .
+
+ga:reasonProfile a owl:DatatypeProperty ;
+    rdfs:label "Reasoning profile"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the exact executable structural profile; this does not assert full RDFS conformance."@en ;
+    dct:description "Records the exact executable structural profile; this does not assert full RDFS conformance."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonProfileRevision a owl:DatatypeProperty ;
+    rdfs:label "Reasoning profile revision"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the revision of the executable profile definition."@en ;
+    dct:description "Records the revision of the executable profile definition."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .
+
+ga:reasonEngine a owl:DatatypeProperty ;
+    rdfs:label "Reasoning engine version"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the executing inference-engine package version."@en ;
+    dct:description "Records the executing inference-engine package version."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonRuleCatalogue a owl:DatatypeProperty ;
+    rdfs:label "Reasoning rule catalogue"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the pinned semantic rule catalogue package and version."@en ;
+    dct:description "Records the pinned semantic rule catalogue package and version."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonRuleSelection a owl:DatatypeProperty ;
+    rdfs:label "Reasoning rule selection"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the complete ordered catalogue rule selection as JSON."@en ;
+    dct:description "Records the complete ordered catalogue rule selection as JSON."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonConfiguration a owl:DatatypeProperty ;
+    rdfs:label "Reasoning work limits"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records explicit finite execution work limits as JSON."@en ;
+    dct:description "Records explicit finite execution work limits as JSON."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonSelectedGraph a owl:DatatypeProperty ;
+    rdfs:label "Reasoning logical graph"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the original logical graph in N-Quads spelling, distinguishing the default graph from named and blank graphs."@en ;
+    dct:description "Records the original logical graph in N-Quads spelling, distinguishing the default graph from named and blank graphs."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonScratchBytes a owl:DatatypeProperty ;
+    rdfs:label "Reasoning scratch byte limit"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the finite serialized scratch storage budget in bytes."@en ;
+    dct:description "Records the finite serialized scratch storage budget in bytes."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .
+
+ga:reasonInferred a owl:DatatypeProperty ;
+    rdfs:label "Inferred statement"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Distinguishes a derived statement from a selected assertion in a retained reasoning run."@en ;
+    dct:description "Distinguishes a derived statement from a selected assertion in a retained reasoning run."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:boolean .
+
+ga:reasonRule a owl:DatatypeProperty ;
+    rdfs:label "Derivation rule"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the exact catalogue rule identifier of a statement witness."@en ;
+    dct:description "Records the exact catalogue rule identifier of a statement witness."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonPremiseOne a owl:ObjectProperty ;
+    rdfs:label "First derivation premise"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a derived statement to its first exact premise statement record."@en ;
+    dct:description "Links a derived statement to its first exact premise statement record."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range rdf:Statement .
+
+ga:reasonPremiseTwo a owl:ObjectProperty ;
+    rdfs:label "Second derivation premise"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a derived statement to its second exact premise statement record."@en ;
+    dct:description "Links a derived statement to its second exact premise statement record."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range rdf:Statement .
+
+ga:reasonSubject a owl:DatatypeProperty ;
+    rdfs:label "Encoded scratch subject"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the exact N-Triples spelling of a subject in private reasoning scratch; published evidence uses rdf:subject instead."@en ;
+    dct:description "Records the exact N-Triples spelling of a subject in private reasoning scratch; published evidence uses rdf:subject instead."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonPredicate a owl:DatatypeProperty ;
+    rdfs:label "Encoded scratch predicate"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the exact N-Triples spelling of a predicate in private reasoning scratch; published evidence uses rdf:predicate instead."@en ;
+    dct:description "Records the exact N-Triples spelling of a predicate in private reasoning scratch; published evidence uses rdf:predicate instead."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonObject a owl:DatatypeProperty ;
+    rdfs:label "Encoded scratch object"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the exact N-Triples spelling of an object in private reasoning scratch; published evidence uses rdf:object instead."@en ;
+    dct:description "Records the exact N-Triples spelling of an object in private reasoning scratch; published evidence uses rdf:object instead."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:reasonOrdinal a owl:DatatypeProperty ;
+    rdfs:label "Scratch insertion ordinal"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records zero for selected assertions and a positive insertion ordinal for derived scratch tuples; published evidence records a Boolean origin instead."@en ;
+    dct:description "Records zero for selected assertions and a positive insertion ordinal for derived scratch tuples; published evidence records a Boolean origin instead."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .

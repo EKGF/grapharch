@@ -125,6 +125,7 @@ BIND(<{RDFS}subClassOf> AS ?p) BIND(?s AS ?group)
         );
         groups.push(Vec::new());
     }
+    let inferred = super::origin::inferred(view, &rows).await?;
     for (group, s, p, o) in rows {
         let (Term::NamedNode(from), Term::NamedNode(predicate)) = (&s, &p)
         else {
@@ -153,6 +154,7 @@ BIND(<{RDFS}subClassOf> AS ?p) BIND(?s AS ?group)
             _ => anyhow::bail!("unsupported diagram endpoint"),
         };
         groups[group].push(Edge {
+            inferred:  inferred.contains(&[s.clone(), p.clone(), o.clone()]),
             predicate: Some(predicate.as_str().into()),
             from:      nodes[from].clone(),
             relation:  if matches!(
