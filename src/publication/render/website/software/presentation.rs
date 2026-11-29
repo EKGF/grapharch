@@ -142,10 +142,9 @@ impl Software {
                     ));
                 }
                 anyhow::ensure!(
-                    body.len() + self.python_code.len() <= 1024 * 1024,
+                    body.len() <= 1024 * 1024,
                     "repository package page exceeds 1 MiB"
                 );
-                body.push_str(&self.python_code);
                 body
             },
             Topic::Licensing => {

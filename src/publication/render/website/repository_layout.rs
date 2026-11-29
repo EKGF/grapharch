@@ -15,7 +15,9 @@ pub(super) fn render(
 ) -> Result<String> {
     let prefix = page.prefix;
     let topic = Area::topic(plan, page.id);
-    let docs_current = if topic.is_none() {
+    let code_page = header.code.contains(page.id);
+    let code_tab = header.code.tab(prefix, page.id);
+    let docs_current = if topic.is_none() && !code_page {
         " aria-current=\"page\""
     } else {
         ""
@@ -47,7 +49,9 @@ pub(super) fn render(
     let active = page.navigation_owner.unwrap_or(page.id);
     let follows_tab = header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation();
-    let configured_sidebar = if follows_tab {
+    let configured_sidebar = if code_page {
+        Some(header.code.html(page.id, prefix)?)
+    } else if follows_tab {
         header.navigation.tab_sidebar(active, prefix)
     } else {
         header
@@ -114,6 +118,19 @@ pub(super) fn render(
         page.heading
     };
     let body = presented.as_deref().unwrap_or(page.body);
+    let trail = if code_page &&
+        header.chrome.breadcrumbs() &&
+        !page.breadcrumbs.is_empty()
+    {
+        format!(
+            "<nav class=\"breadcrumbs code-breadcrumbs\" \
+             aria-label=\"Breadcrumb\">{}{}</nav>",
+            page.breadcrumbs,
+            esc(page.title)
+        )
+    } else {
+        String::new()
+    };
     let neighbors =
         if header.chrome.page_neighbors() && !page.previous_next.is_empty() {
             format!(
@@ -130,7 +147,9 @@ pub(super) fn render(
     } else {
         page.outline
     };
-    let sidebar_title = if topic.is_some() {
+    let sidebar_title = if code_page {
+        "Code"
+    } else if topic.is_some() {
         "Project information"
     } else {
         "Guides"
@@ -155,7 +174,7 @@ pub(super) fn render(
     let primary_navigation = if header.chrome.primary_navigation() {
         match header
             .navigation
-            .html_context("primary", page.id, active, prefix)
+            .primary_html(page.id, active, prefix, &code_tab)
         {
             Some(authored) => {
                 format!(
@@ -168,7 +187,7 @@ pub(super) fn render(
                     "<nav class=\"repository-tabs\" aria-label=\"Main \
                      sections\"><a \
                      href=\"{prefix}\"{docs_current}>Documentation</\
-                     a>{repository_tab}</nav>"
+                     a>{code_tab}{repository_tab}</nav>"
                 )
             },
         }
@@ -228,7 +247,7 @@ pub(super) fn render(
         )
     };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}><div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header"><div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a>{primary_navigation}<div class="repository-controls">{search}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer_navigation}{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}><div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header"><div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a>{primary_navigation}<div class="repository-controls">{search}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer_navigation}{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         page_title = esc(page.title),
         id = esc(page.id),

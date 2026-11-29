@@ -38,6 +38,7 @@ pub(super) struct Page {
     pub headings:         HashSet<String>,
 }
 pub(super) struct Catalog {
+    pub code:               std::sync::Arc<super::code_navigation::Navigation>,
     pub abbreviations:
         std::sync::Arc<super::super::abbreviations::Abbreviations>,
     pub conformance:        super::super::normative::Conformance,
@@ -75,6 +76,7 @@ impl Catalog {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let started = Instant::now();
         let mut catalog = Self {
+            code:               Default::default(),
             abbreviations:      plan.abbreviations.clone(),
             conformance:        plan.conformance,
             pages:              BTreeMap::new(),
@@ -228,6 +230,10 @@ impl Catalog {
             phase = "website-catalog-assets",
             elapsed_ms = started.elapsed().as_millis(),
             routes = catalog.pages.len()
+        );
+        catalog.code = std::sync::Arc::new(
+            super::code_navigation::Navigation::read(plan, &catalog.pages)
+                .await?,
         );
         references::read(plan, &mut catalog).await?;
         repository_sections::read(plan, &mut catalog).await?;
@@ -446,7 +452,11 @@ impl Catalog {
         let mut pages: Vec<_> = self
             .pages
             .values()
-            .filter(|page| page.listed() && page.parent.as_ref() == parent)
+            .filter(|page| {
+                page.listed() &&
+                    !self.code.contains(page.id.as_str()) &&
+                    page.parent.as_ref() == parent
+            })
             .collect();
         pages.sort_by(|a, b| {
             (a.order, &a.title, &a.id).cmp(&(b.order, &b.title, &b.id))
@@ -459,6 +469,9 @@ impl Catalog {
         active: &NamedNode,
         prefix: &str,
     ) -> Result<String> {
+        if self.code.contains(active.as_str()) {
+            return self.code.html(active.as_str(), prefix);
+        }
         let ancestors: HashSet<_> = self
             .ancestors(active)?
             .iter()

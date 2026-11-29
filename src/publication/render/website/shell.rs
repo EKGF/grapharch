@@ -56,8 +56,11 @@ pub(super) fn render(
     let project_page = (header.theme.project() ||
         page.presentation.explicit_hero) &&
         !page.report &&
+        !header.code.contains(page.id) &&
         !hero_card;
-    let section_sidebar = if header.chrome.sidebar_follows_tab() &&
+    let section_sidebar = if header.code.contains(page.id) {
+        Some(header.code.html(page.id, prefix)?)
+    } else if header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation()
     {
         header.navigation.tab_sidebar(active, prefix)
@@ -149,14 +152,7 @@ pub(super) fn render(
         super::documentation_header::DocumentationHeader {
             header,
             prefix,
-            tabs: &if header.chrome.primary_navigation() {
-                header
-                    .navigation
-                    .html_context("primary", page.id, active, prefix)
-                    .unwrap_or_default()
-            } else {
-                String::new()
-            },
+            tabs: &header.primary_navigation(page.id, active, prefix),
         }
         .html()
     } else {
@@ -186,14 +182,7 @@ pub(super) fn render(
         )
     };
     let explicit_sidebar = section_sidebar;
-    let primary_navigation = if header.chrome.primary_navigation() {
-        header
-            .navigation
-            .html_context("primary", page.id, active, prefix)
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
+    let primary_navigation = header.primary_navigation(page.id, active, prefix);
     let primary_navigation = if header.theme.documentation_identity() {
         String::new()
     } else if header.navigation.sectioned() {

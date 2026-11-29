@@ -3,6 +3,7 @@
 mod annotated_term;
 mod anonymous_order;
 pub(crate) mod class_diagram;
+pub(crate) mod code;
 pub(crate) mod description;
 pub(crate) mod kind;
 pub(crate) mod maturity;
@@ -16,7 +17,6 @@ mod query_caption;
 mod query_display;
 mod resource;
 mod run_in_headings;
-pub(crate) mod rust_source;
 pub mod scope_inclusion;
 pub(crate) mod shacl_class_view;
 mod shacl_queries;

@@ -43,6 +43,15 @@ pub(in crate::publication::render) async fn write(
         elapsed_ms = started.elapsed().as_millis(),
         files = interactive_files.len()
     );
+    ensure!(
+        catalog
+            .pages
+            .values()
+            .filter(|p| !p.asset && !catalog.code.contains(p.id.as_str()))
+            .count() <=
+            256,
+        "website exceeds 256 authored pages"
+    );
     let artifacts = budget::ArtifactBudget::new(
         catalog.pages.values().filter(|page| !page.asset).count(),
         catalog.pages.values().filter(|page| page.asset).count(),
@@ -114,6 +123,7 @@ pub(in crate::publication::render) async fn write(
     let repository_resources =
         repository::footer(plan, software.as_ref()).await?;
     let header = Header {
+        code: catalog.code.clone(),
         documentation: catalog.footer_guides(),
         theme_iri,
         repository_resources,

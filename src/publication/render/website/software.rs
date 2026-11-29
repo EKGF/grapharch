@@ -29,7 +29,6 @@ pub(super) struct FactLink {
 #[derive(Default)]
 pub(super) struct Software {
     pub(super) version:      Option<String>,
-    python_code:             String,
     pub(super) license:      Option<(String, Option<String>)>,
     pub(super) links:        Vec<FactLink>, // bounded: MAX_LINKS.
     pub(super) listings:     Vec<FactLink>, // bounded: MAX_LINKS.
@@ -94,7 +93,6 @@ impl Software {
                 literal(view.optional(&repository, "latestTag").await?);
         }
         software.packages = Self::packages(view, &project).await?;
-        software.python_code = python::reference_html(plan).await?;
         if let Some(expression) =
             literal(view.optional(&project, "licenseExpression").await?)
         {

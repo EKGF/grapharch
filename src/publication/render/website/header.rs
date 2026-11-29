@@ -2,6 +2,7 @@
 use super::{header_links, metadata, navigation, site_chrome, theme};
 
 pub(super) struct Header {
+    pub(super) code: std::sync::Arc<super::code_navigation::Navigation>,
     pub(super) repository_area:      Option<super::repository_area::Area>,
     // bounded: three footer guide links.
     pub(super) documentation:        Vec<(String, String)>,
@@ -24,6 +25,32 @@ pub(super) struct Header {
 }
 
 impl Header {
+    pub(super) fn primary_navigation(
+        &self,
+        id: &str,
+        owner: &str,
+        prefix: &str,
+    ) -> String {
+        if !self.chrome.primary_navigation() {
+            return String::new();
+        }
+        let code = self.code.tab(prefix, id);
+        self.navigation
+            .primary_html(id, owner, prefix, &code)
+            .unwrap_or_else(|| {
+                if code.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "<nav class=\"primary-navigation\" aria-label=\"Main \
+                         sections\"><ul><li><a \
+                         href=\"{prefix}\">Documentation</a></li><li>{code}</\
+                         li></ul></nav>"
+                    )
+                }
+            })
+    }
+
     pub(super) fn repository_links(&self, prefix: &str) -> String {
         if self.repository_area.is_none() {
             return String::new()
