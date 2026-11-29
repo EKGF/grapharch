@@ -103,6 +103,21 @@ async fn cargo_workspace_source_becomes_a_linked_documentation_page()
     ] {
         assert!(graph.contains(fact), "missing {fact}");
     }
+    let digests: Vec<_> = graph
+        .lines()
+        .filter(|line| {
+            line.starts_with("<urn:grapharch:rust-source-file:") &&
+                line.contains("#contentDigest>")
+        })
+        .map(|line| line.split('"').nth(1).unwrap())
+        .collect();
+    assert_eq!(digests.len(), 3);
+    assert!(digests.iter().all(|digest| {
+        digest.len() == 64 &&
+            digest
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    }));
     assert!(!graph.contains("private_helper"));
     Ok(())
 }

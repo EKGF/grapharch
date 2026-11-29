@@ -220,12 +220,8 @@ impl Scan<'_> {
 
         self.put_type(&file, "RustSourceFile").await?;
         self.put(&file, "sourcePath", text(&relative)).await?;
-        self.put(
-            &file,
-            "contentDigest",
-            text(format!("sha256:{}", observed.digest)),
-        )
-        .await?;
+        self.put(&file, "contentDigest", text(&observed.digest))
+            .await?;
         if let Some(commit) = observed.commit {
             self.hash.update(commit.as_str().as_bytes());
             self.put(&file, "rustSourceCommit", text(commit.as_str()))

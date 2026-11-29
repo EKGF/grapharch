@@ -102,7 +102,7 @@ fn read_items(items: &[Item], depth: usize) -> Result<Vec<ItemFact>> {
             let mut fact = ItemFact::new(
                 name,
                 "module",
-                &module.mod_token,
+                module.mod_token,
                 &module.vis,
                 &module.attrs,
                 signature,
