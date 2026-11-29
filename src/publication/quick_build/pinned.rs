@@ -7,7 +7,12 @@ use {
     },
     crate::publication::{
         dataset::Dataset,
-        repository::{ForgeAccess, RepositoryDiscoverer, RepositoryRecord},
+        repository::{
+            ForgeAccess,
+            RepositoryDiscoverer,
+            RepositoryRecord,
+            RustSource,
+        },
     },
     anyhow::{Result, ensure},
     std::{
@@ -57,6 +62,11 @@ pub(crate) async fn collect(
         policy:  crate::publication::reference::LinkPolicy::Lenient,
     };
     let mut extra = extra;
+    if let Some(rust) =
+        RustSource::new(project.clone(), root, source.to_owned(), &facts)
+    {
+        extra.push(Arc::new(rust));
+    }
     extra.push(Arc::new(RepositoryRecord::new(
         project.clone(),
         source.to_owned(),

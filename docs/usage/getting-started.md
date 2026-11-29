@@ -203,6 +203,20 @@ directory are excluded. Symlinks are rejected. Large repositories should select
 a content subdirectory or configure a scoped publication; the quick RDF reference
 is limited to 20,000 named typed subjects.
 
+When the selected directory is an unconfigured Cargo package or workspace
+root, a quick build also publishes **Rust source** under `reference/rust-source/`. It
+reads conventional library and main binary roots, explicit manifest targets,
+and modules declared from those roots. The exported graph retains file
+digests, source locations, module relationships, public declarations, and
+authored doc comments. The overview shows a bounded selection and adds a
+commit-qualified link when the observed bytes match that Git commit.
+
+This collection reads syntax. It does not run Cargo, build scripts, or macros
+or resolve the effective API after feature selection and re-exports. It
+collects module-level public declarations. A
+declared module whose external source is unavailable is recorded with its
+location and coverage status.
+
 For an existing MkDocs repository, the same command reads `mkdocs.yml` or
 `mkdocs.yaml` and translates supported metadata, navigation, and content settings.
 See [Import MkDocs sites](mkdocs.md) for supported constructs, explicit diagnostics,

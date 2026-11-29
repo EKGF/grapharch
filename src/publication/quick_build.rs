@@ -25,6 +25,7 @@ use {
             ForgeAccess,
             RepositoryDiscoverer,
             RepositoryRecord,
+            RustSource,
             resources::Document,
         },
         source_link::{CommitId, RepositoryPath},
@@ -210,6 +211,16 @@ impl BuildRequest {
                 LinkPolicy::Lenient
             },
         };
+        if source == inventory.root &&
+            let Some(rust) = RustSource::new(
+                project.clone(),
+                &inventory.root,
+                origin.to_string(),
+                &facts,
+            )
+        {
+            extra.push(Arc::new(rust));
+        }
         extra.push(Arc::new(RepositoryRecord::new(
             project.clone(),
             origin.to_string(),
@@ -439,7 +450,12 @@ async fn plain(
             repository.policy,
         )
         .await?;
-        document::rdf_pages(&dataset, &writer, &project, inventory).await?;
+        let rust = super::document::rust_source::overview(
+            &dataset, &view, &writer, &project, &snapshot,
+        )
+        .await?;
+        document::rdf_pages(&dataset, &writer, &project, inventory, rust)
+            .await?;
         document::home(&dataset, &writer, &project, &title).await?;
         let images =
             super::collect::http_image_collectors(&dataset, project.as_str())

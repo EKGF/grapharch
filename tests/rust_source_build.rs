@@ -1,0 +1,235 @@
+//! The quick-start publication retains and documents source evidence.
+use {
+    anyhow::Result,
+    std::path::Path,
+    tokio::{fs, process::Command},
+};
+
+async fn write(root: &Path, path: &str, content: &str) -> Result<()> {
+    let path = root.join(path);
+    fs::create_dir_all(path.parent().unwrap()).await?;
+    fs::write(path, content).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn cargo_workspace_source_becomes_a_linked_documentation_page()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let path = root.path();
+    write(
+        path,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"crates/catalog\"]\n",
+    )
+    .await?;
+    write(
+        path,
+        "crates/catalog/Cargo.toml",
+        "[package]\nname = \"catalog\"\nversion = \"1.0.0\"\n[lib]\npath = \
+         \"code/lib.rs\"\n",
+    )
+    .await?;
+    write(
+        path,
+        "README.md",
+        "# Catalog\n\nAuthored handbook.\n",
+    )
+    .await?;
+    write(
+        path,
+        "crates/catalog/code/lib.rs",
+        "//! Catalog types and operations.\n\npub mod category;\nmod hidden;\n",
+    )
+    .await?;
+    write(
+        path,
+        "crates/catalog/code/category.rs",
+        "/// The category recorded by the catalog.\npub struct \
+         Category;\n\npub mod mapping {\n    /// Parse a category.\n    pub \
+         fn parse(text: &str) {}\n    fn private_detail() {}\n}\n",
+    )
+    .await?;
+    write(
+        path,
+        "crates/catalog/code/hidden.rs",
+        "fn private_helper() {}\n",
+    )
+    .await?;
+    // A source scan must not execute Cargo build scripts.
+    write(
+        path,
+        "crates/catalog/build.rs",
+        "this is not a buildable script",
+    )
+    .await?;
+
+    let output = path.join("output/grapharch");
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(path)
+        .arg("--output")
+        .arg(&output)
+        .output()
+        .await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+
+    let page = fs::read_to_string(
+        output.join("site/reference/rust-source/index.html"),
+    )
+    .await?;
+    assert!(page.contains("Rust source"));
+    assert!(page.contains("catalog::category::Category"));
+    assert!(page.contains("catalog::category::mapping::parse"));
+    assert!(page.contains("The category recorded by the catalog."));
+    assert!(page.contains("crates/catalog/code/category.rs:2"));
+    assert!(!page.contains("private_detail"));
+    let home = fs::read_to_string(output.join("site/index.html")).await?;
+    assert!(home.contains("Authored handbook."));
+    assert!(home.contains("reference/rust-source/"));
+    let graph = fs::read_to_string(output.join("documentation.nq")).await?;
+    for fact in [
+        "#RustModule>",
+        "#RustDeclaration>",
+        "#RustSourceFile>",
+        "#sourceLine>",
+        "#rustQualifiedName>",
+        "Catalog types and operations.",
+        "catalog::category::mapping::parse",
+    ] {
+        assert!(graph.contains(fact), "missing {fact}");
+    }
+    let digests: Vec<_> = graph
+        .lines()
+        .filter(|line| {
+            line.starts_with("<urn:grapharch:rust-source-file:") &&
+                line.contains("#contentDigest>")
+        })
+        .map(|line| line.split('"').nth(1).unwrap())
+        .collect();
+    assert_eq!(digests.len(), 3);
+    assert!(digests.iter().all(|digest| {
+        digest.len() == 64 &&
+            digest
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    }));
+    assert!(!graph.contains("private_helper"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn source_links_require_matching_git_bytes_and_selected_checkout_root()
+-> Result<()> {
+    let repo = tempfile::tempdir()?;
+    let root = repo.path();
+    write(
+        root,
+        "Cargo.toml",
+        "[package]\nname = \"catalog\"\nversion = \"1.0.0\"\n",
+    )
+    .await?;
+    write(
+        root,
+        "src/lib.rs",
+        "pub struct Tracked;\npub mod generated;\n",
+    )
+    .await?;
+    write(
+        root,
+        "examples/nested/README.md",
+        "# Scoped reference\n",
+    )
+    .await?;
+    write(
+        root,
+        "examples/nested/src/lib.rs",
+        "pub struct Unrelated;\n",
+    )
+    .await?;
+    git(root, &["init", "--quiet"]).await?;
+    git(root, &[
+        "remote",
+        "add",
+        "origin",
+        "https://github.com/example/catalog",
+    ])
+    .await?;
+    git(root, &["add", "."]).await?;
+    git(root, &[
+        "-c",
+        "user.email=fixture@example.org",
+        "-c",
+        "user.name=Fixture",
+        "commit",
+        "-qm",
+        "Fixture",
+    ])
+    .await?;
+    let commit = git(root, &["rev-parse", "HEAD"]).await?;
+    write(
+        root,
+        "src/generated.rs",
+        "/// Local evidence.\npub struct Local;\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let checkout_out = output.path().join("checkout");
+    build(root, &checkout_out).await?;
+    let reference = fs::read_to_string(
+        checkout_out.join("site/reference/rust-source/index.html"),
+    )
+    .await?;
+    assert!(reference.contains("catalog::Tracked"));
+    assert!(reference.contains(&format!(
+        "https://github.com/example/catalog/blob/{commit}/src/lib.rs#L1"
+    )));
+    assert!(reference.contains("catalog::generated::Local"));
+    assert!(reference.contains("src/generated.rs:2"));
+    assert!(!reference.contains(&format!("/blob/{commit}/src/generated.rs")));
+
+    let scoped_out = output.path().join("scoped");
+    build(&root.join("examples/nested"), &scoped_out).await?;
+    assert!(
+        !scoped_out
+            .join("site/reference/rust-source/index.html")
+            .exists()
+    );
+    let graph = fs::read_to_string(scoped_out.join("documentation.nq")).await?;
+    assert!(!graph.contains("catalog::Unrelated"));
+    Ok(())
+}
+
+async fn build(source: &Path, output: &Path) -> Result<()> {
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(source)
+        .arg("--output")
+        .arg(output)
+        .output()
+        .await?;
+    anyhow::ensure!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    Ok(())
+}
+
+async fn git(root: &Path, args: &[&str]) -> Result<String> {
+    let result = Command::new("git")
+        .current_dir(root)
+        .args(args)
+        .output()
+        .await?;
+    anyhow::ensure!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    Ok(String::from_utf8(result.stdout)?.trim().to_owned())
+}

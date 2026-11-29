@@ -160,6 +160,7 @@ pub(super) async fn rdf_pages(
     writer: &GraphWriter,
     project: &NamedNode,
     inventory: &Inventory,
+    has_code: bool,
 ) -> Result<()> {
     let snapshot = dataset
         .snapshot_document_input_for(project.as_str())
@@ -326,12 +327,13 @@ pub(super) async fn rdf_pages(
         stream.complete().await?;
     }
     ensure!(
-        any || inventory
-            .files
-            .iter()
-            .any(|path| path.extension().is_some_and(|ext| ext == "md")),
-        "no named typed RDF resources or Markdown pages found; declare \
-         ontology terms or provide a Markdown introduction"
+        any || has_code ||
+            inventory
+                .files
+                .iter()
+                .any(|path| path.extension().is_some_and(|ext| ext == "md")),
+        "no named typed RDF resources, Markdown pages or Rust source found; \
+         select supported documentation sources"
     );
     Ok(())
 }

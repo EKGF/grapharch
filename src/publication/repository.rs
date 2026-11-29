@@ -16,6 +16,7 @@ pub(crate) mod page_revisions;
 mod record;
 mod release_tags;
 pub(crate) mod resources;
+mod rust_source;
 pub(crate) mod topic;
 
 #[cfg(test)]
@@ -25,6 +26,7 @@ pub(crate) use {
     facts::RepositoryFacts,
     forge_api::ForgeAccess,
     record::RepositoryRecord,
+    rust_source::RustSource,
 };
 
 #[cfg(test)]

@@ -5,12 +5,13 @@ use {
         Ecosystem,
         PackageName,
         PackageVersion,
+        RustTarget,
         SpdxExpression,
         text,
         web_url,
         words,
     },
-    anyhow::{Context, Result},
+    anyhow::{Context, Result, ensure},
     serde::Deserialize,
 };
 
@@ -69,9 +70,11 @@ struct WorkspaceFields {
 
 #[derive(Deserialize)]
 struct Package {
-    name:   String,
+    name:     String,
+    autolib:  Option<bool>,
+    autobins: Option<bool>,
     #[serde(flatten)]
-    fields: Fields,
+    fields:   Fields,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -85,15 +88,26 @@ pub(super) struct Workspace {
 }
 
 #[derive(Deserialize)]
+struct Target {
+    name: Option<String>,
+    path: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct Manifest {
     package:   Option<Package>,
     workspace: Option<Workspace>,
+    lib:       Option<Target>,
+    #[serde(default)]
+    bin:       Vec<Target>,
 }
 
 /// One parsed `Cargo.toml`.
 pub(super) struct CargoManifest {
     package:              Option<Package>,
     pub(super) workspace: Option<Workspace>,
+    lib:                  Option<Target>,
+    bins:                 Vec<Target>,
 }
 
 impl CargoManifest {
@@ -103,6 +117,8 @@ impl CargoManifest {
         Ok(Self {
             package:   manifest.package,
             workspace: manifest.workspace,
+            lib:       manifest.lib,
+            bins:      manifest.bin,
         })
     }
 
@@ -132,6 +148,7 @@ impl CargoManifest {
             PackageName::try_new(&package.name)?,
             manifest.to_owned(),
         );
+        result.rust_targets = self.targets(package)?;
         result.version = string(&fields.version, &inherited.version)
             .map(|value| PackageVersion::try_new(&value))
             .transpose()?;
@@ -180,5 +197,65 @@ impl CargoManifest {
             Some(Publish::Registries(registries)) if registries.is_empty()
         );
         Ok(Some(result))
+    }
+}
+
+impl CargoManifest {
+    fn targets(&self, package: &Package) -> Result<Vec<RustTarget>> {
+        ensure!(
+            self.bins.len() <= 1024,
+            "Cargo manifest exceeds 1024 explicit binaries"
+        );
+        let mut targets = Vec::new(); // bounded: at most 1024 explicit binaries and two defaults.
+        if self.lib.is_some() || package.autolib != Some(false) {
+            let lib = self.lib.as_ref();
+            targets.push(RustTarget {
+                name:  lib
+                    .and_then(|target| target.name.clone())
+                    .unwrap_or_else(|| package.name.replace('-', "_")),
+                kind:  "library",
+                paths: vec![
+                    lib.and_then(|target| target.path.clone())
+                        .unwrap_or_else(|| "src/lib.rs".into()),
+                ],
+            });
+        }
+        if package.autobins != Some(false) &&
+            !self.bins.iter().any(|target| {
+                target.name.as_deref() == Some(&package.name) ||
+                    target.path.as_deref() == Some("src/main.rs")
+            })
+        {
+            targets.push(RustTarget {
+                name:  package.name.replace('-', "_"),
+                kind:  "binary",
+                paths: vec!["src/main.rs".into()],
+            });
+        }
+        for target in &self.bins {
+            let name = target.name.as_deref().unwrap_or(&package.name);
+            let paths = match &target.path {
+                Some(path) => vec![path.clone()],
+                None if name == package.name => {
+                    vec![
+                        "src/main.rs".into(),
+                        format!("src/bin/{name}.rs"),
+                        format!("src/bin/{name}/main.rs"),
+                    ]
+                },
+                None => {
+                    vec![
+                        format!("src/bin/{name}.rs"),
+                        format!("src/bin/{name}/main.rs"),
+                    ]
+                },
+            };
+            targets.push(RustTarget {
+                name: name.replace('-', "_"),
+                kind: "binary",
+                paths,
+            });
+        }
+        Ok(targets)
     }
 }

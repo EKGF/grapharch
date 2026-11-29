@@ -245,6 +245,11 @@ impl SourceLinks {
         )))
     }
 
+    /// Whether this link names the same exact revision as a source file.
+    pub(crate) fn matches_revision(&self, commit: &str) -> bool {
+        self.commit.as_str() == commit
+    }
+
     /// The repository URL of the relative `link` written in the page whose
     /// documentation-root-relative source is `page`.
     pub(crate) fn href(&self, page: &str, link: &str) -> Result<String> {

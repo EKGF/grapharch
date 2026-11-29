@@ -1428,11 +1428,11 @@ ga:base64 a owl:DatatypeProperty ;
     skos:scopeNote "The current encoding uses canonical base64 text in an xsd:string literal, not an xsd:base64Binary typed literal."@en .
 
 ga:contentDigest a owl:DatatypeProperty ;
-    rdfs:label "Artifact SHA-256 digest"@en ;
+    rdfs:label "Content SHA-256 digest"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the lowercase hexadecimal SHA-256 digest of the complete decoded artifact bytes."@en ;
-    dct:description "Records the lowercase hexadecimal SHA-256 digest of the complete decoded artifact bytes."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ) ] ;
+    skos:definition "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
+    dct:description "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:RustSourceFile ) ] ;
     rdfs:range xsd:string .
 
 ga:contentSize a owl:DatatypeProperty ;

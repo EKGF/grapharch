@@ -284,7 +284,10 @@ impl RepositoryRecord {
         out
     }
 
-    fn package(software: &NamedNode, package: &CodePackage) -> NamedNode {
+    pub(super) fn package(
+        software: &NamedNode,
+        package: &CodePackage,
+    ) -> NamedNode {
         identity("code-package", &[
             software.as_str(),
             &package.manifest,
