@@ -303,6 +303,13 @@ impl<'a> Markdown<'a> {
             events.splice(range, [Event::Text(alt.into())]);
         }
         let events = super::class_diagram::resolve(events, |iri| {
+            if let Some(site) = site {
+                let subject = oxrdf::NamedNode::new(iri)?;
+                if let Some(anchor) = plan.content_anchor(&subject) {
+                    return Ok(anchor.to_owned());
+                }
+                return site.pdf_link(plan, fragment, iri);
+            }
             plan.diagram_link(iri)
         })?;
         Ok(Self {

@@ -435,11 +435,11 @@ impl Catalog {
         if url::Url::parse(&href).is_ok() {
             return Ok(href);
         }
-        let root = url::Url::parse("https://grapharch.invalid/")?;
+        let root = url::Url::parse("https://grapharch.invalid/output/site/")?;
         let resolved = root.join(&page.route)?.join(&href)?;
-        let route = resolved.path().trim_start_matches('/');
         if resolved.query().is_none() &&
             resolved.fragment().is_none() &&
+            let Some(route) = resolved.path().strip_prefix(root.path()) &&
             let Some(id) = self.routes.get(route) &&
             let Some(target) = self.pages.get(id).filter(|page| !page.asset) &&
             let Some(anchor) = plan.content_anchor(&target.id)

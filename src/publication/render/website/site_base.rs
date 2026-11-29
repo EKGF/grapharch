@@ -72,13 +72,8 @@ impl SiteBases {
         })?;
         match self.0.first() {
             Some(base) => Ok(base.join(&relative)?.into()),
-            None => {
-                Ok(if relative.is_empty() {
-                    "./".into()
-                } else {
-                    relative
-                })
-            },
+            None if relative.starts_with("../") => Ok(relative),
+            None => Ok(format!("./{relative}")),
         }
     }
 
