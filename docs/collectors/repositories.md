@@ -86,3 +86,19 @@ The collector retains RDF assertions; it does not rewrite imported terms into
 GraphArch's namespace. Documentation scope and profiles select the terms and
 arrange their reference entries. To read a publisher's RDF download instead, use
 the [RDF URL Collector](rdf-urls.md).
+
+## Repository documents and package listings
+
+A zero-configuration build recognizes root `CONTRIBUTING.md` and
+conventional root license files such as `LICENSE`, `LICENSE-MIT`,
+`LICENSE-APACHE` and `COPYING`. It retains them as typed pages and
+links them from the home page's project facts. Plain-text licenses
+keep their formatting. License documents and a manifest's SPDX
+expression can both appear, including for projects with dual licenses.
+
+The build also retains package registry listings from manifests and
+from the destinations of linked badges in the root README. Ordinary
+links to dependencies remain references. README recognition covers package URLs on crates.io, npmjs.com
+and pypi.org. The canonical listing URL identifies the same graph
+resource across repeated links and manifest observations. GraphArch
+does not contact those registries to infer publication status.

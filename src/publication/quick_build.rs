@@ -13,6 +13,7 @@ use {
             LocalImageFile,
             MarkdownFile,
             RdfFile,
+            RepositoryInput,
             collect_all,
             source_checkout::SourceCheckout,
         },
@@ -20,7 +21,12 @@ use {
         plan::{ResolvedPlan, TargetPlanner},
         reference::LinkPolicy,
         render::{PublishOutcome, Publisher},
-        repository::{ForgeAccess, RepositoryDiscoverer, RepositoryRecord},
+        repository::{
+            ForgeAccess,
+            RepositoryDiscoverer,
+            RepositoryRecord,
+            resources::Document,
+        },
         source_link::{CommitId, RepositoryPath},
         view::RevisionView,
         writer::GraphWriter,
@@ -354,7 +360,11 @@ async fn plain(
                 super::collect::page::source_path(&inventory.root, path)?;
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
-            if path.extension().is_some_and(|ext| ext == "md") {
+            let repository_document = Document::at(Path::new(&relative));
+            if repository_document.is_some() ||
+                path.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+            {
                 inputs.push(Arc::new(
                     MarkdownFile::in_site(
                         project.as_str(),
@@ -362,7 +372,15 @@ async fn plain(
                         inventory.root.clone(),
                         path.clone(),
                     )?
-                    .with_default_title(),
+                    .with_default_title()
+                    .with_repository_input(
+                        repository_document
+                            .map(RepositoryInput::Document)
+                            .or_else(|| {
+                                (relative == "README.md")
+                                    .then_some(RepositoryInput::Readme)
+                            }),
+                    ),
                 ));
             } else if LocalImageFile::supported(path) {
                 inputs.push(Arc::new(

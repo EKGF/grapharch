@@ -1,6 +1,10 @@
 use {
     super::{Collector, source::FileInput},
-    crate::publication::writer::ContributionStream,
+    crate::publication::{
+        repository::resources::Document,
+        term,
+        writer::ContributionStream,
+    },
     anyhow::{Context, Result, bail, ensure},
     async_trait::async_trait,
     oxrdf::NamedNode,
@@ -22,7 +26,15 @@ pub struct MarkdownFile(
     bool,
     // The page is the website's home page; its own route stays an alias.
     bool,
+    Option<RepositoryInput>,
 );
+/// A conventional input selected by the zero-configuration repository build.
+#[derive(Clone, Copy)]
+pub(crate) enum RepositoryInput {
+    Readme,
+    Document(Document),
+}
+
 /// A SPARQL-file collector that documents statements without executing them.
 pub struct SparqlFile(FileInput);
 
@@ -88,6 +100,7 @@ impl MarkdownFile {
             None,
             false,
             false,
+            None,
         )
     }
 
@@ -103,6 +116,7 @@ impl MarkdownFile {
             None,
             false,
             false,
+            None,
         ))
     }
 
@@ -125,6 +139,7 @@ impl MarkdownFile {
             None,
             false,
             false,
+            None,
         ))
     }
 
@@ -164,6 +179,14 @@ impl MarkdownFile {
         self
     }
 
+    pub(crate) fn with_repository_input(
+        mut self,
+        input: Option<RepositoryInput>,
+    ) -> Self {
+        self.9 = input;
+        self
+    }
+
     pub(crate) fn with_source_identity(mut self, source: &str) -> Result<Self> {
         self.0 = self.0.with_source_identity(source)?;
         Ok(self)
@@ -192,6 +215,31 @@ impl Collector for MarkdownFile {
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (source, mut revision) = self.0.authored().await?;
         let normalized = source.replace("\r\n", "\n");
+        let plain_license = matches!(
+            self.9,
+            Some(RepositoryInput::Document(Document::License))
+        ) && !self
+            .0
+            .path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("md"));
+        let normalized = if plain_license {
+            let name = self
+                .0
+                .path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .context("license filename must be UTF-8")?;
+            let mut markdown = format!("# {name}\n\n");
+            for line in normalized.lines() {
+                markdown.push_str("    ");
+                markdown.push_str(line);
+                markdown.push('\n');
+            }
+            markdown
+        } else {
+            normalized
+        };
         let normalized = if self.7 {
             super::mkdocs::metadata::normalize(&normalized)?
         } else {
@@ -323,7 +371,18 @@ impl Collector for MarkdownFile {
                 ));
             }
 
-            revision = format!("site-page-v9:{source}:{revision}");
+            if let Some(RepositoryInput::Document(document)) = self.9 {
+                metadata.extend([
+                    input.quad(&fragment, "type", term(document.term())),
+                    input.quad(
+                        &input.project,
+                        "repositoryResource",
+                        fragment.clone(),
+                    ),
+                ]);
+                revision = format!("repository-document-v1:{revision}");
+            }
+            revision = format!("site-page-v10:{source}:{revision}");
             subject = Some(fragment.clone());
             metadata.push(input.quad(
                 &input.fragment_id(),
@@ -376,9 +435,15 @@ impl Collector for MarkdownFile {
                     Literal::from(true),
                 ));
             }
+            let license_route =
+                plain_license.then(|| format!("licenses/{source}"));
             let route = super::page::route(
                 &source,
-                frontmatter.page.permalink.as_deref(),
+                frontmatter
+                    .page
+                    .permalink
+                    .as_deref()
+                    .or(license_route.as_deref()),
             )?;
             let navigation_order = frontmatter
                 .page
@@ -443,7 +508,12 @@ impl Collector for MarkdownFile {
             let relative = super::page::source_path(root, &input.path)?;
             let files = super::reference_facts::RepositoryFiles::open(root);
             let references = super::reference_facts::describe(
-                &input, root, &relative, body, &files,
+                &input,
+                root,
+                &relative,
+                body,
+                &files,
+                matches!(self.9, Some(RepositoryInput::Readme)),
             )?;
             let digest = references.iter().fold(
                 <sha2::Sha256 as sha2::Digest>::new(),

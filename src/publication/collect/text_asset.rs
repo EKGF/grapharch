@@ -10,8 +10,9 @@ use {
 
 /// Collector for one text download, such as a vocabulary or license file.
 pub struct TextAssetFile {
-    input: FileInput,
-    root:  PathBuf,
+    input:              FileInput,
+    root:               PathBuf,
+    repository_license: bool,
 }
 impl TextAssetFile {
     /// Register a text download under its source-relative artifact path.
@@ -25,12 +26,18 @@ impl TextAssetFile {
         Ok(Self {
             input: FileInput::new(project, collector, path)?,
             root,
+            repository_license: false,
         })
     }
 
     pub(crate) fn with_source_identity(mut self, source: &str) -> Result<Self> {
         self.input = self.input.with_source_identity(source)?;
         Ok(self)
+    }
+
+    pub(crate) fn with_repository_license(mut self) -> Self {
+        self.repository_license = true;
+        self
     }
 
     /// Stable resource identifying this asset and its fragment.
@@ -45,7 +52,12 @@ impl Collector for TextAssetFile {
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (body, revision) = self.input.authored().await?;
         let path = super::page::source_path(&self.root, &self.input.path)?;
-        let revision = format!("text-asset-v1:{path}:{revision}");
+        let kind = if self.repository_license {
+            "repository-license-asset-v1"
+        } else {
+            "text-asset-v1"
+        };
+        let revision = format!("{kind}:{path}:{revision}");
         let fragment = self.fragment_id();
         let mut quads = self.input.description(
             &body,
@@ -67,6 +79,17 @@ impl Collector for TextAssetFile {
                 Literal::new_simple_literal(&path),
             ),
         ]);
+        if self.repository_license {
+            quads.extend([
+                self.input
+                    .quad(&fragment, "type", term("RepositoryLicense")),
+                self.input.quad(
+                    &self.input.project,
+                    "repositoryResource",
+                    fragment.clone(),
+                ),
+            ]);
+        }
         stream.push(quads).await?;
         Ok(revision)
     }

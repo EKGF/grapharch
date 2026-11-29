@@ -50,7 +50,7 @@ use {
     tokio::task::JoinSet,
 };
 pub(crate) use {
-    authored::GeneratedPage,
+    authored::{GeneratedPage, RepositoryInput},
     image::ImageAsset,
     markdown_images::default_http_image_factory,
 };

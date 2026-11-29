@@ -464,3 +464,90 @@ async fn pages_show_their_last_git_change() -> Result<()> {
     assert!(!home.contains("page-dates"));
     Ok(())
 }
+
+#[tokio::test]
+async fn repository_conventions_become_documentable_resources() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    archive_copy(root.path());
+    write(
+        root.path(),
+        "LICENSE-MIT",
+        "Permission is hereby granted.\n",
+    );
+    write(
+        root.path(),
+        "LICENSE-APACHE",
+        "Apache License text.\n",
+    );
+    write(
+        root.path(),
+        "CONTRIBUTING.md",
+        "# Help us contribute\n\nSend patches.\n",
+    );
+    write(
+        root.path(),
+        "docs/LICENSE-MIT",
+        "A nested unrelated text.\n",
+    );
+    write(
+        root.path(),
+        "README.md",
+        "# Pets\n\n[MIT](LICENSE-MIT)\n\n\
+         [![npm](https://img.shields.io/npm/v/@example/pets)](https://www.npmjs.com/package/@example/pets)\n\n\
+         [![Python](https://img.shields.io/pypi/v/pets.svg)](https://pypi.org/project/pets/)\n\n\
+         [![Cargo](https://img.shields.io/crates/v/pets.svg)](http://crates.io/crates/pets/?source=badge)\n\n\
+         [Dependency](https://crates.io/crates/age)\n\n\
+         [![Registry](https://img.shields.io/badge/registry-pypi-blue.svg)](https://pypi.org/)\n",
+    );
+    let result = build(root.path(), &["--strict"]).await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let output = root.path().join("output/grapharch");
+    let graph = std::fs::read_to_string(output.join("documentation.nq"))?;
+    for kind in [
+        "RepositoryLicense",
+        "ContributionGuide",
+        "PackageRegistryListing",
+    ] {
+        assert!(graph.contains(&format!("#{kind}>")), "{kind}");
+    }
+    let licenses = std::fs::read_to_string(
+        output.join("site/licenses/LICENSE-MIT/index.html"),
+    )?;
+    assert!(licenses.contains("Permission is hereby granted."));
+    assert!(!graph.contains("A nested unrelated text."));
+    assert!(
+        graph.contains(
+            "#linkedRegistryListing> <https://pypi.org/project/pets/>"
+        )
+    );
+    let home = std::fs::read_to_string(output.join("site/index.html"))?;
+    let document = scraper::Html::parse_document(&home);
+    let facts = document
+        .select(&scraper::Selector::parse(".project-facts").unwrap())
+        .next()
+        .expect("project facts")
+        .html();
+    for expected in [
+        "<dt>License</dt>",
+        "<dt>Contributing</dt>",
+        "<dt>Package registries</dt>",
+        "licenses/LICENSE-MIT/",
+        "licenses/LICENSE-APACHE/",
+        "CONTRIBUTING/",
+        "https://www.npmjs.com/package/@example/pets",
+        "https://pypi.org/project/pets/",
+    ] {
+        assert!(facts.contains(expected), "{expected} in {facts}");
+    }
+    assert_eq!(
+        facts.matches("https://crates.io/crates/pets").count(),
+        1
+    );
+    assert!(!facts.contains("href=\"https://pypi.org/\""));
+    assert!(!facts.contains("https://crates.io/crates/age"));
+    Ok(())
+}

@@ -1,5 +1,8 @@
 use {
-    crate::publication::source_walk::{SourceBudget, SourceWalk},
+    crate::publication::{
+        repository::resources::Document,
+        source_walk::{SourceBudget, SourceWalk},
+    },
     anyhow::{Result, ensure},
     std::path::{Path, PathBuf},
 };
@@ -116,11 +119,18 @@ impl Inventory {
         } else {
             std::env::current_dir()?.join(output)
         };
-        let files = SourceWalk::new(source, quick_source)
-            .skipping(excluded)
-            .with_budget(budget)
-            .files()
-            .await?;
+        let root = source.to_owned();
+        let files = SourceWalk::new(source, move |path| {
+            quick_source(path) ||
+                path.strip_prefix(&root)
+                    .ok()
+                    .and_then(Document::at)
+                    .is_some()
+        })
+        .skipping(excluded)
+        .with_budget(budget)
+        .files()
+        .await?;
         ensure!(
             !files.is_empty(),
             "no supported Markdown or RDF sources found in {}",

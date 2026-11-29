@@ -49,6 +49,13 @@ impl ReferenceContext {
 
 /// Every reference in `body`, in source order, deduplicated.
 pub(crate) fn find(body: &str) -> Vec<(ReferenceContext, String)> {
+    find_with_badges(body, &mut BTreeSet::new())
+}
+
+fn find_with_badges(
+    body: &str,
+    badge_destinations: &mut BTreeSet<String>,
+) -> Vec<(ReferenceContext, String)> {
     let mut found = BTreeSet::new(); // bounded: MAX_REFERENCES.
     let mut ordered = Vec::new(); // bounded: MAX_REFERENCES.
     let mut push = |context: ReferenceContext, value: &str| {
@@ -65,14 +72,25 @@ pub(crate) fn find(body: &str) -> Vec<(ReferenceContext, String)> {
     )
     .expect("valid attribute pattern");
     let mut diagram = false;
+    let mut link = None;
     for event in Parser::new_ext(body, crate::publication::markdown::options())
     {
         match event {
             Event::Start(Tag::Link { dest_url, .. }) => {
-                push(ReferenceContext::Link, &dest_url)
+                push(ReferenceContext::Link, &dest_url);
+                link = Some(dest_url);
             },
+            Event::End(TagEnd::Link) => link = None,
             Event::Start(Tag::Image { dest_url, .. }) => {
-                push(ReferenceContext::Image, &dest_url)
+                push(ReferenceContext::Image, &dest_url);
+                if let Some(target) = &link &&
+                    badge_destinations.len() < MAX_REFERENCES &&
+                    url::Url::parse(&dest_url).is_ok_and(|url| {
+                        crate::publication::reference::is_badge(&url)
+                    })
+                {
+                    badge_destinations.insert(target.trim().to_owned());
+                }
             },
             Event::Html(html) | Event::InlineHtml(html) => {
                 for capture in attribute.captures_iter(&html) {
@@ -193,9 +211,11 @@ pub(super) fn describe(
     relative: &str,
     body: &str,
     files: &RepositoryFiles,
+    repository_readme: bool,
 ) -> Result<Vec<Quad>> {
     let mut quads = Vec::new(); // bounded: MAX_REFERENCES references.
-    for (context, value) in find(body) {
+    let mut badge_destinations = BTreeSet::new(); // bounded: MAX_REFERENCES.
+    for (context, value) in find_with_badges(body, &mut badge_destinations) {
         let node = identity("reference", &[relative, &value]);
         quads.extend([
             input.quad(&node, "type", term("Reference")),
@@ -216,6 +236,23 @@ pub(super) fn describe(
             ),
             input.quad(&node, "referenceContext", term(context.term())),
         ]);
+        if repository_readme &&
+            context == ReferenceContext::Link &&
+            badge_destinations.contains(&value) &&
+            let Some(url) =
+                crate::publication::repository::resources::listing(&value)
+        {
+            let listing = oxrdf::NamedNode::new(url.as_str())?;
+            quads.extend([
+                input.quad(&listing, "type", term("PackageRegistryListing")),
+                input.quad(
+                    &input.project,
+                    "repositoryResource",
+                    listing.clone(),
+                ),
+                input.quad(&node, "linkedRegistryListing", listing),
+            ]);
+        }
         if let Some(path) =
             local_path(files.boundary(root), &input.path, &value)
         {

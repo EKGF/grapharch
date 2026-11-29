@@ -110,7 +110,7 @@ pub(in crate::publication::render) async fn write(
         footer: site_chrome::SiteFooter::read(plan, &sources).await?,
         status_band,
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
-        software: super::software::Software::read(plan).await?,
+        software: super::software::Software::read(plan, &catalog).await?,
     };
     header.metadata.indexes(stage, &catalog, &mut files).await?;
     let pages = PageWriter { plan, stage, catalog: &catalog, header: &header };

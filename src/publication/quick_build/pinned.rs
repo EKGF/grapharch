@@ -10,7 +10,10 @@ use {
         repository::{ForgeAccess, RepositoryDiscoverer, RepositoryRecord},
     },
     anyhow::{Result, ensure},
-    std::{path::Path, sync::Arc},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 /// Collect a materialized tree with the zero-configuration defaults.
@@ -23,8 +26,9 @@ pub(crate) async fn collect(
     root: &Path,
     source: &str,
     extra: Vec<Arc<dyn Collector>>,
+    license_assets: &[PathBuf],
 ) -> Result<(Dataset, ResolvedPlan)> {
-    let inventory = Inventory::read(
+    let mut inventory = Inventory::read(
         root,
         &root.join(".grapharch-output"),
         crate::publication::source_walk::SourceBudget::DEFAULT,
@@ -35,6 +39,12 @@ pub(crate) async fn collect(
         "a zero-configuration tree cannot contain GraphArch or MkDocs \
          configuration; use the exact-revision or MkDocs runner"
     );
+    // These sources are already collected as downloadable license resources.
+    inventory.files.retain(|path| {
+        !path.strip_prefix(root).is_ok_and(|relative| {
+            license_assets.iter().any(|license| license == relative)
+        })
+    });
     // A pinned build never reads live forge data: Git and manifests only.
     let facts = RepositoryDiscoverer::new(ForgeAccess::Offline)
         .discover(root)

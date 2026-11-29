@@ -263,6 +263,19 @@ impl RepositoryRecord {
                     node.clone().into(),
                 );
             }
+            if let Some(url) = package.registry_page() {
+                let listing = NamedNode::new_unchecked(url.as_str());
+                put(
+                    &listing,
+                    rdf_type.clone(),
+                    term("PackageRegistryListing").into(),
+                );
+                put(
+                    &self.project,
+                    term("repositoryResource"),
+                    listing.into(),
+                );
+            }
             package_quads(&mut put, &node, package);
         }
         for (index, diagnostic) in facts.diagnostics.iter().enumerate() {

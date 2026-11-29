@@ -25,6 +25,7 @@ of those things appear in a publication.
 | [EKGF maturity models](../usage/maturity-models.md) | Models, pillars, capability areas, capabilities, and levels, with their declared hierarchy and authored companion explanations |
 | [Published specifications](published-specifications.md) | Published W3C specification structure, metadata, sections, and examples |
 | [SPARQL queries](sparql-queries.md) | Query text and documentation comments, published without executing the query |
+| [Repository documents and package listings](../collectors/repositories.md#repository-documents-and-package-listings) | License texts, contribution guides, and canonical package registry destinations |
 | [Legal preambles](legal-preambles.md) | Supported legal-disclosure blocks, with complete wording preserved for HTML and PDF |
 
 ## Which collector supports each thing?

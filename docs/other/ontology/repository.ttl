@@ -498,3 +498,46 @@ ga:PageRevision a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The Git history at the build commit of a collected page source: dct:modified and schema:author give the date and author of the newest commit that changed it, dct:created the date of the oldest; absent for sources outside a Git work tree."@en ;
     dct:description "The Git history at the build commit of a collected page source: dct:modified and schema:author give the date and author of the newest commit that changed it, dct:created the date of the oldest; absent for sources outside a Git work tree."@en .
+
+ga:RepositoryDocumentableThing a owl:Class ;
+    rdfs:label "Repository documentable thing"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A conventional repository document or package listing that can be presented alongside the documentation of a software project."@en ;
+    dct:description "A conventional repository document or package listing that can be presented alongside the documentation of a software project."@en .
+
+ga:RepositoryLicense a owl:Class ;
+    rdfs:label "Repository license document"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A repository license text collected from a conventional license filename."@en ;
+    dct:description "A repository license text collected from a conventional license filename."@en ;
+    rdfs:subClassOf ga:RepositoryDocumentableThing .
+
+ga:ContributionGuide a owl:Class ;
+    rdfs:label "Contribution guide"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A repository document explaining how to contribute to a project."@en ;
+    dct:description "A repository document explaining how to contribute to a project."@en ;
+    rdfs:subClassOf ga:RepositoryDocumentableThing , ga:Page .
+
+ga:PackageRegistryListing a owl:Class ;
+    rdfs:label "Package registry listing"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A package's page on a recognized registry, identified by its canonical URL."@en ;
+    dct:description "A package's page on a recognized registry, identified by its canonical URL."@en ;
+    rdfs:subClassOf ga:RepositoryDocumentableThing .
+
+ga:repositoryResource a owl:ObjectProperty ;
+    rdfs:label "Repository resource"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Associates a documentation project with a conventional repository document or registry listing collected for it."@en ;
+    dct:description "Associates a documentation project with a conventional repository document or registry listing collected for it."@en ;
+    rdfs:domain ga:Project ;
+    rdfs:range ga:RepositoryDocumentableThing .
+
+ga:linkedRegistryListing a owl:ObjectProperty ;
+    rdfs:label "Linked registry listing"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Associates an authored reference with the canonical package listing its destination identifies."@en ;
+    dct:description "Associates an authored reference with the canonical package listing its destination identifies."@en ;
+    rdfs:domain ga:Reference ;
+    rdfs:range ga:PackageRegistryListing .

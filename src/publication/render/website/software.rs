@@ -1,7 +1,11 @@
 //! The documented software project, read from the repository facts in the
 //! pinned graph: the version chip and the home page's project facts.
 use {
-    super::super::{markup::html_escape as esc, model::Plan},
+    super::{
+        super::{markup::html_escape as esc, model::Plan},
+        catalog::Catalog,
+    },
+    crate::publication::term,
     anyhow::Result,
     oxrdf::{NamedNode, Term},
 };
@@ -21,15 +25,28 @@ struct FactLink {
     url:   String,
 }
 
+impl FactLink {
+    fn html(&self) -> String {
+        format!(
+            "<a href=\"{}\">{}</a>",
+            esc(&self.url),
+            esc(&self.label)
+        )
+    }
+}
+
 /// What the website shows about the documented software project.
 #[derive(Default)]
 pub(super) struct Software {
-    version:  Option<String>,
-    license:  Option<(String, Option<String>)>,
-    links:    Vec<FactLink>, // bounded: MAX_LINKS.
+    version:      Option<String>,
+    license:      Option<(String, Option<String>)>,
+    links:        Vec<FactLink>, // bounded: MAX_LINKS.
+    listings:     Vec<FactLink>, // bounded: MAX_LINKS.
+    licenses:     Vec<FactLink>, // bounded: MAX_LINKS.
+    contributing: Option<FactLink>,
     /// Workspace packages with their own versions, when there is no single
     /// project version.
-    packages: Vec<PackageFact>, // bounded: MAX_PACKAGES.
+    packages:     Vec<PackageFact>, // bounded: MAX_PACKAGES.
 }
 
 /// Most workspace packages listed on the home page.
@@ -43,7 +60,10 @@ struct PackageFact {
 }
 
 impl Software {
-    pub(super) async fn read(plan: &Plan) -> Result<Option<Self>> {
+    pub(super) async fn read(
+        plan: &Plan,
+        catalog: &Catalog,
+    ) -> Result<Option<Self>> {
         let view = &plan.source;
         let Some(Term::NamedNode(project)) =
             view.optional(&plan.project, "softwareProject").await?
@@ -136,17 +156,66 @@ impl Software {
         if let Some(Term::NamedNode(package)) =
             view.optional(&project, "primaryPackage").await?
         {
-            for (label, property) in [
-                ("Registry", "registryPage"),
-                ("API reference", "apiReference"),
-            ] {
-                if let Some(url) =
-                    iri(view.optional(&package, property).await?)
-                {
-                    software.push(&registry_label(label, &url), url);
+            if let Some(url) =
+                iri(view.optional(&package, "registryPage").await?)
+            {
+                software.push_listing(url);
+            }
+            if let Some(url) =
+                iri(view.optional(&package, "apiReference").await?)
+            {
+                software.push(&registry_label("API reference", &url), url);
+            }
+        }
+        let license = term("RepositoryLicense");
+        let contributing = term("ContributionGuide");
+        let listing = term("PackageRegistryListing");
+        let resources = view.pattern(
+            &format!(
+                "{} {} ?resource",
+                plan.project,
+                term("repositoryResource")
+            ),
+            0,
+        );
+        let types = view.pattern("?resource a ?kind", 1);
+        let mut rows = plan
+            .dataset
+            .select(format!(
+                "SELECT DISTINCT ?resource ?kind WHERE {{
+                VALUES ?kind {{ {license} {contributing} {listing} }}
+                {resources} {types}
+            }} ORDER BY ?resource ?kind"
+            ))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            let (Term::NamedNode(resource), Term::NamedNode(kind)) =
+                (&row["resource"], &row["kind"])
+            else {
+                anyhow::bail!("repository resource and its type must be IRIs");
+            };
+            if kind == &listing {
+                let url = url::Url::parse(resource.as_str())?;
+                anyhow::ensure!(
+                    matches!(url.scheme(), "http" | "https") && url.has_host(),
+                    "invalid registry listing URL: {resource}"
+                );
+                software.push_listing(resource.as_str().to_owned());
+            } else if let Some(page) = catalog.pages.get(resource.as_str()) {
+                if kind == &license && software.licenses.len() < MAX_LINKS {
+                    software.licenses.push(FactLink {
+                        label: page.source.clone(),
+                        url:   page.route.clone(),
+                    });
+                } else if kind == &contributing {
+                    software.contributing = Some(FactLink {
+                        label: "Contributing guide".into(),
+                        url:   page.route.clone(),
+                    });
                 }
             }
         }
+        software.licenses.sort_by(|a, b| a.label.cmp(&b.label));
         Ok(Some(software))
     }
 
@@ -202,6 +271,19 @@ impl Software {
         }
     }
 
+    fn push_listing(&mut self, url: String) {
+        if self.listings.len() >= MAX_LINKS ||
+            self.listings.iter().any(|link| link.url == url) ||
+            self.packages.iter().any(|package| {
+                package.registry.as_deref() == Some(url.as_str())
+            })
+        {
+            return;
+        }
+        self.listings
+            .push(FactLink { label: registry_label("Registry", &url), url });
+    }
+
     /// The package version for the header chip, such as `v1.4.0`.
     pub(super) fn version(&self) -> Option<&str> { self.version.as_deref() }
 
@@ -214,28 +296,45 @@ impl Software {
                 esc(version)
             ));
         }
+        let mut licenses =
+            self.licenses.iter().map(FactLink::html).collect::<Vec<_>>();
         if let Some((expression, url)) = &self.license {
-            let value = match url {
+            let expression = match url {
                 Some(url) => {
                     format!("<a href=\"{}\">{}</a>", esc(url), esc(expression))
                 },
                 None => esc(expression).to_string(),
             };
+            licenses.insert(0, expression);
+        }
+        if !licenses.is_empty() {
             items.push_str(&format!(
-                "<div><dt>License</dt><dd>{value}</dd></div>"
+                "<div><dt>License</dt><dd>{}</dd></div>",
+                licenses.join(" · ")
+            ));
+        }
+        if let Some(link) = &self.contributing {
+            items.push_str(&format!(
+                "<div><dt>Contributing</dt><dd>{}</dd></div>",
+                link.html()
+            ));
+        }
+        if !self.listings.is_empty() {
+            let listings = self
+                .listings
+                .iter()
+                .map(FactLink::html)
+                .collect::<Vec<_>>()
+                .join(" · ");
+            items.push_str(&format!(
+                "<div><dt>Package registries</dt><dd>{listings}</dd></div>"
             ));
         }
         if !self.links.is_empty() {
             let links = self
                 .links
                 .iter()
-                .map(|link| {
-                    format!(
-                        "<a href=\"{}\">{}</a>",
-                        esc(&link.url),
-                        esc(&link.label)
-                    )
-                })
+                .map(FactLink::html)
                 .collect::<Vec<_>>()
                 .join(" · ");
             items.push_str(&format!(
