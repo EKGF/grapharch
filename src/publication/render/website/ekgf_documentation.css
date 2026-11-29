@@ -3,19 +3,19 @@
    reading column and the EKGF footer. Colours stay theme tokens. */
 .ekgf-documentation{--content-width:76.25rem;--ink:rgba(0,0,0,.87);--muted:rgba(0,0,0,.54);--heading:var(--ink);--line:rgba(0,0,0,.07);--accent:#4051b5;--paper:#fff;--ekgf-orange:#ff9900;font-size:1rem;line-height:1.6}
 .ekgf-documentation .site-header{display:block;height:auto;min-height:0;padding:0;background:rgba(255,255,255,.95);border:0;position:sticky;top:0;z-index:3}
-.documentation-identity-row{position:relative;max-width:var(--grid-width);margin:auto;height:52px;padding:0 .7rem 2px;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
-.documentation-identity-row .brand-identity{font-size:30px;font-weight:900;letter-spacing:-1.5px;gap:8px;color:#333}
-.documentation-identity-row .brand-identity img{width:30px;height:30px}
+.documentation-identity-row{position:relative;max-width:var(--grid-width);margin:auto;height:3.25rem;padding:0 .7rem 2px;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
+.documentation-identity-row .brand-identity{font-size:1.875rem;font-weight:900;letter-spacing:-1.5px;gap:0.5rem;color:#333}
+.documentation-identity-row .brand-identity img{width:1.875rem;height:1.875rem}
 html body.ekgf-documentation .site-title{position:absolute;left:50%;transform:translateX(-50%);max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.45rem;font-weight:400;color:var(--ink);text-decoration:none}
-.identity-marks{display:flex;align-items:center;gap:.5rem}.identity-marks .identity-mark{border:0;padding:0}.identity-marks .identity-mark img{width:auto;height:34px}
-.documentation-tabs-row{max-width:var(--grid-width);margin:auto;height:56px;padding:0 .7rem;display:flex;align-items:center;gap:1rem}
+.identity-marks{display:flex;align-items:center;gap:.5rem}.identity-marks .identity-mark{border:0;padding:0}.identity-marks .identity-mark img{width:auto;height:2.125rem}
+.documentation-tabs-row{max-width:var(--grid-width);margin:auto;height:3.5rem;padding:0 .7rem;display:flex;align-items:center;gap:1rem}
 .documentation-tabs-row .primary-navigation{flex:1;min-width:0;max-width:none;margin:0;padding:0}
 .documentation-tabs-row .primary-navigation>ul{gap:1.5rem}
 html body.ekgf-documentation .primary-navigation a{padding:.6rem 0;font-size:.875rem;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
 html body.ekgf-documentation .primary-navigation a[aria-current=page],html body.ekgf-documentation .primary-navigation a.active-section{color:var(--ekgf-orange);box-shadow:none}
 html body.ekgf-documentation .primary-navigation a:hover{color:var(--ekgf-orange)}
 .documentation-tabs-row .site-links{margin-left:auto;display:flex;align-items:center;gap:.5rem}
-.ekgf-documentation .site-search-open{min-width:44px;min-height:44px;color:var(--ink)}
+.ekgf-documentation .site-search-open{min-width:2.75rem;min-height:2.75rem;color:var(--ink)}
 /* The reading column spans the content width; the sidebar, when a page has
    one, sits inside it as Material's grid does. */
 html body.ekgf-documentation .site-layout{max-width:var(--grid-width);margin:auto;padding:0 .7rem;gap:0 2rem;grid-template-columns:minmax(0,1fr)}
@@ -25,10 +25,10 @@ html body.ekgf-documentation .site-layout:has(>.site-navigation):has(>.page-outl
 html body.ekgf-documentation .site-layout.section-landing,html body.ekgf-documentation .site-layout.gallery-home{display:grid;max-width:var(--grid-width);padding-inline:.7rem}
 html body.ekgf-documentation .section-landing main>article{max-width:none}
 html body.ekgf-documentation .site-layout main{padding:1.25rem 0 1rem}
-html body.ekgf-documentation .site-navigation,html body.ekgf-documentation .page-outline{top:108px;height:calc(100dvh - 108px);border:0}
+html body.ekgf-documentation .site-navigation,html body.ekgf-documentation .page-outline{top:6.75rem;height:calc(100dvh - 6.75rem);border:0}
 .ekgf-documentation .site-navigation a[aria-current]{box-shadow:none;background:none;color:var(--ekgf-orange)}
 .ekgf-documentation .integrated-outline{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
-.ekgf-documentation .integrated-outline a{padding-left:9px}
+.ekgf-documentation .integrated-outline a{padding-left:0.5625rem}
 .sidebar-sections>details>nav>ul>li>:is(a,details>summary){font-weight:700;color:var(--ink)}
 /* Material typography: light page titles, plain links. */
 html body.ekgf-documentation .site-layout article h1{font-size:2rem;font-weight:300;letter-spacing:-.01em;line-height:1.3;color:var(--muted);margin:1.5rem 0 2.5rem}
@@ -56,12 +56,12 @@ html[data-color-scheme="dark"] .ekgf-documentation .site-header{background:rgba(
 html[data-color-scheme="dark"] .ekgf-documentation .site-footer{background:var(--paper)}
 html[data-color-scheme="dark"] .documentation-identity-row .brand-identity{color:var(--ink)}
 @media(max-width:959px){html body.ekgf-documentation .site-title{position:static;transform:none;max-width:none;flex:1;font-size:1.1rem}.identity-marks{display:none}.ekgf-documentation .site-layout:has(>.site-navigation),html body.ekgf-documentation .site-layout:has(>.page-outline){display:block}.ekgf-documentation .site-footer-grid,.ekgf-documentation .site-footer-grid:has(>:nth-child(4):last-child){grid-template-columns:1fr 1fr}}
-@media(max-width:760px){.documentation-identity-row{padding:0 .8rem}.documentation-tabs-row{padding:0 .8rem;height:48px}.documentation-tabs-row .primary-navigation{overflow-x:auto;scrollbar-width:none}.documentation-tabs-row .primary-navigation::-webkit-scrollbar{display:none}.ekgf-documentation .site-layout{padding:0 .8rem}.ekgf-documentation .site-navigation,.ekgf-documentation .page-outline{position:static;height:auto}.ekgf-documentation article h1{font-size:1.6rem;margin-bottom:1.5rem}}
-@media(max-width:480px){.documentation-identity-row .brand-identity{font-size:24px}.documentation-identity-row .brand-identity img{width:24px;height:24px}.ekgf-documentation .site-title{font-size:1rem}.ekgf-documentation .site-footer-grid,.ekgf-documentation .site-footer-grid:has(>:nth-child(4):last-child){grid-template-columns:1fr}.ekgf-documentation .site-footer-notes{text-align:left}}
+@media(max-width:760px){.documentation-identity-row{padding:0 .8rem}.documentation-tabs-row{padding:0 .8rem;height:3rem}.documentation-tabs-row .primary-navigation{overflow-x:auto;scrollbar-width:none}.documentation-tabs-row .primary-navigation::-webkit-scrollbar{display:none}.ekgf-documentation .site-layout{padding:0 .8rem}.ekgf-documentation .site-navigation,.ekgf-documentation .page-outline{position:static;height:auto}.ekgf-documentation article h1{font-size:1.6rem;margin-bottom:1.5rem}}
+@media(max-width:480px){.documentation-identity-row .brand-identity{font-size:1.5rem}.documentation-identity-row .brand-identity img{width:1.5rem;height:1.5rem}.ekgf-documentation .site-title{font-size:1rem}.ekgf-documentation .site-footer-grid,.ekgf-documentation .site-footer-grid:has(>:nth-child(4):last-child){grid-template-columns:1fr}.ekgf-documentation .site-footer-notes{text-align:left}}
 @media print{.documentation-tabs-row,.documentation-identity-row .identity-marks{display:none}.ekgf-documentation .site-header{position:static;box-shadow:none}}
 html body.ekgf-documentation article li{margin:0 0 .5em}html body.ekgf-documentation article li+li{margin-top:0}html body.ekgf-documentation article li>:is(ul,ol){margin-top:.5em}
 /* Phone width: Material's compact header keeps the logo mark and title. */
-@media(max-width:959px){.documentation-identity-row{height:56px;justify-content:flex-start;gap:1.25rem}.documentation-identity-row .brand-identity span{display:none}}
+@media(max-width:959px){.documentation-identity-row{height:3.5rem;justify-content:flex-start;gap:1.25rem}.documentation-identity-row .brand-identity span{display:none}}
 /* The footer closes the viewport on short pages, as Material's does. */
 html body.ekgf-documentation{min-height:100dvh;display:flex;flex-direction:column}html body.ekgf-documentation>.site-layout{flex:1 0 auto;width:100%}
 /* Tabs-mode sidebar (ga:sidebarFollowsTab): the active section's title, then
@@ -83,25 +83,35 @@ html body.ekgf-documentation .tab-sidebar a,html body.ekgf-documentation .tab-si
 html body.ekgf-documentation .tab-sidebar li+li{margin-top:.15rem}
 html body.ekgf-documentation .tab-sidebar .integrated-outline{margin:.1rem 0 .3rem .6rem;padding:0 0 0 .6rem;border:0;border-left:1px solid var(--ekgf-orange)}
 html body.ekgf-documentation .tab-sidebar .integrated-outline a{padding:.1rem 0;color:var(--muted)}
-/* Material's grid: 61rem of its root size, which grows from 20px to 22px at
-   100em and 24px at 125em; the theme's ga:contentWidth is the 20px width. */
-html body.ekgf-documentation{--grid-scale:1;--grid-width:calc(var(--content-width) * var(--grid-scale))}
-@media(min-width:100em){html body.ekgf-documentation{--grid-scale:1.1}}
-@media(min-width:125em){html body.ekgf-documentation{--grid-scale:1.2}}
+/* Material's root size grows from 1.25rem to 1.375rem at 100em and 1.5rem at 125em,
+   scaling type, spacing and the 61rem grid together. The skin's rem (1rem,
+   Material's .8rem body size) grows in the same proportion. */
+html:has(>body.ekgf-documentation){font-size:16px}
+@media(min-width:100em){html:has(>body.ekgf-documentation){font-size:17.6px}}
+@media(min-width:125em){html:has(>body.ekgf-documentation){font-size:19.2px}}
+html body.ekgf-documentation{--grid-width:var(--content-width)}
 /* Brand marks overhang the column edge as their ga:edgeAnchor declares. */
 @media(min-width:960px){
-.documentation-identity-row .brand-identity[data-edge-anchored]{margin-left:calc(-1 * (1 - var(--edge-anchor)) * (30px + 8px))}
+.documentation-identity-row .brand-identity[data-edge-anchored]{margin-left:calc(-1 * (1 - var(--edge-anchor)) * (1.875rem + 0.5rem))}
 .documentation-identity-row .identity-mark[data-edge-anchored]{transform:translateX(calc((1 - var(--edge-anchor)) * 100%))}
 html body.ekgf-documentation[data-content-edge-rule]>.site-layout{border-right:1px solid var(--line)}
 }
 /* Material grid cards: a large numbered disc, an accent title, the card's
    trailing link stretched over the whole card as its target. */
-html body.ekgf-documentation .ga-card-group>ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:.8rem}
-html body.ekgf-documentation .ga-card-group>ul>li{position:relative;padding:16px;border:1px solid var(--line);border-radius:10px;box-shadow:none;transition:box-shadow .25s,border-color .25s}
+html body.ekgf-documentation .ga-card-group>ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,17.5rem),1fr));gap:.8rem}
+html body.ekgf-documentation .ga-card-group>ul>li{position:relative;padding:1rem;border:1px solid var(--line);border-radius:0.625rem;box-shadow:none;transition:box-shadow .25s,border-color .25s}
 html body.ekgf-documentation .ga-card-group>ul>li:hover{border-color:transparent;box-shadow:0 .2rem .5rem rgba(0,0,0,.1),0 0 .05rem rgba(0,0,0,.25)}
-html body.ekgf-documentation .ga-card-group .identifier-badge{display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;padding:0;margin-bottom:.4rem;background:var(--accent);color:#fff;font-size:30px;font-weight:700;line-height:1}
-html body.ekgf-documentation .ga-card-group>ul>li>p:first-child strong{display:block;font-size:19px;color:var(--accent)}
-html body.ekgf-documentation .ga-card-group>ul>li>p:last-child>a:last-child:has(>svg.inline-icon){position:absolute;inset:0;font-size:0;color:transparent;border-radius:10px}
+html body.ekgf-documentation .ga-card-group .identifier-badge{display:inline-flex;align-items:center;justify-content:center;width:3.75rem;height:3.75rem;border-radius:50%;padding:0;margin-bottom:.4rem;background:var(--accent);color:#fff;font-size:1.875rem;font-weight:700;line-height:1}
+html body.ekgf-documentation .ga-card-group>ul>li>p:first-child strong{display:block;font-size:1.1875rem;color:var(--accent)}
+html body.ekgf-documentation .ga-card-group>ul>li>p:last-child>a:last-child:has(>svg.inline-icon){position:absolute;inset:0;font-size:0;color:transparent;border-radius:0.625rem}
 html body.ekgf-documentation .ga-card-group>ul>li>p:last-child>a:last-child:has(>svg.inline-icon) svg{display:none}
 /* Material draws no abbreviation underline in headings. */
 html body.ekgf-documentation :is(h1,h2,h3,h4,h5,h6) abbr{text-decoration:none;border-bottom:0;cursor:inherit}
+/* An introduction hero is Material's theme card banner: a dark, 120px band
+   with the title and an uppercase subtitle in white. */
+html body.ekgf-documentation .project-hero-introduction{margin:1.5rem 0 2rem;padding:0 2.25rem;min-height:7.5rem;display:flex;align-items:center;text-align:left;border:0;border-radius:.2rem;color:#fff;background:linear-gradient(120deg,#1a237e,var(--accent) 60%,#4f6bd8);box-shadow:0 .5rem 1.25rem rgba(18,32,70,.18)}
+html body.ekgf-documentation .project-hero-introduction .project-container{margin:0;max-width:none}
+html body.ekgf-documentation .site-layout article .project-hero-introduction h1{margin:0;font-size:2rem;font-weight:700;letter-spacing:0;line-height:1.2;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+html body.ekgf-documentation .project-hero-introduction p,html body.ekgf-documentation .project-hero-introduction p:first-child:not(:has(a)){margin:.5rem 0 0;max-width:none;font-size:.875rem;line-height:1.4;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.9)}
+html body.ekgf-documentation .project-section{padding:0;border:0;background:none}
+html body.ekgf-documentation .project-section>.project-container{max-width:none}
