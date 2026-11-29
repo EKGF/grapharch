@@ -92,13 +92,33 @@ the [RDF URL Collector](rdf-urls.md).
 A zero-configuration build recognizes root `CONTRIBUTING.md` and
 conventional root license files such as `LICENSE`, `LICENSE-MIT`,
 `LICENSE-APACHE` and `COPYING`. It retains them as typed pages and
-links them from the home page's project facts. Plain-text licenses
+places their content in canonical repository information pages. Plain-text licenses
 keep their formatting. License documents and a manifest's SPDX
 expression can both appear, including for projects with dual licenses.
 
-The build also retains package registry listings from manifests and
+The build also retains candidate registry listings from manifests and
 from the destinations of linked badges in the root README. Ordinary
 links to dependencies remain references. README recognition covers package URLs on crates.io, npmjs.com
 and pypi.org. The canonical listing URL identifies the same graph
 resource across repeated links and manifest observations. GraphArch
 does not contact those registries to infer publication status.
+
+Repository websites separate Documentation from Repository. The latter contains
+four pages: Releases, Packages & downloads, Licensing & copyright, and
+Contributing. Conventional README sections are retained in RDF with explicit
+topic roles and moved to their canonical page. Recognized badge Markdown is
+retained as source evidence rather than repeated in the overview. Ordinary
+images, code examples, and unrecognized headings stay in the documentation.
+
+Public registry links require an explicit collected README listing reference;
+a package name in a manifest alone does not prove publication. License coverage
+is explicitly limited to collected license documents and README declarations;
+GraphArch does not claim that dependencies or all third-party materials have
+been audited.
+
+The header and footer share the article/sidebar column grid. Drag the divider
+or use its arrow keys to resize the sidebar; Enter resets its width. The width
+is stored per documentation-project IRI in browser local storage. Mobile screens
+use compact navigation; wider screens expand the frame to 2,160 pixels. The
+footer records the generator version and UTC generation date and links to the
+repository host and recorded package listings.

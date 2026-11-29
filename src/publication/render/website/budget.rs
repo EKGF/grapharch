@@ -7,8 +7,9 @@ pub(super) const ALIASES: usize = 2048;
 // Three base files, five bundled identity/font files, two crawler indexes,
 // three reports (quality, provenance, diagrams), one publication inventory, and
 // two search files.
+// Four canonical repository pages and their sidebar interaction script.
 // At most sixteen retained showcase introduction pages.
-const SHELL: usize = 3 + 5 + 2 + 3 + 1 + 2 + 16;
+const SHELL: usize = 3 + 5 + 2 + 3 + 1 + 2 + 16 + 4 + 1;
 pub(in crate::publication::render) const MAX_ARTIFACTS: usize =
     // The common publisher adds its icon license after website generation.
     PAGES + ASSETS + PROJECTIONS + ALIASES + SHELL + 1;

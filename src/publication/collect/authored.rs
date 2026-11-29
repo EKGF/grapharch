@@ -343,10 +343,24 @@ impl Collector for MarkdownFile {
             eprintln!("{}: {}", self.0.path.display(), warning.message);
             metadata.extend(warning.quads(&input, &input.fragment_id()));
         }
+        let (display_body, repository_sections) =
+            if matches!(self.9, Some(RepositoryInput::Readme)) {
+                super::repository_sections::collect(
+                    &input,
+                    body,
+                    subject.as_ref(),
+                )?
+            } else {
+                (body.to_owned(), Vec::new())
+            };
+        metadata.extend(repository_sections);
         if self.1.is_some() || !fragments.is_empty() {
             let page = subject.clone().unwrap_or_else(|| input.fragment_id());
             metadata.extend(super::markdown_structure::describe(
-                &input, &page, body, &fragments,
+                &input,
+                &page,
+                &display_body,
+                &fragments,
             )?);
         }
         if let Some(root) = &self.1 {
@@ -382,7 +396,7 @@ impl Collector for MarkdownFile {
                 ]);
                 revision = format!("repository-document-v1:{revision}");
             }
-            revision = format!("site-page-v10:{source}:{revision}");
+            revision = format!("site-page-v11:{source}:{revision}");
             subject = Some(fragment.clone());
             metadata.push(input.quad(
                 &input.fragment_id(),
@@ -532,7 +546,7 @@ impl Collector for MarkdownFile {
             metadata.extend(references);
         }
         let mut quads = input.description(
-            body,
+            &display_body,
             "text/markdown",
             subject,
             frontmatter.title.as_deref(),

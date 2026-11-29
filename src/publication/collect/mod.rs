@@ -36,6 +36,7 @@ pub(crate) mod published_artifact;
 mod rdf;
 mod reference_facts;
 mod repository_publications;
+mod repository_sections;
 pub(crate) mod semantic_images;
 mod source;
 pub(crate) mod source_checkout;

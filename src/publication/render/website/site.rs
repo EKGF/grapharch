@@ -69,7 +69,11 @@ pub(in crate::publication::render) async fn write(
         stage.join("style.css"),
         format!(
             "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}\n{theme_tokens}",
-            include_str!("style.css"),
+            concat!(
+                include_str!("style.css"),
+                "\n",
+                include_str!("repository_site.css")
+            ),
             concat!(
                 include_str!("../callouts.css"),
                 include_str!("../diagrams.css"),
@@ -98,7 +102,18 @@ pub(in crate::publication::render) async fn write(
     let sources = site_chrome::ChromeSources::read(plan).await?;
     let identity = site_chrome::SiteIdentity::read(plan, &sources).await?;
     identity.assets(stage, &mut files).await?;
+    let software = super::software::Software::read(plan, &catalog).await?;
+    let repository_area = if let Some(software) = &software {
+        Some(
+            super::repository_area::Area::read(plan, &mut catalog, software)
+                .await?,
+        )
+    } else {
+        None
+    };
     let header = Header {
+        repository_area,
+        generated_on: chrono::Utc::now().date_naive(),
         title: title(&plan.source, &plan.project).await?,
         repository: repository::link(plan, theme).await?,
         theme,
@@ -110,8 +125,16 @@ pub(in crate::publication::render) async fn write(
         footer: site_chrome::SiteFooter::read(plan, &sources).await?,
         status_band,
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
-        software: super::software::Software::read(plan, &catalog).await?,
+        software,
     };
+    if header.repository_area.is_some() {
+        tokio::fs::write(
+            stage.join("sidebar-resize.js"),
+            include_str!("sidebar-resize.js"),
+        )
+        .await?;
+        files.push("sidebar-resize.js".into());
+    }
     header.metadata.indexes(stage, &catalog, &mut files).await?;
     let pages = PageWriter { plan, stage, catalog: &catalog, header: &header };
     let mut diagrams = false;
@@ -149,6 +172,10 @@ pub(in crate::publication::render) async fn write(
     }
     if let Some(page) = current {
         pages.write(&page, &body, &fragments, &mut files).await?;
+    }
+    if let Some(area) = &header.repository_area {
+        area.write(plan, &catalog, &header, stage, &mut files)
+            .await?;
     }
     tracing::debug!(
         phase = "website-authored-pages",

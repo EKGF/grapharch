@@ -541,3 +541,14 @@ ga:linkedRegistryListing a owl:ObjectProperty ;
     dct:description "Associates an authored reference with the canonical package listing its destination identifies."@en ;
     rdfs:domain ga:Reference ;
     rdfs:range ga:PackageRegistryListing .
+
+# Source-native README sections retained separately from the overview.
+ga:RepositorySection a owl:Class ; rdfs:label "Repository information section"@en ; rdfs:subClassOf ga:Fragment ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "A conventional README section retained with its canonical repository topic."@en .
+ga:RepositoryTopic a owl:Class ; rdfs:label "Repository topic"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "A canonical repository information page."@en .
+ga:repositorySection a owl:ObjectProperty ; rdfs:label "Repository section"@en ; rdfs:domain ga:Fragment ; rdfs:range ga:RepositorySection ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "Links a README fragment to a retained repository information section."@en .
+ga:repositoryTopic a owl:ObjectProperty ; rdfs:label "Repository topic"@en ; rdfs:domain ga:RepositorySection ; rdfs:range ga:RepositoryTopic ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "Identifies the canonical topic of a retained section."@en .
+ga:repositoryBadge a owl:DatatypeProperty ; rdfs:label "Original repository badge"@en ; rdfs:domain ga:Fragment ; rdfs:range rdfs:Literal ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "Preserves a README badge replaced by canonical repository facts in the publication."@en .
+ga:RepositoryReleases a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Releases"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .
+ga:RepositoryPackages a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Packages and downloads"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .
+ga:RepositoryLicensing a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Licensing and copyright"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .
+ga:RepositoryContributing a ga:RepositoryTopic, owl:NamedIndividual ; rdfs:label "Contributing"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> .

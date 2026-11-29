@@ -16,6 +16,7 @@ pub(crate) mod page_revisions;
 mod record;
 mod release_tags;
 pub(crate) mod resources;
+pub(crate) mod topic;
 
 #[cfg(test)]
 use facts::DiagnosticCode;
