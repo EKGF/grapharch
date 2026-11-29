@@ -188,20 +188,17 @@ responsive reading layout. Search, incremental watch builds, MDX execution, and
 automatic PDF books for this website remain separate work.
 
 
-## EKGF website presentation
+## GraphArch's documentation theme
 
-GraphArch's own documentation selects the EKGF website theme in its source
-publication profile:
+GraphArch's documentation profile selects the Repository theme used by
+dotenvage.
 
 ```turtle
-doc:profile a ga:Profile ; ga:theme ga:EkgfTheme .
+doc:profile a ga:Profile ; ga:theme ga:RepositoryTheme .
 ```
 
-The theme uses the EKGF graph mark, OMG identity, indigo and orange palette,
-and locally bundled Roboto font. Its identity credits and font license ship
-with the generated website. It does not fetch fonts or logos while readers
-browse the site. Other websites retain their default presentation unless they
-select this theme; specification and PDF authority branding remain separate.
+The theme provides primary navigation, a resizable sidebar, and repository
+links in the footer. The Specification link is part of the primary navigation.
 
 
 ## Independent website navigation

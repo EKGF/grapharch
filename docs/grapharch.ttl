@@ -19,8 +19,7 @@ doc:scope a ga:Scope .
 doc:website a ga:Target ; dct:title "Grapharch documentation" ;
     ga:scope doc:scope ; ga:profile doc:profile ;
     ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ; ga:destination "site" .
-doc:profile a ga:Profile ; ga:theme ga:EkgfTheme ; ga:headerLink doc:header-specification .
-doc:header-specification dct:title "Specification" ; ga:url "spec/develop/" ; ga:order 1 .
+doc:profile a ga:Profile ; ga:theme ga:RepositoryTheme .
 
 # This specification is generated from the actual vocabulary, not its overview page.
 doc:ontology-spec a ga:Target ;
@@ -86,7 +85,10 @@ doc:profile ga:layout "sectioned" ; ga:navigation doc:sections .
 doc:sections a ga:Navigation ; dct:title "GraphArch sections" ;
     ga:navigationRegion "primary" ; ga:navigationEntry doc:overview-section,
         doc:documentation-section, doc:gallery-section, doc:things-section,
-        doc:features-section, doc:collectors-section, doc:renderers-section, doc:other-section, doc:overview-guide .
+        doc:features-section, doc:collectors-section, doc:renderers-section, doc:other-section, doc:overview-guide,
+        doc:specification-section .
+doc:specification-section a ga:NavigationEntry ; dct:title "Specification" ;
+    ga:url "spec/develop/" ; ga:order 6 .
 doc:overview-section a ga:NavigationEntry ; dct:title "Overview" ; ga:order 1 ;
     ga:page <urn:grapharch:docs:topic:index> .
 doc:documentation-section a ga:NavigationEntry ; dct:title "Documentation" ; ga:order 2 ;

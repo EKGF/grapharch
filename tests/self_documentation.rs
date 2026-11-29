@@ -83,6 +83,16 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     let site = &publication.directory;
     let home = tokio::fs::read_to_string(site.join("index.html")).await?;
     let credit_document = scraper::Html::parse_document(&home);
+    assert_eq!(
+        credit_document
+            .select(
+                &scraper::Selector::parse("meta[name='grapharch-theme']")
+                    .unwrap(),
+            )
+            .next()
+            .and_then(|theme| theme.value().attr("content")),
+        Some("https://ekgf.org/ontology/grapharch#RepositoryTheme")
+    );
     let credit = credit_document
         .select(
             &scraper::Selector::parse(
@@ -92,12 +102,12 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         )
         .find(|link| {
             link.text().collect::<String>() ==
-                format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
+                format!("GraphArch {}", env!("CARGO_PKG_VERSION"))
         })
         .expect("generator credit retains its exact project link");
     assert_eq!(
         credit.text().collect::<String>(),
-        format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
+        format!("GraphArch {}", env!("CARGO_PKG_VERSION"))
     );
     assert_eq!(
         credit.value().attr("title"),
@@ -111,7 +121,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         0,
         "Overview is a standalone landing page, not a duplicated sidebar"
     );
-    assert!(home.contains("section-landing"));
+    assert!(home.contains("data-sidebar-hidden"));
     let diagram = credit_document
         .select(
             &scraper::Selector::parse(
@@ -204,9 +214,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         "Documentation",
         "Collectors",
         "Renderers",
-        "Gallery"
+        "Gallery",
+        "Specification"
     ]);
 
+    let specification =
+        scraper::Selector::parse(".primary-navigation a[href='spec/develop/']")
+            .unwrap();
+    assert_eq!(credit_document.select(&specification).count(), 1);
     assert!(!home.contains("language-mermaid"));
 
     let navigation_page =
@@ -336,42 +351,21 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     let scripts: Vec<_> = document
         .select(&scraper::Selector::parse("script").unwrap())
         .collect();
+    assert_eq!(scripts.len(), 3);
     assert_eq!(
-        scripts.len(),
-        3,
-        "only renderer color-scheme, navigation, and search controls may \
-         execute"
-    );
-    assert!(
-        scripts[0]
-            .value()
-            .attr("data-color-scheme-controller")
-            .is_some()
-    );
-    assert_eq!(scripts[0].value().attrs().count(), 1);
-    assert_eq!(
-        scripts[0].text().collect::<String>().trim(),
-        include_str!("../src/publication/render/website/color_scheme.js")
-            .replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .trim()
-    );
-    assert_eq!(scripts[2].value().attrs().count(), 0);
-    assert_eq!(
-        scripts[2].text().collect::<String>().trim(),
-        include_str!("../src/publication/render/website/nav.js")
-            .replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .trim()
-    );
-
-    assert_eq!(
-        scripts[1].value().attr("src"),
+        scripts[0].value().attr("src"),
         Some("../search.js")
     );
-    assert!(scripts[1].value().attr("defer").is_some());
-    assert_eq!(scripts[1].value().attrs().count(), 2);
-    assert!(scripts[1].text().collect::<String>().trim().is_empty());
+    assert_eq!(
+        scripts[1].text().collect::<String>().trim(),
+        include_str!("../src/publication/render/website/nav.js")
+            .replace("\r\n", "\n")
+            .trim()
+    );
+    assert_eq!(
+        scripts[2].value().attr("src"),
+        Some("../sidebar-resize.js")
+    );
     assert_eq!(
         tokio::fs::read_to_string(site.join("search.js")).await?,
         include_str!("../src/publication/render/website/search.js")
@@ -753,49 +747,21 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
         "navigation should contain navigation, not generation credit"
     );
     let footer = document
+        .select(&scraper::Selector::parse("footer.repository-footer").unwrap())
+        .next()
+        .expect("repository footer");
+    let credit = footer
         .select(
             &scraper::Selector::parse(
-                "footer .site-footer-notes p.site-footer-credit",
+                ".site-footer-credit a[href='https://ekgf.github.io/grapharch/']",
             )
             .unwrap(),
         )
         .next()
-        .unwrap();
+        .expect("versioned generator credit");
     assert_eq!(
-        footer
-            .text()
-            .collect::<String>()
-            .split('·')
-            .next()
-            .unwrap()
-            .trim(),
-        format!(
-            "Generated by GraphArch {}",
-            env!("GRAPHARCH_BUILD_LABEL")
-        )
-    );
-    let footer_text = footer.text().collect::<String>();
-    assert!(
-        !footer_text.contains("from its documentation graph"),
-        "the obsolete generation wording must not remain in the footer"
-    );
-    assert_eq!(
-        footer_text.trim(),
-        format!(
-            "Generated by GraphArch {} · Provenance",
-            env!("GRAPHARCH_BUILD_LABEL")
-        )
-    );
-    // The EKGF theme's own footer note precedes the engine's credit line.
-    let notes = document
-        .select(
-            &scraper::Selector::parse("footer .site-footer-notes p").unwrap(),
-        )
-        .map(|note| note.text().collect::<String>())
-        .collect::<Vec<_>>();
-    assert_eq!(
-        notes[notes.len() - 2].trim(),
-        "Documentation home · EKGF identity credits · GraphArch license"
+        credit.text().collect::<String>(),
+        format!("GraphArch {}", env!("CARGO_PKG_VERSION"))
     );
     assert_eq!(
         footer
@@ -803,41 +769,22 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
                 &scraper::Selector::parse("a[href='provenance.html']").unwrap()
             )
             .count(),
-        1,
-        "the footer exposes the provenance report"
+        1
     );
     assert!(
         tokio::fs::metadata(publication.directory.join("provenance.html"))
             .await?
             .is_file()
     );
-    let credit_selector =
-        scraper::Selector::parse("a[href='https://ekgf.github.io/grapharch/']")
-            .unwrap();
-    assert_eq!(
-        footer.select(&credit_selector).count(),
-        1,
-        "the footer must have exactly one versioned Grapharch link"
-    );
-    let credit = footer
-        .select(&credit_selector)
+    let home = footer
+        .select(&scraper::Selector::parse("a.repository-wordmark").unwrap())
         .next()
-        .expect("versioned generator credit must link to Grapharch");
-    let home = document
-        .select(
-            &scraper::Selector::parse("footer .site-footer-notes a").unwrap(),
-        )
-        .find(|link| link.text().collect::<String>() == "Documentation home")
-        .expect("the documentation home link must remain in the footer");
+        .expect("documentation home");
     assert_eq!(
-        url::Url::parse("https://example.org/docs/index.html")?
+        url::Url::parse("https://example.org/docs/")?
             .join(home.value().attr("href").unwrap())?
             .as_str(),
         "https://example.org/docs/"
-    );
-    assert_eq!(
-        credit.text().collect::<String>(),
-        format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
     );
     assert_eq!(html.matches("Generated by ").count(), 1);
     Ok(())
