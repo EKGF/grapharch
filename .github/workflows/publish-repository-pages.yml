@@ -1,0 +1,125 @@
+name: Build GraphArch repository documentation
+on:
+  workflow_call:
+    inputs:
+      source:
+        description: GraphArch source file or directory relative to the repository
+        type: string
+        default: .
+      deploy:
+        description: Publish the documentation to an existing public GitHub Actions Pages site
+        type: boolean
+        default: false
+    outputs:
+      page-url:
+        description: GitHub Pages URL when the site was deployed
+        value: ${{ jobs.deploy.outputs.page-url }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grapharch-repository-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.destination.outputs.publish }}
+    steps:
+      - name: Verify the public Pages destination
+        id: destination
+        if: inputs.deploy && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json
+          import os
+          import subprocess
+
+          repository = json.loads(subprocess.check_output(
+              ["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"]], text=True,
+          ))
+          if (repository["visibility"] == "public"
+                  and os.environ["GITHUB_REF"] == "refs/heads/" + repository["default_branch"]):
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  output.write("publish=true\n")
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install the verified GraphArch release
+        id: grapharch
+        uses: EKGF/grapharch@2477fb8968738ab67ce16c9f17e2aff8a591ac14 # v0.2.39
+        with:
+          mode: install
+      - name: Build the site and record its source revision
+        env:
+          GRAPHARCH: ${{ steps.grapharch.outputs.binary-path }}
+          GRAPHARCH_VERSION: ${{ steps.grapharch.outputs.version }}
+          GRAPHARCH_REVISION: ${{ steps.grapharch.outputs.revision }}
+          GRAPHARCH_SOURCE: ${{ inputs.source }}
+        shell: python
+        run: |
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+          source = Path(os.environ["GRAPHARCH_SOURCE"])
+          if source.is_absolute():
+              raise ValueError("GraphArch requires a source path relative to the checkout")
+          source = (root / source).resolve(strict=True).relative_to(root)
+          revision = subprocess.check_output(
+              ["git", "rev-parse", "--verify", "HEAD"], cwd=root, text=True,
+          ).strip()
+          if revision != os.environ["GITHUB_SHA"]:
+              raise ValueError("GraphArch checkout does not match the workflow revision")
+          output = Path(os.environ["RUNNER_TEMP"]) / "grapharch-output"
+          subprocess.run(
+              [os.environ["GRAPHARCH"], "build", "--offline", "--output", str(output), "--", str(source)],
+              cwd=root, check=True,
+          )
+          site = output / "site"
+          if not (site / "index.html").is_file():
+              raise FileNotFoundError("GraphArch did not produce a website index")
+          with (site / "grapharch-build.json").open("x", encoding="utf-8") as receipt:
+              json.dump({
+                  "repository": os.environ["GITHUB_REPOSITORY"],
+                  "revision": revision,
+                  "source": source.as_posix(),
+                  "grapharch_version": os.environ["GRAPHARCH_VERSION"],
+                  "grapharch_revision": os.environ["GRAPHARCH_REVISION"],
+              }, receipt, indent=2)
+              receipt.write("\n")
+      - name: Retain the generated website
+        uses: actions/upload-artifact@v7
+        with:
+          name: grapharch-website
+          path: ${{ runner.temp }}/grapharch-output/site
+          if-no-files-found: error
+      - name: Package the public Pages site
+        if: steps.destination.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/grapharch-output/site
+
+  deploy:
+    if: needs.build.outputs.publish == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the public Pages site
+        id: deployment
+        uses: actions/deploy-pages@v5
