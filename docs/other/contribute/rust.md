@@ -41,3 +41,38 @@ latest versions by using the following command:
 ```shell
 cargo upgrade
 ```
+
+## Build from source
+
+Build from source when contributing or testing unreleased changes. Normal
+installation uses the [prebuilt channels](../../usage/getting-started.md).
+
+Install the [development prerequisites](rust-install.md),
+then run:
+
+```sh
+git clone https://github.com/EKGF/grapharch.git
+cd grapharch
+cargo build --release --locked
+./target/release/grapharch --help
+```
+
+On Windows, the executable is `target\release\grapharch.exe`. To generate this
+repository's documentation with the built executable:
+
+```sh
+./target/release/grapharch publication build-site \
+  --source docs \
+  --definitions docs/grapharch.ttl \
+  --project urn:grapharch:docs \
+  --target urn:grapharch:docs:website \
+  --output-root output/docs
+```
+
+Open `output/docs/site/index.html`, or serve that directory with your preferred
+local web server. The [examples guide](../../usage/examples.md) contains contributor commands
+for running individual fixtures and their tests.
+
+For separate collection, planning, rendering, and inspection commands, see the
+[publication pipeline guide](../../usage/publication-pipeline.md). Check the
+[status page](../status.md) before relying on a planned capability.

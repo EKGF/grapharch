@@ -13,14 +13,17 @@ configuration in your project; use the same command locally and in CI.
 
 ## Get started
 
-Use a prebuilt release for normal use. Download the archive for your platform
-from [GitHub Releases](https://github.com/EKGF/grapharch/releases), extract it,
-and put `grapharch` (or `grapharch.exe`) on your `PATH`.
+Install the native executable with uv:
 
-Standalone binaries and the crates.io package are published. With cargo-binstall
-installed, `cargo binstall grapharch` installs the prebuilt
-executable. See the installation guide for Python/npm commands and the
-published versions available from each registry.
+```sh
+uv tool install grapharch
+```
+
+Run once with `uvx grapharch --help`, or install in an activated Python
+virtual environment with `python -m pip install grapharch`.
+
+See [Install](https://ekgf.github.io/grapharch/usage/getting-started/) for pipx, Homebrew, standalone downloads, Cargo,
+npm, supported platforms and version pinning.
 
 To build in GitHub Actions:
 
