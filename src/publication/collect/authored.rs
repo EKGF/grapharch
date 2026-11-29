@@ -323,7 +323,7 @@ impl Collector for MarkdownFile {
                 ));
             }
 
-            revision = format!("site-page-v8:{source}:{revision}");
+            revision = format!("site-page-v9:{source}:{revision}");
             subject = Some(fragment.clone());
             metadata.push(input.quad(
                 &input.fragment_id(),
@@ -376,6 +376,14 @@ impl Collector for MarkdownFile {
                     Literal::from(true),
                 ));
             }
+            let route = super::page::route(
+                &source,
+                frontmatter.page.permalink.as_deref(),
+            )?;
+            let navigation_order = frontmatter
+                .page
+                .nav_order
+                .unwrap_or(if route.is_empty() { 0 } else { 999 });
             metadata.extend([
                 input.quad(
                     &fragment,
@@ -390,15 +398,12 @@ impl Collector for MarkdownFile {
                 input.quad(
                     &fragment,
                     "route",
-                    Literal::new_simple_literal(super::page::route(
-                        &source,
-                        frontmatter.page.permalink.as_deref(),
-                    )?),
+                    Literal::new_simple_literal(route),
                 ),
                 input.quad(
                     &fragment,
                     "navigationOrder",
-                    Literal::from(frontmatter.page.nav_order.unwrap_or(999)),
+                    Literal::from(navigation_order),
                 ),
                 input.quad(
                     &fragment,
