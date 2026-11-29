@@ -21,6 +21,7 @@ mod href;
 mod language_range;
 mod limits;
 mod markdown;
+mod mcp;
 mod mermaid;
 mod native_html;
 pub mod ontology_family;

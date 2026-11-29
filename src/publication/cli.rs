@@ -305,6 +305,15 @@ pub enum PublicationCommand {
         #[arg(long)]
         scope:    String,
     },
+    /// Serve read-only inspection tools over stdio for a retained snapshot.
+    Mcp {
+        /// Path to an existing local publication store.
+        #[arg(long)]
+        store:    PathBuf,
+        /// Snapshot IRI returned by publication snapshot.
+        #[arg(long)]
+        snapshot: String,
+    },
     /// Stream an explicit inspection SELECT query from a UTF-8 query file.
     Query {
         #[command(flatten)]
@@ -869,6 +878,9 @@ pub async fn run(
             drop(writer);
             task.await??;
             println!("{}", result?.id.as_str());
+        },
+        PublicationCommand::Mcp { store, snapshot } => {
+            super::mcp::serve(store.clone(), snapshot).await?;
         },
         PublicationCommand::Query { store, query } => {
             let query =
