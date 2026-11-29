@@ -1,7 +1,7 @@
-# Rust crate documentation without configuration
+# Rust project documentation with automatic configuration
 
-This showcase publishes [dotenvage](https://github.com/legra-ai/dotenvage) at commit `f8810672ced3648cfc32db00898abb84a6515eb0`. dotenvage is a Rust crate and command-line tool with Node.js and Python bindings, maintained by DataRoad Inc and dual-licensed under MIT or Apache-2.0. Both license texts are retained as downloadable publication assets.
+This showcase publishes [dotenvage](https://github.com/legra-ai/dotenvage) at commit `234d7d31cd16a6b80623e0c6325877c8852f8e4d`, including the authored guides and frontmatter used by its [own documentation site](https://legra-ai.github.io/dotenvage/). dotenvage is a Rust crate and command-line tool with Node.js and Python bindings, maintained by DataRoad Inc and dual-licensed under MIT or Apache-2.0. Both license texts are retained as downloadable publication assets.
 
-The repository contains no GraphArch configuration. The showcase selects its README, contributing guide and binding guides, and GraphArch applies the same zero-configuration defaults as `grapharch build`. No repository file is executed.
+GraphArch applies the same automatic project configuration as `grapharch build`. The selected README, `docs/`, contributing guide and binding guides supply the content; their frontmatter supplies page titles, routes and navigation order. No repository file is executed.
 
-The README is the home page, the Markdown headings become the page contents, and search, provenance and the retained documentation graph are generated. Rust API reference from rustdoc is not yet extracted; the crate's API documentation remains on docs.rs.
+The README is the home page. Search, provenance and the retained documentation graph are generated. Rust API reference from rustdoc is not yet extracted; the crate's API documentation remains on docs.rs.
