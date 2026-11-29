@@ -19,6 +19,15 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
     } else {
         ""
     };
+    let chrome = if owner == "chrome" {
+        r#"
+<urn:profile> ga:primaryNavigation false; ga:siteSearch false; ga:generatorCredit false; ga:navigation <urn:footer-nav> .
+<urn:footer-nav> a ga:Navigation; dct:title "Project resources"; ga:navigationRegion "footer"; ga:navigationEntry <urn:support> .
+<urn:support> a ga:NavigationEntry; dct:title "Support this project"; ga:url "https://example.org/support/"; ga:order 1 .
+"#
+    } else {
+        ""
+    };
     let theme = theme
         .map(|name| {
             if name.contains(':') {
@@ -36,6 +45,7 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile {theme} .
 <https://github.com/custom-org> ga:defaultWebsiteTheme ga:ReaderTheme .
 {facts}
+{chrome}
 "#)).await?;
     tokio::fs::write(
         source.path().join("index.md"),
@@ -190,5 +200,31 @@ async fn the_repository_theme_preserves_authored_hero_presentation()
             .count(),
         1
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_repository_theme_keeps_authored_footer_navigation() -> Result<()> {
+    let html = render("chrome", Some("RepositoryTheme")).await?;
+    assert!(html.contains("Support this project"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_repository_theme_honors_chrome_opt_outs() -> Result<()> {
+    let html = render("chrome", Some("RepositoryTheme")).await?;
+    let doc = Html::parse_document(&html);
+    for selector in [
+        ".repository-tabs",
+        ".site-search-open",
+        ".repository-footer a[href$='provenance.html']",
+        ".generator-build",
+    ] {
+        assert_eq!(
+            doc.select(&Selector::parse(selector).unwrap()).count(),
+            0,
+            "{selector}"
+        );
+    }
     Ok(())
 }

@@ -188,6 +188,20 @@ pub(super) fn render(
             header.repository_resources
         )
     };
+    let footer_navigation = header
+        .navigation
+        .html_context("footer", page.id, active, prefix)
+        .unwrap_or_default();
+    let footer_credit = if header.chrome.generator_credit() {
+        format!(
+            "<div class=\"repository-footer-bottom\"><div><span \
+             class=\"site-footer-credit\">{credit}</span><a \
+             href=\"{prefix}provenance.html\">Document \
+             provenance</a></div></div>"
+        )
+    } else {
+        String::new()
+    };
     let footer = if let Some(authored) = &header.footer {
         authored.html(prefix, header.chrome.generator_credit())?
     } else {
@@ -199,15 +213,11 @@ pub(super) fn render(
              href=\"{prefix}\">{title}</a></div><nav aria-label=\"Footer \
              documentation\"><h2>Documentation</h2><a \
              href=\"{prefix}\">Overview</a>{docs_links}</\
-             nav>{repository_nav}{resources}</div><div \
-             class=\"repository-footer-bottom\"><div><span \
-             class=\"site-footer-credit\">{credit}</span><a \
-             href=\"{prefix}provenance.html\">Document \
-             provenance</a></div></div></footer>"
+             nav>{repository_nav}{resources}</div>{footer_credit}</footer>"
         )
     };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}><div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header"><div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a>{primary_navigation}<div class="repository-controls">{search}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{heading}{body}</article>{gallery}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}><div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header"><div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a>{primary_navigation}<div class="repository-controls">{search}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{heading}{body}</article>{gallery}</main>{outline}</div></div>{footer_navigation}{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         page_title = esc(page.title),
         id = esc(page.id),
