@@ -219,6 +219,41 @@ the publishing source and set `deploy: true`. The deployment uses the
 `include-kg: false` to omit the downloadable KG. You can add branch triggers
 when you are ready for automatic publication.
 
+## Build a repository documentation website
+
+Call the repository workflow to build documentation from the commit that
+triggered the run. GraphArch discovers its supported source formats at the
+selected path. Set `source` to a specific documentation directory or file
+when the repository root is outside the intended documentation scope.
+
+```yaml
+name: Repository documentation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  documentation:
+    uses: EKGF/grapharch/.github/workflows/publish-repository-pages.yml@main
+    with:
+      source: .
+```
+
+Use the reviewed workflow commit in place of `main` for immutable workflow
+selection if your organization requires it. The generated website is
+available in the `grapharch-website` Actions artifact. Its
+`grapharch-build.json` records the repository, scanned commit, source path,
+and verified generator version and revision. The retained administrative
+graph is outside the uploaded site directory.
+
+To use this workflow as the Pages publisher for a public repository, select
+**GitHub Actions** as the Pages source, set `deploy: true`, and grant
+`pages: write` and `id-token: write` in addition to `contents: read` on the
+calling job. The workflow verifies that the repository is public and that
+the run is a push or manual run on the current default branch before
+deploying. Pull requests and private repositories retain Actions artifacts.
+Keep existing site publishers in place and use artifact-only mode when
+adding a separate GraphArch build for documentation coverage.
+
 ## Check live showcases in CI
 
 GraphArch’s own gallery is also an integration test suite. Run every declared
