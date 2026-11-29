@@ -5,6 +5,26 @@ use {
 };
 
 impl Navigations {
+    pub(in crate::publication::render::website) fn primary_html(
+        &self,
+        active: &str,
+        owner: &str,
+        prefix: &str,
+        additional: &str,
+    ) -> Option<String> {
+        let tree = self.trees.get("primary")?;
+        let section = self
+            .sections
+            .as_ref()
+            .map(|sections| sections.anchor(owner))
+            .unwrap_or(owner);
+        Some(format!(
+            "<nav class=\"primary-navigation\" aria-label=\"{}\">{}</nav>",
+            esc(&tree.title),
+            tree.tabs(active, section, prefix, additional)
+        ))
+    }
+
     pub(in crate::publication::render::website) fn context(
         &self,
         active: &str,

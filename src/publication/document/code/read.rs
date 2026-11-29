@@ -1,0 +1,249 @@
+//! Read only the selected collected snapshot, never source files.
+use {
+    super::{Index, Node, segment},
+    crate::publication::{term, view::RevisionView},
+    anyhow::{Context, Result, ensure},
+    oxigraph::sparql::QuerySolution,
+    oxrdf::{NamedNode, Term},
+};
+fn text<'a>(row: &'a QuerySolution, name: &str) -> Result<&'a str> {
+    match row.get(name) {
+        Some(Term::Literal(value)) => Ok(value.value()),
+        _ => anyhow::bail!("code observation requires literal {name}"),
+    }
+}
+fn optional(row: &QuerySolution, name: &str) -> Result<String> {
+    if row.get(name).is_none() {
+        Ok(String::new())
+    } else {
+        Ok(text(row, name)?.into())
+    }
+}
+pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
+    let packages = view.pattern(&format!("?software {} ?package . ?package <http://usefulinc.com/ns/doap#name> ?packageName", term("codePackage")), 0);
+    let structure = view.pattern(
+        &format!(
+            "?package {m} ?root . ?root {name} ?rootName ; {kind} ?target . \
+             {{ ?root {m}* ?item }} UNION {{ ?root {m}* ?owner . ?owner {d} \
+             ?item }} ?item {name} ?name ; {kind} ?kind ; {file} ?file ; \
+             {line} ?line . ?file {path} ?path . OPTIONAL {{ ?file {commit} \
+             ?commit }} OPTIONAL {{ ?item {status} ?status }} OPTIONAL {{ \
+             ?item {sig} ?signature }} OPTIONAL {{ ?item {doc} ?itemDoc }} \
+             OPTIONAL {{ ?item {body} ?body . ?body {doc} ?fileDoc }} \
+             BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc)",
+            m = term("rustModule"),
+            d = term("rustDeclaration"),
+            name = term("rustQualifiedName"),
+            kind = term("rustKind"),
+            file = term("rustSourceFile"),
+            line = term("sourceLine"),
+            path = term("sourcePath"),
+            sig = term("rustSignature"),
+            doc = term("rustDocComment"),
+            body = term("rustModuleBody"),
+            commit = term("rustSourceCommit"),
+            status = term("rustModuleStatus")
+        ),
+        1,
+    );
+    let mut rows = view
+        .dataset()
+        .select(format!(
+            "SELECT DISTINCT ?item ?packageName ?rootName ?target ?name ?kind \
+             ?path ?line ?signature ?doc ?commit ?status WHERE {{ {packages} \
+             {structure} }} ORDER BY ?packageName ?target ?name ?kind LIMIT \
+             {limit}",
+            limit = super::MAX_PAGES + 1
+        ))
+        .await?;
+    while let Some(row) = rows.next().await? {
+        let name = text(&row, "name")?;
+        let package = text(&row, "packageName")?;
+        let kind = text(&row, "kind")?;
+        let module = matches!(
+            kind,
+            "module" |
+                "library" |
+                "binary" |
+                "example" |
+                "test" |
+                "bench" |
+                "proc-macro"
+        );
+        let base = format!(
+            "code/rust/{}/{}/",
+            segment(package)?,
+            segment(text(&row, "target")?)?
+        );
+        let qualified = name
+            .split("::")
+            .map(segment)
+            .collect::<Result<Vec<_>>>()?
+            .join("/"); // bounded by a collected qualified name.
+        let category = if module {
+            "modules".into()
+        } else {
+            segment(kind)?
+        };
+        let route = format!("{base}{category}/{qualified}/");
+        let parent = if name == text(&row, "rootName")? {
+            "code/modules/".into()
+        } else {
+            let (parent, _) = name
+                .rsplit_once("::")
+                .context("Rust member has no qualified parent")?;
+            let path = parent
+                .split("::")
+                .map(segment)
+                .collect::<Result<Vec<_>>>()?
+                .join("/"); // bounded by a collected qualified name.
+            format!("{base}modules/{path}/")
+        };
+        index.insert(Node {
+            route,
+            observation: Some(iri(&row, "item")?),
+            name: if name == text(&row, "rootName")? {
+                let label = if package.replace('-', "_") == name {
+                    package.to_owned()
+                } else {
+                    format!("{package} / {name}")
+                };
+                format!("Rust · {label} ({})", text(&row, "target")?)
+            } else {
+                name.into()
+            },
+            kind: kind.into(),
+            language: "Rust".into(),
+            parent: Some(parent),
+            source: format!("{}:{}", text(&row, "path")?, text(&row, "line")?),
+            commit: optional(&row, "commit")?,
+            signature: optional(&row, "signature")?,
+            doc: [optional(&row, "doc")?, optional(&row, "status")?]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n"), // bounded: two observed text fields.
+            module,
+        })?;
+    }
+    Ok(())
+}
+pub(super) async fn python(
+    view: &RevisionView,
+    project: &NamedNode,
+    index: &mut Index,
+) -> Result<()> {
+    let modules = view.pattern(
+        &format!(
+            "{project} {} ?module . ?module {} ?path ; {} ?moduleName",
+            term("pythonCodeModule"),
+            term("sourcePath"),
+            term("pythonQualifiedName")
+        ),
+        0,
+    );
+    let declarations = view.pattern(
+        &format!(
+            "?module {} ?item . ?item {} ?name ; {} ?kind ; {} ?line",
+            term("pythonCodeDeclaration"),
+            term("declarationName"),
+            term("declarationKind"),
+            term("declarationLine")
+        ),
+        1,
+    );
+    let mut rows = view
+        .dataset()
+        .select(format!(
+            "SELECT DISTINCT ?module ?item ?path ?moduleName ?name ?kind \
+             ?line WHERE {{ {modules} OPTIONAL {{ {declarations} }} }} ORDER \
+             BY ?path ?line LIMIT {limit}",
+            limit = super::MAX_PAGES + 1
+        ))
+        .await?;
+    let mut previous = String::new();
+    while let Some(row) = rows.next().await? {
+        let path = text(&row, "path")?;
+        ensure!(
+            path.ends_with(".py"),
+            "Python module source is not a .py file"
+        );
+        let parts: Vec<_> = text(&row, "moduleName")?.split('.').collect(); // bounded by one collected module name.
+        ensure!(
+            !parts.is_empty(),
+            "Python root __init__ has no package identity"
+        );
+        let mut parent = "code/modules/".to_owned();
+        let mut qualified = String::new();
+        let mut module_route = String::new();
+        for part in &parts {
+            if !qualified.is_empty() {
+                qualified.push('/');
+            }
+            qualified.push_str(&segment(part)?);
+            let route = format!("code/python/modules/{qualified}/");
+            if !index.nodes.contains_key(&route) {
+                index.insert(Node {
+                    observation: None,
+                    route:       route.clone(),
+                    name:        if parent == "code/modules/" {
+                        format!("Python · {}", qualified.replace('/', "."))
+                    } else {
+                        qualified.replace('/', ".")
+                    },
+                    kind:        "module".into(),
+                    language:    "Python".into(),
+                    parent:      Some(parent),
+                    source:      String::new(),
+                    commit:      String::new(),
+                    signature:   String::new(),
+                    doc:         String::new(),
+                    module:      true,
+                })?;
+            }
+            parent = route.clone();
+            module_route = route;
+        }
+        if previous != path {
+            let module = index.nodes.get_mut(&module_route).unwrap();
+            ensure!(
+                module.source.is_empty(),
+                "ambiguous Python module identity at {path}"
+            );
+            module.observation = Some(iri(&row, "module")?);
+            module.source = path.into();
+            previous = path.into();
+        }
+        if row.get("name").is_some() {
+            let name = text(&row, "name")?;
+            let qualified = name
+                .split('.')
+                .map(segment)
+                .collect::<Result<Vec<_>>>()?
+                .join("/"); // bounded by declaration name.
+            let kind = text(&row, "kind")?;
+            let base = module_route.trim_end_matches('/');
+            index.insert(Node {
+                observation: Some(iri(&row, "item")?),
+                route:       format!("{base}/{}/{qualified}/", segment(kind)?),
+                name:        name.into(),
+                kind:        kind.into(),
+                language:    "Python".into(),
+                parent:      Some(module_route),
+                source:      format!("{path}:{}", text(&row, "line")?),
+                commit:      String::new(),
+                signature:   String::new(),
+                doc:         String::new(),
+                module:      false,
+            })?;
+        }
+    }
+    Ok(())
+}
+
+fn iri(row: &QuerySolution, name: &str) -> Result<NamedNode> {
+    match row.get(name) {
+        Some(Term::NamedNode(id)) => Ok(id.clone()),
+        _ => anyhow::bail!("code observation requires IRI {name}"),
+    }
+}

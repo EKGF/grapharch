@@ -229,6 +229,8 @@ pub(crate) async fn bind(
     project: &str,
     target: &str,
 ) -> Result<()> {
+    super::document::code::document(dataset, writer, &NamedNode::new(project)?)
+        .await?;
     super::document::publication_inventory::document(dataset, project, writer)
         .await?;
     MermaidDocumentor::new(
@@ -254,11 +256,16 @@ pub(crate) async fn bind(
     );
     let mut rows = dataset
         .select(format!(
-            "SELECT DISTINCT ?fragment ?path WHERE {{ VALUES ?kind {{ {} {} \
-             {} }} {pattern} }} ORDER BY ?path",
+            "SELECT DISTINCT ?fragment ?path ?code WHERE {{ VALUES ?kind {{ \
+             {} {} {} }} {pattern} OPTIONAL {{ {code} BIND(true AS ?code) }} \
+             }} ORDER BY ?path",
             term("Page"),
             term("TextAsset"),
-            term("BinaryAsset")
+            term("BinaryAsset"),
+            code = view.pattern(
+                &format!("?fragment a {}", term("CodeReferencePage")),
+                1
+            )
         ))
         .await?;
     let owner = identity("website-bindings", &[project, target.as_str()]);
@@ -271,6 +278,7 @@ pub(crate) async fn bind(
         )
         .await?;
     let mut order = 0u32;
+    let mut authored = 0u32;
     while let Some(row) = rows.next().await? {
         let oxrdf::Term::NamedNode(fragment) = &row["fragment"] else {
             anyhow::bail!("website fragment must be an IRI")
@@ -287,9 +295,13 @@ pub(crate) async fn bind(
             continue;
         }
         order += 1;
+        if row.get("code").is_none() {
+            authored += 1;
+        }
         ensure!(
-            order <= 256,
-            "website exceeds 256-fragment budget"
+            authored <= 256 &&
+                order <= 256 + super::document::code::MAX_PAGES as u32,
+            "website exceeds authored or code page budget"
         );
         let component = identity("website-component", &[
             target.as_str(),

@@ -54,7 +54,7 @@ pub(crate) fn route(source: &str, permalink: Option<&str>) -> Result<String> {
                     part != ".." &&
                     part.chars().all(|c| {
                         c.is_ascii_alphanumeric() ||
-                            matches!(c, '-' | '_' | '.')
+                            matches!(c, '-' | '_' | '.' | '~')
                     })
             }),
         "invalid publication route {value}"

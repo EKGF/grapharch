@@ -1,6 +1,7 @@
 //! Artifact inventory bounds derived from the independent semantic producers.
 use anyhow::{Result, ensure};
-pub(super) const PAGES: usize = 256;
+pub(super) const PAGES: usize =
+    256 + crate::publication::document::code::MAX_PAGES;
 pub(super) const ASSETS: usize = crate::publication::limits::WEBSITE_ASSETS;
 pub(super) const PROJECTIONS: usize = 256;
 pub(super) const ALIASES: usize = 2048;

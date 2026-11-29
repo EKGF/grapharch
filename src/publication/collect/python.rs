@@ -12,8 +12,7 @@ use {
 pub(crate) fn supported(relative: &Path) -> bool {
     relative
         .extension()
-        .is_some_and(|extension| extension == "py") &&
-        (relative.components().count() == 1 || relative.starts_with("src"))
+        .is_some_and(|extension| extension == "py")
 }
 
 pub(crate) struct PythonFile {
@@ -113,12 +112,24 @@ impl Collector for PythonFile {
         let (source, revision) = self.input.authored().await?;
         let path = &self.relative;
         let declarations = declarations(&source, path)?;
+        let mut root = self.input.path.clone();
+        for _ in Path::new(path).components() {
+            root.pop();
+        }
+        let src_is_package =
+            tokio::fs::try_exists(root.join("src/__init__.py")).await?;
+        let qualified_name = module_name(path, src_is_package)?;
         let input = &self.input;
         let module = identity("python-module", &[input.project.as_str(), path]);
         stream
             .push(vec![
                 input.quad(&input.project, "pythonCodeModule", module.clone()),
                 input.quad(&module, "type", term("PythonCodeModule")),
+                input.quad(
+                    &module,
+                    "pythonQualifiedName",
+                    Literal::new_simple_literal(qualified_name.clone()),
+                ),
                 input.quad(
                     &module,
                     "sourcePath",
@@ -163,6 +174,25 @@ impl Collector for PythonFile {
                 ])
                 .await?;
         }
-        Ok(format!("python-syntax-v1:{path}:{revision}"))
+        Ok(format!(
+            "python-syntax-v2:{path}:{qualified_name}:{revision}"
+        ))
     }
+}
+
+fn module_name(path: &str, src_is_package: bool) -> Result<String> {
+    let relative = if src_is_package {
+        path
+    } else {
+        path.strip_prefix("src/").unwrap_or(path)
+    };
+    let relative = relative
+        .strip_suffix(".py")
+        .context("Python source must end in .py")?;
+    let relative = relative.strip_suffix("/__init__").unwrap_or(relative);
+    ensure!(
+        !relative.is_empty(),
+        "Python module requires a name"
+    );
+    Ok(relative.replace('/', "."))
 }

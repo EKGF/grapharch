@@ -87,13 +87,32 @@ async def main():
         "requests&gt;=2.32",
         "scrape-docs",
         "scraper.cli:main",
-        "src/scraper/cli.py",
-        "Crawler.fetch",
-        "async function",
     ] {
         assert!(html.contains(expected), "missing {expected}");
     }
-    assert!(!html.contains("nested"));
+    assert!(!html.contains("Python code components"));
+    let code = tokio::fs::read_to_string(
+        site.directory
+            .join("code/python/modules/scraper/cli/index.html"),
+    )
+    .await?;
+    for expected in ["src/scraper/cli.py", "Crawler.fetch", "async function"] {
+        assert!(code.contains(expected), "missing {expected}");
+    }
+    assert!(!code.contains("nested"));
+    assert!(
+        site.directory
+            .join("code/python/modules/scraper/cli/class/Crawler/index.html")
+            .exists()
+    );
+    assert!(
+        site.directory
+            .join(
+                "code/python/modules/scraper/cli/method/Crawler/fetch/index.\
+                 html"
+            )
+            .exists()
+    );
     assert!(!html.contains("pip install scraper"));
     Ok(())
 }

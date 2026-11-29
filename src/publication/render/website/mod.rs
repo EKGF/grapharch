@@ -4,6 +4,7 @@ mod artifact;
 mod assets;
 mod budget;
 mod catalog;
+mod code_navigation;
 mod documentation_header;
 mod gallery;
 mod header;

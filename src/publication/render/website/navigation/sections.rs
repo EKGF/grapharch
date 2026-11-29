@@ -29,7 +29,11 @@ impl Sections {
         let mut owners = BTreeMap::new(); // bounded: selected website page budget.
         let mut anchors = BTreeMap::new();
         let mut sidebars = BTreeMap::new();
-        for page in catalog.pages.values().filter(|p| !p.asset) {
+        for page in catalog
+            .pages
+            .values()
+            .filter(|p| !p.asset && !catalog.code.contains(p.id.as_str()))
+        {
             let mut current = Some(page);
             let mut owner: Option<String> = None;
             let mut anchor = None;
