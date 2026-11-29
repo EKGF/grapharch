@@ -7,6 +7,8 @@ use syntect::highlighting::{Color, ScopeSelectors, StyleModifier, ThemeItem};
 /// A lexical role with one colour across languages and output formats.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TokenClass {
+    /// Command names, function names, types and library symbols.
+    Callable,
     /// Comments.
     Comment,
     /// Keywords, including `@prefix`, `PREFIX`, `@base`, `BASE` and `a`.
@@ -31,7 +33,8 @@ pub(super) enum TokenClass {
 
 impl TokenClass {
     /// Declaration order is precedence order for equally specific scopes.
-    pub(super) const ALL: [Self; 10] = [
+    pub(super) const ALL: [Self; 11] = [
+        Self::Callable,
         Self::Punctuation,
         Self::Text,
         Self::Number,
@@ -46,6 +49,7 @@ impl TokenClass {
 
     pub(super) const fn color(self) -> Color {
         let (r, g, b) = match self {
+            Self::Callable => (0, 98, 214),
             Self::Comment => (91, 101, 117),
             Self::Keyword => (161, 42, 54),
             Self::Text => (20, 107, 54),
@@ -61,6 +65,12 @@ impl TokenClass {
 
     const fn scopes(self) -> &'static str {
         match self {
+            // Source-qualified selectors outrank the muted base theme.
+            Self::Callable => {
+                "source entity.name, source variable.function, source \
+                 support.function, source support.type, source support.class, \
+                 source support.module"
+            },
             Self::Comment => {
                 "comment, comment.line, comment.block, comment \
                  meta.whitespace, punctuation.definition.comment"

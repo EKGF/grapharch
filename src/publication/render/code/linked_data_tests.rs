@@ -136,7 +136,11 @@ fn sparql_and_turtle_share_token_classes() {
 fn html_and_pdf_carry_the_turtle_token_colours() {
     let rendered_html = html(TURTLE, "turtle").unwrap();
     let rendered_typst = typst(TURTLE, "turtle").unwrap();
-    for class in TokenClass::ALL {
+    // Turtle has no command or function names; those are tested separately.
+    for class in TokenClass::ALL
+        .into_iter()
+        .filter(|class| *class != TokenClass::Callable)
+    {
         let Color { r, g, b, .. } = class.color();
         let hex = format!("#{r:02x}{g:02x}{b:02x}");
         assert!(
@@ -165,10 +169,16 @@ fn every_token_class_is_readable_on_the_code_background() {
             0.7152 * linear(color.g) +
             0.0722 * linear(color.b)
     }
-    let background = Color { r: 243, g: 246, b: 251, a: 255 };
-    for class in TokenClass::ALL {
-        let contrast =
-            (luminance(background) + 0.05) / (luminance(class.color()) + 0.05);
-        assert!(contrast >= 4.5, "{class:?} contrast {contrast}");
+    for background in [Color { r: 243, g: 246, b: 251, a: 255 }, Color {
+        r: 233,
+        g: 237,
+        b: 245,
+        a: 255,
+    }] {
+        for class in TokenClass::ALL {
+            let contrast = (luminance(background) + 0.05) /
+                (luminance(class.color()) + 0.05);
+            assert!(contrast >= 4.5, "{class:?} contrast {contrast}");
+        }
     }
 }

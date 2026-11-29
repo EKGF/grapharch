@@ -2,6 +2,8 @@
 #[cfg(test)]
 mod linked_data_tests;
 mod palette;
+#[cfg(test)]
+mod palette_tests;
 
 use {
     self::palette::TokenClass,
@@ -41,6 +43,8 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
 
 fn canonical(language: &str) -> &str {
     match language {
+        // Rustdoc fence attributes describe execution, not the syntax.
+        language if language.starts_with("rust,") => "rust",
         "py" => "python",
         "sh" | "shell" => "bash",
         "js" | "node" | "nodejs" => "javascript",
