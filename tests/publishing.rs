@@ -27,6 +27,16 @@ async fn plans_in(
     body: &str,
     source: &Path,
 ) -> anyhow::Result<(Dataset, ResolvedPlan, ResolvedPlan)> {
+    plans_declaring(dataset, body, source, "").await
+}
+
+/// Plans of the fixture project with `extra` Turtle appended to its source.
+async fn plans_declaring(
+    dataset: Dataset,
+    body: &str,
+    source: &Path,
+    extra: &str,
+) -> anyhow::Result<(Dataset, ResolvedPlan, ResolvedPlan)> {
     let source_text = definitions::set_property(
         include_str!("fixtures/publication/projects.ttl"),
         "urn:example:intro-fragment",
@@ -38,7 +48,7 @@ async fn plans_in(
                   ex:spec dct:title \"Specification\" . ex:pdf dct:title \
                   \"Review document\" . ex:introduction dct:title \
                   \"Overview\" .";
-    tokio::fs::write(source, format!("{source_text}{titles}")).await?;
+    tokio::fs::write(source, format!("{source_text}{titles}{extra}")).await?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     let project = "urn:example:ontology-project";
     RdfFile::new(
@@ -330,6 +340,49 @@ async fn skipped_heading_levels_are_rejected_instead_of_publishing_zero_numbered
             .await
             .is_err()
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lenient_heading_policy_publishes_skipped_levels_with_a_well_formed_outline()
+-> anyhow::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let (dataset, _, plan) = plans_declaring(
+        Dataset::memory()?,
+        "### Lead\n\nProse.\n\n## Parent\n\n#### Skipped level\n\nProse.",
+        &temp.path().join("project.ttl"),
+        "\nex:ontology-project \
+         <https://ekgf.org/ontology/grapharch#headingPolicy> \
+         <https://ekgf.org/ontology/grapharch#LenientHeadings> .",
+    )
+    .await?;
+    let target = directory(
+        Publisher::new(dataset)
+            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .render(&plan, temp.path())
+            .await?,
+    )?;
+    let source = tokio::fs::read_to_string(typst_source(
+        temp.path(),
+        &only_pdf(&target),
+    )?)
+    .await?;
+    let lead = source.find("#text(\"Lead\")").expect("lead heading");
+    let parent = source.find("#text(\"Parent\")").expect("parent heading");
+    let skipped = source
+        .find("#text(\"Skipped level\")")
+        .expect("skipped heading");
+    let level = |at: usize| {
+        let start = source[..at].rfind("#heading(level: ").unwrap() + 16;
+        source[start..]
+            .split(')')
+            .next()
+            .unwrap()
+            .parse::<usize>()
+            .unwrap()
+    };
+    assert_eq!(level(lead), level(parent), "{source}");
+    assert_eq!(level(skipped), level(parent) + 1, "{source}");
     Ok(())
 }
 

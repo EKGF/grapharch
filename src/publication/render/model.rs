@@ -27,6 +27,8 @@ pub(super) struct Plan {
     link_index:           HashMap<NamedNode, String>,
     pub abbreviations:    std::sync::Arc<super::abbreviations::Abbreviations>,
     pub conformance:      super::normative::Conformance,
+    /// Whether a Markdown heading may skip a level.
+    pub heading_policy:   crate::publication::heading_policy::HeadingPolicy,
     pub images:           super::collected_images::Images,
     pub quality_evidence: super::quality::EvidenceIndex,
     pub quality:          Vec<crate::publication::diagnostics::Diagnostic>,
@@ -167,6 +169,11 @@ impl Plan {
             super::normative::Conformance::read(&source, &target).await?;
         let (quality, quality_evidence) =
             super::quality::read(&view, &handle.id, &dataset).await?;
+        let heading_policy =
+            crate::publication::heading_policy::HeadingPolicy::read(
+                &source, &project,
+            )
+            .await?;
         let mut plan = Self {
             dataset,
             handle,
@@ -183,6 +190,7 @@ impl Plan {
             images: Default::default(),
             abbreviations: Default::default(),
             conformance,
+            heading_policy,
             quality,
             quality_evidence,
             provenance: Default::default(),
