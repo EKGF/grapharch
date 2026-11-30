@@ -274,7 +274,7 @@ pub async fn http_image_collectors_with_factory(
              ?asset"
         ))
         .await?;
-    let policy = project_policy(&view, project).await?;
+    let policy = RemoteImagePolicy::for_project(&view, project).await?;
     let mut requests = BTreeMap::new();
     let mut count = 0;
     while let Some(row) = rows.next().await? {
@@ -424,33 +424,4 @@ mod binding_tests {
             .is_none()
         );
     }
-}
-
-/// The remote image allowlist of every profile the project's targets use:
-/// an image any of them allows is collected.
-async fn project_policy(
-    view: &RevisionView,
-    project: &str,
-) -> Result<RemoteImagePolicy> {
-    let pattern = view.pattern(
-        &format!(
-            "<{project}> {} ?target . ?target {} ?profile",
-            term("target"),
-            term("profile")
-        ),
-        0,
-    );
-    let mut rows = view
-        .dataset()
-        .select(format!(
-            "SELECT DISTINCT ?profile WHERE {{ {pattern} }} LIMIT 64"
-        ))
-        .await?;
-    let mut policy = RemoteImagePolicy::default();
-    while let Some(row) = rows.next().await? {
-        if let Term::NamedNode(profile) = &row["profile"] {
-            policy.merge(RemoteImagePolicy::read(view, profile).await?);
-        }
-    }
-    Ok(policy)
 }

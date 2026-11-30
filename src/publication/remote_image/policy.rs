@@ -79,6 +79,35 @@ impl RemoteImagePolicy {
         RemoteImageSource::try_new(&host, prefix.as_deref())
     }
 
+    /// The merged allowlist of every profile the project's targets use: an
+    /// image any of them allows is collected.
+    pub(crate) async fn for_project(
+        view: &RevisionView,
+        project: &str,
+    ) -> Result<Self> {
+        let pattern = view.pattern(
+            &format!(
+                "<{project}> {} ?target . ?target {} ?profile",
+                crate::publication::term("target"),
+                crate::publication::term("profile")
+            ),
+            0,
+        );
+        let mut rows = view
+            .dataset()
+            .select(format!(
+                "SELECT DISTINCT ?profile WHERE {{ {pattern} }} LIMIT 64"
+            ))
+            .await?;
+        let mut policy = Self::default();
+        while let Some(row) = rows.next().await? {
+            if let Term::NamedNode(profile) = &row["profile"] {
+                policy.merge(Self::read(view, profile).await?);
+            }
+        }
+        Ok(policy)
+    }
+
     /// Several profiles' policies merged: an image any of them allows.
     pub(crate) fn merge(&mut self, other: Self) {
         for source in other.sources {
