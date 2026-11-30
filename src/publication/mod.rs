@@ -16,6 +16,7 @@ pub mod document;
 mod gallery;
 pub mod governance;
 mod graph_placement;
+pub(crate) mod heading_policy;
 pub mod hosting;
 mod href;
 mod language_range;

@@ -471,6 +471,14 @@ its text and raw HTML in Markdown is dropped, each with a warning. `grapharch
 build --strict`, and every configured publication unless it declares
 `ga:linkPolicy ga:LenientLinks`, keep failing instead.
 
+Markdown headings that skip a level, such as `##` followed by `####`, follow
+`ga:headingPolicy`. Imported MkDocs sites and zero-configuration builds use
+`ga:LenientHeadings`: the website keeps the authored levels and reports a
+`markdown-heading-level-skipped` warning, and the PDF outline places each such
+heading one level below its nearest shallower heading. `grapharch build
+--strict`, and every configured publication unless it declares
+`ga:headingPolicy ga:LenientHeadings`, reject them.
+
 To link repository files from a configured publication, or to point them at a
 different location, declare the repository's HTTPS browse location:
 

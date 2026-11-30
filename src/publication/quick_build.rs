@@ -18,6 +18,7 @@ use {
             source_checkout::SourceCheckout,
         },
         dataset::{Dataset, identity},
+        heading_policy::HeadingPolicy,
         plan::{ResolvedPlan, TargetPlanner},
         reference::LinkPolicy,
         render::{PublishOutcome, Publisher},
@@ -63,7 +64,8 @@ pub struct BuildOptions {
     /// Never ask the forge API; use Git and package manifests only.
     #[arg(long)]
     pub offline:     bool,
-    /// Fail on the first broken link instead of rendering it as text.
+    /// Fail on the first broken link instead of rendering it as text, and on
+    /// a Markdown heading that skips a level.
     #[arg(long)]
     pub strict:      bool,
 }
@@ -225,15 +227,20 @@ impl BuildRequest {
             )));
         }
         let repository = Repository {
-            name:    facts.name(),
-            package: facts.has_package(),
-            web:     facts.forge.as_ref().map(|forge| forge.web_url()),
-            policy:  if self.options.strict {
+            name:     facts.name(),
+            package:  facts.has_package(),
+            web:      facts.forge.as_ref().map(|forge| forge.web_url()),
+            policy:   if self.options.strict {
                 LinkPolicy::Strict
             } else {
                 LinkPolicy::Lenient
             },
-            images:  self.options.image_cache_mode(),
+            headings: if self.options.strict {
+                HeadingPolicy::Strict
+            } else {
+                HeadingPolicy::Lenient
+            },
+            images:   self.options.image_cache_mode(),
         };
         if source == inventory.root &&
             let Some(rust) = RustSource::new(
@@ -378,12 +385,14 @@ fn title_quad(subject: &NamedNode, title: &str) -> oxrdf::Quad {
 
 /// What the zero-configuration defaults take from the repository facts.
 struct Repository {
-    name:    Option<String>,
-    package: bool,
-    web:     Option<url::Url>,
-    policy:  LinkPolicy,
+    name:     Option<String>,
+    package:  bool,
+    web:      Option<url::Url>,
+    policy:   LinkPolicy,
+    /// Whether a Markdown heading may skip a level.
+    headings: HeadingPolicy,
     /// Whether remote images are fetched or read only from the cache.
-    images:  crate::publication::remote_image::CacheMode,
+    images:   crate::publication::remote_image::CacheMode,
 }
 
 /// Collect an unconfigured tree of Markdown, RDF and images as one website.
@@ -481,6 +490,7 @@ async fn plain(
             &title,
             repository.web.as_ref(),
             repository.policy,
+            repository.headings,
         )
         .await?;
         let has_code = super::document::code::available(&view).await?;

@@ -453,6 +453,32 @@ ga:linkPolicy a owl:ObjectProperty ;
     rdfs:domain ga:Project ;
     rdfs:range ga:LinkPolicy .
 
+ga:HeadingPolicy a owl:Class ;
+    rdfs:label "Heading policy"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Whether a Markdown heading that skips an intermediate level fails the build of a publication."@en ;
+    dct:description "Whether a Markdown heading that skips an intermediate level fails the build of a publication."@en .
+
+ga:StrictHeadings a owl:NamedIndividual , ga:HeadingPolicy ;
+    rdfs:label "Strict"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Markdown heading that skips an intermediate level fails the build; the default for configured publications and for grapharch build --strict."@en ;
+    dct:description "A Markdown heading that skips an intermediate level fails the build; the default for configured publications and for grapharch build --strict."@en .
+
+ga:LenientHeadings a owl:NamedIndividual , ga:HeadingPolicy ;
+    rdfs:label "Lenient"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Markdown heading that skips an intermediate level renders as authored on the website with a markdown-heading-level-skipped warning, while the PDF outline places it one level below its nearest shallower heading; the default for imported MkDocs sites and zero-configuration builds."@en ;
+    dct:description "A Markdown heading that skips an intermediate level renders as authored on the website with a markdown-heading-level-skipped warning, while the PDF outline places it one level below its nearest shallower heading; the default for imported MkDocs sites and zero-configuration builds."@en .
+
+ga:headingPolicy a owl:ObjectProperty ;
+    rdfs:label "Heading policy"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Selects whether Markdown headings that skip a level fail the publication of a project."@en ;
+    dct:description "Selects whether Markdown headings that skip a level fail the publication of a project."@en ;
+    rdfs:domain ga:Project ;
+    rdfs:range ga:HeadingPolicy .
+
 ga:repositoryFileExists a owl:DatatypeProperty ;
     rdfs:label "Repository file exists"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

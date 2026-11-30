@@ -108,6 +108,7 @@ pub(super) async fn defaults(
     title: &str,
     repository: Option<&url::Url>,
     policy: crate::publication::reference::LinkPolicy,
+    headings: crate::publication::heading_policy::HeadingPolicy,
 ) -> Result<()> {
     let scope = identity("quick-scope", &[project.as_str()]);
     let profile = identity("quick-profile", &[project.as_str()]);
@@ -139,6 +140,11 @@ pub(super) async fn defaults(
             Literal::new_simple_literal("site"),
         ),
         quad(project, "linkPolicy", term(policy.term())),
+        quad(
+            project,
+            crate::publication::heading_policy::POLICY_SETTING,
+            term(headings.term()),
+        ),
         quad(&scope, "type", term("Scope")),
         quad(&profile, "type", term("Profile")),
     ]

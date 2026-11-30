@@ -97,17 +97,8 @@ impl<'a> Markdown<'a> {
             (1..=4).contains(&heading_depth),
             "fragment headingDepth must be between 1 and 4"
         );
-        let mut previous_depth = 0;
-        for event in &events {
-            if let Event::Start(Tag::Heading { level, .. }) = event {
-                let depth = *level as usize - base_level + 1;
-                ensure!(
-                    depth <= previous_depth + 1,
-                    "Markdown headings skip an intermediate level"
-                );
-                previous_depth = depth;
-            }
-        }
+        plan.heading_policy
+            .apply(fragment, base_level, &mut events)?;
         let mut headings = HashMap::new();
         let mut heading_ids = HashSet::new();
         let mut links = HashMap::new();

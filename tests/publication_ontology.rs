@@ -205,7 +205,7 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                  ga:Documentor ga:ShowcaseRunner ga:PdfStandard ga:Theme \
                  ga:RdfFormat ga:CoverElement ga:DateFormat ga:DocumentType \
                  ga:ConformanceLanguage ga:ReferenceKind ga:ReferenceForm \
-                 ga:LinkPolicy ga:PackageEcosystem ga:Forge \
+                 ga:LinkPolicy ga:HeadingPolicy ga:PackageEcosystem ga:Forge \
                  ga:ReferenceContext ga:RepositoryVisibility ga:PageRegion }}"
             ),
         )? {
