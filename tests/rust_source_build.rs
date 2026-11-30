@@ -83,7 +83,8 @@ async fn cargo_workspace_source_becomes_a_linked_documentation_page()
             .join("site/code/rust/catalog/library/modules/catalog/index.html"),
     )
     .await?;
-    assert!(page.contains("Rust"));
+    assert!(page.contains("catalog (library)"));
+    assert!(!page.contains("Rust ·"));
     let category = fs::read_to_string(output.join(
         "site/code/rust/catalog/library/modules/catalog/category/index.html",
     ))
