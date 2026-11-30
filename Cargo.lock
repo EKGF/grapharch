@@ -2436,7 +2436,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch"
-version = "0.2.42"
+version = "0.2.43"
 dependencies = [
  "anyhow",
  "async-trait",
