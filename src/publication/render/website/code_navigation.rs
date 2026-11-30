@@ -112,10 +112,15 @@ impl Navigation {
             .ok_or_else(|| {
                 anyhow::anyhow!("code reference has no Modules root")
             })?;
+        let mut entries = String::new();
+        for child in self.children.get(root.0).into_iter().flatten() {
+            entries
+                .push_str(&self.entry(child, active, prefix, &ancestors, 0)?);
+        }
         Ok(format!(
             "<nav class=\"code-navigation\" aria-label=\"Code \
              modules\"><ul>{}</ul></nav>",
-            self.entry(root.0, active, prefix, &ancestors, 0)?
+            entries
         ))
     }
 

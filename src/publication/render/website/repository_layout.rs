@@ -154,11 +154,11 @@ pub(super) fn render(
         page.outline
     };
     let sidebar_title = if code_page {
-        "Code"
+        format!("<a href=\"{prefix}code/modules/\">Modules</a>")
     } else if topic.is_some() {
-        "Project information"
+        "Project information".into()
     } else {
-        "Guides"
+        "Guides".into()
     };
     let docs_links = header.documentation_links(prefix);
     let repository_nav = if header.repository_area.is_some() {

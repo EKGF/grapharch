@@ -108,7 +108,7 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
                 } else {
                     format!("{package} / {name}")
                 };
-                format!("Rust · {label} ({})", text(&row, "target")?)
+                format!("{label} ({})", text(&row, "target")?)
             } else {
                 name.into()
             },
@@ -186,11 +186,7 @@ pub(super) async fn python(
                 index.insert(Node {
                     observation: None,
                     route:       route.clone(),
-                    name:        if parent == "code/modules/" {
-                        format!("Python · {}", qualified.replace('/', "."))
-                    } else {
-                        qualified.replace('/', ".")
-                    },
+                    name:        qualified.replace('/', "."),
                     kind:        "module".into(),
                     language:    "Python".into(),
                     parent:      Some(parent),

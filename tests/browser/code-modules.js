@@ -9,7 +9,8 @@ async (page) => {
   if (!page.url().endsWith('/code/modules/')) throw new Error('Code does not open Modules');
   const tree = page.locator('nav.code-navigation');
   if (!await tree.isVisible()) throw new Error('module sidebar missing');
-  const branch = tree.locator('details').filter({has:page.getByRole('link',{name:'Rust · catalog (library)',exact:true})}).last();
+  if(await tree.getByRole('link',{name:'Modules',exact:true}).count()) throw new Error('redundant Modules branch');
+  const branch = tree.locator('details').filter({has:page.getByRole('link',{name:'catalog (library)',exact:true})}).last();
   const summary = branch.locator(':scope > summary');
   await summary.focus();
   const before = await branch.evaluate(el=>el.open);

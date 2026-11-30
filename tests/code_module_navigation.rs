@@ -75,6 +75,25 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             "missing module navigation at {route}"
         );
         assert!(html.contains("aria-current=\"page\""));
+        assert!(
+            !html.contains("Rust ·"),
+            "single-language label at {route}"
+        );
+        assert!(
+            html.contains("repository-eyebrow\"><a href="),
+            "Modules heading must link to overview"
+        );
+        let tree = html
+            .split("class=\"code-navigation\"")
+            .nth(1)
+            .unwrap()
+            .split("</nav>")
+            .next()
+            .unwrap();
+        assert!(
+            !tree.contains(">Modules</a>"),
+            "redundant Modules tree root"
+        );
     }
     let module = fs::read_to_string(output.path().join(
         "site/code/rust/catalog/library/modules/catalog/parser/index.html",
@@ -178,6 +197,9 @@ async fn source_moves_preserve_urls_and_source_free_rendering() -> Result<()> {
             "code/rust/catalog/library/struct/catalog/parser/Token/index.html";
         let html = fs::read_to_string(site.directory.join(route)).await?;
         assert!(html.contains("A token."));
+        assert!(html.contains("Rust · catalog (library)"));
+        assert!(html.contains("Python · scraper"));
+        assert!(html.contains("Rust · struct"));
         assert!(html.contains(
             if moved {
                 "src/internal/parse.rs:2"
@@ -379,7 +401,7 @@ async fn code_roots_identify_packages_with_the_same_crate_name() -> Result<()> {
             .await?;
     for package in ["catalog-core", "catalog-bindings"] {
         assert!(
-            html.contains(&format!("Rust · {package} / catalog (library)")),
+            html.contains(&format!("{package} / catalog (library)")),
             "missing package identity {package}"
         );
         assert!(
