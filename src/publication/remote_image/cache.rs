@@ -5,12 +5,15 @@
 //! Layout: `<dir>/blobs/<sha256>` holds the bytes and
 //! `<dir>/sources/<sha256 of URL>.nt` the provenance as N-Triples.
 use {
-    anyhow::{Context, Result, bail, ensure},
+    anyhow::{Result, bail, ensure},
     chrono::{DateTime, Utc},
     oxrdf::{Literal, NamedNode, NamedOrBlankNode, Term, Triple},
     oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
     sha2::{Digest, Sha256},
-    std::path::{Path, PathBuf},
+    std::{
+        ffi::OsString,
+        path::{Path, PathBuf},
+    },
 };
 
 const DCT: &str = "http://purl.org/dc/terms/";
@@ -41,19 +44,29 @@ pub struct RemoteImageCache {
 }
 
 impl RemoteImageCache {
-    /// `GRAPHARCH_CACHE_DIR`, else `$XDG_CACHE_HOME/grapharch`, else
-    /// `~/.cache/grapharch`, each followed by `remote-images`.
+    /// The cache of the running user, located from the process environment.
     pub fn user() -> Result<Self> {
-        let base = if let Some(dir) = std::env::var_os("GRAPHARCH_CACHE_DIR") {
+        Self::from_environment(&|name| std::env::var_os(name))
+    }
+
+    /// `GRAPHARCH_CACHE_DIR`, else `$XDG_CACHE_HOME/grapharch`, else
+    /// `~/.cache/grapharch`, else (Windows, which sets no `HOME`)
+    /// `%LOCALAPPDATA%\grapharch`, each followed by `remote-images`.
+    fn from_environment(
+        environment: &dyn Fn(&str) -> Option<OsString>,
+    ) -> Result<Self> {
+        let base = if let Some(dir) = environment("GRAPHARCH_CACHE_DIR") {
             PathBuf::from(dir)
-        } else if let Some(dir) = std::env::var_os("XDG_CACHE_HOME") {
+        } else if let Some(dir) = environment("XDG_CACHE_HOME") {
+            PathBuf::from(dir).join("grapharch")
+        } else if let Some(home) = environment("HOME") {
+            PathBuf::from(home).join(".cache").join("grapharch")
+        } else if let Some(dir) = environment("LOCALAPPDATA") {
             PathBuf::from(dir).join("grapharch")
         } else {
-            PathBuf::from(
-                std::env::var_os("HOME")
-                    .context("HOME is not set; set GRAPHARCH_CACHE_DIR")?,
+            bail!(
+                "neither HOME nor LOCALAPPDATA is set; set GRAPHARCH_CACHE_DIR"
             )
-            .join(".cache/grapharch")
         };
         Ok(Self::at(base.join("remote-images")))
     }
@@ -184,7 +197,58 @@ async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::RemoteImageCache;
+    use {super::RemoteImageCache, std::ffi::OsString};
+
+    fn environment(
+        variables: &'static [(&'static str, &'static str)],
+    ) -> impl Fn(&str) -> Option<OsString> {
+        move |name| {
+            variables
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| OsString::from(value))
+        }
+    }
+
+    #[test]
+    fn windows_users_without_home_cache_under_local_app_data() {
+        let cache = RemoteImageCache::from_environment(&environment(&[(
+            "LOCALAPPDATA",
+            r"C:\Users\runner\AppData\Local",
+        )]))
+        .unwrap();
+        assert_eq!(
+            cache.dir,
+            std::path::PathBuf::from(r"C:\Users\runner\AppData\Local")
+                .join("grapharch")
+                .join("remote-images")
+        );
+    }
+
+    #[test]
+    fn home_caches_under_dot_cache_and_overrides_win() {
+        let home = RemoteImageCache::from_environment(&environment(&[
+            ("HOME", "/home/user"),
+            ("LOCALAPPDATA", "/ignored"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            home.dir,
+            std::path::PathBuf::from(
+                "/home/user/.cache/grapharch/remote-images"
+            )
+        );
+        let explicit = RemoteImageCache::from_environment(&environment(&[
+            ("GRAPHARCH_CACHE_DIR", "/explicit"),
+            ("HOME", "/home/user"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            explicit.dir,
+            std::path::PathBuf::from("/explicit/remote-images")
+        );
+        assert!(RemoteImageCache::from_environment(&environment(&[])).is_err());
+    }
 
     #[tokio::test]
     async fn stored_images_return_with_their_provenance() {
