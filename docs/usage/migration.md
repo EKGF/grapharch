@@ -14,6 +14,14 @@ to change for those that need more than one line. The version given is the
 first release containing the change; a build that skips several releases
 meets every change in between.
 
+## Footer navigation renders as columns (0.2.42)
+
+A `ga:navigation` tree with `ga:navigationRegion "footer"` now renders one
+column per top-level entry, listing its descendants, inside the page footer.
+In the repository layout it replaces the generated Documentation, Repository
+and Resources columns; before, it rendered as a collapsed list beside them.
+A navigation tree without entries fails the build and names its region.
+
 ## `ga:renderer` takes a renderer IRI (0.2.8)
 
 A target's `ga:renderer` is no longer a string such as `"website"`. It is the

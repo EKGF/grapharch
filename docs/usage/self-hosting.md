@@ -292,6 +292,12 @@ the page must also exist in this build. Source files, directories, issues,
 files outside the content directory and other references stay on the code host.
 A shared definitions generator can emit the same registry for every site.
 
+A `"footer"` tree renders as columns: each top-level entry heads a column that
+lists its descendants, and a top-level link without descendants is a column of
+its own. In the repository layout the tree replaces the generated
+Documentation, Repository and Resources columns. A tree without entries fails
+the build with an error naming its region.
+
 Configured trees replace automatic navigation only in their selected regions.
 Existing page-derived navigation still applies when no explicit sidebar tree is
 selected. Entry destinations must be selected pages, anchors must exist, sibling

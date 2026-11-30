@@ -1,0 +1,191 @@
+//! One authored navigation tree: entries ordered beneath their parents.
+use {
+    super::{
+        super::{super::markup::html_escape as esc, catalog::Catalog},
+        entry::{Entry, label},
+        region::{EmptyNavigationRegion, NavigationRegion},
+    },
+    crate::publication::render::model::{Plan, node},
+    anyhow::{Result, ensure},
+    oxrdf::NamedNode,
+    std::collections::{BTreeMap, BTreeSet},
+};
+
+pub(super) struct Tree {
+    pub(super) title:    String,
+    pub(super) entries:  BTreeMap<String, Entry>,
+    pub(super) children: BTreeMap<Option<String>, Vec<String>>,
+}
+impl Tree {
+    pub(super) async fn read(
+        plan: &Plan,
+        catalog: &Catalog,
+        id: &NamedNode,
+        region: NavigationRegion,
+    ) -> Result<Self> {
+        let title = label(plan, id)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("navigation requires a title"))?;
+        let mut entries = BTreeMap::new(); // bounded: 512 entries per navigation.
+        let mut rows = plan.source.objects(id, "navigationEntry").await?;
+        while let Some(row) = rows.next().await? {
+            ensure!(
+                entries.len() < 512,
+                "navigation exceeds 512 entries"
+            );
+            let entry = node(&row["value"])?;
+            entries.insert(
+                entry.as_str().to_owned(),
+                Entry::read(plan, catalog, entry).await?,
+            );
+        }
+        if entries.is_empty() {
+            return Err(EmptyNavigationRegion {
+                region,
+                navigation: id.clone(),
+            }
+            .into());
+        }
+        let mut children: BTreeMap<Option<String>, Vec<String>> =
+            BTreeMap::new(); // bounded: same 512 entries.
+        for (id, entry) in &entries {
+            if let Some(parent) = &entry.parent {
+                ensure!(
+                    entries.contains_key(parent),
+                    "navigation parent is outside this tree: {parent}"
+                );
+            }
+            let mut chain = BTreeSet::new(); // bounded: maximum depth 16.
+            let mut current = Some(id.as_str());
+            while let Some(id) = current {
+                ensure!(chain.insert(id), "navigation cycle at {id}");
+                ensure!(chain.len() <= 16, "navigation exceeds depth 16");
+                current =
+                    entries.get(id).and_then(|entry| entry.parent.as_deref());
+            }
+            children
+                .entry(entry.parent.clone())
+                .or_default()
+                .push(id.clone());
+        }
+        for siblings in children.values_mut() {
+            siblings.sort_by_key(|id| entries[id].order);
+            for pair in siblings.windows(2) {
+                ensure!(
+                    entries[&pair[0]].order != entries[&pair[1]].order,
+                    "navigation siblings require distinct orders"
+                );
+            }
+        }
+        for (id, entry) in &entries {
+            ensure!(
+                entry.href.is_some() ||
+                    children.contains_key(&Some(id.clone())),
+                "navigation section without a destination requires children"
+            );
+        }
+        Ok(Self { title, entries, children })
+    }
+
+    // A primary section selects its first authored descendant when it has no
+    // overview page. The full tree remains available for current-section state.
+    pub(super) fn destination(&self, id: &str) -> &Entry {
+        let entry = &self.entries[id];
+        if entry.href.is_some() {
+            return entry;
+        }
+        self.destination(&self.children[&Some(id.to_owned())][0])
+    }
+
+    pub(super) fn tabs(
+        &self,
+        active: &str,
+        section: &str,
+        prefix: &str,
+        additional: &str,
+    ) -> String {
+        let mut html = String::from("<ul>");
+        if let Some(roots) = self.children.get(&None) {
+            for id in roots {
+                let entry = &self.entries[id];
+                let destination = self.destination(id);
+                html.push_str(&format!(
+                    "<li><a href=\"{}\"{}{}>{}</a></li>",
+                    esc(&destination
+                        .href
+                        .as_ref()
+                        .expect("validated destination")
+                        .href(prefix)),
+                    if self.active(id, section) {
+                        " class=\"active-section\""
+                    } else {
+                        ""
+                    },
+                    if destination.page.as_deref() == Some(active) {
+                        " aria-current=\"page\""
+                    } else if self.active(id, section) {
+                        " aria-current=\"location\""
+                    } else {
+                        ""
+                    },
+                    esc(&entry.label),
+                ));
+            }
+        }
+        if !additional.is_empty() {
+            html.push_str(&format!("<li>{additional}</li>"));
+        }
+        html.push_str("</ul>");
+        html
+    }
+
+    pub(super) fn active(&self, id: &str, page: &str) -> bool {
+        self.entries[id].page.as_deref() == Some(page) ||
+            self.children.get(&Some(id.into())).is_some_and(|children| {
+                children.iter().any(|child| self.active(child, page))
+            })
+    }
+
+    pub(super) fn html(
+        &self,
+        parent: Option<&str>,
+        active: &str,
+        prefix: &str,
+    ) -> String {
+        let mut html = String::from("<ul>");
+        if let Some(children) = self.children.get(&parent.map(str::to_owned)) {
+            for id in children {
+                let entry = &self.entries[id];
+                let current = entry.page.as_deref() == Some(active);
+                let content = if let Some(href) = &entry.href {
+                    format!(
+                        "<a href=\"{}\"{}>{}</a>",
+                        esc(&href.href(prefix)),
+                        if current {
+                            " aria-current=\"page\""
+                        } else {
+                            ""
+                        },
+                        esc(&entry.label)
+                    )
+                } else {
+                    format!("<span>{}</span>", esc(&entry.label))
+                };
+                if self.children.contains_key(&Some(id.clone())) {
+                    html.push_str(&format!(
+                        "<li><details \
+                         data-id=\"{}\"{}><summary>{content}</summary>{}</\
+                         details></li>",
+                        esc(id),
+                        if self.active(id, active) { " open" } else { "" },
+                        self.html(Some(id), active, prefix)
+                    ));
+                } else {
+                    html.push_str(&format!("<li>{content}</li>"));
+                }
+            }
+        }
+        html.push_str("</ul>");
+        html
+    }
+}
