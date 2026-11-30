@@ -149,9 +149,14 @@ impl DataFormat {
     /// not: its statements depend on contexts, which are never fetched, so
     /// it is previewed by its JSON keys.
     pub(crate) fn rdf(self) -> Option<oxrdfio::RdfFormat> {
-        if self == Self::JsonLd {
-            return None;
+        use oxrdfio::RdfFormat;
+        match self {
+            Self::Turtle => Some(RdfFormat::Turtle),
+            Self::NTriples => Some(RdfFormat::NTriples),
+            Self::NQuads => Some(RdfFormat::NQuads),
+            Self::TriG => Some(RdfFormat::TriG),
+            Self::RdfXml => Some(RdfFormat::RdfXml),
+            _ => None,
         }
-        oxrdfio::RdfFormat::from_media_type(self.media_type())
     }
 }
