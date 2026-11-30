@@ -12,8 +12,8 @@ on:
         default: false
     outputs:
       page-url:
-        description: GitHub Pages URL when the site was deployed
-        value: ${{ jobs.deploy.outputs.page-url }}
+        description: GitHub Pages URL after the deployed site was verified
+        value: ${{ jobs.verify.outputs.page-url }}
 
 permissions:
   contents: read
@@ -123,3 +123,236 @@ jobs:
       - name: Deploy the public Pages site
         id: deployment
         uses: actions/deploy-pages@v5
+
+  verify:
+    if: needs.build.outputs.publish == 'true'
+    needs: [build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      page-url: ${{ steps.verification.outputs.page-url }}
+    steps:
+      - name: Download this build's expected website
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: grapharch-website
+          path: ${{ runner.temp }}/grapharch-expected
+          digest-mismatch: error
+      - name: Verify the published website
+        id: verification
+        env:
+          EXPECTED_SITE: ${{ runner.temp }}/grapharch-expected
+          PAGES_URL: ${{ needs.deploy.outputs.page-url }}
+          EXPECTED_REPOSITORY: ${{ github.repository }}
+          EXPECTED_REVISION: ${{ github.sha }}
+        shell: python
+        run: |
+          import hashlib
+          from html.parser import HTMLParser
+          import json
+          import math
+          import os
+          from pathlib import Path
+          import posixpath
+          import re
+          import time
+          from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
+          from urllib.error import HTTPError, URLError
+          import urllib.request
+
+          # Bounds apply to one built site, not an unbounded link crawl.
+          MAX_INDEX = 4 * 1024 * 1024
+          MAX_FILE = 16 * 1024 * 1024
+          MAX_TOTAL = 64 * 1024 * 1024
+          MAX_ASSETS = 128
+
+          class NotReady(Exception):
+              pass
+
+          class Assets(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.references = []
+                  self.base = None
+
+              def handle_starttag(self, tag, attributes):
+                  attributes = dict(attributes)
+                  if tag == 'base':
+                      if self.base is not None:
+                          raise ValueError('Multiple HTML base URLs')
+                      self.base = attributes.get('href', '')
+                  reference = None
+                  if tag in ['script', 'img', 'source', 'video', 'audio', 'iframe', 'embed']:
+                      reference = attributes.get('src')
+                  if tag == 'link' and any(role in attributes.get('rel', '').split()
+                                          for role in ['stylesheet', 'icon', 'preload', 'modulepreload']):
+                      reference = attributes.get('href')
+                  if reference:
+                      if len(self.references) >= MAX_ASSETS:
+                          raise ValueError('Too many root-page asset references')
+                      self.references.append(reference)
+
+          def scoped_url(url, base):
+              value, origin = urlsplit(url), urlsplit(base)
+              if (value.scheme != 'https' or value.netloc.lower() != origin.netloc.lower()
+                      or value.username is not None or value.password is not None):
+                  raise ValueError('URL leaves the HTTPS publication origin')
+              path = unquote(value.path)
+              prefix = unquote(origin.path)
+              if '\\' in path or not (posixpath.normpath(path) + '/').startswith(prefix):
+                  raise ValueError('URL leaves the project publication path')
+              return value, path[len(prefix):]
+
+          class ScopedRedirects(urllib.request.HTTPRedirectHandler):
+              def __init__(self, base):
+                  self.base = base
+
+              def redirect_request(self, request, stream, code, message, headers, new_url):
+                  scoped_url(new_url, self.base)
+                  return super().redirect_request(request, stream, code, message, headers, new_url)
+
+          def verify_publication(site_root, page_url, repository, revision, timeout_seconds=120,
+                                 *, open_url=None, now=time.monotonic, sleep=time.sleep):
+              if (not isinstance(page_url, str) or not page_url
+                      or any(character.isspace() for character in page_url)):
+                  raise ValueError('Invalid public Pages URL')
+              parsed = urlsplit(page_url)
+              if (parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None
+                      or parsed.password is not None or parsed.query or parsed.fragment):
+                  raise ValueError('Expected a plain HTTPS publication URL')
+              parsed.port  # Reject malformed port syntax before requesting anything.
+              base = urlunsplit(parsed._replace(path=parsed.path.rstrip('/') + '/'))
+              if (not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository)
+                      or not re.fullmatch(r'[0-9a-f]{40}', revision)
+                      or not math.isfinite(timeout_seconds) or timeout_seconds <= 0):
+                  raise ValueError('Invalid repository, revision, or readiness deadline')
+              scoped_url(base, base)
+              root = Path(site_root).resolve(strict=True)
+
+              def local_file(relative, limit):
+                  path = (root / relative).resolve(strict=True)
+                  if not path.is_relative_to(root) or not path.is_file() or path.stat().st_size > limit:
+                      raise ValueError('Invalid or oversized expected publication file')
+                  return path
+
+              expected = json.loads(local_file('grapharch-build.json', 16384).read_bytes())
+              required = ['repository', 'revision', 'source', 'grapharch_version', 'grapharch_revision']
+
+              def valid_receipt(receipt):
+                  return (isinstance(receipt, dict)
+                          and all(isinstance(receipt.get(key), str) and receipt[key] for key in required)
+                          and re.fullmatch(r'[0-9a-f]{40}', receipt['revision'])
+                          and re.fullmatch(r'[0-9a-f]{40}', receipt['grapharch_revision']))
+
+              if (not valid_receipt(expected) or expected['repository'] != repository
+                      or expected['revision'] != revision):
+                  raise ValueError('Built source receipt does not match this workflow')
+              index = local_file('index.html', MAX_INDEX).read_bytes()
+              if b'<html' not in index.lower():
+                  raise ValueError('Expected a complete HTML website index')
+              parser = Assets()
+              parser.feed(index.decode('utf-8'))
+              asset_base = urljoin(base, parser.base) if parser.base is not None else base
+              scoped_url(asset_base, base)
+              files = {base: local_file('index.html', MAX_INDEX)}
+              references = parser.references
+              # Search loads this generated asset through JavaScript, not an HTML src.
+              if (root / 'search-index.json').is_file():
+                  references = references + [urljoin(base, 'search-index.json')]
+              for reference in references:
+                  asset = urlsplit(urljoin(asset_base, reference))
+                  if asset.scheme == 'data':
+                      continue  # Inline data is already covered by the index hash.
+                  if asset.scheme not in ['https', 'http']:
+                      raise ValueError('Unsupported asset URL scheme')
+                  if asset.netloc.lower() != parsed.netloc.lower():
+                      continue  # This publication does not own external CDN resources.
+                  value, relative = scoped_url(asset.geturl(), base)
+                  path = local_file(relative or 'index.html', MAX_FILE)
+                  url = urlunsplit(value._replace(path=quote(unquote(value.path), safe='/'), fragment=''))
+                  files[url] = path
+
+              def digest_file(path):
+                  digest = hashlib.sha256()
+                  with path.open('rb') as stream:
+                      for chunk in iter(lambda: stream.read(65536), b''):
+                          digest.update(chunk)
+                  return digest.hexdigest()
+
+              digests = {url: digest_file(path) for url, path in files.items()}
+              if open_url is None:
+                  open_url = urllib.request.build_opener(ScopedRedirects(base)).open
+              deadline = now() + timeout_seconds
+              transferred = 0
+
+              def chunks(url, limit):
+                  nonlocal transferred
+                  remaining = deadline - now()
+                  if remaining <= 0:
+                      raise NotReady('Readiness deadline reached')
+                  request = urllib.request.Request(url, headers={'Accept-Encoding': 'identity'})
+                  try:
+                      with open_url(request, timeout=min(10, remaining)) as response:
+                          if now() >= deadline:
+                              raise NotReady('Readiness deadline reached while opening response')
+                          scoped_url(response.geturl(), base)
+                          status = response.getcode()
+                          if status == 404 or status >= 500:
+                              raise NotReady(f'HTTP {status} for {url}')
+                          if status != 200:
+                              raise ValueError(f'Unexpected HTTP {status} for {url}')
+                          received = 0
+                          for chunk in iter(lambda: response.read(65536), b''):
+                              received += len(chunk)
+                              transferred += len(chunk)
+                              if received > limit or transferred > MAX_TOTAL:
+                                  raise ValueError('Publication verification byte budget exceeded')
+                              if now() >= deadline:
+                                  raise NotReady('Readiness deadline reached during response')
+                              yield chunk
+                          if now() >= deadline:
+                              raise NotReady('Readiness deadline reached at end of response')
+                  except HTTPError as error:
+                      if error.code == 404 or error.code >= 500:
+                          raise NotReady(f'HTTP {error.code} for {url}') from error
+                      raise
+                  except (URLError, TimeoutError, ConnectionError) as error:
+                      raise NotReady(f'Publication unavailable: {url}: {error}') from error
+
+              last_error = 'Publication was not verified'
+              while now() < deadline:
+                  try:
+                      # bounded: source metadata is at most 16 KiB.
+                      live = json.loads(b''.join(chunks(urljoin(base, 'grapharch-build.json'), 16384)))
+                      if not valid_receipt(live):
+                          raise ValueError('Malformed live source receipt')
+                      if live['repository'] != repository:
+                          raise ValueError('Live source receipt belongs to another repository')
+                      if live != expected:
+                          raise NotReady('Live source receipt is stale or differs from the built artifact')
+                      for url, expected_digest in digests.items():
+                          digest = hashlib.sha256()
+                          for chunk in chunks(url, MAX_FILE):
+                              digest.update(chunk)
+                          if digest.hexdigest() != expected_digest:
+                              raise NotReady(f'Published bytes differ from the built artifact: {url}')
+                      if now() >= deadline:
+                          raise NotReady('Readiness deadline reached before verification completed')
+                      return len(files) + 1
+                  except NotReady as error:
+                      last_error = str(error)
+                      print(f'Waiting for publication: {last_error}', flush=True)
+                      remaining = deadline - now()
+                      if remaining > 0:
+                          sleep(min(1, remaining))
+              raise TimeoutError(f'Publication verification failed: {last_error}')
+
+          if __name__ == '__main__':
+              page_url = os.environ['PAGES_URL']
+              count = verify_publication(Path(os.environ['EXPECTED_SITE']), page_url,
+                                         os.environ['EXPECTED_REPOSITORY'], os.environ['EXPECTED_REVISION'])
+              with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                  output.write(f'page-url={page_url}\n')
+              print(f'Verified {count} published files against this workflow artifact')
