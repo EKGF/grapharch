@@ -19,6 +19,7 @@ pub(super) fn convert(markdown: &Markdown<'_>) -> Result<String> {
     let mut table_subject = None;
     let mut in_table = false;
     let mut in_image = false;
+    let mut inline_paragraph = false;
     let mut in_reference = false;
     let events = super::image_variants::print_events(&markdown.events)?;
     let (mut notes, events) = super::footnotes::Notes::read(&events)?;
@@ -75,26 +76,40 @@ pub(super) fn convert(markdown: &Markdown<'_>) -> Result<String> {
                                 _ => {},
                             }
                         }
-                        output.push_str(&if crate::publication::image_hints::ImageHints::parse(title)?.figure {
-                            // Numbered by Typst; the theme places the caption.
-                            format!(
-                                "#figure(image({}, alt: {}, width: 100%), \
-                                 caption: [#text({})])",
-                                quote(dest_url),
-                                quote(&alt),
-                                quote(&alt)
-                            )
-                        } else {
-                            format!(
-                                "#image({}, alt: {})",
-                                quote(dest_url),
-                                quote(&alt)
-                            )
-                        });
+                        let hints =
+                            crate::publication::image_hints::ImageHints::parse(
+                                title,
+                            )?;
+                        output.push_str(
+                            &if inline_paragraph || in_heading || in_table {
+                                format!(
+                                    "#box(image({}, alt: {}, height: 1em))",
+                                    quote(dest_url),
+                                    quote(&alt)
+                                )
+                            } else if hints.figure {
+                                // Numbered by Typst; the theme places the
+                                // caption.
+                                format!(
+                                    "#figure(image({}, alt: {}, width: 100%), \
+                                     caption: [#text({})])",
+                                    quote(dest_url),
+                                    quote(&alt),
+                                    quote(&alt)
+                                )
+                            } else {
+                                format!(
+                                    "#image({}, alt: {})",
+                                    quote(dest_url),
+                                    quote(&alt)
+                                )
+                            },
+                        );
                         in_image = true;
                     },
                     Tag::Paragraph => {
                         let atomic = standalone_image(&events[index + 1..]);
+                        inline_paragraph = !atomic;
                         output.push_str(
                             if atomic {
                                 "#block(breakable: false)["
@@ -185,6 +200,10 @@ pub(super) fn convert(markdown: &Markdown<'_>) -> Result<String> {
                             ));
                             continue;
                         }
+                        if dest_url.is_empty() {
+                            output.push_str("#text[");
+                            continue;
+                        }
                         let destination =
                             if let Some(label) = dest_url.strip_prefix('#') {
                                 format!("label({})", quote(label))
@@ -267,9 +286,11 @@ pub(super) fn convert(markdown: &Markdown<'_>) -> Result<String> {
             },
             Event::End(tag) => {
                 match tag {
-                    TagEnd::Paragraph | TagEnd::BlockQuote(_) => {
-                        output.push_str("]\n")
+                    TagEnd::Paragraph => {
+                        inline_paragraph = false;
+                        output.push_str("]\n");
                     },
+                    TagEnd::BlockQuote(_) => output.push_str("]\n"),
                     TagEnd::Heading(_) => {
                         in_heading = false;
                         output.push(']');

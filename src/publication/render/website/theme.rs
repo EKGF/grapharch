@@ -10,7 +10,6 @@ use {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Theme {
-    Reader,
     Repository,
     Ekgf,
     EkgfProject,
@@ -24,10 +23,10 @@ impl Theme {
             Lineage::website(&plan.source, &plan.profile, &plan.project)
                 .await?;
         let theme = match lineage.builtin() {
-            Builtin::Repository => Self::Repository,
-            Builtin::Reader | Builtin::Specification | Builtin::Overview => {
-                Self::Reader
-            },
+            Builtin::Repository |
+            Builtin::Reader |
+            Builtin::Specification |
+            Builtin::Overview => Self::Repository,
             Builtin::Ekgf => Self::Ekgf,
             Builtin::EkgfProject => Self::EkgfProject,
             Builtin::EkgfDocumentation => Self::EkgfDocumentation,
@@ -64,13 +63,6 @@ impl Theme {
     pub fn css(self) -> &'static str {
         match self {
             Self::Repository => include_str!("project.css"),
-            Self::Reader => {
-                concat!(
-                    include_str!("project.css"),
-                    "\n",
-                    include_str!("shell.css")
-                )
-            },
             Self::Ekgf => {
                 concat!(
                     include_str!("ekgf.css"),
@@ -118,7 +110,6 @@ impl Theme {
 
     pub fn body_attribute(self) -> &'static str {
         match self {
-            Self::Reader => "",
             Self::Repository => " class=\"theme-repository\"",
             Self::Ekgf => " class=\"theme-ekgf\"",
             Self::EkgfProject => " class=\"theme-ekgf project-website\"",

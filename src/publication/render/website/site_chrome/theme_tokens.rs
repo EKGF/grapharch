@@ -1,5 +1,5 @@
-//! Theme tokens applied to a website. A website skin, the reader or an EKGF
-//! catalogue theme, owns its screen values. Every theme refining a skin,
+//! Theme tokens applied to a website. A website skin owns its screen values.
+//! Every theme refining a skin,
 //! whether a catalogue theme such as `ga:SpecificationTheme` or a consumer
 //! theme, overrides them with the screen tokens it declares; the most specific
 //! declaration wins. Print tokens are validated by PDF renderers only.

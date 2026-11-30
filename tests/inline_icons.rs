@@ -65,11 +65,12 @@ async fn decorative_icons_survive_source_removal_in_html_and_pdf() -> Result<()>
     };
     let html =
         tokio::fs::read_to_string(site.directory.join("index.html")).await?;
-    assert_eq!(
-        html.matches("aria-hidden=\"true\" focusable=\"false\"")
-            .count(),
-        4
-    );
+    let document = scraper::Html::parse_document(&html);
+    let icons = scraper::Selector::parse(
+        "article svg[aria-hidden='true'][focusable='false']",
+    )
+    .unwrap();
+    assert_eq!(document.select(&icons).count(), 4);
     assert!(!html.contains(":material-"));
     assert!(html.contains("Learn more"));
     assert!(site.directory.join("grapharch-icon-licenses.txt").exists());

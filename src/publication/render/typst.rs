@@ -147,7 +147,9 @@ pub(super) async fn begin_book(
     let specification_metadata = matches!(
         plan.renderer.as_str(),
         "specification" | "bookshelf"
-    ) || (specification_cover &&
+    ) || (plan.renderer !=
+        crate::publication::Renderer::Website &&
+        specification_cover &&
         plan.source
             .optional(&plan.target, "publicationStatus")
             .await?

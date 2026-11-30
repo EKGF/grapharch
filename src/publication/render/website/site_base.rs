@@ -66,6 +66,17 @@ impl SiteBases {
             .map(Self)
     }
 
+    pub fn pdf_link(&self, root: &Url, resolved: &Url) -> Result<String> {
+        let relative = root.make_relative(resolved).ok_or_else(|| {
+            anyhow::anyhow!("website link cannot be rebased beside the PDF")
+        })?;
+        match self.0.first() {
+            Some(base) => Ok(base.join(&relative)?.into()),
+            None if relative.starts_with("../") => Ok(relative),
+            None => Ok(format!("./{relative}")),
+        }
+    }
+
     /// The website-root-relative form of `url` when it lies beneath one of
     /// the website's locations, such as `spec-versions/` or `spec/#top`. The
     /// location itself yields an empty path. Scheme and host compare as URLs

@@ -19,6 +19,13 @@ pub(super) fn link(href: &str, label: &str, class: &str) -> String {
     )
 }
 
+pub(super) fn website_link(prefix: &str, file: &str) -> String {
+    format!(
+        r##"<a class="site-pdf-download" href="{}" download type="application/pdf" aria-label="Download documentation PDF" title="Download documentation PDF"><svg aria-hidden="true" focusable="false" width="20" height="22" viewBox="0 0 20 22"><path d="M4 1h8l5 5v15H4zM12 1v5h5" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="1" y="10" width="18" height="8" rx="1.5" fill="#c62828"/><text x="10" y="16" text-anchor="middle" fill="white" font-family="sans-serif" font-weight="bold" font-size="6">PDF</text></svg></a>"##,
+        html_escape(&format!("{prefix}{file}"))
+    )
+}
+
 pub(super) fn metadata_links(html: &str) -> String {
     let document = scraper::Html::parse_fragment(html);
     let selector =

@@ -27,19 +27,31 @@ impl Images {
         let mut routes = std::collections::HashSet::new();
         let mut assets = plan.assets().await?;
         while let Some(row) = assets.next().await? {
+            let id = node(&row["asset"])?;
+            let mime = match plan.source.optional(id, "format").await? {
+                Some(Term::Literal(mime)) => mime.value().to_owned(),
+                None if plan.renderer ==
+                    crate::publication::Renderer::Website =>
+                {
+                    continue
+                },
+                _ => anyhow::bail!("{id} missing or invalid format literal"),
+            };
+            if !matches!(
+                mime.as_str(),
+                "image/svg+xml" | "image/png" | "image/jpeg"
+            ) {
+                ensure!(
+                    plan.renderer == crate::publication::Renderer::Website,
+                    "unsupported collected image MIME {mime}"
+                );
+                // Website plans also retain downloadable non-image artifacts.
+                continue;
+            }
             ensure!(
                 images.assets.len() <
                     crate::publication::limits::AUTHORED_ASSETS,
                 "publication exceeds image asset budget"
-            );
-            let id = node(&row["asset"])?;
-            let mime = plan.source.text(id, "format").await?;
-            ensure!(
-                matches!(
-                    mime.as_str(),
-                    "image/svg+xml" | "image/png" | "image/jpeg"
-                ),
-                "unsupported collected image MIME {mime}"
             );
             let route = plan.source.text(id, "route").await?;
             ensure!(
@@ -107,11 +119,6 @@ impl Images {
         let mut count = 0;
         let mut bytes = 0;
         while let Some(row) = rows.next().await? {
-            count += 1;
-            ensure!(
-                count <= 16384,
-                "publication reference index exceeds entry budget"
-            );
             let fragment = node(&row["fragment"])?;
             let (Term::Literal(original), Term::Literal(url)) =
                 (&row["original"], &row["url"])
@@ -120,6 +127,25 @@ impl Images {
                     "collected reference identifier and URL must be literals"
                 )
             };
+            let asset = row.get("asset").map(node).transpose()?.cloned();
+            if plan.renderer == crate::publication::Renderer::Website {
+                let image = asset
+                    .as_ref()
+                    .is_some_and(|asset| images.assets.contains_key(asset));
+                let badge = url::Url::parse(url.value()).is_ok_and(|url| {
+                    crate::publication::reference::is_badge(&url)
+                });
+                if !image && !badge {
+                    // Other website references are resolved by the site
+                    // catalog.
+                    continue;
+                }
+            }
+            count += 1;
+            ensure!(
+                count <= 16384,
+                "publication reference index exceeds entry budget"
+            );
             let original = original.value().to_owned();
             let url = url.value().to_owned();
             bytes += original.len() + url.len() + fragment.as_str().len();
@@ -128,7 +154,6 @@ impl Images {
                 "publication reference index exceeds byte budget"
             );
             let parsed = url::Url::parse(&url)?;
-            let asset = row.get("asset").map(node).transpose()?.cloned();
             let retained = asset.as_ref().is_some_and(|asset| {
                 parsed.scheme() == "urn" && url == asset.as_str()
             });
@@ -189,7 +214,11 @@ impl Images {
             })
     }
 
-    pub fn image(&self, fragment: &NamedNode, original: &str) -> Result<&str> {
+    pub fn image(
+        &self,
+        fragment: &NamedNode,
+        original: &str,
+    ) -> Result<Option<&str>> {
         let reference = self
             .references
             .get(&(fragment.clone(), original.into()))
@@ -198,13 +227,13 @@ impl Images {
                     "Markdown image has no collected asset: {original}"
                 )
             })?;
-        let asset = reference.asset.as_ref().ok_or_else(|| {
-            anyhow::anyhow!(
-                "Markdown image reference has no retained image bytes: \
-                 {original}"
-            )
-        })?;
-        Ok(&self.assets.get(asset).expect("indexed image asset").route)
+        Ok(reference.asset.as_ref().map(|asset| {
+            self.assets
+                .get(asset)
+                .expect("indexed image asset")
+                .route
+                .as_str()
+        }))
     }
 
     pub async fn write(

@@ -6,6 +6,7 @@ pub(super) struct Header {
     pub(super) repository_area:      Option<super::repository_area::Area>,
     // bounded: three footer guide links.
     pub(super) documentation:        Vec<(String, String)>,
+    pub(super) pdf_file:             String,
     pub(super) theme_iri:            oxrdf::NamedNode,
     pub(super) repository_resources: String,
     pub(super) generated_on:         chrono::NaiveDate,
@@ -49,6 +50,10 @@ impl Header {
                     )
                 }
             })
+    }
+
+    pub(super) fn pdf_download(&self, prefix: &str) -> String {
+        super::super::pdf_download::website_link(prefix, &self.pdf_file)
     }
 
     pub(super) fn repository_links(&self, prefix: &str) -> String {

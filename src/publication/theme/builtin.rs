@@ -41,7 +41,7 @@ impl Builtin {
     pub(crate) fn iri(self) -> NamedNode { term(self.local()) }
 
     /// Whether the theme is a bundled website skin, which owns its screen
-    /// values; other catalogue themes refine the reader skin.
+    /// values; Specification and Overview contribute screen token overrides.
     pub(crate) fn website_skin(self) -> bool {
         matches!(
             self,

@@ -53,7 +53,6 @@ A profile needs only the theme IRI to choose a bundled design:
 | Theme | Design |
 | --- | --- |
 | `ga:RepositoryTheme` — Repository | The dotenvage design: aligned header, resizable sidebar, wide responsive frame and shared footer. Works with or without software-project facts. |
-| `ga:ReaderTheme` — Reader | The classic reading-oriented website skin. |
 | `ga:EkgfDocumentationTheme` — EKGF documentation | EKGF and OMG identity, documentation tabs and the EKGF footer. |
 | `ga:EkgfProjectTheme` — EKGF project | EKGF project and landing-page presentation. |
 | `ga:EkgfTheme` — EKGF | EKGF community presentation. |
@@ -67,7 +66,9 @@ Owner defaults are RDF: a canonical, lowercase GitHub owner IRI can declare
 `ga:defaultWebsiteTheme` in the retained publication definitions. Custom themes
 can inherit a named design with `ga:baseTheme`. Unknown themes and ambiguous
 owner defaults are errors. No GitHub API request is needed to select a theme.
-The selected IRI is visible in the generated `grapharch-theme` meta tag.
+The selected IRI is visible in the generated `grapharch-theme` meta tag. The
+Reader, Specification and Overview themes use the Repository layout on websites
+and retain their document styling for PDF and single-document HTML.
 
 ## Model topics, not filenames
 
@@ -183,9 +184,10 @@ published artifacts, with a 32 MiB limit per artifact and a 128 MiB total budget
 Binary content is streamed through 48 KiB chunks. These are enforced budgets,
 not performance measurements.
 
-The website renderer is static HTML and CSS, with accessible navigation and a
-responsive reading layout. Search, incremental watch builds, MDX execution, and
-automatic PDF books for this website remain separate work.
+The website renderer publishes a responsive static site and a companion
+`documentation.pdf` built from the same pinned publication plan. The PDF
+icon in the site header downloads that file from any page. Both artifacts
+publish together after the PDF compiles successfully.
 
 
 ## EKGF website presentation

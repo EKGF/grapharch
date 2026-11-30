@@ -30,3 +30,7 @@
 .repository-site[data-sidebar-hidden] .repository-frame{display:block}
 
 .repository-content .code-breadcrumbs{display:flex;flex-wrap:wrap;gap:.6em;font-size:.85rem;margin-bottom:1.5rem;color:var(--muted)}
+.repository-identity-row{max-width:var(--frame-max);margin:auto;padding:8px var(--frame-gutter);display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;border-bottom:1px solid var(--line)}
+.repository-identity-row nav,.repository-identity-row .identity-marks,.repository-identity-row .brand-identity{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.repository-identity-row .identity-marks{margin-inline-start:auto}
+.repository-identity-row img{display:block;height:24px;width:auto}

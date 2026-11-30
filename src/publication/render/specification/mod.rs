@@ -176,7 +176,7 @@ pub(super) async fn write(
     file.write_all(b"</script></body></html>\n").await?;
     file.flush().await?;
     diagnostics.extend(plan.quality.clone());
-    super::content::write_typst(plan, stage, &diagnostics).await?;
+    super::content::write_typst(plan, stage, &diagnostics, None).await?;
     Ok(diagnostics)
 }
 
