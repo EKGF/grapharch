@@ -54,6 +54,16 @@ ex:parameterSighting a concept:ManifestationOccurrence ;
     concept:statementPosition concept:ParameterPosition .
 ex:catalogStatement rdfs:label "Catalog lookup"@en .
 concept:ParameterPosition rdfs:label "Parameter position"@en .
+
+ex:unmappedColumn a concept:RawSourceFieldManifestation ;
+    concept:manifestationValue "product_category" .
+ex:unmappedSighting a concept:ManifestationOccurrence ;
+    concept:occurrenceOf ex:unmappedColumn ;
+    concept:foundIn ex:unmappedExtract ;
+    concept:sourcePath "extracts/unmapped.csv" .
+ex:unmappedExtract rdfs:label "Unmapped extract"@en .
+ex:untypedObservation concept:occurrenceOf ex:unmappedColumn ;
+    concept:sourcePath "extracts/untyped.csv" .
 "#
     )
 }
@@ -127,6 +137,20 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
     assert!(overview.contains(">Data Elements<"));
     assert!(overview.contains("DEC-123"));
     assert!(!overview.contains("Unrelated vocabulary entry"));
+    for text in [
+        "Unresolved sightings",
+        "product_category",
+        "unmappedSighting",
+        "Unmapped extract",
+        "extracts/unmapped.csv",
+    ] {
+        assert!(
+            overview.contains(text),
+            "missing unresolved evidence {text}"
+        );
+    }
+    assert!(!overview.contains("extracts/untyped.csv"));
+    assert!(!overview.contains("extracts/catalog.csv"));
 
     let route = detail_route(&overview)?;
     let detail = fs::read_to_string(site.join(&route)).await?;
@@ -150,6 +174,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
     assert!(detail.contains(&format!(
         "https://github.com/example/catalog/blob/{COMMIT}/queries/catalog.rq"
     )));
+    assert!(!detail.contains("extracts/unmapped.csv"));
     assert!(!detail.contains("queries/catalog.rq#L"));
     assert!(!detail.contains("/extracts/catalog.csv\""));
     assert!(
@@ -188,8 +213,39 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
     ])
     .await?;
     assert_eq!(
+        overview,
+        fs::read_to_string(restored.join("site/data-elements/index.html"))
+            .await?
+    );
+    assert_eq!(
         detail,
         fs::read_to_string(restored.join("site").join(route)).await?
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn data_elements_publish_unresolved_sightings_without_concepts()
+-> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let source = fixture.path().join("source");
+    fs::create_dir(&source).await?;
+    fs::write(source.join("README.md"), "# Sightings\n").await?;
+    fs::write(source.join("sightings.ttl"), sightings()).await?;
+    let build = fixture.path().join("build");
+    command(&[
+        "build",
+        "--offline",
+        "--strict",
+        source.to_str().unwrap(),
+        "-o",
+        build.to_str().unwrap(),
+    ])
+    .await?;
+    let overview =
+        fs::read_to_string(build.join("site/data-elements/index.html")).await?;
+    assert!(overview.contains("Unresolved sightings"));
+    assert!(overview.contains("No data elements are identified."));
+    assert!(overview.contains("extracts/unmapped.csv"));
     Ok(())
 }

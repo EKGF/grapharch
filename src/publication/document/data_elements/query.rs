@@ -43,9 +43,14 @@ pub(super) fn manifestations(view: &RevisionView) -> String {
 
 pub(super) fn sightings(view: &RevisionView) -> String {
     select(
-        "?manifestation ?sighting",
-        &sighting_scope(view, 0),
-        " ?manifestation ?sighting",
+        "?manifestation ?sighting ?resolved",
+        &format!(
+            "{{ {} BIND(true AS ?resolved) }} UNION {{ {} BIND(false AS \
+             ?resolved) }}",
+            sighting_scope(view, 0),
+            unresolved_scope(view, 5),
+        ),
+        " ?manifestation ?sighting ?resolved",
         MAX_EDGES,
     )
 }
@@ -55,21 +60,25 @@ pub(super) fn facts(view: &RevisionView) -> String {
         "{{ SELECT DISTINCT ?subject WHERE {{
             {{ {} BIND(?element AS ?subject) }}
             UNION {{ {} {} BIND(?manifestation AS ?subject) }}
-            UNION {{ {} BIND(?sighting AS ?subject) }}
-            UNION {{ {} {} }}
+            UNION {{ {{ {} }} UNION {{ {} }} BIND(?sighting AS ?subject) }}
+            UNION {{ {} BIND(?manifestation AS ?subject) }}
+            UNION {{ {{ {} }} UNION {{ {} }} {} }}
             }} }}",
         element(view, 0),
         element(view, 1),
         membership(view, 2),
         sighting_scope(view, 4),
-        sighting_scope(view, 8),
+        unresolved_scope(view, 9),
+        unresolved_scope(view, 14),
+        sighting_scope(view, 19),
+        unresolved_scope(view, 24),
         view.pattern(
             &format!(
                 "VALUES ?context {{ <{CONCEPT}foundIn> \
                  <{CONCEPT}statementPosition> }}
                  ?sighting ?context ?subject ."
             ),
-            12,
+            29,
         ),
     );
     let predicates = [
@@ -96,7 +105,7 @@ pub(super) fn facts(view: &RevisionView) -> String {
         "?subject ?predicate ?object",
         &format!(
             "{subjects} VALUES ?predicate {{ {predicates} }} {}",
-            view.pattern("?subject ?predicate ?object .", 13),
+            view.pattern("?subject ?predicate ?object .", 30),
         ),
         " ?subject ?predicate ?object",
         MAX_FACTS,
@@ -145,5 +154,23 @@ fn sighting_scope(view: &RevisionView, index: u16) -> String {
             &format!("?sighting <{CONCEPT}occurrenceOf> ?manifestation ."),
             index + 3
         ),
+    )
+}
+
+// Keep explicitly observed sightings without any asserted membership in a
+// declared data element. Labels and values are never used for matching.
+fn unresolved_scope(view: &RevisionView, index: u16) -> String {
+    format!(
+        "{} {} FILTER NOT EXISTS {{ {} {} }}",
+        view.pattern(
+            &format!("?sighting a <{CONCEPT}ManifestationOccurrence> ."),
+            index,
+        ),
+        view.pattern(
+            &format!("?sighting <{CONCEPT}occurrenceOf> ?manifestation ."),
+            index + 1,
+        ),
+        element(view, index + 2),
+        membership(view, index + 3),
     )
 }
