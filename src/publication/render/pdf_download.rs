@@ -19,6 +19,81 @@ pub(super) fn link(href: &str, label: &str, class: &str) -> String {
     )
 }
 
+pub(super) async fn website_name(
+    plan: &super::model::Plan,
+    project_title: &str,
+    software_version: Option<&str>,
+) -> anyhow::Result<String> {
+    use {crate::publication::repository::forge::ForgeRepository, oxrdf::Term};
+
+    let repository = plan.source.optional(&plan.project, "repository").await?;
+    let stem = if let Some(repository) = repository {
+        let Term::NamedNode(repository) = repository else {
+            anyhow::bail!("project repository must be an IRI");
+        };
+        if let Some(forge) = ForgeRepository::from_remote(repository.as_str())?
+        {
+            kebab(&format!("{}-{}", forge.namespace(), forge.name()))
+        } else {
+            let url = url::Url::parse(repository.as_str())?;
+            let mut segments = url.path().trim_matches('/').rsplit('/');
+            let repo = segments.next().unwrap_or_default();
+            let repo = repo.strip_suffix(".git").unwrap_or(repo);
+            kebab(&format!(
+                "{}-{repo}",
+                segments.next().unwrap_or_default()
+            ))
+        }
+    } else {
+        kebab(project_title)
+    };
+    anyhow::ensure!(
+        !stem.is_empty(),
+        "website cannot derive a PDF name"
+    );
+    let declared = plan.source.optional(&plan.target, "releaseVersion").await?;
+    let version = match declared.as_ref() {
+        Some(Term::Literal(version)) => Some(version.value()),
+        Some(_) => anyhow::bail!("website releaseVersion must be a literal"),
+        None => software_version,
+    };
+    let mut name = stem;
+    if let Some(version) = version {
+        let version = version.trim();
+        let version = version
+            .strip_prefix(['v', 'V'])
+            .filter(|tail| tail.starts_with(|c: char| c.is_ascii_digit()))
+            .unwrap_or(version);
+        let version = version
+            .split('.')
+            .map(kebab)
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(".");
+        anyhow::ensure!(
+            !version.is_empty(),
+            "website PDF version has no usable characters"
+        );
+        name.push('-');
+        name.push_str(&version);
+    }
+    name.push_str(".pdf");
+    anyhow::ensure!(
+        name.len() <= 255,
+        "website PDF filename exceeds 255 bytes"
+    );
+    Ok(name)
+}
+
+fn kebab(value: &str) -> String {
+    value
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+        .to_ascii_lowercase()
+}
+
 pub(super) fn website_link(prefix: &str, file: &str) -> String {
     format!(
         r##"<a class="site-pdf-download" href="{}" download type="application/pdf" aria-label="Download documentation PDF" title="Download documentation PDF"><svg aria-hidden="true" focusable="false" width="20" height="22" viewBox="0 0 20 22"><path d="M4 1h8l5 5v15H4zM12 1v5h5" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="1" y="10" width="18" height="8" rx="1.5" fill="#c62828"/><text x="10" y="16" text-anchor="middle" fill="white" font-family="sans-serif" font-weight="bold" font-size="6">PDF</text></svg></a>"##,

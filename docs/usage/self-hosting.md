@@ -185,8 +185,10 @@ Binary content is streamed through 48 KiB chunks. These are enforced budgets,
 not performance measurements.
 
 The website renderer publishes a responsive static site and a companion
-`documentation.pdf` built from the same pinned publication plan. The PDF
-icon in the site header downloads that file from any page. Both artifacts
+PDF built from the same pinned publication plan. The download uses a filename
+such as `ekgf-grapharch-0.2.41.pdf` when the version is known, or
+`ekgf-grapharch.pdf` without a version. Websites without a repository use the
+project title. The PDF icon in the header downloads the file from any page. Both artifacts
 publish together after the PDF compiles successfully.
 
 

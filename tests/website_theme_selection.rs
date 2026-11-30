@@ -74,6 +74,12 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
         panic!("site required")
     };
     let pdf = site.manifest.pdf.as_deref().expect("website PDF");
+    let expected = if owner == "with-facts" {
+        "with-facts-example-1.0.0.pdf".to_owned()
+    } else {
+        format!("{}-example.pdf", owner.to_ascii_lowercase())
+    };
+    assert_eq!(pdf, expected);
     assert!(site.manifest.files.iter().any(|file| file == pdf));
     let bytes = tokio::fs::read(site.directory.join(pdf)).await?;
     assert!(bytes.starts_with(b"%PDF-"));
@@ -183,6 +189,10 @@ async fn automatic_build_selects_the_same_named_repository_theme() -> Result<()>
     };
     let html =
         tokio::fs::read_to_string(site.directory.join("index.html")).await?;
+    assert_eq!(
+        site.manifest.pdf.as_deref(),
+        Some("legra-ai-theme-example-1.0.0.pdf")
+    );
     assert!(html.contains("class=\"repository-site\""));
     assert!(html.contains("name=\"grapharch-theme\" content=\"https://ekgf.org/ontology/grapharch#RepositoryTheme\""));
     Ok(())
