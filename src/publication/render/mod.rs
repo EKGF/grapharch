@@ -257,9 +257,7 @@ impl Publisher {
         let paired_pdf =
             paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
                 .await?;
-        if renderer == crate::publication::Renderer::Website {
-            plan.pdf_file = Some("documentation.pdf".into());
-        } else if paired_pdf == paired_pdf::PairedPdf::Compiled {
+        if paired_pdf == paired_pdf::PairedPdf::Compiled {
             plan.pdf_file = Some(
                 crate::publication::pdf_name::PdfName::read(
                     &plan.source,
@@ -300,7 +298,7 @@ impl Publisher {
             if plan.renderer == crate::publication::Renderer::Typst {
                 self.publish_pdf_file(&plan, &root, destination, &job).await
             } else {
-                self.publish(&plan, destination, ticket, &job).await
+                self.publish(&mut plan, destination, ticket, &job).await
             }
         }
         .await;
@@ -309,7 +307,7 @@ impl Publisher {
 
     async fn publish(
         &self,
-        plan: &Plan,
+        plan: &mut Plan,
         destination: PathBuf,
         ticket: Ticket,
         job: &str,

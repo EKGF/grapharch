@@ -26,7 +26,7 @@ use {
 };
 
 pub(in crate::publication::render) async fn write(
-    plan: &Plan,
+    plan: &mut Plan,
     stage: &Path,
 ) -> Result<(Vec<String>, Catalog)> {
     let started = Instant::now();
@@ -129,17 +129,23 @@ pub(in crate::publication::render) async fn write(
     };
     let repository_resources =
         repository::footer(plan, software.as_ref()).await?;
+    let title = title(&plan.source, &plan.project).await?;
+    let pdf_file = super::super::pdf_download::website_name(
+        plan,
+        &title,
+        software.as_ref().and_then(|facts| facts.version.as_deref()),
+    )
+    .await?;
+    plan.pdf_file = Some(pdf_file.clone());
     let header = Header {
         code: catalog.code.clone(),
-        pdf_file: plan.pdf_file.clone().ok_or_else(|| {
-            anyhow::anyhow!("website plan has no PDF download name")
-        })?,
+        pdf_file,
         documentation: catalog.footer_guides(),
         theme_iri,
         repository_resources,
         repository_area,
         generated_on: chrono::Utc::now().date_naive(),
-        title: title(&plan.source, &plan.project).await?,
+        title,
         repository: repository::link(plan, theme).await?,
         theme,
         identity,

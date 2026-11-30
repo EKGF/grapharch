@@ -339,7 +339,7 @@ async fn site_cli_json_reports_the_actual_published_directory() -> Result<()> {
     assert!(publication.ends_with("unusual/destination"));
     assert!(publication.join("index.html").exists());
     let pdf = std::path::Path::new(value["pdf_path"].as_str().unwrap());
-    assert_eq!(pdf, publication.join("documentation.pdf"));
+    assert_eq!(pdf, publication.join("minimal-docs.pdf"));
     assert!(tokio::fs::read(pdf).await?.starts_with(b"%PDF-"));
     assert!(std::path::Path::new(value["kg_path"].as_str().unwrap()).is_file());
     Ok(())
