@@ -83,8 +83,8 @@ schema preview is read without loading the file:
 | --- | --- |
 | CSV, TSV | the header row, from at most the first 64 KiB |
 | Parquet | leaf columns with physical types and the declared row count, from the footer alone (at most 4 MiB) |
-| JSON, JSON Lines | top-level keys of the first object, from at most the first 64 KiB |
-| RDF | statement count, and the 64 most used classes and predicates, parsed as a stream |
+| JSON, JSON Lines, JSON-LD | top-level keys of the first object, from at most the first 64 KiB; JSON-LD contexts are never fetched |
+| Other RDF | statement count, and the 64 most used classes and predicates, parsed as a stream |
 | XLSX, ODS, XML, Avro, ORC | no preview; the distribution is recorded without one |
 
 A preview records at most 256 fields; `ga:previewTruncated` marks one that

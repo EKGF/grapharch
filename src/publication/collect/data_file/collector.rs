@@ -91,7 +91,7 @@ impl DataFile {
         Ok(hex::encode(hash.finalize()))
     }
 
-    async fn preview(&self, size: u64) -> Result<Preview> {
+    pub(super) async fn preview(&self, size: u64) -> Result<Preview> {
         let file = File::open(&self.path).await?;
         if let Some(format) = self.format.rdf() {
             let base = url::Url::from_file_path(
@@ -111,7 +111,7 @@ impl DataFile {
             DataFormat::Csv => preview::delimited_header(file, b',').await,
             DataFormat::Tsv => preview::delimited_header(file, b'\t').await,
             DataFormat::Parquet => preview::parquet_schema(file, size).await,
-            DataFormat::Json | DataFormat::JsonLines => {
+            DataFormat::Json | DataFormat::JsonLines | DataFormat::JsonLd => {
                 preview::json_keys(file).await
             },
             _ => Ok(Preview::default()),
