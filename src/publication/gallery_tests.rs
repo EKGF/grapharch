@@ -33,6 +33,41 @@ fn html_only_showcase_does_not_require_a_pdf() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[test]
+fn ekgf_showcase_selects_its_edition_among_two_pdfs() -> anyhow::Result<()> {
+    let project = oxrdf::NamedNode::new("urn:grapharch:docs")?;
+    let cases = super::read(
+        include_bytes!("../../examples/showcases.ttl"),
+        &project,
+    )?;
+    let case = cases
+        .iter()
+        .find(|case| case.key == "ekgf")
+        .expect("EKGF case");
+    let edition = oxrdf::NamedNode::new("urn:ekgf:edition")?;
+    let artifacts = std::collections::HashMap::from([
+        (
+            "site/pdf/ekgf-spec-ekg-ontologies.pdf".to_owned(),
+            edition.clone(),
+        ),
+        (
+            "site/ekgf-ekg-ontologies.pdf".to_owned(),
+            oxrdf::NamedNode::new("urn:ekgf:companion")?,
+        ),
+    ]);
+    assert_eq!(
+        super::artifact_selection(
+            &artifacts,
+            case.pdf.as_deref(),
+            |path| path.ends_with(".pdf"),
+            "PDF edition",
+            &case.id,
+        )?,
+        Some(&edition)
+    );
+    Ok(())
+}
+
 /// The gallery, not the showcased definitions, supplies where an
 /// exact-revision showcase is deployed: its artifacts location and slug.
 #[test]
