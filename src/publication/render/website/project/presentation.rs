@@ -21,6 +21,10 @@ pub(in crate::publication::render::website) struct Presentation {
     /// Sections sharing one tighter rhythm with adjacent compact sections.
     pub compacts:      Vec<String>,
     pub statuses:      BTreeMap<String, Marker>,
+    /// The hero's background image URL, as written.
+    pub hero_image:    Option<String>,
+    /// The hero's bundled icon shortcode.
+    pub hero_icon:     Option<String>,
 }
 
 /// A bundled icon in one theme tone.
@@ -109,6 +113,12 @@ impl Presentation {
             );
             value.landing = hero == "landing";
             value.explicit_hero = true;
+        }
+        if let Some(image) = plan.source.optional(page, "heroImage").await? {
+            value.hero_image = Some(literal(&image, "hero image")?);
+        }
+        if let Some(icon) = plan.source.optional(page, "heroIcon").await? {
+            value.hero_icon = Some(literal(&icon, "hero icon")?);
         }
         let mut rows = plan.source.objects(page, "featureSection").await?;
         while let Some(row) = rows.next().await? {

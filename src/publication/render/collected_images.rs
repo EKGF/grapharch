@@ -23,6 +23,11 @@ struct Reference {
 
 impl Images {
     pub async fn read(plan: &Plan) -> Result<Self> {
+        let remote = crate::publication::remote_image::RemoteImagePolicy::read(
+            &plan.source,
+            &plan.profile,
+        )
+        .await?;
         let mut images = Self::default();
         let mut routes = std::collections::HashSet::new();
         let mut assets = plan.assets().await?;
@@ -162,6 +167,14 @@ impl Images {
                     retained,
                 "unsafe collected reference URL {url}"
             );
+            // A remote image of a host the allowlist does not allow was never
+            // fetched and has no retained asset. An allowed image must have
+            // its bytes: a PDF is complete offline.
+            let asset = asset.filter(|asset| {
+                images.assets.contains_key(asset) ||
+                    !matches!(parsed.scheme(), "https" | "http") ||
+                    remote.allows(&parsed)
+            });
             if let Some(asset) = &asset {
                 ensure!(
                     matches!(parsed.scheme(), "https" | "http") || retained,
@@ -219,14 +232,18 @@ impl Images {
         fragment: &NamedNode,
         original: &str,
     ) -> Result<Option<&str>> {
-        let reference = self
-            .references
-            .get(&(fragment.clone(), original.into()))
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "Markdown image has no collected asset: {original}"
-                )
-            })?;
+        let Some(reference) =
+            self.references.get(&(fragment.clone(), original.into()))
+        else {
+            // A remote image not on the allowlist, or not fetched or
+            // cached, has no retained copy; the caller reports it.
+            if url::Url::parse(original)
+                .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+            {
+                return Ok(None);
+            }
+            anyhow::bail!("Markdown image has no collected asset: {original}")
+        };
         Ok(reference.asset.as_ref().map(|asset| {
             self.assets
                 .get(asset)

@@ -171,6 +171,20 @@ impl<'a> Markdown<'a> {
                             // the author's alt text.
                             external_images.push((index..=end, alt));
                         },
+                        None if url::Url::parse(dest_url).is_ok_and(
+                            |url| matches!(url.scheme(), "http" | "https"),
+                        ) =>
+                        {
+                            // A remote image is embedded only when its host
+                            // is allowed and its bytes were fetched or cached.
+                            tracing::warn!(
+                                code = "remote-image-not-embedded",
+                                "remote image {dest_url} is not embedded: its \
+                                 host is not on the ga:remoteImageSource \
+                                 allowlist, or it was not fetched or cached"
+                            );
+                            external_images.push((index..=end, alt));
+                        },
                         None => {
                             bail!(
                                 "Markdown image reference has no retained \

@@ -68,6 +68,14 @@ impl SitePresentation<'_> {
                 GraphName::DefaultGraph,
             ));
         }
+        for (subject, predicate, value) in selection.resources {
+            quads.push(Quad::new(
+                subject,
+                predicate,
+                value,
+                GraphName::DefaultGraph,
+            ));
+        }
         if let Some(color) = primary {
             quads.push(q(&theme, "linkColor", lit(color)));
             quads.push(q(&theme, "accent", lit(color)));

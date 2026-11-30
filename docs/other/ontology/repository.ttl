@@ -395,6 +395,18 @@ ga:BadgeLink a owl:NamedIndividual , ga:ReferenceKind ;
     skos:definition "A status badge image; it is linked, never fetched, so it never fails a build."@en ;
     dct:description "A status badge image; it is linked, never fetched, so it never fails a build."@en .
 
+ga:RemoteImageLink a owl:NamedIndividual , ga:ReferenceKind ;
+    rdfs:label "Remote image"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An image from a host on the ga:remoteImageSource allowlist, linked at its source URL."@en ;
+    dct:description "An image from a host on the ga:remoteImageSource allowlist, linked at its source URL."@en .
+
+ga:DisallowedRemoteImage a owl:NamedIndividual , ga:ReferenceKind ;
+    rdfs:label "Disallowed remote image"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An image from a host not on the ga:remoteImageSource allowlist; it is not loaded."@en ;
+    dct:description "An image from a host not on the ga:remoteImageSource allowlist; it is not loaded."@en .
+
 ga:ExternalLink a owl:NamedIndividual , ga:ReferenceKind ;
     rdfs:label "External"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

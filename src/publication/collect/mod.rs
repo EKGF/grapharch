@@ -54,7 +54,7 @@ use {
 pub(crate) use {
     authored::{GeneratedPage, RepositoryInput},
     image::ImageAsset,
-    markdown_images::default_http_image_factory,
+    markdown_images::{cached_http_image, default_http_image_factory},
 };
 pub use {
     authored::{MarkdownFile, SparqlFile},
@@ -66,6 +66,7 @@ pub use {
         AssetCollectorFactory,
         HttpImageRequest,
         http_image_collectors,
+        http_image_collectors_in,
         http_image_collectors_with_factory,
     },
     preamble::HtmlPreambleFile,

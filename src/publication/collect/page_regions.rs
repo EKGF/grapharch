@@ -36,3 +36,38 @@ impl HiddenRegion {
         }
     }
 }
+
+/// Material for MkDocs' page `icon`, kept when the icon bundle holds it.
+pub(super) struct HeroIcon;
+
+impl HeroIcon {
+    /// The bundled shortcode of `value`, such as `material-eye` for
+    /// `material/eye`; an icon outside the bundle is reported and dropped.
+    pub(super) fn parse(
+        value: Option<&str>,
+    ) -> anyhow::Result<Option<oxrdf::Literal>> {
+        let Some(value) = value else { return Ok(None) };
+        let shortcode = value.trim().replace('/', "-");
+        let found =
+            crate::publication::icon::IconShortcode::try_new(&shortcode)
+                .ok()
+                .map(|shortcode| {
+                    crate::publication::icon::Icon::from_source(
+                        shortcode,
+                        Default::default(),
+                    )
+                })
+                .transpose()?
+                .flatten();
+        if found.is_none() {
+            tracing::warn!(
+                code = "page-icon-unknown",
+                "page icon {value} is not in the bundled icon sets"
+            );
+            return Ok(None);
+        }
+        Ok(Some(oxrdf::Literal::new_simple_literal(
+            shortcode,
+        )))
+    }
+}

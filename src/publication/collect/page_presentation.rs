@@ -21,6 +21,9 @@ const BINDINGS: usize = 128;
 pub(super) struct Hints {
     pub subject:          Option<String>,
     pub hero:             Option<String>,
+    /// The hero's background image, an absolute URL subject to the remote
+    /// image allowlist.
+    pub hero_image:       Option<String>,
     pub fragment:         Option<String>,
     #[serde(default)]
     pub fragments:        BTreeMap<String, String>,
@@ -72,6 +75,20 @@ impl Hints {
     ) -> Result<Vec<Quad>> {
         // bounded: at most SECTIONS per kind and BINDINGS per binding kind.
         let mut quads = Vec::new();
+        if let Some(image) = &self.hero_image {
+            let url = url::Url::parse(image).map_err(|_| {
+                anyhow::anyhow!("hero_image {image:?} must be an absolute URL")
+            })?;
+            ensure!(
+                url.scheme() == "https" && image.len() <= 4096,
+                "hero_image must be an HTTPS URL of at most 4096 bytes"
+            );
+            quads.push(input.quad(
+                fragment,
+                "heroImage",
+                Literal::new_simple_literal(image),
+            ));
+        }
         for (property, anchors) in [
             ("panelSection", &self.panel_sections),
             ("featureSection", &self.feature_sections),

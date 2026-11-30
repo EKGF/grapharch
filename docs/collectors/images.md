@@ -25,7 +25,9 @@ They can also supply a publication's product logo.
 ![Product lifecycle](https://example.org/assets/lifecycle.svg)
 ```
 
-Supported Markdown collection workflows collect the referenced image separately.
+A remote image is used only when its host is on the publication's
+[remote image allowlist](#remote-images). Supported Markdown collection
+workflows then collect the referenced image separately.
 Repository Markdown can resolve a relative path such as
 `../assets/lifecycle.svg` within the selected Git revision. Rendering restores
 the retained bytes without fetching the image again. Supply meaningful
@@ -124,3 +126,47 @@ Image references expose `ga:imagePresentation` and `ga:imageColorScheme` triples
 Normalized Markdown stores combined options and ordinary titles in typed
 `grapharch:image { ... }` data so they survive export and restoration without
 reopening authoring files.
+
+## Remote images
+
+GraphArch never fetches or links images from arbitrary hosts. A profile, or a
+theme of its lineage, lists the hosts it allows, like Next.js
+`images.remotePatterns`. The list is empty by default:
+
+```turtle
+<urn:example:profile> ga:remoteImageSource <urn:example:photos> ;
+    ga:remoteImageDelivery "link" .
+<urn:example:photos> a ga:RemoteImageSource ;
+    ga:hostPattern "images.example.org" ;   # or "*.example.org"
+    ga:pathPrefix "/photos/" .              # optional
+```
+
+- **Allowed hosts.** Only credential-free HTTPS URLs without an explicit port
+  match. With `ga:remoteImageDelivery "link"`, the default, the website links
+  the image at its source URL, query parameters such as `?w=1200` included.
+  With `"vendor"`, the website serves the copy fetched at collection, so
+  readers never contact the image host.
+- **PDF.** A PDF always embeds the fetched copy, so it is complete offline.
+- **Fetching.** Fetching uses HTTPS only, with a 30 second timeout, at most
+  three redirects, an 8 MiB cap and PNG, JPEG or SVG content. SVG goes through
+  the same validation as local SVG.
+- **Cache.** Fetched images are kept by content hash in
+  `GRAPHARCH_CACHE_DIR`, `$XDG_CACHE_HOME/grapharch` or `~/.cache/grapharch`.
+  Each record holds its source URL, fetch date, digest and content type, and
+  the graph records the same provenance. `--offline` and pinned builds read
+  only this cache. An uncached image is reported (`remote-image-not-cached`)
+  and not embedded. A linked image still links.
+- **Disallowed hosts.** A remote image from any other host is not loaded:
+  its alternative text remains, and the build reports
+  `remote-image-disallowed`. The reference is recorded as a
+  `ga:DisallowedRemoteImage`. Under strict links, the default for explicit
+  configurations and for `--strict` builds, it fails the build.
+- **Status badges.** Badges such as shields.io are linked regardless of the
+  allowlist and never fetched.
+- **SVG.** An SVG may reference remote images only through `<image href>` to
+  an allowed HTTPS host. Every other external reference is rejected. A PDF
+  does not draw such nested remote images.
+
+An MkDocs import allows the hosts its mapped theme uses, declared in the
+[MkDocs mapping table](../usage/mkdocs.md). `material-ekgf` allows
+`images.unsplash.com`, the host of its theme card photos.

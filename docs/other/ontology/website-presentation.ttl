@@ -138,3 +138,65 @@ ga:edgeAnchor a owl:DatatypeProperty ;
     skos:scopeNote "A brand logo with 0 has its image outside the column and its wordmark at the column's start; an identity mark with 0.6 crosses the column's end at 60 % of its width. Without it, a mark sits inside the column. Narrow screens keep marks inside."@en ;
     rdfs:domain ga:BrandMark ;
     rdfs:range xsd:decimal .
+
+# Remote images: an explicit allowlist of hosts, empty by default, like
+# Next.js images.remotePatterns. Nothing is fetched or linked from any other
+# host.
+ga:RemoteImageSource a owl:Class ;
+    rdfs:label "Remote image source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An allowlist entry naming HTTPS hosts, and optionally a path prefix, from which a publication may use images."@en ;
+    dct:description "An allowlist entry naming HTTPS hosts, and optionally a path prefix, from which a publication may use images."@en .
+
+ga:remoteImageSource a owl:ObjectProperty ;
+    rdfs:label "Remote image source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Allows images from the hosts a ga:RemoteImageSource names; without any, no remote image is fetched, linked or embedded."@en ;
+    dct:description "Allows images from the hosts a ga:RemoteImageSource names; without any, no remote image is fetched, linked or embedded."@en ;
+    skos:scopeNote "The entries of the profile, else those of the nearest theme of its lineage declaring any, apply; up to 32 are supported. Status badges are linked regardless. A remote image from any other host is not loaded and yields a remote-image-disallowed warning, and fails a --strict build."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
+    rdfs:range ga:RemoteImageSource .
+
+ga:hostPattern a owl:DatatypeProperty ;
+    rdfs:label "Host pattern"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the host a remote image source allows: a host name such as images.example.org, or *. and a domain for any of its subdomains."@en ;
+    dct:description "Names the host a remote image source allows: a host name such as images.example.org, or *. and a domain for any of its subdomains."@en ;
+    skos:scopeNote "Only HTTPS URLs without credentials or an explicit port match."@en ;
+    rdfs:domain ga:RemoteImageSource ;
+    rdfs:range xsd:string .
+
+ga:pathPrefix a owl:DatatypeProperty ;
+    rdfs:label "Path prefix"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Limits a remote image source to URL paths starting with this absolute path."@en ;
+    dct:description "Limits a remote image source to URL paths starting with this absolute path."@en ;
+    rdfs:domain ga:RemoteImageSource ;
+    rdfs:range xsd:string .
+
+ga:remoteImageDelivery a owl:DatatypeProperty ;
+    rdfs:label "Remote image delivery"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Selects how a website delivers allowed remote images: \"link\", the default, links each at its source URL with its query; \"vendor\" serves the copy fetched at collection, so readers never contact the image host."@en ;
+    dct:description "Selects how a website delivers allowed remote images: \"link\", the default, links each at its source URL with its query; \"vendor\" serves the copy fetched at collection, so readers never contact the image host."@en ;
+    skos:scopeNote "PDF renderers always embed the fetched copy. Fetched images are kept by content hash in the user's cache with their source URL, fetch date, digest and content type; --offline and pinned builds read only that cache."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
+    rdfs:range xsd:string .
+
+ga:heroImage a owl:DatatypeProperty ;
+    rdfs:label "Hero image"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the background image of a page's hero, as an absolute image URL subject to the remote image allowlist."@en ;
+    dct:description "Gives the background image of a page's hero, as an absolute image URL subject to the remote image allowlist."@en ;
+    skos:scopeNote "Collected from the hero_image hint of a page's grapharch frontmatter."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .
+
+ga:heroIcon a owl:DatatypeProperty ;
+    rdfs:label "Hero icon"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the icon shown in a page's hero, as an icon set name and icon such as material/eye."@en ;
+    dct:description "Gives the icon shown in a page's hero, as an icon set name and icon such as material/eye."@en ;
+    skos:scopeNote "Collected from Material for MkDocs' icon frontmatter."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .

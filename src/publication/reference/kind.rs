@@ -11,6 +11,27 @@ pub(crate) enum ForgeObject {
     Discussion,
 }
 
+/// Whether the remote image allowlist (`ga:remoteImageSource`) allows a
+/// remote image's host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RemoteImageState {
+    /// Linked at its source URL.
+    Allowed,
+    /// Not loaded; a typed warning, and an error in strict builds.
+    Disallowed,
+}
+
+/// How a publication may use a remote image, as its lookup decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RemoteImageAccess {
+    /// The host is not on the allowlist.
+    Disallowed,
+    /// Allowed and delivered from its source URL.
+    Linked,
+    /// Allowed and delivered from the website's own copy.
+    Vendored,
+}
+
 /// The classified target of one reference.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ReferenceKind {
@@ -32,6 +53,8 @@ pub(crate) enum ReferenceKind {
     OwnSiteAbsolute,
     /// A status badge image; fetched never, so it can never fail a build.
     Badge,
+    /// A remote image, from a host the allowlist allows or not.
+    RemoteImage(RemoteImageState),
     /// Any other external location.
     External,
     /// A reference that resolves to nothing.
@@ -51,6 +74,10 @@ impl ReferenceKind {
             Self::SiblingSite => "SiblingSiteLink",
             Self::OwnSiteAbsolute => "OwnSiteLink",
             Self::Badge => "BadgeLink",
+            Self::RemoteImage(RemoteImageState::Allowed) => "RemoteImageLink",
+            Self::RemoteImage(RemoteImageState::Disallowed) => {
+                "DisallowedRemoteImage"
+            },
             Self::External => "ExternalLink",
             Self::Broken(_) => "BrokenLink",
         }

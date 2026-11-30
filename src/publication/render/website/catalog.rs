@@ -73,6 +73,9 @@ pub(in crate::publication::render) struct Catalog {
     pub(super) decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
     pub(super) last_updated:       HashMap<String, revisions::PageDates>,
+    /// The remote image allowlist and delivery of the target's profile.
+    pub(super) remote_images:
+        crate::publication::remote_image::RemoteImagePolicy,
 }
 impl Catalog {
     pub async fn read(plan: &Plan) -> Result<Self> {
@@ -111,6 +114,12 @@ impl Catalog {
             repository_files:   HashMap::new(),
             decisions:          HashMap::new(),
             last_updated:       HashMap::new(),
+            remote_images:
+                crate::publication::remote_image::RemoteImagePolicy::read(
+                    &plan.source,
+                    &plan.profile,
+                )
+                .await?,
         };
         let mut rows = plan.entries().await?;
         let mut current: Option<NamedNode> = None;

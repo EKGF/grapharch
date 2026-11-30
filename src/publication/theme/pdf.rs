@@ -60,8 +60,14 @@ impl PdfTheme {
                 };
                 match local {
                     // Website chrome a theme carries; websites read it.
-                    "baseTheme" | "brandLogo" | "identityMark" |
-                    "headerLink" | "siteFooter" | "contentEdgeRule" => {},
+                    "baseTheme" |
+                    "brandLogo" |
+                    "identityMark" |
+                    "headerLink" |
+                    "siteFooter" |
+                    "contentEdgeRule" |
+                    "remoteImageSource" |
+                    "remoteImageDelivery" => {},
                     "coverBlock" => {
                         let Term::NamedNode(block) = &row["value"] else {
                             bail!("theme {theme} ga:coverBlock must be an IRI")

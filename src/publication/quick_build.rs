@@ -71,6 +71,17 @@ pub struct BuildOptions {
 impl BuildOptions {
     /// Git and manifests only, lenient links: reproducible and network-free.
     pub fn offline() -> Self { Self { offline: true, ..Self::default() } }
+
+    /// An offline build reads remote images only from the cache.
+    pub fn image_cache_mode(
+        &self,
+    ) -> crate::publication::remote_image::CacheMode {
+        if self.offline {
+            crate::publication::remote_image::CacheMode::CacheOnly
+        } else {
+            crate::publication::remote_image::CacheMode::Network
+        }
+    }
 }
 
 impl BuildRequest {
@@ -139,7 +150,13 @@ impl BuildRequest {
                 project.as_str(),
                 target.as_str(),
                 4,
-                &super::collect::default_http_image_factory,
+                &|project, request| {
+                    super::collect::cached_http_image(
+                        project,
+                        request,
+                        self.options.image_cache_mode(),
+                    )
+                },
                 super::website::SourceConfiguration {
                     collector:        Arc::new(configuration),
                     mkdocs_metadata:  true,
@@ -162,7 +179,13 @@ impl BuildRequest {
                 project.as_str(),
                 target.as_str(),
                 4,
-                &super::collect::default_http_image_factory,
+                &|project, request| {
+                    super::collect::cached_http_image(
+                        project,
+                        request,
+                        self.options.image_cache_mode(),
+                    )
+                },
                 super::website::SourceConfiguration {
                     collector:        Arc::new(configuration),
                     mkdocs_metadata:  false,
@@ -210,6 +233,7 @@ impl BuildRequest {
             } else {
                 LinkPolicy::Lenient
             },
+            images:  self.options.image_cache_mode(),
         };
         if source == inventory.root &&
             let Some(rust) = RustSource::new(
@@ -285,12 +309,19 @@ impl BuildRequest {
             anyhow::bail!("invalid configured publication identities")
         };
         if super::Renderer::from_node(renderer)? == super::Renderer::Website {
-            let built = super::website::collect(
+            let built = super::website::collect_with_asset_factory(
                 root,
                 definitions,
                 project.as_str(),
                 target.as_str(),
                 4,
+                &|project, request| {
+                    super::collect::cached_http_image(
+                        project,
+                        request,
+                        self.options.image_cache_mode(),
+                    )
+                },
             )
             .await?;
             Ok((built.dataset, built.plan))
@@ -351,6 +382,8 @@ struct Repository {
     package: bool,
     web:     Option<url::Url>,
     policy:  LinkPolicy,
+    /// Whether remote images are fetched or read only from the cache.
+    images:  crate::publication::remote_image::CacheMode,
 }
 
 /// Collect an unconfigured tree of Markdown, RDF and images as one website.
@@ -454,9 +487,12 @@ async fn plain(
         document::rdf_pages(&dataset, &writer, &project, inventory, has_code)
             .await?;
         document::home(&dataset, &writer, &project, &title).await?;
-        let images =
-            super::collect::http_image_collectors(&dataset, project.as_str())
-                .await?;
+        let images = super::collect::http_image_collectors_in(
+            &dataset,
+            project.as_str(),
+            repository.images,
+        )
+        .await?;
         collect_all(images, &writer, 4).await?;
         let revisions = super::repository::page_revisions::collectors(
             &dataset,

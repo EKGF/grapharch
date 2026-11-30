@@ -47,6 +47,8 @@ struct Frontmatter {
     grapharch:     super::page_presentation::Hints,
     #[serde(flatten)]
     page:          super::page::PageHints,
+    /// Material for MkDocs' page icon, such as `material/eye`.
+    icon:          Option<String>,
     /// Material for MkDocs' per-page `hide` list.
     #[serde(default)]
     hide:          Vec<super::page_regions::HiddenRegion>,
@@ -433,6 +435,11 @@ impl Collector for MarkdownFile {
                 ));
             }
             metadata.extend(frontmatter.grapharch.quads(&input, &fragment)?);
+            if let Some(icon) = super::page_regions::HeroIcon::parse(
+                frontmatter.icon.as_deref(),
+            )? {
+                metadata.push(input.quad(&fragment, "heroIcon", icon));
+            }
             for region in &frontmatter.hide {
                 if let Some(region) = region.term() {
                     metadata.push(input.quad(
@@ -504,10 +511,15 @@ impl Collector for MarkdownFile {
             );
         }
         if self.3 {
+            // The hero's background image is an image reference of the page.
+            let described = match &frontmatter.grapharch.hero_image {
+                Some(image) => format!("{body}\n\n![Hero image]({image})\n"),
+                None => body.to_owned(),
+            };
             let images = super::markdown_images::describe(
                 &input,
                 self.1.as_deref(),
-                body,
+                &described,
                 self.6.as_deref(),
             )
             .await?;

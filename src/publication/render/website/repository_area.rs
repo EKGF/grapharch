@@ -221,6 +221,7 @@ impl Area {
             let body = self.body(topic, software)?;
             let html = shell::render(plan, header, shell::Page {
                 report: true,
+                hero_background: None,
                 panels: &[],
                 presentation: &project::Presentation::default(),
                 extra_head: "",

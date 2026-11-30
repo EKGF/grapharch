@@ -75,6 +75,23 @@ async fn regular_markdown_records_deduplicable_image_inputs_without_fetching_the
         1,
         "same URL must have one project-wide image identity"
     );
+    // Only hosts on the allowlist of a target's profile are collected.
+    let configuration = source.path().join("project.ttl");
+    std::fs::write(
+        &configuration,
+        r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+<urn:test:project> ga:target <urn:test:site> . <urn:test:site> ga:profile <urn:test:profile> .
+<urn:test:profile> a ga:Profile ; ga:remoteImageSource <urn:test:images> .
+<urn:test:images> a ga:RemoteImageSource ; ga:hostPattern "example.org" .
+"#,
+    )?;
+    grapharch::publication::collect::RdfFile::new(
+        "urn:test:project",
+        "urn:collector:configuration",
+        configuration,
+    )?
+    .collect(&writer)
+    .await?;
     let calls = std::sync::atomic::AtomicUsize::new(0);
     let recorded = tempfile::tempdir()?;
     let work =
@@ -99,9 +116,22 @@ async fn regular_markdown_records_deduplicable_image_inputs_without_fetching_the
     Ok(())
 }
 
-#[tokio::test]
-async fn two_regular_markdown_pages_publish_shared_recorded_image_from_restored_kg()
--> Result<()> {
+/// A published website and PDF of two pages sharing one remote image, with
+/// `profile` statements about `<urn:test:profile>`.
+struct Published {
+    /// The two pages' HTML, read before the PDF render.
+    pages:      Vec<String>,
+    /// The website's image assets and their bytes.
+    images:     Vec<(String, Vec<u8>)>,
+    /// The PDF's Typst source.
+    typst:      String,
+    /// The PDF's copies of the website's image assets.
+    pdf_images: Vec<Vec<u8>>,
+    /// Whether a PDF was produced.
+    pdf:        bool,
+}
+
+async fn publish_shared_image(profile: &str) -> Result<Published> {
     use grapharch::publication::{
         assembly::Assembler,
         plan::TargetPlanner,
@@ -111,12 +141,15 @@ async fn two_regular_markdown_pages_publish_shared_recorded_image_from_restored_
     let definitions = source.path().join("project.ttl");
     std::fs::write(
         &definitions,
-        r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> . @prefix dct:<http://purl.org/dc/terms/> .
+        format!(
+            r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> . @prefix dct:<http://purl.org/dc/terms/> .
 <urn:test:project> a ga:Project ; dct:title "Recorded Markdown sources" ; ga:target <urn:test:site>, <urn:test:pdf> .
-<urn:test:scope> a ga:Scope . <urn:test:profile> a ga:Profile ; ga:theme ga:ReaderTheme .
+<urn:test:scope> a ga:Scope . <urn:test:profile> a ga:Profile ; ga:theme ga:ReaderTheme {profile} .
+<urn:test:images> a ga:RemoteImageSource ; ga:hostPattern "example.org" .
 <urn:test:site> a ga:Target ; dct:title "Recorded Markdown website" ; ga:scope <urn:test:scope> ; ga:profile <urn:test:profile> ; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ; ga:destination "site" .
 <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:test:pdf> a ga:Target ; dct:title "Recorded Markdown review" ; ga:scope <urn:test:scope> ; ga:profile <urn:test:profile> ; ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; ga:publisher <urn:grapharch:example-authority> ; ga:destination "review" .
-"#,
+"#
+        ),
     )?;
     for (name, route) in [("Home", "/"), ("Second", "/second/")] {
         std::fs::write(source.path().join(format!("{name}.md")), format!("---\ntitle: {name}\npermalink: {route}\ngrapharch:\n  subject: urn:page:{name}\n---\n# {name}\n\n![Shared recorded badge](https://example.org/badge.svg)\n"))?;
@@ -156,42 +189,114 @@ async fn two_regular_markdown_pages_publish_shared_recorded_image_from_restored_
     else {
         panic!("site required")
     };
-    let images: Vec<_> = site
+    let pages = ["index.html", "second/index.html"]
+        .into_iter()
+        .map(|path| std::fs::read_to_string(site.directory.join(path)))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    let images = site
         .manifest
         .files
         .iter()
         .filter(|path| path.starts_with("assets/"))
-        .collect();
-    assert_eq!(
-        images.len(),
-        1,
-        "shared URL must have one emitted file"
-    );
-    for path in ["index.html", "second/index.html"] {
-        let html = std::fs::read_to_string(site.directory.join(path))?;
-        assert!(html.contains("alt=\"Shared recorded badge\""));
-        assert!(!html.contains("src=\"https://example.org/badge.svg\""));
-        assert!(
-            html.contains(images[0]),
-            "page must reference the retained image route"
-        );
-    }
+        .map(|path| {
+            Ok((
+                path.clone(),
+                std::fs::read(site.directory.join(path))?,
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
     let PublishOutcome::Published(review) =
         publisher.render(&pdf, output.path()).await?
     else {
         panic!("PDF required")
     };
     let typst = std::fs::read_to_string(review.typst_source())?;
-    assert_eq!(typst.matches("#image(").count(), 2);
+    let pdf_images = images
+        .iter()
+        .map(|(path, _)| std::fs::read(review.source.join(path)))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    let pdf = std::fs::read(review.pdf().expect("published PDF edition"))?
+        .starts_with(b"%PDF-");
+    drop(site);
+    Ok(Published { pages, images, typst, pdf_images, pdf })
+}
+
+#[tokio::test]
+async fn vendored_remote_images_publish_one_retained_copy() -> Result<()> {
+    let Published { pages, images, typst, pdf_images, pdf } =
+        publish_shared_image(
+            "; ga:remoteImageSource <urn:test:images> ; \
+             ga:remoteImageDelivery \"vendor\"",
+        )
+        .await?;
     assert_eq!(
-        std::fs::read(site.directory.join(images[0]))?,
-        std::fs::read(review.source.join(images[0]))?
+        images.len(),
+        1,
+        "shared URL must have one emitted file"
+    );
+    for html in &pages {
+        assert!(html.contains("alt=\"Shared recorded badge\""));
+        assert!(!html.contains("src=\"https://example.org/badge.svg\""));
+        assert!(
+            html.contains(&images[0].0),
+            "page must reference the retained image route"
+        );
+    }
+    assert_eq!(typst.matches("#image(").count(), 2);
+    assert_eq!(images[0].1, pdf_images[0]);
+    assert!(pdf);
+    Ok(())
+}
+
+#[tokio::test]
+async fn allowed_remote_images_are_linked_on_the_website_and_embedded_in_pdf()
+-> Result<()> {
+    let Published { pages, images, typst, pdf, .. } =
+        publish_shared_image("; ga:remoteImageSource <urn:test:images>")
+            .await?;
+    assert!(
+        pages[0].contains("src=\"https://example.org/badge.svg\""),
+        "{}",
+        pages[0]
     );
     assert!(
-        std::fs::read(review.pdf().expect("published PDF edition"))?
-            .starts_with(b"%PDF-")
+        images.is_empty(),
+        "a linked image is not copied to the website"
     );
+    // The PDF is complete without the network: the image is embedded.
+    assert_eq!(typst.matches("#image(").count(), 2);
+    assert!(pdf);
     Ok(())
+}
+
+#[tokio::test]
+async fn remote_images_of_hosts_not_on_the_allowlist_are_not_loaded()
+-> Result<()> {
+    // Lenient links: a typed warning, and the image is not loaded.
+    let Published { pages, typst, .. } = publish_shared_image(
+        ". <urn:test:project> ga:linkPolicy ga:LenientLinks",
+    )
+    .await?;
+    assert!(!pages[0].contains("<img"), "{}", pages[0]);
+    assert!(
+        pages[0].contains("Shared recorded badge"),
+        "alt text remains"
+    );
+    assert_eq!(typst.matches("#image(").count(), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn strict_builds_fail_on_a_disallowed_remote_image() {
+    let error = publish_shared_image("")
+        .await
+        .err()
+        .expect("strict failure");
+    assert!(
+        format!("{error:#}")
+            .contains("not on the ga:remoteImageSource allowlist"),
+        "{error:#}"
+    );
 }
 
 #[tokio::test]

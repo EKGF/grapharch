@@ -495,3 +495,10 @@ header and footer; other pages retain their documentation navigation. Existing
 `feature_sections`, `resource_sections`, `panel_sections`, and `card_icons`
 hints select how ordinary Markdown sections are presented. No second theme or
 copy of the page's prose is needed.
+
+`hero_image` gives the hero a background image URL, for example
+`grapharch: {hero: introduction, hero_image: https://images.example.org/a.jpg}`.
+The image is subject to the [remote image allowlist](../collectors/images.md#remote-images).
+Material's page `icon` (such as `icon: material/eye`) puts that bundled icon in
+the hero. The EKGF documentation theme presents an introduction hero as
+Material's theme card banner, inside the documentation layout.

@@ -387,7 +387,13 @@ async fn selected_image_reference_without_retained_bytes_is_still_an_error()
         "ga:url \"https://example.org/badge.svg\" ; ga:asset ex:image .",
         "ga:url \"https://example.org/badge.svg\" ; ga:asset ex:missing-image \
          .",
-    );
+    )
+    // An allowed remote image must have retained bytes.
+    .replace(
+        "ex:profile a ga:Profile ;",
+        "ex:profile a ga:Profile ; ga:remoteImageSource ex:images ;",
+    ) + "ex:images a ga:RemoteImageSource ; ga:hostPattern \
+                        \"example.org\" .\n";
     std::fs::write(&path, selected)?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;

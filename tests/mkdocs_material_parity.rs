@@ -354,3 +354,34 @@ fn material_type_scales_with_the_root_size_and_heroes_are_image_cards()
     assert!(guide.contains("project-hero project-hero-introduction"));
     Ok(())
 }
+
+#[test]
+fn material_ekgf_hero_images_load_from_the_mapped_allowlist() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    material_ekgf_site(root.path(), MATERIAL_EKGF);
+    write(
+        root.path(),
+        "docs/guide/index.md",
+        "---\nicon: material/eye\ngrapharch:\n  hero: introduction\n  hero_image: \
+         https://images.unsplash.com/photo-1497436072909?auto=format&w=1200&q=80\n---\n\
+         # Guide\n\nScalable traceability.\n",
+    );
+    git(root.path(), &["add", "."], None);
+    git(
+        root.path(),
+        &["commit", "-q", "-m", "hero"],
+        Some("2025-07-01T00:00:00Z"),
+    );
+    let site = build(root.path());
+    let guide = page(&site, "guide/index.html");
+    // images.unsplash.com is on material-ekgf's allowlist: linked, query kept.
+    assert!(
+        guide.contains(
+            "style=\"background-image:url(&quot;https://images.unsplash.com/photo-1497436072909?auto=format&amp;w=1200&amp;q=80&quot;)\""
+        ),
+        "{guide}"
+    );
+    assert!(guide.contains("class=\"project-hero-icon\""));
+    assert!(guide.contains("data-icon=\"material-eye\""));
+    Ok(())
+}

@@ -9,6 +9,8 @@ use {
         ReferenceForm,
         ReferenceKind,
         ReferenceLookup,
+        RemoteImageAccess,
+        RemoteImageState,
     },
     anyhow::Result,
     url::Url,
@@ -58,8 +60,12 @@ impl ReferenceLookup for Site {
         )))
     }
 
-    fn collected_image(&self, url: &Url) -> bool {
-        url.host_str() == Some("img.example")
+    fn remote_image(&self, url: &Url) -> RemoteImageAccess {
+        match url.host_str() {
+            Some("img.example") => RemoteImageAccess::Vendored,
+            Some("photos.example") => RemoteImageAccess::Linked,
+            _ => RemoteImageAccess::Disallowed,
+        }
     }
 }
 
@@ -196,9 +202,27 @@ fn every_kind_is_decided_from_the_table() {
             None,
         ),
         (
+            "https://cla-assistant.io/readme/badge/EKGF/GraphArch",
+            true,
+            ReferenceKind::Badge,
+            None,
+        ),
+        (
             "https://img.example/a.png",
             true,
             ReferenceKind::Asset,
+            None,
+        ),
+        (
+            "https://photos.example/a.png?w=1200&q=80",
+            true,
+            ReferenceKind::RemoteImage(RemoteImageState::Allowed),
+            None,
+        ),
+        (
+            "https://elsewhere.example/a.png",
+            true,
+            ReferenceKind::RemoteImage(RemoteImageState::Disallowed),
             None,
         ),
         (
@@ -249,4 +273,33 @@ fn broken_references_are_text_unless_strict() {
             "{value}"
         );
     }
+}
+
+#[test]
+fn allowed_remote_images_keep_their_query_and_disallowed_ones_have_no_href() {
+    let allowed = classify("https://photos.example/a.png?w=1200&q=80", true);
+    assert_eq!(
+        allowed.href.as_deref(),
+        Some("https://photos.example/a.png?w=1200&q=80")
+    );
+    assert_eq!(allowed.kind.term(), "RemoteImageLink");
+    let disallowed = classify("https://elsewhere.example/a.png", true);
+    assert_eq!(disallowed.href, None);
+    assert_eq!(disallowed.kind.term(), "DisallowedRemoteImage");
+    // A link (not an image) to the same host stays an external link.
+    assert_eq!(
+        classify("https://elsewhere.example/a.png", false).kind,
+        ReferenceKind::External
+    );
+    // Strict builds fail on a disallowed remote image.
+    assert!(
+        ReferenceClassifier::new(&Site, LinkPolicy::Strict)
+            .classify(
+                "https://elsewhere.example/a.png",
+                "docs/guide.md",
+                "docs/guide/",
+                true
+            )
+            .is_err()
+    );
 }

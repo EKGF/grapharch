@@ -39,6 +39,7 @@ impl Report<'_> {
         let html = shell::render(plan, header, shell::Page {
             report: true,
             hidden: super::page_regions::PageRegions::default(),
+            hero_background: None,
             panels: &[],
             presentation: &project::Presentation::default(),
             extra_head: "<meta name=\"robots\" content=\"noindex,follow\">",

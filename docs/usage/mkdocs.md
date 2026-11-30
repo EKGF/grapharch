@@ -70,6 +70,8 @@ Material's presentation options become profile switches and footer content:
 | `extra.social` | `ga:socialLink` icons in a footer group with `ga:socialLinks` |
 | `copyright` | `dct:rights` of the profile, shown in the footer |
 | `pymdownx.smartsymbols`, `mdx_emdash`, `smarty` | `ga:smartSymbols true`: `---` and `--` as em and en dashes, arrows, ©, ®, ™, ±, ≠ and fractions outside code |
+| Mapped theme's image hosts | `ga:remoteImageSource` of the website's theme; `material-ekgf` allows `images.unsplash.com` |
+| Page `icon` | `ga:heroIcon`: the bundled icon shown in the page's hero |
 | Page `hide: [navigation, toc]` | `ga:hiddenRegion` of the page: no sidebar or no outline on that page |
 
 Other features are reported as warnings. Every page collected from Git shows
