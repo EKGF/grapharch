@@ -81,6 +81,9 @@ impl BuildStoreOptions {
     }
 }
 
+mod args;
+pub use args::{BuildFamilyArgs, BuildSiteArgs, ReasonArgs};
+
 /// Independently executable publication operations using a persistent shared
 /// dataset.
 #[derive(Subcommand)]
@@ -127,28 +130,7 @@ pub enum PublicationCommand {
     },
     /// Collect a documentation tree and publish its logical topics as a
     /// website.
-    BuildSite {
-        /// Emit one versioned JSON result object on stdout; logs use stderr.
-        #[arg(long)]
-        json:        bool,
-        #[arg(long)]
-        source:      PathBuf,
-        #[arg(long)]
-        definitions: PathBuf,
-        #[arg(long)]
-        project:     String,
-        #[arg(long)]
-        target:      String,
-        #[arg(long)]
-        output_root: PathBuf,
-        #[arg(long, default_value_t = 4)]
-        concurrency: usize,
-        /// Edition of this build: `default` for the declared default branch,
-        /// otherwise the branch slug, `pr-<number>` or release version.
-        /// Required whenever the target renders a PDF.
-        #[arg(long, value_parser = edition)]
-        edition:     Option<Edition>,
-    },
+    BuildSite(BuildSiteArgs),
     /// Run every declared showcase, retain reports and KGs, and fail if any
     /// case fails.
     VerifyGallery {
@@ -165,45 +147,7 @@ pub enum PublicationCommand {
     },
     /// Collect an explicitly registered family of RDF ontologies and publish
     /// its reference.
-    BuildFamily {
-        /// Emit one versioned JSON result object on stdout; logs use stderr.
-        #[arg(long)]
-        json:             bool,
-        #[command(flatten)]
-        backend:          Box<BuildStoreOptions>,
-        /// YAML list of stable collector identities and endpoint graph
-        /// queries.
-        #[arg(long,conflicts_with_all=["source","local_repository","github","git_repository"])]
-        sparql_sources:   Option<PathBuf>,
-        #[arg(long, required_unless_present_any = ["local_repository", "github", "git_repository", "sparql_sources"], conflicts_with_all = ["local_repository", "github", "git_repository"])]
-        source:           Option<PathBuf>,
-        /// Read a local Git clone's working tree directly.
-        #[arg(long, conflicts_with_all = ["github", "git_repository"])]
-        local_repository: Option<PathBuf>,
-        /// Read OWNER/REPO on GitHub through a bare Git cache.
-        #[arg(long, conflicts_with = "git_repository")]
-        github:           Option<String>,
-        /// Read any remote Git URL through a bare Git cache.
-        #[arg(long)]
-        git_repository:   Option<String>,
-        /// Branch, full tag ref, or commit ID (defaults to remote HEAD).
-        #[arg(long)]
-        git_ref:          Option<String>,
-        /// Bare-cache parent directory (defaults to the system temp cache).
-        #[arg(long)]
-        git_cache:        Option<PathBuf>,
-        #[command(flatten)]
-        explicit:         Box<ExplicitDefinitions>,
-        #[arg(long)]
-        output_root:      PathBuf,
-        #[arg(long, default_value_t = 4)]
-        concurrency:      usize,
-        /// Edition of this build: `default` for the declared default branch,
-        /// otherwise the branch slug, `pr-<number>` or release version.
-        /// Required whenever the target renders a PDF.
-        #[arg(long, value_parser = edition)]
-        edition:          Option<Edition>,
-    },
+    BuildFamily(BuildFamilyArgs),
     /// Render a pinned target plan without rereading its original sources.
     Render {
         #[command(flatten)]
@@ -262,32 +206,7 @@ pub enum PublicationCommand {
         source_url: Option<String>,
     },
     /// Run the exact RDFS subclass profile over one explicit logical graph.
-    Reason {
-        #[command(flatten)]
-        store:         StoreOptions,
-        #[arg(long)]
-        project:       String,
-        #[arg(long, value_parser = ["rdfs-subclass"])]
-        profile:       String,
-        /// Select one original named graph by its IRI.
-        #[arg(
-            long,
-            required_unless_present = "default_graph",
-            conflicts_with = "default_graph"
-        )]
-        graph:         Option<String>,
-        /// Select the original default graph.
-        #[arg(long)]
-        default_graph: bool,
-        #[arg(long)]
-        rounds:        std::num::NonZeroU32,
-        #[arg(long)]
-        inferred:      std::num::NonZeroU64,
-        #[arg(long)]
-        matches:       std::num::NonZeroU64,
-        #[arg(long)]
-        scratch_bytes: std::num::NonZeroU64,
-    },
+    Reason(ReasonArgs),
     /// Pin current complete source contributions without copying their
     /// assertions.
     Snapshot {
@@ -442,7 +361,7 @@ pub async fn run(
             }
             report.ensure_success()?;
         },
-        PublicationCommand::BuildFamily {
+        PublicationCommand::BuildFamily(BuildFamilyArgs {
             json,
             backend,
             sparql_sources,
@@ -456,7 +375,7 @@ pub async fn run(
             output_root,
             concurrency,
             edition,
-        } => {
+        }) => {
             let ExplicitDefinitions { definitions, project, target } =
                 explicit.as_ref();
             ensure!(*concurrency > 0, "concurrency must be positive");
@@ -591,7 +510,7 @@ pub async fn run(
                 );
             }
         },
-        PublicationCommand::BuildSite {
+        PublicationCommand::BuildSite(BuildSiteArgs {
             json,
             source,
             definitions,
@@ -600,7 +519,7 @@ pub async fn run(
             output_root,
             concurrency,
             edition,
-        } => {
+        }) => {
             let built = super::website::collect(
                 source,
                 definitions,
@@ -806,7 +725,7 @@ pub async fn run(
             task.await??;
             result?;
         },
-        PublicationCommand::Reason {
+        PublicationCommand::Reason(ReasonArgs {
             store,
             project,
             profile,
@@ -816,7 +735,7 @@ pub async fn run(
             inferred,
             matches,
             scratch_bytes,
-        } => {
+        }) => {
             ensure!(
                 profile == "rdfs-subclass",
                 "unsupported reasoning profile: {profile}"
