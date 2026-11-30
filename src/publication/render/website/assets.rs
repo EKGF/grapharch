@@ -18,6 +18,13 @@ impl PageWriter<'_> {
         while let Some(row) = assets.next().await? {
             let id = crate::publication::render::model::node(&row["asset"])?;
             let asset = catalog.page(id)?;
+            // A linked remote image is served by its host, not copied.
+            if catalog.remote_images.delivery() ==
+                crate::publication::remote_image::Delivery::Link &&
+                catalog.remote_images.allows_text(&asset.source)
+            {
+                continue;
+            }
             ensure!(
                 asset.binary,
                 "selected publication asset must be binary"
@@ -59,9 +66,13 @@ impl PageWriter<'_> {
                         as u64,
                     "image exceeds byte budget"
                 );
-                crate::publication::image_assets::validate(
+                // An SVG may reference only remote images the profile allows.
+                crate::publication::image_assets::validate_with(
                     &tokio::fs::read(&output).await?,
                     mime.value(),
+                    crate::publication::image_assets::SvgRemoteImages::Allowed(
+                        &catalog.remote_images,
+                    ),
                 )?;
             }
             files.push(asset.route.clone());

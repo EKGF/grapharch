@@ -66,6 +66,12 @@ pub(super) async fn read(
         bytes.len() == size && hex::encode(Sha256::digest(&bytes)) == digest,
         "image asset size or digest mismatch"
     );
-    crate::publication::image_assets::validate(&bytes, mime)?;
+    // The publishing website checks remote <image> references against its
+    // allowlist when it writes the asset.
+    crate::publication::image_assets::validate_with(
+        &bytes,
+        mime,
+        crate::publication::image_assets::SvgRemoteImages::Https,
+    )?;
     Ok(bytes)
 }

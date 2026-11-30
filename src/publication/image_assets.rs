@@ -11,7 +11,44 @@ pub(crate) const IMAGE_CHUNK_BYTES: usize = 48 * 1024;
 pub(crate) const MAX_IMAGE_CHUNKS: usize =
     MAX_IMAGE_BYTES.div_ceil(IMAGE_CHUNK_BYTES);
 pub(crate) const MAX_PUBLICATION_IMAGE_BYTES: usize = 32 * 1024 * 1024;
+/// Which SVG `<image>` elements referencing remote images an image check
+/// accepts.
+#[derive(Clone, Copy)]
+pub(crate) enum SvgRemoteImages<'a> {
+    /// None: an SVG must be self-contained.
+    Forbidden,
+    /// Any credential-free HTTPS image; collection accepts them because the
+    /// allowlist applies where the SVG is published.
+    Https,
+    /// Only those the publishing profile's allowlist allows.
+    Allowed(&'a crate::publication::remote_image::RemoteImagePolicy),
+}
+
+impl SvgRemoteImages<'_> {
+    fn allows(self, value: &str) -> bool {
+        let Ok(url) = url::Url::parse(value) else {
+            return false;
+        };
+        let https = url.scheme() == "https" &&
+            url.username().is_empty() &&
+            url.password().is_none();
+        match self {
+            Self::Forbidden => false,
+            Self::Https => https,
+            Self::Allowed(policy) => https && policy.allows(&url),
+        }
+    }
+}
+
 pub(crate) fn validate(bytes: &[u8], mime: &str) -> Result<()> {
+    validate_with(bytes, mime, SvgRemoteImages::Forbidden)
+}
+
+pub(crate) fn validate_with(
+    bytes: &[u8],
+    mime: &str,
+    remote: SvgRemoteImages<'_>,
+) -> Result<()> {
     ensure!(
         !bytes.is_empty() && bytes.len() <= MAX_IMAGE_BYTES,
         "image exceeds 8 MiB budget or is empty"
@@ -91,6 +128,16 @@ pub(crate) fn validate(bytes: &[u8], mime: &str) -> Result<()> {
                 count += 1;
                 ensure!(count <= 4096, "SVG exceeds element budget");
                 let tag = element.tag_name().name().to_ascii_lowercase();
+                // An <image> of an allowed remote host is the one external
+                // reference an SVG may make.
+                let remote_image = tag == "image" &&
+                    element.attributes().all(|attribute| {
+                        let name = attribute.name().to_ascii_lowercase();
+                        name != "href" || remote.allows(attribute.value())
+                    }) &&
+                    element.attributes().any(|attribute| {
+                        attribute.name().eq_ignore_ascii_case("href")
+                    });
                 // Label content is checked against its own allowlist.
                 if element.ancestors().skip(1).any(is_foreign_object) {
                     continue;
@@ -102,25 +149,29 @@ pub(crate) fn validate(bytes: &[u8], mime: &str) -> Result<()> {
                     continue;
                 }
                 ensure!(
-                    !matches!(
-                        tag.as_str(),
-                        "script" |
-                            "foreignobject" |
-                            "iframe" |
-                            "object" |
-                            "embed" |
-                            "image" |
-                            "use" |
-                            "audio" |
-                            "video" |
-                            "animate" |
-                            "animatetransform" |
-                            "set"
-                    ),
+                    remote_image ||
+                        !matches!(
+                            tag.as_str(),
+                            "script" |
+                                "foreignobject" |
+                                "iframe" |
+                                "object" |
+                                "embed" |
+                                "image" |
+                                "use" |
+                                "audio" |
+                                "video" |
+                                "animate" |
+                                "animatetransform" |
+                                "set"
+                        ),
                     "unsupported active or external SVG element: {tag}"
                 );
                 for attribute in element.attributes() {
                     let name = attribute.name().to_ascii_lowercase();
+                    if remote_image && name == "href" {
+                        continue; // checked against the allowlist above
+                    }
                     let value = attribute.value();
                     let compact = value
                         .to_ascii_lowercase()
@@ -207,6 +258,54 @@ fn is_foreign_object(node: roxmltree::Node<'_, '_>) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn svg_image_elements_need_an_allowed_host() {
+        use crate::publication::remote_image::{
+            Delivery,
+            RemoteImagePolicy,
+            RemoteImageSource,
+        };
+        let svg = |href: &str| {
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg"><image href="{href}" width="10" height="10"/></svg>"#
+            )
+        };
+        let allowed = svg("https://images.example.org/a.png?w=10");
+        let other = svg("https://elsewhere.example/a.png");
+        let policy = RemoteImagePolicy::with_sources(
+            vec![
+                RemoteImageSource::try_new("images.example.org", None).unwrap(),
+            ],
+            Delivery::Link,
+        );
+        let allows = super::SvgRemoteImages::Allowed(&policy);
+        assert!(
+            super::validate_with(allowed.as_bytes(), "image/svg+xml", allows)
+                .is_ok()
+        );
+        assert!(
+            super::validate_with(other.as_bytes(), "image/svg+xml", allows)
+                .is_err()
+        );
+        assert!(super::validate(allowed.as_bytes(), "image/svg+xml").is_err());
+        assert!(
+            super::validate_with(
+                svg("http://images.example.org/a.png").as_bytes(),
+                "image/svg+xml",
+                allows
+            )
+            .is_err()
+        );
+        assert!(
+            super::validate_with(
+                svg("data:image/png;base64,AA").as_bytes(),
+                "image/svg+xml",
+                super::SvgRemoteImages::Https
+            )
+            .is_err()
+        );
+    }
+
     #[test]
     fn svg_navigation_links_are_local_anchors_without_external_fetches() {
         let local = r#"<svg xmlns="http://www.w3.org/2000/svg"><a href="/concept/example/#definition"><text>Example</text></a></svg>"#;

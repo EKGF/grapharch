@@ -201,8 +201,17 @@ impl PageWriter<'_> {
             }
             let hidden =
                 super::page_regions::PageRegions::read(plan, id).await?;
+            let hero_background = match &presentation.hero_image {
+                Some(image) => {
+                    super::remote_images::RemoteImageUse::href(
+                        image, page, catalog, &prefix,
+                    )?
+                },
+                None => None,
+            };
             let html = shell::render(plan, header, shell::Page {
                 hidden,
+                hero_background: hero_background.as_deref(),
                 panels: &panels,
                 presentation: &presentation,
                 extra_head: &extra_head,

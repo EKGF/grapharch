@@ -115,3 +115,10 @@ html body.ekgf-documentation .site-layout article .project-hero-introduction h1{
 html body.ekgf-documentation .project-hero-introduction p,html body.ekgf-documentation .project-hero-introduction p:first-child:not(:has(a)){margin:.5rem 0 0;max-width:none;font-size:.875rem;line-height:1.4;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.9)}
 html body.ekgf-documentation .project-section{padding:0;border:0;background:none}
 html body.ekgf-documentation .project-section>.project-container{max-width:none}
+/* A hero image fills the banner behind a light tint, as material-ekgf's
+   theme cards; the icon precedes the title. */
+html body.ekgf-documentation .project-hero-introduction{gap:1rem;position:relative;isolation:isolate;overflow:hidden}
+html body.ekgf-documentation .project-hero-introduction[data-hero-image]{background-size:cover;background-position:center 40%;background-repeat:no-repeat}
+html body.ekgf-documentation .project-hero-introduction[data-hero-image]::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,rgba(48,63,159,.15),rgba(25,118,210,.1))}
+html body.ekgf-documentation .project-hero-icon{display:inline-flex;flex:none;color:#fff;filter:drop-shadow(0 .25rem .75rem rgba(15,23,42,.3))}
+html body.ekgf-documentation .project-hero-icon svg{display:block;width:3.25rem;height:3.25rem}

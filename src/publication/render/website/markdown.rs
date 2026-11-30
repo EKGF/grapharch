@@ -100,6 +100,24 @@ pub(super) fn render(
                 {
                     continue;
                 }
+                match super::remote_images::RemoteImageUse::decide(
+                    dest_url, page, catalog,
+                )? {
+                    super::remote_images::RemoteImageUse::Linked(href) => {
+                        let hints =
+                            crate::publication::image_hints::ImageHints::parse(
+                                title,
+                            )?;
+                        *dest_url = href.into();
+                        *title = hints.title.unwrap_or_default().into();
+                        continue;
+                    },
+                    super::remote_images::RemoteImageUse::Omitted => {
+                        unlinked.push(index);
+                        continue;
+                    },
+                    super::remote_images::RemoteImageUse::Collected => {},
+                }
                 let hints =
                     crate::publication::image_hints::ImageHints::parse(title)?;
                 let key = (page.id.as_str().into(), dest_url.to_string());
@@ -261,12 +279,14 @@ fn unlink(events: &mut Vec<Event<'_>>, starts: &[usize]) {
         let mut depth = 0usize;
         for (offset, event) in events[start + 1..].iter().enumerate() {
             match event {
-                Event::Start(Tag::Link { .. }) => depth += 1,
-                Event::End(TagEnd::Link) if depth == 0 => {
+                Event::Start(Tag::Link { .. } | Tag::Image { .. }) => {
+                    depth += 1;
+                },
+                Event::End(TagEnd::Link | TagEnd::Image) if depth == 0 => {
                     remove[start + 1 + offset] = true;
                     break;
                 },
-                Event::End(TagEnd::Link) => depth -= 1,
+                Event::End(TagEnd::Link | TagEnd::Image) => depth -= 1,
                 _ => {},
             }
         }

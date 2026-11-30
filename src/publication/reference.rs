@@ -21,7 +21,12 @@ pub(crate) use {
         ReferenceLookup,
     },
     form::ReferenceForm,
-    kind::{Classification, ReferenceKind},
+    kind::{
+        Classification,
+        ReferenceKind,
+        RemoteImageAccess,
+        RemoteImageState,
+    },
     record::{FILE as RECORD_FILE, ReferenceRecorder, graph},
     tables::badge as is_badge,
 };

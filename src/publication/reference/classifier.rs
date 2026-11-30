@@ -2,7 +2,12 @@
 use {
     super::{
         form::ReferenceForm,
-        kind::{Classification, ReferenceKind},
+        kind::{
+            Classification,
+            ReferenceKind,
+            RemoteImageAccess,
+            RemoteImageState,
+        },
         tables,
     },
     anyhow::{Result, bail},
@@ -85,8 +90,8 @@ pub(crate) trait ReferenceLookup {
     /// The forge blob URL of a repository file the page links to.
     fn repository_file(&self, page: &str, link: &str)
     -> Option<Result<String>>;
-    /// Whether `url` is an image of this page that was collected, not fetched.
-    fn collected_image(&self, url: &Url) -> bool;
+    /// How the remote image allowlist lets the page use the image at `url`.
+    fn remote_image(&self, url: &Url) -> RemoteImageAccess;
 }
 
 /// Decides the kind of each reference; never performs I/O.
@@ -110,7 +115,12 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
         route: &str,
         image: bool,
     ) -> Result<Classification> {
-        if let Some(href) = self.lookup.semantic(value)? {
+        // A remote image is decided by the remote image allowlist, not by
+        // whether a copy was collected.
+        let remote_image = image &&
+            Url::parse(value)
+                .is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
+        if !remote_image && let Some(href) = self.lookup.semantic(value)? {
             return Ok(Classification::new(ReferenceKind::Page, href));
         }
         let prefix = "../".repeat(route.matches('/').count());
@@ -154,6 +164,15 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
         {
             bail!("{source}: {reason}")
         }
+        if classification.kind ==
+            ReferenceKind::RemoteImage(RemoteImageState::Disallowed) &&
+            self.policy == LinkPolicy::Strict
+        {
+            bail!(
+                "{source}: remote image {value} is from a host not on the \
+                 ga:remoteImageSource allowlist"
+            )
+        }
         Ok(classification)
     }
 
@@ -183,11 +202,26 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
                 url,
             ));
         }
-        if image && self.lookup.collected_image(url) {
-            return Ok(Classification::external(
-                ReferenceKind::Asset,
-                url,
-            ));
+        if image {
+            return Ok(match self.lookup.remote_image(url) {
+                RemoteImageAccess::Vendored => {
+                    Classification::external(ReferenceKind::Asset, url)
+                },
+                RemoteImageAccess::Linked => {
+                    Classification::external(
+                        ReferenceKind::RemoteImage(RemoteImageState::Allowed),
+                        url,
+                    )
+                },
+                RemoteImageAccess::Disallowed => {
+                    Classification {
+                        kind: ReferenceKind::RemoteImage(
+                            RemoteImageState::Disallowed,
+                        ),
+                        href: None,
+                    }
+                },
+            });
         }
         if let Some(local) = self.lookup.own_site(url) {
             return Ok(Classification::new(

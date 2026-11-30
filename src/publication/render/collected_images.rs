@@ -162,6 +162,12 @@ impl Images {
                     retained,
                 "unsafe collected reference URL {url}"
             );
+            // A remote image that was not fetched (its host is not allowed,
+            // or an offline build had no cached copy) has no retained asset.
+            let asset = asset.filter(|asset| {
+                images.assets.contains_key(asset) ||
+                    !matches!(parsed.scheme(), "https" | "http")
+            });
             if let Some(asset) = &asset {
                 ensure!(
                     matches!(parsed.scheme(), "https" | "http") || retained,
@@ -219,14 +225,18 @@ impl Images {
         fragment: &NamedNode,
         original: &str,
     ) -> Result<Option<&str>> {
-        let reference = self
-            .references
-            .get(&(fragment.clone(), original.into()))
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "Markdown image has no collected asset: {original}"
-                )
-            })?;
+        let Some(reference) =
+            self.references.get(&(fragment.clone(), original.into()))
+        else {
+            // A remote image not on the allowlist, or not fetched or
+            // cached, has no retained copy; the caller reports it.
+            if url::Url::parse(original)
+                .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+            {
+                return Ok(None);
+            }
+            anyhow::bail!("Markdown image has no collected asset: {original}")
+        };
         Ok(reference.asset.as_ref().map(|asset| {
             self.assets
                 .get(asset)

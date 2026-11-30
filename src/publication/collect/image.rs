@@ -6,6 +6,7 @@ use {
         RDF_TYPE,
         dataset::identity,
         image_assets::{self, MAX_IMAGE_BYTES},
+        remote_image::{CacheMode, RemoteImageCache},
         term,
         writer::ContributionStream,
     },
@@ -21,6 +22,7 @@ pub struct HttpImage {
     url:       String,
     processor: String,
     id:        NamedNode,
+    cache:     Option<(RemoteImageCache, CacheMode)>,
 }
 impl HttpImage {
     pub fn new(project: &str, url: &str) -> Result<Self> {
@@ -38,10 +40,26 @@ impl HttpImage {
             processor: identity("http-image-collector", &[project, url])
                 .into_string(),
             id:        identity("image-asset", &[project, url]),
+            cache:     None,
         })
     }
 
+    /// Keep fetched bytes in `cache`; with [`CacheMode::CacheOnly`] the
+    /// image comes only from the cache.
+    pub fn with_cache(
+        mut self,
+        cache: RemoteImageCache,
+        mode: CacheMode,
+    ) -> Self {
+        self.cache = Some((cache, mode));
+        self
+    }
+
     pub fn id(&self) -> NamedNode { self.id.clone() }
+
+    async fn fetch(&self) -> Result<(Vec<u8>, String)> {
+        self.fetch_bytes().await
+    }
 }
 #[async_trait]
 impl Collector for HttpImage {
@@ -54,6 +72,67 @@ impl Collector for HttpImage {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
+        let cached = match &self.cache {
+            Some((cache, CacheMode::CacheOnly)) => {
+                match cache.lookup(&self.url).await? {
+                    Some(cached) => cached,
+                    None => {
+                        // Offline: an uncached image is absent; rendering
+                        // reports it, and links it where delivery allows.
+                        tracing::warn!(
+                            code = "remote-image-not-cached",
+                            "remote image {} is not cached; an offline build \
+                             does not fetch it",
+                            self.url
+                        );
+                        return Ok("remote-image-not-cached-v1".into());
+                    },
+                }
+            },
+            Some((cache, CacheMode::Network)) => {
+                let (bytes, mime) = self.fetch().await?;
+                image_assets::validate(&bytes, &mime)?;
+                cache.store(&self.url, &bytes, &mime).await?
+            },
+            None => {
+                let (bytes, mime) = self.fetch().await?;
+                return ImageAsset {
+                    project:   &self.project,
+                    processor: &self.processor,
+                    source:    &self.url,
+                    id:        &self.id,
+                }
+                .write(&bytes, &mime, stream)
+                .await;
+            },
+        };
+        let revision = ImageAsset {
+            project:   &self.project,
+            processor: &self.processor,
+            source:    &self.url,
+            id:        &self.id,
+        }
+        .write(&cached.bytes, &cached.mime, stream)
+        .await?;
+        stream
+            .write(Quad::new(
+                self.id.clone(),
+                NamedNode::new_unchecked("http://purl.org/dc/terms/created"),
+                Literal::new_typed_literal(
+                    cached.fetched.to_rfc3339(),
+                    NamedNode::new_unchecked(
+                        "http://www.w3.org/2001/XMLSchema#dateTime",
+                    ),
+                ),
+                GraphName::DefaultGraph,
+            ))
+            .await?;
+        Ok(revision)
+    }
+}
+
+impl HttpImage {
+    async fn fetch_bytes(&self) -> Result<(Vec<u8>, String)> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
@@ -104,14 +183,7 @@ impl Collector for HttpImage {
             );
             bytes.extend_from_slice(&chunk);
         }
-        ImageAsset {
-            project:   &self.project,
-            processor: &self.processor,
-            source:    &self.url,
-            id:        &self.id,
-        }
-        .write(&bytes, &mime, stream)
-        .await
+        Ok((bytes, mime))
     }
 }
 
@@ -146,7 +218,12 @@ impl ImageAsset<'_> {
         mime: &str,
         stream: &mut ContributionStream,
     ) -> Result<String> {
-        image_assets::validate(bytes, mime)?;
+        // The allowlist applies where the image is published.
+        image_assets::validate_with(
+            bytes,
+            mime,
+            image_assets::SvgRemoteImages::Https,
+        )?;
         let digest = hex::encode(Sha256::digest(bytes));
         let extension = match mime {
             "image/svg+xml" => "svg",

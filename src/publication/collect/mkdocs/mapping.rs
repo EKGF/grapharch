@@ -30,14 +30,21 @@ struct Entry {
 /// The parsed mapping table.
 pub(super) struct Mappings {
     // bounded: at most MAX_ENTRIES entries.
-    entries: Vec<Entry>,
+    entries:   Vec<Entry>,
+    /// The statements of described resources a token names, such as a
+    /// remote image source with its host pattern.
+    // bounded: the compile-time table.
+    resources: BTreeMap<NamedNode, Vec<(NamedNode, Term)>>,
 }
 
 /// The presentation an MkDocs configuration selects through the table.
 pub(super) struct Selection {
-    pub theme:  Option<NamedNode>,
+    pub theme:     Option<NamedNode>,
     // bounded: the tokens of the matching table entries.
-    pub tokens: Vec<(NamedNode, Term)>,
+    pub tokens:    Vec<(NamedNode, Term)>,
+    /// Statements about resources the tokens name, declared alongside.
+    // bounded: the compile-time table.
+    pub resources: Vec<(NamedNode, NamedNode, Term)>,
 }
 
 impl Mappings {
@@ -85,14 +92,28 @@ impl Mappings {
                 "MkDocs mapping table exceeds {MAX_ENTRIES} entries"
             );
         }
+        let mut resources = BTreeMap::new();
         for (subject, class) in &types {
+            if *class == term("RemoteImageSource") {
+                let entry = by_subject.remove(subject).unwrap_or_default();
+                let mut statements = entry.tokens;
+                statements.push((
+                    NamedNode::new_unchecked(RDF_TYPE),
+                    class.clone().into(),
+                ));
+                resources.insert(subject.clone(), statements);
+                continue;
+            }
             ensure!(
                 *class == term("MkDocsMapping") ||
                     *class == term("MaterialColor"),
                 "mapping table entry {subject} has unknown class {class}"
             );
         }
-        Ok(Self { entries: by_subject.into_values().collect() })
+        Ok(Self {
+            entries: by_subject.into_values().collect(),
+            resources,
+        })
     }
 
     /// The theme and tokens for a configuration of theme `theme_name` listing
@@ -111,15 +132,35 @@ impl Mappings {
                 entry.plugin_name.as_deref() == Some(plugin.as_str())
             })
         });
-        let mut selection = Selection { theme: None, tokens: Vec::new() };
+        let mut selection = Selection {
+            theme:     None,
+            tokens:    Vec::new(),
+            resources: Vec::new(),
+        };
         for entry in by_plugin.chain(by_theme) {
             if selection.theme.is_none() {
                 selection.theme.clone_from(&entry.mapped_theme);
             }
             for (predicate, value) in &entry.tokens {
-                if !selection.tokens.iter().any(|(known, _)| known == predicate)
+                let repeatable = matches!(value, Term::NamedNode(node) if self.resources.contains_key(node));
+                if repeatable ||
+                    !selection
+                        .tokens
+                        .iter()
+                        .any(|(known, _)| known == predicate)
                 {
                     selection.tokens.push((predicate.clone(), value.clone()));
+                }
+                if let Term::NamedNode(node) = value &&
+                    let Some(statements) = self.resources.get(node)
+                {
+                    for (p, o) in statements {
+                        selection.resources.push((
+                            node.clone(),
+                            p.clone(),
+                            o.clone(),
+                        ));
+                    }
                 }
             }
         }
@@ -160,6 +201,11 @@ mod tests {
                 .any(|(p, _)| p == &crate::publication::term("contentWidth"))
         );
         assert!(table.select(Some("mkdocs"), &[]).theme.is_none());
+        // material-ekgf's stylesheet loads its theme photos from Unsplash.
+        assert!(selection.resources.iter().any(|(_, p, o)| {
+            p == &crate::publication::term("hostPattern") &&
+                matches!(o, oxrdf::Term::Literal(l) if l.value() == "images.unsplash.com")
+        }));
         assert_eq!(table.color("deep-orange"), Some("#ff6e42"));
         assert_eq!(table.color("Indigo"), Some("#4051b5"));
         assert_eq!(table.color("custom"), None);

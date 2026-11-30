@@ -2,7 +2,12 @@
 //! inputs after the Markdown batch has completed. No source file is reopened.
 use {
     super::{Collector, HttpImage, LocalImageFile, source::FileInput},
-    crate::publication::{dataset::Dataset, term, view::RevisionView},
+    crate::publication::{
+        dataset::Dataset,
+        remote_image::{CacheMode, RemoteImageCache, RemoteImagePolicy},
+        term,
+        view::RevisionView,
+    },
     anyhow::{Result, ensure},
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     pulldown_cmark::{Event, Parser, Tag},
@@ -33,7 +38,20 @@ pub(crate) fn default_http_image_factory(
     project: &str,
     request: &HttpImageRequest,
 ) -> Result<Arc<dyn Collector>> {
-    Ok(Arc::new(HttpImage::new(project, &request.url)?))
+    cached_http_image(project, request, CacheMode::Network)
+}
+
+/// The bounded HTTPS collector keeping images in the user's remote image
+/// cache; `CacheMode::CacheOnly` never contacts the image host.
+pub(crate) fn cached_http_image(
+    project: &str,
+    request: &HttpImageRequest,
+    mode: CacheMode,
+) -> Result<Arc<dyn Collector>> {
+    Ok(Arc::new(
+        HttpImage::new(project, &request.url)?
+            .with_cache(RemoteImageCache::user()?, mode),
+    ))
 }
 
 fn generated_binding<'a>(
@@ -211,11 +229,19 @@ pub async fn http_image_collectors(
     dataset: &Dataset,
     project: &str,
 ) -> Result<Vec<Arc<dyn Collector>>> {
-    http_image_collectors_with_factory(
-        dataset,
-        project,
-        &default_http_image_factory,
-    )
+    http_image_collectors_in(dataset, project, CacheMode::Network).await
+}
+
+/// Image collectors that fetch, or with [`CacheMode::CacheOnly`] read only
+/// the remote image cache, as an offline build does.
+pub async fn http_image_collectors_in(
+    dataset: &Dataset,
+    project: &str,
+    mode: CacheMode,
+) -> Result<Vec<Arc<dyn Collector>>> {
+    http_image_collectors_with_factory(dataset, project, &|project, request| {
+        cached_http_image(project, request, mode)
+    })
     .await
 }
 
@@ -248,6 +274,7 @@ pub async fn http_image_collectors_with_factory(
              ?asset"
         ))
         .await?;
+    let policy = project_policy(&view, project).await?;
     let mut requests = BTreeMap::new();
     let mut count = 0;
     while let Some(row) = rows.next().await? {
@@ -276,6 +303,10 @@ pub async fn http_image_collectors_with_factory(
             url.value().len() <= 4096,
             "image request URL exceeds byte budget"
         );
+        if !policy.allows_text(url.value()) {
+            // Not on the allowlist: never fetched. Rendering reports it.
+            continue;
+        }
         let image = HttpImage::new(project, url.value())?;
         ensure!(
             image.id() == *asset,
@@ -393,4 +424,33 @@ mod binding_tests {
             .is_none()
         );
     }
+}
+
+/// The remote image allowlist of every profile the project's targets use:
+/// an image any of them allows is collected.
+async fn project_policy(
+    view: &RevisionView,
+    project: &str,
+) -> Result<RemoteImagePolicy> {
+    let pattern = view.pattern(
+        &format!(
+            "<{project}> {} ?target . ?target {} ?profile",
+            term("target"),
+            term("profile")
+        ),
+        0,
+    );
+    let mut rows = view
+        .dataset()
+        .select(format!(
+            "SELECT DISTINCT ?profile WHERE {{ {pattern} }} LIMIT 64"
+        ))
+        .await?;
+    let mut policy = RemoteImagePolicy::default();
+    while let Some(row) = rows.next().await? {
+        if let Term::NamedNode(profile) = &row["profile"] {
+            policy.merge(RemoteImagePolicy::read(view, profile).await?);
+        }
+    }
+    Ok(policy)
 }

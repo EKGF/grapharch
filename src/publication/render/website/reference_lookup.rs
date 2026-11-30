@@ -4,7 +4,10 @@ use {
         catalog::{Catalog, Page},
         site_registry::Destination,
     },
-    crate::publication::reference::{LookupPage, ReferenceLookup},
+    crate::publication::{
+        reference::{LookupPage, ReferenceLookup, RemoteImageAccess},
+        remote_image::Delivery,
+    },
     anyhow::Result,
     url::Url,
 };
@@ -89,9 +92,16 @@ impl ReferenceLookup for PageLookup<'_> {
             .get(&(page.id.as_str().into(), value.into()))
         {
             Some((_, _, Some(asset))) => {
-                let target = catalog.pages.get(asset).ok_or_else(|| {
-                    anyhow::anyhow!("image link asset is not selected")
-                })?;
+                let Some(target) = catalog.pages.get(asset) else {
+                    // A remote image that was not collected is decided by
+                    // the remote image allowlist instead.
+                    if url::Url::parse(value).is_ok_and(|url| {
+                        matches!(url.scheme(), "http" | "https")
+                    }) {
+                        return Ok(None);
+                    }
+                    anyhow::bail!("image link asset is not selected")
+                };
                 Ok(Some(format!("{}{}", self.prefix(), target.route)))
             },
             Some((path, url, None)) if !catalog.sources.contains_key(path) => {
@@ -167,5 +177,14 @@ impl ReferenceLookup for PageLookup<'_> {
             .map(|links| links.href(page, link))
     }
 
-    fn collected_image(&self, _url: &Url) -> bool { false }
+    fn remote_image(&self, url: &Url) -> RemoteImageAccess {
+        let policy = &self.catalog.remote_images;
+        if !policy.allows(url) {
+            RemoteImageAccess::Disallowed
+        } else if policy.delivery() == Delivery::Vendor {
+            RemoteImageAccess::Vendored
+        } else {
+            RemoteImageAccess::Linked
+        }
+    }
 }

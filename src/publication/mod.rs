@@ -32,6 +32,7 @@ pub mod plan;
 pub mod quick_build;
 pub(crate) mod rdf_target;
 pub(crate) mod reference;
+pub mod remote_image;
 pub mod render;
 pub(crate) mod repository;
 pub mod revision_build;

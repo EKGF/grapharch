@@ -23,6 +23,8 @@ pub(super) struct Page<'a> {
     pub previous_next:    &'a str,
     pub outline:          &'a str,
     pub hidden:           super::page_regions::PageRegions,
+    /// The decided href of the hero's background image.
+    pub hero_background:  Option<&'a str>,
 }
 
 pub(super) fn render(
@@ -270,11 +272,15 @@ pub(super) fn render(
         String::new()
     };
     let body = if project_page || hero_card {
-        super::project::sections(
+        super::hero_media::HeroMedia {
+            background: page.hero_background,
+            icon:       page.presentation.hero_icon.as_deref(),
+        }
+        .apply(&super::project::sections(
             &format!("{heading}{}", page.body),
             page.panels,
             page.presentation,
-        )?
+        )?)?
     } else {
         page.body.into()
     };
