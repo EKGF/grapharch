@@ -26,7 +26,10 @@ Documentation, Code, Data and Repository; see
 | `/data-elements/` | `/data/elements/` |
 | Repository tab → `/repository/releases/` | Repository tab → `/repository/`, an overview of the four topics |
 
-Data Elements moved from the Documentation sidebar to the Data section. The
+Data Elements moved from the Documentation sidebar to the Data section. An
+RDF file declaring an ontology, SHACL shapes or a SKOS concept scheme moved
+from `/reference/<file>/` to `/data/ontologies/<file>/`, `/data/shapes/<file>/`
+or `/data/taxonomies/<file>/`. The
 code sidebar is a `nav.section-navigation`, no longer `nav.code-navigation`.
 
 ## Footer navigation renders as columns (0.2.42)

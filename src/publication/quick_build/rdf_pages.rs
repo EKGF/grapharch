@@ -67,6 +67,7 @@ pub(super) async fn rdf_pages(
     let mut has_home = has_home(dataset, &view).await?;
     let mut any = false;
     let mut documented: BTreeMap<NamedNode, String> = BTreeMap::new(); // bounded: shared 20,000 subject budget.
+    let mut models = super::rdf_models::ModelIndexes::default();
     for path in inventory
         .files
         .iter()
@@ -115,7 +116,15 @@ pub(super) async fn rdf_pages(
         }
         any = true;
         let page = identity("quick-rdf-page", &[project.as_str(), &relative]);
-        let title = if let Some(root) = terms.first() {
+        let model = if has_home {
+            super::rdf_models::ModelKind::of(&source_view).await?
+        } else {
+            None
+        };
+        let kind = model.as_ref().map(|(kind, _)| *kind);
+        let title = if let Some(root) =
+            model.as_ref().map(|(_, root)| root).or(terms.first())
+        {
             label(&source_view, root).await?
         } else {
             None
@@ -126,14 +135,28 @@ pub(super) async fn rdf_pages(
                 .to_string_lossy()
                 .replace(['-', '_'], " ")
         });
-        let route = if has_home {
-            format!(
-                "reference/{}/",
-                crate::publication::collect::page::slug(&relative)
-            )
-        } else {
-            has_home = true;
-            String::new()
+        let slug = crate::publication::collect::page::slug(&relative);
+        let route = match kind {
+            _ if !has_home => {
+                has_home = true;
+                String::new()
+            },
+            Some(kind) => format!("{}{slug}/", kind.route()),
+            None => format!("reference/{slug}/"),
+        };
+        let placement = match kind {
+            Some(kind) if !route.is_empty() => {
+                models
+                    .add(
+                        project,
+                        kind,
+                        &page,
+                        (&title, &relative),
+                        terms.len(),
+                    )?
+                    .to_vec()
+            },
+            _ => Vec::new(),
         };
         let mut stream = writer
             .begin_stage(
@@ -155,7 +178,10 @@ pub(super) async fn rdf_pages(
             quad(&page, "route", Literal::new_simple_literal(route)),
             quad(&page, "navigationHidden", Literal::from(false)),
             quad(&page, "navigationOrder", Literal::from(500)),
-        ] {
+        ]
+        .into_iter()
+        .chain(placement)
+        {
             stream.write(q).await?;
         }
         for (order, subject) in terms.into_iter().enumerate() {
@@ -197,6 +223,7 @@ pub(super) async fn rdf_pages(
         }
         stream.complete().await?;
     }
+    models.write(writer, project).await?;
     ensure!(
         any || has_code ||
             inventory

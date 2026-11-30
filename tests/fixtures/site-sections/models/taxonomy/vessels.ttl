@@ -1,0 +1,5 @@
+@prefix vt: <https://example.test/vessel-types/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+vt:scheme a skos:ConceptScheme ; skos:prefLabel "Vessel types"@en .
+vt:ferry a skos:Concept ; skos:prefLabel "Ferry"@en ; skos:inScheme vt:scheme .

@@ -1,0 +1,6 @@
+@prefix ex: <https://example.test/harbour/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://example.test/harbour> a owl:Ontology ; rdfs:label "Harbour ontology"@en .
+ex:Berth a owl:Class ; rdfs:label "Berth"@en ; rdfs:comment "A place where a vessel moors."@en .

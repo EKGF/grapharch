@@ -10,6 +10,7 @@ mod overlay;
 pub(crate) mod pinned;
 mod plain;
 mod quads;
+mod rdf_models;
 mod rdf_pages;
 mod request;
 

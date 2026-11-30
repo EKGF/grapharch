@@ -1,0 +1,6 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ex: <https://example.test/harbour/> .
+@prefix shape: <https://example.test/harbour/shape/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+shape:Berth a sh:NodeShape ; rdfs:label "Berth shape"@en ; sh:targetClass ex:Berth .
