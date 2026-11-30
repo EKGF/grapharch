@@ -21,7 +21,6 @@ pub(super) struct FieldRow {
 /// One distribution and its preview.
 pub(super) struct Distribution {
     pub(super) iri:        NamedNode,
-    pub(super) title:      String,
     pub(super) path:       String,
     pub(super) route:      String,
     pub(super) media_type: NamedNode,
@@ -50,12 +49,11 @@ impl Catalog {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?d ?title ?path ?media ?format ?size ?rows \
-                 ?statements ?truncated ?modified WHERE {{ {} {} {} {} {} {} \
-                 OPTIONAL {{ {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} }} \
-                 OPTIONAL {{ {} {} }} }} ORDER BY ?path",
+                "SELECT ?d ?path ?media ?format ?size ?rows ?statements \
+                 ?truncated ?modified WHERE {{ {} {} {} {} {} OPTIONAL {{ {} \
+                 }} OPTIONAL {{ {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} {} }} \
+                 }} ORDER BY ?path",
                 p(&format!("?d a <{DCAT}Distribution>"), 0),
-                p(&format!("?d <{DCT}title> ?title"), 1),
                 p(
                     &format!("?d {} ?path", term("distributionPath")),
                     2
@@ -93,8 +91,8 @@ impl Catalog {
             ensure!(
                 !distributions.contains_key(&path) &&
                     !distributions.values().any(|known| known.iri == iri),
-                "distribution {iri} has more than one title, path, media \
-                 type, format, size or date"
+                "distribution {iri} has more than one path, media type, \
+                 format, size or date"
             );
             ensure!(
                 distributions.len() < MAX_DISTRIBUTIONS,
@@ -102,7 +100,6 @@ impl Catalog {
                  distributions"
             );
             distributions.insert(path.clone(), Distribution {
-                title: text(&row["title"])?,
                 route: route::of(&path)?,
                 path,
                 media_type: named(&row["media"])?,

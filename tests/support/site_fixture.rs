@@ -67,6 +67,24 @@ pub async fn build_prepared(
     Ok(Built { _root: root, source, output })
 }
 
+/// Build a fixture as a user does: `grapharch build --offline --output out .`
+/// run inside the repository, with a relative source and output.
+pub async fn build_in_place(fixture: &str) -> Result<Built> {
+    let (root, source) = prepare(fixture)?;
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--output", "../output", "."])
+        .current_dir(&source)
+        .output()
+        .await?;
+    ensure!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let output = root.path().join("output");
+    Ok(Built { _root: root, source, output })
+}
+
 /// Copy and build a fixture.
 pub async fn build(fixture: &str) -> Result<Built> {
     let (root, source) = prepare(fixture)?;
