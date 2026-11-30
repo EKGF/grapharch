@@ -6,6 +6,7 @@ mod decorations;
 mod edge_anchor;
 mod flag;
 mod footer;
+mod footer_group;
 mod footer_license;
 mod footer_link;
 mod footer_markdown;
@@ -22,8 +23,10 @@ pub(super) use {
     chrome_sources::ChromeSources,
     decorations::Decorations,
     footer::SiteFooter,
+    footer_group::FooterGroup,
     identity::SiteIdentity,
     options::Options,
+    social::SocialLinks,
     status_band::StatusBand,
     theme_tokens::ThemeTokens,
 };

@@ -164,7 +164,8 @@ For OWL class diagrams, install Java and PlantUML on `PATH` first. Smetana, the
 layout engine used by GraphArch, is included in PlantUML; Graphviz is not required.
 The GraphArch GitHub Action installs a checksum-verified renderer during setup.
 Markdown-only builds and rendering a retained documentation graph do not invoke
-PlantUML. A configured publication profile can turn the diagrams off, so
+PlantUML. A configured publication profile, or a
+[site overlay](site-overlays.md) of this build, can turn the diagrams off, so
 its build needs neither tool; on a Linux machine without fontconfig, the
 action's setup supplies the fonts Java needs. See
 [OWL class diagrams](../features/owl-class-diagrams.md#turn-class-diagrams-off)
@@ -238,10 +239,14 @@ For an existing MkDocs repository, the same command reads `mkdocs.yml` or
 See [Import MkDocs sites](mkdocs.md) for supported constructs, explicit diagnostics,
 and the distinction between content import and theme reproduction.
 
-A root `grapharch.ttl`, `project.ttl`, or `.grapharch/project.ttl` is treated as explicit configuration:
-a single configured target uses the existing configured publication pipeline.
-Invalid configuration remains an error. For multiple targets or another
-configuration filename, use the explicit publication commands below.
+A root `grapharch.ttl`, `project.ttl`, or `.grapharch/project.ttl` is read as
+configuration. If it declares only a `ga:SiteOverlay`, its theme, site
+registry, exclusions and disabled renderers are layered on this generated
+website, which keeps its header, sidebar and footer; see
+[Refine a zero-configuration site](site-overlays.md). If it declares a
+`ga:Project`, its single target uses the configured publication pipeline
+instead. Invalid configuration remains an error. For multiple targets or
+another configuration filename, use the explicit publication commands below.
 
 ## Publish your project
 

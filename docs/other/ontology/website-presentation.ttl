@@ -200,3 +200,21 @@ ga:heroIcon a owl:DatatypeProperty ;
     skos:scopeNote "Collected from Material for MkDocs' icon frontmatter."@en ;
     rdfs:domain ga:Page ;
     rdfs:range xsd:string .
+
+ga:SiteOverlay a owl:Class ;
+    rdfs:label "Zero-configuration site overlay"@en ;
+    rdfs:subClassOf ga:Profile ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
+    dct:description "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
+    skos:scopeNote "Declare exactly one overlay in grapharch.ttl, project.ttl or .grapharch/project.ttl, without a ga:Project, ga:Target or ga:Scope. It serves as the generated target's profile, so profile statements on it apply: ga:theme (whose ga:baseTheme chain must end at a catalogue theme with the repository layout, such as ga:RepositoryTheme or ga:ReaderTheme), ga:siteRegistry with ga:relatedSitesTitle, ga:disableRenderer, ga:footerGroup, and ga:navigation, which replaces only the region it declares. ga:excludeSourcePath and ga:excludeSourcePattern on the overlay narrow source discovery. A configuration that declares a ga:Project replaces the generated website instead."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:overlay> a ga:SiteOverlay ; ga:theme <urn:example:brand> ; ga:excludeSourcePath \"drafts\" ; ga:disableRenderer ga:OwlClassDiagramRenderer . <urn:example:brand> a ga:Theme ; ga:baseTheme ga:RepositoryTheme ; ga:accent \"#0b6e4f\" ; ga:linkColor \"accent\" ."@en .
+
+ga:relatedSitesTitle a owl:DatatypeProperty ;
+    rdfs:label "Related sites title"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the column of the generated repository footer that lists the other websites of the profile's ga:siteRegistry."@en ;
+    dct:description "Names the column of the generated repository footer that lists the other websites of the profile's ga:siteRegistry."@en ;
+    skos:scopeNote "Without it the column is titled Related sites. Each registered website other than the site's own repository is listed in registry order under its dct:title, or its repository path when it has none. The column is omitted when no other website is registered."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:string .

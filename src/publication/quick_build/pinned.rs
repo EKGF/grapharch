@@ -3,7 +3,7 @@ use {
     super::{
         super::{collect::Collector, dataset::identity, plan::ResolvedPlan},
         discover::Inventory,
-        plain,
+        plain::plain,
     },
     crate::publication::{
         dataset::Dataset,
@@ -33,14 +33,20 @@ pub(crate) async fn collect(
     extra: Vec<Arc<dyn Collector>>,
     license_assets: &[PathBuf],
 ) -> Result<(Dataset, ResolvedPlan)> {
+    ensure!(
+        super::discover::configuration(root).await?.is_none(),
+        "a zero-configuration tree cannot contain GraphArch configuration; \
+         use the exact-revision runner"
+    );
     let mut inventory = Inventory::read(
         root,
         &root.join(".grapharch-output"),
         crate::publication::source_walk::SourceBudget::DEFAULT,
+        None,
     )
     .await?;
     ensure!(
-        inventory.definitions.is_none() && inventory.mkdocs.is_none(),
+        inventory.mkdocs.is_none(),
         "a zero-configuration tree cannot contain GraphArch or MkDocs \
          configuration; use the exact-revision or MkDocs runner"
     );
@@ -55,7 +61,7 @@ pub(crate) async fn collect(
         .discover(root)
         .await;
     let project = identity("quick-project", &[source]);
-    let repository = super::Repository {
+    let repository = super::plain::Repository {
         name:     facts.name(),
         package:  facts.has_package(),
         web:      facts.forge.as_ref().map(|forge| forge.web_url()),
@@ -75,5 +81,5 @@ pub(crate) async fn collect(
         source.to_owned(),
         facts,
     )));
-    plain(&inventory, project, extra, &repository).await
+    plain(&inventory, project, extra, &repository, None).await
 }

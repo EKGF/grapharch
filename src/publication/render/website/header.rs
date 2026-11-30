@@ -19,6 +19,8 @@ pub(super) struct Header {
     pub(super) navigation:           navigation::Navigations,
     pub(super) chrome:               site_chrome::Options,
     pub(super) footer:               Option<site_chrome::SiteFooter>,
+    /// Columns the profile adds to the generated footer.
+    pub(super) footer_additions:     super::footer_additions::FooterAdditions,
     pub(super) status_band:          site_chrome::StatusBand,
     pub(super) decorations:          site_chrome::Decorations,
     /// The documented software project, when the repository was discovered.

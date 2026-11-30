@@ -65,8 +65,9 @@ applies to every output, unlike `ga:classDiagrams false`, which omits already
 generated diagrams from a PDF only. `ga:OwlClassDiagramRenderer` is the one
 value accepted; any other renderer or a literal fails the build. Authored
 [PlantUML diagrams](../collectors/plantuml.md) still require the local
-renderer. A build without a profile, such as `grapharch build`, always draws
-class diagrams, as do `ga:VocabularyReferenceDocumentor` uses.
+renderer. `grapharch build` takes the switch from a
+[site overlay](../usage/site-overlays.md); without one it draws class
+diagrams, as do `ga:VocabularyReferenceDocumentor` uses.
 
 ## What the arrows mean
 

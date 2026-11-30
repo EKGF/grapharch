@@ -1,0 +1,87 @@
+---
+title: Refine a zero-configuration site
+parent: Usage
+nav_order: 2
+permalink: /usage/site-overlays/
+grapharch:
+  subject: urn:grapharch:docs:usage:site-overlays
+---
+# Refine a zero-configuration site
+
+`grapharch build` publishes a repository without any configuration: the
+Documentation and Repository header, the generated Guides sidebar and the
+column footer all come from the repository itself. A **site overlay** adds to
+that website instead of replacing it. It suits a family of repositories, each
+publishing its own site, that share a brand colour and link to one another.
+
+## Declare an overlay
+
+Put one `ga:SiteOverlay` in `.grapharch/project.ttl` (or a root `grapharch.ttl`
+or `project.ttl`). It needs no `ga:Project`, `ga:Target`, `ga:Scope` or
+profile; the generated website keeps its own.
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:theme <urn:example:brand> ;
+    ga:siteRegistry ( <urn:example:records> <urn:example:models> ) ;
+    ga:excludeSourcePath "drafts" ;
+    ga:excludeSourcePattern "**/NOTES.md" ;
+    ga:disableRenderer ga:OwlClassDiagramRenderer .
+
+<urn:example:brand> a ga:Theme ;
+    ga:baseTheme ga:RepositoryTheme ;
+    ga:accent "#0b6e4f" ;
+    ga:linkColor "accent" .
+
+<urn:example:records> a ga:RegisteredSite ; dct:title "Records" ;
+    ga:repository <https://github.com/example-org/records> ;
+    ga:url "https://example-org.github.io/records/" .
+<urn:example:models> a ga:RegisteredSite ; dct:title "Models" ;
+    ga:repository <https://github.com/example-org/models> ;
+    ga:url "https://example-org.github.io/models/" ;
+    ga:contentSource "docs" ; ga:gitRef "main" .
+```
+
+`grapharch build --offline --strict .` then publishes the same website as
+without the file, with these statements layered on top:
+
+| Statement | Effect |
+| --- | --- |
+| `ga:theme` | Theme tokens such as `ga:accent` and `ga:linkColor` restyle the generated layout. The theme's `ga:baseTheme` chain must end at a catalogue theme with the repository layout of the generated website: `ga:RepositoryTheme` (the default), `ga:ReaderTheme`, `ga:SpecificationTheme` or `ga:OverviewTheme`. An EKGF theme, which brings its own header and footer, fails the build. |
+| `ga:siteRegistry` | Links into a registered repository lead to its website, as described in [Link sibling websites](self-hosting.md#link-sibling-websites). The footer gains a **Related sites** column listing every registered website other than this one, by `dct:title` or repository path. `ga:relatedSitesTitle "…"` renames the column. |
+| `ga:excludeSourcePath`, `ga:excludeSourcePattern` | Discovery skips an exact file or directory subtree, or every match of a glob, relative to the repository root. |
+| `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams, so the build needs neither PlantUML nor Java. |
+| `ga:footerGroup` | Adds a titled column, with a `dct:description` or `ga:footerLink` entries, after the generated footer columns. |
+
+## Replace one region
+
+The overlay is the generated target's profile, so it can also replace a single
+generated region with a `ga:navigation` tree for that `ga:navigationRegion`.
+Regions it does not declare stay generated:
+
+- `"primary"` replaces the Documentation tab; the Repository tab follows it;
+- `"sidebar"` replaces the generated Guides tree;
+- `"footer"` replaces the Documentation, Repository and Resources columns.
+  Each top-level entry heads a column listing its descendants. The Related
+  sites column and `ga:footerGroup` columns follow.
+
+A navigation tree without entries fails the build and names its region.
+A `ga:siteFooter` replaces the whole footer, as on any profile.
+
+## What an overlay cannot contain
+
+An overlay keeps the zero-configuration scope and target, so a `ga:Scope` or
+`ga:Target` beside it is an error, as is a second overlay. A file that declares
+neither an overlay nor a `ga:Project`, for example only a `ga:Theme`, fails
+with a message naming `ga:SiteOverlay`. An overlay applies to Markdown and RDF
+repositories; an MkDocs or mdBook source tree is built from its own
+configuration.
+
+A configuration with a `ga:Project` is a complete publication: it declares
+targets, scopes and profiles, and the configured pipeline builds it without the
+generated repository chrome. Its target needs a `ga:scope`; the error says so
+and points to the overlay when the intent was only to refine the generated
+website.

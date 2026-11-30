@@ -36,4 +36,5 @@
 .repository-identity-row img{display:block;height:24px;width:auto}
 
 .repository-eyebrow>a{color:inherit;text-decoration:none}.repository-eyebrow>a:hover{text-decoration:underline}
-.repository-footer-grid nav span{font-size:13px;line-height:1.6}
+.repository-footer-grid .site-footer-group ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}.repository-footer-grid .site-footer-group li a{font-size:13px;line-height:1.6;color:var(--muted);text-decoration:none}.repository-footer-grid nav span{font-size:13px;line-height:1.6}
+@media(min-width:1101px){.repository-footer-grid>:nth-child(3n+5){grid-column-start:2}}

@@ -1932,7 +1932,7 @@ ga:excludeSourcePath a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Excludes an explicitly named file or directory subtree from automatic documentation source discovery, relative to the project documentation root."@en ;
     dct:description "Excludes an explicitly named file or directory subtree from automatic documentation source discovery, relative to the project documentation root."@en ;
-    rdfs:domain ga:Project ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range xsd:string .
 
 ga:homeSourcePath a owl:DatatypeProperty ;
@@ -1949,7 +1949,7 @@ ga:excludeSourcePattern a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Excludes every file or directory matching a glob, relative to the project documentation root, from automatic documentation source discovery."@en ;
     dct:description "Excludes every file or directory matching a glob, relative to the project documentation root, from automatic documentation source discovery."@en ;
-    rdfs:domain ga:Project ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range xsd:string ;
     skos:scopeNote "A single star stays within one path segment and a double star spans directories, so \"**/AGENTS.md\" matches that name at any depth. A trailing slash restricts the pattern to directories, so \"**/tests/\" excludes every directory named tests and its contents. Patterns are relative without traversal. Exact paths and patterns share one budget of 64 exclusions."@en .
 
@@ -3644,8 +3644,8 @@ ga:footerGroup a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Adds a titled, ordered footer column with either a dct:description or ga:footerLink entries."@en ;
     dct:description "Adds a titled, ordered footer column with either a dct:description or ga:footerLink entries."@en ;
-    skos:scopeNote "Groups use dct:title and distinct ga:order values; up to six groups are supported. A description is one paragraph of inline Markdown: text, emphasis, code and links."@en ;
-    rdfs:domain ga:SiteFooter ;
+    skos:scopeNote "Groups use dct:title and distinct ga:order values; up to six groups are supported. On a ga:SiteFooter the groups form the authored footer; on a profile, such as a ga:SiteOverlay, they are added after the columns of the generated repository footer. A description is one paragraph of inline Markdown: text, emphasis, code and links."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:SiteFooter ga:Profile ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:footerLink a owl:ObjectProperty ;
@@ -3713,7 +3713,7 @@ ga:RegisteredSite a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A website of a family of documentation sites, identified by the repository it is published from and the URL it is published at."@en ;
     dct:description "A website of a family of documentation sites, identified by the repository it is published from and the URL it is published at."@en ;
-    skos:scopeNote "An entry has a ga:repository (an HTTPS repository URL), a ga:url (the absolute HTTP(S) directory URL of the website), an optional ga:contentSource (the directory of its Markdown pages, else the repository root) and an optional ga:gitRef (the published branch; when declared, deep links at other references stay on the code host)."@en .
+    skos:scopeNote "An entry has a ga:repository (an HTTPS repository URL), an optional dct:title (its label in the generated footer), a ga:url (the absolute HTTP(S) directory URL of the website), an optional ga:contentSource (the directory of its Markdown pages, else the repository root) and an optional ga:gitRef (the published branch; when declared, deep links at other references stay on the code host)."@en .
 
 ga:siteRegistry a owl:ObjectProperty ;
     rdfs:label "Sibling website registry"@en ;
@@ -3724,7 +3724,6 @@ ga:siteRegistry a owl:ObjectProperty ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:profile> ga:siteRegistry ( <urn:example:records-site> ) . <urn:example:records-site> a ga:RegisteredSite ; ga:repository <https://github.com/example-org/records> ; ga:url \"https://example-org.github.io/records/\" ; ga:contentSource \"docs\" ; ga:gitRef \"main\" ."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range rdf:List .
-
 ga:contentWidth a owl:DatatypeProperty ;
     rdfs:label "Website content width"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

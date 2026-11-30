@@ -1,0 +1,183 @@
+//! Collect an unconfigured tree of Markdown, RDF and images as one website.
+use {
+    super::{discover, document, overlay},
+    crate::publication::{
+        assembly::Assembler,
+        collect::{
+            Collector,
+            LocalImageFile,
+            MarkdownFile,
+            RdfFile,
+            RepositoryInput,
+            collect_all,
+        },
+        dataset::{Dataset, identity},
+        plan::{ResolvedPlan, TargetPlanner},
+        reference::LinkPolicy,
+        repository::resources::Document,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    anyhow::{Result, ensure},
+    oxrdf::NamedNode,
+    std::{path::Path, sync::Arc},
+};
+
+/// What the zero-configuration defaults take from the repository facts.
+pub(super) struct Repository {
+    pub(super) name:     Option<String>,
+    pub(super) package:  bool,
+    pub(super) web:      Option<url::Url>,
+    pub(super) policy:   LinkPolicy,
+    /// Whether a Markdown heading may skip a level.
+    pub(super) headings: crate::publication::heading_policy::HeadingPolicy,
+    /// Whether remote images are fetched or read only from the cache.
+    pub(super) images:   crate::publication::remote_image::CacheMode,
+}
+
+/// Collect an unconfigured tree of Markdown, RDF and images as one website.
+pub(super) async fn plain(
+    inventory: &discover::Inventory,
+    project: NamedNode,
+    extra: Vec<Arc<dyn Collector>>,
+    repository: &Repository,
+    overlay: Option<&overlay::SiteOverlay>,
+) -> Result<(Dataset, ResolvedPlan)> {
+    let target = identity("quick-target", &[project.as_str()]);
+    let dataset = Dataset::memory()?;
+    let (writer, worker) =
+        GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
+    let result = async {
+        let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
+        for path in &inventory.files {
+            let relative =
+                crate::publication::collect::page::source_path(&inventory.root, path)?;
+            let collector =
+                identity("quick-source", &[project.as_str(), &relative]);
+            let repository_document = Document::at(Path::new(&relative));
+            if repository_document.is_some() ||
+                path.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+            {
+                inputs.push(Arc::new(
+                    MarkdownFile::in_site(
+                        project.as_str(),
+                        collector.as_str(),
+                        inventory.root.clone(),
+                        path.clone(),
+                    )?
+                    .with_default_title()
+                    .with_repository_input(
+                        repository_document
+                            .map(RepositoryInput::Document)
+                            .or_else(|| {
+                                (relative == "README.md")
+                                    .then_some(RepositoryInput::Readme)
+                            }),
+                    ),
+                ));
+            } else if path.extension().is_some_and(|ext| ext == "py") {
+                inputs.push(Arc::new(crate::publication::collect::python::PythonFile::new(
+                    &project,
+                    &collector,
+                    path.clone(),
+                    relative,
+                )?));
+            } else if LocalImageFile::supported(path) {
+                inputs.push(Arc::new(
+                    LocalImageFile::new(
+                        project.as_str(),
+                        &inventory.root,
+                        path,
+                    )
+                    .await?,
+                ));
+            } else {
+                inputs.push(Arc::new(RdfFile::new(
+                    project.as_str(),
+                    collector.as_str(),
+                    path.clone(),
+                )?));
+            }
+        }
+        inputs.extend(extra);
+        collect_all(inputs, &writer, 4).await?;
+        let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
+        let view = RevisionView::new(dataset.clone(), snapshot.clone());
+        let mut projects = dataset
+            .select(format!(
+                "SELECT ?p WHERE {{ {} }} LIMIT 1",
+                view.pattern(&format!("?p a {}", crate::publication::term("Project")), 0)
+            ))
+            .await?;
+        ensure!(
+            projects.next().await?.is_none(),
+            "publication configuration was found outside \
+             grapharch.ttl/project.ttl; use publication build-family or \
+             build-site with explicit identifiers"
+        );
+        let title = document::title(
+            &dataset,
+            &view,
+            inventory,
+            repository.name.as_deref(),
+            repository.package,
+        )
+        .await?;
+        document::defaults(
+            &writer,
+            &project,
+            &target,
+            &title,
+            repository.web.as_ref(),
+            repository.policy,
+            repository.headings,
+            overlay.map(overlay::SiteOverlay::profile),
+        )
+        .await?;
+        let has_code = crate::publication::document::code::available(&view).await?;
+        super::rdf_pages::rdf_pages(
+            &dataset,
+            &writer,
+            &project,
+            inventory,
+            has_code,
+            overlay.map_or_else(
+                crate::publication::document::class_diagram::ClassDiagrams::local,
+                overlay::SiteOverlay::class_diagrams,
+            ),
+        )
+        .await?;
+        document::home(&dataset, &writer, &project, &title).await?;
+        let images = crate::publication::collect::http_image_collectors_in(
+            &dataset,
+            project.as_str(),
+            repository.images,
+        )
+        .await?;
+        collect_all(images, &writer, 4).await?;
+        let revisions = crate::publication::repository::page_revisions::collectors(
+            &dataset,
+            project.as_str(),
+        )
+        .await?;
+        collect_all(revisions, &writer, 4).await?;
+        crate::publication::website::bind(
+            &dataset,
+            &writer,
+            project.as_str(),
+            target.as_str(),
+        )
+        .await?;
+        let revision = Assembler::new(dataset.clone())
+            .assemble(project.as_str())
+            .await?;
+        TargetPlanner::new(dataset.clone(), revision)
+            .resolve(project.as_str(), &target, &writer)
+            .await
+    }
+    .await;
+    drop(writer);
+    worker.await??;
+    Ok((dataset, result?))
+}

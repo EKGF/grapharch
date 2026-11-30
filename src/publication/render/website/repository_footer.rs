@@ -1,5 +1,5 @@
 //! The generated repository footer: brand, documentation, repository and
-//! resource columns, then the generator credit.
+//! resource columns, then the profile's additions and the generator credit.
 //! A `ga:siteFooter` replaces all of it; a footer navigation replaces only the
 //! generated columns.
 use {
@@ -62,7 +62,8 @@ impl RepositoryFooter<'_> {
             String::new()
         };
         let title = esc(&header.title);
-        // A declared footer navigation replaces the generated columns.
+        // A declared footer navigation replaces the generated columns; profile
+        // additions follow either.
         let columns = match header.navigation.footer_columns(prefix) {
             Some(authored) => authored,
             None => {
@@ -74,12 +75,13 @@ impl RepositoryFooter<'_> {
                 )
             },
         };
+        let additions = header.footer_additions.html(prefix)?;
         Ok(format!(
             "<footer class=\"site-footer repository-footer\"><div \
              class=\"repository-footer-grid\"><div \
              class=\"repository-footer-brand\"><a \
              class=\"repository-wordmark\" \
-             href=\"{prefix}\">{title}</a></div>{columns}</\
+             href=\"{prefix}\">{title}</a></div>{columns}{additions}</\
              div>{footer_credit}</footer>"
         ))
     }
