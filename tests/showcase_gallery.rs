@@ -70,16 +70,21 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
              ga:gitRef \"{commit}\" .\n"
         ),
     )?;
-    let text = std::fs::read_to_string(&registry)?;
-    let live = "ga:previewPath \"site/spec/main/index.html\" .";
-    assert_eq!(text.matches(live).count(), 1);
-    std::fs::write(
-        &registry,
-        text.replace(
-            live,
-            "ga:previewPath \"specification/index.html\" .",
-        ),
+    let ekgf_case = "urn:grapharch:showcase:ekgf";
+    let text = definitions::set_property(
+        &tokio::fs::read_to_string(&registry).await?,
+        ekgf_case,
+        "https://ekgf.org/ontology/grapharch#previewPath",
+        definitions::literal("specification/index.html"),
     )?;
+    // The local corpus selects only its specification target, with no
+    // separately configured PDF edition at the live production path.
+    let text = definitions::remove_property(
+        &text,
+        ekgf_case,
+        "https://ekgf.org/ontology/grapharch#pdfPath",
+    )?;
+    tokio::fs::write(&registry, text).await?;
     // Live HTTP corpora use explicit synthetic local transports in this offline
     // gallery test; their dedicated acceptance tests exercise original sources.
     let commons_repository = family_showcase::configure(
