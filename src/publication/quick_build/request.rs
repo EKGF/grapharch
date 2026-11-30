@@ -1,0 +1,284 @@
+//! The `grapharch build` request: discover the source root's configuration,
+//! then build the zero-configuration website or the configured publication.
+use {
+    super::{
+        configuration,
+        discover,
+        plain::{Repository, plain},
+    },
+    crate::publication::{
+        collect::{Collector, RdfFile, source_checkout::SourceCheckout},
+        dataset::{Dataset, identity},
+        plan::ResolvedPlan,
+        reference::LinkPolicy,
+        render::{PublishOutcome, Publisher},
+        repository::{
+            ForgeAccess,
+            RepositoryDiscoverer,
+            RepositoryRecord,
+            RustSource,
+        },
+        source_link::{CommitId, RepositoryPath},
+    },
+    anyhow::Result,
+    clap::Args,
+    std::{path::PathBuf, sync::Arc},
+};
+
+/// Build ordinary source files without requiring publication definitions.
+#[derive(Args)]
+pub struct BuildRequest {
+    /// An RDF/Markdown file or directory (defaults to the current directory).
+    #[arg(default_value = ".")]
+    pub source:  PathBuf,
+    /// Parent of the generated site and retained documentation graph.
+    #[arg(short, long, default_value = "output/grapharch")]
+    pub output:  PathBuf,
+    #[command(flatten)]
+    pub options: BuildOptions,
+}
+
+/// How a zero-configuration build treats its repository.
+#[derive(Args, Clone, Debug, Default)]
+pub struct BuildOptions {
+    /// Most sources discovery selects before failing (default 16384).
+    #[arg(long, value_name = "COUNT")]
+    pub max_sources: Option<u64>,
+    /// Never ask the forge API; use Git and package manifests only.
+    #[arg(long)]
+    pub offline:     bool,
+    /// Fail on the first broken link instead of rendering it as text, and on
+    /// a Markdown heading that skips a level.
+    #[arg(long)]
+    pub strict:      bool,
+}
+
+impl BuildOptions {
+    /// Git and manifests only, lenient links: reproducible and network-free.
+    pub fn offline() -> Self { Self { offline: true, ..Self::default() } }
+
+    /// An offline build reads remote images only from the cache.
+    pub fn image_cache_mode(
+        &self,
+    ) -> crate::publication::remote_image::CacheMode {
+        if self.offline {
+            crate::publication::remote_image::CacheMode::CacheOnly
+        } else {
+            crate::publication::remote_image::CacheMode::Network
+        }
+    }
+}
+
+impl BuildRequest {
+    /// Collect, plan, and publish; invalid explicit configuration is never
+    /// ignored.
+    pub async fn build(&self) -> Result<()> {
+        let (dataset, plan) = self.collect().await?;
+        let PublishOutcome::Published(publication) =
+            Publisher::new(dataset.clone())
+                .with_edition(crate::publication::pdf_name::Edition::Default)
+                .render(&plan, &self.output)
+                .await?
+        else {
+            anyhow::bail!("publication was superseded")
+        };
+        let graph = self.output.join("documentation.nq");
+        dataset.export(graph.clone()).await?;
+        // Reference decisions join the documentation graph in their own named
+        // graph, so links are queryable beside the content they connect.
+        let references = publication
+            .directory
+            .join(crate::publication::reference::RECORD_FILE);
+        if tokio::fs::try_exists(&references).await? {
+            let mut file = tokio::fs::OpenOptions::new()
+                .append(true)
+                .open(&graph)
+                .await?;
+            tokio::io::AsyncWriteExt::write_all(
+                &mut file,
+                &tokio::fs::read(&references).await?,
+            )
+            .await?;
+            tokio::io::AsyncWriteExt::flush(&mut file).await?;
+        }
+        println!(
+            "Open {}",
+            tokio::fs::canonicalize(publication.directory.join("index.html"))
+                .await?
+                .display()
+        );
+        Ok(())
+    }
+
+    /// Retain the complete plan so it can be rendered after source removal.
+    pub async fn collect(&self) -> Result<(Dataset, ResolvedPlan)> {
+        let source = tokio::fs::canonicalize(&self.source).await?;
+        let budget = self
+            .options
+            .max_sources
+            .map(crate::publication::source_walk::SourceBudget::try_new)
+            .transpose()?
+            .unwrap_or_default();
+        let overlay = match discover::configuration(&source).await? {
+            None => None,
+            Some(file) => {
+                match file.inspect(&source).await? {
+                    configuration::Configuration::Publication => {
+                        return self.configured(&source, file.path()).await;
+                    },
+                    configuration::Configuration::Overlay(overlay) => {
+                        Some(overlay)
+                    },
+                }
+            },
+        };
+        let inventory = discover::Inventory::read(
+            &source,
+            &self.output,
+            budget,
+            overlay.as_ref(),
+        )
+        .await?;
+        if let Some(path) = &inventory.mkdocs {
+            let configuration =
+                crate::publication::collect::mkdocs::MkDocs::new(
+                    &inventory.root,
+                    path,
+                )
+                .await?;
+            let project = configuration.project.clone();
+            let target = configuration.target.clone();
+            let built =
+                crate::publication::website::collect_with_configuration(
+                    &inventory.root,
+                    path,
+                    project.as_str(),
+                    target.as_str(),
+                    4,
+                    &|project, request| {
+                        crate::publication::collect::cached_http_image(
+                            project,
+                            request,
+                            self.options.image_cache_mode(),
+                        )
+                    },
+                    crate::publication::website::SourceConfiguration {
+                        collector:        Arc::new(configuration),
+                        mkdocs_metadata:  true,
+                        repository:       None,
+                        extra_collectors: Vec::new(),
+                    },
+                )
+                .await?;
+            return Ok((built.dataset, built.plan));
+        }
+        if let Some(path) = &inventory.mdbook {
+            let configuration =
+                crate::publication::collect::mdbook::MdBook::new(
+                    &inventory.root,
+                    path,
+                )
+                .await?;
+            let project = configuration.project.clone();
+            let target = configuration.target.clone();
+            let built =
+                crate::publication::website::collect_with_configuration(
+                    &inventory.root,
+                    path,
+                    project.as_str(),
+                    target.as_str(),
+                    4,
+                    &|project, request| {
+                        crate::publication::collect::cached_http_image(
+                            project,
+                            request,
+                            self.options.image_cache_mode(),
+                        )
+                    },
+                    crate::publication::website::SourceConfiguration {
+                        collector:        Arc::new(configuration),
+                        mkdocs_metadata:  false,
+                        repository:       None,
+                        extra_collectors: Vec::new(),
+                    },
+                )
+                .await?;
+            return Ok((built.dataset, built.plan));
+        }
+        let origin = url::Url::from_file_path(&source)
+            .map_err(|_| anyhow::anyhow!("invalid source path"))?;
+        let project = identity("quick-project", &[origin.as_str()]);
+        let facts = RepositoryDiscoverer::new(
+            if self.options.offline {
+                ForgeAccess::Offline
+            } else {
+                ForgeAccess::Online
+            },
+        )
+        .discover(&inventory.root)
+        .await;
+        let mut extra: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: provenance and repository facts.
+        if let Some(repository) =
+            crate::publication::collect::git::enclosing_repository(
+                &inventory.root,
+                project.as_str(),
+            )
+            .await?
+        {
+            extra.push(repository.provenance);
+        }
+        if let Some(git) = &facts.git {
+            extra.push(Arc::new(SourceCheckout::new(
+                project.clone(),
+                CommitId::try_new(git.head.as_str())?,
+                RepositoryPath::within(&git.root, &inventory.root)?,
+            )));
+        }
+        let repository = Repository {
+            name:     facts.name(),
+            package:  facts.has_package(),
+            web:      facts.forge.as_ref().map(|forge| forge.web_url()),
+            policy:   if self.options.strict {
+                LinkPolicy::Strict
+            } else {
+                LinkPolicy::Lenient
+            },
+            headings: if self.options.strict {
+                crate::publication::heading_policy::HeadingPolicy::Strict
+            } else {
+                crate::publication::heading_policy::HeadingPolicy::Lenient
+            },
+            images:   self.options.image_cache_mode(),
+        };
+        if source == inventory.root &&
+            let Some(rust) = RustSource::new(
+                project.clone(),
+                &inventory.root,
+                origin.to_string(),
+                &facts,
+            )
+        {
+            extra.push(Arc::new(rust));
+        }
+        extra.push(Arc::new(RepositoryRecord::new(
+            project.clone(),
+            origin.to_string(),
+            facts,
+        )));
+        if let Some(overlay) = &overlay {
+            extra.push(Arc::new(RdfFile::new(
+                project.as_str(),
+                "urn:grapharch:site-overlay",
+                overlay.file().to_owned(),
+            )?));
+        }
+        plain(
+            &inventory,
+            project,
+            extra,
+            &repository,
+            overlay.as_ref(),
+        )
+        .await
+    }
+}

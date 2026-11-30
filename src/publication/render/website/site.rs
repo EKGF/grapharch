@@ -154,6 +154,10 @@ pub(in crate::publication::render) async fn write(
         navigation: navigation::Navigations::read(plan, &catalog).await?,
         chrome,
         footer: site_chrome::SiteFooter::read(plan, &sources).await?,
+        footer_additions: super::footer_additions::FooterAdditions::read(
+            plan, &catalog,
+        )
+        .await?,
         status_band,
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,

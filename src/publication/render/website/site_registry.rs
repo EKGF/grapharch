@@ -31,6 +31,8 @@ pub(super) enum Destination {
 #[derive(Clone, Debug)]
 struct RegisteredSite {
     repository: RepositoryUrl,
+    /// The `dct:title` a footer lists the site under.
+    title:      Option<String>,
     site:       Url,
     content:    String,
     reference:  Option<String>,
@@ -136,6 +138,22 @@ impl SiteRegistry {
         Ok(Self { sites, own })
     }
 
+    /// The registered websites other than this one, in registry order, as
+    /// (label, website URL): the `dct:title`, else the repository path.
+    pub fn siblings(&self) -> impl Iterator<Item = (&str, &Url)> {
+        self.sites
+            .iter()
+            .filter(|site| self.own.as_ref() != Some(&site.repository))
+            .map(|site| {
+                (
+                    site.title.as_deref().unwrap_or(
+                        site.repository.path.trim_start_matches('/'),
+                    ),
+                    &site.site,
+                )
+            })
+    }
+
     /// Where an absolute link leads, when it is a page of a registered
     /// website.
     pub fn destination(&self, url: &Url) -> Option<Destination> {
@@ -198,7 +216,26 @@ impl RegisteredSite {
                 bail!("registered site {entry} ga:gitRef must be a literal")
             },
         };
-        Ok(Self { repository, site, content, reference })
+        let title = match plan
+            .source
+            .optional_by(
+                entry,
+                &NamedNode::new_unchecked("http://purl.org/dc/terms/title"),
+            )
+            .await?
+        {
+            None => None,
+            Some(Term::Literal(title)) if !title.value().trim().is_empty() => {
+                Some(title.value().to_owned())
+            },
+            Some(_) => {
+                bail!(
+                    "registered site {entry} dct:title must be a nonempty \
+                     literal"
+                )
+            },
+        };
+        Ok(Self { repository, title, site, content, reference })
     }
 
     fn destination(

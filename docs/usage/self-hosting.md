@@ -291,6 +291,10 @@ the page published from it, keeping its fragment. For the site's own repository
 the page must also exist in this build. Source files, directories, issues,
 files outside the content directory and other references stay on the code host.
 A shared definitions generator can emit the same registry for every site.
+The generated repository footer lists the other registered websites in a
+**Related sites** column, under their `dct:title` or else their repository
+path; `ga:relatedSitesTitle` on the profile renames it. A zero-configuration
+build takes the registry from a [site overlay](site-overlays.md).
 
 A `"footer"` tree renders as columns: each top-level entry heads a column that
 lists its descendants, and a top-level link without descendants is a column of

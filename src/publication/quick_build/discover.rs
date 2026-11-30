@@ -1,4 +1,5 @@
 use {
+    super::{configuration::ConfigurationFile, overlay::SiteOverlay},
     crate::publication::{
         repository::resources::Document,
         source_walk::{SourceBudget, SourceWalk},
@@ -8,17 +9,17 @@ use {
 };
 
 pub(super) struct Inventory {
-    pub root:        PathBuf,
-    pub files:       Vec<PathBuf>,
-    pub definitions: Option<PathBuf>,
-    pub mkdocs:      Option<PathBuf>,
-    pub mdbook:      Option<PathBuf>,
+    pub root:   PathBuf,
+    pub files:  Vec<PathBuf>,
+    pub mkdocs: Option<PathBuf>,
+    pub mdbook: Option<PathBuf>,
 }
 impl Inventory {
     pub async fn read(
         source: &Path,
         output: &Path,
         budget: SourceBudget,
+        overlay: Option<&SiteOverlay>,
     ) -> Result<Self> {
         let kind = tokio::fs::metadata(source).await?;
         if kind.is_file() {
@@ -29,48 +30,16 @@ impl Inventory {
                 source.display()
             );
             return Ok(Self {
-                root:        source.parent().unwrap().to_owned(),
-                files:       vec![source.to_owned()],
-                definitions: None,
-                mkdocs:      None,
-                mdbook:      None,
+                root:   source.parent().unwrap().to_owned(),
+                files:  vec![source.to_owned()],
+                mkdocs: None,
+                mdbook: None,
             });
         }
         ensure!(
             kind.is_dir(),
             "source must be a file or directory"
         );
-        let mut definitions = None;
-        for name in ["grapharch.ttl", "project.ttl", ".grapharch/project.ttl"] {
-            let path = source.join(name);
-            match tokio::fs::symlink_metadata(&path).await {
-                Ok(metadata) => {
-                    ensure!(
-                        metadata.is_file(),
-                        "configuration must be a regular file: {}",
-                        path.display()
-                    );
-                    ensure!(
-                        definitions.is_none(),
-                        "multiple GraphArch configuration files exist; select \
-                         configuration with an explicit publication command"
-                    );
-                    definitions = Some(path);
-                },
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                },
-                Err(error) => return Err(error.into()),
-            }
-        }
-        if definitions.is_some() {
-            return Ok(Self {
-                root: source.to_owned(),
-                files: Vec::new(),
-                definitions,
-                mkdocs: None,
-                mdbook: None,
-            });
-        }
         let mut mkdocs = None;
         for name in ["mkdocs.yml", "mkdocs.yaml"] {
             let path = source.join(name);
@@ -87,28 +56,39 @@ impl Inventory {
                 mkdocs = Some(path);
             }
         }
+        ensure!(
+            overlay.is_none() || mkdocs.is_none(),
+            "a ga:SiteOverlay refines the zero-configuration website of \
+             Markdown and RDF sources; this directory is an MkDocs site, so \
+             remove the overlay or configure a ga:Project"
+        );
         if mkdocs.is_some() {
             return Ok(Self {
                 root: source.to_owned(),
                 files: Vec::new(),
-                definitions: None,
                 mkdocs,
                 mdbook: None,
             });
         }
         let book = source.join("book.toml");
         match tokio::fs::symlink_metadata(&book).await {
+            Ok(_) if overlay.is_some() => {
+                anyhow::bail!(
+                    "a ga:SiteOverlay refines the zero-configuration website \
+                     of Markdown and RDF sources; this directory is an \
+                     mdBook, so remove the overlay or configure a ga:Project"
+                )
+            },
             Ok(metadata) => {
                 ensure!(
                     metadata.is_file(),
                     "book.toml must be a regular file"
                 );
                 return Ok(Self {
-                    root:        source.to_owned(),
-                    files:       Vec::new(),
-                    definitions: None,
-                    mkdocs:      None,
-                    mdbook:      Some(book),
+                    root:   source.to_owned(),
+                    files:  Vec::new(),
+                    mkdocs: None,
+                    mdbook: Some(book),
                 });
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
@@ -141,17 +121,49 @@ impl Inventory {
                 })
         })
         .skipping(excluded)
+        .with_exclusions(
+            overlay.map(SiteOverlay::exclusions).unwrap_or_default(),
+        )
         .with_budget(budget)
         .files()
         .await?;
         Ok(Self {
             root: source.to_owned(),
             files,
-            definitions: None,
             mkdocs: None,
             mdbook: None,
         })
     }
+}
+/// The configuration file at a conventional location of `source`, if any.
+pub(super) async fn configuration(
+    source: &Path,
+) -> Result<Option<ConfigurationFile>> {
+    if !tokio::fs::metadata(source).await?.is_dir() {
+        return Ok(None);
+    }
+    let mut found = None;
+    for name in ["grapharch.ttl", "project.ttl", ".grapharch/project.ttl"] {
+        let path = source.join(name);
+        match tokio::fs::symlink_metadata(&path).await {
+            Ok(metadata) => {
+                ensure!(
+                    metadata.is_file(),
+                    "configuration must be a regular file: {}",
+                    path.display()
+                );
+                ensure!(
+                    found.is_none(),
+                    "multiple GraphArch configuration files exist; select \
+                     configuration with an explicit publication command"
+                );
+                found = Some(ConfigurationFile::new(path));
+            },
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(found)
 }
 pub(super) fn rdf(path: &Path) -> bool {
     path.extension()

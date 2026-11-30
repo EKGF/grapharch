@@ -1,0 +1,26 @@
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+# Only overlay statements: no ga:Project, ga:Target, ga:Scope or profile.
+<urn:example:harbour:overlay> a ga:SiteOverlay ;
+    ga:theme <urn:example:harbour:brand> ;
+    ga:siteRegistry ( <urn:example:harbour:lighthouse> <urn:example:harbour:quay> ) ;
+    ga:excludeSourcePath "drafts" ;
+    ga:disableRenderer ga:OwlClassDiagramRenderer .
+
+<urn:example:harbour:brand> a ga:Theme ;
+    ga:baseTheme ga:RepositoryTheme ;
+    ga:accent "#0b6e4f" ;
+    ga:linkColor "accent" .
+
+<urn:example:harbour:lighthouse> a ga:RegisteredSite ;
+    dct:title "Lighthouse" ;
+    ga:repository <https://github.com/example/lighthouse> ;
+    ga:url "https://example.github.io/lighthouse/" ;
+    ga:contentSource "docs" ;
+    ga:gitRef "main" .
+
+<urn:example:harbour:quay> a ga:RegisteredSite ;
+    dct:title "Quay" ;
+    ga:repository <https://github.com/example/quay> ;
+    ga:url "https://example.github.io/quay/" .
