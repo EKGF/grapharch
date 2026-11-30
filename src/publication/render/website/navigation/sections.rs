@@ -1,7 +1,11 @@
 //! Section ownership follows explicit primary navigation and existing page
 //! ancestry.
 use {
-    super::{Catalog, Entry, SiteLink, Tree},
+    super::{
+        super::{catalog::Catalog, site_link::SiteLink},
+        entry::Entry,
+        tree::Tree,
+    },
     anyhow::{Result, ensure},
     std::collections::BTreeMap,
 };

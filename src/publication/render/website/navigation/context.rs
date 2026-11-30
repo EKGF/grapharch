@@ -1,6 +1,11 @@
 //! Reading order follows the first authored page occurrence in the sidebar.
 use {
-    super::{Navigations, Tree, esc},
+    super::{
+        super::super::markup::html_escape as esc,
+        navigations::Navigations,
+        region::NavigationRegion,
+        tree::Tree,
+    },
     std::collections::BTreeSet,
 };
 
@@ -12,7 +17,7 @@ impl Navigations {
         prefix: &str,
         additional: &str,
     ) -> Option<String> {
-        let tree = self.trees.get("primary")?;
+        let tree = self.trees.get(&NavigationRegion::Primary)?;
         let section = self
             .sections
             .as_ref()
@@ -39,7 +44,7 @@ impl Navigations {
             );
         }
         self.trees
-            .get("sidebar")
+            .get(&NavigationRegion::Sidebar)
             .map(|tree| tree.context(active, prefix))
     }
 }

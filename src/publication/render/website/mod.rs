@@ -24,6 +24,7 @@ mod remote_images;
 mod report;
 mod repository;
 mod repository_area;
+mod repository_footer;
 mod repository_layout;
 mod repository_path;
 mod search;

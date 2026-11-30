@@ -2,6 +2,7 @@
 use super::{
     super::{markup::html_escape as esc, model::Plan},
     header::Header,
+    navigation::NavigationRegion,
 };
 
 pub(super) struct Page<'a> {
@@ -71,7 +72,9 @@ pub(super) fn render(
     {
         header.navigation.tab_sidebar(active, prefix)
     } else {
-        header.navigation.html("sidebar", active, prefix)
+        header
+            .navigation
+            .html(NavigationRegion::Sidebar, active, prefix)
     };
     let tab_sidebar = header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation();
@@ -210,7 +213,7 @@ pub(super) fn render(
     };
     let footer_navigation = header
         .navigation
-        .html("footer", active, prefix)
+        .html(NavigationRegion::Footer, active, prefix)
         .unwrap_or_default();
     let footer_navigation = if header.repository_area.is_some() {
         format!(
