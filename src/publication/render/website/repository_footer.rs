@@ -51,15 +51,24 @@ impl RepositoryFooter<'_> {
                 header.repository_resources
             )
         };
-        let footer_credit = if header.chrome.generator_credit() {
+        let extra = header.footer_additions.bottom_html(prefix)?;
+        let credit = if header.chrome.generator_credit() {
             format!(
-                "<div class=\"repository-footer-bottom\"><div><span \
-                 class=\"site-footer-credit\">{credit}</span><a \
+                "<div><span class=\"site-footer-credit\">{credit}</span> <a \
                  href=\"{prefix}provenance.html\">Document \
-                 provenance</a></div></div>"
+                 provenance</a></div>"
             )
         } else {
             String::new()
+        };
+        let footer_credit = if extra.is_empty() && credit.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<div class=\"repository-footer-bottom\"><div><div \
+                 class=\"repository-footer-notes\">{extra}</\
+                 div><div>{credit}</div></div></div>"
+            )
         };
         let title = esc(&header.title);
         // A declared footer navigation replaces the generated columns; profile

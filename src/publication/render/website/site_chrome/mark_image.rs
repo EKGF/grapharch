@@ -5,8 +5,10 @@ use {
         site_base::SiteBases,
         site_link::{HEADER_SCHEMES, SiteLink},
     },
+    crate::publication::render::model::Plan,
     anyhow::{Result, bail, ensure},
     base64::{Engine, engine::general_purpose::STANDARD},
+    oxrdf::{Literal, Term},
     sha2::{Digest, Sha256},
 };
 
@@ -22,6 +24,35 @@ pub(super) enum MarkImage {
 }
 
 impl MarkImage {
+    /// Read an image value: a path that names a collected repository image,
+    /// such as `docs/assets/logo.svg`, links to that image's published asset;
+    /// anything else follows [`MarkImage::try_new`].
+    pub async fn read(
+        plan: &Plan,
+        value: &str,
+        bases: &SiteBases,
+    ) -> Result<Self> {
+        if !value.contains(':') {
+            let mut rows = plan
+                .source
+                .subjects(
+                    "sourcePath",
+                    &Term::Literal(Literal::new_simple_literal(value)),
+                    2,
+                )
+                .await?;
+            while let Some(row) = rows.next().await? {
+                if let Term::NamedNode(asset) = &row["subject"] &&
+                    plan.source.has_type(asset, "BinaryAsset").await?
+                {
+                    let route = plan.source.text(asset, "route").await?;
+                    return Self::try_new(&route, bases);
+                }
+            }
+        }
+        Self::try_new(value, bases)
+    }
+
     pub fn try_new(value: &str, bases: &SiteBases) -> Result<Self> {
         let Some(data) = value.strip_prefix("data:") else {
             return Ok(Self::Linked(SiteLink::authored(

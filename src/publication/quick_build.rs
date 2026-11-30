@@ -1,6 +1,7 @@
 //! Zero-configuration entry point using the shared collection and publication
 //! stages.
 mod aliases;
+mod brand_assets;
 mod configuration;
 mod configured;
 mod discover;

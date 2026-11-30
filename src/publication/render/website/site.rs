@@ -154,6 +154,8 @@ pub(in crate::publication::render) async fn write(
         navigation: navigation::Navigations::read(plan, &catalog).await?,
         chrome,
         footer: site_chrome::SiteFooter::read(plan, &sources).await?,
+        favicon: site_chrome::Favicon::read(plan).await?,
+        tagline: tagline(plan).await?,
         footer_additions: super::footer_additions::FooterAdditions::read(
             plan, &catalog,
         )
@@ -162,6 +164,7 @@ pub(in crate::publication::render) async fn write(
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
     };
+    header.favicon.assets(stage, &mut files).await?;
     if header.theme.repository() {
         tokio::fs::write(
             stage.join("sidebar-resize.js"),
@@ -305,4 +308,15 @@ pub(in crate::publication::render) async fn write(
         files = files.len()
     );
     Ok((files, catalog))
+}
+
+/// The profile's `ga:tagline`.
+async fn tagline(plan: &Plan) -> Result<Option<String>> {
+    match plan.source.optional(&plan.profile, "tagline").await? {
+        None => Ok(None),
+        Some(oxrdf::Term::Literal(text)) if !text.value().trim().is_empty() => {
+            Ok(Some(text.value().to_owned()))
+        },
+        Some(_) => anyhow::bail!("ga:tagline must be a nonempty literal"),
+    }
 }

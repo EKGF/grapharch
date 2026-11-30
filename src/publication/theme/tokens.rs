@@ -133,6 +133,12 @@ pub(crate) const TOKENS: &[Token] = &[
     required("noticeHeadingUppercase", Bool),
     // Websites: the bound of the content column. PDFs ignore it.
     optional("contentWidth", Text),
+    // Websites only: header and footer backgrounds, the screen font stack
+    // and base text size. PDFs ignore them.
+    optional("headerBackground", Text),
+    optional("footerBackground", Text),
+    optional("screenFont", Text),
+    optional("screenBodySize", Text),
     // Cover.
     required("coverFont", Font),
     required("specificationCover", Bool),

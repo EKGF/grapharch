@@ -56,6 +56,9 @@ without the file, with these statements layered on top:
 | `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams, so the build needs neither PlantUML nor Java. |
 | `ga:footerGroup` | Adds a titled column, with a `dct:description` or `ga:footerLink` entries, after the generated footer columns. |
 
+Every theme token, brand mark, favicon, title, tagline and footer addition is
+listed in [Customising the standard theme](standard-theme.md).
+
 ## Replace one region
 
 The overlay is the generated target's profile, so it can also replace a single

@@ -177,6 +177,16 @@ pub(super) const SCREEN_TOKENS: &[ScreenToken] = &[
         effect: Effect::KeywordStyle,
     },
     colour("footerColor", "--footer-text"),
+    colour("headerBackground", "--header-bg"),
+    colour("footerBackground", "--footer-bg"),
+    ScreenToken {
+        name:   "screenFont",
+        effect: Effect::Font { selector: "", fallback: "sans-serif" },
+    },
+    ScreenToken {
+        name:   "screenBodySize",
+        effect: Effect::Length { property: "--body-size" },
+    },
     ScreenToken {
         name:   "contentWidth",
         effect: Effect::Length { property: "--content-width" },

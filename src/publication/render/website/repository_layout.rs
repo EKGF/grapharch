@@ -211,8 +211,24 @@ pub(super) fn render(
         )
     };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css"><link rel="icon" href="data:,"></head><body{body_attr}{band_attribute}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar"><a class="repository-wordmark" href="{prefix}">{title}</a>{primary_navigation}<div class="repository-controls">{search}{pdf}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{band_attribute}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{pdf}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script><script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
+        favicon = header.favicon.html(prefix),
+        wordmark = match header.tagline.as_deref() {
+            Some(tagline) =>
+                format!(
+                    "<span class=\"repository-title\"><a \
+                     class=\"repository-wordmark\" \
+                     href=\"{prefix}\">{title}</a><span \
+                     class=\"repository-tagline\">{}</span></span>",
+                    esc(tagline)
+                ),
+            None =>
+                format!(
+                    "<a class=\"repository-wordmark\" \
+                     href=\"{prefix}\">{title}</a>"
+                ),
+        },
         page_title = esc(page.title),
         id = esc(page.id),
         revision = esc(plan.revision.as_str()),

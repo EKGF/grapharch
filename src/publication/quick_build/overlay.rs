@@ -27,6 +27,23 @@ pub(super) struct SiteOverlay {
     file:           PathBuf,
     exclusions:     SourceExclusions,
     class_diagrams: ClassDiagrams,
+    /// The overlay's `dct:title`, replacing the discovered site title.
+    title:          Option<String>,
+    brand:          BrandDiscovery,
+}
+
+/// Which conventional brand files a build may adopt for the overlay.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct BrandDiscovery {
+    /// The overlay declares no `ga:brandLogo` and allows discovery.
+    pub(super) logo:    bool,
+    /// The overlay declares no `ga:favicon` and allows discovery.
+    pub(super) favicon: bool,
+}
+
+impl BrandDiscovery {
+    /// Discovery for a build without an overlay.
+    pub(super) fn all() -> Self { Self { logo: true, favicon: true } }
 }
 
 impl SiteOverlay {
@@ -50,10 +67,46 @@ impl SiteOverlay {
                 lineage.builtin().iri()
             );
         }
+        let discover = match view.optional(node, "discoverBrandAssets").await? {
+            None => true,
+            Some(value) => {
+                crate::publication::theme::boolean(
+                    "discoverBrandAssets",
+                    &value,
+                )?
+            },
+        };
+        let title = match view
+            .optional_by(
+                node,
+                &NamedNode::new_unchecked("http://purl.org/dc/terms/title"),
+            )
+            .await?
+        {
+            None => None,
+            Some(oxrdf::Term::Literal(title))
+                if !title.value().trim().is_empty() =>
+            {
+                Some(title.value().to_owned())
+            },
+            Some(_) => {
+                anyhow::bail!(
+                    "overlay {node} dct:title must be a nonempty literal"
+                )
+            },
+        };
+        let brand = BrandDiscovery {
+            logo:    discover &&
+                view.optional(node, "brandLogo").await?.is_none(),
+            favicon: discover &&
+                view.optional(node, "favicon").await?.is_none(),
+        };
         Ok(Self {
-            node:           node.clone(),
-            file:           file.path().to_owned(),
-            exclusions:     SourceExclusions::read(root, view, node).await?,
+            title,
+            brand,
+            node: node.clone(),
+            file: file.path().to_owned(),
+            exclusions: SourceExclusions::read(root, view, node).await?,
             class_diagrams: ClassDiagrams::for_profile(view, node).await?,
         })
     }
@@ -67,6 +120,10 @@ impl SiteOverlay {
     pub(super) fn exclusions(&self) -> SourceExclusions {
         self.exclusions.clone()
     }
+
+    pub(super) fn title(&self) -> Option<&str> { self.title.as_deref() }
+
+    pub(super) fn brand(&self) -> BrandDiscovery { self.brand }
 
     pub(super) fn class_diagrams(&self) -> ClassDiagrams {
         self.class_diagrams.clone()

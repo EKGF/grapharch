@@ -1,0 +1,6 @@
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+# The smallest overlay: discovered brand files only.
+<urn:example:harbour:overlay> a ga:SiteOverlay ;
+    ga:disableRenderer ga:OwlClassDiagramRenderer .

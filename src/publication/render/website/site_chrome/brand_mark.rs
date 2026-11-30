@@ -53,8 +53,12 @@ impl BrandMark {
             "brand mark",
             bases,
         )?;
-        let image =
-            MarkImage::try_new(&plan.source.text(mark, "image").await?, bases)?;
+        let image = MarkImage::read(
+            plan,
+            &plan.source.text(mark, "image").await?,
+            bases,
+        )
+        .await?;
         let wordmark =
             Self::literal(plan, mark, &crate::publication::term("wordmark"))
                 .await?;

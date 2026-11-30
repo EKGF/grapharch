@@ -23,6 +23,10 @@ pub(in crate::publication::render::website) struct ThemeTokens {
     // bounded: at most one value per screen token.
     values: Vec<(&'static ScreenToken, Term)>,
     accent: Option<String>,
+    /// Custom properties of the nearest `ga:darkVariant`, applied when the
+    /// reader prefers a dark colour scheme.
+    // bounded: at most one value per screen token.
+    dark: Vec<(&'static ScreenToken, Term)>,
 }
 
 impl ThemeTokens {
@@ -31,9 +35,34 @@ impl ThemeTokens {
             Lineage::website(&plan.source, &plan.profile, &plan.project)
                 .await?;
         let mut values: Vec<(&'static ScreenToken, Term)> = Vec::new();
+        let mut dark: Vec<(&'static ScreenToken, Term)> = Vec::new();
         for theme in lineage.themes() {
             if Builtin::from_iri(theme).is_some_and(Builtin::website_skin) {
                 break;
+            }
+            if dark.is_empty() &&
+                let Some(variant) =
+                    plan.source.optional(theme, "darkVariant").await?
+            {
+                let Term::NamedNode(variant) = variant else {
+                    bail!("theme {theme} ga:darkVariant must be an IRI")
+                };
+                for (token, value) in Self::declared(plan, &variant).await? {
+                    ensure!(
+                        matches!(
+                            token.effect,
+                            Effect::Colour { .. } | Effect::Length { .. }
+                        ),
+                        "dark variant {variant} may declare only colour and \
+                         length tokens, not ga:{}",
+                        token.name
+                    );
+                    dark.push((token, value));
+                }
+                ensure!(
+                    !dark.is_empty(),
+                    "dark variant {variant} declares no colour tokens"
+                );
             }
             for (token, value) in Self::declared(plan, theme).await? {
                 if !values.iter().any(|(known, _)| known.name == token.name) {
@@ -41,7 +70,7 @@ impl ThemeTokens {
                 }
             }
         }
-        let mut tokens = Self { values, accent: None };
+        let mut tokens = Self { values, accent: None, dark };
         if tokens.flag("authorityAccent")? {
             tokens.accent = Self::publisher_accent(plan).await?;
         }
@@ -147,11 +176,27 @@ impl ThemeTokens {
         {
             properties.push(format!("--accent:{accent}"));
         }
+        let mut dark = Vec::new();
+        for (token, value) in &self.dark {
+            if let Declaration::Property(property, css) =
+                token.declaration(value)?
+            {
+                dark.push(format!("{property}:{css}"));
+            }
+        }
+        let dark = if dark.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "@media (prefers-color-scheme:dark){{{root}{{{}}}}}",
+                dark.join(";")
+            )
+        };
         if properties.is_empty() {
-            return Ok(rules);
+            return Ok(format!("{rules}{dark}"));
         }
         Ok(format!(
-            "{root}{{{}}}{rules}",
+            "{root}{{{}}}{rules}{dark}",
             properties.join(";")
         ))
     }
