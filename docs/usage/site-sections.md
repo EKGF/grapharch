@@ -56,6 +56,7 @@ graph, so a site rendered from an exported graph has the same sections.
 | Data | Ontologies | 30 | one page per RDF file that declares an `owl:Ontology` |
 | Data | Taxonomies | 40 | one page per RDF file that declares a `skos:ConceptScheme` |
 | Data | Shapes | 50 | one page per RDF file that declares SHACL node or property shapes |
+| Data | Schemas | 60 | one page per database or data schema file, see below |
 
 ## Datasets
 
@@ -104,6 +105,36 @@ its files with the number of terms they document. Other RDF files keep their
 `/reference/<file>/` page under Documentation, and an RDF file that serves as
 the home page stays the home page. Every RDF file is also a distribution in
 Datasets.
+
+## Schemas
+
+Schema files are read as text and never executed, imported or compiled:
+
+| Language | Files | Entities | Level |
+| --- | --- | --- | --- |
+| SQL DDL | `*.sql`, `*.ddl` | `CREATE TABLE` statements and their columns | Physical |
+| JSON Schema | `*.schema.json` | the titled root and each `$defs` or `definitions` entry, with properties | Unknown |
+| Avro | `*.avsc` | every named record, nested ones included, with fields | Unknown |
+| Protocol Buffers | `*.proto` | each top-level `message` and its fields | Unknown |
+| GraphQL SDL | `*.graphql`, `*.graphqls`, `*.gql` | `type`, `input` and `interface` definitions with fields | Unknown |
+| XML Schema | `*.xsd` | named top-level complex types and elements, with their elements and attributes | Unknown |
+| OpenAPI | `openapi.*`, `swagger.*` (YAML or JSON) | `components.schemas` or `definitions`, with properties | Unknown |
+| dbt | `*.yml`, `*.yaml` under a `models` directory | each model and its documented columns | Physical |
+| Prisma | `*.prisma` | each `model` and its fields | Physical |
+| Django, SQLAlchemy | `models.py`, or `*.py` under a `models` directory | classes deriving `models.Model` or a declarative base, with their column assignments | Physical |
+
+The level is physical where the language declares database tables and
+otherwise recorded as `ga:UnknownLevel`; GraphArch does not guess it. A file
+that declares no entity is not recorded. A schema file is read up to 1 MiB:
+a longer SQL, Protobuf, GraphQL, Prisma or Python file is read up to that
+point and marked truncated, and a longer JSON, YAML or XML document fails
+the build. A Python models file is a schema, not collected code, unless the
+repository has a `pyproject.toml`.
+
+Each schema is a `ga:DataSchema` with `ga:schemaPath`, `ga:schemaLanguage`,
+`ga:modelingLevel` and its `ga:SchemaEntity` entries, each with
+`ga:entityName` and `ga:schemaField` fields. A `*.schema.json` file is a
+schema, not a data distribution.
 
 ## Add a subsection
 

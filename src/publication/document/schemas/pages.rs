@@ -1,0 +1,228 @@
+//! Writing the Schemas pages as one generated contribution.
+use {
+    super::read::{DataSchema, Schemas},
+    crate::publication::{
+        RDF_TYPE,
+        collect::{Collector, GeneratedPage, MarkdownFile},
+        dataset::{Dataset, Stage, identity},
+        document::{datasets::route, plain_text::PlainText},
+        term,
+        view::RevisionView,
+        writer::{ContributionStream, GraphWriter},
+    },
+    anyhow::Result,
+    oxrdf::{GraphName, NamedNode, Quad, Term},
+    sha2::{Digest, Sha256},
+    std::fmt::Write,
+};
+
+const PROCESSOR: &str = "urn:grapharch:schemas-documentor";
+const INDEX_ROUTE: &str = "data/schemas/";
+
+fn cell(text: &str) -> String { PlainText::new(text).cell() }
+
+fn code(text: &str) -> String {
+    format!("`{}`", text.replace(['`', '|', '\n', '\r'], " "))
+}
+
+fn index(schemas: &Schemas) -> Result<String> {
+    let mut body = String::from(
+        "Schemas found by reading each file's text; none of them is \
+         executed.\n\n| File | Language | Level | Entities |\n| --- | --- | \
+         --- | ---: |\n",
+    );
+    for schema in schemas.schemas.values() {
+        writeln!(
+            body,
+            "| [{}]({}index.md) | {} | {} | {} |",
+            cell(&schema.path),
+            &route::under(INDEX_ROUTE, &schema.path)?[INDEX_ROUTE.len()..],
+            cell(&schema.language),
+            cell(&schema.level),
+            schema.entities.len()
+        )?;
+    }
+    Ok(body)
+}
+
+fn detail(schema: &DataSchema) -> Result<String> {
+    let route = route::under(INDEX_ROUTE, &schema.path)?;
+    let up = "../".repeat(route[INDEX_ROUTE.len()..].matches('/').count());
+    let mut body = format!(
+        "[Schemas]({up}index.md)\n\n- Path {}\n- Language {}\n- Modelling \
+         level {}\n",
+        code(&schema.path),
+        cell(&schema.language),
+        cell(&schema.level)
+    );
+    for entity in &schema.entities {
+        writeln!(body, "\n## {}\n", cell(&entity.name))?;
+        if entity.fields.is_empty() {
+            body.push_str("No fields are declared.\n");
+        }
+        for (_, field) in &entity.fields {
+            writeln!(body, "- {}", code(field))?;
+        }
+    }
+    if schema.truncated {
+        body.push_str(
+            "\nThe schema exceeds its budget; further entities or fields \
+             exist.\n",
+        );
+    }
+    Ok(body)
+}
+
+/// Document every collected schema, or nothing when there is none.
+pub(crate) async fn document(
+    dataset: &Dataset,
+    writer: &GraphWriter,
+    project: &str,
+) -> Result<()> {
+    let view = RevisionView::new(
+        dataset.clone(),
+        dataset.snapshot_collected_for(project).await?,
+    );
+    let schemas = Schemas::read(&view).await?;
+    let mut bodies = Vec::new(); // bounded: one body per schema and the index.
+    if !schemas.schemas.is_empty() {
+        bodies.push(index(&schemas)?);
+        for schema in schemas.schemas.values() {
+            bodies.push(detail(schema)?);
+        }
+    }
+    let mut hash = Sha256::new();
+    for body in &bodies {
+        hash.update((body.len() as u64).to_le_bytes());
+        hash.update(body.as_bytes());
+    }
+    let revision = format!("schemas-v1:{}", hex::encode(hash.finalize()));
+    let mut stream = writer
+        .begin_stage(
+            project,
+            PROCESSOR,
+            project,
+            &revision,
+            Stage::Document,
+        )
+        .await?;
+    if let Err(error) =
+        write(&mut stream, project, &revision, &schemas, bodies).await
+    {
+        stream.abort().await?;
+        return Err(error);
+    }
+    stream.complete().await
+}
+
+async fn write(
+    stream: &mut ContributionStream,
+    project: &str,
+    revision: &str,
+    schemas: &Schemas,
+    bodies: Vec<String>,
+) -> Result<()> {
+    let mut bodies = bodies.into_iter();
+    let Some(index_body) = bodies.next() else {
+        return Ok(())
+    };
+    let index = identity("schemas-index", &[project]);
+    page(
+        stream,
+        project,
+        revision,
+        &index,
+        "Schemas",
+        INDEX_ROUTE,
+        index_body,
+    )
+    .await?;
+    fact(
+        stream,
+        &index,
+        NamedNode::new_unchecked(RDF_TYPE),
+        term("SubsectionIndexPage").into(),
+    )
+    .await?;
+    for (schema, body) in schemas.schemas.values().zip(bodies) {
+        let id = identity("schema-page", &[project, schema.iri.as_str()]);
+        let title = schema.path.rsplit('/').next().unwrap_or(&schema.path);
+        page(
+            stream,
+            project,
+            revision,
+            &id,
+            title,
+            &route::under(INDEX_ROUTE, &schema.path)?,
+            body,
+        )
+        .await?;
+        fact(
+            stream,
+            &id,
+            NamedNode::new_unchecked(RDF_TYPE),
+            term("SchemaPage").into(),
+        )
+        .await?;
+        fact(
+            stream,
+            &id,
+            term("parentTopic"),
+            index.clone().into(),
+        )
+        .await?;
+        fact(
+            stream,
+            &id,
+            NamedNode::new_unchecked("http://purl.org/dc/terms/subject"),
+            schema.iri.clone().into(),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn page(
+    stream: &mut ContributionStream,
+    project: &str,
+    revision: &str,
+    id: &NamedNode,
+    title: &str,
+    route: &str,
+    body: String,
+) -> Result<()> {
+    MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
+        source: id.as_str(),
+        id,
+        path: &format!("{route}index.md"),
+        title,
+        route,
+        body,
+        revision: revision.to_owned(),
+    })?
+    .produce(stream)
+    .await?;
+    fact(
+        stream,
+        id,
+        term("siteSubsection"),
+        term("SchemasSubsection").into(),
+    )
+    .await
+}
+
+async fn fact(
+    stream: &mut ContributionStream,
+    subject: &NamedNode,
+    predicate: NamedNode,
+    object: Term,
+) -> Result<()> {
+    stream
+        .write(Quad::new(
+            subject.clone(),
+            predicate,
+            object,
+            GraphName::DefaultGraph,
+        ))
+        .await
+}

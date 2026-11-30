@@ -13,6 +13,8 @@ pub(super) struct Inventory {
     pub files:  Vec<PathBuf>,
     pub mkdocs: Option<PathBuf>,
     pub mdbook: Option<PathBuf>,
+    /// Python sources are collected as code: the root has a pyproject.toml.
+    pub python: bool,
 }
 impl Inventory {
     pub async fn read(
@@ -34,6 +36,7 @@ impl Inventory {
                 files:  vec![source.to_owned()],
                 mkdocs: None,
                 mdbook: None,
+                python: false,
             });
         }
         ensure!(
@@ -68,6 +71,7 @@ impl Inventory {
                 files: Vec::new(),
                 mkdocs,
                 mdbook: None,
+                python: false,
             });
         }
         let book = source.join("book.toml");
@@ -89,6 +93,7 @@ impl Inventory {
                     files:  Vec::new(),
                     mkdocs: None,
                     mdbook: Some(book),
+                    python: false,
                 });
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
@@ -118,6 +123,10 @@ impl Inventory {
                             relative,
                         )
                         .is_some() ||
+                        crate::publication::collect::data_schema::SchemaLanguage::of(
+                            relative,
+                        )
+                        .is_some() ||
                         (collect_python &&
                             super::super::collect::python::supported(
                                 relative,
@@ -136,6 +145,7 @@ impl Inventory {
             files,
             mkdocs: None,
             mdbook: None,
+            python: collect_python,
         })
     }
 }

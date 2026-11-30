@@ -1,0 +1,4 @@
+type Berth {
+  id: ID!
+  name: String
+}

@@ -66,3 +66,9 @@ ga:ShapesSubsection a ga:SiteSubsection ;
     dct:description "SHACL shape sets: RDF files that declare node or property shapes."@en ;
     ga:subsectionOf ga:DataSection ;
     ga:sectionOrder 50 .
+
+ga:SchemasSubsection a ga:SiteSubsection ;
+    rdfs:label "Schemas"@en ;
+    dct:description "Database and data schemas: SQL DDL, JSON Schema, Avro, Protobuf, GraphQL, XSD, OpenAPI and ORM models, read without running them."@en ;
+    ga:subsectionOf ga:DataSection ;
+    ga:sectionOrder 60 .

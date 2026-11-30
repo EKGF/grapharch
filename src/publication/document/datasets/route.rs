@@ -3,10 +3,16 @@ use anyhow::{Result, ensure};
 
 pub(super) const INDEX_ROUTE: &str = "data/datasets/";
 
-/// The page route of the distribution at `path`: each path segment kept,
+/// The page route of the distribution at `path`.
+pub(super) fn of(path: &str) -> Result<String> { under(INDEX_ROUTE, path) }
+
+/// The route below `index` of the file at `path`: each path segment kept,
 /// with bytes outside `[A-Za-z0-9._-]` and `~` escaped as `~hh`.
-pub(super) fn of(path: &str) -> Result<String> {
-    let mut route = String::from(INDEX_ROUTE);
+pub(in crate::publication::document) fn under(
+    index: &str,
+    path: &str,
+) -> Result<String> {
+    let mut route = String::from(index);
     for segment in path.split('/') {
         ensure!(
             !segment.is_empty() && segment != "." && segment != "..",
