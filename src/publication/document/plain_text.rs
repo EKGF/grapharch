@@ -28,6 +28,9 @@ impl<'a> PlainText<'a> {
         paragraphs.into_iter()
     }
 
+    /// One line of inert Markdown, safe inside a table cell.
+    pub(crate) fn cell(self) -> String { escape(self.0) }
+
     /// Flowing prose: each paragraph's whitespace is normalised, so tab
     /// indentation never becomes a Markdown code block.
     pub(crate) fn prose(self) -> String {

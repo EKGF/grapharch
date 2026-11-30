@@ -11,7 +11,7 @@ use {
 };
 
 /// The vocabulary, shapes and catalogues that declare GraphArch terms.
-const DECLARATIONS: [&str; 17] = [
+const DECLARATIONS: [&str; 18] = [
     include_str!("../../docs/other/ontology/publication.ttl"),
     include_str!("../../docs/other/ontology/reasoning.ttl"),
     include_str!("../../docs/other/ontology/publication.shacl.ttl"),
@@ -29,6 +29,7 @@ const DECLARATIONS: [&str; 17] = [
     include_str!("../../docs/other/ontology/mkdocs-import.ttl"),
     include_str!("../../docs/other/ontology/website-presentation.ttl"),
     include_str!("../../docs/other/ontology/site-sections.ttl"),
+    include_str!("../../docs/other/ontology/data.ttl"),
 ];
 
 // bounded: the compile-time vocabulary, independent of any corpus.

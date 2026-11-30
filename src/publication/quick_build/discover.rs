@@ -114,6 +114,10 @@ impl Inventory {
             quick_source(path) ||
                 path.strip_prefix(&root).ok().is_some_and(|relative| {
                     Document::at(relative).is_some() ||
+                        crate::publication::collect::data_file::DataFormat::of(
+                            relative,
+                        )
+                        .is_some() ||
                         (collect_python &&
                             super::super::collect::python::supported(
                                 relative,

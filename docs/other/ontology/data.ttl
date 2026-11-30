@@ -1,0 +1,126 @@
+# Data and metadata found in a repository: the files a zero-configuration
+# build records as DCAT distributions, and their bounded schema previews.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+
+ga:distributionPath a owl:DatatypeProperty ;
+    rdfs:label "Distribution path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the repository-relative path of the data file a DCAT distribution was collected from."@en ;
+    dct:description "Gives the repository-relative path of the data file a DCAT distribution was collected from."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range xsd:string .
+
+ga:SchemaField a owl:Class ;
+    rdfs:label "Schema field"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "One column or top-level field observed in the bounded schema preview of a data distribution."@en ;
+    dct:description "One column or top-level field observed in the bounded schema preview of a data distribution."@en .
+
+ga:schemaField a owl:ObjectProperty ;
+    rdfs:label "Schema field"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a data distribution to a field of its schema preview: a CSV header, a Parquet column or a JSON key."@en ;
+    dct:description "Links a data distribution to a field of its schema preview: a CSV header, a Parquet column or a JSON key."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range ga:SchemaField .
+
+ga:fieldName a owl:DatatypeProperty ;
+    rdfs:label "Field name"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the name of a schema field as written in the data file."@en ;
+    dct:description "Gives the name of a schema field as written in the data file."@en ;
+    rdfs:domain ga:SchemaField ;
+    rdfs:range xsd:string .
+
+ga:fieldType a owl:DatatypeProperty ;
+    rdfs:label "Field type"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the type a data file declares for a schema field, such as a Parquet physical type."@en ;
+    dct:description "Gives the type a data file declares for a schema field, such as a Parquet physical type."@en ;
+    skos:scopeNote "Absent when the format declares no type, as for a CSV header."@en ;
+    rdfs:domain ga:SchemaField ;
+    rdfs:range xsd:string .
+
+ga:fieldOrder a owl:DatatypeProperty ;
+    rdfs:label "Field order"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the zero-based position of a schema field in its data file."@en ;
+    dct:description "Gives the zero-based position of a schema field in its data file."@en ;
+    rdfs:domain ga:SchemaField ;
+    rdfs:range xsd:nonNegativeInteger .
+
+ga:rowCount a owl:DatatypeProperty ;
+    rdfs:label "Row count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the number of rows a data file declares in its own metadata, such as a Parquet footer."@en ;
+    dct:description "Gives the number of rows a data file declares in its own metadata, such as a Parquet footer."@en ;
+    skos:scopeNote "Recorded only when the file states it; rows are never counted by reading the data."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range xsd:nonNegativeInteger .
+
+ga:statementCount a owl:DatatypeProperty ;
+    rdfs:label "Statement count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the number of RDF statements parsed from an RDF distribution."@en ;
+    dct:description "Gives the number of RDF statements parsed from an RDF distribution."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range xsd:nonNegativeInteger .
+
+ga:previewTruncated a owl:DatatypeProperty ;
+    rdfs:label "Preview truncated"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States that a distribution's schema preview stopped at its field or term budget, so further fields or terms exist."@en ;
+    dct:description "States that a distribution's schema preview stopped at its field or term budget, so further fields or terms exist."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range xsd:boolean .
+
+ga:TermUsage a owl:Class ;
+    rdfs:label "Term usage"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "How often one class or predicate is used in an RDF distribution."@en ;
+    dct:description "How often one class or predicate is used in an RDF distribution."@en .
+
+ga:classUsage a owl:ObjectProperty ;
+    rdfs:label "Class usage"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links an RDF distribution to the count of rdf:type statements naming one class."@en ;
+    dct:description "Links an RDF distribution to the count of rdf:type statements naming one class."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range ga:TermUsage .
+
+ga:predicateUsage a owl:ObjectProperty ;
+    rdfs:label "Predicate usage"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links an RDF distribution to the count of statements using one predicate."@en ;
+    dct:description "Links an RDF distribution to the count of statements using one predicate."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range ga:TermUsage .
+
+ga:usedTerm a owl:ObjectProperty ;
+    rdfs:label "Used term"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the class or predicate a term usage counts."@en ;
+    dct:description "Names the class or predicate a term usage counts."@en ;
+    rdfs:domain ga:TermUsage ;
+    rdfs:range rdfs:Resource .
+
+ga:usageCount a owl:DatatypeProperty ;
+    rdfs:label "Usage count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives how many statements of the distribution use the counted term."@en ;
+    dct:description "Gives how many statements of the distribution use the counted term."@en ;
+    rdfs:domain ga:TermUsage ;
+    rdfs:range xsd:nonNegativeInteger .
+
+ga:DatasetPage a owl:Class ;
+    rdfs:label "Dataset page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A generated website page describing one data distribution of the repository."@en ;
+    dct:description "A generated website page describing one data distribution of the repository."@en ;
+    rdfs:subClassOf ga:Page .

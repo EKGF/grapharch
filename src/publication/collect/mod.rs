@@ -10,6 +10,7 @@ mod badges;
 mod blank_nodes;
 pub(crate) mod configured;
 pub mod configured_git;
+pub(crate) mod data_file;
 mod endpoint;
 mod figures;
 pub mod git;

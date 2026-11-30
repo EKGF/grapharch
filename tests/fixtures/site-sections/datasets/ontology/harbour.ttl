@@ -1,0 +1,7 @@
+@prefix ex: <https://example.test/harbour/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:Berth a owl:Class ; rdfs:label "Berth"@en .
+ex:Vessel a owl:Class ; rdfs:label "Vessel"@en .
+ex:mooredAt a owl:ObjectProperty ; rdfs:label "moored at"@en .
