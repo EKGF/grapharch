@@ -279,7 +279,7 @@ fn execution_policy_flags_are_global_and_mutually_exclusive() {
 }
 
 #[tokio::test]
-async fn markdown_collection_collects_referenced_assets_before_reporting_success()
+async fn markdown_collection_never_requests_images_of_hosts_not_allowed()
 -> anyhow::Result<()> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("image.md");
@@ -314,10 +314,12 @@ async fn markdown_collection_collects_referenced_assets_before_reporting_success
         command.output(),
     )
     .await??;
+    // Without a profile allowing its host, the image is never requested,
+    // so an unreachable host cannot fail collection.
     assert!(
-        !result.status.success(),
-        "an unavailable referenced image must fail collection rather than \
-         leave an unresolved request"
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
     );
     let dataset = grapharch::publication::dataset::Dataset::open(store).await?;
     let mut rows = dataset
@@ -330,20 +332,18 @@ async fn markdown_collection_collects_referenced_assets_before_reporting_success
         .await?;
     assert!(
         rows.next().await?.is_some(),
-        "the collected Markdown should be retained for diagnosing the image \
-         failure"
+        "the Markdown is retained"
     );
-    let mut diagnostics = dataset
+    let mut assets = dataset
         .select(
-            "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT \
-             ?diagnostic WHERE { GRAPH ?g { ?diagnostic a ga:Diagnostic; \
-             ga:code \"collection-failed\" } } LIMIT 1"
+            "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?asset \
+             WHERE { GRAPH ?g { ?asset a ga:BinaryAsset } } LIMIT 1"
                 .into(),
         )
         .await?;
     assert!(
-        diagnostics.next().await?.is_some(),
-        "the failed image must be recorded as a KG diagnostic"
+        assets.next().await?.is_none(),
+        "an image of a host not on the allowlist is not collected"
     );
     Ok(())
 }

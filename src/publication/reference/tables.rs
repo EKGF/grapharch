@@ -23,6 +23,7 @@ const BADGE_HOSTS: &[&str] = &[
     "pepy.tech",
     "static.pepy.tech",
     "snyk.io",
+    "cla-assistant.io",
 ];
 
 /// Path fragments that mark an image on a badge host as a badge.
@@ -32,6 +33,7 @@ const BADGE_PATHS: &[(&str, &str)] = &[
     ("docs.rs", "/badge.svg"),
     ("codecov.io", "/graph/badge.svg"),
     ("readthedocs.org", "/badge/"),
+    ("cla-assistant.io", "/readme/badge/"),
 ];
 
 /// Whether an image URL is a status badge.

@@ -23,6 +23,11 @@ struct Reference {
 
 impl Images {
     pub async fn read(plan: &Plan) -> Result<Self> {
+        let remote = crate::publication::remote_image::RemoteImagePolicy::read(
+            &plan.source,
+            &plan.profile,
+        )
+        .await?;
         let mut images = Self::default();
         let mut routes = std::collections::HashSet::new();
         let mut assets = plan.assets().await?;
@@ -162,11 +167,13 @@ impl Images {
                     retained,
                 "unsafe collected reference URL {url}"
             );
-            // A remote image that was not fetched (its host is not allowed,
-            // or an offline build had no cached copy) has no retained asset.
+            // A remote image of a host the allowlist does not allow was never
+            // fetched and has no retained asset. An allowed image must have
+            // its bytes: a PDF is complete offline.
             let asset = asset.filter(|asset| {
                 images.assets.contains_key(asset) ||
-                    !matches!(parsed.scheme(), "https" | "http")
+                    !matches!(parsed.scheme(), "https" | "http") ||
+                    remote.allows(&parsed)
             });
             if let Some(asset) = &asset {
                 ensure!(

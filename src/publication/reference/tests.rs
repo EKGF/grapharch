@@ -202,6 +202,12 @@ fn every_kind_is_decided_from_the_table() {
             None,
         ),
         (
+            "https://cla-assistant.io/readme/badge/EKGF/GraphArch",
+            true,
+            ReferenceKind::Badge,
+            None,
+        ),
+        (
             "https://img.example/a.png",
             true,
             ReferenceKind::Asset,
