@@ -34,3 +34,5 @@
 .repository-identity-row nav,.repository-identity-row .identity-marks,.repository-identity-row .brand-identity{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .repository-identity-row .identity-marks{margin-inline-start:auto}
 .repository-identity-row img{display:block;height:24px;width:auto}
+
+.repository-eyebrow>a{color:inherit;text-decoration:none}.repository-eyebrow>a:hover{text-decoration:underline}

@@ -8,8 +8,11 @@ grapharch:
 
 When a repository build collects Rust or Python code, the website adds **Code**
 to its primary navigation. **Code → Modules** shows the complete module tree.
-The sidebar provides a collapsible module tree; module pages list their child
+The sidebar’s **Modules** heading links to the overview, with package and module
+roots directly beneath it in a collapsible tree; module pages list their child
 modules and declarations, grouped by kind. Every declaration has its own page.
+Language labels appear only when collected code spans multiple languages.
+Canonical URLs always retain their language namespace.
 Authored guides remain in Documentation. Repository retains project facts.
 No Code tab is emitted for a publication without selected code-reference pages.
 

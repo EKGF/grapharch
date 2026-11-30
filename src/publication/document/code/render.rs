@@ -21,12 +21,10 @@ impl Index {
     ) -> Result<String> {
         let mut body = format!("# {}\n\n", PlainText::new(&node.name).prose());
         if !node.language.is_empty() {
-            writeln!(
-                body,
-                "{} · {}\n",
-                node.language,
-                PlainText::new(&node.kind).prose()
-            )?;
+            if self.multilingual() {
+                write!(body, "{} · ", node.language)?;
+            }
+            writeln!(body, "{}\n", PlainText::new(&node.kind).prose())?;
         }
         if !node.source.is_empty() {
             if let Some(links) = links.filter(|l| {

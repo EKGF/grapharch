@@ -45,11 +45,77 @@ impl Node {
 struct Index {
     // bounded: MAX_PAGES nodes and MAX_BYTES of retained presentation
     // metadata.
-    nodes:    BTreeMap<String, Node>,
-    bytes:    usize,
-    children: BTreeMap<String, Vec<String>>, // bounded by MAX_PAGES edges.
+    nodes:        BTreeMap<String, Node>,
+    bytes:        usize,
+    multilingual: bool,
+    children:     BTreeMap<String, Vec<String>>, // bounded by MAX_PAGES edges.
 }
 impl Index {
+    fn multilingual(&self) -> bool { self.multilingual }
+
+    fn label_roots(&mut self) -> Result<()> {
+        let mut languages = self
+            .nodes
+            .values()
+            .map(|node| node.language.as_str())
+            .filter(|language| !language.is_empty());
+        let first = languages.next();
+        self.multilingual = languages.any(|language| Some(language) != first);
+        if !self.multilingual {
+            return Ok(())
+        }
+        for node in self
+            .nodes
+            .values_mut()
+            .filter(|node| node.parent.as_deref() == Some("code/modules/"))
+        {
+            self.bytes += node.language.len() + " · ".len();
+            ensure!(
+                self.bytes <= MAX_BYTES,
+                "code reference exceeds {MAX_BYTES} bytes"
+            );
+            node.name = format!("{} · {}", node.language, node.name);
+        }
+        Ok(())
+    }
+
+    fn overview(&self) -> String {
+        let mut text = String::from(
+            "Packages and modules discovered in the selected source.",
+        );
+        for language in ["Rust", "Python"] {
+            if !self.nodes.values().any(|node| node.language == language) {
+                continue
+            }
+            text.push(' ');
+            if self.multilingual() {
+                text.push_str(language);
+                text.push(' ');
+            }
+            text.push_str(match language {
+                "Rust" => {
+                    if self.multilingual() {
+                        "observations are lexical: conditional compilation, \
+                         macro expansion and re-exports are not resolved."
+                    } else {
+                        "Observations are lexical: conditional compilation, \
+                         macro expansion and re-exports are not resolved."
+                    }
+                },
+                _ => {
+                    if self.multilingual() {
+                        "modules use collected qualified names from \
+                         repository-root or src layouts."
+                    } else {
+                        "Modules use collected qualified names from \
+                         repository-root or src layouts."
+                    }
+                },
+            });
+        }
+        text
+    }
+
     fn insert(&mut self, node: Node) -> Result<()> {
         self.bytes +=
             node.observation.as_ref().map_or(0, |id| id.as_str().len()) +
@@ -111,6 +177,7 @@ pub(crate) async fn document(
             .await?;
     read::rust(&view, &mut index).await?;
     read::python(&view, project, &mut index).await?;
+    index.label_roots()?;
     let has_code = !index.nodes.is_empty();
     if has_code {
         index.insert(Node {
@@ -123,12 +190,7 @@ pub(crate) async fn document(
             source:      String::new(),
             commit:      String::new(),
             signature:   String::new(),
-            doc:         "Packages and modules discovered in the selected \
-                          source. Rust observations are lexical: conditional \
-                          compilation, macro expansion and re-exports are not \
-                          resolved. Python modules use collected qualified \
-                          names from repository-root or src layouts."
-                .into(),
+            doc:         index.overview(),
             module:      true,
         })?;
     }
