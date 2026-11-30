@@ -136,6 +136,7 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
                 .collect::<Vec<_>>()
                 .join("\n\n"), // bounded: two observed text fields.
             module,
+            ..Node::default()
         })?;
     }
     Ok(())
@@ -197,16 +198,17 @@ pub(super) async fn python(
             if !index.nodes.contains_key(&route) {
                 index.insert(Node {
                     observation: None,
-                    route:       route.clone(),
-                    name:        qualified.replace('/', "."),
-                    kind:        "module".into(),
-                    language:    "Python".into(),
-                    parent:      Some(parent),
-                    source:      String::new(),
-                    commit:      String::new(),
-                    signature:   String::new(),
-                    doc:         String::new(),
-                    module:      true,
+                    route: route.clone(),
+                    name: qualified.replace('/', "."),
+                    kind: "module".into(),
+                    language: "Python".into(),
+                    parent: Some(parent),
+                    source: String::new(),
+                    commit: String::new(),
+                    signature: String::new(),
+                    doc: String::new(),
+                    module: true,
+                    ..Node::default()
                 })?;
             }
             parent = route.clone();
@@ -233,16 +235,17 @@ pub(super) async fn python(
             let base = module_route.trim_end_matches('/');
             index.insert(Node {
                 observation: Some(iri(&row, "item")?),
-                route:       format!("{base}/{}/{qualified}/", segment(kind)?),
-                name:        name.into(),
-                kind:        kind.into(),
-                language:    "Python".into(),
-                parent:      Some(module_route),
-                source:      format!("{path}:{}", text(&row, "line")?),
-                commit:      String::new(),
-                signature:   String::new(),
-                doc:         String::new(),
-                module:      false,
+                route: format!("{base}/{}/{qualified}/", segment(kind)?),
+                name: name.into(),
+                kind: kind.into(),
+                language: "Python".into(),
+                parent: Some(module_route),
+                source: format!("{path}:{}", text(&row, "line")?),
+                commit: String::new(),
+                signature: String::new(),
+                doc: String::new(),
+                module: false,
+                ..Node::default()
             })?;
         }
     }

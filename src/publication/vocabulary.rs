@@ -23,6 +23,7 @@ const DECLARATIONS: [&str; 18] = [
     include_str!("../../docs/other/ontology/documentors.ttl"),
     include_str!("../../docs/other/ontology/rdf-formats.ttl"),
     include_str!("../../docs/other/ontology/repository.ttl"),
+    include_str!("../../docs/other/ontology/code.ttl"),
     include_str!("../../docs/other/ontology/renderers.ttl"),
     include_str!("../../docs/other/ontology/showcase-runners.ttl"),
     include_str!("../../docs/other/ontology/themes.ttl"),

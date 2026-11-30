@@ -73,6 +73,28 @@ impl Manifests {
 
     pub(crate) fn packages(&self) -> &[CodePackage] { &self.packages }
 
+    /// The package one manifest outside the root's workspaces declares,
+    /// such as a `package.json` a publish step runs in; `None` when the
+    /// file is absent or names no package.
+    pub(crate) async fn read_one(
+        root: &Path,
+        relative: &str,
+    ) -> Result<Option<CodePackage>> {
+        let Some(text) = read(root, relative).await? else {
+            return Ok(None)
+        };
+        match relative.rsplit('/').next() {
+            Some("package.json") => {
+                PackageJson::parse(&text, relative)?.package(relative)
+            },
+            Some("pyproject.toml") => pyproject::package(&text, relative),
+            Some("Cargo.toml") => {
+                CargoManifest::parse(&text, relative)?.package(relative, None)
+            },
+            _ => anyhow::bail!("{relative} is not a package manifest"),
+        }
+    }
+
     /// The package that names the repository: the root manifest's package,
     /// else the only workspace member.
     pub(crate) fn primary(&self) -> Option<&CodePackage> {

@@ -5,6 +5,7 @@
 //! schema.org for dates, keywords and discussion links, SPDX license IRIs,
 //! and `ga:CodePackage` for each package a manifest declares. See the
 //! "Repository metadata" section of the ontology guide.
+mod deliverable;
 mod discoverer;
 mod facts;
 pub(crate) mod forge;

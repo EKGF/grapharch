@@ -278,6 +278,18 @@ impl RepositoryRecord {
             }
             package_quads(&mut put, &node, package);
         }
+        facts.deliverables.describe(
+            &software,
+            &|manifest| {
+                facts
+                    .manifests
+                    .packages()
+                    .iter()
+                    .find(|package| package.manifest == manifest)
+                    .map(|package| Self::package(&software, package))
+            },
+            &mut put,
+        );
         for (index, diagnostic) in facts.diagnostics.iter().enumerate() {
             diagnostic_quads(&mut put, &software, index, diagnostic);
         }

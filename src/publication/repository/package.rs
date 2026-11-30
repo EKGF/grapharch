@@ -146,16 +146,26 @@ pub(crate) struct CodePackage {
     pub(crate) published:     bool,
     pub(super) rust_targets:  Vec<RustTarget>, /* bounded by the Cargo
                                                 * target limit. */
+    /// Whether the package gives consumers something to install; false for
+    /// an npm manifest that only configures repository tooling.
+    pub(crate) installable:   bool,
+    /// Executables a `package.json` `bin` field installs, by command name.
+    pub(crate) npm_bins:      std::collections::BTreeMap<String, String>, /* bounded: MAX_NPM_BINS. */
 }
 
 /// A library or binary explicitly named by Cargo or conventionally located.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct RustTarget {
-    pub(super) name:  String,
-    pub(super) kind:  &'static str,
-    pub(super) paths: Vec<String>, /* bounded: at most three conventional
-                                    * locations. */
+    pub(super) name:     String,
+    /// The target name as Cargo spells the built artefact.
+    pub(super) declared: String,
+    pub(super) kind:     &'static str,
+    pub(super) paths:    Vec<String>, /* bounded: at most three conventional
+                                       * locations. */
 }
+
+/// Most `bin` commands retained per npm package.
+pub(crate) const MAX_NPM_BINS: usize = 128;
 
 /// Most keywords or categories retained per package.
 pub(crate) const MAX_KEYWORDS: usize = 32;
@@ -188,6 +198,8 @@ impl CodePackage {
             manifest,
             published: true,
             rust_targets: Vec::new(),
+            npm_bins: std::collections::BTreeMap::new(),
+            installable: true,
         }
     }
 

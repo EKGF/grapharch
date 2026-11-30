@@ -99,6 +99,7 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             1,
             "redundant Modules tree root"
         );
+        assert!(tree.contains(">Deliverables</a>"));
     }
     let module = fs::read_to_string(output.path().join(
         "site/code/rust/catalog/library/modules/catalog/parser/index.html",

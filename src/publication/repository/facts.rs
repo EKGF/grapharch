@@ -2,6 +2,7 @@
 //! diagnostics for what it could not learn.
 use {
     super::{
+        deliverable::Deliverables,
         forge::{ForgeRepository, GitRef},
         forge_api::ForgeMetadata,
         git_facts::GitFacts,
@@ -25,6 +26,9 @@ pub(crate) enum DiagnosticCode {
     GitUnreadable,
     /// The README could not be read for a summary.
     ReadmeUnreadable,
+    /// A CI workflow or POM could not be read, so its deliverables are
+    /// unknown.
+    DeliverableSourceInvalid,
 }
 
 impl DiagnosticCode {
@@ -35,6 +39,9 @@ impl DiagnosticCode {
             Self::ManifestInvalid => "repository-manifest-invalid",
             Self::GitUnreadable => "repository-git-unreadable",
             Self::ReadmeUnreadable => "repository-readme-unreadable",
+            Self::DeliverableSourceInvalid => {
+                "repository-deliverable-source-invalid"
+            },
         }
     }
 }
@@ -55,6 +62,7 @@ pub(crate) struct RepositoryFacts {
     pub(crate) manifests:   Manifests,
     /// The README's opening summary.
     pub(crate) readme:      Option<ReadmeSummary>,
+    pub(crate) deliverables: Deliverables,
     pub(crate) diagnostics: Vec<RepositoryDiagnostic>, /* bounded: one per
                                                         * source. */
 }

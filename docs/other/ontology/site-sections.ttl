@@ -30,6 +30,12 @@ ga:RepositorySection a ga:SiteSection ;
     ga:sectionOrder 40 ;
     ga:sectionRoute "repository/" .
 
+ga:DeliverablesSubsection a ga:SiteSubsection ;
+    rdfs:label "Deliverables"@en ;
+    dct:description "Everything the repository publishes: packages, binaries, container images and release assets."@en ;
+    ga:subsectionOf ga:CodeSection ;
+    ga:sectionOrder 10 .
+
 ga:ModulesSubsection a ga:SiteSubsection ;
     rdfs:label "Modules"@en ;
     dct:description "Packages and modules discovered in the source."@en ;

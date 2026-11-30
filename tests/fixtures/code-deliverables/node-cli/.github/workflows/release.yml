@@ -1,0 +1,7 @@
+on: release
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish
+        run: pnpm publish --access public --no-git-checks

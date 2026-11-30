@@ -88,17 +88,17 @@ ga:ecosystem a owl:ObjectProperty ;
 ga:manifestPath a owl:DatatypeProperty ;
     rdfs:label "Manifest path"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The slash-separated path, relative to the repository root, of the manifest that declares a code package."@en ;
-    dct:description "The slash-separated path, relative to the repository root, of the manifest that declares a code package."@en ;
-    rdfs:domain ga:CodePackage ;
+    skos:definition "The slash-separated path, relative to the repository root, of the manifest that declares a code package or deliverable."@en ;
+    dct:description "The slash-separated path, relative to the repository root, of the manifest that declares a code package or deliverable."@en ;
+    rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string .
 
 ga:registryPage a owl:ObjectProperty ;
     rdfs:label "Registry page"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies the page of a published code package on its registry, such as crates.io, PyPI or npm."@en ;
-    dct:description "Identifies the page of a published code package on its registry, such as crates.io, PyPI or npm."@en ;
-    rdfs:domain ga:CodePackage ;
+    skos:definition "Identifies the page of a published code package or deliverable on its registry, such as crates.io, PyPI, npm or a container registry."@en ;
+    dct:description "Identifies the page of a published code package or deliverable on its registry, such as crates.io, PyPI, npm or a container registry."@en ;
+    rdfs:domain rdfs:Resource ;
     rdfs:range rdfs:Resource .
 
 ga:apiReference a owl:ObjectProperty ;

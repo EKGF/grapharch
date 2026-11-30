@@ -5,7 +5,7 @@ use {
     anyhow::{Result, ensure},
     std::fmt::Write,
 };
-fn code(text: &str) -> String {
+pub(super) fn code(text: &str) -> String {
     let n = text.split(|c| c != '`').map(str::len).max().unwrap_or(0) + 1;
     let tick = "`".repeat(n);
     format!(
@@ -54,6 +54,9 @@ impl Index {
         }
         if !node.doc.is_empty() {
             writeln!(body, "{}\n", annotation(&node.doc, &node.route))?;
+        }
+        if !node.listing.is_empty() {
+            writeln!(body, "{}\n", node.listing)?;
         }
         let prefix = "../".repeat(node.route.matches('/').count());
         let mut groups = std::collections::BTreeMap::<&str, Vec<&Node>>::new(); // bounded by MAX_PAGES selected nodes.
