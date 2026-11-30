@@ -42,3 +42,9 @@ ga:DataElementsSubsection a ga:SiteSubsection ;
     dct:description "Declared data element concepts with their manifestations and sightings."@en ;
     ga:subsectionOf ga:DataSection ;
     ga:sectionOrder 20 .
+
+ga:DatasetsSubsection a ga:SiteSubsection ;
+    rdfs:label "Datasets"@en ;
+    dct:description "Data files of the repository as DCAT distributions, with size, date and schema preview."@en ;
+    ga:subsectionOf ga:DataSection ;
+    ga:sectionOrder 10 .

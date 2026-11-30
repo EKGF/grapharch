@@ -50,6 +50,16 @@ pub(super) async fn plain(
     let result = async {
         let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
         for path in &inventory.files {
+            if let Some(data) = crate::publication::collect::data_file::DataFile::new(
+                &project,
+                &inventory.root,
+                path,
+            )? {
+                inputs.push(Arc::new(data));
+                if !discover::rdf(path) {
+                    continue;
+                }
+            }
             let relative =
                 crate::publication::collect::page::source_path(&inventory.root, path)?;
             let collector =

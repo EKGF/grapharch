@@ -123,7 +123,7 @@ async fn an_overlay_keeps_the_generated_header_sidebar_and_footer() -> Result<()
     let home = page(root.path(), "");
     assert_eq!(
         texts(&home, ".repository-tabs a"),
-        vec!["Documentation", "Repository"],
+        vec!["Documentation", "Data", "Repository"],
         "generated header tabs"
     );
     assert_eq!(
@@ -243,7 +243,7 @@ async fn an_overlay_footer_navigation_replaces_only_the_footer_columns()
     let home = page(root.path(), "");
     assert_eq!(
         texts(&home, ".repository-tabs a"),
-        vec!["Documentation", "Repository"],
+        vec!["Documentation", "Data", "Repository"],
         "the header is not declared, so it stays generated"
     );
     assert_eq!(

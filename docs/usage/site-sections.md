@@ -51,7 +51,42 @@ graph, so a site rendered from an exported graph has the same sections.
 | Section | Subsection | Order | Pages |
 | --- | --- | --- | --- |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
+| Data | Datasets | 10 | one page per data file, see below |
 | Data | Data Elements | 20 | one page per declared data element concept |
+
+## Datasets
+
+The repository is one `dcat:Catalog`, also its one `dcat:Dataset`, with a
+`dcat:Distribution` per data file. These are data files:
+
+| Kind | Extensions |
+| --- | --- |
+| RDF | `.ttl`, `.nt`, `.nq`, `.trig`, `.jsonld`, `.rdf`, `.owl` |
+| Tables | `.csv`, `.tsv`, `.parquet`, `.xlsx`, `.ods` |
+| Records | `.json`, `.jsonl`, `.ndjson`, `.xml`, `.avro`, `.orc` |
+
+Code, documentation and configuration are not distributions. Hidden
+directories, `node_modules`, `target` and `vendor` are skipped, as are tool
+configuration files such as `package.json`, `tsconfig*.json`, `pom.xml`,
+`*.schema.json` and the GraphArch configuration itself.
+
+Each distribution records `dct:title`, `ga:distributionPath`,
+`dcat:mediaType` (an IANA media type IRI), `dct:format`, `dcat:byteSize`,
+`dct:modified` (the newest commit that changed the file) and, on its page, a
+download link to the file at the documented commit on the forge. A bounded
+schema preview is read without loading the file:
+
+| Format | Preview |
+| --- | --- |
+| CSV, TSV | the header row, from at most the first 64 KiB |
+| Parquet | leaf columns with physical types and the declared row count, from the footer alone (at most 4 MiB) |
+| JSON, JSON Lines | top-level keys of the first object, from at most the first 64 KiB |
+| RDF | statement count, and the 64 most used classes and predicates, parsed as a stream |
+| XLSX, ODS, XML, Avro, ORC | no preview; the distribution is recorded without one |
+
+A preview records at most 256 fields; `ga:previewTruncated` marks one that
+stopped at its budget. The vocabulary is in
+[`data.ttl`](../other/ontology/data.ttl).
 
 ## Add a subsection
 

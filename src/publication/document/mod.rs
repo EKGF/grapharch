@@ -5,6 +5,7 @@ mod anonymous_order;
 pub(crate) mod class_diagram;
 pub(crate) mod code;
 pub(crate) mod data_elements;
+pub(crate) mod datasets;
 pub(crate) mod description;
 pub(crate) mod kind;
 pub(crate) mod maturity;

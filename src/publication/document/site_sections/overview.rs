@@ -120,16 +120,5 @@ impl<'a> Overview<'a> {
 
 /// Text safe inside a Markdown table cell or paragraph.
 fn cell(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for character in text.chars() {
-        match character {
-            '\n' | '\r' => out.push(' '),
-            '|' | '\\' | '[' | ']' | '*' | '_' | '`' | '<' | '>' | '#' => {
-                out.push('\\');
-                out.push(character);
-            },
-            _ => out.push(character),
-        }
-    }
-    out
+    crate::publication::document::plain_text::PlainText::new(text).cell()
 }

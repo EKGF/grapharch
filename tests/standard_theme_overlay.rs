@@ -96,8 +96,10 @@ impl Built {
     /// The generated chrome every case keeps.
     fn assert_generated_chrome(&self) {
         let home = self.home();
+        // The fixture's ontology file is a data distribution.
         assert_eq!(texts(&home, ".repository-tabs a"), vec![
             "Documentation",
+            "Data",
             "Repository"
         ]);
         assert_eq!(

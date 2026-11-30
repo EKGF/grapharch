@@ -3,99 +3,19 @@
 //! classified by RDF facts on its pages, never by route; each section with
 //! content has a header tab, a landing page and its own sidebar, and a section
 //! without content is omitted.
+#[path = "support/site_fixture.rs"]
+mod site_fixture;
+
 use {
-    anyhow::{Result, ensure},
-    scraper::{Html, Selector},
-    std::path::{Path, PathBuf},
-    tokio::process::Command,
+    anyhow::Result,
+    scraper::Selector,
+    site_fixture::{build, current_tab, overview, page, sidebar, tabs, texts},
 };
-
-const FIXTURES: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/site-sections"
-);
-
-fn copy(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for entry in std::fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy(&entry.path(), &target);
-        } else {
-            std::fs::copy(entry.path(), target).unwrap();
-        }
-    }
-}
-
-/// Builds a fixture in a fresh directory and returns its website directory.
-async fn build(fixture: &str) -> Result<(tempfile::TempDir, PathBuf)> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("source");
-    copy(&Path::new(FIXTURES).join(fixture), &source);
-    let output = root.path().join("output");
-    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["build", "--offline", "--strict"])
-        .arg(&source)
-        .arg("--output")
-        .arg(&output)
-        .output()
-        .await?;
-    ensure!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    Ok((root, output.join("site")))
-}
-
-fn page(site: &Path, route: &str) -> Html {
-    let file = site.join(route).join("index.html");
-    Html::parse_document(
-        &std::fs::read_to_string(&file)
-            .unwrap_or_else(|error| panic!("{}: {error}", file.display())),
-    )
-}
-
-fn texts(html: &Html, selector: &str) -> Vec<String> {
-    html.select(&Selector::parse(selector).unwrap())
-        .map(|node| node.text().collect::<String>().trim().to_owned())
-        .collect()
-}
-
-fn tabs(html: &Html) -> Vec<String> { texts(html, ".repository-tabs a") }
-
-fn current_tab(html: &Html) -> Vec<String> {
-    texts(html, ".repository-tabs a[aria-current]")
-}
-
-fn sidebar(html: &Html) -> String {
-    texts(html, ".repository-sidebar nav").join(" ")
-}
-
-/// The landing page's overview rows: each links a subsection and counts its
-/// entries.
-fn overview(html: &Html) -> Vec<(String, String, String)> {
-    html.select(&Selector::parse("main table tbody tr").unwrap())
-        .map(|row| {
-            let cells: Vec<_> = row
-                .select(&Selector::parse("td").unwrap())
-                .map(|cell| cell.text().collect::<String>().trim().to_owned())
-                .collect();
-            let href = row
-                .select(&Selector::parse("a").unwrap())
-                .next()
-                .and_then(|link| link.value().attr("href"))
-                .unwrap_or_default()
-                .to_owned();
-            (cells[0].clone(), cells[1].clone(), href)
-        })
-        .collect()
-}
 
 #[tokio::test]
 async fn code_and_data_show_all_four_sections_in_order() -> Result<()> {
-    let (_root, site) = build("code-and-data").await?;
+    let built = build("code-and-data").await?;
+    let site = built.site();
     let home = page(&site, "");
     assert_eq!(tabs(&home), [
         "Documentation",
@@ -132,11 +52,17 @@ async fn code_and_data_show_all_four_sections_in_order() -> Result<()> {
     let data = page(&site, "data");
     assert_eq!(current_tab(&data), ["Data"]);
     assert_eq!(texts(&data, "main h1"), ["Data"]);
+    // The data element catalogue is itself a data file, so Datasets comes
+    // first, in catalogue order.
     let rows = overview(&data);
-    assert_eq!(rows.len(), 1, "{rows:?}");
-    assert_eq!(rows[0].0, "Data Elements");
-    assert_eq!(rows[0].1, "1");
-    assert!(rows[0].2.ends_with("data/elements/"), "{rows:?}");
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert_eq!(
+        (rows[0].0.as_str(), rows[0].1.as_str()),
+        ("Datasets", "1")
+    );
+    assert_eq!(rows[1].0, "Data Elements");
+    assert_eq!(rows[1].1, "1");
+    assert!(rows[1].2.ends_with("data/elements/"), "{rows:?}");
     let elements = page(&site, "data/elements");
     assert_eq!(current_tab(&elements), ["Data"]);
     let data_sidebar = sidebar(&elements);
@@ -185,7 +111,8 @@ async fn code_and_data_show_all_four_sections_in_order() -> Result<()> {
 
 #[tokio::test]
 async fn a_documentation_only_repository_omits_empty_sections() -> Result<()> {
-    let (_root, site) = build("docs-only").await?;
+    let built = build("docs-only").await?;
+    let site = built.site();
     let home = page(&site, "");
     assert_eq!(tabs(&home), ["Documentation", "Repository"]);
     for empty in ["code", "data"] {

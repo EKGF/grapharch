@@ -115,18 +115,24 @@ pub(crate) async fn collectors(
         dataset.clone(),
         dataset.snapshot_collected_for(project).await?,
     );
-    let pattern = view.pattern(
-        &format!(
-            "?fragment {} ?path ; {} ?contribution . ?contribution {} ?file",
-            term("sourcePath"),
-            term("contribution"),
-            term("source")
-        ),
-        0,
-    );
+    // Pages by their source path, data distributions by theirs.
+    let pattern = |path: &str, index| {
+        view.pattern(
+            &format!(
+                "?fragment {} ?path ; {} ?contribution . ?contribution {} \
+                 ?file",
+                term(path),
+                term("contribution"),
+                term("source")
+            ),
+            index,
+        )
+    };
     let mut rows = dataset
         .select(format!(
-            "SELECT DISTINCT ?path ?file WHERE {{ {pattern} }}"
+            "SELECT DISTINCT ?path ?file WHERE {{ {{ {} }} UNION {{ {} }} }}",
+            pattern("sourcePath", 0),
+            pattern("distributionPath", 1)
         ))
         .await?;
     let mut by_repository: BTreeMap<PathBuf, Vec<(String, String)>> =
