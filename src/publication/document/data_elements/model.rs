@@ -13,9 +13,10 @@ const MAX_FACT_BYTES: usize = 8 * 1024 * 1024;
 #[derive(Default)]
 pub(super) struct Graph {
     /// Bounded by the separate element, edge, and retained-fact budgets.
-    pub(super) elements:  BTreeMap<NamedNode, BTreeMap<NamedNode, bool>>,
-    pub(super) sightings: BTreeMap<NamedNode, BTreeSet<NamedNode>>,
-    facts:                BTreeMap<NamedNode, Facts>,
+    pub(super) elements:   BTreeMap<NamedNode, BTreeMap<NamedNode, bool>>,
+    pub(super) sightings:  BTreeMap<NamedNode, BTreeSet<NamedNode>>,
+    pub(super) unresolved: BTreeMap<NamedNode, BTreeSet<NamedNode>>,
+    facts:                 BTreeMap<NamedNode, Facts>,
 }
 
 #[derive(Default)]
@@ -38,12 +39,15 @@ impl Graph {
                 .elements
                 .insert(named(&row["element"])?.clone(), BTreeMap::new());
         }
-        if graph.elements.is_empty() {
-            return Ok(graph);
-        }
         graph.read_edges(dataset, view).await?;
-        graph.read_facts(dataset, view).await?;
+        if !graph.is_empty() {
+            graph.read_facts(dataset, view).await?;
+        }
         Ok(graph)
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.elements.is_empty() && self.unresolved.is_empty()
     }
 
     async fn read_edges(
@@ -80,7 +84,13 @@ impl Graph {
                 query::MAX_EDGES
             );
             count += 1;
-            self.sightings
+            let sightings =
+                if row["resolved"] == Term::Literal(Literal::from(true)) {
+                    &mut self.sightings
+                } else {
+                    &mut self.unresolved
+                };
+            sightings
                 .entry(named(&row["manifestation"])?.clone())
                 .or_default()
                 .insert(named(&row["sighting"])?.clone());

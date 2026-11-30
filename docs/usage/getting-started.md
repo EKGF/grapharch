@@ -217,11 +217,14 @@ collects module-level public declarations. A
 declared module whose external source is unavailable is recorded with its
 location and coverage status.
 
-If collected RDF explicitly declares EKGF Data Element Concepts, the website
-includes **Data Elements**. The inventory links to a page per concept, with
+If collected RDF explicitly declares EKGF Data Element Concepts or contains
+unresolved manifestation sightings, the website includes **Data Elements**. The inventory links to a page per concept, with
 its asserted label or preferred business term, IRI, identifiers, available
 definition, manifestations, and sightings. The pages join assertions across
 the selected RDF contributions and render from the retained graph.
+**Unresolved sightings** lists explicitly typed manifestation occurrences with
+no asserted link to an identified data element. The inventory includes these
+observations even when no concepts have been identified.
 
 A sighting lists the artifacts, statement roles, and source coordinates the
 RDF declares. A recognized source repository, full commit, relative file

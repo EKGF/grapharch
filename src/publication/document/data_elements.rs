@@ -27,7 +27,7 @@ pub(crate) async fn document(
     let snapshot = dataset.snapshot_collected_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let graph = model::Graph::read(dataset, &view).await?;
-    let revision = format!("data-elements-v1:{snapshot}");
+    let revision = format!("data-elements-v2:{snapshot}");
     let mut stream = writer
         .begin_stage(
             project,
@@ -50,7 +50,7 @@ async fn write(
     project: &str,
     revision: &str,
 ) -> Result<()> {
-    if graph.elements.is_empty() {
+    if graph.is_empty() {
         return Ok(());
     }
     let overview = identity("data-elements-index", &[project]);

@@ -43,6 +43,20 @@ pub(super) fn inventory(
         }
         writeln!(body)?;
     }
+    if elements.is_empty() {
+        body.push_str("No data elements are identified.\n");
+    }
+    if !graph.unresolved.is_empty() {
+        body.push_str("\n## Unresolved sightings\n\n");
+        body.push_str(
+            "These sightings have no declared link to a data element.\n\n",
+        );
+        for (manifestation, sightings) in &graph.unresolved {
+            for sighting in sightings {
+                write_sighting(&mut body, graph, manifestation, sighting)?;
+            }
+        }
+    }
     Ok(body)
 }
 
