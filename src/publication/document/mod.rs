@@ -21,6 +21,7 @@ mod run_in_headings;
 pub mod scope_inclusion;
 pub(crate) mod shacl_class_view;
 mod shacl_queries;
+pub(crate) mod site_sections;
 pub(crate) mod skos;
 pub(crate) mod term_table;
 pub(crate) mod use_cases;

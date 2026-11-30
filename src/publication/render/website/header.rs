@@ -2,7 +2,7 @@
 use super::{header_links, metadata, navigation, site_chrome, theme};
 
 pub(super) struct Header {
-    pub(super) code: std::sync::Arc<super::code_navigation::Navigation>,
+    pub(super) sections: std::sync::Arc<super::site_sections::SiteSections>,
     pub(super) repository_area:      Option<super::repository_area::Area>,
     // bounded: three footer guide links.
     pub(super) documentation:        Vec<(String, String)>,
@@ -40,18 +40,28 @@ impl Header {
         if !self.chrome.primary_navigation() {
             return String::new();
         }
-        let code = self.code.tab(prefix, id);
+        let active = super::site_sections::ActiveSection::Page(id);
+        let items = |documentation| {
+            self.sections
+                .tab_links(prefix, active, super::site_sections::TabSet {
+                    documentation,
+                    repository: false,
+                })
+                .into_iter()
+                .map(|tab| format!("<li>{tab}</li>"))
+                .collect::<String>()
+        };
+        let generated = items(false);
         self.navigation
-            .primary_html(id, owner, prefix, &code)
+            .primary_html(id, owner, prefix, &generated)
             .unwrap_or_else(|| {
-                if code.is_empty() {
+                if generated.is_empty() {
                     String::new()
                 } else {
                     format!(
                         "<nav class=\"primary-navigation\" aria-label=\"Main \
-                         sections\"><ul><li><a \
-                         href=\"{prefix}\">Documentation</a></li><li>{code}</\
-                         li></ul></nav>"
+                         sections\"><ul>{}</ul></nav>",
+                        items(true)
                     )
                 }
             })

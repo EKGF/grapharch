@@ -9,7 +9,8 @@ grapharch:
 # Customising the standard theme
 
 `grapharch build` gives every repository the same standard website: the
-Documentation and Repository header, the generated Guides sidebar and the
+Documentation, Code, Data and Repository header tabs, each section's
+generated sidebar and the
 column footer. A few RDF statements in a
 [site overlay](site-overlays.md) adjust it; everything they do not mention
 stays generated. Every example below goes in `.grapharch/project.ttl` after:

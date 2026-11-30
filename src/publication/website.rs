@@ -241,6 +241,7 @@ pub(crate) async fn bind(
     .document(writer)
     .await?;
     super::document::data_elements::document(dataset, writer, project).await?;
+    super::document::site_sections::document(dataset, writer, project).await?;
     navigation::bind(dataset, writer, project).await?;
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -257,15 +258,20 @@ pub(crate) async fn bind(
     );
     let mut rows = dataset
         .select(format!(
-            "SELECT DISTINCT ?fragment ?path ?code WHERE {{ VALUES ?kind {{ \
-             {} {} {} }} {pattern} OPTIONAL {{ {code} BIND(true AS ?code) }} \
-             }} ORDER BY ?path",
+            "SELECT DISTINCT ?fragment ?path ?generated ?sectioned WHERE {{ \
+             VALUES ?kind {{ {} {} {} }} {pattern} OPTIONAL {{ {generated} \
+             BIND(true AS ?generated) }} OPTIONAL {{ {sectioned} BIND(true AS \
+             ?sectioned) }} }} ORDER BY ?path",
             term("Page"),
             term("TextAsset"),
             term("BinaryAsset"),
-            code = view.pattern(
-                &format!("?fragment a {}", term("CodeReferencePage")),
+            generated = view.pattern(
+                &format!("?fragment {} ?subsection", term("siteSubsection")),
                 1
+            ),
+            sectioned = view.pattern(
+                &format!("?fragment a {}", term("SectionLandingPage")),
+                2
             )
         ))
         .await?;
@@ -275,7 +281,7 @@ pub(crate) async fn bind(
             project,
             owner.as_str(),
             target.as_str(),
-            &format!("website-bindings-v3:{snapshot}"),
+            &format!("website-bindings-v4:{snapshot}"),
         )
         .await?;
     let mut order = 0u32;
@@ -296,13 +302,30 @@ pub(crate) async fn bind(
             continue;
         }
         order += 1;
-        if row.get("code").is_none() {
+        if row.get("generated").is_none() {
             authored += 1;
+        }
+        // A page no documentor placed in a subsection, other than a section
+        // landing page, is documentation.
+        if row.get("generated").is_none() &&
+            row.get("sectioned").is_none() &&
+            view.has_type(fragment, "Page").await?
+        {
+            stream
+                .write(Quad::new(
+                    fragment.clone(),
+                    term("siteSection"),
+                    crate::publication::site_section::SectionIri::documentation()
+                        .as_named_node()
+                        .clone(),
+                    GraphName::DefaultGraph,
+                ))
+                .await?;
         }
         ensure!(
             authored <= 256 &&
                 order <= 256 + super::document::code::MAX_PAGES as u32,
-            "website exceeds authored or code page budget"
+            "website exceeds authored or generated section page budget"
         );
         let component = identity("website-component", &[
             target.as_str(),

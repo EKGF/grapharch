@@ -18,6 +18,8 @@ use {
     std::{collections::BTreeMap, path::Path},
 };
 
+mod overview;
+
 pub(super) struct Area {
     // bounded: at most 17 conventional documents, each source <=256 KiB.
     resources: BTreeMap<String, Topic>,
@@ -119,6 +121,11 @@ impl Area {
                 area.append(topic, &html)?;
             }
         }
+        ensure!(
+            !catalog.pages.values().any(|page| page.route == Self::ROUTE),
+            "authored route collides with the repository overview: {}",
+            Self::ROUTE
+        );
         for topic in Topic::ALL {
             ensure!(
                 !catalog
@@ -163,6 +170,12 @@ impl Area {
         );
         output.push_str(body);
         Ok(())
+    }
+
+    /// Whether the page is the repository overview or one of its topics.
+    pub(super) fn contains(plan: &Plan, id: &str) -> bool {
+        Self::topic(plan, id).is_some() ||
+            Self::overview_id(plan).as_str() == id
     }
 
     pub(super) fn topic(plan: &Plan, id: &str) -> Option<Topic> {
@@ -214,6 +227,8 @@ impl Area {
             .software
             .as_ref()
             .expect("repository area requires software metadata");
+        self.write_overview(plan, catalog, header, software, stage, files)
+            .await?;
         for topic in Topic::ALL {
             let id = Self::id(plan, topic);
             let prefix = "../../";

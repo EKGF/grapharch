@@ -6,8 +6,10 @@ grapharch:
 ---
 # Code reference
 
-When a repository build collects Rust or Python code, the website adds **Code**
-to its primary navigation. **Code → Modules** shows the complete module tree.
+When a repository build collects Rust or Python code, the website adds the
+**Code** section to its primary navigation (see
+[Website sections](site-sections.md)). Its landing page at `/code/` counts and
+links each subsection; **Code → Modules** shows the complete module tree.
 The sidebar’s **Modules** heading links to the overview, with package and module
 roots directly beneath it in a collapsible tree; module pages list their child
 modules and declarations, grouped by kind. Every declaration has its own page.
@@ -25,6 +27,7 @@ The same behavior applies to repository builds and configured website builds.
 
 Rust routes include the Cargo package, target kind, qualified name and item kind:
 
+- `/code/` — the Code section landing page.
 - `/code/modules/` — the module overview.
 - `/code/rust/catalog/library/modules/catalog/parser/` — a Rust module.
 - `/code/rust/catalog/library/struct/catalog/parser/Token/` — a Rust structure.

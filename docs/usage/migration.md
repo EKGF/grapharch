@@ -14,6 +14,21 @@ to change for those that need more than one line. The version given is the
 first release containing the change; a build that skips several releases
 meets every change in between.
 
+## Website sections (0.2.43)
+
+A zero-configuration website groups its pages into the sections
+Documentation, Code, Data and Repository; see
+[Website sections](site-sections.md). Routes changed:
+
+| Before | Now |
+| --- | --- |
+| Code tab → `/code/modules/` | Code tab → `/code/`, a landing page linking Modules |
+| `/data-elements/` | `/data/elements/` |
+| Repository tab → `/repository/releases/` | Repository tab → `/repository/`, an overview of the four topics |
+
+Data Elements moved from the Documentation sidebar to the Data section. The
+code sidebar is a `nav.section-navigation`, no longer `nav.code-navigation`.
+
 ## Footer navigation renders as columns (0.2.42)
 
 A `ga:navigation` tree with `ga:navigationRegion "footer"` now renders one

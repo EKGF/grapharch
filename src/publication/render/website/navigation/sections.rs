@@ -36,7 +36,7 @@ impl Sections {
         for page in catalog
             .pages
             .values()
-            .filter(|p| !p.asset && !catalog.code.contains(p.id.as_str()))
+            .filter(|p| !p.asset && !catalog.sections.contains(p.id.as_str()))
         {
             let mut current = Some(page);
             let mut owner: Option<String> = None;

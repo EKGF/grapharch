@@ -1,0 +1,44 @@
+# The primary website sections and the subsections documentors register.
+# Header tabs, landing rows and sidebar groups follow ga:sectionOrder. A
+# documentor adds a subsection by declaring it here and placing its generated
+# pages in it with ga:siteSubsection; see docs/usage/site-sections.md.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+ga:DocumentationSection a ga:SiteSection ;
+    rdfs:label "Documentation"@en ;
+    dct:description "Authored guides and reference pages; the home page is its landing page."@en ;
+    ga:sectionOrder 10 ;
+    ga:sectionRoute "" .
+
+ga:CodeSection a ga:SiteSection ;
+    rdfs:label "Code"@en ;
+    dct:description "What the repository's source code delivers and how it is organised."@en ;
+    ga:sectionOrder 20 ;
+    ga:sectionRoute "code/" .
+
+ga:DataSection a ga:SiteSection ;
+    rdfs:label "Data"@en ;
+    dct:description "The data and metadata the repository holds: datasets, data elements, ontologies, taxonomies, shapes and schemas."@en ;
+    ga:sectionOrder 30 ;
+    ga:sectionRoute "data/" .
+
+ga:RepositorySection a ga:SiteSection ;
+    rdfs:label "Repository"@en ;
+    dct:description "Releases, packages, licensing and contribution facts of the repository."@en ;
+    ga:sectionOrder 40 ;
+    ga:sectionRoute "repository/" .
+
+ga:ModulesSubsection a ga:SiteSubsection ;
+    rdfs:label "Modules"@en ;
+    dct:description "Packages and modules discovered in the source."@en ;
+    ga:subsectionOf ga:CodeSection ;
+    ga:sectionOrder 20 ;
+    ga:subsectionPageClass ga:CodeModulePage .
+
+ga:DataElementsSubsection a ga:SiteSubsection ;
+    rdfs:label "Data Elements"@en ;
+    dct:description "Declared data element concepts with their manifestations and sightings."@en ;
+    ga:subsectionOf ga:DataSection ;
+    ga:sectionOrder 20 .

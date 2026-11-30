@@ -1,6 +1,11 @@
 //! Shared responsive chrome for repository documentation and canonical facts.
 use {
-    super::{header::Header, repository_area::Area, shell},
+    super::{
+        header::Header,
+        repository_area::Area,
+        shell,
+        site_sections::{ActiveSection, TabSet},
+    },
     crate::publication::{
         render::{markup::html_escape as esc, model::Plan},
         repository::topic::Topic,
@@ -15,19 +20,14 @@ pub(super) fn render(
 ) -> Result<String> {
     let prefix = page.prefix;
     let topic = Area::topic(plan, page.id);
-    let code_page = header.code.contains(page.id);
-    let code_tab = header.code.tab(prefix, page.id);
-    let docs_current = if topic.is_none() && !code_page {
-        " aria-current=\"page\""
+    let repository_page = Area::contains(plan, page.id);
+    let section_page = header.sections.contains(page.id);
+    let active_section = if repository_page {
+        ActiveSection::Repository
     } else {
-        ""
+        ActiveSection::Page(page.id)
     };
-    let repo_current = if topic.is_some() {
-        " aria-current=\"page\""
-    } else {
-        ""
-    };
-    let built_in_nav = if topic.is_some() {
+    let built_in_nav = if repository_page {
         let mut nav = String::from("<ul>");
         for item in Topic::ALL {
             nav.push_str(&format!(
@@ -49,8 +49,8 @@ pub(super) fn render(
     let active = page.navigation_owner.unwrap_or(page.id);
     let follows_tab = header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation();
-    let configured_sidebar = if code_page {
-        Some(header.code.html(page.id, prefix)?)
+    let configured_sidebar = if section_page {
+        header.sections.sidebar(page.id, prefix)?
     } else if follows_tab {
         header.navigation.tab_sidebar(active, prefix)
     } else {
@@ -62,10 +62,10 @@ pub(super) fn render(
         )
     };
     let hidden_sidebar = page.hidden.navigation() ||
-        (topic.is_none() &&
+        (!repository_page &&
             (header.navigation.sectioned() || follows_tab) &&
             configured_sidebar.is_none());
-    let mut nav = if topic.is_some() {
+    let mut nav = if repository_page {
         format!("<nav aria-label=\"Repository\">{built_in_nav}</nav>")
     } else {
         configured_sidebar.unwrap_or_else(|| {
@@ -113,7 +113,7 @@ pub(super) fn render(
         page.heading
     };
     let body = presented.as_deref().unwrap_or(page.body);
-    let trail = if code_page &&
+    let trail = if section_page &&
         header.chrome.breadcrumbs() &&
         !page.breadcrumbs.is_empty()
     {
@@ -142,25 +142,37 @@ pub(super) fn render(
     } else {
         page.outline
     };
-    let sidebar_title = if code_page {
-        format!("<a href=\"{prefix}code/modules/\">Modules</a>")
-    } else if topic.is_some() {
-        "Project information".into()
-    } else {
-        "Guides".into()
-    };
-    let repository_tab = if header.repository_area.is_some() {
-        format!(
-            "<a href=\"{prefix}repository/releases/\"\
-             {repo_current}>Repository</a>"
-        )
-    } else {
-        String::new()
-    };
+    let sidebar_title =
+        if let Some(eyebrow) = header.sections.eyebrow(page.id, prefix) {
+            eyebrow
+        } else if repository_page {
+            format!(
+                "<a href=\"{prefix}{}\">Project information</a>",
+                Area::ROUTE
+            )
+        } else {
+            "Guides".into()
+        };
     let primary_navigation = if header.chrome.primary_navigation() {
+        // An authored primary tree replaces the Documentation tab; the
+        // other sections' tabs follow it, the Repository tab last.
+        let inline: String = header
+            .sections
+            .tab_links(prefix, active_section, TabSet {
+                documentation: false,
+                repository:    false,
+            })
+            .iter()
+            .map(|tab| format!("<li>{tab}</li>"))
+            .collect();
+        let repository_tab = if header.repository_area.is_some() {
+            header.sections.repository_tab(prefix, active_section)
+        } else {
+            String::new()
+        };
         match header
             .navigation
-            .primary_html(page.id, active, prefix, &code_tab)
+            .primary_html(page.id, active, prefix, &inline)
         {
             Some(authored) => {
                 format!(
@@ -171,9 +183,14 @@ pub(super) fn render(
             None => {
                 format!(
                     "<nav class=\"repository-tabs\" aria-label=\"Main \
-                     sections\"><a \
-                     href=\"{prefix}\"{docs_current}>Documentation</\
-                     a>{code_tab}{repository_tab}</nav>"
+                     sections\">{}</nav>",
+                    header
+                        .sections
+                        .tab_links(prefix, active_section, TabSet {
+                            documentation: true,
+                            repository:    header.repository_area.is_some(),
+                        })
+                        .concat()
                 )
             },
         }

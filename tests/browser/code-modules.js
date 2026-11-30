@@ -6,8 +6,10 @@ async (page) => {
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(base);
   await page.getByRole('link', {name:'Code',exact:true}).click();
-  if (!page.url().endsWith('/code/modules/')) throw new Error('Code does not open Modules');
-  const tree = page.locator('nav.code-navigation');
+  if (!page.url().endsWith('/code/')) throw new Error('Code does not open its landing page');
+  await page.locator('main').getByRole('link',{name:'Modules',exact:true}).click();
+  if (!page.url().endsWith('/code/modules/')) throw new Error('the Code landing page does not open Modules');
+  const tree = page.locator('nav.section-navigation ul').first();
   if (!await tree.isVisible()) throw new Error('module sidebar missing');
   if(await tree.getByRole('link',{name:'Modules',exact:true}).count()) throw new Error('redundant Modules branch');
   const branch = tree.locator('details').filter({has:page.getByRole('link',{name:'catalog (library)',exact:true})}).last();

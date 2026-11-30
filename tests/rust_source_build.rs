@@ -106,7 +106,10 @@ async fn cargo_workspace_source_becomes_a_linked_documentation_page()
     assert!(!page.contains("private_detail"));
     let home = fs::read_to_string(output.join("site/index.html")).await?;
     assert!(home.contains("Authored handbook."));
-    assert!(home.contains("code/modules/"));
+    assert!(
+        home.contains("href=\"code/\""),
+        "Code tab missing"
+    );
     let graph = fs::read_to_string(output.join("documentation.nq")).await?;
     for fact in [
         "#RustModule>",

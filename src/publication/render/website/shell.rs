@@ -63,10 +63,10 @@ pub(super) fn render(
     let project_page = (header.theme.project() ||
         page.presentation.explicit_hero) &&
         !page.report &&
-        !header.code.contains(page.id) &&
+        !header.sections.contains(page.id) &&
         !hero_card;
-    let section_sidebar = if header.code.contains(page.id) {
-        Some(header.code.html(page.id, prefix)?)
+    let section_sidebar = if header.sections.contains(page.id) {
+        header.sections.sidebar(page.id, prefix)?
     } else if header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation()
     {

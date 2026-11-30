@@ -19,6 +19,7 @@ Begin with [Getting started](getting-started.md), then run one of these workflow
 |---|---|
 | Brand and link a zero-configuration site | [Refine a zero-configuration site](site-overlays.md) |
 | Adjust colours, logo, fonts and footer of the standard theme | [Customising the standard theme](standard-theme.md) |
+| Understand the Documentation, Code, Data and Repository tabs | [Website sections](site-sections.md) |
 | Import a MkDocs repository without Python | [Import MkDocs sites](mkdocs.md) |
 | Import an mdBook without running mdBook | [Import mdBook books](mdbook.md) |
 | Collect sources and publish from a pinned KG | [Publication pipeline](publication-pipeline.md) |

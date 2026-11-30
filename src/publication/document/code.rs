@@ -249,6 +249,24 @@ pub(crate) async fn document(
                     GraphName::DefaultGraph,
                 ))
                 .await?;
+            stream
+                .write(Quad::new(
+                    id.clone(),
+                    term("siteSubsection"),
+                    term("ModulesSubsection"),
+                    GraphName::DefaultGraph,
+                ))
+                .await?;
+            if node.parent.is_none() {
+                stream
+                    .write(Quad::new(
+                        id.clone(),
+                        NamedNode::new_unchecked(RDF_TYPE),
+                        term("SubsectionIndexPage"),
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+            }
             if node.module {
                 stream
                     .write(Quad::new(

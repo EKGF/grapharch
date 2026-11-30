@@ -38,7 +38,7 @@ pub(super) struct Page {
     pub headings:         HashSet<String>,
 }
 pub(in crate::publication::render) struct Catalog {
-    pub(super) code: std::sync::Arc<super::code_navigation::Navigation>,
+    pub(super) sections: std::sync::Arc<super::site_sections::SiteSections>,
     pub(super) abbreviations:
         std::sync::Arc<super::super::abbreviations::Abbreviations>,
     pub(super) conformance:        super::super::normative::Conformance,
@@ -81,7 +81,7 @@ impl Catalog {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let started = Instant::now();
         let mut catalog = Self {
-            code:               Default::default(),
+            sections:           Default::default(),
             abbreviations:      plan.abbreviations.clone(),
             conformance:        plan.conformance,
             pages:              BTreeMap::new(),
@@ -242,8 +242,8 @@ impl Catalog {
             elapsed_ms = started.elapsed().as_millis(),
             routes = catalog.pages.len()
         );
-        catalog.code = std::sync::Arc::new(
-            super::code_navigation::Navigation::read(plan, &catalog.pages)
+        catalog.sections = std::sync::Arc::new(
+            super::site_sections::SiteSections::read(plan, &catalog.pages)
                 .await?,
         );
         references::read(plan, &mut catalog).await?;
@@ -495,7 +495,7 @@ impl Catalog {
             .values()
             .filter(|page| {
                 page.listed() &&
-                    !self.code.contains(page.id.as_str()) &&
+                    !self.sections.contains(page.id.as_str()) &&
                     page.parent.as_ref() == parent
             })
             .collect();
@@ -510,8 +510,8 @@ impl Catalog {
         active: &NamedNode,
         prefix: &str,
     ) -> Result<String> {
-        if self.code.contains(active.as_str()) {
-            return self.code.html(active.as_str(), prefix);
+        if let Some(sidebar) = self.sections.sidebar(active.as_str(), prefix)? {
+            return Ok(sidebar);
         }
         let ancestors: HashSet<_> = self
             .ancestors(active)?
