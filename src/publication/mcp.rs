@@ -20,14 +20,24 @@ use {
     serde::{Deserialize, Serialize},
     std::{
         fmt::{self, Write as _},
+        future::Future,
         path::PathBuf,
+        pin::Pin,
     },
 };
 
 const MAX_RESULTS: usize = 32;
 const MAX_VALUE_BYTES: usize = 2048;
 
-pub(super) async fn serve(store: PathBuf, snapshot: &str) -> Result<()> {
+// Keep the RMCP initialization state out of the shared publication dispatcher.
+pub(super) fn serve(
+    store: PathBuf,
+    snapshot: &str,
+) -> Pin<Box<impl Future<Output = Result<()>> + '_>> {
+    Box::pin(serve_snapshot(store, snapshot))
+}
+
+async fn serve_snapshot(store: PathBuf, snapshot: &str) -> Result<()> {
     ensure!(
         tokio::fs::try_exists(store.join("CURRENT")).await?,
         "MCP requires an existing store"
@@ -233,4 +243,18 @@ fn preview(value: &Term) -> (String, bool) {
     let mut preview = Preview(String::new());
     let truncated = write!(preview, "{value}").is_err();
     (preview.0, truncated)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn mcp_dispatch_keeps_server_initialization_out_of_its_future() {
+        let dispatch = super::serve("unused".into(), "urn:unused");
+        let size = std::mem::size_of_val(&dispatch);
+        let pointer_size = std::mem::size_of::<usize>();
+        assert!(
+            size <= pointer_size,
+            "MCP dispatch stores {size} bytes, expected one pointer"
+        );
+    }
 }
