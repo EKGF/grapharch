@@ -4,12 +4,14 @@ mod brand_mark;
 mod chrome_sources;
 mod decorations;
 mod edge_anchor;
+mod favicon;
 mod flag;
 mod footer;
 mod footer_group;
 mod footer_license;
 mod footer_link;
 mod footer_markdown;
+mod footer_notes;
 mod identity;
 mod mark_image;
 mod options;
@@ -22,8 +24,10 @@ mod theme_tokens;
 pub(super) use {
     chrome_sources::ChromeSources,
     decorations::Decorations,
+    favicon::Favicon,
     footer::SiteFooter,
     footer_group::FooterGroup,
+    footer_notes::FooterNotes,
     identity::SiteIdentity,
     options::Options,
     social::SocialLinks,

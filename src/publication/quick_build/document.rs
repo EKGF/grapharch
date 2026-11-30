@@ -101,6 +101,7 @@ pub(super) async fn defaults(
     title: &str,
     repository: &super::plain::Repository,
     overlay: Option<&NamedNode>,
+    brand: &super::brand_assets::BrandAssets,
 ) -> Result<()> {
     let scope = identity("quick-scope", &[project.as_str()]);
     // An overlay is the generated target's profile, refining its defaults.
@@ -148,6 +149,7 @@ pub(super) async fn defaults(
         quad(&profile, "type", term("Profile")),
     ]
     .into_iter()
+    .chain(brand.quads(project, &profile, title))
     .chain(repository.web.as_ref().map(|url| {
         quad(
             project,

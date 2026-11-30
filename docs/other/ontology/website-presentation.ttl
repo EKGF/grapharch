@@ -218,3 +218,75 @@ ga:relatedSitesTitle a owl:DatatypeProperty ;
     skos:scopeNote "Without it the column is titled Related sites. Each registered website other than the site's own repository is listed in registry order under its dct:title, or its repository path when it has none. The column is omitted when no other website is registered."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:string .
+
+ga:headerBackground a owl:DatatypeProperty ;
+    rdfs:label "Website header background"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Sets the background colour of the website header."@en ;
+    dct:description "Sets the background colour of the website header."@en ;
+    skos:scopeNote "A hex colour such as #f4f7f5. PDF renderers ignore the token."@en ;
+    rdfs:domain ga:Theme ;
+    rdfs:range xsd:string .
+
+ga:footerBackground a owl:DatatypeProperty ;
+    rdfs:label "Website footer background"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Sets the background colour of the website footer."@en ;
+    dct:description "Sets the background colour of the website footer."@en ;
+    skos:scopeNote "A hex colour such as #10302a. Pair it with ga:footerColor for the footer text. PDF renderers ignore the token."@en ;
+    rdfs:domain ga:Theme ;
+    rdfs:range xsd:string .
+
+ga:screenFont a owl:DatatypeProperty ;
+    rdfs:label "Website body font"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Sets the CSS font family stack of website body text."@en ;
+    dct:description "Sets the CSS font family stack of website body text."@en ;
+    skos:scopeNote "A comma-separated CSS font family list, such as Georgia, serif, resolved by the reader's browser. Unlike ga:bodyFont, it does not affect PDFs, so it may name fonts GraphArch does not bundle."@en ;
+    rdfs:domain ga:Theme ;
+    rdfs:range xsd:string .
+
+ga:screenBodySize a owl:DatatypeProperty ;
+    rdfs:label "Website body text size"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Sets the base text size of website pages."@en ;
+    dct:description "Sets the base text size of website pages."@en ;
+    skos:scopeNote "A positive length in px, rem or em, such as 17px. PDF renderers use ga:bodySize instead."@en ;
+    rdfs:domain ga:Theme ;
+    rdfs:range xsd:string .
+
+ga:darkVariant a owl:ObjectProperty ;
+    rdfs:label "Dark colour scheme variant"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a resource whose colour and length tokens replace the theme's when the reader prefers a dark colour scheme."@en ;
+    dct:description "Names a resource whose colour and length tokens replace the theme's when the reader prefers a dark colour scheme."@en ;
+    skos:scopeNote "The variant declares tokens such as ga:accent, ga:inkColor, ga:headerBackground and ga:footerBackground; any other token is an error. The nearest theme of the lineage that declares a variant supplies it."@en ;
+    rdfs:domain ga:Theme ;
+    rdfs:range rdfs:Resource .
+
+ga:favicon a owl:DatatypeProperty ;
+    rdfs:label "Website favicon"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Selects the image browsers show for the website's pages."@en ;
+    dct:description "Selects the image browsers show for the website's pages."@en ;
+    skos:scopeNote "An image URL following the brand image rules: a website-relative path such as docs/favicon.svg, an allowlisted HTTPS URL, or a base64 SVG or PNG data URL published once beside the pages. Without it pages declare an empty icon."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:string .
+
+ga:tagline a owl:DatatypeProperty ;
+    rdfs:label "Website tagline"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Adds a short phrase beside the site title in the website header."@en ;
+    dct:description "Adds a short phrase beside the site title in the website header."@en ;
+    skos:scopeNote "Plain text; narrow screens hide it."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:string .
+
+ga:discoverBrandAssets a owl:DatatypeProperty ;
+    rdfs:label "Discover brand files"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Controls whether a zero-configuration build adopts a conventional logo and favicon file from the repository."@en ;
+    dct:description "Controls whether a zero-configuration build adopts a conventional logo and favicon file from the repository."@en ;
+    skos:scopeNote "True by default. The first collected image among docs/assets/, docs/images/, docs/, assets/ and the root named logo.svg or logo.png becomes the header brand mark, and favicon.svg or favicon.png the favicon, unless the overlay declares ga:brandLogo or ga:favicon. False adopts neither."@en ;
+    rdfs:domain ga:SiteOverlay ;
+    rdfs:range xsd:boolean .

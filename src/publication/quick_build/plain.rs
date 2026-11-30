@@ -116,14 +116,26 @@ pub(super) async fn plain(
              grapharch.ttl/project.ttl; use publication build-family or \
              build-site with explicit identifiers"
         );
-        let title = document::title(
-            &dataset,
-            &view,
+        let title = match overlay.and_then(overlay::SiteOverlay::title) {
+            Some(title) => title.to_owned(),
+            None => {
+                document::title(
+                    &dataset,
+                    &view,
+                    inventory,
+                    repository.name.as_deref(),
+                    repository.package,
+                )
+                .await?
+            },
+        };
+        let brand = super::brand_assets::BrandAssets::discover(
             inventory,
-            repository.name.as_deref(),
-            repository.package,
-        )
-        .await?;
+            overlay.map_or_else(
+                overlay::BrandDiscovery::all,
+                overlay::SiteOverlay::brand,
+            ),
+        );
         document::defaults(
             &writer,
             &project,
@@ -131,6 +143,7 @@ pub(super) async fn plain(
             &title,
             repository,
             overlay.map(overlay::SiteOverlay::profile),
+            &brand,
         )
         .await?;
         let has_code = crate::publication::document::code::available(&view).await?;

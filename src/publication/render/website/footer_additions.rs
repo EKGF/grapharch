@@ -5,7 +5,7 @@ use {
     super::{
         catalog::Catalog,
         site_base::SiteBases,
-        site_chrome::{FooterGroup, SocialLinks},
+        site_chrome::{FooterGroup, FooterNotes, SocialLinks},
     },
     crate::publication::render::{markup::html_escape as esc, model::Plan},
     anyhow::{Result, bail, ensure},
@@ -21,6 +21,7 @@ pub(super) struct FooterAdditions {
     // bounded: at most MAX_GROUPS groups.
     groups:  Vec<FooterGroup>,
     social:  SocialLinks,
+    notes:   FooterNotes,
 }
 
 impl FooterAdditions {
@@ -75,7 +76,22 @@ impl FooterAdditions {
             related,
             groups,
             social: SocialLinks::read(plan, &bases).await?,
+            notes: FooterNotes::read(plan, &bases).await?,
         })
+    }
+
+    /// The footer's bottom row additions: social icons, the copyright line
+    /// and notes, before the generator credit.
+    pub(super) fn bottom_html(&self, prefix: &str) -> Result<String> {
+        let social = if self.social.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<div class=\"site-footer-social\">{}</div>",
+                self.social.html(prefix)
+            )
+        };
+        Ok(format!("{social}{}", self.notes.html(prefix)?))
     }
 
     /// The added columns, after the generated ones.

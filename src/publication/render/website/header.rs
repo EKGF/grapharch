@@ -19,6 +19,9 @@ pub(super) struct Header {
     pub(super) navigation:           navigation::Navigations,
     pub(super) chrome:               site_chrome::Options,
     pub(super) footer:               Option<site_chrome::SiteFooter>,
+    pub(super) favicon:              site_chrome::Favicon,
+    /// The profile's `ga:tagline`, shown beside the header title.
+    pub(super) tagline:              Option<String>,
     /// Columns the profile adds to the generated footer.
     pub(super) footer_additions:     super::footer_additions::FooterAdditions,
     pub(super) status_band:          site_chrome::StatusBand,

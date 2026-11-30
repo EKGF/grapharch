@@ -42,23 +42,37 @@ impl ScreenColour {
     pub fn css(&self) -> &str { &self.0 }
 }
 
-/// A font family name, quoted, followed by a generic fallback.
+/// A font family name or comma-separated stack, each name quoted unless it
+/// is a CSS generic family, followed by a generic fallback.
 pub(super) fn font(
     token: &str,
     value: &Term,
     fallback: &str,
 ) -> Result<String> {
+    const GENERIC: &[&str] =
+        &["serif", "sans-serif", "monospace", "system-ui", "cursive"];
     let value = plain(token, value)?;
-    ensure!(
-        !value.is_empty() &&
-            value.len() <= 64 &&
-            value.trim() == value &&
-            value.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b' ' | b'-')
-            }),
-        "website theme token {token} must name a font family"
-    );
-    Ok(format!("\"{value}\",{fallback}"))
+    let mut families = Vec::new(); // bounded: at most eight names.
+    for family in value.split(',').map(str::trim) {
+        ensure!(
+            families.len() < 8 &&
+                !family.is_empty() &&
+                family.len() <= 64 &&
+                family.bytes().all(|byte| {
+                    byte.is_ascii_alphanumeric() || matches!(byte, b' ' | b'-')
+                }),
+            "website theme token {token} must name a font family or a \
+             comma-separated stack of at most eight"
+        );
+        families.push(
+            if GENERIC.contains(&family) {
+                family.to_owned()
+            } else {
+                format!("\"{family}\"")
+            },
+        );
+    }
+    Ok(format!("{},{fallback}", families.join(",")))
 }
 
 /// A positive length in `em`, `rem` or `px` units, such as `72rem`.
