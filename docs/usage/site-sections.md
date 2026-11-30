@@ -53,6 +53,9 @@ graph, so a site rendered from an exported graph has the same sections.
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
 | Data | Datasets | 10 | one page per data file, see below |
 | Data | Data Elements | 20 | one page per declared data element concept |
+| Data | Ontologies | 30 | one page per RDF file that declares an `owl:Ontology` |
+| Data | Taxonomies | 40 | one page per RDF file that declares a `skos:ConceptScheme` |
+| Data | Shapes | 50 | one page per RDF file that declares SHACL node or property shapes |
 
 ## Datasets
 
@@ -87,6 +90,20 @@ schema preview is read without loading the file:
 A preview records at most 256 fields; `ga:previewTruncated` marks one that
 stopped at its budget. The vocabulary is in
 [`data.ttl`](../other/ontology/data.ttl).
+
+## Ontologies, taxonomies and shapes
+
+Every RDF file still gets one reference page documenting the named subjects
+it contributes first, with the same term, SKOS and shape rendering as before.
+A file that declares an `owl:Ontology` is placed in Ontologies at
+`/data/ontologies/<file>/`; otherwise one with SHACL shapes in Shapes at
+`/data/shapes/<file>/`; otherwise one with a `skos:ConceptScheme` in
+Taxonomies at `/data/taxonomies/<file>/`. The page is named after that
+ontology, first shape or concept scheme. Each subsection's index page lists
+its files with the number of terms they document. Other RDF files keep their
+`/reference/<file>/` page under Documentation, and an RDF file that serves as
+the home page stays the home page. Every RDF file is also a distribution in
+Datasets.
 
 ## Add a subsection
 

@@ -48,3 +48,21 @@ ga:DatasetsSubsection a ga:SiteSubsection ;
     dct:description "Data files of the repository as DCAT distributions, with size, date and schema preview."@en ;
     ga:subsectionOf ga:DataSection ;
     ga:sectionOrder 10 .
+
+ga:OntologiesSubsection a ga:SiteSubsection ;
+    rdfs:label "Ontologies"@en ;
+    dct:description "RDF files that declare an owl:Ontology, documented term by term."@en ;
+    ga:subsectionOf ga:DataSection ;
+    ga:sectionOrder 30 .
+
+ga:TaxonomiesSubsection a ga:SiteSubsection ;
+    rdfs:label "Taxonomies"@en ;
+    dct:description "RDF files that declare a skos:ConceptScheme, with their concepts."@en ;
+    ga:subsectionOf ga:DataSection ;
+    ga:sectionOrder 40 .
+
+ga:ShapesSubsection a ga:SiteSubsection ;
+    rdfs:label "Shapes"@en ;
+    dct:description "SHACL shape sets: RDF files that declare node or property shapes."@en ;
+    ga:subsectionOf ga:DataSection ;
+    ga:sectionOrder 50 .
