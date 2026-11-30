@@ -9,14 +9,18 @@ use {
 #[tokio::test]
 async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
     let mut expected = None;
-    for (name, marketing) in [
-        ("DPROD", true),
-        ("GraphArch", true),
-        ("EKG Method", false),
-        ("EKG Catalog", false),
-        ("EKG Maturity Model", false),
-        ("EKG Principles", false),
-        ("EKG Ontologies", false),
+    for (name, pdf, marketing) in [
+        ("DPROD", "dprod.pdf", true),
+        ("GraphArch", "grapharch.pdf", true),
+        ("EKG Method", "ekg-method.pdf", false),
+        ("EKG Catalog", "ekg-catalog.pdf", false),
+        (
+            "EKG Maturity Model",
+            "ekg-maturity-model.pdf",
+            false,
+        ),
+        ("EKG Principles", "ekg-principles.pdf", false),
+        ("EKG Ontologies", "ekg-ontologies.pdf", false),
     ] {
         let source = tempfile::tempdir()?;
         let output = tempfile::tempdir()?;
@@ -56,9 +60,6 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
                 .with_edition(
                     grapharch::publication::pdf_name::Edition::Default,
                 )
-                .with_edition(
-                    grapharch::publication::pdf_name::Edition::Default,
-                )
                 .render(&built.plan, output.path())
                 .await?
         else {
@@ -71,8 +72,42 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
         let community = doc
             .select(&scraper::Selector::parse(".community-header-row").unwrap())
             .next()
-            .expect("every EKGF product uses the shared community header")
-            .inner_html();
+            .expect("every EKGF product uses the shared community header");
+        let pdf_selector = scraper::Selector::parse(
+            "a.site-pdf-download[type='application/pdf'][download]",
+        )
+        .unwrap();
+        let mut downloads = community.select(&pdf_selector);
+        let download = downloads.next().expect("project PDF download");
+        assert_eq!(
+            download.value().attr("href"),
+            Some(pdf),
+            "{name} PDF"
+        );
+        assert!(
+            downloads.next().is_none(),
+            "{name} duplicate PDF link"
+        );
+        assert_eq!(publication.manifest.pdf.as_deref(), Some(pdf));
+        assert!(
+            tokio::fs::metadata(publication.directory.join(pdf))
+                .await?
+                .is_file()
+        );
+        // Normalize the project-specific destination before comparing the
+        // complete shared shell, including the download control.
+        let download_html = download.html();
+        let shared_download = download_html.replacen(
+            &format!(r#"href="{pdf}""#),
+            r#"href="project.pdf""#,
+            1,
+        );
+        assert_ne!(download_html, shared_download);
+        let community = community.inner_html().replacen(
+            &download_html,
+            &shared_download,
+            1,
+        );
         let footer = doc
             .select(&scraper::Selector::parse(".site-footer").unwrap())
             .next()
