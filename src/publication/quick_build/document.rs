@@ -99,9 +99,7 @@ pub(super) async fn defaults(
     project: &NamedNode,
     target: &NamedNode,
     title: &str,
-    repository: Option<&url::Url>,
-    policy: crate::publication::reference::LinkPolicy,
-    headings: crate::publication::heading_policy::HeadingPolicy,
+    repository: &super::plain::Repository,
     overlay: Option<&NamedNode>,
 ) -> Result<()> {
     let scope = identity("quick-scope", &[project.as_str()]);
@@ -136,17 +134,21 @@ pub(super) async fn defaults(
             "destination",
             Literal::new_simple_literal("site"),
         ),
-        quad(project, "linkPolicy", term(policy.term())),
+        quad(
+            project,
+            "linkPolicy",
+            term(repository.policy.term()),
+        ),
         quad(
             project,
             crate::publication::heading_policy::POLICY_SETTING,
-            term(headings.term()),
+            term(repository.headings.term()),
         ),
         quad(&scope, "type", term("Scope")),
         quad(&profile, "type", term("Profile")),
     ]
     .into_iter()
-    .chain(repository.map(|url| {
+    .chain(repository.web.as_ref().map(|url| {
         quad(
             project,
             "repository",

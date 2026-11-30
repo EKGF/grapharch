@@ -129,9 +129,7 @@ pub(super) async fn plain(
             &project,
             &target,
             &title,
-            repository.web.as_ref(),
-            repository.policy,
-            repository.headings,
+            repository,
             overlay.map(overlay::SiteOverlay::profile),
         )
         .await?;
