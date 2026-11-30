@@ -35,3 +35,39 @@ fn revision_build_future_is_bounded() {
         "revision build future occupies {size} bytes"
     );
 }
+
+#[test]
+fn publication_parser_fits_on_a_bounded_stack() {
+    const STACK_BYTES: usize = 768 * 1024;
+    std::thread::Builder::new()
+        .name("publication-parser".into())
+        .stack_size(STACK_BYTES)
+        .spawn(|| {
+            use {clap::Parser, grapharch::cli::Cli};
+
+            let version = Cli::try_parse_from(["grapharch", "--version"])
+                .err()
+                .expect("Clap exits with its version display");
+            assert_eq!(
+                version.kind(),
+                clap::error::ErrorKind::DisplayVersion
+            );
+
+            assert!(
+                Cli::try_parse_from([
+                    "grapharch",
+                    "publication",
+                    "compile-book",
+                    "--root",
+                    ".",
+                    "--main",
+                    "book.typ",
+                    "--watch-parent",
+                ])
+                .is_ok()
+            );
+        })
+        .expect("start parser thread")
+        .join()
+        .expect("parse with a bounded stack");
+}
