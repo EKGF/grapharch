@@ -27,6 +27,14 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
+/// The fixture's overlay, with line endings normalized: a Windows checkout
+/// may convert them, and the cases edit the text line by line.
+fn fixture_overlay() -> String {
+    std::fs::read_to_string(Path::new(FIXTURE).join(".grapharch/project.ttl"))
+        .unwrap()
+        .replace("\r\n", "\n")
+}
+
 /// The fixture in a fresh directory, with its overlay replaced when given.
 fn project(overlay: Option<&str>) -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
@@ -175,10 +183,7 @@ async fn an_overlay_theme_registry_exclusion_and_disabled_diagrams_apply()
 /// `ga:disableRenderer` needs the PlantUML launcher this `PATH` lacks.
 #[tokio::test]
 async fn without_the_switch_class_diagrams_need_plantuml() -> Result<()> {
-    let overlay = std::fs::read_to_string(
-        Path::new(FIXTURE).join(".grapharch/project.ttl"),
-    )?
-    .replace(
+    let overlay = fixture_overlay().replace(
         " ;\n    ga:disableRenderer ga:OwlClassDiagramRenderer .",
         " .",
     );
@@ -196,10 +201,7 @@ async fn without_the_switch_class_diagrams_need_plantuml() -> Result<()> {
 
 #[tokio::test]
 async fn the_related_sites_column_title_is_configurable() -> Result<()> {
-    let overlay = std::fs::read_to_string(
-        Path::new(FIXTURE).join(".grapharch/project.ttl"),
-    )?
-    .replace(
+    let overlay = fixture_overlay().replace(
         "ga:excludeSourcePath \"drafts\" ;",
         "ga:excludeSourcePath \"drafts\" ; ga:relatedSitesTitle \"Our \
          repositories\" ;",
@@ -220,9 +222,7 @@ async fn the_related_sites_column_title_is_configurable() -> Result<()> {
 #[tokio::test]
 async fn an_overlay_footer_navigation_replaces_only_the_footer_columns()
 -> Result<()> {
-    let overlay = std::fs::read_to_string(
-        Path::new(FIXTURE).join(".grapharch/project.ttl"),
-    )?
+    let overlay = fixture_overlay()
     .replace(
         "ga:disableRenderer ga:OwlClassDiagramRenderer .",
         r#"ga:disableRenderer ga:OwlClassDiagramRenderer ;
@@ -279,10 +279,7 @@ async fn a_theme_without_an_overlay_or_project_names_the_overlay() -> Result<()>
 
 #[tokio::test]
 async fn an_overlay_theme_must_keep_the_repository_layout() -> Result<()> {
-    let overlay = std::fs::read_to_string(
-        Path::new(FIXTURE).join(".grapharch/project.ttl"),
-    )?
-    .replace(
+    let overlay = fixture_overlay().replace(
         "ga:baseTheme ga:RepositoryTheme",
         "ga:baseTheme ga:EkgfDocumentationTheme",
     );
@@ -301,9 +298,7 @@ async fn an_overlay_theme_must_keep_the_repository_layout() -> Result<()> {
 async fn an_overlay_with_a_scope_says_a_scope_is_not_needed() -> Result<()> {
     let overlay = format!(
         "{}\n<urn:example:harbour:scope> a ga:Scope .\n",
-        std::fs::read_to_string(
-            Path::new(FIXTURE).join(".grapharch/project.ttl")
-        )?
+        fixture_overlay()
     );
     let root = project(Some(&overlay));
     let result = build(root.path()).await?;
