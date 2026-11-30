@@ -132,9 +132,7 @@ impl Tree {
                 ));
             }
         }
-        if !additional.is_empty() {
-            html.push_str(&format!("<li>{additional}</li>"));
-        }
+        html.push_str(additional);
         html.push_str("</ul>");
         html
     }

@@ -290,3 +290,87 @@ ga:discoverBrandAssets a owl:DatatypeProperty ;
     skos:scopeNote "True by default. The first collected image among docs/assets/, docs/images/, docs/, assets/ and the root named logo.svg or logo.png becomes the header brand mark, and favicon.svg or favicon.png the favicon, unless the overlay declares ga:brandLogo or ga:favicon. False adopts neither."@en ;
     rdfs:domain ga:SiteOverlay ;
     rdfs:range xsd:boolean .
+
+# Primary website sections. A page belongs to one section by an RDF fact,
+# never by its route; site-sections.ttl names the sections and the
+# subsections documentors register.
+
+ga:SiteSection a owl:Class ;
+    rdfs:label "Website section"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A primary section of a website, such as Documentation, Code, Data or Repository, with its own header tab, landing page and sidebar."@en ;
+    dct:description "A primary section of a website, such as Documentation, Code, Data or Repository, with its own header tab, landing page and sidebar."@en ;
+    skos:scopeNote "The engine catalogue in site-sections.ttl declares the sections. A website shows a section only when at least one selected page belongs to it."@en .
+
+ga:SiteSubsection a owl:Class ;
+    rdfs:label "Website subsection"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A kind of content within a website section, listed as one group of the section's sidebar and one row of its landing page."@en ;
+    dct:description "A kind of content within a website section, listed as one group of the section's sidebar and one row of its landing page."@en ;
+    skos:scopeNote "A documentor registers a subsection by placing its generated pages in it with ga:siteSubsection; the subsection names its section with ga:subsectionOf."@en .
+
+ga:SectionLandingPage a owl:Class ;
+    rdfs:label "Section landing page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A generated page that introduces a website section, counting and linking the entries of each of its subsections."@en ;
+    dct:description "A generated page that introduces a website section, counting and linking the entries of each of its subsections."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:SubsectionIndexPage a owl:Class ;
+    rdfs:label "Subsection index page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The page that heads a website subsection: its sidebar group links to it and the section landing page counts the subsection's other pages."@en ;
+    dct:description "The page that heads a website subsection: its sidebar group links to it and the section landing page counts the subsection's other pages."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:siteSection a owl:ObjectProperty ;
+    rdfs:label "Website section"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Places a page in a primary website section."@en ;
+    dct:description "Places a page in a primary website section."@en ;
+    skos:scopeNote "A page in a subsection belongs to that subsection's section and needs no ga:siteSection. Website binding places every other selected page in ga:DocumentationSection."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range ga:SiteSection .
+
+ga:siteSubsection a owl:ObjectProperty ;
+    rdfs:label "Website subsection"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Places a generated page in a subsection of a website section."@en ;
+    dct:description "Places a generated page in a subsection of a website section."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range ga:SiteSubsection .
+
+ga:subsectionOf a owl:ObjectProperty ;
+    rdfs:label "Subsection of"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the website section a subsection belongs to."@en ;
+    dct:description "Names the website section a subsection belongs to."@en ;
+    rdfs:domain ga:SiteSubsection ;
+    rdfs:range ga:SiteSection .
+
+ga:sectionOrder a owl:DatatypeProperty ;
+    rdfs:label "Section order"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Orders the header tabs of website sections, or the sidebar groups and landing rows of a section's subsections; lower values come first."@en ;
+    dct:description "Orders the header tabs of website sections, or the sidebar groups and landing rows of a section's subsections; lower values come first."@en ;
+    skos:scopeNote "Applies to a ga:SiteSection or a ga:SiteSubsection."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:integer .
+
+ga:sectionRoute a owl:DatatypeProperty ;
+    rdfs:label "Section route"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the website-relative route of a section's landing page, which its header tab links to."@en ;
+    dct:description "Gives the website-relative route of a section's landing page, which its header tab links to."@en ;
+    skos:scopeNote "The empty route is the home page, the landing page of ga:DocumentationSection."@en ;
+    rdfs:domain ga:SiteSection ;
+    rdfs:range xsd:string .
+
+ga:subsectionPageClass a owl:ObjectProperty ;
+    rdfs:label "Subsection page class"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Restricts the sidebar tree and landing count of a subsection to its pages of this class."@en ;
+    dct:description "Restricts the sidebar tree and landing count of a subsection to its pages of this class."@en ;
+    skos:scopeNote "Without it, every page of the subsection is listed and counted. The Modules subsection lists only module pages; its symbol pages are reached from them."@en ;
+    rdfs:domain ga:SiteSubsection ;
+    rdfs:range owl:Class .

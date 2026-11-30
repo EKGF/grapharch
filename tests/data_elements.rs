@@ -97,11 +97,11 @@ fn detail_route(page: &str) -> Result<PathBuf> {
         .ok_or_else(|| {
             anyhow::anyhow!("missing product category detail link")
         })?;
-    let base = url::Url::parse("https://example.invalid/data-elements/")?;
+    let base = url::Url::parse("https://example.invalid/data/elements/")?;
     let resolved = base.join(link)?;
     ensure!(
         resolved.origin() == base.origin() &&
-            resolved.path().starts_with("/data-elements/"),
+            resolved.path().starts_with("/data/elements/"),
         "invalid detail URL: {link}"
     );
     Ok(Path::new(resolved.path().trim_start_matches('/')).join("index.html"))
@@ -133,7 +133,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
     .await?;
     let site = build.join("site");
     let overview =
-        fs::read_to_string(site.join("data-elements/index.html")).await?;
+        fs::read_to_string(site.join("data/elements/index.html")).await?;
     assert!(overview.contains(">Data Elements<"));
     assert!(overview.contains("DEC-123"));
     assert!(!overview.contains("Unrelated vocabulary entry"));
@@ -180,7 +180,14 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
     assert!(
         fs::read_to_string(site.join("index.html"))
             .await?
-            .contains("data-elements/")
+            .contains("href=\"data/\""),
+        "the Data tab must lead to the Data landing page"
+    );
+    assert!(
+        fs::read_to_string(site.join("data/index.html"))
+            .await?
+            .contains("href=\"../data/elements/\""),
+        "the Data landing page must link Data Elements"
     );
 
     let publication: Publication = serde_yaml::from_str(
@@ -214,7 +221,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
     .await?;
     assert_eq!(
         overview,
-        fs::read_to_string(restored.join("site/data-elements/index.html"))
+        fs::read_to_string(restored.join("site/data/elements/index.html"))
             .await?
     );
     assert_eq!(
@@ -243,7 +250,7 @@ async fn data_elements_publish_unresolved_sightings_without_concepts()
     ])
     .await?;
     let overview =
-        fs::read_to_string(build.join("site/data-elements/index.html")).await?;
+        fs::read_to_string(build.join("site/data/elements/index.html")).await?;
     assert!(overview.contains("Unresolved sightings"));
     assert!(overview.contains("No data elements are identified."));
     assert!(overview.contains("extracts/unmapped.csv"));

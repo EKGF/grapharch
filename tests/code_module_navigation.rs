@@ -80,13 +80,16 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             "single-language label at {route}"
         );
         assert!(
-            html.contains("repository-eyebrow\"><a href="),
+            html.contains("sidebar-section-title\"><a href="),
             "Modules heading must link to overview"
         );
         let tree = html
-            .split("class=\"code-navigation\"")
+            .split("class=\"section-navigation\"")
             .nth(1)
             .unwrap()
+            .split_once("</p>")
+            .unwrap()
+            .1
             .split("</nav>")
             .next()
             .unwrap();
@@ -332,7 +335,7 @@ async fn configured_themes_keep_code_outside_authored_sections() -> Result<()> {
             "{theme}: missing Code tab"
         );
         assert!(
-            html.contains("code-navigation"),
+            html.contains("section-navigation"),
             "{theme}: missing code hierarchy"
         );
         assert!(

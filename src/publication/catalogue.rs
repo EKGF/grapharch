@@ -7,7 +7,7 @@ use {
     sha2::{Digest, Sha256},
 };
 
-fn sources() -> [(&'static str, &'static str); 7] {
+fn sources() -> [(&'static str, &'static str); 8] {
     [
         (
             "conformance-languages",
@@ -36,6 +36,10 @@ fn sources() -> [(&'static str, &'static str); 7] {
         (
             "rdf-formats",
             include_str!("../../docs/other/ontology/rdf-formats.ttl"),
+        ),
+        (
+            "site-sections",
+            include_str!("../../docs/other/ontology/site-sections.ttl"),
         ),
     ]
 }

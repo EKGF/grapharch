@@ -1,0 +1,119 @@
+//! The Repository section's landing page: one row per repository topic.
+use {
+    super::{Area, Topic},
+    crate::publication::render::{
+        markup::html_escape as esc,
+        model::Plan,
+        website::{
+            catalog::Catalog,
+            header::Header,
+            project,
+            shell,
+            software::Software,
+        },
+    },
+    anyhow::Result,
+    oxrdf::NamedNode,
+    std::path::Path,
+};
+
+impl Area {
+    /// The route of the repository overview page.
+    pub(in crate::publication::render::website) const ROUTE: &'static str =
+        "repository/";
+
+    pub(super) fn overview_id(plan: &Plan) -> NamedNode {
+        crate::publication::dataset::identity("repository-report", &[
+            plan.target.as_str(),
+            "overview",
+        ])
+    }
+
+    fn summary(&self, topic: Topic, software: &Software) -> String {
+        match topic {
+            Topic::Releases => {
+                software.version.as_ref().map_or_else(
+                    || "No single version".into(),
+                    |v| format!("Version {v}"),
+                )
+            },
+            Topic::Packages => {
+                count(
+                    software.packages.len().max(software.listings.len()),
+                    "package",
+                )
+            },
+            Topic::Licensing => count(software.licenses.len(), "license"),
+            Topic::Contributing => {
+                if software.contributing.is_some() ||
+                    self.bodies.contains_key(&topic)
+                {
+                    "Contribution guide".into()
+                } else {
+                    "Contribution facts".into()
+                }
+            },
+        }
+    }
+
+    pub(super) async fn write_overview(
+        &self,
+        plan: &Plan,
+        catalog: &Catalog,
+        header: &Header,
+        software: &Software,
+        stage: &Path,
+        files: &mut Vec<String>,
+    ) -> Result<()> {
+        let prefix = "../";
+        let mut rows = String::new();
+        for topic in Topic::ALL {
+            rows.push_str(&format!(
+                "<tr><td><a href=\"{prefix}{}\">{}</a></td><td>{}</td></tr>",
+                esc(&topic.route()),
+                esc(topic.title()),
+                esc(&self.summary(topic, software))
+            ));
+        }
+        let body = format!(
+            "<table class=\"section-overview\"><thead><tr><th>Topic</\
+             th><th>Summary</th></tr></thead><tbody>{rows}</tbody></table>"
+        );
+        let id = Self::overview_id(plan);
+        let title = header.sections.repository_label();
+        let navigation = catalog.report_navigation(&id, prefix);
+        let html = shell::render(plan, header, shell::Page {
+            report: true,
+            hero_background: None,
+            panels: &[],
+            presentation: &project::Presentation::default(),
+            extra_head: "",
+            title,
+            id: id.as_str(),
+            navigation_owner: None,
+            fragment_count: 0,
+            prefix,
+            navigation: &navigation,
+            breadcrumb_root: None,
+            breadcrumbs: "",
+            heading: &format!("<h1>{}</h1>", esc(title)),
+            body: &body,
+            gallery: "",
+            previous_next: "",
+            outline: "",
+            hidden: Default::default(),
+        })?;
+        let route = format!("{}index.html", Self::ROUTE);
+        tokio::fs::create_dir_all(stage.join(Self::ROUTE)).await?;
+        tokio::fs::write(stage.join(&route), html).await?;
+        files.push(route);
+        Ok(())
+    }
+}
+
+fn count(value: usize, noun: &str) -> String {
+    match value {
+        1 => format!("1 {noun}"),
+        _ => format!("{value} {noun}s"),
+    }
+}

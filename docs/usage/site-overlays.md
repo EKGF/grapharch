@@ -9,7 +9,8 @@ grapharch:
 # Refine a zero-configuration site
 
 `grapharch build` publishes a repository without any configuration: the
-Documentation and Repository header, the generated Guides sidebar and the
+Documentation, Code, Data and Repository header tabs, each section's
+generated sidebar and the
 column footer all come from the repository itself. A **site overlay** adds to
 that website instead of replacing it. It suits a family of repositories, each
 publishing its own site, that share a brand colour and link to one another.
@@ -65,8 +66,10 @@ The overlay is the generated target's profile, so it can also replace a single
 generated region with a `ga:navigation` tree for that `ga:navigationRegion`.
 Regions it does not declare stay generated:
 
-- `"primary"` replaces the Documentation tab; the Repository tab follows it;
-- `"sidebar"` replaces the generated Guides tree;
+- `"primary"` replaces the Documentation tab; the Code and Data tabs follow
+  it, then the Repository tab;
+- `"sidebar"` replaces the generated Guides tree of the Documentation section;
+  the Code and Data sections keep their own sidebars;
 - `"footer"` replaces the Documentation, Repository and Resources columns.
   Each top-level entry heads a column listing its descendants. The Related
   sites column and `ga:footerGroup` columns follow.

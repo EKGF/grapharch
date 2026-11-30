@@ -1,0 +1,114 @@
+//! Which section and subsection each selected page belongs to.
+use {
+    super::super::catalog::Page,
+    crate::publication::{
+        render::model::Plan,
+        site_section::{
+            Membership,
+            SectionCatalogue,
+            SectionInventory,
+            SectionIri,
+        },
+    },
+    anyhow::{Result, ensure},
+    std::collections::{BTreeMap, BTreeSet},
+};
+
+/// One selected page placed in a section.
+pub(super) struct Placed {
+    pub(super) membership: Membership,
+    pub(super) title:      String,
+    pub(super) route:      String,
+    pub(super) order:      u32,
+    pub(super) parent:     Option<String>,
+}
+
+/// The selected pages of every section other than Documentation, and which
+/// sections have content; empty until read.
+#[derive(Default)]
+pub(in crate::publication::render::website) struct SiteSections {
+    pub(super) catalogue: SectionCatalogue,
+    // bounded: the selected website page budget.
+    pub(super) pages:     BTreeMap<String, Placed>,
+    // bounded: one edge per selected sectioned page.
+    pub(super) children:  BTreeMap<String, Vec<String>>,
+    // bounded: declared sections.
+    pub(super) present:   BTreeSet<SectionIri>,
+}
+
+impl SiteSections {
+    pub(in crate::publication::render::website) async fn read(
+        plan: &Plan,
+        pages: &BTreeMap<String, Page>,
+    ) -> Result<Self> {
+        let catalogue = SectionCatalogue::read(&plan.source).await?;
+        let inventory =
+            SectionInventory::read(&plan.source, &catalogue).await?;
+        let mut present = BTreeSet::new();
+        let mut placed = BTreeMap::new();
+        for page in pages.values().filter(|page| !page.asset) {
+            let membership =
+                inventory.membership(&page.id).cloned().ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "selected page {} has no website section",
+                        page.id
+                    )
+                })?;
+            present.insert(membership.section.clone());
+            if membership.section == SectionIri::documentation() {
+                continue
+            }
+            placed.insert(page.id.as_str().to_owned(), Placed {
+                membership,
+                title: page.title.clone(),
+                route: page.route.clone(),
+                order: page.order,
+                parent: page.parent.as_ref().map(|p| p.as_str().to_owned()),
+            });
+        }
+        let mut children: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (id, page) in &placed {
+            let Some(parent) = &page.parent else { continue };
+            let Some(owner) = placed.get(parent) else {
+                continue
+            };
+            if page.membership.listed &&
+                page.membership.subsection.is_some() &&
+                owner.membership.subsection == page.membership.subsection
+            {
+                children.entry(parent.clone()).or_default().push(id.clone());
+            }
+        }
+        for siblings in children.values_mut() {
+            siblings.sort_by(|a, b| {
+                let (a, b) = (&placed[a], &placed[b]);
+                (a.order, &a.title, &a.route)
+                    .cmp(&(b.order, &b.title, &b.route))
+            });
+        }
+        let sections = Self { catalogue, pages: placed, children, present };
+        ensure!(
+            sections.present.contains(&SectionIri::documentation()) ||
+                pages.values().all(|page| page.asset),
+            "a website with pages needs a Documentation section page"
+        );
+        Ok(sections)
+    }
+
+    /// The section of a selected page other than Documentation.
+    pub(in crate::publication::render::website) fn section(
+        &self,
+        page: &str,
+    ) -> Option<&SectionIri> {
+        self.pages.get(page).map(|page| &page.membership.section)
+    }
+
+    /// Whether the page belongs to a section other than Documentation, whose
+    /// sidebar and tab this module renders.
+    pub(in crate::publication::render::website) fn contains(
+        &self,
+        page: &str,
+    ) -> bool {
+        self.pages.contains_key(page)
+    }
+}

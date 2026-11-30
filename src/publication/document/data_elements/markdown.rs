@@ -17,7 +17,7 @@ use {
     std::fmt::Write,
 };
 
-pub(super) const INDEX_ROUTE: &str = "data-elements/";
+pub(super) const INDEX_ROUTE: &str = "data/elements/";
 
 pub(super) fn route(element: &NamedNode) -> String {
     let identity = identity("data-element-route", &[element.as_str()]);

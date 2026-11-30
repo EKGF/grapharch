@@ -69,6 +69,14 @@ async fn write(
     }
     .write(stream, project, revision)
     .await?;
+    stream
+        .write(Quad::new(
+            overview.clone(),
+            NamedNode::new_unchecked(crate::publication::RDF_TYPE),
+            term("SubsectionIndexPage"),
+            GraphName::DefaultGraph,
+        ))
+        .await?;
 
     for element in elements {
         let id = identity("data-element-detail", &[
@@ -130,6 +138,14 @@ impl Page<'_> {
         })?
         .produce(stream)
         .await?;
+        stream
+            .write(Quad::new(
+                self.id.clone(),
+                term("siteSubsection"),
+                term("DataElementsSubsection"),
+                GraphName::DefaultGraph,
+            ))
+            .await?;
         Ok(())
     }
 }
