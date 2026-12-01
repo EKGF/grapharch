@@ -73,6 +73,26 @@ async fn dprod_native_rdf_and_markdown_publish_from_a_restored_graph()
     assert!(!site.contains("DataProduct-dataProductLifecycleStatus"));
     let pdf = std::fs::read(only_pdf(&output.path().join("pdf")))?;
     assert!(pdf.starts_with(b"%PDF-"));
+    let website_files = std::fs::read_dir(output.path().join("website"))?
+        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<Vec<_>>>()?;
+    assert!(
+        !website_files.iter().any(|name| name.ends_with(".pdf")),
+        "the website publishes no companion PDF: {website_files:?}"
+    );
+    assert!(!site.contains("site-pdf-download"));
+    let website_manifest = publications
+        .iter()
+        .find(|publication| publication.manifest.renderer == "website")
+        .expect("website publication");
+    assert!(website_manifest.manifest.pdf.is_none());
+    assert!(
+        !website_manifest
+            .manifest
+            .files
+            .iter()
+            .any(|file| file.ends_with(".pdf"))
+    );
     for publication in &publications {
         assert!(publication.manifest.diagnostics.is_empty());
     }

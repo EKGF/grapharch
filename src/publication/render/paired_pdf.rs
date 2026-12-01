@@ -1,6 +1,6 @@
-//! A specification page attaches a PDF compiled from its own content unless
-//! its target sets `ga:pairedPdf false`, as a family does whose named PDF
-//! edition targets already publish that document.
+//! A specification page or website attaches a PDF compiled from its own
+//! content unless its target sets `ga:pairedPdf false`, as a family does whose
+//! named PDF edition targets already publish that document.
 use {
     crate::publication::{Renderer, view::RevisionView},
     anyhow::{Result, bail, ensure},
@@ -12,8 +12,9 @@ const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
 
 /// Whether a target's renderer compiles a PDF beside its own output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PairedPdf {
-    /// The target's output is a PDF (Typst) or carries one (specification).
+pub(in crate::publication::render) enum PairedPdf {
+    /// The target's output is a PDF (Typst) or carries one (specification,
+    /// website).
     Compiled,
     /// The target publishes no PDF of its own.
     Omitted,
@@ -31,7 +32,7 @@ impl PairedPdf {
                 ensure!(
                     declared.is_none(),
                     "{target} ga:{PROPERTY} applies only to specification \
-                     renderer targets; a Typst target is its PDF"
+                     renderer and website targets; a Typst target is its PDF"
                 );
                 Ok(Self::Compiled)
             },
@@ -41,11 +42,17 @@ impl PairedPdf {
                     Some(true) | None => Self::Compiled,
                 })
             },
+            Renderer::Website => {
+                Ok(match declared {
+                    Some(false) => Self::Omitted,
+                    Some(true) | None => Self::Compiled,
+                })
+            },
             _ => {
                 ensure!(
                     declared.is_none(),
-                    "{target} ga:{PROPERTY} applies only to specification \
-                     renderer targets"
+                    "{target} ga:{PROPERTY} applies only to specification, \
+                     website and Typst renderer targets"
                 );
                 Ok(Self::Omitted)
             },

@@ -152,6 +152,10 @@ ga:SpecificationTargetShape a sh:NodeShape ; sh:targetClass ga:Target ;
         [ sh:node ga:SpecificationMetadataShape ]
     ) .
 
+ga:PairedPdfShape a sh:NodeShape ; sh:targetClass ga:Target ;
+    rdfs:comment "A target may switch off its paired or companion PDF with a boolean; the renderer rejects the setting on other renderers."@en ;
+    sh:property [ sh:path ga:pairedPdf ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
 ga:SpecificationMetadataShape a sh:NodeShape ;
     sh:property [ sh:path <http://purl.org/dc/terms/title> ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:publisher ; sh:nodeKind sh:IRI ; sh:class artgov:Authority ; sh:node ga:AuthorityShape ; sh:minCount 1 ; sh:maxCount 1 ] ;

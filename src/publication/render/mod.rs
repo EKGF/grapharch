@@ -257,7 +257,10 @@ impl Publisher {
         let paired_pdf =
             paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
                 .await?;
-        if paired_pdf == paired_pdf::PairedPdf::Compiled {
+        plan.companion_pdf = paired_pdf == paired_pdf::PairedPdf::Compiled;
+        if plan.companion_pdf &&
+            plan.renderer != crate::publication::Renderer::Website
+        {
             plan.pdf_file = Some(
                 crate::publication::pdf_name::PdfName::read(
                     &plan.source,

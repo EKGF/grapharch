@@ -130,13 +130,19 @@ pub(in crate::publication::render) async fn write(
     let repository_resources =
         repository::footer(plan, software.as_ref()).await?;
     let title = title(&plan.source, &plan.project).await?;
-    let pdf_file = super::super::pdf_download::website_name(
-        plan,
-        &title,
-        software.as_ref().and_then(|facts| facts.version.as_deref()),
-    )
-    .await?;
-    plan.pdf_file = Some(pdf_file.clone());
+    let pdf_file = if plan.companion_pdf {
+        Some(
+            super::super::pdf_download::website_name(
+                plan,
+                &title,
+                software.as_ref().and_then(|facts| facts.version.as_deref()),
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+    plan.pdf_file = pdf_file.clone();
     let header = Header {
         sections: catalog.sections.clone(),
         pdf_file,
