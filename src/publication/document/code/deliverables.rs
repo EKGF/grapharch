@@ -1,13 +1,7 @@
 //! The Deliverables subsection: a landing page and one page per collected
 //! `ga:Deliverable`, read from the selected snapshot only.
 use {
-    super::{
-        Index,
-        Node,
-        Subsection,
-        render::{annotation, code},
-        segment,
-    },
+    super::{Index, Node, Subsection, render::code, segment},
     crate::publication::{
         document::plain_text::PlainText,
         term,
@@ -300,7 +294,7 @@ impl Facts {
                 listing,
                 "- {}: {}",
                 code(path),
-                annotation(detail)
+                evidence_text(detail)
             )?;
         }
         Ok(Node {
@@ -318,4 +312,14 @@ impl Facts {
             ..Node::default()
         })
     }
+}
+
+/// Evidence details are observed text, never template input.
+fn evidence_text(text: &str) -> String {
+    PlainText::new(text)
+        .prose()
+        .replace('#', "\\#")
+        .replace('{', "&#123;")
+        .replace('}', "&#125;")
+        .replace(':', "&#58;")
 }

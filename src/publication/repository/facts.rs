@@ -56,15 +56,15 @@ pub(crate) struct RepositoryDiagnostic {
 /// Facts of one repository: Git, forge and manifests.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RepositoryFacts {
-    pub(crate) git:         Option<GitFacts>,
-    pub(crate) forge:       Option<ForgeRepository>,
-    pub(crate) metadata:    Option<ForgeMetadata>,
-    pub(crate) manifests:   Manifests,
+    pub(crate) git:          Option<GitFacts>,
+    pub(crate) forge:        Option<ForgeRepository>,
+    pub(crate) metadata:     Option<ForgeMetadata>,
+    pub(crate) manifests:    Manifests,
     /// The README's opening summary.
-    pub(crate) readme:      Option<ReadmeSummary>,
+    pub(crate) readme:       Option<ReadmeSummary>,
     pub(crate) deliverables: Deliverables,
-    pub(crate) diagnostics: Vec<RepositoryDiagnostic>, /* bounded: one per
-                                                        * source. */
+    pub(crate) diagnostics:  Vec<RepositoryDiagnostic>, /* bounded: one per
+                                                         * source. */
 }
 
 impl RepositoryFacts {
