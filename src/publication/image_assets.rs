@@ -172,6 +172,12 @@ pub(crate) fn validate_with(
                     if remote_image && name == "href" {
                         continue; // checked against the allowlist above
                     }
+                    if tag == "a" &&
+                        name == "href" &&
+                        https_link(attribute.value())
+                    {
+                        continue; // a passive hyperlink, never loaded
+                    }
                     if name == "requiredfeatures" &&
                         super::svg_foreign_object::ForeignObject::feature_strings(
                             attribute.value(),
@@ -254,6 +260,18 @@ pub(crate) fn validate_with(
     Ok(())
 }
 
+/// An absolute HTTPS hyperlink without credentials or whitespace, which a
+/// reader may follow and the SVG never loads.
+pub(crate) fn https_link(value: &str) -> bool {
+    !value.chars().any(|c| c.is_whitespace() || c.is_control()) &&
+        url::Url::parse(value).is_ok_and(|url| {
+            url.scheme() == "https" &&
+                url.username().is_empty() &&
+                url.password().is_none() &&
+                url.host_str().is_some()
+        })
+}
+
 /// An SVG-namespace `<foreignObject>` element.
 fn is_foreign_object(node: roxmltree::Node<'_, '_>) -> bool {
     node.is_element() &&
@@ -315,9 +333,23 @@ mod tests {
     fn svg_navigation_links_are_local_anchors_without_external_fetches() {
         let local = r#"<svg xmlns="http://www.w3.org/2000/svg"><a href="/concept/example/#definition"><text>Example</text></a></svg>"#;
         super::validate(local.as_bytes(), "image/svg+xml").unwrap();
+        // A passive HTTPS hyperlink, such as draw.io's help link, is a
+        // link a reader may follow, not a resource the SVG loads.
+        for link in [
+            r#"<a href="https://www.diagrams.net/doc/faq/svg-export-text-problems" target="_blank"><text>Help</text></a>"#,
+            r#"<a xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://example.org/a"><text>x</text></a>"#,
+        ] {
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg">{link}</svg>"#
+            );
+            super::validate(svg.as_bytes(), "image/svg+xml").unwrap();
+        }
         for path in [
             "//example.org/a",
-            "https://example.org/a",
+            "http://example.org/a",
+            "javascript:alert(1)",
+            "https://user:secret@example.org/a",
+            "https://example.org/a b",
             "/\t/example.org/a",
         ] {
             let svg = format!(
@@ -383,7 +415,8 @@ mod tests {
             "<svg xmlns='http://www.w3.org/2000/svg' xmlns:s='http://www.w3.org/2000/svg'><s:script>alert(1)</s:script></svg>",
             "<svg xmlns='http://www.w3.org/2000/svg' onload='a()'/>",
             "<svg xmlns='http://www.w3.org/2000/svg' xmlns:s='urn:custom' s:onload='a()'/>",
-            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'><a xlink:href='https://example.org/a'>x</a></svg>",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'><a xlink:href='http://example.org/a'>x</a></svg>",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'><use xlink:href='https://example.org/a#b'/></svg>",
             "<svg xmlns='http://www.w3.org/2000/svg'><image href='https://example.org/a.png'/></svg>",
             "<!DOCTYPE svg><svg/>",
             "<!DOCTYPE svg><svg xmlns='http://www.w3.org/2000/svg'/>",

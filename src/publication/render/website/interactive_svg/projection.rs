@@ -76,10 +76,17 @@ pub(super) fn project(
         .filter(|node| node.is_element() && node.tag_name().name() == "a")
     {
         let mut top = false;
+        let mut external = false;
         for attribute in node
             .attributes()
             .filter(|attribute| attribute.name() == "href")
         {
+            // A passive HTTPS link leaves the website in a new browsing
+            // context that cannot reach this page.
+            if crate::publication::image_assets::https_link(attribute.value()) {
+                external = true;
+                continue;
+            }
             if let Some(anchor) = attribute.value().strip_prefix('#') {
                 ensure!(
                     ids.contains(anchor),
@@ -89,11 +96,45 @@ pub(super) fn project(
                 continue;
             }
             let value = resolve(attribute.value())?;
+            ensure!(
+                url::Url::parse(&value).is_err(),
+                "an SVG link within the website resolves outside it: {value}"
+            );
             edits.push(Edit {
                 range: attribute.range_value(),
                 value: super::super::super::markup::html_escape(&value),
             });
             top = true;
+        }
+        ensure!(
+            !(top && external),
+            "an SVG link cannot be both local and external"
+        );
+        if external {
+            for attribute in node.attributes().filter(|attribute| {
+                matches!(attribute.name(), "target" | "rel")
+            }) {
+                // Remove the attribute with the whitespace before it.
+                let range = attribute.range();
+                let start = source[..range.start].trim_end().len();
+                edits.push(Edit {
+                    range: start..range.end,
+                    value: String::new(),
+                });
+            }
+            let end = node
+                .attributes()
+                .map(|a| a.range().end)
+                .max()
+                .unwrap_or(node.range().start);
+            let end = end +
+                source[end..node.range().end].find('>').ok_or_else(|| {
+                    anyhow::anyhow!("SVG anchor has no start-tag end")
+                })?;
+            edits.push(Edit {
+                range: end..end,
+                value: " target=\"_blank\" rel=\"noopener noreferrer\"".into(),
+            });
         }
         if top {
             if let Some(attribute) = node
@@ -168,6 +209,18 @@ mod tests {
                 |_| Ok("https://example.org/remote".into())
             )
             .is_err()
+        );
+        let external = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><a href="https://www.diagrams.net/doc/" target="_self"><text>Help</text></a></svg>"##;
+        let projected = project(external, |_| {
+            panic!("an HTTPS link is not resolved against the website")
+        })?;
+        let text = std::str::from_utf8(&projected.bytes)?;
+        assert!(
+            text.contains(
+                "href=\"https://www.diagrams.net/doc/\" target=\"_blank\" \
+                 rel=\"noopener noreferrer\""
+            ),
+            "{text}"
         );
         let missing = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><a href="#missing">Go</a></svg>"##;
         assert!(
