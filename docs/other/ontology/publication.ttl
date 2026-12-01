@@ -198,6 +198,10 @@ ga:DefinedTerm a owl:Class ;
     skos:definition "An identified term definition discovered in documentation, retaining its source identity for linking and reference resolution."@en ;
     dct:description "An identified term definition discovered in documentation, retaining its source identity for linking and reference resolution."@en .
 
+ga:FletcherDiagram a owl:Class ;
+    rdfs:label "Fletcher diagram"@en ;
+    dct:description "A retained, explicitly configured Typst source that documents into one SVG image asset."@en .
+
 ga:Example a owl:Class ;
     rdfs:label "Specification example"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

@@ -28,10 +28,6 @@ ga:FletcherFileCollector a ga:Collector ;
     rdfs:label "Fletcher file collector"@en ;
     dct:description "Collects authored Typst and Fletcher diagram source for retained SVG publication."@en .
 
-ga:FletcherDiagram a rdfs:Class ;
-    rdfs:label "Fletcher diagram"@en ;
-    dct:description "A retained, explicitly configured Typst source that documents into one SVG image asset."@en .
-
 ga:RdfFileCollector a ga:Collector ;
     rdfs:label "RDF file collector"@en ;
     dct:description "Parses an explicitly selected RDF file into native assertions, preserving its source and revision."@en .
