@@ -123,6 +123,10 @@ async fn each_file_has_one_home_in_one_section() -> Result<()> {
     for name in ["profile", "tariffs", "terms", "Bollard", "Day rate", "SRC"] {
         assert!(!guides.contains(name), "{name} in {guides}");
     }
+    // The Data landing page counts every listed file.
+    let landing = site_fixture::overview(&page(&site, "data"));
+    assert_eq!(landing[0].0, "Datasets");
+    assert_eq!(landing[0].1, "4 (2 with their own page)");
     // Datasets lists every distribution, linking each to its home page.
     let datasets = page(&site, "data/datasets");
     let rows: BTreeMap<String, String> = table(&datasets)

@@ -67,7 +67,7 @@ async fn csv_parquet_and_turtle_are_the_only_distributions() -> Result<()> {
     let rows = overview(&data);
     assert_eq!(rows[0].0, "Datasets", "{rows:?}");
     // The Turtle file is homed in Ontologies; Datasets links it.
-    assert_eq!(rows[0].1, "2");
+    assert_eq!(rows[0].1, "3 (2 with their own page)");
 
     let index = page(&site, "data/datasets");
     assert_eq!(current_tab(&index), ["Data"]);

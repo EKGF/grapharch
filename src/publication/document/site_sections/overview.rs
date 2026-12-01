@@ -20,6 +20,9 @@ pub(super) struct Row<'a> {
     index:      NamedNode,
     route:      String,
     entries:    usize,
+    /// The entries its index lists, when that differs from its pages: a
+    /// catalogue that also links files whose page is elsewhere.
+    listed:     Option<u64>,
 }
 
 /// The rows of one section's landing page, in subsection order.
@@ -73,11 +76,22 @@ impl<'a> Overview<'a> {
                     );
                     continue
                 };
+                let listed = match view.optional(index, "listedEntries").await?
+                {
+                    Some(oxrdf::Term::Literal(n)) => Some(n.value().parse()?),
+                    None => None,
+                    Some(other) => {
+                        anyhow::bail!(
+                            "ga:listedEntries must be a number, not {other}"
+                        )
+                    },
+                };
                 rows.push(Row {
                     subsection,
                     route: view.text(index, "route").await?,
                     index: index.clone(),
                     entries: counts.get(key).copied().unwrap_or_default(),
+                    listed,
                 });
             }
             if !rows.is_empty() {
@@ -106,7 +120,7 @@ impl<'a> Overview<'a> {
                 "| [{}]({}) | {} | {} |",
                 cell(&row.subsection.label),
                 self.section.route.link_to(&row.route),
-                row.entries,
+                row.count(),
                 row.subsection
                     .description
                     .as_deref()
@@ -115,6 +129,19 @@ impl<'a> Overview<'a> {
             )?;
         }
         Ok(body)
+    }
+}
+
+impl Row<'_> {
+    /// The entries column: the pages, or every listed entry and how many of
+    /// them have a page in this subsection.
+    fn count(&self) -> String {
+        match self.listed {
+            Some(listed) if listed != self.entries as u64 => {
+                format!("{listed} ({} with their own page)", self.entries)
+            },
+            _ => self.entries.to_string(),
+        }
     }
 }
 

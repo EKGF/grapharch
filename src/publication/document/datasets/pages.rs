@@ -167,6 +167,15 @@ async fn write(
         term("SubsectionIndexPage").into(),
     )
     .await?;
+    // The landing page counts every listed distribution, not only those
+    // with a page here.
+    fact(
+        stream,
+        &index,
+        term("listedEntries"),
+        oxrdf::Literal::from(entries.len() as u32).into(),
+    )
+    .await?;
     let topics =
         GeneratedTopics::begin(stream, project, PROCESSOR, project, snapshot)
             .await?;

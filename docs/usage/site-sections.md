@@ -143,7 +143,8 @@ The home follows the most specific thing the file declares, in this order:
 Datasets is the DCAT catalogue, so its index lists every distribution, but
 a file homed in another subsection links to that home page instead of having
 a second page: the Datasets sidebar lists only the files homed in Datasets,
-and the landing page counts only those. The distribution metadata, such as
+and the landing page counts every listed file, with how many have their
+own page there, such as `8 (2 with their own page)`. The distribution metadata, such as
 format, size, download link and preview, is a **Distribution** section at
 the end of the file's home page, wherever that is. Folding the metadata
 into the one page keeps a file to one sidebar entry and one URL; a separate

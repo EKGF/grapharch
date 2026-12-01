@@ -19,7 +19,7 @@ async fn ontologies_taxonomies_and_shapes_are_data_subsections() -> Result<()> {
         .map(|(name, count, _)| format!("{name} {count}"))
         .collect();
     assert_eq!(rows, [
-        "Datasets 0",
+        "Datasets 3 (0 with their own page)",
         "Ontologies 1",
         "Taxonomies 1",
         "Shapes 1"

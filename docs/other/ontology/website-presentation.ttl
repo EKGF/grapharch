@@ -421,3 +421,11 @@ ga:homeSubsection a owl:ObjectProperty ;
     dct:description "Names the one website subsection whose sidebar group lists a source file."@en ;
     rdfs:domain ga:SourceFile ;
     rdfs:range ga:SiteSubsection .
+
+ga:listedEntries a owl:DatatypeProperty ;
+    rdfs:label "Listed entries"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives how many entries a subsection index page lists, when that includes entries whose page is in another subsection, such as files that Datasets catalogues but whose home is Ontologies."@en ;
+    dct:description "Gives how many entries a subsection index page lists, when that includes entries whose page is in another subsection, such as files that Datasets catalogues but whose home is Ontologies."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:integer .
