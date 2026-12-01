@@ -56,6 +56,14 @@ pub(super) struct VariantProbe<'a> {
 }
 impl VariantProbe<'_> {
     async fn exists(&self, url: &str) -> Result<bool> {
+        // A remote image's sibling is never probed: that would be a fetch
+        // outside the remote-image allowlist and its cache.
+        if !matches!(
+            url::Url::parse(url),
+            Err(url::ParseError::RelativeUrlWithoutBase)
+        ) {
+            return Ok(false);
+        }
         if super::markdown_images::generated_binding(
             self.root,
             self.source,
@@ -231,4 +239,28 @@ pub(super) async fn normalize(
     }
     output.push_str(&body[offset..]);
     Ok(Normalized { body: output, warnings })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{VariantProbe, normalize};
+
+    /// A remote darkable image is never probed for a sibling: that would be
+    /// a fetch outside the remote-image allowlist.
+    #[tokio::test]
+    async fn remote_darkable_images_stay_single_with_a_warning() {
+        let probe = VariantProbe {
+            project:  "urn:p",
+            root:     None,
+            source:   std::path::Path::new("/nonexistent/index.md"),
+            bindings: None,
+        };
+        let output =
+            normalize("![R](https://example.org/a.svg#darkable)", &probe)
+                .await
+                .unwrap();
+        assert!(output.body.contains("<https://example.org/a.svg>"));
+        assert!(!output.body.contains("a_dark.svg"));
+        assert_eq!(output.warnings.len(), 1);
+    }
 }
