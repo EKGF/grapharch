@@ -230,3 +230,30 @@ async fn title_page_shows_description_version_and_last_modified_date()
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn an_overlay_tagline_then_description_outranks_the_manifest()
+-> Result<()> {
+    for (statement, expected) in [
+        (
+            "ga:tagline \"Lights for every harbour\" ; dct:description \
+             \"Ignored\"",
+            "Lights for every harbour",
+        ),
+        (
+            "dct:description \"Lights described by the overlay\"",
+            "Lights described by the overlay",
+        ),
+    ] {
+        let built = build(Some(&format!(
+            "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n@prefix \
+             dct: <http://purl.org/dc/terms/> .\n<urn:example:overlay> a \
+             ga:SiteOverlay ; {statement} .\n"
+        )))
+        .await?;
+        let title = lines(&pages(&built)?[0]).join("\n");
+        assert!(title.contains(expected), "{title}");
+        assert!(!title.contains("Beacons that keep"), "{title}");
+    }
+    Ok(())
+}

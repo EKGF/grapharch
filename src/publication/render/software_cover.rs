@@ -1,6 +1,6 @@
 //! What the title page of a website's companion PDF says about the documented
-//! software, read from the repository facts in the pinned graph: its
-//! description as the subtitle, and its version and last-modified date.
+//! software, read from the pinned graph: the shared project description as
+//! the subtitle, and its version and last-modified date.
 use {
     super::{markup::quote, model::Plan},
     anyhow::{Result, bail},
@@ -33,7 +33,13 @@ impl SoftwareCover {
         let Some(software) =
             view.optional(&plan.project, "softwareProject").await?
         else {
-            return Ok(Self::default());
+            return Ok(Self {
+                description:
+                    super::project_description::ProjectDescription::read(plan)
+                        .await?
+                        .map(|description| description.as_str().to_owned()),
+                ..Self::default()
+            });
         };
         let Term::NamedNode(software) = software else {
             bail!("softwareProject must be an IRI")
@@ -48,12 +54,10 @@ impl SoftwareCover {
                     Some(_) => bail!("software {what} must be a literal"),
                 }
             };
-        let description = literal(
-            view.optional_by(&software, &predicate(DOAP, "shortdesc"))
-                .await?,
-            "description",
-        )?
-        .filter(|description| !description.trim().is_empty());
+        let description =
+            super::project_description::ProjectDescription::read(plan)
+                .await?
+                .map(|description| description.as_str().to_owned());
         let mut version = literal(
             view.optional_by(&software, &predicate(SCHEMA, "softwareVersion"))
                 .await?,

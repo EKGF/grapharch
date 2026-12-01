@@ -39,6 +39,7 @@ mod paired_pdf;
 mod pdf_download;
 mod pdf_file;
 mod pdf_standard;
+mod project_description;
 mod rdf_file;
 mod rdf_plan;
 pub use pdf_file::typst_source;

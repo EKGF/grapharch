@@ -196,3 +196,31 @@ async fn the_readme_summary_describes_a_project_only_without_other_sources() {
         Some("Keeps pets fed.")
     );
 }
+
+#[test]
+fn the_forge_description_follows_the_manifest_and_precedes_the_readme() {
+    use super::{
+        RepositoryFacts,
+        forge_api::ForgeMetadata,
+        readme_summary::ReadmeSummary,
+    };
+    let mut facts = RepositoryFacts::default();
+    assert_eq!(
+        facts.description(),
+        None,
+        "no source, no description"
+    );
+    facts.readme = ReadmeSummary::of("# Pets\n\nFrom the README.\n");
+    assert_eq!(
+        facts.description().as_deref(),
+        Some("From the README.")
+    );
+    facts.metadata = Some(ForgeMetadata {
+        description: Some("From the forge".into()),
+        ..ForgeMetadata::default()
+    });
+    assert_eq!(
+        facts.description().as_deref(),
+        Some("From the forge")
+    );
+}
