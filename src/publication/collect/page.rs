@@ -104,8 +104,31 @@ pub(crate) fn default_title(body: &str, path: &Path) -> String {
             _ => {},
         }
     }
-    path.file_stem()
+    let stem = path
+        .file_stem()
         .and_then(|name| name.to_str())
-        .unwrap_or("Documentation")
-        .replace(['-', '_'], " ")
+        .unwrap_or("Documentation");
+    // A README or index page without a heading is named after its folder.
+    let name = if stem.eq_ignore_ascii_case("readme") ||
+        stem.eq_ignore_ascii_case("index")
+    {
+        path.parent()
+            .and_then(|folder| folder.file_name())
+            .and_then(|folder| folder.to_str())
+            .unwrap_or(stem)
+    } else {
+        stem
+    };
+    humanised(name)
+}
+
+/// A file or folder name as words: separators become spaces and the first
+/// letter is capitalised.
+pub(crate) fn humanised(name: &str) -> String {
+    let words = name.replace(['-', '_'], " ");
+    let mut characters = words.chars();
+    match characters.next() {
+        Some(first) => first.to_uppercase().chain(characters).collect(),
+        None => words,
+    }
 }

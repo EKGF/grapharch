@@ -95,20 +95,6 @@ impl SiteSections {
             .collect()
     }
 
-    /// The label of a placed page's section, linked to its landing page.
-    pub(in crate::publication::render::website) fn eyebrow(
-        &self,
-        page: &str,
-        prefix: &str,
-    ) -> Option<String> {
-        let section = self.catalogue.section(self.section(page)?)?;
-        Some(format!(
-            "<a href=\"{prefix}{}\">{}</a>",
-            esc(section.route.as_str()),
-            esc(&section.label)
-        ))
-    }
-
     /// The Repository section's label, which the repository area shows.
     pub(in crate::publication::render::website) fn repository_label(
         &self,

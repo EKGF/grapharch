@@ -27,6 +27,11 @@ pub(crate) async fn document(
     let snapshot = dataset.snapshot_collected_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot);
     let catalog = Catalog::read(&view).await?;
+    let labels = crate::publication::document::file_labels::FileLabels::read(
+        &view,
+        catalog.distributions.values().map(|d| d.path.as_str()),
+    )
+    .await?;
     let links = SourceLinks::read(&view, &NamedNode::new(project)?).await?;
     let prefixes = crate::publication::document::namespace_bindings::NamespaceBindings::well_known()
         .read_declarations(dataset, &view)
@@ -58,8 +63,15 @@ pub(crate) async fn document(
             Stage::Document,
         )
         .await?;
-    if let Err(error) =
-        write(&mut stream, project, &revision, &catalog, bodies).await
+    if let Err(error) = write(
+        &mut stream,
+        project,
+        &revision,
+        &catalog,
+        &labels,
+        bodies,
+    )
+    .await
     {
         stream.abort().await?;
         return Err(error);
@@ -72,6 +84,7 @@ async fn write(
     project: &str,
     revision: &str,
     catalog: &Catalog,
+    labels: &crate::publication::document::file_labels::FileLabels,
     bodies: Vec<String>,
 ) -> Result<()> {
     let mut bodies = bodies.into_iter();
@@ -106,10 +119,16 @@ async fn write(
             project,
             revision,
             &id,
-            // The path, not the file name: names repeat across directories.
-            &distribution.path,
+            labels.label(&distribution.path),
             &distribution.route,
             body,
+        )
+        .await?;
+        fact(
+            stream,
+            &id,
+            term("navigationHint"),
+            oxrdf::Literal::new_simple_literal(&distribution.path).into(),
         )
         .await?;
         fact(

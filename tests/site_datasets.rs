@@ -71,13 +71,19 @@ async fn csv_parquet_and_turtle_are_the_only_distributions() -> Result<()> {
 
     let index = page(&site, "data/datasets");
     assert_eq!(current_tab(&index), ["Data"]);
-    // Pages are named by path, so files of the same name stay apart.
+    // Unique file names label their pages; the full path is the tooltip.
     let navigation = sidebar(&index);
     assert!(
-        navigation.contains("data/berths.csv") &&
-            navigation.contains("ontology/harbour.ttl"),
+        navigation.contains("berths.csv") && navigation.contains("harbour.ttl"),
         "{navigation}"
     );
+    let hints: Vec<_> = index
+        .select(
+            &scraper::Selector::parse(".repository-sidebar a[title]").unwrap(),
+        )
+        .filter_map(|link| link.value().attr("title"))
+        .collect();
+    assert!(hints.contains(&"data/berths.csv"), "{hints:?}");
     let files: Vec<_> = table(&index)
         .into_iter()
         .map(|(cells, _)| cells[0].clone())

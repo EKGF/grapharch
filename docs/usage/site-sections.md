@@ -30,6 +30,28 @@ subsection under its name, with that subsection's pages as a tree. The
 Documentation sidebar lists only Documentation pages. The Repository landing
 page lists its four topics with a short summary of each.
 
+## Sidebar headings
+
+Every sidebar renders through one shared component. A heading names a real
+grouping, never a placeholder and never the current section, which its tab
+already shows:
+
+- In Code and Data, each subsection with pages is a heading, such as
+  **Modules**, **Datasets** or **Shapes**, linked to its index page, with its
+  pages directly beneath.
+- In Documentation, a page with children is a heading over them: a folder
+  whose README or index page exists, a MkDocs nav section or an mdBook part.
+  In a zero-configuration build, a page joins the group of the nearest
+  folder with a README or index page. Pages outside any group come first,
+  without a heading; a flat set of pages has no heading at all.
+
+Heading and item text align with the site title in the header and footer;
+the current-page highlight extends to the left of that edge. Labels wrap only
+after `/` or `-`. A page documenting a file is labelled with the file name;
+where several files share a name, with their folder's README title or the
+humanised folder name. The full path is the link's tooltip
+(`ga:navigationHint`). A README without a heading is titled after its folder.
+
 ## How a page finds its section
 
 A page belongs to a section by an RDF fact in the documentation knowledge
@@ -96,11 +118,13 @@ stopped at its budget. The vocabulary is in
 
 Every RDF file still gets one reference page documenting the named subjects
 it contributes first, with the same term, SKOS and shape rendering as before.
-A file that declares an `owl:Ontology` is placed in Ontologies at
-`/data/ontologies/<file>/`; otherwise one with SHACL shapes in Shapes at
-`/data/shapes/<file>/`; otherwise one with a `skos:ConceptScheme` in
-Taxonomies at `/data/taxonomies/<file>/`. The page is named after that
-ontology, first shape or concept scheme. Each subsection's index page lists
+A file whose SHACL node and property shapes outnumber its OWL classes and
+properties is a shape set at `/data/shapes/<file>/`, even when it also
+declares an `owl:Ontology`; otherwise a file that declares an ontology is
+placed in Ontologies at `/data/ontologies/<file>/`, and one with a
+`skos:ConceptScheme` in Taxonomies at `/data/taxonomies/<file>/`. The page is
+named after the declared ontology, or else the first shape or concept
+scheme. Each subsection's index page lists
 its files with the number of terms they document. Other RDF files keep their
 `/reference/<file>/` page under Documentation, and an RDF file that serves as
 the home page stays the home page. Every RDF file is also a distribution in

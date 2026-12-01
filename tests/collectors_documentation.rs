@@ -166,17 +166,7 @@ async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
         tokio::fs::read_to_string(publication.directory.join("index.html"))
             .await?;
     let document = Html::parse_document(&html);
-    let summary = Selector::parse("summary > a").unwrap();
-    let catalogue = document
-        .select(
-            &Selector::parse(".site-navigation nav > ul > li > details")
-                .unwrap(),
-        )
-        .find(|group| {
-            group.select(&summary).next().is_some_and(|link| {
-                link.text().collect::<String>() == "Collectors"
-            })
-        })
+    let catalogue = sidebar_group(&document, "Collectors")
         .expect("Collectors needs a top-level navigation group");
     let links = Selector::parse("li a").unwrap();
     let actual: Vec<_> = catalogue
@@ -200,20 +190,27 @@ async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
         actual, expected,
         "each collector in the catalogue needs its own matching sidebar entry"
     );
-    let usage = document
-        .select(
-            &Selector::parse(".site-navigation nav > ul > li > details")
-                .unwrap(),
-        )
-        .find(|group| {
-            group
-                .select(&summary)
-                .next()
-                .is_some_and(|link| link.text().collect::<String>() == "Usage")
-        })
+    let usage = sidebar_group(&document, "Usage")
         .expect("repository discovery belongs in Usage");
     assert!(usage.select(&links).any(|link| {
         link.text().collect::<String>() == "Repository Scanners"
     }));
     Ok(())
+}
+
+/// The navigation a titled sidebar group heads: the list following the
+/// `.repository-eyebrow` heading whose text is `title`.
+fn sidebar_group<'a>(
+    document: &'a scraper::Html,
+    title: &str,
+) -> Option<scraper::ElementRef<'a>> {
+    document
+        .select(
+            &scraper::Selector::parse(".site-navigation .repository-eyebrow")
+                .unwrap(),
+        )
+        .find(|heading| heading.text().collect::<String>().trim() == title)
+        .and_then(|heading| {
+            heading.next_siblings().find_map(scraper::ElementRef::wrap)
+        })
 }

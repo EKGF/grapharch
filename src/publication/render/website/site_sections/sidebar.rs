@@ -5,7 +5,7 @@ use {
     super::SiteSections,
     crate::publication::render::{
         markup::html_escape as esc,
-        website::sidebar_tree::{SidebarLink, list},
+        website::sidebar_tree::{SidebarLink, group},
     },
     anyhow::{Result, ensure},
     std::collections::BTreeSet,
@@ -34,11 +34,7 @@ impl SiteSections {
             );
             cursor = self.pages.get(id).and_then(|p| p.parent.as_deref());
         }
-        let landing = self
-            .pages
-            .get(active)
-            .is_some_and(|page| page.membership.landing);
-        let mut items = String::new();
+        let mut groups = String::new();
         for subsection in self.catalogue.subsections_of(section) {
             let Some((index, page)) = self.pages.iter().find(|(_, page)| {
                 page.membership.index &&
@@ -47,41 +43,29 @@ impl SiteSections {
             }) else {
                 continue
             };
-            let link = SidebarLink {
-                id:      index,
-                route:   &page.route,
-                label:   &subsection.label,
-                current: index == active,
-            };
-            let mut children = String::new();
+            let mut items = String::new();
             for child in self.children.get(index).into_iter().flatten() {
-                children.push_str(
+                items.push_str(
                     &self.item(child, active, prefix, &ancestors, 0)?,
                 );
             }
-            items.push_str(
-                &if children.is_empty() {
-                    link.leaf(prefix)
+            // The subsection is the heading, linked to its index page; its
+            // pages are the first level beneath it.
+            let heading = format!(
+                "<a href=\"{prefix}{}\"{}>{}</a>",
+                esc(&page.route),
+                if index == active {
+                    " aria-current=\"page\""
                 } else {
-                    // The landing page shows every subsection unfolded.
-                    link.branch(
-                        prefix,
-                        landing || ancestors.contains(index.as_str()),
-                        &children,
-                    )
+                    ""
                 },
+                esc(&subsection.label)
             );
+            groups.push_str(&group(&heading, &subsection.label, &items));
         }
-        let label = &self
-            .catalogue
-            .section(section)
-            .expect("placed sections are declared")
-            .label;
         Ok(Some(format!(
-            "<nav aria-label=\"{}\" data-section=\"{}\">{}</nav>",
-            esc(label),
-            esc(section.as_str()),
-            list(&items)
+            "<div class=\"section-sidebar\" data-section=\"{}\">{groups}</div>",
+            esc(section.as_str())
         )))
     }
 
@@ -103,6 +87,7 @@ impl SiteSections {
             route: &page.route,
             label: &page.title,
             current: id == active,
+            hint: page.hint.as_deref(),
         };
         let Some(children) = self.children.get(id) else {
             return Ok(link.leaf(prefix))

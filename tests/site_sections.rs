@@ -154,3 +154,44 @@ async fn a_plain_build_of_the_current_directory_publishes_section_landings()
     assert_eq!(hrefs, ["", "code/", "data/", "repository/"]);
     Ok(())
 }
+
+/// A sidebar heading names a real grouping: never a generic placeholder and
+/// never the current section, which the tab already shows.
+#[tokio::test]
+async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
+    let flat = build("docs-only").await?;
+    let guide = page(&flat.site(), "docs/guide");
+    assert!(
+        texts(&guide, ".repository-sidebar .repository-eyebrow").is_empty(),
+        "a flat set of pages has no heading"
+    );
+    let folders = build("docs-folders").await?;
+    let introduction = page(&folders.site(), "docs/introduction");
+    assert_eq!(
+        texts(
+            &introduction,
+            ".repository-sidebar .repository-eyebrow"
+        ),
+        ["Operations", "Reference"]
+    );
+    let mooring = page(&folders.site(), "docs/operations/mooring");
+    assert!(sidebar(&mooring).contains("Pilotage"));
+    let sections = build("code-and-data").await?;
+    let elements = page(&sections.site(), "data/elements");
+    assert_eq!(
+        texts(
+            &elements,
+            ".repository-sidebar .repository-eyebrow"
+        ),
+        ["Datasets", "Data Elements"]
+    );
+    let modules = page(&sections.site(), "code/modules");
+    assert_eq!(
+        texts(
+            &modules,
+            ".repository-sidebar .repository-eyebrow"
+        ),
+        ["Modules"]
+    );
+    Ok(())
+}

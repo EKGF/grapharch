@@ -7,6 +7,7 @@ pub(crate) mod code;
 pub(crate) mod data_elements;
 pub(crate) mod datasets;
 pub(crate) mod description;
+pub(crate) mod file_labels;
 pub(crate) mod kind;
 pub(crate) mod maturity;
 mod mermaid;

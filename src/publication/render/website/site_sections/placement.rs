@@ -21,6 +21,8 @@ pub(super) struct Placed {
     pub(super) route:      String,
     pub(super) order:      u32,
     pub(super) parent:     Option<String>,
+    /// The page's `ga:navigationHint`, shown as a tooltip.
+    pub(super) hint:       Option<String>,
 }
 
 /// The selected pages of every section other than Documentation, and which
@@ -44,6 +46,7 @@ impl SiteSections {
         let catalogue = SectionCatalogue::read(&plan.source).await?;
         let inventory =
             SectionInventory::read(&plan.source, &catalogue).await?;
+        let hints = Self::hints(plan).await?;
         let mut present = BTreeSet::new();
         let mut placed = BTreeMap::new();
         for page in pages.values().filter(|page| !page.asset) {
@@ -64,6 +67,7 @@ impl SiteSections {
                 route: page.route.clone(),
                 order: page.order,
                 parent: page.parent.as_ref().map(|p| p.as_str().to_owned()),
+                hint: hints.get(page.id.as_str()).cloned(),
             });
         }
         let mut children: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -93,6 +97,32 @@ impl SiteSections {
             "a website with pages needs a Documentation section page"
         );
         Ok(sections)
+    }
+
+    /// Every page's navigation hint.
+    async fn hints(plan: &Plan) -> Result<BTreeMap<String, String>> {
+        let mut rows = plan
+            .dataset
+            .select(format!(
+                "SELECT ?page ?hint WHERE {{ {} }}",
+                plan.source.pattern(
+                    &format!(
+                        "?page {} ?hint",
+                        crate::publication::term("navigationHint")
+                    ),
+                    0
+                )
+            ))
+            .await?;
+        let mut hints = BTreeMap::new(); // bounded: one per generated page.
+        while let Some(row) = rows.next().await? {
+            if let (oxrdf::Term::NamedNode(page), oxrdf::Term::Literal(hint)) =
+                (&row["page"], &row["hint"])
+            {
+                hints.insert(page.as_str().to_owned(), hint.value().to_owned());
+            }
+        }
+        Ok(hints)
     }
 
     /// The section of a selected page other than Documentation.

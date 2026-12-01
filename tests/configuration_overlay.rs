@@ -128,8 +128,8 @@ async fn an_overlay_keeps_the_generated_header_sidebar_and_footer() -> Result<()
     );
     assert_eq!(
         texts(&home, ".repository-sidebar .repository-eyebrow"),
-        vec!["Guides"],
-        "generated sidebar"
+        Vec::<String>::new(),
+        "a flat generated sidebar has no generic heading"
     );
     let columns = texts(&home, ".repository-footer-grid > * > h2");
     assert_eq!(
@@ -248,7 +248,7 @@ async fn an_overlay_footer_navigation_replaces_only_the_footer_columns()
     );
     assert_eq!(
         texts(&home, ".repository-sidebar .repository-eyebrow"),
-        vec!["Guides"]
+        Vec::<String>::new()
     );
     assert_eq!(
         texts(&home, ".repository-footer-grid > * > h2"),

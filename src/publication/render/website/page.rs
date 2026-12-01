@@ -90,7 +90,13 @@ impl PageWriter<'_> {
             )
             .with_context(|| format!("failed to render {}", page.source))?;
             let prefix = "../".repeat(page.route.matches('/').count());
-            let navigation = catalog.navigation(id, &prefix)?;
+            // The repository layout titles real groupings only; other
+            // layouts keep their one tree.
+            let navigation = if header.theme.repository() {
+                catalog.grouped_navigation(id, &prefix)?
+            } else {
+                catalog.navigation(id, &prefix)?
+            };
             let gallery = gallery::render(plan, catalog, id, &prefix).await?;
             for detail in &gallery.details {
                 let route = format!("{}.html", detail.slug);

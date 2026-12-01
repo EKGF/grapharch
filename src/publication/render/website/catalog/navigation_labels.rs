@@ -37,14 +37,21 @@ impl Page {
     /// Qualify every listed page whose label another listed page repeats:
     /// first by source directory, then, where that still collides, by
     /// source path. A unique title stays as it is.
-    fn qualify_labels(pages: &mut BTreeMap<String, Page>) {
+    fn qualify_labels(
+        pages: &mut BTreeMap<String, Page>,
+        other_sidebar: impl Fn(&str) -> bool,
+    ) {
         for qualifier in [Qualifier::Directory, Qualifier::SourcePath] {
             // bounded: one entry per listed page, within the page budget.
             let mut counts: HashMap<String, usize> = HashMap::new();
-            for page in pages.values().filter(|page| page.listed()) {
+            for page in pages.values().filter(|page| {
+                page.listed() && !other_sidebar(page.id.as_str())
+            }) {
                 *counts.entry(page.navigation_label.clone()).or_default() += 1;
             }
-            for page in pages.values_mut().filter(|page| page.listed()) {
+            for page in pages.values_mut().filter(|page| {
+                page.listed() && !other_sidebar(page.id.as_str())
+            }) {
                 if counts[&page.navigation_label] > 1 {
                     page.navigation_label = page.qualified(qualifier);
                 }
@@ -55,7 +62,10 @@ impl Page {
 
 impl Catalog {
     pub(super) fn qualify_navigation_labels(&mut self) {
-        Page::qualify_labels(&mut self.pages);
+        // Only labels that share the Documentation sidebar can be confused;
+        // section sidebars name their pages themselves.
+        let sections = self.sections.clone();
+        Page::qualify_labels(&mut self.pages, |page| sections.contains(page));
     }
 }
 
@@ -89,7 +99,7 @@ mod tests {
             .iter()
             .map(|(id, title, source)| page(id, title, source))
             .collect();
-        Page::qualify_labels(&mut pages);
+        Page::qualify_labels(&mut pages, |_| false);
         pages
             .into_values()
             .map(|page| page.navigation_label)
