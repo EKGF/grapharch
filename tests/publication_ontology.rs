@@ -209,7 +209,7 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                  ga:ConformanceLanguage ga:ReferenceKind ga:ReferenceForm \
                  ga:LinkPolicy ga:HeadingPolicy ga:PackageEcosystem ga:Forge \
                  ga:ReferenceContext ga:RepositoryVisibility ga:PageRegion \
-                 ga:SiteSection ga:SiteSubsection }}"
+                 ga:SiteSection ga:SiteSubsection ga:ModelingLevel }}"
             ),
         )? {
             missing.push(name);

@@ -242,6 +242,7 @@ pub(crate) async fn bind(
     .await?;
     super::document::data_elements::document(dataset, writer, project).await?;
     super::document::datasets::document(dataset, writer, project).await?;
+    super::document::schemas::document(dataset, writer, project).await?;
     super::document::site_sections::document(dataset, writer, project).await?;
     navigation::bind(dataset, writer, project).await?;
     let snapshot = dataset.snapshot_for(project).await?;

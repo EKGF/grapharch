@@ -50,15 +50,28 @@ pub(super) async fn plain(
     let result = async {
         let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
         for path in &inventory.files {
+            let mut data_only = false;
             if let Some(data) = crate::publication::collect::data_file::DataFile::new(
                 &project,
                 &inventory.root,
                 path,
             )? {
                 inputs.push(Arc::new(data));
-                if !discover::rdf(path) {
-                    continue;
-                }
+                data_only = true;
+            }
+            if let Some(schema) = crate::publication::collect::data_schema::SchemaFile::new(
+                &project,
+                &inventory.root,
+                path,
+            )? {
+                inputs.push(Arc::new(schema));
+                data_only = true;
+            }
+            // Data and schema files are not pages, unless they are also RDF
+            // or collected Python code.
+            let python = inventory.python && path.extension().is_some_and(|ext| ext == "py");
+            if data_only && !discover::rdf(path) && !python {
+                continue;
             }
             let relative =
                 crate::publication::collect::page::source_path(&inventory.root, path)?;

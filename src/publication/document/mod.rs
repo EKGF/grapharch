@@ -19,6 +19,7 @@ mod query_caption;
 mod query_display;
 mod resource;
 mod run_in_headings;
+pub(crate) mod schemas;
 pub mod scope_inclusion;
 pub(crate) mod shacl_class_view;
 mod shacl_queries;

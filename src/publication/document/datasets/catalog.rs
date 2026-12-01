@@ -141,9 +141,10 @@ impl Catalog {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?d ?kind ?name ?type ?order ?term ?count WHERE {{ {{ \
-                 {} {} {} OPTIONAL {{ {} }} BIND(\"field\" AS ?kind) }} UNION \
-                 {} UNION {} }} ORDER BY ?d",
+                "SELECT ?d ?kind ?name ?type ?order ?term ?count WHERE {{ {} \
+                 {{ {} {} {} OPTIONAL {{ {} }} BIND(\"field\" AS ?kind) }} \
+                 UNION {} UNION {} }} ORDER BY ?d",
+                p(&format!("?d a <{DCAT}Distribution>"), 10),
                 p(&format!("?d {} ?node", term("schemaField")), 0),
                 p(&format!("?node {} ?name", term("fieldName")), 1),
                 p(&format!("?node {} ?order", term("fieldOrder")), 2),
