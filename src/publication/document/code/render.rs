@@ -53,7 +53,7 @@ impl Index {
             writeln!(body, "{}\n", code(&node.signature))?;
         }
         if !node.doc.is_empty() {
-            writeln!(body, "{}\n", annotation(&node.doc))?;
+            writeln!(body, "{}\n", annotation(&node.doc, &node.route))?;
         }
         let prefix = "../".repeat(node.route.matches('/').count());
         let mut groups = std::collections::BTreeMap::<&str, Vec<&Node>>::new(); // bounded by MAX_PAGES selected nodes.
@@ -80,9 +80,10 @@ impl Index {
                     } else {
                         format!(
                             " — {}",
-                            annotation(
-                                child.doc.split("\n\n").next().unwrap_or("")
-                            )
+                            annotation(&child.doc, &child.route)
+                                .split("\n\n")
+                                .next()
+                                .unwrap_or("")
                         )
                     }
                 )?;
@@ -128,11 +129,6 @@ impl Index {
 }
 
 // Source comments are retained as evidence, not as GraphArch template input.
-fn annotation(text: &str) -> String {
-    PlainText::new(text)
-        .prose()
-        .replace('#', "\\#")
-        .replace('{', "&#123;")
-        .replace('}', "&#125;")
-        .replace(':', "&#58;")
+fn annotation(text: &str, scope: &str) -> String {
+    crate::publication::rustdoc::annotation(text, scope)
 }

@@ -20,17 +20,17 @@ fn optional(row: &QuerySolution, name: &str) -> Result<String> {
     }
 }
 pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
+    let mut routes = std::collections::BTreeMap::new(); // bounded by MAX_PAGES observations.
     let packages = view.pattern(&format!("?software {} ?package . ?package <http://usefulinc.com/ns/doap#name> ?packageName", term("codePackage")), 0);
     let structure = view.pattern(
         &format!(
             "?package {m} ?root . ?root {name} ?rootName ; {kind} ?target . \
-             {{ ?root {m}* ?item }} UNION {{ ?root {m}* ?owner . ?owner {d} \
-             ?item }} ?item {name} ?name ; {kind} ?kind ; {file} ?file ; \
-             {line} ?line . ?file {path} ?path . OPTIONAL {{ ?file {commit} \
-             ?commit }} OPTIONAL {{ ?item {status} ?status }} OPTIONAL {{ \
-             ?item {sig} ?signature }} OPTIONAL {{ ?item {doc} ?itemDoc }} \
-             OPTIONAL {{ ?item {body} ?body . ?body {doc} ?fileDoc }} \
-             BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc)",
+             {{ ?root ({m}|{d})* ?item }} ?item {name} ?name ; {kind} ?kind ; \
+             {file} ?file ; {line} ?line . ?file {path} ?path . OPTIONAL {{ \
+             ?file {commit} ?commit }} OPTIONAL {{ ?item {status} ?status }} \
+             OPTIONAL {{ ?item {sig} ?signature }} OPTIONAL {{ ?item {doc} \
+             ?itemDoc }} OPTIONAL {{ ?item {body} ?body . ?body {doc} \
+             ?fileDoc }} BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc)",
             m = term("rustModule"),
             d = term("rustDeclaration"),
             name = term("rustQualifiedName"),
@@ -97,8 +97,19 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
                 .map(segment)
                 .collect::<Result<Vec<_>>>()?
                 .join("/"); // bounded by a collected qualified name.
-            format!("{base}modules/{path}/")
+            if matches!(
+                kind,
+                "method" | "associated constant" | "associated type"
+            ) {
+                routes
+                    .get(&(base.clone(), parent.to_owned()))
+                    .cloned()
+                    .context("Rust associated item has no collected owner")?
+            } else {
+                format!("{base}modules/{path}/")
+            }
         };
+        routes.insert((base, name.to_owned()), route.clone());
         index.insert(Node {
             route,
             observation: Some(iri(&row, "item")?),

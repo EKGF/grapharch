@@ -750,8 +750,8 @@ ga:RustModule a owl:Class ;
 ga:RustDeclaration a owl:Class ;
     rdfs:label "Rust declaration"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A module-level Rust declaration whose visibility is written as public in the source. This does not assert that the item is reachable from the public crate API."@en ;
-    dct:description "A module-level Rust declaration whose visibility is written as public in the source. This does not assert that the item is reachable from the public crate API."@en .
+    skos:definition "A Rust declaration whose visibility is public, including members of collected public types and traits. This does not assert that the item is reachable from the public crate API."@en ;
+    dct:description "A Rust declaration whose visibility is public, including members of collected public types and traits. This does not assert that the item is reachable from the public crate API."@en .
 
 ga:RustSourceFile a owl:Class ;
     rdfs:label "Rust source file"@en ;
@@ -778,9 +778,9 @@ ga:rustModuleBody a owl:ObjectProperty ;
 ga:rustDeclaration a owl:ObjectProperty ;
     rdfs:label "Rust module declaration"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Links a Rust module to a public declaration observed in its body."@en ;
-    dct:description "Links a Rust module to a public declaration observed in its body."@en ;
-    rdfs:domain ga:RustModule ;
+    skos:definition "Links a Rust module or declaration to a public declaration observed in its body."@en ;
+    dct:description "Links a Rust module or declaration to a public declaration observed in its body."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
     rdfs:range ga:RustDeclaration .
 
 ga:rustSourceFile a owl:ObjectProperty ;
@@ -894,3 +894,45 @@ ga:pythonQualifiedName a owl:DatatypeProperty ;
     dct:description "The logical dotted module path collected from a repository-root or src Python package layout, independent of source lines."@en ;
     rdfs:domain ga:PythonCodeModule ;
     rdfs:range xsd:string .
+
+
+ga:RustdocForm a owl:NamedIndividual , ga:ReferenceForm ;
+    rdfs:label "Rustdoc path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A native Rustdoc item reference resolved in its collected Rust scope."@en ;
+    dct:description "A native Rustdoc item reference resolved in its collected Rust scope."@en .
+
+ga:RustImport a owl:Class ;
+    rdfs:label "Rust import"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A lexical use-tree binding observed without compiler name resolution."@en ;
+    dct:description "A lexical use-tree binding observed without compiler name resolution."@en .
+
+ga:rustImport a owl:ObjectProperty ;
+    rdfs:label "Rust import"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An import binding in the declaring Rust module."@en ;
+    dct:description "An import binding in the declaring Rust module."@en ;
+    rdfs:domain ga:RustModule ; rdfs:range ga:RustImport .
+
+ga:rustImportName a owl:DatatypeProperty ;
+    rdfs:label "Rust import name"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The local alias of a use binding, or * for a glob."@en ;
+    dct:description "The local alias of a use binding, or * for a glob."@en ;
+    rdfs:domain ga:RustImport ; rdfs:range xsd:string .
+
+ga:rustImportPath a owl:DatatypeProperty ;
+    rdfs:label "Rust import path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The observed use-tree target path before semantic compilation."@en ;
+    dct:description "The observed use-tree target path before semantic compilation."@en ;
+    rdfs:domain ga:RustImport ; rdfs:range xsd:string .
+
+
+ga:rustDocScope a owl:DatatypeProperty ;
+    rdfs:label "Rust documentation scope"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
+    dct:description "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
+    rdfs:domain ga:RustDeclaration ; rdfs:range xsd:string .
