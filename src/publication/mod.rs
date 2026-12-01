@@ -76,6 +76,7 @@ pub fn term(local: &str) -> oxrdf::NamedNode {
 pub mod sparql;
 
 pub(crate) mod image_assets;
+mod svg_css;
 mod svg_foreign_object;
 mod svg_preamble;
 

@@ -109,3 +109,30 @@ fn foreign_object_attributes_are_allowlisted() {
         );
     }
 }
+
+/// Data attributes are never loaded or run, so draw.io's colour and font
+/// metadata is accepted, while event handlers on the same element are not.
+#[test]
+fn drawio_data_attributes_are_accepted() {
+    let source = label(
+        "<div data-drawio-colors='color: rgb(0, 0, 0); ' \
+         data-font-src='https://fonts.googleapis.com/css?family=Caveat'>\
+         Order</div>",
+    );
+    validate(source.as_bytes(), "image/svg+xml").unwrap();
+    let handler = label("<div data-x='1' onclick='alert(1)'>x</div>");
+    assert!(validate(handler.as_bytes(), "image/svg+xml").is_err());
+}
+
+/// draw.io's fallback group tests an SVG 1.1 feature; the feature string is
+/// never fetched. Other feature URIs stay refused.
+#[test]
+fn drawio_fallback_feature_groups_are_accepted() {
+    let source = svg(
+        "<g requiredFeatures='http://www.w3.org/TR/SVG11/feature#Extensibility'/>",
+    );
+    validate(source.as_bytes(), "image/svg+xml").unwrap();
+    let other =
+        svg("<g requiredFeatures='https://elsewhere.example/feature'/>");
+    assert!(validate(other.as_bytes(), "image/svg+xml").is_err());
+}
