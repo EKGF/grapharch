@@ -1,6 +1,6 @@
 use {
     super::super::{
-        content::letter,
+        appendix::letter,
         markup::{Markdown, html_escape, permalink},
     },
     anyhow::{Result, ensure},

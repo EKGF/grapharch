@@ -13,6 +13,7 @@ mod git_facts;
 mod manifest;
 pub(crate) mod package;
 pub(crate) mod page_revisions;
+mod readme_summary;
 mod record;
 mod release_tags;
 pub(crate) mod resources;

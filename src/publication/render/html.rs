@@ -1,6 +1,7 @@
 use {
     super::{
-        content::{Entry, code_language, letter},
+        appendix::{code_language, letter},
+        content::Entry,
         markup::{Markdown, heading_level, html_escape},
         model::{Plan, node, title},
     },

@@ -239,7 +239,7 @@ pub(super) async fn write(
         file.flush().await?;
         files.push(b.source.clone());
     }
-    let style = typst::EntryStyle::read(plan).await?;
+    let style = super::typst_entry::EntryStyle::read(plan).await?;
     let mut active: Option<(usize, BufWriter<File>)> = None;
     let mut opened = vec![false; books.len()];
     let mut diagram_notes = vec![false; books.len()];
@@ -344,7 +344,7 @@ pub(super) async fn write(
                 book_link,
             )?;
         }
-        typst::entry(
+        super::typst_entry::entry(
             file,
             plan,
             &entry,

@@ -3,7 +3,8 @@
 use {
     super::{
         super::{
-            content::{Entries, Entry, code_language},
+            appendix::code_language,
+            content::{Entries, Entry},
             markup::{Markdown, html_escape, structural_heading},
             model::Plan,
         },
@@ -326,7 +327,7 @@ pub(in crate::publication::render) async fn catalog(
     }
     catalog.anchor(super::super::provenance::ID.into(), 0)?;
     let provenance_title =
-        super::super::content::provenance_appendix_title(plan).await?;
+        super::super::appendix::provenance_appendix_title(plan).await?;
     let home = &mut catalog.pages[0];
     home.contents.push_str(&home.toc.entry(
         1,
@@ -718,7 +719,8 @@ async fn end(
     root: &str,
 ) -> Result<()> {
     if home && !plan.quality.is_empty() {
-        let title = super::super::content::quality_appendix_title(plan).await?;
+        let title =
+            super::super::appendix::quality_appendix_title(plan).await?;
         super::super::quality::html_titled(
             file,
             &plan.quality,
@@ -740,7 +742,8 @@ async fn end(
         plan.provenance
             .html(
                 file,
-                &super::super::content::provenance_appendix_title(plan).await?,
+                &super::super::appendix::provenance_appendix_title(plan)
+                    .await?,
             )
             .await?;
     } else {

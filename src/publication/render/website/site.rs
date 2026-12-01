@@ -95,11 +95,7 @@ pub(in crate::publication::render) async fn write(
             include_str!("gallery.css"),
             concat!(
                 include_str!("site_footer.css"),
-                "\n.site-pdf-download{display:inline-grid;place-items:center;\
-                 min-width:32px;min-height:36px;color:var(--muted);flex:none}.\
-                 site-pdf-download:hover{color:var(--ink)}.site-pdf-download:\
-                 focus-visible{outline:2px solid \
-                 var(--accent);outline-offset:2px}"
+                include_str!("site_pdf.css")
             )
         ),
     )

@@ -188,8 +188,28 @@ The website renderer publishes a responsive static site and a companion
 PDF built from the same pinned publication plan. The download uses a filename
 such as `ekgf-grapharch-0.2.41.pdf` when the version is known, or
 `ekgf-grapharch.pdf` without a version. Websites without a repository use the
-project title. The PDF icon in the header downloads the file from any page. Both artifacts
-publish together after the PDF compiles successfully.
+project title. The PDF icon in the header opens the file in a new tab, in the
+browser's PDF viewer; the small arrow beside it downloads the file. Both
+artifacts publish together after the PDF compiles successfully.
+
+The companion PDF's title page shows the project's description as its
+subtitle, taken from the package manifest (`Cargo.toml`, `package.json` or
+`pyproject.toml`), else the forge description, else the README's first
+paragraph of prose, and is left out when none exists. Below it, in small type,
+are the version (the package version or latest release tag) and the date of the
+documented commit. The contents list chapters and their sections; set
+`ga:tocDepth` (an `xsd:integer` from 1 to 8) on the target or profile, or on a
+site overlay, to list more levels:
+
+```turtle
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:tocDepth "3"^^xsd:integer .
+```
+
+Each page's headings keep their nesting, and a page's leading title heading
+becomes its chapter heading. A repository licence is never part of the main
+matter: it is the last page of the website and an appendix of the PDF, typeset
+as justified notice text in the theme's notice style.
 
 
 ## EKGF website presentation

@@ -7,6 +7,7 @@ use {
         forge_api::{ForgeAccess, ForgeCache},
         git_facts::GitFacts,
         manifest::Manifests,
+        readme_summary::ReadmeSummary,
     },
     std::path::Path,
 };
@@ -54,13 +55,27 @@ impl RepositoryDiscoverer {
                 )
             },
         }
-        let root = facts.git.as_ref().map_or(source, |git| git.root.as_path());
+        let root = facts
+            .git
+            .as_ref()
+            .map_or(source, |git| git.root.as_path())
+            .to_owned();
+        let root = root.as_path();
         match Manifests::read(root).await {
             Ok(manifests) => facts.manifests = manifests,
             Err(error) => {
                 facts.record(
                     DiagnosticCode::ManifestInvalid,
                     format!("package manifest ignored: {error:#}"),
+                )
+            },
+        }
+        match ReadmeSummary::read(root).await {
+            Ok(summary) => facts.readme = summary,
+            Err(error) => {
+                facts.record(
+                    DiagnosticCode::ReadmeUnreadable,
+                    format!("README summary unavailable: {error}"),
                 )
             },
         }

@@ -74,7 +74,7 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
             .next()
             .expect("every EKGF product uses the shared community header");
         let pdf_selector = scraper::Selector::parse(
-            "a.site-pdf-download[type='application/pdf'][download]",
+            "a.site-pdf-download[type='application/pdf']:not([download])",
         )
         .unwrap();
         let mut downloads = community.select(&pdf_selector);

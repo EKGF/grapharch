@@ -174,3 +174,25 @@ async fn a_release_tag_after_the_checked_out_commit_is_not_its_version() {
         "v0.10.0"
     );
 }
+
+#[tokio::test]
+async fn the_readme_summary_describes_a_project_only_without_other_sources() {
+    let root = repository();
+    std::fs::write(
+        root.path().join("README.md"),
+        "# Pets\n\nKeeps pets fed.\n",
+    )
+    .unwrap();
+    let facts = offline().discover(root.path()).await;
+    assert_eq!(facts.description().as_deref(), Some("Pet care"));
+    std::fs::write(
+        root.path().join("Cargo.toml"),
+        "[package]\nname = \"pets\"\nversion = \"0.3.0\"\n",
+    )
+    .unwrap();
+    let facts = offline().discover(root.path()).await;
+    assert_eq!(
+        facts.description().as_deref(),
+        Some("Keeps pets fed.")
+    );
+}
