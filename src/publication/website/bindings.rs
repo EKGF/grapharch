@@ -46,6 +46,8 @@ pub(crate) async fn bind(
     .await?;
     crate::publication::document::datasets::document(dataset, writer, project)
         .await?;
+    crate::publication::document::schemas::document(dataset, writer, project)
+        .await?;
     crate::publication::document::site_sections::document(
         dataset, writer, project,
     )
