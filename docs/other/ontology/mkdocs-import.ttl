@@ -103,3 +103,28 @@ ga:screenColor a owl:DatatypeProperty ;
 <https://ekgf.org/ontology/grapharch/mkdocs#blue-grey> a ga:MaterialColor ; ga:mkdocsColor "blue grey" ; ga:screenColor "#546d78" .
 <https://ekgf.org/ontology/grapharch/mkdocs#black> a ga:MaterialColor ; ga:mkdocsColor "black" ; ga:screenColor "#000000" .
 <https://ekgf.org/ontology/grapharch/mkdocs#white> a ga:MaterialColor ; ga:mkdocsColor "white" ; ga:screenColor "#ffffff" .
+
+# build_plantuml theme_enabled: the dark rendition of a PlantUML collector use.
+ga:darkDestination a owl:DatatypeProperty ;
+    rdfs:label "Dark output destination"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies the project-relative SVG path of a diagram collector's dark-theme rendition, rendered from the same source with its light theme include replaced."@en ;
+    dct:description "Specifies the project-relative SVG path of a diagram collector's dark-theme rendition, rendered from the same source with its light theme include replaced."@en ;
+    rdfs:domain ga:CollectorUse ;
+    rdfs:range xsd:string .
+
+ga:lightThemeInclude a owl:DatatypeProperty ;
+    rdfs:label "Light theme include"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies the project-relative diagram include that a dark-theme rendition replaces."@en ;
+    dct:description "Specifies the project-relative diagram include that a dark-theme rendition replaces."@en ;
+    rdfs:domain ga:CollectorUse ;
+    rdfs:range xsd:string .
+
+ga:darkThemeInclude a owl:DatatypeProperty ;
+    rdfs:label "Dark theme include"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Specifies the project-relative diagram include that replaces the light theme include in a dark-theme rendition."@en ;
+    dct:description "Specifies the project-relative diagram include that replaces the light theme include in a dark-theme rendition."@en ;
+    rdfs:domain ga:CollectorUse ;
+    rdfs:range xsd:string .
