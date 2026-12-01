@@ -19,7 +19,7 @@ async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
         "[package]\nname='catalog'\nversion='0.1.0'\n",
     )
     .await?;
-    fs::write(source.path().join("README.md"), "# Catalog\n\nSee [`StoreIri`], [a store][StoreIri], [`StoreIri::new()`], and [the type](struct@StoreIri). Also [`StoreIri::write()`]. Also [`Address`], [`types::StoreIri`] and [mapped][api].\n\n[api]: crate::StoreIri\n\n[handbook](https://example.org/handbook)\n\n`[NotALink]`\n").await?;
+    fs::write(source.path().join("README.md"), "# Catalog\n\nSee [`StoreIri`], [a store][StoreIri], [`StoreIri::new()`], and [the type](struct@StoreIri). Also [`StoreIri::write()`]. Also [`types::inner::r#type`], [`Address`], [`types::StoreIri`] and [mapped][api].\n\n[api]: crate::StoreIri\n\n[handbook](https://example.org/handbook)\n\n`[NotALink]`\n").await?;
     fs::write(
         source.path().join("src/lib.rs"),
         r#"//! See [`StoreIri`].
@@ -37,6 +37,7 @@ pub mod types {
         ///
         /// [root]: crate::StoreIri
         pub struct StoreIri;
+        pub struct r#type;
         impl StoreIri {
             /// Create a [`Self`].
             pub fn new() -> Self { Self }
@@ -93,6 +94,7 @@ impl LocalType {
         "href=\"code/rust/catalog/library/method/catalog/types/inner/StoreIri/\
          write/\""
     ));
+    assert!(home.contains("<code>types::inner::r#type</code></a>"));
     assert!(home.contains(">a store</a>"));
     assert!(home.contains(">mapped</a>"));
     assert!(home.contains("https://example.org/handbook"));
@@ -139,7 +141,8 @@ async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
         ),
         (
             "Token",
-            "pub struct Token {}\npub fn Token() {}",
+            "pub enum Token {}\npub fn Token() {}\nimpl Token { pub fn new() \
+             -> Self { unimplemented!() } }",
             "ambiguous Rustdoc reference Token",
         ),
     ] {
@@ -191,6 +194,17 @@ async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
             output.path().join("lenient/site/references.nq"),
         )
         .await?;
+        if reference == "Token" {
+            let method = fs::read_to_string(output.path().join(
+                "lenient/site/code/rust/catalog/library/method/catalog/Token/\
+                 new/index.html",
+            ))
+            .await?;
+            assert!(
+                method.contains("/enum/catalog/Token/"),
+                "method breadcrumb must use the observed type owner"
+            );
+        }
         assert!(records.contains("BrokenLink"));
         assert!(records.contains(reason));
     }

@@ -32,7 +32,8 @@ async fn run() -> anyhow::Result<()> {
             cli.file.is_none() && cli.config.is_none(),
             "build takes its source as a positional argument"
         );
-        return request.build().await;
+        // Keep command execution off the startup dispatch future’s stack.
+        return Box::pin(request.build()).await;
     }
 
     if let Some(Commands::Publication { command }) = &cli.command {
@@ -45,7 +46,7 @@ async fn run() -> anyhow::Result<()> {
         } else {
             grapharch::publication::diagnostics::FailureMode::FailFast
         };
-        return grapharch::publication::cli::run(command, mode).await;
+        return Box::pin(grapharch::publication::cli::run(command, mode)).await;
     }
 
     anyhow::ensure!(
