@@ -31,7 +31,8 @@ ex:specification a ga:Target ; dct:title "DPROD ontology and SHACL reference" ;
 ex:profile a ga:Profile ; ga:theme ga:ReaderTheme .
 ex:website a ga:Target ; dct:title "DPROD: ideas and guides" ;
     ga:scope ex:website-scope ; ga:profile ex:website-profile ;
-    ga:renderer ga:WebsiteRenderer ; ga:destination "website" .
+    ga:renderer ga:WebsiteRenderer ; ga:destination "website" ;
+    ga:pairedPdf false .
 ex:website-scope a ga:Scope .
 ex:website-profile a ga:Profile .
 ex:pdf a ga:Target ; dct:title "DPROD ontology and SHACL reference — review edition" ;

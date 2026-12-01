@@ -37,6 +37,8 @@ pub(super) struct Plan {
     pub targets:          crate::publication::target_links::TargetLinks,
     /// Named PDF edition of a PDF-producing renderer.
     pub pdf_file:         Option<String>,
+    /// Whether a website compiles its companion PDF (`ga:pairedPdf`).
+    pub companion_pdf:    bool,
 }
 
 /// Per-book result carried with its parent's atomic publication manifest.
@@ -196,6 +198,7 @@ impl Plan {
             provenance: Default::default(),
             targets: Default::default(),
             pdf_file: None,
+            companion_pdf: true,
         };
         plan.abbreviations = std::sync::Arc::new(
             super::abbreviations::Abbreviations::read(&plan).await?,

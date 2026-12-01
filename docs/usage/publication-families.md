@@ -110,6 +110,10 @@ publish the PDF editions, set `ga:pairedPdf false` on the specification target
 and link the editions by target IRI, for example in a custom metadata row, so
 the same document is not published twice.
 
+A website target likewise publishes a companion PDF of its pages, linked from
+its header. Set `ga:pairedPdf false` on the website target to publish no
+companion PDF and no download link.
+
 ```turtle
 <urn:example:spec> ga:pairedPdf false ; ga:metadataRow <urn:example:pdfs> .
 <urn:example:pdfs> a ga:MetadataRow ; ga:order 1 ; ga:field "custom" ;
