@@ -2,6 +2,7 @@
 //! navigation metadata read exclusively from the pinned documentation graph.
 mod artifact;
 mod assets;
+mod back_to_top;
 mod budget;
 mod catalog;
 mod documentation_header;
