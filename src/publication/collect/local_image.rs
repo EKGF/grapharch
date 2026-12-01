@@ -4,6 +4,7 @@ use {
     crate::publication::{
         dataset::identity,
         image_assets::MAX_IMAGE_BYTES,
+        svg_css::LenientStyles,
         writer::ContributionStream,
     },
     anyhow::{Context, Result, ensure},
@@ -13,14 +14,20 @@ use {
     tokio::io::AsyncReadExt,
 };
 
+/// Stable diagnostic code of an SVG style rule removed by a lenient build.
+pub(crate) const EXTERNAL_STYLE_DROPPED: &str = "svg-external-style-dropped";
+
 /// One SVG, PNG, or JPEG image beneath an explicitly selected source root.
 pub struct LocalImageFile {
-    project:   String,
-    processor: String,
-    source:    String,
-    root:      PathBuf,
-    path:      PathBuf,
-    id:        NamedNode,
+    project:        String,
+    processor:      String,
+    source:         String,
+    root:           PathBuf,
+    path:           PathBuf,
+    id:             NamedNode,
+    /// Whether SVG style rules with external references are removed with a
+    /// warning instead of failing the build.
+    lenient_styles: bool,
 }
 
 impl LocalImageFile {
@@ -49,7 +56,15 @@ impl LocalImageFile {
             source,
             root,
             path,
+            lenient_styles: false,
         })
+    }
+
+    /// Remove SVG style rules that reference external resources, with a
+    /// typed warning, instead of failing (lenient zero-configuration builds).
+    pub fn with_lenient_svg_styles(mut self, lenient: bool) -> Self {
+        self.lenient_styles = lenient;
+        self
     }
 
     pub(super) async fn reference(
@@ -152,13 +167,28 @@ impl Collector for LocalImageFile {
             file.take(MAX_IMAGE_BYTES as u64 + 1)
                 .read_to_end(&mut bytes)
                 .await?;
+            let mime = Self::mime(&path)?;
+            if self.lenient_styles && mime == "image/svg+xml" {
+                let styles = LenientStyles::apply(&bytes)?;
+                if styles.dropped() > 0 {
+                    tracing::warn!(
+                        code = EXTERNAL_STYLE_DROPPED,
+                        "{}: removed {} SVG style rule(s) that reference \
+                         external resources; build with --strict to fail \
+                         instead",
+                        self.source,
+                        styles.dropped()
+                    );
+                }
+                bytes = styles.into_bytes();
+            }
             ImageAsset {
                 project:   &self.project,
                 processor: &self.processor,
                 source:    &self.source,
                 id:        &self.id,
             }
-            .write(&bytes, Self::mime(&path)?, stream)
+            .write(&bytes, mime, stream)
             .await
         }
         .await;

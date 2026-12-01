@@ -35,3 +35,34 @@ fn other_urls_stay_refused() {
         );
     }
 }
+
+#[test]
+fn lenient_styles_drop_only_external_rules() {
+    use crate::publication::svg_css::LenientStyles;
+    let svg = styled(
+        "@import url(https://fonts.example/a.css);\
+         .a{fill:red}\
+         @font-face{font-family:C;src:url(https://fonts.example/c.woff2)}\
+         .b{fill:url(#gradient)}",
+    );
+    assert!(validate(svg.as_bytes(), "image/svg+xml").is_err());
+    let lenient = LenientStyles::apply(svg.as_bytes()).unwrap();
+    assert_eq!(lenient.dropped(), 2);
+    let kept = String::from_utf8(lenient.into_bytes()).unwrap();
+    assert!(kept.contains(".a{fill:red}") && kept.contains("url(#gradient)"));
+    assert!(!kept.contains("fonts.example"), "{kept}");
+    validate(kept.as_bytes(), "image/svg+xml").unwrap();
+    let cdata = "<svg xmlns='http://www.w3.org/2000/svg'><STYLE \
+                 type='text/css'><![CDATA[.a{background:url('http://x.example/i.png')} \
+                 .c{fill:blue}]]></STYLE><text>x</text></svg>";
+    let lenient = LenientStyles::apply(cdata.as_bytes()).unwrap();
+    assert_eq!(lenient.dropped(), 1);
+    let kept = String::from_utf8(lenient.into_bytes()).unwrap();
+    assert!(kept.contains("<![CDATA[") && kept.contains(".c{fill:blue}"));
+    validate(kept.as_bytes(), "image/svg+xml").unwrap();
+    let clean = styled(".a{fill:red}");
+    assert_eq!(
+        LenientStyles::apply(clean.as_bytes()).unwrap().dropped(),
+        0
+    );
+}

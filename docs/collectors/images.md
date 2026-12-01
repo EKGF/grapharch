@@ -33,6 +33,14 @@ Repository Markdown can resolve a relative path such as
 the retained bytes without fetching the image again. Supply meaningful
 alternative text. SVG validation rejects active content and external references.
 
+A `<style>` element may use `url()` only for a same-document fragment such
+as `url(#gradient)`, or for a base64 `data:` URL of a font or a PNG, JPEG,
+GIF or WebP image. A zero-configuration build without `--strict` removes
+each other style rule, such as an `@import` or an `@font-face` that loads a
+web font, keeps the rest of the stylesheet, and reports
+`svg-external-style-dropped` naming the file. Explicit configurations and
+`--strict` builds fail on such a rule instead.
+
 ## Use source-local images
 
 A local website source tree can keep illustrations beside its canonical Markdown:
