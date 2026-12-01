@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from release_notes import BreakingChange, ReleaseNotes, previous_tag
-from auto_release import select_bump
+from auto_release import next_version, reject_bump_signal
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -54,9 +54,10 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIsNone(previous_tag('0.1.0', tags))
 
     def test_breaking_commit_does_not_escalate_the_automatic_bump(self):
-        # Existing policy: patch by default, minor only by explicit trailer, never major.
-        self.assertEqual(select_bump(FOOTER, 'auto'), 'patch')
-        self.assertEqual(select_bump(BANG + '\n\nGraphArch-Release-Bump: minor', 'auto'), 'minor')
+        # Every release is a patch bump; breaking markers change notes, not versions.
+        reject_bump_signal(FOOTER)
+        reject_bump_signal(BANG)
+        self.assertEqual(next_version('0.3.4', ['v0.3.4']), '0.3.5')
 
     def test_github_release_prepends_the_breaking_section(self):
         workflow = (ROOT / '.github/workflows/distribute.yml').read_text(encoding='utf-8')

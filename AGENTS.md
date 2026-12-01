@@ -79,8 +79,7 @@ surface conflicts instead of silently disregarding them.
   and regenerate; do not rely on hand-edited generated output as the solution.
 - Do not modify sibling repositories without authorization.
 - Every release is a patch bump (`x.y.z` → `x.y.z+1`), including breaking
-  changes and new APIs. Never bump the minor or major version. Do not use the
-  `GraphArch-Release-Bump: minor` trailer or the manual `minor` choice.
+  changes and new APIs. Never bump the minor or major version.
 
 ## Verification
 

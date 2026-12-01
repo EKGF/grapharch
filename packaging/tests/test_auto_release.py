@@ -5,19 +5,16 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from auto_release import api, git, eligible, next_version, REQUIRED_JOBS, verify_proof, select_bump
+from auto_release import api, git, eligible, next_version, REQUIRED_JOBS, verify_proof, reject_bump_signal
 from action_refs import may_advance
 
 
 class AutomaticRelease(unittest.TestCase):
-    def test_explicit_source_signal_can_select_minor_before_automatic_reservation(self):
-        self.assertEqual(select_bump('feat(api)!: change behavior', 'auto'), 'patch')
-        self.assertEqual(select_bump('feat(api): change\n\nGraphArch-Release-Bump: minor', 'auto'), 'minor')
-        self.assertEqual(select_bump('fix(api): change', 'minor'), 'minor')
-        with self.assertRaises(ValueError):
-            select_bump('fix(api): change\n\nGraphArch-Release-Bump: major', 'auto')
-        with self.assertRaises(ValueError):
-            select_bump('GraphArch-Release-Bump: patch\nGraphArch-Release-Bump: minor', 'auto')
+    def test_breaking_changes_release_as_patches_and_bump_trailers_fail(self):
+        reject_bump_signal('feat(api)!: change behavior\n\nBREAKING CHANGE: removed')
+        for value in ('minor', 'major', 'patch'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                reject_bump_signal(f'feat(api): change\n\nGraphArch-Release-Bump: {value}')
 
     def test_late_retry_cannot_downgrade_the_action(self):
         self.assertTrue(may_advance('0.2.3', '0.2.4'))
@@ -40,15 +37,15 @@ class AutomaticRelease(unittest.TestCase):
         self.assertFalse(eligible(record, jobs[:-1], 'EKGF/grapharch'))
         self.assertFalse(eligible(record, jobs, 'attacker/grapharch'))
 
-    def test_patch_default_minor_explicit_and_major_forbidden(self):
+    def test_every_release_is_the_next_patch(self):
         self.assertEqual(next_version('0.2.2', ['v0.2.2', 'v0.5.7']), '0.5.8')
-        self.assertEqual(next_version('1.9.3', ['v1.10.0'], 'minor'), '1.11.0')
+        self.assertEqual(next_version('1.9.3', ['v1.10.0']), '1.10.1')
+        with self.assertRaises(TypeError):
+            next_version('0.2.2', [], 'minor')
         with self.assertRaises(ValueError):
             next_version('0.2.2', ['v1.0.0'])
         with self.assertRaises(ValueError):
             next_version('1.0.0', ['v0.2.2'])
-        with self.assertRaises(ValueError):
-            next_version('0.2.2', [], 'major')
 
     def test_coordinator_is_serial_and_publisher_is_reused(self):
         root = Path(__file__).parents[2]
