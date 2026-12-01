@@ -19,14 +19,18 @@ const MAX_CONTENT_BYTES: u64 =
     crate::publication::limits::PUBLICATION_CONTENT_BYTES;
 
 pub(super) struct Entry {
-    pub fragment:  NamedNode,
-    pub placement: NamedNode,
-    pub title:     String,
-    pub kind:      String,
-    pub body:      String,
-    pub format:    String,
-    pub first:     bool,
-    pub depth:     usize,
+    pub fragment:     NamedNode,
+    pub placement:    NamedNode,
+    pub title:        String,
+    pub kind:         String,
+    pub body:         String,
+    pub format:       String,
+    pub first:        bool,
+    pub depth:        usize,
+    /// A repository licence, set as notice text.
+    pub legal:        bool,
+    /// The anchor of a removed title heading, carried by the chapter heading.
+    pub title_anchor: Option<String>,
 }
 
 pub(super) struct Entries {
@@ -154,8 +158,15 @@ impl Entries {
         } else {
             self.depths[&placement]
         };
+        let legal = matches!(
+            plan.source.optional(&placement, "sectionRole").await?,
+            Some(oxrdf::Term::Literal(role))
+                if role.value() == crate::publication::website::LICENCE_ROLE
+        );
         let entry = Entry {
             depth,
+            legal,
+            title_anchor: None,
             format: plan.source.text(&fragment, "format").await?,
             title: title(&plan.source, component).await?,
             fragment,
@@ -211,7 +222,7 @@ pub(super) async fn write(
     let style = if plan.is_html() {
         None
     } else {
-        Some(typst::EntryStyle::read(plan).await?)
+        Some(super::typst_entry::EntryStyle::read(plan).await?)
     };
     let mut diagrams = false;
     let mut entries = Entries::new(plan).await?;
@@ -251,7 +262,7 @@ pub(super) async fn write(
             )
             .await?;
         } else {
-            typst::entry(
+            super::typst_entry::entry(
                 &mut file,
                 plan,
                 &entry,
@@ -271,7 +282,10 @@ pub(super) async fn write(
         if previous.is_some() {
             html::close(&mut file).await?;
         }
-        let title = format!("{}. Quality issues", letter(entries.appendix + 1));
+        let title = format!(
+            "{}. Quality issues",
+            super::appendix::letter(entries.appendix + 1)
+        );
         super::quality::html_titled(
             &mut file,
             &plan.quality,
@@ -283,7 +297,10 @@ pub(super) async fn write(
         plan.provenance
             .html(
                 &mut file,
-                &format!("{}. Document provenance", letter(count + 1)),
+                &format!(
+                    "{}. Document provenance",
+                    super::appendix::letter(count + 1)
+                ),
             )
             .await?;
         super::diagram_notes::append_html(&mut file, diagrams).await?;
@@ -304,7 +321,7 @@ pub(super) async fn write_typst(
 ) -> Result<()> {
     let mut file = BufWriter::new(File::create(stage.join("main.typ")).await?);
     typst::begin(&mut file, plan, diagnostics).await?;
-    let style = typst::EntryStyle::read(plan).await?;
+    let style = super::typst_entry::EntryStyle::read(plan).await?;
     let body_numbering = typst::body_numbering(plan).await?;
     let mut diagrams = false;
     let mut entries = Entries::for_pdf(plan).await?;
@@ -313,7 +330,8 @@ pub(super) async fn write_typst(
     let class_diagrams = plan.profile_flag("classDiagrams").await?;
     let mut open = false;
     let mut main_started = false;
-    while let Some(entry) = entries.next(plan).await? {
+    let mut headings = super::companion_headings::CompanionHeadings::default();
+    while let Some(mut entry) = entries.next(plan).await? {
         diagrams |= class_diagrams &&
             super::diagram_notes::contains(&entry.body, &entry.format);
         if entry.first {
@@ -341,11 +359,20 @@ pub(super) async fn write_typst(
             if !class_diagrams {
                 super::class_diagram::omit(&mut markdown.events);
             }
+            if site.is_some() {
+                entry.title_anchor =
+                    headings.apply(plan, &entry, &mut markdown).await?;
+            }
+            if entry.legal {
+                markdown.events = super::legal_text::paragraphs(
+                    std::mem::take(&mut markdown.events),
+                );
+            }
             Some(markdown)
         } else {
             None
         };
-        typst::entry(
+        super::typst_entry::entry(
             &mut file,
             plan,
             &entry,
@@ -406,87 +433,4 @@ pub(super) async fn write_typst(
         .await?;
     file.flush().await?;
     Ok(())
-}
-
-pub(super) fn letter(mut number: u32) -> String {
-    let mut output = String::new();
-    while number > 0 {
-        number -= 1;
-        output.insert(0, (b'A' + (number % 26) as u8) as char);
-        number /= 26;
-    }
-    output
-}
-
-pub(super) fn code_language(format: &str) -> Result<&'static str> {
-    match format {
-        "text/plain" => Ok("text"),
-        "application/ld+json" | "application/json" => Ok("json"),
-        "application/sparql-query" => Ok("sparql"),
-        "application/n-triples" | "text/turtle" => Ok("text"),
-        _ => anyhow::bail!("unsupported fragment format {format}"),
-    }
-}
-
-/// Number the report after the selected appendix placements, across pages.
-pub(super) async fn quality_appendix_title(plan: &Plan) -> Result<String> {
-    generated_appendix_title(plan, "Quality issues", 0).await
-}
-
-/// Closing provenance follows authored appendices and the optional quality
-/// report.
-pub(super) async fn provenance_appendix_title(plan: &Plan) -> Result<String> {
-    generated_appendix_title(
-        plan,
-        "Document provenance",
-        u32::from(!plan.quality.is_empty()),
-    )
-    .await
-}
-
-async fn generated_appendix_title(
-    plan: &Plan,
-    title: &str,
-    preceding_generated: u32,
-) -> Result<String> {
-    let entries = crate::publication::dataset::Dataset::logical_pattern(
-        &plan.handle.snapshot,
-        &format!(
-            "{} {} ?entry . ?entry {} ?placement",
-            plan.handle.id,
-            crate::publication::term("entry"),
-            crate::publication::term("placement")
-        ),
-        0,
-    );
-    let kinds = plan.source.pattern(
-        &format!(
-            "?placement {} \"appendix\"",
-            crate::publication::term("sectionKind")
-        ),
-        1,
-    );
-    let mut rows = plan
-        .dataset
-        .select(format!(
-            "SELECT (COUNT(DISTINCT ?placement) AS ?count) WHERE {{ {entries} \
-             {kinds} }}"
-        ))
-        .await?;
-    let row = rows
-        .next()
-        .await?
-        .ok_or_else(|| anyhow::anyhow!("appendix count missing"))?;
-    let oxrdf::Term::Literal(value) = &row["count"] else {
-        anyhow::bail!("appendix count must be a literal")
-    };
-    let count = value.value().parse::<u32>()?;
-    ensure!(
-        rows.next().await?.is_none(),
-        "appendix count must be singular"
-    );
-    let next = count
-        .checked_add(1 + preceding_generated)
-        .ok_or_else(|| anyhow::anyhow!("appendix count overflow"))?;
-    Ok(format!("{}. {title}", letter(next)))
 }

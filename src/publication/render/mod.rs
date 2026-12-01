@@ -1,6 +1,7 @@
 //! Static HTML and embedded Typst/PDF publication from immutable target plans.
 
 mod abbreviations;
+mod appendix;
 mod book_pool;
 mod book_process;
 mod book_worker;
@@ -9,6 +10,7 @@ mod callouts;
 mod class_diagram;
 mod code;
 mod collected_images;
+mod companion_headings;
 mod content;
 mod content_blocks;
 mod cover;
@@ -24,6 +26,7 @@ mod fonts;
 mod html;
 mod image_data;
 mod job_subject;
+mod legal_text;
 mod markdown_html;
 mod markup;
 mod model;
@@ -36,6 +39,7 @@ mod paired_pdf;
 mod pdf_download;
 mod pdf_file;
 mod pdf_standard;
+mod project_description;
 mod rdf_file;
 mod rdf_plan;
 pub use pdf_file::typst_source;
@@ -45,11 +49,13 @@ mod publication_date;
 mod quality;
 mod rdf_tables;
 mod record;
+mod software_cover;
 mod specification;
 mod staging;
 mod table_captions;
 mod typst;
 mod typst_breaks;
+mod typst_entry;
 mod typst_markdown;
 mod website;
 pub(crate) async fn prepare_book_worker(root: &Path) -> Result<()> {

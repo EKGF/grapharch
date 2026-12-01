@@ -7,6 +7,7 @@ use {
         git_facts::GitFacts,
         manifest::Manifests,
         package::{CodePackage, PackageVersion, SpdxExpression},
+        readme_summary::ReadmeSummary,
     },
     url::Url,
 };
@@ -22,6 +23,8 @@ pub(crate) enum DiagnosticCode {
     ManifestInvalid,
     /// The Git work tree could not be read.
     GitUnreadable,
+    /// The README could not be read for a summary.
+    ReadmeUnreadable,
 }
 
 impl DiagnosticCode {
@@ -31,6 +34,7 @@ impl DiagnosticCode {
             Self::ForgeOffline => "repository-forge-offline",
             Self::ManifestInvalid => "repository-manifest-invalid",
             Self::GitUnreadable => "repository-git-unreadable",
+            Self::ReadmeUnreadable => "repository-readme-unreadable",
         }
     }
 }
@@ -49,6 +53,8 @@ pub(crate) struct RepositoryFacts {
     pub(crate) forge:       Option<ForgeRepository>,
     pub(crate) metadata:    Option<ForgeMetadata>,
     pub(crate) manifests:   Manifests,
+    /// The README's opening summary.
+    pub(crate) readme:      Option<ReadmeSummary>,
     pub(crate) diagnostics: Vec<RepositoryDiagnostic>, /* bounded: one per
                                                         * source. */
 }
@@ -70,6 +76,8 @@ impl RepositoryFacts {
             })
     }
 
+    /// The project description: the primary package's, else one shared by
+    /// every workspace member, else the forge's, else the README summary.
     pub(crate) fn description(&self) -> Option<String> {
         self.primary()
             .and_then(|package| package.description.clone())
@@ -78,6 +86,11 @@ impl RepositoryFacts {
             })
             .or_else(|| {
                 self.metadata.as_ref().and_then(|m| m.description.clone())
+            })
+            .or_else(|| {
+                self.readme
+                    .as_ref()
+                    .map(|summary| summary.as_str().to_owned())
             })
     }
 

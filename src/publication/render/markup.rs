@@ -341,6 +341,11 @@ impl<'a> Markdown<'a> {
         }
     }
 
+    /// Place the fragment's leading heading at `depth` below its component.
+    pub(super) fn set_heading_depth(&mut self, depth: usize) {
+        self.heading_depth = depth;
+    }
+
     pub fn depth(&self, level: HeadingLevel) -> usize {
         level as usize - self.base_level + self.heading_depth
     }

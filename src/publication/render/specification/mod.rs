@@ -12,7 +12,8 @@ pub(in crate::publication::render) mod rows;
 
 use {
     super::{
-        content::{Entries, Entry, code_language},
+        appendix::code_language,
+        content::{Entries, Entry},
         markup::{Markdown, html_escape, structural_heading},
         model::Plan,
     },

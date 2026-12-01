@@ -94,10 +94,12 @@ fn kebab(value: &str) -> String {
         .to_ascii_lowercase()
 }
 
+/// The header's PDF controls: the icon opens the PDF in a new tab, where the
+/// browser's viewer shows it, and a separate small control saves it.
 pub(super) fn website_link(prefix: &str, file: &str) -> String {
+    let href = html_escape(&format!("{prefix}{file}"));
     format!(
-        r##"<a class="site-pdf-download" href="{}" download type="application/pdf" aria-label="Download documentation PDF" title="Download documentation PDF"><svg aria-hidden="true" focusable="false" width="20" height="22" viewBox="0 0 20 22"><path d="M4 1h8l5 5v15H4zM12 1v5h5" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="1" y="10" width="18" height="8" rx="1.5" fill="#c62828"/><text x="10" y="16" text-anchor="middle" fill="white" font-family="sans-serif" font-weight="bold" font-size="6">PDF</text></svg></a>"##,
-        html_escape(&format!("{prefix}{file}"))
+        r##"<span class="site-pdf"><a class="site-pdf-download" href="{href}" target="_blank" rel="noopener" type="application/pdf" aria-label="Open documentation PDF" title="Open documentation PDF"><svg aria-hidden="true" focusable="false" width="20" height="22" viewBox="0 0 20 22"><path d="M4 1h8l5 5v15H4zM12 1v5h5" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="1" y="10" width="18" height="8" rx="1.5" fill="#c62828"/><text x="10" y="16" text-anchor="middle" fill="white" font-family="sans-serif" font-weight="bold" font-size="6">PDF</text></svg></a><a class="site-pdf-save" href="{href}" download type="application/pdf" aria-label="Download documentation PDF" title="Download documentation PDF"><svg aria-hidden="true" focusable="false" width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v7M3 5.5 6 8.5 9 5.5M2 11h8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span>"##
     )
 }
 
