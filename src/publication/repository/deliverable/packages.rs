@@ -26,12 +26,25 @@ impl CodePackage {
     }
 
     /// The registry package, when the manifest allows publishing it and
-    /// declares something to install.
-    pub(super) fn registry_deliverable(&self) -> Result<Option<Deliverable>> {
+    /// declares something to install. A crate also needs a library or
+    /// binary source in the repository: Cargo cannot package one without.
+    pub(super) async fn registry_deliverable(
+        &self,
+        root: &Path,
+    ) -> Result<Option<Deliverable>> {
         if !self.published || !self.installable {
             return Ok(None);
         }
         let manifest = RepositoryPath::try_new(&self.manifest)?;
+        let source = match self.ecosystem {
+            Ecosystem::Cargo => {
+                let Some(source) = self.crate_source(root).await? else {
+                    return Ok(None)
+                };
+                source
+            },
+            _ => self.directory()?.unwrap_or_else(|| manifest.clone()),
+        };
         let mut deliverable = Deliverable::new(
             DeliverableKind::of(self.ecosystem),
             DeliverableName::try_new(self.name.as_str())?,
@@ -43,23 +56,27 @@ impl CodePackage {
         deliverable.registry = Some(Registry::of(self.ecosystem));
         deliverable.url = self.registry_page();
         self.describe(&mut deliverable);
-        let source = match self.ecosystem {
-            Ecosystem::Cargo => {
-                self.rust_targets
-                    .iter()
-                    .find(|target| target.kind == "library")
-                    .and_then(|target| {
-                        RepositoryPath::join(
-                            self.directory().ok()?.as_ref(),
-                            target.paths.first()?,
-                        )
-                        .ok()
-                    })
-            },
-            _ => self.directory()?,
-        };
-        deliverable.add_source(SourceModule::Path(source.unwrap_or(manifest)));
+        deliverable.add_source(SourceModule::Path(source));
         Ok(Some(deliverable))
+    }
+
+    /// The first existing source of the crate's library, else its binaries.
+    async fn crate_source(
+        &self,
+        root: &Path,
+    ) -> Result<Option<RepositoryPath>> {
+        let directory = self.directory()?;
+        let mut targets: Vec<_> = self.rust_targets.iter().collect(); // bounded: the manifest's targets.
+        targets.sort_by_key(|target| target.kind != "library");
+        for target in targets {
+            for path in &target.paths {
+                let path = RepositoryPath::join(directory.as_ref(), path)?;
+                if exists(root, &path).await? {
+                    return Ok(Some(path));
+                }
+            }
+        }
+        Ok(None)
     }
 
     fn describe(&self, deliverable: &mut Deliverable) {

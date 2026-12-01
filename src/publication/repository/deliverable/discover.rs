@@ -76,7 +76,9 @@ impl Deliverables {
     ) -> Result<Self> {
         let mut this = Self::default();
         for package in manifests.packages() {
-            if let Some(deliverable) = package.registry_deliverable()? {
+            if let Some(deliverable) =
+                package.registry_deliverable(root).await?
+            {
                 this.add(deliverable)?;
             }
             for executable in package.executables(root).await? {
@@ -235,7 +237,7 @@ impl Deliverables {
                         continue;
                     };
                     if let Some(mut deliverable) =
-                        package.registry_deliverable()?
+                        package.registry_deliverable(root).await?
                     {
                         deliverable.add_evidence(evidence.clone());
                         self.add(deliverable)?;

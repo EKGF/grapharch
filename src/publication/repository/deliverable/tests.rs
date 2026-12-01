@@ -361,3 +361,15 @@ async fn same_named_commands_of_different_runtimes_stay_distinct() {
         .collect();
     assert_eq!(runtimes, ["Native", "Node.js"]);
 }
+
+#[tokio::test]
+async fn a_crate_without_sources_is_not_a_deliverable() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[package]\nname='harbour'\nversion='1.2.0'\n",
+    );
+    let found = discover(root.path()).await;
+    assert_eq!(found.iter().count(), 0);
+}

@@ -48,10 +48,19 @@ async fn code_and_data_show_all_four_sections_in_order() -> Result<()> {
     assert_eq!(current_tab(&code), ["Code"]);
     assert_eq!(texts(&code, "main h1"), ["Code"]);
     let rows = overview(&code);
-    assert_eq!(rows.len(), 1, "{rows:?}");
-    assert_eq!(rows[0].0, "Modules");
-    assert_eq!(rows[0].1, "2");
-    assert!(rows[0].2.ends_with("code/modules/"), "{rows:?}");
+    // The fixture's crate is publishable, so Deliverables precedes Modules.
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert_eq!(
+        (rows[0].0.as_str(), rows[0].1.as_str()),
+        ("Deliverables", "1")
+    );
+    assert!(
+        rows[0].2.ends_with("code/deliverables/"),
+        "{rows:?}"
+    );
+    assert_eq!(rows[1].0, "Modules");
+    assert_eq!(rows[1].1, "2");
+    assert!(rows[1].2.ends_with("code/modules/"), "{rows:?}");
     let modules = page(&site, "code/modules");
     assert_eq!(current_tab(&modules), ["Code"]);
     let code_sidebar = sidebar(&modules);
