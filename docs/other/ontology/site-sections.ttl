@@ -8,7 +8,7 @@
 
 ga:DocumentationSection a ga:SiteSection ;
     rdfs:label "Documentation"@en ;
-    dct:description "Authored guides and reference pages; the home page is its landing page."@en ;
+    dct:description "Authored guides and other authored pages; the home page is its landing page."@en ;
     ga:sectionOrder 10 ;
     ga:sectionRoute "" .
 

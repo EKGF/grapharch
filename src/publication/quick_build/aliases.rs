@@ -1,25 +1,26 @@
 //! Keep source navigation valid when a file repeats already-documented
-//! subjects.
+//! subjects: its page lists the files that document them.
 use {
     crate::publication::{
-        collect::{Collector, GeneratedPage, MarkdownFile, page::slug},
+        collect::{Collector, GeneratedPage, MarkdownFile},
         dataset::identity,
-        writer::GraphWriter,
+        writer::ContributionStream,
     },
     anyhow::Result,
     oxrdf::NamedNode,
     std::collections::BTreeSet,
 };
 
-pub(super) async fn collect(
-    writer: &GraphWriter,
+pub(super) async fn produce(
+    stream: &mut ContributionStream,
     project: &NamedNode,
     path: &str,
-    owners: BTreeSet<String>,
+    (title, route): (&str, &str),
+    owners: &BTreeSet<String>,
 ) -> Result<()> {
     let id = identity("quick-rdf-alias", &[project.as_str(), path]);
     let mut body = format!(
-        "# {path}\n\nThe resources in this source are documented in:\n\n"
+        "# {title}\n\nThe resources in this source are documented in:\n\n"
     );
     for owner in owners {
         body.push_str(&format!("- [{owner}](/{owner})\n"));
@@ -31,12 +32,13 @@ pub(super) async fn collect(
             source: path,
             id: &id,
             path,
-            title: path,
-            route: &format!("reference/{}/", slug(path)),
+            title,
+            route,
             body,
-            revision: "quick-alias-v1".into(),
+            revision: "quick-alias-v2".into(),
         },
     )?
-    .collect(writer)
-    .await
+    .produce(stream)
+    .await?;
+    Ok(())
 }

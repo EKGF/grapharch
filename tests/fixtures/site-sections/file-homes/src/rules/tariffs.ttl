@@ -1,0 +1,6 @@
+@prefix ex: <https://example.test/harbour/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:uuid:5d1e8b30-0001-4f2a-8c11-9a8b7c6d5e01> a ex:Tariff ; rdfs:label "Day rate"@en ; ex:amount 40 .
+<urn:uuid:5d1e8b30-0002-4f2a-8c11-9a8b7c6d5e02> a ex:Tariff ; ex:amount 220 .
+<urn:uuid:5d1e8b30-0003-4f2a-8c11-9a8b7c6d5e03> a ex:Tariff ; ex:amount 800 .

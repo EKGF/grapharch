@@ -1,0 +1,10 @@
+@prefix ex: <https://example.test/harbour/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:Mooring a rdfs:Class ; rdfs:label "Mooring"@en ; rdfs:comment "A vessel tied to a berth."@en .
+ex:Bollard a rdfs:Class ; rdfs:label "Bollard"@en .
+<urn:uuid:7f0c2a64-0001-4b6e-9c55-1a2b3c4d5e01> a ex:Mooring ; rdfs:label "North quay mooring"@en .
+<urn:uuid:7f0c2a64-0002-4b6e-9c55-1a2b3c4d5e02> a ex:Mooring .
+<urn:uuid:7f0c2a64-0003-4b6e-9c55-1a2b3c4d5e03> a ex:Bollard .
+<urn:uuid:7f0c2a64-0004-4b6e-9c55-1a2b3c4d5e04> a ex:Bollard .
+<urn:uuid:7f0c2a64-0005-4b6e-9c55-1a2b3c4d5e05> a ex:Bollard .

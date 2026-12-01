@@ -14,6 +14,22 @@ to change for those that need more than one line. The version given is the
 first release containing the change; a build that skips several releases
 meets every change in between.
 
+## One home per data file (0.2.49)
+
+Every data, schema and RDF file now has exactly one page; see
+[one home per file](site-sections.md#one-home-per-file). Routes changed:
+
+| Before | Now |
+| --- | --- |
+| `/reference/<file>/` for RDF instance data | `/data/datasets/<path>/` |
+| `/reference/<file>/` for a file of classes or properties without `owl:Ontology` | `/data/ontologies/<file>/` |
+| `/data/datasets/<path>/` for an ontology, taxonomy, shape set or schema file | the file's Ontologies, Taxonomies, Shapes or Schemas page, with a Distribution section |
+
+The Documentation sidebar lists authored pages only. A reference page heads
+each term with its label and shows its IRI once, and groups instances under
+one "N instances" heading. A Python models file in a repository with a
+`pyproject.toml` is code and no longer also a schema.
+
 ## Website sections (0.2.43)
 
 A zero-configuration website groups its pages into the sections

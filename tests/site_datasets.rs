@@ -12,7 +12,6 @@ use {
         overview,
         page,
         prepare,
-        sidebar,
         table,
         texts,
     },
@@ -67,14 +66,17 @@ async fn csv_parquet_and_turtle_are_the_only_distributions() -> Result<()> {
     let data = page(&site, "data");
     let rows = overview(&data);
     assert_eq!(rows[0].0, "Datasets", "{rows:?}");
-    assert_eq!(rows[0].1, "3");
+    // The Turtle file is homed in Ontologies; Datasets links it.
+    assert_eq!(rows[0].1, "3 (2 with their own page)");
 
     let index = page(&site, "data/datasets");
     assert_eq!(current_tab(&index), ["Data"]);
     // Unique file names label their pages; the full path is the tooltip.
-    let navigation = sidebar(&index);
+    let navigation = texts(&index, "nav[aria-label=Datasets]").join(" ");
+    // The ontology file is homed in Ontologies, not listed again here.
     assert!(
-        navigation.contains("berths.csv") && navigation.contains("harbour.ttl"),
+        navigation.contains("berths.csv") &&
+            !navigation.contains("harbour.ttl"),
         "{navigation}"
     );
     let hints: Vec<_> = index
@@ -131,13 +133,17 @@ async fn csv_parquet_and_turtle_are_the_only_distributions() -> Result<()> {
     ]);
     assert!(texts(&parquet, "main li").join(" ").contains("Rows 3"));
 
-    let turtle = page(&site, "data/datasets/ontology/harbour.ttl");
+    // Its distribution metadata is a section of its Ontologies page.
+    let turtle = page(&site, "data/ontologies/ontologyharbourttl");
     let body = texts(&turtle, "main").join(" ");
     assert!(body.contains("6 statements"), "{body}");
     let classes: Vec<_> = table(&turtle)
         .into_iter()
         .map(|(cells, _)| cells.join(" "))
         .collect();
-    assert_eq!(classes[0], "owl:Class 2", "{classes:?}");
+    assert!(
+        classes.iter().any(|row| row == "owl:Class 2"),
+        "{classes:?}"
+    );
     Ok(())
 }

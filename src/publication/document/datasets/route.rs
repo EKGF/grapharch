@@ -1,10 +1,10 @@
 //! Readable, collision-free routes that mirror a file's repository path.
 use anyhow::{Result, ensure};
 
-pub(super) const INDEX_ROUTE: &str = "data/datasets/";
+pub(crate) const INDEX_ROUTE: &str = "data/datasets/";
 
 /// The page route of the distribution at `path`.
-pub(super) fn of(path: &str) -> Result<String> { under(INDEX_ROUTE, path) }
+pub(crate) fn of(path: &str) -> Result<String> { under(INDEX_ROUTE, path) }
 
 /// The route below `index` of the file at `path`: each path segment kept,
 /// with bytes outside `[A-Za-z0-9._-]` and `~` escaped as `~hh`.

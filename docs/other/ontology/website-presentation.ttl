@@ -382,3 +382,50 @@ ga:navigationHint a owl:DatatypeProperty ;
     dct:description "Gives a page's secondary description, such as the full path of the file it documents, shown as a tooltip on its sidebar link."@en ;
     rdfs:domain ga:Page ;
     rdfs:range xsd:string .
+
+ga:SourceFile a owl:Class ;
+    rdfs:label "Source file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A repository file that a website documents on exactly one home page, in one section and at most one subsection."@en ;
+    dct:description "A repository file that a website documents on exactly one home page, in one section and at most one subsection."@en ;
+    skos:scopeNote "A zero-configuration build decides each data, schema and RDF file's home once, by content; documentors place the file's page, and any other subsection that lists the file links to that page."@en .
+
+ga:filePath a owl:DatatypeProperty ;
+    rdfs:label "File path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the repository-relative path of a source file."@en ;
+    dct:description "Gives the repository-relative path of a source file."@en ;
+    rdfs:domain ga:SourceFile ;
+    rdfs:range xsd:string .
+
+ga:homePage a owl:ObjectProperty ;
+    rdfs:label "Home page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the one page that documents a source file."@en ;
+    dct:description "Names the one page that documents a source file."@en ;
+    rdfs:domain ga:SourceFile ;
+    rdfs:range ga:Page .
+
+ga:homeSection a owl:ObjectProperty ;
+    rdfs:label "Home section"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the one website section whose sidebar lists a source file."@en ;
+    dct:description "Names the one website section whose sidebar lists a source file."@en ;
+    rdfs:domain ga:SourceFile ;
+    rdfs:range ga:SiteSection .
+
+ga:homeSubsection a owl:ObjectProperty ;
+    rdfs:label "Home subsection"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the one website subsection whose sidebar group lists a source file."@en ;
+    dct:description "Names the one website subsection whose sidebar group lists a source file."@en ;
+    rdfs:domain ga:SourceFile ;
+    rdfs:range ga:SiteSubsection .
+
+ga:listedEntries a owl:DatatypeProperty ;
+    rdfs:label "Listed entries"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives how many entries a subsection index page lists, when that includes entries whose page is in another subsection, such as files that Datasets catalogues but whose home is Ontologies."@en ;
+    dct:description "Gives how many entries a subsection index page lists, when that includes entries whose page is in another subsection, such as files that Datasets catalogues but whose home is Ontologies."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:integer .

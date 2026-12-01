@@ -44,10 +44,18 @@ pub(crate) async fn bind(
         dataset, writer, project,
     )
     .await?;
-    crate::publication::document::datasets::document(dataset, writer, project)
-        .await?;
+    // Schema pages exist before Datasets links a schema file's home.
     crate::publication::document::schemas::document(dataset, writer, project)
         .await?;
+    crate::publication::document::datasets::document(dataset, writer, project)
+        .await?;
+    crate::publication::document::file_homes::FileHomes::verify(
+        &RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for(project).await?,
+        ),
+    )
+    .await?;
     crate::publication::document::site_sections::document(
         dataset, writer, project,
     )

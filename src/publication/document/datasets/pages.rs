@@ -1,59 +1,107 @@
 //! Writing the Datasets pages as one generated contribution.
 use {
-    super::{catalog::Catalog, markdown, route::INDEX_ROUTE},
+    super::{
+        catalog::{Catalog, Distribution},
+        markdown,
+        route::INDEX_ROUTE,
+    },
     crate::publication::{
         RDF_TYPE,
         collect::{Collector, GeneratedPage, MarkdownFile},
         dataset::{Dataset, Stage, identity},
+        document::{
+            file_homes::FileHomes,
+            file_labels::FileLabels,
+            generated_topic::GeneratedTopics,
+        },
         source_link::SourceLinks,
         term,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
-    anyhow::Result,
+    anyhow::{Result, bail},
     oxrdf::{GraphName, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
+    std::collections::BTreeMap,
 };
 
 const PROCESSOR: &str = "urn:grapharch:datasets-documentor";
 const DCT: &str = "http://purl.org/dc/terms/";
+/// The distribution section follows every topic of a page it joins.
+const HOMED_ORDER: u32 = 1_000_000;
 
-/// Document every collected distribution, or nothing when there is none.
+/// Document every collected distribution, or nothing when there is none:
+/// one page per file homed in Datasets, and the distribution metadata of
+/// every other file on its home page.
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_collected_for(project).await?;
-    let view = RevisionView::new(dataset.clone(), snapshot);
+    let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let catalog = Catalog::read(&view).await?;
-    let labels = crate::publication::document::file_labels::FileLabels::read(
-        &view,
-        catalog.distributions.values().map(|d| d.path.as_str()),
-    )
-    .await?;
+    let placed = RevisionView::new(
+        dataset.clone(),
+        dataset.snapshot_for(project).await?,
+    );
+    let homes = FileHomes::read(&placed).await?;
+    let labels = FileLabels::read(&view, homes.datasets()).await?;
     let links = SourceLinks::read(&view, &NamedNode::new(project)?).await?;
     let prefixes = crate::publication::document::namespace_bindings::NamespaceBindings::well_known()
         .read_declarations(dataset, &view)
         .await?
         .into_map();
-    let mut bodies = Vec::new(); // bounded: one body per distribution and the index.
-    let mut hash = Sha256::new();
-    if !catalog.is_empty() {
-        bodies.push(markdown::index(&catalog)?);
-        for distribution in catalog.distributions.values() {
-            bodies.push(markdown::detail(
+    // bounded: one entry per distribution.
+    let mut entries = Vec::new();
+    let mut targets = BTreeMap::new();
+    for distribution in catalog.distributions.values() {
+        let Some(home) = homes.get(&distribution.path) else {
+            bail!("{} has no recorded home", distribution.path)
+        };
+        let own = identity("dataset-page", &[
+            project,
+            distribution.iri.as_str(),
+        ]);
+        let homed = home.page != own;
+        let target = if homed {
+            format!(
+                "../../{}",
+                placed.text(&home.page, "sourcePath").await?
+            )
+        } else {
+            format!(
+                "{}index.md",
+                &distribution.route[INDEX_ROUTE.len()..]
+            )
+        };
+        targets.insert(distribution.path.clone(), target);
+        entries.push(Entry {
+            distribution,
+            page: home.page.clone(),
+            homed,
+            body: markdown::detail(
                 distribution,
                 links.as_ref(),
                 &prefixes,
-            )?);
-        }
+                homed,
+            )?,
+        });
     }
-    for body in &bodies {
+    let index_body = if catalog.is_empty() {
+        None
+    } else {
+        Some(markdown::index(&catalog, &targets)?)
+    };
+    let mut hash = Sha256::new();
+    for body in index_body
+        .iter()
+        .chain(entries.iter().map(|entry| &entry.body))
+    {
         hash.update((body.len() as u64).to_le_bytes());
         hash.update(body.as_bytes());
     }
-    let revision = format!("datasets-v1:{}", hex::encode(hash.finalize()));
+    let revision = format!("datasets-v2:{}", hex::encode(hash.finalize()));
     let mut stream = writer
         .begin_stage(
             project,
@@ -67,9 +115,10 @@ pub(crate) async fn document(
         &mut stream,
         project,
         &revision,
-        &catalog,
+        &snapshot,
         &labels,
-        bodies,
+        index_body,
+        entries,
     )
     .await
     {
@@ -79,16 +128,25 @@ pub(crate) async fn document(
     stream.complete().await
 }
 
+/// One distribution and where its metadata goes.
+struct Entry<'a> {
+    distribution: &'a Distribution,
+    page:         NamedNode,
+    /// Whether another documentor's page is the file's home.
+    homed:        bool,
+    body:         String,
+}
+
 async fn write(
     stream: &mut ContributionStream,
     project: &str,
     revision: &str,
-    catalog: &Catalog,
-    labels: &crate::publication::document::file_labels::FileLabels,
-    bodies: Vec<String>,
+    snapshot: &NamedNode,
+    labels: &FileLabels,
+    index_body: Option<String>,
+    entries: Vec<Entry<'_>>,
 ) -> Result<()> {
-    let mut bodies = bodies.into_iter();
-    let Some(index_body) = bodies.next() else {
+    let Some(index_body) = index_body else {
         return Ok(())
     };
     let index = identity("datasets-index", &[project]);
@@ -109,42 +167,57 @@ async fn write(
         term("SubsectionIndexPage").into(),
     )
     .await?;
-    for (distribution, body) in catalog.distributions.values().zip(bodies) {
-        let id = identity("dataset-page", &[
-            project,
-            distribution.iri.as_str(),
-        ]);
-        page(
-            stream,
-            project,
-            revision,
-            &id,
-            labels.label(&distribution.path),
-            &distribution.route,
-            body,
-        )
-        .await?;
-        fact(
-            stream,
-            &id,
-            term("navigationHint"),
-            oxrdf::Literal::new_simple_literal(&distribution.path).into(),
-        )
-        .await?;
-        fact(
-            stream,
-            &id,
-            NamedNode::new_unchecked(RDF_TYPE),
-            term("DatasetPage").into(),
-        )
-        .await?;
-        fact(
-            stream,
-            &id,
-            term("parentTopic"),
-            index.clone().into(),
-        )
-        .await?;
+    // The landing page counts every listed distribution, not only those
+    // with a page here.
+    fact(
+        stream,
+        &index,
+        term("listedEntries"),
+        oxrdf::Literal::from(entries.len() as u32).into(),
+    )
+    .await?;
+    let topics =
+        GeneratedTopics::begin(stream, project, PROCESSOR, project, snapshot)
+            .await?;
+    for entry in entries {
+        let distribution = entry.distribution;
+        let id = entry.page;
+        if entry.homed {
+            topics
+                .add(
+                    stream,
+                    &id,
+                    distribution.path.as_str(),
+                    &entry.body,
+                    HOMED_ORDER,
+                )
+                .await?;
+        } else {
+            page(
+                stream,
+                project,
+                revision,
+                &id,
+                labels.label(&distribution.path),
+                &distribution.route,
+                entry.body,
+            )
+            .await?;
+            for (predicate, object) in [
+                (
+                    term("navigationHint"),
+                    oxrdf::Literal::new_simple_literal(&distribution.path)
+                        .into(),
+                ),
+                (
+                    NamedNode::new_unchecked(RDF_TYPE),
+                    term("DatasetPage").into(),
+                ),
+                (term("parentTopic"), index.clone().into()),
+            ] {
+                fact(stream, &id, predicate, object).await?;
+            }
+        }
         fact(
             stream,
             &id,

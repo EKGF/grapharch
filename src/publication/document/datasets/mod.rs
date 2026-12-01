@@ -3,6 +3,6 @@
 mod catalog;
 mod markdown;
 mod pages;
-pub(super) mod route;
+pub(crate) mod route;
 
 pub(crate) use pages::document;
