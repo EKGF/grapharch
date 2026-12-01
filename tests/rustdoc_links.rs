@@ -19,17 +19,43 @@ async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
         "[package]\nname='catalog'\nversion='0.1.0'\n",
     )
     .await?;
-    fs::write(source.path().join("README.md"), "# Catalog\n\nSee [`StoreIri`], [a store][StoreIri], [`StoreIri::new()`], and [the type](struct@StoreIri). Also [`Address`], [`types::StoreIri`] and [mapped][api].\n\n[api]: crate::StoreIri\n\n[handbook](https://example.org/handbook)\n\n`[NotALink]`\n").await?;
+    fs::write(source.path().join("README.md"), "# Catalog\n\nSee [`StoreIri`], [a store][StoreIri], [`StoreIri::new()`], and [the type](struct@StoreIri). Also [`StoreIri::write()`]. Also [`Address`], [`types::StoreIri`] and [mapped][api].\n\n[api]: crate::StoreIri\n\n[handbook](https://example.org/handbook)\n\n`[NotALink]`\n").await?;
     fs::write(
         source.path().join("src/lib.rs"),
-        "//! See [`StoreIri`].\npub use types::StoreIri;\npub use \
-         types::StoreIri as Address;\npub mod child { use \
-         super::types::StoreIri as Alias;\n/// See [`Alias`] and \
-         [`super::types::StoreIri`].\npub fn build() {}\n}\npub mod types \
-         {\npub use inner::StoreIri;\nmod inner {\n/// See [`Self::new()`] \
-         and [`crate::StoreIri`] and [root type][root].\n///\n/// [root]: \
-         crate::StoreIri\npub struct StoreIri;\nimpl StoreIri {\n/// Create a \
-         [`Self`].\npub fn new() -> Self { Self }\n}\n}\n}\n",
+        r#"//! See [`StoreIri`].
+pub use types::StoreIri;
+pub use types::StoreIri as Address;
+pub mod child {
+    use super::types::StoreIri as Alias;
+    /// See [`Alias`] and [`super::types::StoreIri`].
+    pub fn build() {}
+}
+pub mod types {
+    pub use inner::StoreIri;
+    mod inner {
+        /// See [`Self::new()`] and [`crate::StoreIri`] and [root type][root].
+        ///
+        /// [root]: crate::StoreIri
+        pub struct StoreIri;
+        impl StoreIri {
+            /// Create a [`Self`].
+            pub fn new() -> Self { Self }
+        }
+    }
+    mod writer;
+}
+"#,
+    )
+    .await?;
+    fs::create_dir(source.path().join("src/types")).await?;
+    fs::write(
+        source.path().join("src/types/writer.rs"),
+        r#"use super::inner::StoreIri as LocalType;
+impl LocalType {
+    /// Write a [`LocalType`] and return a [`Self`].
+    pub fn write(&self) {}
+}
+"#,
     )
     .await?;
     let output = tempfile::tempdir()?;
@@ -63,6 +89,10 @@ async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
         "href=\"code/rust/catalog/library/method/catalog/types/inner/StoreIri/\
          new/\""
     ));
+    assert!(home.contains(
+        "href=\"code/rust/catalog/library/method/catalog/types/inner/StoreIri/\
+         write/\""
+    ));
     assert!(home.contains(">a store</a>"));
     assert!(home.contains(">mapped</a>"));
     assert!(home.contains("https://example.org/handbook"));
@@ -79,6 +109,13 @@ async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
     assert!(item.contains("<code>Self::new()</code></a>"));
     assert!(item.contains("<code>crate::StoreIri</code></a>"));
     assert!(item.contains(">root type</a>"));
+    let writer = fs::read_to_string(site.directory.join(
+        "code/rust/catalog/library/method/catalog/types/inner/StoreIri/write/\
+         index.html",
+    ))
+    .await?;
+    assert!(writer.contains("<code>LocalType</code></a>"));
+    assert!(writer.contains("<code>Self</code></a>"));
     let child = fs::read_to_string(site.directory.join(
         "code/rust/catalog/library/function/catalog/child/build/index.html",
     ))

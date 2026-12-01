@@ -59,8 +59,10 @@ Rustdoc item links in crate Markdown and source comments resolve to selected
 Code pages using collected crate/module scopes, imports, aliases and re-exports.
 Shortcut, reference-label and inline forms retain their labels. `crate`, `self`,
 `super`, `Self`, kind disambiguators and function suffixes are supported.
-Public inherent methods/constants and trait members have their own canonical
-pages. Ambiguous or missing names fail strict builds; lenient builds retain a
+Public inherent methods/constants of observed types and trait members have
+canonical pages. An inherent implementation may live in another source module;
+its URL follows the owning type, while its comments retain the implementation's
+lexical scope. Ambiguous or missing names fail strict builds; lenient builds retain a
 broken-reference diagnostic in `references.nq` and show the label as text.
 Other source-comment content remains inert. This is lexical resolution, without
 compiler expansion, dependency API downloads, trait implementation selection or

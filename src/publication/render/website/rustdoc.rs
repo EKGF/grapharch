@@ -1,7 +1,6 @@
 //! Resolve Rustdoc names against selected Code pages and retained lexical
 //! imports.
 mod read;
-mod resolve;
 use {
     super::{
         super::model::Plan,
@@ -9,22 +8,17 @@ use {
     },
     crate::publication::reference::{Classification, ReferenceKind},
     anyhow::Result,
-    std::collections::{BTreeMap, BTreeSet},
+    std::collections::BTreeMap,
 };
 #[derive(Default)]
 pub(super) struct Index {
     // bounded: MAX_PAGES selected Rust symbols and REFERENCE_INDEX_BYTES
     // metadata.
-    symbols: BTreeMap<(String, String), Vec<Symbol>>,
-    pages:   BTreeMap<String, Context>,
-    roots:   Vec<Root>,
-    imports: BTreeMap<(String, String, String), Vec<String>>,
-    bytes:   usize,
-    count:   usize,
-}
-struct Symbol {
-    id:   String,
-    kind: String,
+    names: crate::publication::rustdoc::scope::Symbols,
+    pages: BTreeMap<String, Context>,
+    roots: Vec<Root>,
+    bytes: usize,
+    count: usize,
 }
 struct Root {
     id:        String,
@@ -32,12 +26,7 @@ struct Root {
     directory: String,
     kind:      String,
 }
-#[derive(Clone)]
-struct Context {
-    root:      String,
-    scope:     String,
-    self_type: Option<String>,
-}
+use crate::publication::rustdoc::scope::Context;
 impl Index {
     pub(super) fn enabled(&self, page: &Page) -> bool {
         self.pages.contains_key(page.id.as_str()) ||
@@ -119,7 +108,14 @@ impl Index {
                  context"
             ));
         };
-        match self.resolve(reference, &context) {
+        match self.names.resolve(reference, &context).and_then(|target| {
+            target.map(|target| target.id).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "unresolved Rustdoc reference {reference} in {}",
+                    context.scope
+                )
+            })
+        }) {
             Ok(id) => {
                 let Some(target) = catalog.pages.get(&id) else {
                     return Classification::broken(format!(

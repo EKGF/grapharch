@@ -52,6 +52,11 @@ impl Index {
                     root.directory.len() +
                     root.kind.len(),
             )?;
+            index.names.root(
+                root.id.clone(),
+                root.name.clone(),
+                root.kind.clone(),
+            )?;
             index.roots.push(root);
         }
         let roots = index
@@ -63,11 +68,13 @@ impl Index {
         let native = plan.source.pattern(
             &format!(
                 "?package {m} ?root . ?root ({m}|{d})* ?item . ?item {name} \
-                 ?name ; {kind} ?kind .",
+                 ?name ; {kind} ?kind . OPTIONAL {{ ?item {docscope} \
+                 ?docScope }}",
                 m = term("rustModule"),
                 d = term("rustDeclaration"),
                 name = term("rustQualifiedName"),
-                kind = term("rustKind")
+                kind = term("rustKind"),
+                docscope = term("rustDocScope")
             ),
             0,
         );
@@ -83,8 +90,8 @@ impl Index {
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?root ?name ?kind ?page WHERE {{ VALUES \
-                 ?root {{ {roots} }} {pattern} }}"
+                "SELECT DISTINCT ?root ?name ?kind ?page ?docScope WHERE {{ \
+                 VALUES ?root {{ {roots} }} {pattern} }}"
             ))
             .await?;
         while let Some(row) = rows.next().await? {
@@ -139,14 +146,18 @@ impl Index {
             };
             index.pages.insert(page.as_str().into(), Context {
                 root: root.clone(),
-                scope,
+                scope: match row.get("docScope") {
+                    Some(Term::Literal(value)) => value.value().into(),
+                    None => scope,
+                    _ => {
+                        anyhow::bail!(
+                            "Rust documentation scope must be literal"
+                        )
+                    },
+                },
                 self_type,
             });
-            index
-                .symbols
-                .entry((root, name))
-                .or_default()
-                .push(Symbol { id: page.as_str().into(), kind });
+            index.names.symbol(root, name, kind, page.as_str().into())?;
         }
         let pattern = plan.source.pattern(
             &format!(
@@ -181,11 +192,7 @@ impl Index {
             let path = literal(&row, "path")?;
             index
                 .account(root.len() + scope.len() + alias.len() + path.len())?;
-            index
-                .imports
-                .entry((root, scope, alias))
-                .or_default()
-                .push(path);
+            index.names.import(root, scope, alias, path)?;
         }
         Ok(index)
     }

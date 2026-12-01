@@ -22,6 +22,7 @@ impl Scan<'_> {
         file: &NamedNode,
         namespace: &str,
         item: &ItemFact,
+        scope: &str,
     ) -> Result<()> {
         for member in &item.members {
             ensure!(
@@ -39,6 +40,7 @@ impl Scan<'_> {
                 &member.column.to_string(),
             ]);
             self.item(owner, &id, file, &name, member, false).await?;
+            self.put(&id, "rustDocScope", text(scope)).await?;
             for condition in &item.conditions {
                 self.put(&id, "rustCondition", text(condition)).await?;
             }

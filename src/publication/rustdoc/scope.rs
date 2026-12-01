@@ -1,14 +1,115 @@
+//! Bounded lexical Rust names shared by collection and publication resolution.
 use {
-    super::*,
-    crate::publication::rustdoc::Path,
-    anyhow::{bail, ensure},
+    super::Path,
+    anyhow::{Result, bail, ensure},
+    std::collections::{BTreeMap, BTreeSet},
 };
-impl Index {
-    pub(super) fn resolve(
+#[derive(Default)]
+pub(crate) struct Symbols {
+    // bounded: at most 64,000 observations and 32 MiB of metadata.
+    roots:   BTreeMap<String, Root>,
+    symbols: BTreeMap<(String, String), Vec<Symbol>>,
+    imports: BTreeMap<(String, String, String), Vec<String>>,
+    count:   usize,
+    bytes:   usize,
+}
+struct Root {
+    name: String,
+    kind: String,
+}
+struct Symbol {
+    id:   String,
+    kind: String,
+}
+pub(crate) struct Target {
+    pub id:   String,
+    pub name: String,
+    pub root: String,
+}
+#[derive(Clone)]
+pub(crate) struct Context {
+    pub root:      String,
+    pub scope:     String,
+    pub self_type: Option<String>,
+}
+impl Symbols {
+    pub(crate) fn account(&mut self, bytes: usize) -> Result<()> {
+        self.bytes += bytes;
+        ensure!(
+            self.bytes <= 32 * 1024 * 1024,
+            "Rust lexical metadata exceeds 32 MiB"
+        );
+        Ok(())
+    }
+
+    fn row(&mut self) -> Result<()> {
+        self.count += 1;
+        ensure!(
+            self.count <= 64_000,
+            "Rust lexical index exceeds 64,000 observations"
+        );
+        Ok(())
+    }
+
+    pub(crate) fn root(
+        &mut self,
+        id: String,
+        name: String,
+        kind: String,
+    ) -> Result<()> {
+        self.row()?;
+        self.account(id.len() + name.len() + kind.len())?;
+        ensure!(
+            !self.roots.contains_key(&id),
+            "duplicate Rust crate root"
+        );
+        self.roots.insert(id, Root { name, kind });
+        Ok(())
+    }
+
+    pub(crate) fn symbol(
+        &mut self,
+        root: String,
+        name: String,
+        kind: String,
+        id: String,
+    ) -> Result<()> {
+        self.row()?;
+        self.account(root.len() + name.len() + kind.len() + id.len())?;
+        self.symbols
+            .entry((root, name))
+            .or_default()
+            .push(Symbol { id, kind });
+        Ok(())
+    }
+
+    pub(crate) fn import(
+        &mut self,
+        root: String,
+        scope: String,
+        alias: String,
+        path: String,
+    ) -> Result<()> {
+        let key = (root, scope, alias);
+        if self
+            .imports
+            .get(&key)
+            .is_some_and(|paths| paths.contains(&path))
+        {
+            return Ok(())
+        }
+        self.row()?;
+        self.account(key.0.len() + key.1.len() + key.2.len() + path.len())?;
+        self.imports.entry(key).or_default().push(path);
+        Ok(())
+    }
+}
+impl Symbols {
+    pub(crate) fn resolve(
         &self,
         reference: &str,
         context: &Context,
-    ) -> Result<String> {
+    ) -> Result<Option<Target>> {
         let path = Path::parse(reference).ok_or_else(|| {
             anyhow::anyhow!("unsupported Rustdoc path: {reference}")
         })?;
@@ -22,17 +123,12 @@ impl Index {
             &mut search,
         )?;
         match search.found.len() {
-            1 => Ok(search.found.into_iter().next().unwrap()),
-            0 => {
-                bail!(
-                    "unresolved Rustdoc reference {reference} in {}",
-                    context.scope
-                )
-            },
+            1 => Ok(search.found.into_iter().next().map(|(_, target)| target)),
+            0 => Ok(None),
             _ => {
                 bail!(
                     "ambiguous Rustdoc reference {reference} in {} ({} \
-                     selected targets)",
+                     observed targets)",
                     context.scope,
                     search.found.len()
                 )
@@ -58,12 +154,19 @@ impl Index {
             "Rustdoc alias expansion exceeds 256 bindings"
         );
         search.visited.insert(state);
-        let Some(crate_root) =
-            self.roots.iter().find(|candidate| candidate.id == root)
-        else {
+        let Some(crate_root) = self.roots.get(root) else {
             bail!("Rustdoc crate root is absent")
         };
-        let (base, tail) = if let Some(tail) = path.strip_prefix("crate::") {
+        let (base, tail) = if path == "crate" {
+            (crate_root.name.as_str(), "")
+        } else if path == "self" {
+            (scope, "")
+        } else if path == "super" {
+            let Some((parent, _)) = scope.rsplit_once("::") else {
+                return Ok(())
+            };
+            return self.lookup(root, parent, "self", None, kind, search)
+        } else if let Some(tail) = path.strip_prefix("crate::") {
             (crate_root.name.as_str(), tail)
         } else if let Some(tail) = path.strip_prefix("self::") {
             (scope, tail)
@@ -94,10 +197,29 @@ impl Index {
         } else {
             format!("{base}::{tail}")
         };
-        if let Some(symbols) = self.symbols.get(&(root.into(), qualified)) {
+        if let Some(symbols) =
+            self.symbols.get(&(root.into(), qualified.clone()))
+        {
             for symbol in symbols {
                 if kind.as_ref().is_none_or(|kind| {
                     match kind.as_str() {
+                        "constant" => {
+                            matches!(
+                                symbol.kind.as_str(),
+                                "constant" | "associated constant"
+                            )
+                        },
+                        "module" => {
+                            matches!(
+                                symbol.kind.as_str(),
+                                "module" |
+                                    "library" |
+                                    "binary" |
+                                    "example" |
+                                    "test" |
+                                    "benchmark"
+                            )
+                        },
                         "function" => {
                             matches!(
                                 symbol.kind.as_str(),
@@ -118,7 +240,11 @@ impl Index {
                         _ => symbol.kind == *kind,
                     }
                 }) {
-                    search.found.insert(symbol.id.clone());
+                    search.found.insert(symbol.id.clone(), Target {
+                        id:   symbol.id.clone(),
+                        name: qualified.clone(),
+                        root: root.into(),
+                    });
                 }
             }
         }
@@ -155,12 +281,10 @@ impl Index {
             !path.starts_with("crate::") &&
             let Some((first, rest)) = path.split_once("::")
         {
-            for other in self.roots.iter().filter(|other| {
-                other.id != root &&
-                    other.name == first &&
-                    other.kind == "library"
+            for (id, other) in self.roots.iter().filter(|(id, other)| {
+                *id != root && other.name == first && other.kind == "library"
             }) {
-                self.lookup(&other.id, &other.name, rest, None, kind, search)?;
+                self.lookup(id, &other.name, rest, None, kind, search)?;
             }
         }
         Ok(())
@@ -169,8 +293,8 @@ impl Index {
 
 #[derive(Default)]
 struct Search {
-    // bounded: 256 lexical expansions and at most MAX_PAGES selected
+    // bounded: 256 lexical expansions and at most 64,000 observed
     // candidates.
     visited: BTreeSet<(String, String, String)>,
-    found:   BTreeSet<String>,
+    found:   BTreeMap<String, Target>,
 }

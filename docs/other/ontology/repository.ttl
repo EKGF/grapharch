@@ -928,3 +928,11 @@ ga:rustImportPath a owl:DatatypeProperty ;
     skos:definition "The observed use-tree target path before semantic compilation."@en ;
     dct:description "The observed use-tree target path before semantic compilation."@en ;
     rdfs:domain ga:RustImport ; rdfs:range xsd:string .
+
+
+ga:rustDocScope a owl:DatatypeProperty ;
+    rdfs:label "Rust documentation scope"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
+    dct:description "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
+    rdfs:domain ga:RustDeclaration ; rdfs:range xsd:string .

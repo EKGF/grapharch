@@ -1,26 +1,25 @@
 //! Lexical associated items of locally declared public types and traits.
 use super::*;
 
-pub(super) fn attach(items: &[Item], facts: &mut [ItemFact]) {
+pub(super) fn attach(items: &[Item], facts: &mut Vec<ItemFact>) {
+    let mut pending = Vec::new(); // bounded by the parsed source file.
     for item in items {
         match item {
             Item::Impl(block) if block.trait_.is_none() => {
                 let syn::Type::Path(owner) = block.self_ty.as_ref() else {
                     continue
                 };
-                if owner.qself.is_some() || owner.path.segments.len() != 1 {
+                if owner.qself.is_some() {
                     continue
                 }
-                let name = owner.path.segments[0].ident.unraw().to_string();
-                let Some(fact) = facts.iter_mut().find(|fact| {
-                    fact.name == name &&
-                        matches!(
-                            fact.kind,
-                            "struct" | "enum" | "union" | "type alias"
-                        )
-                }) else {
-                    continue
-                };
+                let name = owner
+                    .path
+                    .segments
+                    .iter()
+                    .map(|segment| segment.ident.unraw().to_string())
+                    .collect::<Vec<_>>()
+                    .join("::"); // bounded by the parsed self type.
+                let mut members = Vec::new(); // bounded by the parsed implementation.
                 for member in &block.items {
                     let value = match member {
                         syn::ImplItem::Fn(m)
@@ -64,8 +63,28 @@ pub(super) fn attach(items: &[Item], facts: &mut [ItemFact]) {
                                 })
                                 .map(|a| a.meta.to_token_stream().to_string()),
                         );
-                        fact.members.push(value);
+                        members.push(value);
                     }
+                }
+                if let Some(fact) = facts.iter_mut().find(|fact| {
+                    fact.name == name &&
+                        matches!(
+                            fact.kind,
+                            "struct" | "enum" | "union" | "type alias"
+                        )
+                }) {
+                    fact.members.extend(members);
+                } else if !members.is_empty() {
+                    let mut fact = ItemFact::new(
+                        name,
+                        "implementation",
+                        block.impl_token,
+                        &Visibility::Inherited,
+                        &block.attrs,
+                        block.self_ty.to_token_stream().to_string(),
+                    );
+                    fact.members = members;
+                    pending.push(fact);
                 }
             },
             Item::Trait(block) => {
@@ -121,4 +140,5 @@ pub(super) fn attach(items: &[Item], facts: &mut [ItemFact]) {
             _ => {},
         }
     }
+    facts.extend(pending);
 }

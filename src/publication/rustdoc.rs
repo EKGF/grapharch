@@ -1,5 +1,6 @@
 //! Rustdoc-native link spellings, without executing Rust or interpreting
 //! templates.
+pub(crate) mod scope;
 use pulldown_cmark::{BrokenLink, Event, Parser, Tag};
 
 pub(crate) struct Path {
@@ -30,7 +31,19 @@ impl Path {
             },
             None => (None, value),
         };
-        let (kind, value) = if let Some(path) = value.strip_suffix("()") {
+        if value.len() > 4096 ||
+            value.chars().filter(|c| *c == '<').count() > 48
+        {
+            return None
+        }
+        let (kind, value) = if let Some(path) = value
+            .strip_suffix("!()")
+            .or_else(|| value.strip_suffix("!{}"))
+            .or_else(|| value.strip_suffix("![]"))
+            .or_else(|| value.strip_suffix('!'))
+        {
+            (kind.or(Some("macro".into())), path)
+        } else if let Some(path) = value.strip_suffix("()") {
             (kind.or(Some("function".into())), path)
         } else {
             (kind, value)
