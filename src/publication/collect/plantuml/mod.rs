@@ -4,7 +4,7 @@ mod dark;
 mod rendition;
 mod source;
 use {
-    super::{Collector, SourceIdentity},
+    super::{Collector, SourceIdentity, diagram_bindings::output_path},
     crate::publication::{
         dataset::identity,
         view::RevisionView,
@@ -14,11 +14,7 @@ use {
     async_trait::async_trait,
     oxrdf::{NamedNode, Term},
     sha2::{Digest, Sha256},
-    std::{
-        collections::BTreeMap,
-        path::{Component, Path, PathBuf},
-        sync::Arc,
-    },
+    std::path::{Component, Path, PathBuf},
 };
 
 /// A specialized source collector; rendering is a separate pinned-KG document
@@ -32,21 +28,6 @@ pub struct PlantUmlFile {
     output:    String,
     asset:     NamedNode,
     dark:      Option<dark::DarkRendition>,
-}
-fn output_path(
-    root: &Path,
-    content: &Path,
-    destination: &str,
-) -> Result<String> {
-    let path = Path::new(destination);
-    ensure!(
-        !destination.is_empty() &&
-            path.components().all(|p| matches!(p, Component::Normal(_))) &&
-            path.extension().is_some_and(|ext| ext == "svg"),
-        "PlantUML destination must be a safe project-relative .svg path"
-    );
-    let absolute = root.join(path);
-    super::page::source_path(content, &absolute)
 }
 impl PlantUmlFile {
     /// Resolve one explicitly configured local source. No generated SVG must
@@ -104,57 +85,6 @@ impl PlantUmlFile {
             output,
         })
     }
-}
-/// Predeclare bounded generated image identities before Markdown requests are
-/// collected.
-pub async fn bindings(
-    view: &RevisionView,
-    project: &str,
-    project_root: &Path,
-    content_root: &Path,
-) -> Result<Arc<BTreeMap<String, NamedNode>>> {
-    let mut rows = view.objects(&NamedNode::new(project)?, "collector").await?;
-    let mut result = BTreeMap::new(); // bounded: at most 32 explicitly configured collectors.
-    let mut count = 0;
-    while let Some(row) = rows.next().await? {
-        count += 1;
-        ensure!(
-            count <= 32,
-            "configured sources exceed 32-source budget"
-        );
-        let Term::NamedNode(processor) = &row["value"] else {
-            anyhow::bail!("collector must be an IRI");
-        };
-        if super::kind::CollectorKind::from_node(
-            &view.node(processor, "collectorType").await?,
-        )? != super::kind::CollectorKind::PlantUmlFile
-        {
-            continue;
-        }
-        let destination = output_path(
-            project_root,
-            content_root,
-            &view.text(processor, "destination").await?,
-        )?;
-        let mut destinations = vec![destination]; // bounded: two renditions.
-        if let Some(Term::Literal(dark)) =
-            view.optional(processor, "darkDestination").await?
-        {
-            destinations.push(output_path(
-                project_root,
-                content_root,
-                dark.value(),
-            )?);
-        }
-        for destination in destinations {
-            let asset = identity("local-image-asset", &[project, &destination]);
-            ensure!(
-                result.insert(destination, asset).is_none(),
-                "PlantUML outputs collide"
-            );
-        }
-    }
-    Ok(Arc::new(result))
 }
 #[async_trait]
 impl Collector for PlantUmlFile {
@@ -246,7 +176,7 @@ mod tests {
             dataset.clone(),
             dataset.snapshot_for("urn:uml:project").await?,
         );
-        let map = bindings(
+        let map = crate::publication::collect::diagram_bindings(
             &view,
             "urn:uml:project",
             root.path(),

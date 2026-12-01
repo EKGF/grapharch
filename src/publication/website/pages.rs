@@ -65,7 +65,7 @@ impl SitePages<'_> {
             discovery::content_root(self.source, view, &project_id).await?;
         let include_roots =
             discovery::include_roots(self.source, view, &project_id).await?;
-        let image_bindings = crate::publication::collect::plantuml::bindings(
+        let image_bindings = crate::publication::collect::diagram_bindings(
             view,
             project,
             self.source,

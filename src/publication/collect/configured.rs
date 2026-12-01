@@ -87,6 +87,7 @@ pub(crate) async fn collect(
                 let exclusions = crate::publication::website::discovery::exclusions(&content_root, &view, &project_id).await?;
                 Arc::new(super::pages_navigation::PagesNavigation { exclusions, project: project.into(), processor: processor.clone(), profile: view.node(processor, "navigationProfile").await?, root: path })
             },
+            CollectorKind::FletcherFile => Arc::new(super::fletcher::FletcherFile::configured(project, processor, &source, root, &view).await?),
             CollectorKind::PlantUmlFile => Arc::new(super::plantuml::PlantUmlFile::configured(project, processor, &source, root, &view).await?),
             CollectorKind::RdfFile => {
                 let relative = Path::new(&source);

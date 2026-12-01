@@ -46,7 +46,7 @@ async fn a_dark_rendition_replaces_the_light_theme_include() -> Result<()> {
         dataset.clone(),
         dataset.snapshot_for("urn:uml:project").await?,
     );
-    let map = bindings(
+    let map = crate::publication::collect::diagram_bindings(
         &view,
         "urn:uml:project",
         root.path(),

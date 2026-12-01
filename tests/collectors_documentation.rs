@@ -22,6 +22,7 @@ const PAGES: &[&str] = &[
     "text-downloads.md",
     "repository-publications.md",
     "plantuml.md",
+    "fletcher.md",
     "abbreviation-files.md",
     "people.md",
 ];

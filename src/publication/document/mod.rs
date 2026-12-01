@@ -9,6 +9,7 @@ pub(crate) mod datasets;
 pub(crate) mod description;
 pub(crate) mod file_homes;
 pub(crate) mod file_labels;
+pub(crate) mod fletcher;
 pub(crate) mod generated_topic;
 pub(crate) mod kind;
 pub(crate) mod maturity;
