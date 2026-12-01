@@ -34,7 +34,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             &std::fs::read_to_string(&definitions)?,
             &["showcasesSource", "collector", "include"],
             None,
-        )?,
+        )? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow> .\n",
     )?;
     let built = recorded_images::collect_site(
         &docs,
@@ -44,6 +44,26 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         4,
     )
     .await?;
+    let mut diagrams = built
+        .dataset
+        .select(
+            "PREFIX ga: <https://ekgf.org/ontology/grapharch#> SELECT \
+             DISTINCT ?source WHERE {
+            GRAPH ?graph { ?diagram a ga:FletcherDiagram ; ga:sourcePath \
+             ?source }
+        }"
+            .into(),
+        )
+        .await?;
+    let diagram = diagrams
+        .next()
+        .await?
+        .expect("retain authored homepage diagram");
+    assert_eq!(
+        diagram["source"].to_string(),
+        "\"assets/publication-flow.typ\""
+    );
+    assert!(diagrams.next().await?.is_none());
     std::fs::remove_dir_all(sources.path())?;
     let mut constructs = built.dataset.select("SELECT ?kind (COUNT(DISTINCT ?subject) AS ?count) WHERE { VALUES ?kind { <https://ekgf.org/ontology/grapharch#Topic> <https://ekgf.org/ontology/grapharch#Example> } GRAPH ?graph { ?subject a ?kind } } GROUP BY ?kind".into()).await?;
     let mut kinds = 0;
@@ -112,79 +132,32 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         "Overview is a standalone landing page, not a duplicated sidebar"
     );
     assert!(home.contains("section-landing"));
+    assert!(home.contains(
+        "GraphArch can support any number of collector and renderer types."
+    ));
     let diagram = credit_document
         .select(
-            &scraper::Selector::parse(
-                "object.interactive-svg[aria-label^='Collectors gather \
-                 documentable things']",
-            )
-            .unwrap(),
+            &scraper::Selector::parse("img[alt*='PDFs, datasets']").unwrap(),
         )
         .next()
-        .expect("homepage flow must be a rendered interactive illustration");
+        .expect("homepage flow must be a rendered illustration");
     let svg = tokio::fs::read_to_string(
-        site.join(diagram.value().attr("data").unwrap()),
+        site.join(diagram.value().attr("src").unwrap()),
     )
     .await?;
     let illustration = roxmltree::Document::parse(&svg)?;
-    let labels = illustration
-        .descendants()
-        .filter(|node| node.is_text())
-        .filter_map(|node| node.text())
-        .collect::<Vec<_>>()
-        .join(" ");
-    for label in [
-        "Ontologies",
-        "Taxonomies",
-        "Use cases",
-        "Datasets",
-        "Shapes",
-        "Git history",
-        "Business capabilities",
-        "Collectors",
-        "GraphArch",
-        "knowledge graph",
-        "Renderers",
-        "Documentation",
-        "Spec website",
-        "PDF",
-        "Excel",
-        "Report",
-    ] {
-        assert!(
-            labels.contains(label),
-            "homepage illustration is missing {label}"
-        );
-    }
-    assert_eq!(
-        illustration.root_element().attribute("role"),
-        Some("img")
-    );
-    assert!(illustration.descendants().any(|node| {
-        node.has_tag_name("desc") &&
-            node.text().is_some_and(|text| {
-                text.contains("Collectors gather documentable things")
-            })
-    }));
-    let links = illustration
-        .descendants()
-        .filter(|node| node.has_tag_name("a"))
-        .map(|node| (node.attribute("href"), node.attribute("target")))
-        .collect::<Vec<_>>();
-    assert_eq!(links, [
-        (Some("../collectors/"), Some("_top")),
-        (Some("../renderers/"), Some("_top"))
-    ]);
     assert!(
-        illustration.descendants().any(|node| {
-            node.has_tag_name("style") &&
-                node.text().is_some_and(|css| {
-                    css.contains("prefers-color-scheme: dark") &&
-                        css.contains("color-scheme: dark;")
-                })
-        }),
-        "homepage illustration must follow the selected color scheme"
+        illustration
+            .descendants()
+            .any(|node| node.has_tag_name("use")),
+        "homepage diagram must contain Typst vector glyphs"
     );
+    for href in ["collectors/", "renderers/"] {
+        let link =
+            scraper::Selector::parse(&format!("article a[href='{href}']"))
+                .unwrap();
+        assert!(credit_document.select(&link).next().is_some());
+    }
     assert!(
         credit_document
             .select(

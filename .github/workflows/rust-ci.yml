@@ -115,6 +115,7 @@ jobs:
         with:
           revision: ${{ github.sha }}
           fingerprint: ${{ needs.compile.outputs.fingerprint }}
+      - uses: ./.github/actions/setup-fletcher
       - name: Run the precompiled source test partition
         env:
           GRAPHARCH_CI_FINGERPRINT: ${{ needs.compile.outputs.fingerprint }}
@@ -162,6 +163,7 @@ jobs:
         with:
           revision: ${{ github.sha }}
           fingerprint: ${{ needs.compile.outputs.fingerprint }}
+      - uses: ./.github/actions/setup-fletcher
       - name: Verify self-documentation with precompiled test harnesses
         run: >-
           python3 -B packaging/ci_candidate.py test --group docs
@@ -225,6 +227,7 @@ jobs:
         run: cargo fmt --check
       - name: Lint
         run: cargo clippy --locked --all-features --all-targets -- -D warnings
+      - uses: ./.github/actions/setup-fletcher
       - name: Test and compile the native CLI
         run: cargo test --locked --all-features
   pages-deploy:
