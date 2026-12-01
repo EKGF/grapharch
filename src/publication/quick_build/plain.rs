@@ -113,7 +113,11 @@ pub(super) async fn plain(
                         &inventory.root,
                         path,
                     )
-                    .await?,
+                    .await?
+                    .with_lenient_svg_styles(matches!(
+                        repository.policy,
+                        LinkPolicy::Lenient
+                    )),
                 ));
             } else {
                 inputs.push(Arc::new(RdfFile::new(
