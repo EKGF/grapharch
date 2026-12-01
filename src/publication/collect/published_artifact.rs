@@ -39,7 +39,7 @@ impl PublishedArtifactFile {
                         part != ".." &&
                         part.chars().all(|c| {
                             c.is_ascii_alphanumeric() ||
-                                matches!(c, '.' | '-' | '_')
+                                matches!(c, '.' | '-' | '_' | '~')
                         })
                 }),
             "invalid showcase artifact route"
@@ -213,6 +213,25 @@ mod tests {
         );
         drop(writer);
         worker.await??;
+        Ok(())
+    }
+
+    #[test]
+    fn code_reference_escapes_are_valid_artifact_routes() -> Result<()> {
+        // Code URLs escape other bytes as `~hh`, such as an npm scope.
+        PublishedArtifactFile::new(
+            "urn:p",
+            "index.html".into(),
+            "code/deliverables/npm/~40dataroadinc~2fversioning/index.html"
+                .into(),
+        )?;
+        for invalid in ["a/../b", "a//b", "a/b c"] {
+            assert!(
+                PublishedArtifactFile::new("urn:p", "x".into(), invalid.into())
+                    .is_err(),
+                "{invalid}"
+            );
+        }
         Ok(())
     }
 }
