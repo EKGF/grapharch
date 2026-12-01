@@ -48,7 +48,7 @@ impl Path {
         } else {
             (kind, value)
         };
-        if value.contains(['/', '[', ']', '#']) {
+        if value.contains(['/', '[', ']']) {
             return None
         }
         let path = syn::parse_str::<syn::Path>(value).ok()?;

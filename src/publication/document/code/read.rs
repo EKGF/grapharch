@@ -30,7 +30,8 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
              ?file {commit} ?commit }} OPTIONAL {{ ?item {status} ?status }} \
              OPTIONAL {{ ?item {sig} ?signature }} OPTIONAL {{ ?item {doc} \
              ?itemDoc }} OPTIONAL {{ ?item {body} ?body . ?body {doc} \
-             ?fileDoc }} BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc)",
+             ?fileDoc }} OPTIONAL {{ ?memberOwner {d} ?item }} \
+             BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc)",
             m = term("rustModule"),
             d = term("rustDeclaration"),
             name = term("rustQualifiedName"),
@@ -50,9 +51,9 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
         .dataset()
         .select(format!(
             "SELECT DISTINCT ?item ?packageName ?rootName ?target ?name ?kind \
-             ?path ?line ?signature ?doc ?commit ?status WHERE {{ {packages} \
-             {structure} }} ORDER BY ?packageName ?target ?name ?kind LIMIT \
-             {limit}",
+             ?path ?line ?signature ?doc ?commit ?status ?memberOwner WHERE \
+             {{ {packages} {structure} }} ORDER BY ?packageName ?target ?name \
+             ?kind LIMIT {limit}",
             limit = super::MAX_PAGES + 1
         ))
         .await?;
@@ -102,14 +103,14 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
                 "method" | "associated constant" | "associated type"
             ) {
                 routes
-                    .get(&(base.clone(), parent.to_owned()))
+                    .get(&(base.clone(), iri(&row, "memberOwner")?))
                     .cloned()
                     .context("Rust associated item has no collected owner")?
             } else {
                 format!("{base}modules/{path}/")
             }
         };
-        routes.insert((base, name.to_owned()), route.clone());
+        routes.insert((base, iri(&row, "item")?), route.clone());
         index.insert(Node {
             route,
             observation: Some(iri(&row, "item")?),
