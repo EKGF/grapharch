@@ -175,10 +175,10 @@ open exclusively until the client disconnects.
 
 ## Specialized adapters
 
-`--kind markdown`, `--kind sparql`, `--kind rdf`, and `--kind w3c-specification`
-select separate collectors. The last kind requires `--source-url` and reads a
-pinned, already-published W3C HTML file; see the
-[specification renderer](specification-renderer.md).
+`--kind markdown`, `--kind sparql`, `--kind rdf`, `--kind tabular`, and
+`--kind w3c-specification` select separate collectors. The W3C collector
+requires `--source-url` and reads a pinned, already-published W3C HTML file.
+[Specification renderer](specification-renderer.md)
 Project, collector-instance IRI, and source identity jointly determine ownership.
 Use stable source paths across invocations; changing the path changes the source
 identity. A later project configuration layer will define repository-relative
@@ -208,6 +208,14 @@ are preserved through contribution mappings. Blank nodes are deterministically
 skolemized by project, collector, source, source revision, and encounter order;
 this guarantees identical source bytes recollect identically, not graph
 canonicalization across differently serialized RDF.
+
+Tabular collection uses Triplify to read the first record of a CSV or TSV
+file as a header. It preserves the header columns, source description, and
+whole-file checksum in a source-specific named graph without retaining rows or
+cell values. The header may occupy up to 1 MiB. An optional `--source-url`
+records the source location, such as a revision-qualified repository URL.
+Supply a stable local source path across collections to update the same
+contribution.
 
 Authored files are capped at 256 KiB, RDF files at 8 MiB. Each producer buffers
 at most 256 quads and 1 MiB of accounted chunk data. The writer separately bounds
