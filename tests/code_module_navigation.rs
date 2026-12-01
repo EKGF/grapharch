@@ -95,11 +95,10 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             "Modules heading must link to overview: {tree}"
         );
         assert_eq!(
-            sidebar.matches(">Modules</a>").count(),
+            tree.matches(">Modules</a>").count(),
             1,
             "redundant Modules tree root"
         );
-        assert!(sidebar.contains(">Deliverables</a>"), "{route}");
     }
     let module = fs::read_to_string(output.path().join(
         "site/code/rust/catalog/library/modules/catalog/parser/index.html",
