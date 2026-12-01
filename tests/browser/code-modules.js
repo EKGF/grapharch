@@ -9,7 +9,7 @@ async (page) => {
   if (!page.url().endsWith('/code/')) throw new Error('Code does not open its landing page');
   await page.locator('main').getByRole('link',{name:'Modules',exact:true}).click();
   if (!page.url().endsWith('/code/modules/')) throw new Error('the Code landing page does not open Modules');
-  const tree = page.locator('.repository-sidebar nav[data-section$="#CodeSection"] > ul > li > details > ul').first();
+  const tree = page.locator('.section-sidebar nav[aria-label="Modules"]');
   if (!await tree.isVisible()) throw new Error('module sidebar missing');
   if(await tree.getByRole('link',{name:'Modules',exact:true}).count()) throw new Error('redundant Modules branch');
   const branch = tree.locator('details').filter({has:page.getByRole('link',{name:'catalog (library)',exact:true})}).last();

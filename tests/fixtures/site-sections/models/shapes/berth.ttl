@@ -1,6 +1,9 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix ex: <https://example.test/harbour/> .
 @prefix shape: <https://example.test/harbour/shape/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
+# A shapes graph that also declares itself an ontology, as DPROD's does.
+<https://example.test/harbour/shapes> a owl:Ontology ; rdfs:label "Berth shapes"@en .
 shape:Berth a sh:NodeShape ; rdfs:label "Berth shape"@en ; sh:targetClass ex:Berth .

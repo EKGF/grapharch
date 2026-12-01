@@ -183,6 +183,7 @@ pub(super) async fn plain(
         )
         .await?;
         document::home(&dataset, &writer, &project, &title).await?;
+        super::folder_groups::bind(&dataset, &writer, &project).await?;
         let images = crate::publication::collect::http_image_collectors_in(
             &dataset,
             project.as_str(),

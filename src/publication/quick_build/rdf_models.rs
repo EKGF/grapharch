@@ -29,8 +29,6 @@ pub(super) enum ModelKind {
 }
 
 impl ModelKind {
-    const ALL: [Self; 3] = [Self::Ontology, Self::Shapes, Self::Taxonomy];
-
     /// The classes whose instances make a file this kind of model.
     fn classes(self) -> &'static [&'static str] {
         match self {
@@ -78,33 +76,92 @@ impl ModelKind {
         ])
     }
 
-    /// The first kind of model the file declares, if any, with the first
-    /// resource declaring it, which names the page.
+    /// The kind of model the file primarily declares, if any, with the
+    /// resource that names the page. A file whose SHACL shapes outnumber its
+    /// OWL classes and properties is a shape set, even if it also declares
+    /// an ontology; otherwise an ontology comes first, then shapes, then a
+    /// taxonomy.
     pub(super) async fn of(
         source: &RevisionView,
     ) -> Result<Option<(Self, NamedNode)>> {
-        for kind in Self::ALL {
-            let classes: Vec<_> = kind
-                .classes()
-                .iter()
-                .map(|class| format!("<{class}>"))
-                .collect();
-            let mut rows = source
-                .dataset()
-                .select(format!(
-                    "SELECT ?s WHERE {{ VALUES ?class {{ {} }} {} \
-                     FILTER(isIRI(?s)) }} ORDER BY ?s LIMIT 1",
-                    classes.join(" "),
-                    source.pattern("?s a ?class", 0)
-                ))
-                .await?;
-            if let Some(row) = rows.next().await? &&
-                let oxrdf::Term::NamedNode(root) = &row["s"]
-            {
-                return Ok(Some((kind, root.clone())));
-            }
+        let ontology = first(source, Self::Ontology.classes()).await?;
+        let shapes = count(source, Self::Shapes.classes()).await?;
+        let terms = count(source, &OWL_TERMS).await?;
+        if shapes > 0 && (ontology.is_none() || shapes > terms) {
+            let root = match ontology {
+                Some(ontology) => ontology,
+                None => {
+                    first(source, Self::Shapes.classes())
+                        .await?
+                        .expect("counted shapes exist")
+                },
+            };
+            return Ok(Some((Self::Shapes, root)));
         }
-        Ok(None)
+        if let Some(ontology) = ontology {
+            return Ok(Some((Self::Ontology, ontology)));
+        }
+        Ok(first(source, Self::Taxonomy.classes())
+            .await?
+            .map(|scheme| (Self::Taxonomy, scheme)))
+    }
+}
+
+/// The classes of OWL terms an ontology defines.
+const OWL_TERMS: [&str; 4] = [
+    "http://www.w3.org/2002/07/owl#Class",
+    "http://www.w3.org/2002/07/owl#ObjectProperty",
+    "http://www.w3.org/2002/07/owl#DatatypeProperty",
+    "http://www.w3.org/2002/07/owl#AnnotationProperty",
+];
+
+fn values(classes: &[&str]) -> String {
+    classes
+        .iter()
+        .map(|class| format!("<{class}>"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The first named instance of any of `classes`.
+async fn first(
+    source: &RevisionView,
+    classes: &[&str],
+) -> Result<Option<NamedNode>> {
+    let mut rows = source
+        .dataset()
+        .select(format!(
+            "SELECT ?s WHERE {{ VALUES ?class {{ {} }} {} FILTER(isIRI(?s)) \
+             }} ORDER BY ?s LIMIT 1",
+            values(classes),
+            source.pattern("?s a ?class", 0)
+        ))
+        .await?;
+    Ok(match rows.next().await? {
+        Some(row) => {
+            match &row["s"] {
+                oxrdf::Term::NamedNode(node) => Some(node.clone()),
+                _ => None,
+            }
+        },
+        None => None,
+    })
+}
+
+/// How many distinct subjects are instances of any of `classes`.
+async fn count(source: &RevisionView, classes: &[&str]) -> Result<u64> {
+    let mut rows = source
+        .dataset()
+        .select(format!(
+            "SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE {{ VALUES ?class {{ {} \
+             }} {} }}",
+            values(classes),
+            source.pattern("?s a ?class", 0)
+        ))
+        .await?;
+    match rows.next().await?.as_ref().map(|row| &row["n"]) {
+        Some(oxrdf::Term::Literal(n)) => Ok(n.value().parse()?),
+        _ => Ok(0),
     }
 }
 

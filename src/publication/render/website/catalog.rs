@@ -7,6 +7,7 @@ mod navigation_labels;
 mod references;
 mod repository_sections;
 pub(super) mod revisions;
+mod sidebar_groups;
 mod source_aliases;
 use {
     super::super::{
@@ -570,6 +571,7 @@ impl Catalog {
                 route:   &page.route,
                 label:   &page.navigation_label,
                 current: &page.id == active,
+                hint:    None,
             };
             if self.ordered(Some(&page.id)).is_empty() {
                 items.push_str(&link.leaf(prefix));

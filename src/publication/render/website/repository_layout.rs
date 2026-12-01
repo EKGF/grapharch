@@ -69,7 +69,14 @@ pub(super) fn render(
         format!("<nav aria-label=\"Repository\">{built_in_nav}</nav>")
     } else {
         configured_sidebar.unwrap_or_else(|| {
-            format!("<nav aria-label=\"Documentation\">{built_in_nav}</nav>")
+            // Pages bring their grouped sidebar; a report brings one list.
+            if built_in_nav.starts_with("<ul") {
+                format!(
+                    "<nav aria-label=\"Documentation\">{built_in_nav}</nav>"
+                )
+            } else {
+                built_in_nav
+            }
         })
     };
     if !hidden_sidebar &&
@@ -142,17 +149,20 @@ pub(super) fn render(
     } else {
         page.outline
     };
-    let sidebar_title =
-        if let Some(eyebrow) = header.sections.eyebrow(page.id, prefix) {
-            eyebrow
-        } else if repository_page {
-            format!(
-                "<a href=\"{prefix}{}\">Project information</a>",
-                Area::ROUTE
-            )
-        } else {
-            "Guides".into()
-        };
+    // A section sidebar titles each subsection itself; repeating the
+    // section name, which the current tab shows, would be redundant.
+    let sidebar_title = if section_page {
+        String::new()
+    } else if repository_page {
+        format!(
+            "<p class=\"repository-eyebrow\"><a href=\"{prefix}{}\">Project \
+             information</a></p>",
+            Area::ROUTE
+        )
+    } else {
+        // The Documentation sidebar titles its own groups, if any.
+        String::new()
+    };
     let primary_navigation = if header.chrome.primary_navigation() {
         // An authored primary tree replaces the Documentation tab; the
         // other sections' tabs follow it, the Repository tab last.
@@ -201,7 +211,7 @@ pub(super) fn render(
         String::new()
     } else {
         format!(
-            r#"<aside class="site-navigation repository-sidebar" data-project="{project}" data-target="{target}"><div class="repository-sidebar-content"><p class="repository-eyebrow">{sidebar_title}</p>{nav}</div><div id="sidebar-resize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="560" aria-valuenow="240" title="Drag to resize. Arrow keys adjust the width; Enter resets it."></div></aside>"#,
+            r#"<aside class="site-navigation repository-sidebar" data-project="{project}" data-target="{target}"><div class="repository-sidebar-content">{sidebar_title}{nav}</div><div id="sidebar-resize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="560" aria-valuenow="240" title="Drag to resize. Arrow keys adjust the width; Enter resets it."></div></aside>"#,
             project = esc(plan.project.as_str()),
             target = esc(plan.target.as_str())
         )

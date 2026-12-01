@@ -84,6 +84,11 @@ pub(crate) async fn document(
         dataset.snapshot_collected_for(project).await?,
     );
     let schemas = Schemas::read(&view).await?;
+    let labels = crate::publication::document::file_labels::FileLabels::read(
+        &view,
+        schemas.schemas.keys().map(String::as_str),
+    )
+    .await?;
     let mut bodies = Vec::new(); // bounded: one body per schema and the index.
     if !schemas.schemas.is_empty() {
         bodies.push(index(&schemas)?);
@@ -106,8 +111,15 @@ pub(crate) async fn document(
             Stage::Document,
         )
         .await?;
-    if let Err(error) =
-        write(&mut stream, project, &revision, &schemas, bodies).await
+    if let Err(error) = write(
+        &mut stream,
+        project,
+        &revision,
+        &schemas,
+        &labels,
+        bodies,
+    )
+    .await
     {
         stream.abort().await?;
         return Err(error);
@@ -120,6 +132,7 @@ async fn write(
     project: &str,
     revision: &str,
     schemas: &Schemas,
+    labels: &crate::publication::document::file_labels::FileLabels,
     bodies: Vec<String>,
 ) -> Result<()> {
     let mut bodies = bodies.into_iter();
@@ -146,8 +159,7 @@ async fn write(
     .await?;
     for (schema, body) in schemas.schemas.values().zip(bodies) {
         let id = identity("schema-page", &[project, schema.iri.as_str()]);
-        // Named by path: file names such as schema.sql repeat.
-        let title = schema.path.as_str();
+        let title = labels.label(&schema.path);
         page(
             stream,
             project,
@@ -156,6 +168,13 @@ async fn write(
             title,
             &route::under(INDEX_ROUTE, &schema.path)?,
             body,
+        )
+        .await?;
+        fact(
+            stream,
+            &id,
+            term("navigationHint"),
+            oxrdf::Literal::new_simple_literal(&schema.path).into(),
         )
         .await?;
         fact(

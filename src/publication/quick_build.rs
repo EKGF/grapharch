@@ -6,6 +6,7 @@ mod configuration;
 mod configured;
 mod discover;
 mod document;
+mod folder_groups;
 mod overlay;
 pub(crate) mod pinned;
 mod plain;

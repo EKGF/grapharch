@@ -39,10 +39,7 @@ async fn every_schema_language_is_listed_with_its_level_and_entities()
         "xsd/berth.xsd | XML Schema | Unknown | 1",
     ]);
     let navigation = sidebar(&index);
-    assert!(
-        navigation.contains("db/schema.sql"),
-        "{navigation}"
-    );
+    assert!(navigation.contains("schema.sql"), "{navigation}");
     let sql = page(&site, "data/schemas/db/schema.sql");
     assert_eq!(texts(&sql, "main h2"), ["berth"]);
     assert_eq!(texts(&sql, "main h2 + ul li"), ["id", "length"]);

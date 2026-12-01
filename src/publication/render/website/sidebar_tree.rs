@@ -12,19 +12,25 @@ pub(super) struct SidebarLink<'a> {
     pub(super) route:   &'a str,
     pub(super) label:   &'a str,
     pub(super) current: bool,
+    /// A secondary description, such as a file's full path, shown as a
+    /// tooltip.
+    pub(super) hint:    Option<&'a str>,
 }
 
 impl SidebarLink<'_> {
     fn anchor(&self, prefix: &str) -> String {
         format!(
-            "<a href=\"{prefix}{}\"{}>{}</a>",
+            "<a href=\"{prefix}{}\"{}{}>{}</a>",
             esc(self.route),
             if self.current {
                 " aria-current=\"page\""
             } else {
                 ""
             },
-            esc(self.label)
+            self.hint
+                .map(|hint| format!(" title=\"{}\"", esc(hint)))
+                .unwrap_or_default(),
+            label(self.label)
         )
     }
 
@@ -53,3 +59,18 @@ impl SidebarLink<'_> {
 
 /// A list of rendered items.
 pub(super) fn list(items: &str) -> String { format!("<ul>{items}</ul>") }
+
+/// A label that may wrap only after `/` or `-`, never inside a word.
+pub(super) fn label(text: &str) -> String {
+    esc(text).replace('/', "/<wbr>").replace('-', "-<wbr>")
+}
+
+/// One titled group: the heading every sidebar uses, over its tree.
+pub(super) fn group(heading: &str, label: &str, items: &str) -> String {
+    format!(
+        "<p class=\"repository-eyebrow\">{heading}</p><nav \
+         aria-label=\"{}\">{}</nav>",
+        esc(label),
+        list(items)
+    )
+}

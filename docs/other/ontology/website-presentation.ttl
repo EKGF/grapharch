@@ -374,3 +374,11 @@ ga:subsectionPageClass a owl:ObjectProperty ;
     skos:scopeNote "Without it, every page of the subsection is listed and counted. The Modules subsection lists only module pages; its symbol pages are reached from them."@en ;
     rdfs:domain ga:SiteSubsection ;
     rdfs:range owl:Class .
+
+ga:navigationHint a owl:DatatypeProperty ;
+    rdfs:label "Navigation hint"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives a page's secondary description, such as the full path of the file it documents, shown as a tooltip on its sidebar link."@en ;
+    dct:description "Gives a page's secondary description, such as the full path of the file it documents, shown as a tooltip on its sidebar link."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .

@@ -112,7 +112,7 @@ pub fn current_tab(html: &Html) -> Vec<String> {
 }
 
 pub fn sidebar(html: &Html) -> String {
-    texts(html, ".repository-sidebar nav").join(" ")
+    texts(html, ".repository-sidebar-content").join(" ")
 }
 
 /// The rows of the first table in `main`: each row's cell texts and its

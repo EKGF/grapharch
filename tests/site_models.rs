@@ -40,7 +40,7 @@ async fn ontologies_taxonomies_and_shapes_are_data_subsections() -> Result<()> {
         (
             "data/shapes",
             "shapes/berth.ttl",
-            "Berth shape",
+            "Berth shapes",
             "Berth shape",
         ),
     ] {
@@ -65,7 +65,7 @@ async fn ontologies_taxonomies_and_shapes_are_data_subsections() -> Result<()> {
         );
     }
     let guides = sidebar(&page(&site, ""));
-    for model in ["Harbour ontology", "Vessel types", "Berth shape"] {
+    for model in ["Harbour ontology", "Vessel types", "Berth shapes"] {
         assert!(
             !guides.contains(model),
             "documentation sidebar lists {model}: {guides}"

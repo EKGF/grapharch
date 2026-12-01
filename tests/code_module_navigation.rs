@@ -79,8 +79,8 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             !html.contains("Rust ·"),
             "single-language label at {route}"
         );
-        // Modules is the one top-level branch of the Code sidebar, linking
-        // the overview; it is not repeated inside its own tree.
+        // Modules is the heading of the Code sidebar, linking the overview;
+        // it is not repeated inside its own tree.
         let tree = html
             .split("data-section=\"https://ekgf.org/ontology/grapharch#CodeSection\">")
             .nth(1)
@@ -89,9 +89,9 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             .next()
             .unwrap();
         assert!(
-            tree.starts_with("<ul><li><details") &&
-                tree.contains("<summary><a href=") &&
-                tree.contains("code/modules/\""),
+            tree.starts_with("<p class=\"repository-eyebrow\"><a href=") &&
+                tree.contains("code/modules/\"") &&
+                tree.contains("<nav aria-label=\"Modules\"><ul><li>"),
             "Modules heading must link to overview: {tree}"
         );
         assert_eq!(
