@@ -87,7 +87,12 @@ fn summary(distribution: &Distribution) -> String {
     "—".into()
 }
 
-pub(super) fn index(catalog: &Catalog) -> Result<String> {
+/// The index body; each row links the file's home page, at the relative
+/// source path that `targets` gives by repository path.
+pub(super) fn index(
+    catalog: &Catalog,
+    targets: &BTreeMap<String, String>,
+) -> Result<String> {
     let mut body = String::from(
         "The repository is one DCAT catalogue and dataset; each data file is \
          one distribution.\n\n| File | Format | Size | Modified | Preview \
@@ -96,9 +101,9 @@ pub(super) fn index(catalog: &Catalog) -> Result<String> {
     for distribution in catalog.distributions.values() {
         writeln!(
             body,
-            "| [{}]({}index.md) | {} | {} | {} | {} |",
+            "| [{}]({}) | {} | {} | {} | {} |",
             cell(&distribution.path),
-            &distribution.route[INDEX_ROUTE.len()..],
+            targets[&distribution.path],
             cell(&distribution.format),
             size(distribution.bytes),
             date(distribution.modified.as_ref()),
@@ -108,14 +113,23 @@ pub(super) fn index(catalog: &Catalog) -> Result<String> {
     Ok(body)
 }
 
+/// The distribution's metadata: the body of its own page, or, when the file
+/// is `homed` elsewhere, one section of that page.
 pub(super) fn detail(
     distribution: &Distribution,
     links: Option<&SourceLinks>,
     prefixes: &Prefixes,
+    homed: bool,
 ) -> Result<String> {
     let up = "../"
         .repeat(distribution.route[INDEX_ROUTE.len()..].matches('/').count());
-    let mut body = format!("[Datasets]({up}index.md)\n\n## Distribution\n\n");
+    // A section of another page nests its parts one level deeper.
+    let h = |level: usize| "#".repeat(level + usize::from(homed));
+    let mut body = if homed {
+        "## Distribution\n\n".to_owned()
+    } else {
+        format!("[Datasets]({up}index.md)\n\n## Distribution\n\n")
+    };
     writeln!(body, "- Path {}", code(&distribution.path))?;
     writeln!(
         body,
@@ -145,10 +159,11 @@ pub(super) fn detail(
         )?;
     }
     if !distribution.fields.is_empty() {
-        body.push_str(
-            "\n## Schema preview\n\n| # | Field | Type |\n| ---: | --- | --- \
+        body.push_str(&format!(
+            "\n{} Schema preview\n\n| # | Field | Type |\n| ---: | --- | --- \
              |\n",
-        );
+            h(2)
+        ));
         for (order, field) in distribution.fields.iter().enumerate() {
             writeln!(
                 body,
@@ -162,19 +177,20 @@ pub(super) fn detail(
     if let Some(statements) = distribution.statements {
         writeln!(
             body,
-            "\n## RDF content\n\n{statements} statements."
+            "\n{} RDF content\n\n{statements} statements.",
+            h(2)
         )?;
         usages(
             &mut body,
             prefixes,
-            "Classes",
+            &format!("{} Classes", h(3)),
             "Instances",
             &distribution.classes,
         )?;
         usages(
             &mut body,
             prefixes,
-            "Predicates",
+            &format!("{} Predicates", h(3)),
             "Statements",
             &distribution.predicates,
         )?;
@@ -200,7 +216,7 @@ fn usages(
     }
     write!(
         body,
-        "\n### {title}\n\n| Term | {column} |\n| --- | ---: |\n"
+        "\n{title}\n\n| Term | {column} |\n| --- | ---: |\n"
     )?;
     for (term, count) in usages {
         writeln!(

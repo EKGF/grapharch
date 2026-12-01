@@ -59,7 +59,10 @@ pub(super) async fn plain(
                 inputs.push(Arc::new(data));
                 data_only = true;
             }
-            if let Some(schema) = crate::publication::collect::data_schema::SchemaFile::new(
+            // Collected Python code is code: its home is Code, never Schemas.
+            let python_code =
+                inventory.python && path.extension().is_some_and(|ext| ext == "py");
+            if !python_code && let Some(schema) = crate::publication::collect::data_schema::SchemaFile::new(
                 &project,
                 &inventory.root,
                 path,

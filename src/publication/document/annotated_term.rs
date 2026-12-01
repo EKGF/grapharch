@@ -37,6 +37,7 @@ pub struct AnnotatedTermDocumentor {
     documented:         Arc<HashSet<NamedNode>>,
     source_annotations: bool,
     family_reference:   bool,
+    label_heading:      bool,
     arrangement:        super::skos::Decoration,
     ontology_context:   Option<NamedNode>,
     class_diagrams:     super::class_diagram::ClassDiagrams,
@@ -70,6 +71,7 @@ impl AnnotatedTermDocumentor {
             documented,
             source_annotations: false,
             family_reference: false,
+            label_heading: false,
             arrangement: super::skos::Decoration::default(),
             ontology_context: None,
             class_diagrams: super::class_diagram::ClassDiagrams::local(),
@@ -96,6 +98,13 @@ impl AnnotatedTermDocumentor {
     /// missing labels or definitions. Missing annotations become warnings.
     pub fn with_source_annotations(mut self) -> Self {
         self.source_annotations = true;
+        self
+    }
+
+    /// Head the term with its label, else its compact IRI, and show its IRI
+    /// once beside the predicate table.
+    pub(crate) fn with_label_heading(mut self) -> Self {
+        self.label_heading = true;
         self
     }
 
@@ -718,22 +727,23 @@ impl Documentor for AnnotatedTermDocumentor {
         let individual = types.iter().any(|(iri, _)| {
             iri.as_str() == "http://www.w3.org/2002/07/owl#NamedIndividual"
         });
-        let heading = if self.family_reference {
-            if label.is_empty() {
-                self.compact(&self.subject)
+        let heading =
+            if self.family_reference || (self.label_heading && !individual) {
+                if label.is_empty() {
+                    self.compact(&self.subject)
+                } else {
+                    label.join("; ")
+                }
+            } else if individual {
+                let name = if label.is_empty() {
+                    self.compact(&self.subject)
+                } else {
+                    label.join("; ")
+                };
+                format!("Named individual: {name}")
             } else {
-                label.join("; ")
-            }
-        } else if individual {
-            let name = if label.is_empty() {
                 self.compact(&self.subject)
-            } else {
-                label.join("; ")
             };
-            format!("Named individual: {name}")
-        } else {
-            self.compact(&self.subject)
-        };
         let mut individual_summary = String::new();
         if individual {
             let (roles, classes): (Vec<_>, Vec<_>) =
@@ -792,7 +802,11 @@ impl Documentor for AnnotatedTermDocumentor {
                 .collect::<Vec<_>>()
                 .join("\n\n"),
             crate::publication::table_subject::Subject::new(
-                self.compact(&self.subject),
+                if self.label_heading {
+                    self.subject.as_str().to_owned()
+                } else {
+                    self.compact(&self.subject)
+                },
                 self.subject.as_str().to_owned()
             )?
             .markdown()?,
@@ -850,7 +864,10 @@ impl Documentor for AnnotatedTermDocumentor {
             body.len() <= 256 * 1024,
             "annotated term fragment exceeds byte budget"
         );
-        hash.update([u8::from(self.source_annotations)]);
+        hash.update([
+            u8::from(self.source_annotations),
+            u8::from(self.label_heading),
+        ]);
         hash.update(body.as_bytes());
         let revision = format!(
             "annotated-term-v7:{}:{}",

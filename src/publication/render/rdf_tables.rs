@@ -49,23 +49,39 @@ pub(super) fn subjects(
 pub(super) fn subject_html(
     subject: &crate::publication::table_subject::Subject,
 ) -> String {
-    let identifier = super::markup::html_escape(&subject.identifier);
-    let iri = super::markup::html_escape(&subject.iri);
+    let row = |value: &str| {
+        format!(
+            "<tr><td colspan=\"2\" \
+             style=\"text-align:center\"><code>{}</code></td></tr>",
+            super::markup::html_escape(value)
+        )
+    };
+    // An identifier that is the IRI itself is shown once.
+    if subject.identifier == subject.iri {
+        return row(&subject.iri);
+    }
     format!(
-        "<tr><td colspan=\"2\" \
-         style=\"text-align:center\"><code>{identifier}</code></td></\
-         tr><tr><td colspan=\"2\" \
-         style=\"text-align:center\"><code>{iri}</code></td></tr>"
+        "{}{}",
+        row(&subject.identifier),
+        row(&subject.iri)
     )
 }
 pub(super) fn subject_typst(
     subject: &crate::publication::table_subject::Subject,
 ) -> String {
+    let cell = |value: &str| {
+        format!(
+            "table.cell(colspan: 2, align: center)[{}],",
+            Breakable::table(value, true).raw()
+        )
+    };
+    if subject.identifier == subject.iri {
+        return cell(&subject.iri);
+    }
     format!(
-        "table.cell(colspan: 2, align: center)[{}],table.cell(colspan: 2, \
-         align: center)[{}],",
-        Breakable::table(&subject.identifier, true).raw(),
-        Breakable::table(&subject.iri, true).raw()
+        "{}{}",
+        cell(&subject.identifier),
+        cell(&subject.iri)
     )
 }
 
@@ -93,6 +109,18 @@ mod tests {
         assert!(!typst.contains("Identifier:") && !typst.contains("IRI:"));
         assert_eq!(typst.matches("align: center").count(), 2);
         assert!(include_str!("typst/theme.typ").contains("y == header-row"));
+        let same = crate::publication::table_subject::Subject::new(
+            "urn:uuid:1".into(),
+            "urn:uuid:1".into(),
+        )?;
+        assert_eq!(
+            subject_html(&same).matches("urn:uuid:1").count(),
+            1
+        );
+        assert_eq!(
+            subject_typst(&same).matches("table.cell").count(),
+            1
+        );
 
         assert!(typst.contains("table.cell(colspan: 2,"));
         assert!(

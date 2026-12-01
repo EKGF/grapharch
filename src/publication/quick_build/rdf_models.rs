@@ -45,7 +45,7 @@ impl ModelKind {
         }
     }
 
-    fn subsection(self) -> NamedNode {
+    pub(super) fn subsection(self) -> NamedNode {
         term(match self {
             Self::Ontology => "OntologiesSubsection",
             Self::Shapes => "ShapesSubsection",
@@ -80,10 +80,11 @@ impl ModelKind {
     /// resource that names the page. A file whose SHACL shapes outnumber its
     /// OWL classes and properties is a shape set, even if it also declares
     /// an ontology; otherwise an ontology comes first, then shapes, then a
-    /// taxonomy.
+    /// taxonomy. A file that declares classes or properties without an
+    /// `owl:Ontology` is a vocabulary: an ontology without a naming resource.
     pub(super) async fn of(
         source: &RevisionView,
-    ) -> Result<Option<(Self, NamedNode)>> {
+    ) -> Result<Option<(Self, Option<NamedNode>)>> {
         let ontology = first(source, Self::Ontology.classes()).await?;
         let shapes = count(source, Self::Shapes.classes()).await?;
         let terms = count(source, &OWL_TERMS).await?;
@@ -96,16 +97,30 @@ impl ModelKind {
                         .expect("counted shapes exist")
                 },
             };
-            return Ok(Some((Self::Shapes, root)));
+            return Ok(Some((Self::Shapes, Some(root))));
         }
         if let Some(ontology) = ontology {
-            return Ok(Some((Self::Ontology, ontology)));
+            return Ok(Some((Self::Ontology, Some(ontology))));
         }
-        Ok(first(source, Self::Taxonomy.classes())
-            .await?
-            .map(|scheme| (Self::Taxonomy, scheme)))
+        if let Some(scheme) = first(source, Self::Taxonomy.classes()).await? {
+            return Ok(Some((Self::Taxonomy, Some(scheme))));
+        }
+        Ok((count(source, &VOCABULARY_TERMS).await? > 0)
+            .then_some((Self::Ontology, None)))
     }
 }
+
+/// The classes of terms a vocabulary declares, with or without an ontology
+/// header.
+const VOCABULARY_TERMS: [&str; 7] = [
+    "http://www.w3.org/2002/07/owl#Class",
+    "http://www.w3.org/2000/01/rdf-schema#Class",
+    "http://www.w3.org/2002/07/owl#ObjectProperty",
+    "http://www.w3.org/2002/07/owl#DatatypeProperty",
+    "http://www.w3.org/2002/07/owl#AnnotationProperty",
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property",
+    "http://www.w3.org/2000/01/rdf-schema#Datatype",
+];
 
 /// The classes of OWL terms an ontology defines.
 const OWL_TERMS: [&str; 4] = [

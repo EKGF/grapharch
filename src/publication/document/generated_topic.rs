@@ -1,0 +1,135 @@
+//! A generated Markdown topic that a documentor adds to a page another
+//! documentor owns, such as a file's distribution metadata on its home page.
+use {
+    crate::publication::{
+        RDF_TYPE,
+        dataset::identity,
+        term,
+        writer::ContributionStream,
+    },
+    anyhow::Result,
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+};
+
+/// One contribution's generated topics.
+pub(crate) struct GeneratedTopics {
+    processor:    NamedNode,
+    contribution: NamedNode,
+    revision:     NamedNode,
+}
+
+impl GeneratedTopics {
+    /// Declare the contribution that the topics belong to.
+    pub(crate) async fn begin(
+        stream: &mut ContributionStream,
+        project: &str,
+        processor: &str,
+        source: &str,
+        revision: &NamedNode,
+    ) -> Result<Self> {
+        let processor = NamedNode::new(processor)?;
+        let contribution = identity("contribution", &[
+            project,
+            processor.as_str(),
+            source,
+        ]);
+        for (subject, field, object) in [
+            (
+                &processor,
+                "type",
+                Term::from(term("DocumentorUse")),
+            ),
+            (&contribution, "type", term("Contribution").into()),
+            (
+                &contribution,
+                "project",
+                NamedNode::new(project)?.into(),
+            ),
+            (
+                &contribution,
+                "processor",
+                processor.clone().into(),
+            ),
+            (
+                &contribution,
+                "source",
+                Literal::new_simple_literal(source).into(),
+            ),
+            (
+                &contribution,
+                "revision",
+                Literal::new_simple_literal(revision.as_str()).into(),
+            ),
+        ] {
+            stream.write(fact(subject, field, object)).await?;
+        }
+        Ok(Self {
+            processor,
+            contribution,
+            revision: revision.clone(),
+        })
+    }
+
+    /// Add a Markdown topic to `page` at `order` among its fragments.
+    pub(crate) async fn add(
+        &self,
+        stream: &mut ContributionStream,
+        page: &NamedNode,
+        key: &str,
+        body: &str,
+        order: u32,
+    ) -> Result<()> {
+        let topic = identity("generated-topic", &[
+            self.processor.as_str(),
+            page.as_str(),
+            key,
+        ]);
+        let fragment = identity("generated-topic-fragment", &[topic.as_str()]);
+        for (subject, field, object) in [
+            (&page.clone(), "topic", Term::from(topic.clone())),
+            (&topic, "type", term("Topic").into()),
+            (&topic, "partOf", page.clone().into()),
+            (&topic, "fragment", fragment.clone().into()),
+            (&fragment, "type", term("Fragment").into()),
+            (&fragment, "subject", topic.clone().into()),
+            (&fragment, "partOf", page.clone().into()),
+            (
+                &fragment,
+                "format",
+                Literal::new_simple_literal("text/markdown").into(),
+            ),
+            (
+                &fragment,
+                "body",
+                Literal::new_simple_literal(body).into(),
+            ),
+            (&fragment, "order", Literal::from(order).into()),
+            (
+                &fragment,
+                "inputRevision",
+                self.revision.clone().into(),
+            ),
+            (
+                &fragment,
+                "contribution",
+                self.contribution.clone().into(),
+            ),
+        ] {
+            stream.write(fact(subject, field, object)).await?;
+        }
+        Ok(())
+    }
+}
+
+fn fact(subject: &NamedNode, field: &str, object: Term) -> Quad {
+    Quad::new(
+        subject.clone(),
+        if field == "type" {
+            NamedNode::new_unchecked(RDF_TYPE)
+        } else {
+            term(field)
+        },
+        object,
+        GraphName::DefaultGraph,
+    )
+}

@@ -154,7 +154,7 @@ async fn shared_rdf_subjects_render_once_and_survive_source_removal()
     assert!(
         publication
             .directory
-            .join("reference/zzduplicatettl/index.html")
+            .join("data/datasets/zzduplicate.ttl/index.html")
             .exists()
     );
     Ok(())

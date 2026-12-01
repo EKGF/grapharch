@@ -74,9 +74,9 @@ graph, so a site rendered from an exported graph has the same sections.
 | --- | --- | --- | --- |
 | Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
-| Data | Datasets | 10 | one page per data file, see below |
+| Data | Datasets | 10 | one page per data file homed there, see [one home per file](#one-home-per-file) |
 | Data | Data Elements | 20 | one page per declared data element concept |
-| Data | Ontologies | 30 | one page per RDF file that declares an `owl:Ontology` |
+| Data | Ontologies | 30 | one page per RDF file that declares an `owl:Ontology`, or classes or properties without one |
 | Data | Taxonomies | 40 | one page per RDF file that declares a `skos:ConceptScheme` |
 | Data | Shapes | 50 | one page per RDF file that declares SHACL node or property shapes |
 | Data | Schemas | 60 | one page per database or data schema file, see below |
@@ -115,21 +115,61 @@ A preview records at most 256 fields; `ga:previewTruncated` marks one that
 stopped at its budget. The vocabulary is in
 [`data.ttl`](../other/ontology/data.ttl).
 
-## Ontologies, taxonomies and shapes
+## One home per file
 
-Every RDF file still gets one reference page documenting the named subjects
-it contributes first, with the same term, SKOS and shape rendering as before.
-A file whose SHACL node and property shapes outnumber its OWL classes and
-properties is a shape set at `/data/shapes/<file>/`, even when it also
-declares an `owl:Ontology`; otherwise a file that declares an ontology is
-placed in Ontologies at `/data/ontologies/<file>/`, and one with a
-`skos:ConceptScheme` in Taxonomies at `/data/taxonomies/<file>/`. The page is
-named after the declared ontology, or else the first shape or concept
-scheme. Each subsection's index page lists
-its files with the number of terms they document. Other RDF files keep their
-`/reference/<file>/` page under Documentation, and an RDF file that serves as
-the home page stays the home page. Every RDF file is also a distribution in
-Datasets.
+Every data, schema and RDF file has exactly one home: one page, in one
+section and at most one subsection, wherever the file sits in the
+repository. A file in `src/` or `docs/` is placed by what it contains, not
+by its folder. Authored Markdown is Documentation, source code is Code, and
+data and RDF artefacts are Data. A zero-configuration build decides each
+file's home once, before any of its pages is written, and records it as a
+`ga:SourceFile` with `ga:filePath`, `ga:homePage`, `ga:homeSection` and,
+in Data, `ga:homeSubsection`. Website binding fails the build when a file
+has a page besides its home page, or when that page is in another
+subsection.
+
+The home follows the most specific thing the file declares, in this order:
+
+| The file | Home |
+| --- | --- |
+| the RDF file that serves as the home page, when there is no README | Documentation, the home page |
+| an RDF file whose SHACL node and property shapes outnumber its OWL classes and properties | Data → Shapes, `/data/shapes/<file>/` |
+| an RDF file that declares an `owl:Ontology` | Data → Ontologies, `/data/ontologies/<file>/` |
+| an RDF file that declares a `skos:ConceptScheme` | Data → Taxonomies, `/data/taxonomies/<file>/` |
+| an RDF file that declares classes or properties (`owl:Class`, `rdfs:Class`, `rdf:Property` and the OWL property kinds) without an `owl:Ontology`: a vocabulary | Data → Ontologies |
+| a schema file | Data → Schemas |
+| any other data file, RDF instance data included | Data → Datasets, `/data/datasets/<path>/` |
+
+Datasets is the DCAT catalogue, so its index lists every distribution, but
+a file homed in another subsection links to that home page instead of having
+a second page: the Datasets sidebar lists only the files homed in Datasets,
+and the landing page counts only those. The distribution metadata, such as
+format, size, download link and preview, is a **Distribution** section at
+the end of the file's home page, wherever that is. Folding the metadata
+into the one page keeps a file to one sidebar entry and one URL; a separate
+"RDF reference" subsection would have listed each RDF file twice again.
+
+A Python file in a repository with a `pyproject.toml` is collected code;
+its home is Code, and it is not also read as a schema.
+
+## RDF pages
+
+An RDF file's page documents the named subjects it contributes first, with
+the same term, SKOS and shape rendering in every subsection. Vocabulary
+terms, the subjects typed with an RDF, RDFS, OWL, SKOS or SHACL class, come
+first, each headed by its label, or else its compact IRI, with its IRI shown
+once above its predicate table. The other subjects, instances of the file's
+or other classes, follow under one **N instances** heading, so the page
+outline lists the terms and a single entry for the instances. A subject
+already documented by an earlier file is not repeated; a file whose subjects
+are all documented elsewhere lists those files instead.
+
+A page in Data is labelled like every other file page, with the file name,
+or the folder's README title or humanised folder name where names collide,
+and the full path as its tooltip. An ontology, taxonomy or shape set with a
+declared ontology, concept scheme or shape is named after it instead. Each
+model subsection's index page lists its files with the number of subjects
+they document.
 
 ## Schemas
 

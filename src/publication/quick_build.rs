@@ -6,6 +6,7 @@ mod configuration;
 mod configured;
 mod discover;
 mod document;
+mod file_placement;
 mod folder_groups;
 mod overlay;
 pub(crate) mod pinned;
@@ -13,6 +14,8 @@ mod plain;
 mod quads;
 mod rdf_models;
 mod rdf_pages;
+mod rdf_sources;
+mod rdf_topics;
 mod request;
 
 pub use request::{BuildOptions, BuildRequest};
