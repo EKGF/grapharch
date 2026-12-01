@@ -172,20 +172,26 @@ pub(crate) fn validate_with(
                     if remote_image && name == "href" {
                         continue; // checked against the allowlist above
                     }
+                    if name == "requiredfeatures" &&
+                        super::svg_foreign_object::ForeignObject::feature_strings(
+                            attribute.value(),
+                        )
+                    {
+                        continue; // a feature test, never fetched
+                    }
+
                     let value = attribute.value();
-                    let compact = value
-                        .to_ascii_lowercase()
-                        .chars()
-                        .filter(|c| !c.is_whitespace())
-                        .collect::<String>();
                     ensure!(
-                        !value.contains('\\') &&
-                            compact
-                                .split("url(")
-                                .skip(1)
-                                .all(|v| v.starts_with('#')),
+                        !value.contains('\\'),
                         "SVG escaped or external CSS URLs are unsupported"
                     );
+                    let compact = super::svg_css::without_embedded(
+                        &value
+                            .to_ascii_lowercase()
+                            .chars()
+                            .filter(|c| !c.is_whitespace())
+                            .collect::<String>(),
+                    )?;
                     ensure!(
                         !name.starts_with("on"),
                         "SVG event handlers are unsupported"
@@ -222,23 +228,22 @@ pub(crate) fn validate_with(
                         .filter_map(|node| node.text())
                         .collect::<String>()
                         .to_ascii_lowercase();
-                    let compact = css
-                        .chars()
-                        .filter(|c| !c.is_whitespace())
-                        .collect::<String>();
                     ensure!(
-                        !css.contains('\\') &&
-                            compact
-                                .split("url(")
-                                .skip(1)
-                                .all(|v| v.starts_with('#')),
+                        !css.contains('\\'),
                         "SVG escaped or external CSS URLs are unsupported"
                     );
+                    // Embedded fonts and images are removed before the
+                    // scheme checks, which then see only the rules.
+                    let compact = super::svg_css::without_embedded(
+                        &css.chars()
+                            .filter(|c| !c.is_whitespace())
+                            .collect::<String>(),
+                    )?;
                     ensure!(
-                        !css.contains("@import") &&
-                            !css.contains("http") &&
-                            !css.contains("file:") &&
-                            !css.contains("data:"),
+                        !compact.contains("@import") &&
+                            !compact.contains("http") &&
+                            !compact.contains("file:") &&
+                            !compact.contains("data:"),
                         "SVG external styles are unsupported"
                     );
                 }

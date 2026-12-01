@@ -43,24 +43,25 @@ impl LabelElement {
         matches!(
             attribute,
             "style" | "class" | "dir" | "lang" | "title" | "align"
-        ) || match self {
-            Self::Inline => matches!(attribute, "color" | "face" | "size"),
-            Self::Table => {
-                matches!(
-                    attribute,
-                    "colspan" |
-                        "rowspan" |
-                        "valign" |
-                        "width" |
-                        "height" |
-                        "border" |
-                        "cellpadding" |
-                        "cellspacing"
-                )
-            },
-            Self::List => matches!(attribute, "start" | "type" | "value"),
-            Self::Block | Self::Break => false,
-        }
+        ) || attribute.starts_with("data-") ||
+            match self {
+                Self::Inline => matches!(attribute, "color" | "face" | "size"),
+                Self::Table => {
+                    matches!(
+                        attribute,
+                        "colspan" |
+                            "rowspan" |
+                            "valign" |
+                            "width" |
+                            "height" |
+                            "border" |
+                            "cellpadding" |
+                            "cellspacing"
+                    )
+                },
+                Self::List => matches!(attribute, "start" | "type" | "value"),
+                Self::Block | Self::Break => false,
+            }
     }
 }
 
@@ -68,6 +69,16 @@ impl LabelElement {
 pub(crate) struct ForeignObject;
 
 impl ForeignObject {
+    /// Whether `value` lists only SVG 1.1 feature strings.
+    pub(crate) fn feature_strings(value: &str) -> bool {
+        value.split_whitespace().all(|feature| {
+            feature.starts_with(SVG11_FEATURE) &&
+                feature[SVG11_FEATURE.len()..]
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric())
+        })
+    }
+
     /// Validate one `<foreignObject>` element and everything beneath it.
     pub(crate) fn validate(element: roxmltree::Node<'_, '_>) -> Result<()> {
         for attribute in element.attributes() {
@@ -81,12 +92,7 @@ impl ForeignObject {
                 "style" => Self::style(value)?,
                 "requiredfeatures" => {
                     ensure!(
-                        value.split_whitespace().all(|feature| {
-                            feature.starts_with(SVG11_FEATURE) &&
-                                feature[SVG11_FEATURE.len()..]
-                                    .bytes()
-                                    .all(|b| b.is_ascii_alphanumeric())
-                        }),
+                        Self::feature_strings(value),
                         "SVG foreignObject requires only SVG 1.1 feature \
                          strings"
                     )
@@ -134,6 +140,9 @@ impl ForeignObject {
             );
             if attr == "style" {
                 Self::style(attribute.value())?;
+            } else if attr.starts_with("data-") {
+                // Browsers never load or run a data attribute, so its
+                // value, such as draw.io's data-font-src URL, is inert.
             } else {
                 Self::plain(attribute.value())?;
             }
