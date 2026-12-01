@@ -200,7 +200,9 @@ ga:DefinedTerm a owl:Class ;
 
 ga:FletcherDiagram a owl:Class ;
     rdfs:label "Fletcher diagram"@en ;
-    dct:description "A retained, explicitly configured Typst source that documents into one SVG image asset."@en .
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An authored Typst source retained with a publication so a documentor can produce a reusable Fletcher diagram as an SVG image asset."@en ;
+    dct:description "An authored Typst source retained with a publication so a documentor can produce a reusable Fletcher diagram as an SVG image asset."@en .
 
 ga:Example a owl:Class ;
     rdfs:label "Specification example"@en ;
