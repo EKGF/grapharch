@@ -123,15 +123,10 @@ All main pushes now select that full candidate graph.
 The reused compiler job must also have passed the portable release dependency
 guard; source proof cannot omit the TLS and unused-PDF-engine checks.
 
-The default increment is a **patch**, for example `0.2.2` to `0.2.3`.
-For an automatic minor release, explicitly put the trailer
-`GraphArch-Release-Bump: minor` in the main push's head commit before its full
-candidate runs. Ordinary `feat` or breaking-change markers never select a
-larger increment. Conflicting trailers and a `major` trailer fail.
-Maintainers can explicitly select `minor` in the automatic-release manual
-workflow and supply the successful full candidate run ID. Automatic major
-increments are forbidden; a major release requires separate user approval of
-its exact version and scope and the existing reviewed release procedure.
+Every release is a **patch** bump, for example `0.2.2` to `0.2.3`, including
+breaking changes and new APIs. There is no minor or major increment: a
+`GraphArch-Release-Bump:` trailer fails the reservation, and release
+verification rejects any version whose patch number is `0`.
 
 Release notes start with a **Breaking changes** section when the release
 contains commits marked with `!` or a `BREAKING CHANGE:` (or `BREAKING-CHANGE:`)

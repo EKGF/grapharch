@@ -1,4 +1,4 @@
-"""Reserve one patch or explicitly selected minor release from a fully verified, current main push."""
+"""Reserve the next patch release from a fully verified, current main push."""
 import argparse
 import json
 import os
@@ -36,7 +36,7 @@ def eligible(run, jobs, repository):
             and REQUIRED_JOBS <= {j['name'] for j in jobs if j['conclusion'] == 'success'})
 
 
-def next_version(current, tags, bump="patch"):
+def next_version(current, tags):
     source = tuple(map(int, current.split('.')))
     published = []
     for tag in tags:
@@ -50,21 +50,14 @@ def next_version(current, tags, bump="patch"):
     major, minor, patch = max(versions)
     if major != versions[0][0]:
         raise ValueError('published major differs from source; explicit review required')
-    if bump == 'patch':
-        return f'{major}.{minor}.{patch + 1}'
-    if bump == 'minor':
-        return f'{major}.{minor + 1}.0'
-    raise ValueError('automatic major releases are forbidden')
+    # Every release is a patch bump, including breaking changes.
+    return f'{major}.{minor}.{patch + 1}'
 
 
-def select_bump(message, override):
-    signals = [line.removeprefix('GraphArch-Release-Bump: ').strip()
-               for line in message.splitlines() if line.startswith('GraphArch-Release-Bump:')]
-    if len(signals) > 1 or any(signal not in ('patch', 'minor') for signal in signals):
-        raise ValueError('release signal must be a single patch or minor trailer; major requires separate approval')
-    if override not in ('auto', 'patch', 'minor'):
-        raise ValueError('unsupported release override')
-    return override if override != 'auto' else (signals[0] if signals else 'patch')
+def reject_bump_signal(message):
+    """Releases are always patch bumps; a bump trailer is a mistake, not a request."""
+    if any(line.startswith('GraphArch-Release-Bump:') for line in message.splitlines()):
+        raise ValueError('releases are always patch bumps; remove the GraphArch-Release-Bump trailer')
 
 
 # Workflows whose successful push run on the exact source commit authorizes a
@@ -88,12 +81,12 @@ def verify_proof(repository, run_id, source):
             raise ValueError(f'release requires successful {name} for the same source')
 
 
-def prepare(repository, run_id, output, bump):
+def prepare(repository, run_id, output):
     run = api(f'repos/{repository}/actions/runs/{run_id}')
     source = run['head_sha']
     verify_proof(repository, run_id, source)
     subprocess.run(['git', 'fetch', 'origin', 'main', '--tags'], check=True)
-    bump = select_bump(git('show', '-s', '--format=%B', source), bump)
+    reject_bump_signal(git('show', '-s', '--format=%B', source))
     main = git('rev-parse', 'origin/main')
     message = git('show', '-s', '--format=%B', main)
     marker = f'GraphArch-Release-Source: {source}'
@@ -124,7 +117,7 @@ def prepare(repository, run_id, output, bump):
     else:
         subprocess.run(['git', 'checkout', '--detach', source], check=True)
         current = tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))['package']['version']
-        version = next_version(current, git('tag', '--list', 'v*').splitlines(), bump)
+        version = next_version(current, git('tag', '--list', 'v*').splitlines())
         manifest = Path('Cargo.toml')
         manifest.write_text(manifest.read_text(encoding='utf-8').replace(
             f'version = "{current}"', f'version = "{version}"', 1),
@@ -167,6 +160,8 @@ def verify_release(repository, run_id, revision, source):
     new = tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))['package']['version']
     if new.split('.')[0] != old.split('.')[0] or tuple(map(int, new.split('.'))) <= tuple(map(int, old.split('.'))):
         raise ValueError('release cannot automatically change major or decrease version')
+    if new.split('.')[2] == '0':
+        raise ValueError('releases are always patch bumps; a .0 version is a minor or major bump')
     # Compare metadata semantics too: arbitrary edits inside allowed files are forbidden.
     for name in FILES:
         before = git('show', f'{source}:{name}')
@@ -197,10 +192,9 @@ def main():
     parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY'))
     parser.add_argument('--revision')
     parser.add_argument('--source')
-    parser.add_argument('--bump', choices=('auto', 'patch', 'minor'), default='auto')
     args = parser.parse_args()
     if args.command == 'prepare':
-        prepare(args.repository, args.run, Path(os.environ['GITHUB_OUTPUT']), args.bump)
+        prepare(args.repository, args.run, Path(os.environ['GITHUB_OUTPUT']))
     else:
         verify_release(args.repository, args.run, args.revision, args.source)
 
