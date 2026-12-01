@@ -24,6 +24,10 @@ ga:PlantUmlFileCollector a ga:Collector ;
     rdfs:label "PlantUML file collector"@en ;
     dct:description "Collects authored PlantUML diagrams and their bounded local include closure, retaining the rendered SVG and source provenance."@en .
 
+ga:FletcherFileCollector a ga:Collector ;
+    rdfs:label "Fletcher file collector"@en ;
+    dct:description "Collects authored Typst and Fletcher diagram source for retained SVG publication."@en .
+
 ga:RdfFileCollector a ga:Collector ;
     rdfs:label "RDF file collector"@en ;
     dct:description "Parses an explicitly selected RDF file into native assertions, preserving its source and revision."@en .

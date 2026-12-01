@@ -14,6 +14,7 @@ pub(crate) enum CollectorKind {
     RepositoryPublications,
     DocumentationNavigation,
     PlantUmlFile,
+    FletcherFile,
     MarkdownFile,
     SparqlFile,
     W3cPublishedSpecification,
@@ -34,6 +35,7 @@ impl CollectorKind {
             "https://ekgf.org/ontology/grapharch#AuthoredUseCasesCollector" => Ok(Self::AuthoredUseCases),
             "https://ekgf.org/ontology/grapharch#RepositoryPublicationsCollector" => Ok(Self::RepositoryPublications),
             "https://ekgf.org/ontology/grapharch#DocumentationNavigationCollector" => Ok(Self::DocumentationNavigation),
+            "https://ekgf.org/ontology/grapharch#FletcherFileCollector" => Ok(Self::FletcherFile),
             "https://ekgf.org/ontology/grapharch#PlantUmlFileCollector" => Ok(Self::PlantUmlFile),
             "https://ekgf.org/ontology/grapharch#MarkdownFileCollector" => Ok(Self::MarkdownFile),
             "https://ekgf.org/ontology/grapharch#SparqlFileCollector" => Ok(Self::SparqlFile),
@@ -52,5 +54,19 @@ impl CollectorKind {
     /// contributions, so they run after the source collectors of a build.
     pub(crate) fn reads_collected_people(self) -> bool {
         matches!(self, Self::OrcidPerson | Self::GitHubContributor)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fletcher_is_an_explicit_diagram_collector() -> Result<()> {
+        let kind = CollectorKind::from_node(&crate::publication::term(
+            "FletcherFileCollector",
+        ))?;
+        assert!(!kind.reads_collected_people());
+        Ok(())
     }
 }

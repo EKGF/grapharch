@@ -157,6 +157,7 @@ pub(crate) async fn collect_with_configuration(
         .await?;
 
         super::document::plantuml::document(&dataset, project, &writer).await?;
+        super::document::fletcher::document(&dataset, project, &writer).await?;
         super::document::use_cases::authored::document(
             &dataset, project, &writer,
         )

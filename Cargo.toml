@@ -49,9 +49,10 @@ const_format = "0.2.34"
 clap = { version = "4.5.32", features = ["derive"] }
 clap-verbosity-flag = { version = "3.0.2", features = ["tracing"] }
 syntect = { version = "5.2.0", default-features = false, features = ["parsing", "regex-fancy", "yaml-load"] }
-typst = "0.15.1"
+typst = "=0.15.1"
 typst-pdf = "0.15.1"
 typst-layout = "0.15.1"
+typst-svg = "=0.15.1"
 chrono = { version = "0.4", features = ["serde"] }
 quick-error = "2.0.1"
 typst-kit = { version = "0.15.1", default-features = false, features = ["embedded-fonts", "scan-fonts"] }

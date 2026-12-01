@@ -112,6 +112,7 @@ pub(crate) fn validate_with(
                 "image must have an SVG namespace root"
             );
             let mut count = 0;
+            let mut glyphs = super::svg_glyphs::Glyphs::new(root);
             for element in document.descendants() {
                 ensure!(
                     element.pi().is_none_or(|pi| {
@@ -157,7 +158,6 @@ pub(crate) fn validate_with(
                                 "object" |
                                 "embed" |
                                 "image" |
-                                "use" |
                                 "audio" |
                                 "video" |
                                 "animate" |
@@ -166,7 +166,16 @@ pub(crate) fn validate_with(
                         ),
                     "unsupported active or external SVG element: {tag}"
                 );
+                if tag == "use" {
+                    glyphs.validate_use(element)?;
+                }
                 for attribute in element.attributes() {
+                    ensure!(
+                        attribute.namespace() !=
+                            Some("http://www.w3.org/XML/1998/namespace") ||
+                            attribute.name() != "base",
+                        "SVG base URLs are unsupported"
+                    );
                     let name = attribute.name().to_ascii_lowercase();
                     if remote_image && name == "href" {
                         continue; // checked against the allowlist above
@@ -280,6 +289,47 @@ fn is_foreign_object(node: roxmltree::Node<'_, '_>) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn svg_glyph_reuse_is_local_and_non_recursive() {
+        let svg = |definition: &str, usage: &str| {
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><defs>{definition}</defs>{usage}</svg>"#
+            )
+        };
+        let glyph = r#"<symbol id="glyph" overflow="visible"><path d="M0 0h10v10Z"/></symbol>"#;
+        let usage = r##"<g><use xlink:href="#glyph" x="5" y="7"/></g>"##;
+        let valid = svg(glyph, usage);
+        assert!(super::validate(valid.as_bytes(), "image/svg+xml").is_ok());
+        for invalid in [
+            svg(
+                glyph,
+                r#"<use href="https://example.org/diagram.svg#glyph"/>"#,
+            ),
+            svg(
+                glyph,
+                r##"<g xml:base="/elsewhere"><use href="#glyph"/></g>"##,
+            ),
+            svg(
+                glyph,
+                r##"<use href="#glyph" xlink:href="#glyph"/>"##,
+            ),
+            svg(&format!("{glyph}{glyph}"), usage),
+            svg(
+                r##"<symbol id="glyph"><use href="#glyph"/></symbol>"##,
+                usage,
+            ),
+            svg(
+                r#"<symbol id="glyph"><image href="https://example.org/image.png"/></symbol>"#,
+                usage,
+            ),
+        ] {
+            assert!(
+                super::validate(invalid.as_bytes(), "image/svg+xml").is_err(),
+                "{invalid}"
+            );
+        }
+    }
+
     #[test]
     fn svg_image_elements_need_an_allowed_host() {
         use crate::publication::remote_image::{
