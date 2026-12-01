@@ -1,8 +1,12 @@
-//! A section's sidebar: one group per subsection with pages, each headed by
-//! its index page and listing the subsection's pages as a tree.
+//! A section's sidebar: each subsection with pages is a top-level branch,
+//! headed by its index page, over the subsection's page tree. It renders
+//! through the shared sidebar tree, as the Documentation sidebar does.
 use {
     super::SiteSections,
-    crate::publication::render::markup::html_escape as esc,
+    crate::publication::render::{
+        markup::html_escape as esc,
+        website::sidebar_tree::{SidebarLink, list},
+    },
     anyhow::{Result, ensure},
     std::collections::BTreeSet,
 };
@@ -30,7 +34,11 @@ impl SiteSections {
             );
             cursor = self.pages.get(id).and_then(|p| p.parent.as_deref());
         }
-        let mut groups = String::new();
+        let landing = self
+            .pages
+            .get(active)
+            .is_some_and(|page| page.membership.landing);
+        let mut items = String::new();
         for subsection in self.catalogue.subsections_of(section) {
             let Some((index, page)) = self.pages.iter().find(|(_, page)| {
                 page.membership.index &&
@@ -39,27 +47,30 @@ impl SiteSections {
             }) else {
                 continue
             };
-            let mut entries = String::new();
+            let link = SidebarLink {
+                id:      index,
+                route:   &page.route,
+                label:   &subsection.label,
+                current: index == active,
+            };
+            let mut children = String::new();
             for child in self.children.get(index).into_iter().flatten() {
-                entries.push_str(
-                    &self.entry(child, active, prefix, &ancestors, 0)?,
+                children.push_str(
+                    &self.item(child, active, prefix, &ancestors, 0)?,
                 );
             }
-            groups.push_str(&format!(
-                "<p class=\"sidebar-section-title\">{}</p>{}",
-                self.link(
-                    index,
-                    &page.route,
-                    &subsection.label,
-                    active,
-                    prefix
-                ),
-                if entries.is_empty() {
-                    String::new()
+            items.push_str(
+                &if children.is_empty() {
+                    link.leaf(prefix)
                 } else {
-                    format!("<ul>{entries}</ul>")
-                }
-            ));
+                    // The landing page shows every subsection unfolded.
+                    link.branch(
+                        prefix,
+                        landing || ancestors.contains(index.as_str()),
+                        &children,
+                    )
+                },
+            );
         }
         let label = &self
             .catalogue
@@ -67,34 +78,14 @@ impl SiteSections {
             .expect("placed sections are declared")
             .label;
         Ok(Some(format!(
-            "<nav class=\"section-navigation\" data-section=\"{}\" \
-             aria-label=\"{}\">{groups}</nav>",
+            "<nav aria-label=\"{}\" data-section=\"{}\">{}</nav>",
+            esc(label),
             esc(section.as_str()),
-            esc(label)
+            list(&items)
         )))
     }
 
-    fn link(
-        &self,
-        id: &str,
-        route: &str,
-        label: &str,
-        active: &str,
-        prefix: &str,
-    ) -> String {
-        format!(
-            "<a href=\"{prefix}{}\"{}>{}</a>",
-            esc(route),
-            if id == active {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
-            esc(label)
-        )
-    }
-
-    fn entry(
+    fn item(
         &self,
         id: &str,
         active: &str,
@@ -107,13 +98,18 @@ impl SiteSections {
             "section navigation depth exceeded"
         );
         let page = &self.pages[id];
-        let link = self.link(id, &page.route, &page.title, active, prefix);
+        let link = SidebarLink {
+            id,
+            route: &page.route,
+            label: &page.title,
+            current: id == active,
+        };
         let Some(children) = self.children.get(id) else {
-            return Ok(format!("<li>{link}</li>"))
+            return Ok(link.leaf(prefix))
         };
         let mut nested = String::new();
         for child in children {
-            nested.push_str(&self.entry(
+            nested.push_str(&self.item(
                 child,
                 active,
                 prefix,
@@ -121,12 +117,6 @@ impl SiteSections {
                 depth + 1,
             )?);
         }
-        Ok(format!(
-            "<li><details \
-             data-id=\"{}\"{}><summary>{link}</summary><ul>{nested}</ul></\
-             details></li>",
-            esc(id),
-            if ancestors.contains(id) { " open" } else { "" }
-        ))
+        Ok(link.branch(prefix, ancestors.contains(id), &nested))
     }
 }

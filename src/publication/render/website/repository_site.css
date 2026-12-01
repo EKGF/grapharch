@@ -35,11 +35,11 @@
 .repository-identity-row .identity-marks{margin-inline-start:auto}
 .repository-identity-row img{display:block;height:24px;width:auto}
 
-.repository-eyebrow>a{color:inherit;text-decoration:none}.repository-eyebrow>a:hover{text-decoration:underline}
+.repository-eyebrow>a{color:inherit;text-decoration:none;display:inline;padding:0;background:none}.repository-eyebrow>a:hover{text-decoration:underline}
 .repository-footer-grid .site-footer-group ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}.repository-footer-grid .site-footer-group li a{font-size:13px;line-height:1.6;color:var(--muted);text-decoration:none}.repository-footer-grid nav span{font-size:13px;line-height:1.6}
 @media(min-width:1101px){.repository-footer-grid>:nth-child(3n+5){grid-column-start:2}}
 body.theme-repository{font-size:var(--body-size,inherit)}
 .repository-title{display:flex;flex-direction:column;justify-content:center;min-width:0}.repository-tagline{color:var(--muted);font-size:13px;line-height:1.3;white-space:nowrap}@media(max-width:760px){.repository-tagline{display:none}}
 .repository-footer .repository-wordmark{color:var(--footer-text,inherit)}.repository-footer-notes p{margin:0 0 4px}.repository-footer-notes .site-footer-social{display:flex;gap:12px;margin-bottom:6px}
 .repository-title{align-items:flex-start}.repository-title .repository-wordmark{padding-left:0;padding-right:0}
-.section-navigation .sidebar-section-title{margin:22px 0 4px;font-size:13px;font-weight:700;color:var(--ink)}.section-navigation .sidebar-section-title:first-child{margin-top:0}.section-navigation .sidebar-section-title>a{display:block;color:inherit}
+@media(min-width:761px){.repository-sidebar nav a{padding-left:29px}.repository-eyebrow{margin-left:29px}}
