@@ -90,6 +90,16 @@ or bug fixes.
 Use `cargo test` to run all tests and verify
 that everything works as expected.
 
+The documentation site and its restored-graph test use the homepage's
+Fletcher diagram. With Typst 0.15.1 installed, provision the pinned packages
+before building the site or running the full test suite from the repository root:
+
+```sh
+export GRAPHARCH_TYPST_PACKAGES="$PWD/output/typst-packages"
+mkdir -p "$GRAPHARCH_TYPST_PACKAGES"
+typst compile --ignore-system-fonts --package-cache-path "$GRAPHARCH_TYPST_PACKAGES" docs/assets/publication-flow.typ output/publication-flow.svg
+```
+
 ## Code of Conduct
 
 We follow the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).

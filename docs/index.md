@@ -11,7 +11,11 @@ permalink: /
 
 Documentation from the sources you already maintain.
 
-![Collectors gather documentable things, such as ontologies, taxonomies, use cases, datasets, shapes, Markdown, and Git history, into the GraphArch knowledge graph. Renderers publish that graph as static outputs, such as documentation websites, specification websites, PDF, Excel, reports, and slide decks.](assets/publication-flow.svg "grapharch:interactive-svg")
+![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow.svg)
+
+GraphArch can support any number of collector and renderer types. Add
+[collectors](collectors/README.md) for new sources and
+[renderers](renderers/README.md) for new publication formats.
 
 [Get started](usage/getting-started.md) · [Explore the gallery](showcases.md)
 

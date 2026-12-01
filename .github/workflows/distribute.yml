@@ -130,6 +130,7 @@ jobs:
       - name: Verify portable TLS dependency graphs
         run: python packaging/check_release_dependencies.py
       - run: cargo clippy --locked --all-targets -- -D warnings
+      - uses: ./.github/actions/setup-fletcher
       - run: cargo test --locked --all-targets
   binaries:
     needs: [metadata, verify-proof, verify-source]

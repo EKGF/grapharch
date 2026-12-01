@@ -1,0 +1,19 @@
+name: Set up GraphArch's Fletcher packages
+description: Populate the pinned local Typst package cache for the documentation site and tests
+runs:
+  using: composite
+  steps:
+    - uses: typst-community/setup-typst@00ad6338f0b34724ea002136bfb701a6c18585b0 # v5
+      with:
+        typst-version: '0.15.1'
+    - name: Provision packages used by the homepage diagram
+      shell: bash
+      run: |
+        package_dir="$RUNNER_TEMP/grapharch-typst-packages"
+        if ! mkdir -p "$package_dir"; then
+          exit 1
+        fi
+        if ! typst compile --ignore-system-fonts --package-cache-path "$package_dir" docs/assets/publication-flow.typ "$RUNNER_TEMP/grapharch-publication-flow.svg"; then
+          exit 1
+        fi
+        printf 'GRAPHARCH_TYPST_PACKAGES=%s\n' "$package_dir" >> "$GITHUB_ENV" || exit $?
