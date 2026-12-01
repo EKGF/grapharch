@@ -95,12 +95,20 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
                 .is_file()
         );
         // Normalize the project-specific destination before comparing the
-        // complete shared shell, including the download control.
-        let download_html = download.html();
-        let shared_download = download_html.replacen(
+        // complete shared shell, including the open and download controls.
+        let controls = community
+            .select(&scraper::Selector::parse("span.site-pdf").unwrap())
+            .next()
+            .expect("PDF controls");
+        let download_html = controls.html();
+        let shared_download = download_html.replace(
             &format!(r#"href="{pdf}""#),
             r#"href="project.pdf""#,
-            1,
+        );
+        assert_eq!(
+            shared_download.matches(r#"href="project.pdf""#).count(),
+            2,
+            "{name} PDF open and download controls"
         );
         assert_ne!(download_html, shared_download);
         let community = community.inner_html().replacen(
