@@ -123,6 +123,17 @@ impl Index {
             }
         }
         let (first, rest) = tail.split_once("::").unwrap_or((tail, ""));
+        let module = format!("{base}::{first}");
+        if !rest.is_empty() &&
+            self.symbols
+                .get(&(root.into(), module.clone()))
+                .is_some_and(|symbols| {
+                    symbols.iter().any(|symbol| symbol.kind == "module")
+                })
+        {
+            self.lookup(root, &module, rest, None, kind, search)?;
+        }
+
         for alias in [first, "*"] {
             if let Some(paths) =
                 self.imports.get(&(root.into(), base.into(), alias.into()))

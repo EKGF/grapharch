@@ -70,8 +70,7 @@ pub(super) fn attach(items: &[Item], facts: &mut [ItemFact]) {
             },
             Item::Trait(block) => {
                 let Some(fact) = facts.iter_mut().find(|fact| {
-                    fact.name == block.ident.unraw().to_string() &&
-                        fact.kind == "trait"
+                    block.ident.unraw() == fact.name && fact.kind == "trait"
                 }) else {
                     continue
                 };

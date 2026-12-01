@@ -26,10 +26,10 @@ async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
          types::StoreIri as Address;\npub mod child { use \
          super::types::StoreIri as Alias;\n/// See [`Alias`] and \
          [`super::types::StoreIri`].\npub fn build() {}\n}\npub mod types \
-         {\n/// See [`Self::new()`] and [`crate::StoreIri`] and [root \
-         type][root].\n///\n/// [root]: crate::StoreIri\npub struct \
-         StoreIri;\nimpl StoreIri {\n/// Create a [`Self`].\npub fn new() -> \
-         Self { Self }\n}\n}\n",
+         {\npub use inner::StoreIri;\nmod inner {\n/// See [`Self::new()`] \
+         and [`crate::StoreIri`] and [root type][root].\n///\n/// [root]: \
+         crate::StoreIri\npub struct StoreIri;\nimpl StoreIri {\n/// Create a \
+         [`Self`].\npub fn new() -> Self { Self }\n}\n}\n}\n",
     )
     .await?;
     let output = tempfile::tempdir()?;
@@ -54,23 +54,26 @@ async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
     let home = fs::read_to_string(site.directory.join("index.html")).await?;
     assert!(
         home.contains(
-            "href=\"code/rust/catalog/library/struct/catalog/types/StoreIri/\""
+            "href=\"code/rust/catalog/library/struct/catalog/types/inner/\
+             StoreIri/\""
         ),
         "shortcut must link to the defining Code page"
     );
     assert!(home.contains(
-        "href=\"code/rust/catalog/library/method/catalog/types/StoreIri/new/\""
+        "href=\"code/rust/catalog/library/method/catalog/types/inner/StoreIri/\
+         new/\""
     ));
     assert!(home.contains(">a store</a>"));
     assert!(home.contains(">mapped</a>"));
     assert!(home.contains("https://example.org/handbook"));
     assert!(home.contains("[NotALink]"));
     let item = fs::read_to_string(site.directory.join(
-        "code/rust/catalog/library/struct/catalog/types/StoreIri/index.html",
+        "code/rust/catalog/library/struct/catalog/types/inner/StoreIri/index.\
+         html",
     ))
     .await?;
     assert!(
-        item.contains("/method/catalog/types/StoreIri/new/"),
+        item.contains("/method/catalog/types/inner/StoreIri/new/"),
         "associated item must have its own page"
     );
     assert!(item.contains("<code>Self::new()</code></a>"));
