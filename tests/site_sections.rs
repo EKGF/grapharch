@@ -200,7 +200,7 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
             &modules,
             ".repository-sidebar .repository-eyebrow"
         ),
-        ["Modules"]
+        ["Deliverables", "Modules"]
     );
     Ok(())
 }
