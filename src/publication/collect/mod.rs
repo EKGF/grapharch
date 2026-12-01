@@ -43,6 +43,7 @@ mod repository_sections;
 pub(crate) mod semantic_images;
 mod source;
 pub(crate) mod source_checkout;
+mod tabular;
 mod text_asset;
 mod w3c;
 
@@ -73,6 +74,7 @@ pub use {
     },
     preamble::HtmlPreambleFile,
     rdf::RdfFile,
+    tabular::TabularFile,
     text_asset::TextAssetFile,
     w3c::W3cSpecificationFile,
 };

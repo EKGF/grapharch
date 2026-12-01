@@ -9,6 +9,7 @@ use {
             MarkdownFile,
             RdfFile,
             SparqlFile,
+            TabularFile,
             W3cSpecificationFile,
         },
         dataset::Dataset,
@@ -201,7 +202,8 @@ pub enum PublicationCommand {
         kind:       SourceKind,
         #[arg(long)]
         source:     PathBuf,
-        /// Original publication URL, required only for w3c-specification.
+        /// Original location IRI, required for w3c-specification and optional
+        /// for tabular.
         #[arg(long)]
         source_url: Option<String>,
     },
@@ -263,6 +265,7 @@ pub enum SourceKind {
     Sparql,
     Rdf,
     SparqlEndpoint,
+    Tabular,
     W3cSpecification,
 }
 
@@ -666,10 +669,13 @@ pub async fn run(
             source_url,
         } => {
             ensure!(
-                matches!(kind, SourceKind::W3cSpecification) ==
-                    source_url.is_some(),
-                "--source-url is required for w3c-specification and is \
-                 invalid for other collector kinds"
+                match kind {
+                    SourceKind::W3cSpecification => source_url.is_some(),
+                    SourceKind::Tabular => true,
+                    _ => source_url.is_none(),
+                },
+                "--source-url is required for w3c-specification and optional \
+                 for tabular"
             );
             let dataset = store.open().await?;
             let (writer, task) =
@@ -719,6 +725,16 @@ pub async fn run(
                     RdfFile::new(project, collector, source.clone())?
                         .collect(&writer)
                         .await
+                },
+                SourceKind::Tabular => {
+                    TabularFile::new(
+                        project,
+                        collector,
+                        source.clone(),
+                        source_url.as_deref(),
+                    )?
+                    .collect(&writer)
+                    .await
                 },
             };
             drop(writer);

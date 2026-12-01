@@ -65,6 +65,8 @@ html5ever = "0.40.1"
 spargebra = "0.4.4"
 mermaid-rs-renderer = { version = "0.3.1", default-features = false }
 flate2 = "1.1.11"
+flume = "0.12"
+triplify = { version = "0.3.0", default-features = false }
 rmcp = { version = "3.12.0", default-features = false, features = ["server", "macros", "transport-io"] }
 
 tree-sitter = "0.27"
