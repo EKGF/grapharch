@@ -1,0 +1,147 @@
+# The Code section's vocabulary: what a repository publishes (deliverables)
+# and, in later additions, its modules, symbols, APIs and dependencies.
+#
+# Model choice: DOAP and schema.org describe the project and its releases;
+# a deliverable is also a schema:SoftwareApplication when one runs it
+# (binaries, container images). Licences are SPDX license IRIs with the full
+# expression in ga:licenseExpression; versions use schema:softwareVersion;
+# names use doap:name; an executable's schema:runtimePlatform (Native,
+# Node.js, Python) distinguishes same-named commands. GraphArch adds only the
+# deliverable itself, its kind, the code it is built from, and the evidence
+# that it is published.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+ga:Deliverable a owl:Class ;
+    rdfs:label "Deliverable"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "One thing a repository publishes for others to use: a registry package, an executable, a container image, a Maven artefact or a release asset. Derived statically from manifests, Dockerfiles, POMs and CI workflow publish steps; nothing is built or run."@en ;
+    dct:description "One thing a repository publishes for others to use: a registry package, an executable, a container image, a Maven artefact or a release asset. Derived statically from manifests, Dockerfiles, POMs and CI workflow publish steps; nothing is built or run."@en .
+
+ga:deliverable a owl:ObjectProperty ;
+    rdfs:label "Deliverable"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain <http://usefulinc.com/ns/doap#Project> ;
+    rdfs:range ga:Deliverable ;
+    skos:definition "Associates a software project with something its repository publishes."@en ;
+    dct:description "Associates a software project with something its repository publishes."@en .
+
+ga:DeliverableKind a owl:Class ;
+    rdfs:label "Deliverable kind"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A category of deliverable, such as a crate, a binary or a container image."@en ;
+    dct:description "A category of deliverable, such as a crate, a binary or a container image."@en .
+
+ga:deliverableKind a owl:ObjectProperty ;
+    rdfs:label "Deliverable kind"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:Deliverable ;
+    rdfs:range ga:DeliverableKind ;
+    skos:definition "Identifies what kind of thing a deliverable is."@en ;
+    dct:description "Identifies what kind of thing a deliverable is."@en .
+
+ga:CrateDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "Crate"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Rust package published to crates.io."@en ;
+    dct:description "A Rust package published to crates.io."@en .
+
+ga:NpmPackageDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "npm package"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A JavaScript or TypeScript package published to the npm registry."@en ;
+    dct:description "A JavaScript or TypeScript package published to the npm registry."@en .
+
+ga:PythonDistributionDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "Python distribution"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Python distribution published to the Python Package Index."@en ;
+    dct:description "A Python distribution published to the Python Package Index."@en .
+
+ga:GoModuleDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "Go module"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Go module served by the Go module proxy."@en ;
+    dct:description "A Go module served by the Go module proxy."@en .
+
+ga:MavenArtifactDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "Maven artefact"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Java artefact a pom.xml declares, deployed to a Maven repository such as Maven Central or Artifactory."@en ;
+    dct:description "A Java artefact a pom.xml declares, deployed to a Maven repository such as Maven Central or Artifactory."@en .
+
+ga:BinaryDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "Binary"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An executable command: a Cargo binary target, a package.json bin command or a Python console script."@en ;
+    dct:description "An executable command: a Cargo binary target, a package.json bin command or a Python console script."@en .
+
+ga:ContainerImageDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "Container image"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A container image a workflow pushes to a registry, or one a Dockerfile builds that no workflow pushes."@en ;
+    dct:description "A container image a workflow pushes to a registry, or one a Dockerfile builds that no workflow pushes."@en .
+
+ga:ReleaseAssetDeliverable a owl:NamedIndividual , ga:DeliverableKind ;
+    rdfs:label "Release asset"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A file pattern a workflow attaches to the repository's GitHub releases."@en ;
+    dct:description "A file pattern a workflow attaches to the repository's GitHub releases."@en .
+
+ga:registryName a owl:DatatypeProperty ;
+    rdfs:label "Registry name"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:Deliverable ;
+    rdfs:range xsd:string ;
+    skos:definition "The name of the registry a deliverable is published to, such as crates.io, npm, PyPI, GitHub Releases or a container registry host."@en ;
+    dct:description "The name of the registry a deliverable is published to, such as crates.io, npm, PyPI, GitHub Releases or a container registry host."@en .
+
+ga:builtFrom a owl:ObjectProperty ;
+    rdfs:label "Built from"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:Deliverable ;
+    rdfs:range ga:CodePackage ;
+    skos:definition "Identifies the code package whose manifest declares a deliverable."@en ;
+    dct:description "Identifies the code package whose manifest declares a deliverable."@en .
+
+ga:sourceModule a owl:DatatypeProperty ;
+    rdfs:label "Source module"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:Deliverable ;
+    rdfs:range xsd:string ;
+    skos:definition "A source file, directory or qualified module name a deliverable is built from, relative to the repository root."@en ;
+    dct:description "A source file, directory or qualified module name a deliverable is built from, relative to the repository root."@en .
+
+ga:DeliverableEvidence a owl:Class ;
+    rdfs:label "Deliverable evidence"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A repository file and what GraphArch found in it that shows a deliverable is published, such as a manifest field or a workflow publish step."@en ;
+    dct:description "A repository file and what GraphArch found in it that shows a deliverable is published, such as a manifest field or a workflow publish step."@en .
+
+ga:deliverableEvidence a owl:ObjectProperty ;
+    rdfs:label "Deliverable evidence"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:Deliverable ;
+    rdfs:range ga:DeliverableEvidence ;
+    skos:definition "Associates a deliverable with a piece of evidence that it is published."@en ;
+    dct:description "Associates a deliverable with a piece of evidence that it is published."@en .
+
+ga:evidencePath a owl:DatatypeProperty ;
+    rdfs:label "Evidence path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:DeliverableEvidence ;
+    rdfs:range xsd:string ;
+    skos:definition "The slash-separated path, relative to the repository root, of the file the evidence was found in."@en ;
+    dct:description "The slash-separated path, relative to the repository root, of the file the evidence was found in."@en .
+
+ga:evidenceDetail a owl:DatatypeProperty ;
+    rdfs:label "Evidence detail"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:DeliverableEvidence ;
+    rdfs:range xsd:string ;
+    skos:definition "What was found in the evidence file, such as the workflow job and step that publishes the deliverable."@en ;
+    dct:description "What was found in the evidence file, such as the workflow job and step that publishes the deliverable."@en .

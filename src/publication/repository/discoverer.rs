@@ -2,6 +2,7 @@
 //! missing evidence.
 use {
     super::{
+        deliverable::Deliverables,
         facts::{DiagnosticCode, RepositoryFacts},
         forge::ForgeRepository,
         forge_api::{ForgeAccess, ForgeCache},
@@ -92,6 +93,29 @@ impl RepositoryDiscoverer {
                     .flatten()
                 })
             });
+        match Deliverables::discover(
+            root,
+            &facts.manifests,
+            facts.forge.as_ref(),
+        )
+        .await
+        {
+            Ok(deliverables) => {
+                for problem in &deliverables.problems {
+                    facts.record(
+                        DiagnosticCode::DeliverableSourceInvalid,
+                        format!("deliverable source ignored: {problem}"),
+                    );
+                }
+                facts.deliverables = deliverables;
+            },
+            Err(error) => {
+                facts.record(
+                    DiagnosticCode::DeliverableSourceInvalid,
+                    format!("deliverables unavailable: {error:#}"),
+                )
+            },
+        }
         self.forge(&mut facts).await;
         facts
     }

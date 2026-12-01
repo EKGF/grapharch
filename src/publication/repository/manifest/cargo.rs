@@ -210,11 +210,14 @@ impl CargoManifest {
         if self.lib.is_some() || package.autolib != Some(false) {
             let lib = self.lib.as_ref();
             targets.push(RustTarget {
-                name:  lib
+                declared: lib
+                    .and_then(|target| target.name.clone())
+                    .unwrap_or_else(|| package.name.clone()),
+                name:     lib
                     .and_then(|target| target.name.clone())
                     .unwrap_or_else(|| package.name.replace('-', "_")),
-                kind:  "library",
-                paths: vec![
+                kind:     "library",
+                paths:    vec![
                     lib.and_then(|target| target.path.clone())
                         .unwrap_or_else(|| "src/lib.rs".into()),
                 ],
@@ -227,9 +230,10 @@ impl CargoManifest {
             })
         {
             targets.push(RustTarget {
-                name:  package.name.replace('-', "_"),
-                kind:  "binary",
-                paths: vec!["src/main.rs".into()],
+                declared: package.name.clone(),
+                name:     package.name.replace('-', "_"),
+                kind:     "binary",
+                paths:    vec!["src/main.rs".into()],
             });
         }
         for target in &self.bins {
@@ -251,6 +255,7 @@ impl CargoManifest {
                 },
             };
             targets.push(RustTarget {
+                declared: name.to_owned(),
                 name: name.replace('-', "_"),
                 kind: "binary",
                 paths,

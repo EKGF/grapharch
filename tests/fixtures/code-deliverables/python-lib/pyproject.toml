@@ -1,0 +1,8 @@
+[project]
+name = "harbour-tools"
+version = "1.4.0"
+license = "Apache-2.0"
+description = "Harbour tooling."
+
+[project.scripts]
+harbour-report = "harbour.report:main"

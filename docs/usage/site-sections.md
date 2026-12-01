@@ -72,6 +72,7 @@ graph, so a site rendered from an exported graph has the same sections.
 
 | Section | Subsection | Order | Pages |
 | --- | --- | --- | --- |
+| Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
 | Data | Datasets | 10 | one page per data file, see below |
 | Data | Data Elements | 20 | one page per declared data element concept |

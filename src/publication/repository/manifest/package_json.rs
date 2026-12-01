@@ -3,6 +3,7 @@ use {
     super::super::package::{
         CodePackage,
         Ecosystem,
+        MAX_NPM_BINS,
         PackageName,
         PackageVersion,
         SpdxExpression,
@@ -31,8 +32,45 @@ enum Workspaces {
     },
 }
 
+/// `bin`: one executable named after the package, or a command map.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Bin {
+    Path(String),
+    Commands(std::collections::BTreeMap<String, String>),
+}
+
+/// Fields that give consumers something to install; a manifest with none of
+/// them only configures repository tooling.
+#[derive(Deserialize)]
+struct EntryPoints {
+    main:           Option<serde::de::IgnoredAny>,
+    module:         Option<serde::de::IgnoredAny>,
+    exports:        Option<serde::de::IgnoredAny>,
+    types:          Option<serde::de::IgnoredAny>,
+    typings:        Option<serde::de::IgnoredAny>,
+    files:          Option<serde::de::IgnoredAny>,
+    #[serde(rename = "publishConfig")]
+    publish_config: Option<serde::de::IgnoredAny>,
+}
+
+impl EntryPoints {
+    fn any(&self) -> bool {
+        self.main.is_some() ||
+            self.module.is_some() ||
+            self.exports.is_some() ||
+            self.types.is_some() ||
+            self.typings.is_some() ||
+            self.files.is_some() ||
+            self.publish_config.is_some()
+    }
+}
+
 #[derive(Deserialize)]
 struct Manifest {
+    #[serde(flatten)]
+    entry:       EntryPoints,
+    bin:         Option<Bin>,
     name:        Option<String>,
     version:     Option<String>,
     description: Option<String>,
@@ -93,6 +131,19 @@ impl PackageJson {
         };
         package.keywords = words(manifest.keywords.iter().map(String::as_str));
         package.published = !manifest.private;
+        package.installable = manifest.entry.any() || manifest.bin.is_some();
+        package.npm_bins = match &manifest.bin {
+            Some(Bin::Path(path)) => {
+                let command = name.rsplit('/').next().unwrap_or(name);
+                [(command.to_owned(), path.clone())].into()
+            },
+            Some(Bin::Commands(commands)) => commands.clone(),
+            None => Default::default(),
+        };
+        anyhow::ensure!(
+            package.npm_bins.len() <= MAX_NPM_BINS,
+            "{path} declares more than {MAX_NPM_BINS} bin commands"
+        );
         Ok(Some(package))
     }
 }

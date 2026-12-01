@@ -9,7 +9,8 @@ grapharch:
 When a repository build collects Rust or Python code, the website adds the
 **Code** section to its primary navigation (see
 [Website sections](site-sections.md)). Its landing page at `/code/` counts and
-links each subsection; **Code → Modules** shows the complete module tree.
+links each subsection: **Deliverables** (see below), then **Modules**.
+**Code → Modules** shows the complete module tree.
 The sidebar’s **Modules** heading links to the overview, with package and module
 roots directly beneath it in a collapsible tree; module pages list their child
 modules and declarations, grouped by kind. Every declaration has its own page.
@@ -23,11 +24,41 @@ publication plan retains their routes and hierarchy. Rendering and search use
 that pinned graph, including after export/import and removal of the source tree.
 The same behavior applies to repository builds and configured website builds.
 
+## Deliverables
+
+**Code → Deliverables** lists everything the repository publishes, one page per
+deliverable, grouped by kind. Each is recorded in the documentation knowledge
+graph as a `ga:Deliverable` (see `docs/other/ontology/code.ttl`) with its name,
+kind, registry and registry page, version, SPDX licence, the code package and
+source modules it is built from, and the evidence it was found in. Deliverables
+are derived statically; nothing in the repository is built or run.
+
+| Kind | Found from |
+| --- | --- |
+| Crate, npm package, Python distribution, Go module | A root or workspace manifest that allows publishing (`publish = false` and `"private": true` exclude a package), or a manifest in the directory a workflow publish step runs in |
+| Binary | Cargo binary targets whose source file exists, `package.json` `bin` commands, `[project.scripts]` console scripts |
+| Container image | `docker/build-push-action` with `push` (tags from the step or a `docker/metadata-action` step), `docker push`, `docker buildx build --push`; a Dockerfile that no workflow pushes is listed without a registry |
+| Maven artefact | `pom.xml` and the `<modules>` it lists; packaging `pom` is not an artefact |
+| Release asset | Files attached by `softprops/action-gh-release`, `ncipollo/release-action`, `svenstaro/upload-release-action` or `gh release create/upload` |
+
+Workflow publish steps (`cargo publish`, `npm`/`pnpm`/`yarn publish`,
+`pypa/gh-action-pypi-publish`, `twine upload`, `uv publish`, `mvn deploy`,
+`gradle publish` and others) add their job and step as evidence. A
+`${{ … }}` expression is resolved only from the repository path and literal
+`env` values; an image or asset whose name stays unresolved, such as one built
+from a secret, is not recorded. A workflow or POM that cannot be parsed becomes
+a `repository-deliverable-source-invalid` warning on the software project.
+
+Deliverable URLs are `/code/deliverables/<kind>/<name>/`, with kind one of
+`crates`, `npm`, `python`, `go`, `maven`, `binaries`, `images` or
+`release-assets`, and the name escaped like other code URLs.
+
 ## Canonical URLs
 
 Rust routes include the Cargo package, target kind, qualified name and item kind:
 
 - `/code/` — the Code section landing page.
+- `/code/deliverables/` — the deliverables overview.
 - `/code/modules/` — the module overview.
 - `/code/rust/catalog/library/modules/catalog/parser/` — a Rust module.
 - `/code/rust/catalog/library/struct/catalog/parser/Token/` — a Rust structure.

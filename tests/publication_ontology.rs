@@ -30,6 +30,7 @@ fn ontology() -> Result<Store> {
         include_bytes!("../docs/other/ontology/themes.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/rdf-formats.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/repository.ttl").as_slice(),
+        include_bytes!("../docs/other/ontology/code.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/mkdocs-import.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/website-presentation.ttl")
             .as_slice(),

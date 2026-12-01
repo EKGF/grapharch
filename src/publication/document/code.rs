@@ -1,4 +1,5 @@
 //! Stable code-reference pages materialized from collected observations.
+mod deliverables;
 mod read;
 mod render;
 #[cfg(test)]
@@ -20,6 +21,25 @@ const PROCESSOR: &str = "urn:grapharch:code-reference";
 pub(crate) const MAX_PAGES: usize = 8192;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 
+/// The Code subsections this documentor contributes, declared in
+/// `site-sections.ttl`.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Subsection {
+    #[default]
+    Modules,
+    Deliverables,
+}
+
+impl Subsection {
+    fn term(self) -> &'static str {
+        match self {
+            Self::Modules => "ModulesSubsection",
+            Self::Deliverables => "DeliverablesSubsection",
+        }
+    }
+}
+
+#[derive(Default)]
 struct Node {
     observation: Option<NamedNode>,
     route:       String,
@@ -32,6 +52,12 @@ struct Node {
     signature:   String,
     doc:         String,
     module:      bool,
+    /// The page that heads its Code subsection.
+    section:     bool,
+    /// The Code subsection the page belongs to.
+    subsection:  Subsection,
+    /// Pre-rendered Markdown placed after the documentation comment.
+    listing:     String,
 }
 impl Node {
     fn id(&self, project: &NamedNode) -> NamedNode {
@@ -127,7 +153,8 @@ impl Index {
                 node.parent.as_ref().map_or(0, String::len) +
                 node.source.len() +
                 node.signature.len() +
-                node.doc.len();
+                node.doc.len() +
+                node.listing.len();
         ensure!(
             self.nodes.len() < MAX_PAGES && self.bytes <= MAX_BYTES,
             "code reference exceeds {MAX_PAGES} pages or {MAX_BYTES} bytes"
@@ -153,10 +180,11 @@ pub(crate) async fn available(view: &RevisionView) -> Result<bool> {
     let mut rows = view
         .dataset()
         .select(format!(
-            "SELECT ?item WHERE {{ VALUES ?class {{ {} {} }} {pattern} }} \
+            "SELECT ?item WHERE {{ VALUES ?class {{ {} {} {} }} {pattern} }} \
              LIMIT 1",
             term("RustModule"),
-            term("PythonCodeModule")
+            term("PythonCodeModule"),
+            term("Deliverable")
         ))
         .await?;
     Ok(rows.next().await?.is_some())
@@ -178,8 +206,7 @@ pub(crate) async fn document(
     read::rust(&view, &mut index).await?;
     read::python(&view, project, &mut index).await?;
     index.label_roots()?;
-    let has_code = !index.nodes.is_empty();
-    if has_code {
+    if !index.nodes.is_empty() {
         index.insert(Node {
             observation: None,
             route:       "code/modules/".into(),
@@ -192,8 +219,13 @@ pub(crate) async fn document(
             signature:   String::new(),
             doc:         index.overview(),
             module:      true,
+            section:     true,
+            subsection:  Subsection::Modules,
+            listing:     String::new(),
         })?;
     }
+    deliverables::read(&view, project, &mut index).await?;
+    let has_code = !index.nodes.is_empty();
     for node in index.nodes.values() {
         if let Some(parent) = &node.parent {
             ensure!(
@@ -253,11 +285,11 @@ pub(crate) async fn document(
                 .write(Quad::new(
                     id.clone(),
                     term("siteSubsection"),
-                    term("ModulesSubsection"),
+                    term(node.subsection.term()),
                     GraphName::DefaultGraph,
                 ))
                 .await?;
-            if node.parent.is_none() {
+            if node.section {
                 stream
                     .write(Quad::new(
                         id.clone(),
