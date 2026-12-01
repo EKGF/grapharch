@@ -19,3 +19,48 @@ fn data_files_exclude_code_documentation_and_configuration() {
         assert_eq!(DataFormat::of(Path::new(path)), format, "{path}");
     }
 }
+
+#[tokio::test]
+async fn json_ld_with_a_remote_context_is_previewed_without_fetching_it() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("example.jsonld");
+    std::fs::write(
+        &path,
+        r#"{"@context":"https://example.test/context.jsonld","@id":"urn:x","name":"Berth"}"#,
+    )
+    .unwrap();
+    let project = oxrdf::NamedNode::new("urn:project").unwrap();
+    let file = super::DataFile::new(&project, root.path(), &path)
+        .unwrap()
+        .unwrap();
+    let preview = file.preview(0).await.unwrap();
+    let names: Vec<_> = preview
+        .fields
+        .iter()
+        .map(|field| field.name.as_str())
+        .collect();
+    assert_eq!(names, ["@context", "@id", "name"]);
+    assert!(preview.terms.is_none());
+}
+
+#[test]
+fn only_rdf_syntaxes_have_their_statements_counted() {
+    for format in [
+        DataFormat::Turtle,
+        DataFormat::NTriples,
+        DataFormat::NQuads,
+        DataFormat::TriG,
+        DataFormat::RdfXml,
+    ] {
+        assert!(format.rdf().is_some(), "{format:?}");
+    }
+    for format in [
+        DataFormat::Json,
+        DataFormat::JsonLines,
+        DataFormat::JsonLd,
+        DataFormat::Xml,
+        DataFormat::Csv,
+    ] {
+        assert!(format.rdf().is_none(), "{format:?}");
+    }
+}

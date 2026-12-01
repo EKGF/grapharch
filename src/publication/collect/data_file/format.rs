@@ -145,8 +145,18 @@ impl DataFormat {
         }
     }
 
-    /// The RDF syntax, for formats whose statements are counted.
+    /// The RDF syntax, for formats whose statements are counted. JSON-LD is
+    /// not: its statements depend on contexts, which are never fetched, so
+    /// it is previewed by its JSON keys.
     pub(crate) fn rdf(self) -> Option<oxrdfio::RdfFormat> {
-        oxrdfio::RdfFormat::from_media_type(self.media_type())
+        use oxrdfio::RdfFormat;
+        match self {
+            Self::Turtle => Some(RdfFormat::Turtle),
+            Self::NTriples => Some(RdfFormat::NTriples),
+            Self::NQuads => Some(RdfFormat::NQuads),
+            Self::TriG => Some(RdfFormat::TriG),
+            Self::RdfXml => Some(RdfFormat::RdfXml),
+            _ => None,
+        }
     }
 }

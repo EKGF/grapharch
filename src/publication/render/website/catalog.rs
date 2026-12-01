@@ -536,38 +536,39 @@ impl Catalog {
         prefix: &str,
         ancestors: &HashSet<NamedNode>,
     ) -> String {
-        let mut out = String::from("<ul>");
+        super::sidebar_tree::list(
+            &self.nav_items(parent, active, prefix, ancestors),
+        )
+    }
+
+    fn nav_items(
+        &self,
+        parent: Option<&NamedNode>,
+        active: &NamedNode,
+        prefix: &str,
+        ancestors: &HashSet<NamedNode>,
+    ) -> String {
+        let mut items = String::new();
         for page in self.ordered(parent) {
-            let children = self.ordered(Some(&page.id));
-            let link = format!(
-                "<a href=\"{prefix}{}\"{}>{}</a>",
-                esc(&page.route),
-                if &page.id == active {
-                    " aria-current=\"page\""
-                } else {
-                    ""
-                },
-                esc(&page.navigation_label)
-            );
-            if children.is_empty() {
-                out.push_str(&format!("<li>{link}</li>"));
+            let link = super::sidebar_tree::SidebarLink {
+                id:      page.id.as_str(),
+                route:   &page.route,
+                label:   &page.navigation_label,
+                current: &page.id == active,
+            };
+            if self.ordered(Some(&page.id)).is_empty() {
+                items.push_str(&link.leaf(prefix));
             } else {
-                out.push_str(&format!(
-                    "<li><details \
-                     data-id=\"{}\"{}><summary>{link}</summary>{}</details></\
-                     li>",
-                    esc(page.id.as_str()),
-                    if ancestors.contains(&page.id) || &page.id == active {
-                        " open"
-                    } else {
-                        ""
-                    },
-                    self.nav_level(Some(&page.id), active, prefix, ancestors)
+                let children =
+                    self.nav_items(Some(&page.id), active, prefix, ancestors);
+                items.push_str(&link.branch(
+                    prefix,
+                    ancestors.contains(&page.id) || &page.id == active,
+                    &children,
                 ));
             }
         }
-        out.push_str("</ul>");
-        out
+        items
     }
 
     pub fn previous_next(

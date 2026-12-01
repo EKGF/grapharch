@@ -9,7 +9,16 @@ mod site_fixture;
 use {
     anyhow::Result,
     scraper::Selector,
-    site_fixture::{build, current_tab, overview, page, sidebar, tabs, texts},
+    site_fixture::{
+        build,
+        build_in_place,
+        current_tab,
+        overview,
+        page,
+        sidebar,
+        tabs,
+        texts,
+    },
 };
 
 #[tokio::test]
@@ -121,5 +130,27 @@ async fn a_documentation_only_repository_omits_empty_sections() -> Result<()> {
             "an empty {empty} section was published"
         );
     }
+    Ok(())
+}
+
+/// The default command a user runs, inside the repository, takes the same
+/// section pipeline: landing pages exist and the tabs lead to them.
+#[tokio::test]
+async fn a_plain_build_of_the_current_directory_publishes_section_landings()
+-> Result<()> {
+    let built = build_in_place("code-and-data").await?;
+    let site = built.site();
+    for landing in ["code", "data", "repository"] {
+        assert!(
+            site.join(landing).join("index.html").is_file(),
+            "{landing} landing page missing"
+        );
+    }
+    let home = page(&site, "");
+    let hrefs: Vec<_> = home
+        .select(&Selector::parse(".repository-tabs a").unwrap())
+        .filter_map(|link| link.value().attr("href"))
+        .collect();
+    assert_eq!(hrefs, ["", "code/", "data/", "repository/"]);
     Ok(())
 }

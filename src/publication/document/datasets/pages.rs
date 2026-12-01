@@ -106,7 +106,8 @@ async fn write(
             project,
             revision,
             &id,
-            &distribution.title,
+            // The path, not the file name: names repeat across directories.
+            &distribution.path,
             &distribution.route,
             body,
         )

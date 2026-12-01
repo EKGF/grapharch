@@ -12,6 +12,7 @@ use {
         overview,
         page,
         prepare,
+        sidebar,
         table,
         texts,
     },
@@ -70,6 +71,13 @@ async fn csv_parquet_and_turtle_are_the_only_distributions() -> Result<()> {
 
     let index = page(&site, "data/datasets");
     assert_eq!(current_tab(&index), ["Data"]);
+    // Pages are named by path, so files of the same name stay apart.
+    let navigation = sidebar(&index);
+    assert!(
+        navigation.contains("data/berths.csv") &&
+            navigation.contains("ontology/harbour.ttl"),
+        "{navigation}"
+    );
     let files: Vec<_> = table(&index)
         .into_iter()
         .map(|(cells, _)| cells[0].clone())

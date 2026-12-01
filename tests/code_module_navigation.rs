@@ -79,22 +79,24 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             !html.contains("Rust ·"),
             "single-language label at {route}"
         );
-        assert!(
-            html.contains("sidebar-section-title\"><a href="),
-            "Modules heading must link to overview"
-        );
+        // Modules is the one top-level branch of the Code sidebar, linking
+        // the overview; it is not repeated inside its own tree.
         let tree = html
-            .split("class=\"section-navigation\"")
+            .split("data-section=\"https://ekgf.org/ontology/grapharch#CodeSection\">")
             .nth(1)
             .unwrap()
-            .split_once("</p>")
-            .unwrap()
-            .1
             .split("</nav>")
             .next()
             .unwrap();
         assert!(
-            !tree.contains(">Modules</a>"),
+            tree.starts_with("<ul><li><details") &&
+                tree.contains("<summary><a href=") &&
+                tree.contains("code/modules/\""),
+            "Modules heading must link to overview: {tree}"
+        );
+        assert_eq!(
+            tree.matches(">Modules</a>").count(),
+            1,
             "redundant Modules tree root"
         );
     }
@@ -335,7 +337,7 @@ async fn configured_themes_keep_code_outside_authored_sections() -> Result<()> {
             "{theme}: missing Code tab"
         );
         assert!(
-            html.contains("section-navigation"),
+            html.contains("grapharch#CodeSection"),
             "{theme}: missing code hierarchy"
         );
         assert!(

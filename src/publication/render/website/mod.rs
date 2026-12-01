@@ -29,6 +29,7 @@ mod repository_layout;
 mod repository_path;
 mod search;
 mod shell;
+pub(super) mod sidebar_tree;
 mod site;
 mod site_base;
 mod site_chrome;
