@@ -47,10 +47,10 @@ async fn document_with(
     );
     let mut rows = dataset
         .select(format!(
-            "SELECT DISTINCT ?diagram WHERE {{ {pattern} }} LIMIT 33"
+            "SELECT DISTINCT ?diagram WHERE {{ {pattern} }} LIMIT 65"
         ))
         .await?;
-    let mut assets = BTreeSet::new(); // bounded: at most 32 configured source diagrams.
+    let mut assets = BTreeSet::new(); // bounded: 32 configured sources, each with at most a light and a dark rendition.
     let mut version = None;
     while let Some(row) = rows.next().await? {
         let Term::NamedNode(diagram) = &row["diagram"] else {
@@ -58,7 +58,7 @@ async fn document_with(
         };
         let asset = view.node(diagram, "asset").await?;
         ensure!(
-            assets.len() < 32 && assets.insert(asset.clone()),
+            assets.len() < 64 && assets.insert(asset.clone()),
             "PlantUML source budget exceeded or outputs collide"
         );
         let code = view.text(diagram, "body").await?;

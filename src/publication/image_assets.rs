@@ -5,7 +5,6 @@ use {
 };
 // Encoded-byte cap is shared by collectors and restored-KG validation.
 // Decoded pixels/allocation and aggregate publication bytes have separate caps.
-pub(crate) const INTERACTIVE_SVG_TITLE: &str = "grapharch:interactive-svg";
 pub(crate) const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
 pub(crate) const IMAGE_CHUNK_BYTES: usize = 48 * 1024;
 pub(crate) const MAX_IMAGE_CHUNKS: usize =

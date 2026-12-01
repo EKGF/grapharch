@@ -441,7 +441,10 @@ ga:PlantUmlCollectorShape a sh:NodeShape ; sh:targetClass ga:CollectorUse ;
     sh:or (
         [ sh:not [ sh:property [ sh:path ga:collectorType ; sh:hasValue ga:PlantUmlFileCollector ] ] ]
         [ sh:property [ sh:path ga:destination ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]svg$" ; sh:minCount 1 ; sh:maxCount 1 ] ]
-    ) .
+    ) ;
+    sh:property [ sh:path ga:darkDestination ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]svg$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:lightThemeInclude ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]puml$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:darkThemeInclude ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]puml$" ; sh:maxCount 1 ] .
 
 
 ga:NativeNavigationParentShape a sh:NodeShape ;

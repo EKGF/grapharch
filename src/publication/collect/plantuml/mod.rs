@@ -1,18 +1,18 @@
 //! One explicit PlantUML source, its local include closure, and its SVG
 //! identity.
+mod dark;
+mod rendition;
 mod source;
 use {
     super::{Collector, SourceIdentity},
     crate::publication::{
-        RDF_TYPE,
         dataset::identity,
-        term,
         view::RevisionView,
         writer::ContributionStream,
     },
     anyhow::{Result, ensure},
     async_trait::async_trait,
-    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    oxrdf::{NamedNode, Term},
     sha2::{Digest, Sha256},
     std::{
         collections::BTreeMap,
@@ -31,6 +31,7 @@ pub struct PlantUmlFile {
     source:    String,
     output:    String,
     asset:     NamedNode,
+    dark:      Option<dark::DarkRendition>,
 }
 fn output_path(
     root: &Path,
@@ -88,7 +89,12 @@ impl PlantUmlFile {
             path.starts_with(&root),
             "PlantUML source escapes project root"
         );
+        let dark = dark::DarkRendition::configured(
+            project, processor, &root, &content, view,
+        )
+        .await?;
         Ok(Self {
+            dark,
             project: project.into(),
             processor: processor.as_str().into(),
             root,
@@ -130,11 +136,23 @@ pub async fn bindings(
             content_root,
             &view.text(processor, "destination").await?,
         )?;
-        let asset = identity("local-image-asset", &[project, &destination]);
-        ensure!(
-            result.insert(destination, asset).is_none(),
-            "PlantUML outputs collide"
-        );
+        let mut destinations = vec![destination]; // bounded: two renditions.
+        if let Some(Term::Literal(dark)) =
+            view.optional(processor, "darkDestination").await?
+        {
+            destinations.push(output_path(
+                project_root,
+                content_root,
+                dark.value(),
+            )?);
+        }
+        for destination in destinations {
+            let asset = identity("local-image-asset", &[project, &destination]);
+            ensure!(
+                result.insert(destination, asset).is_none(),
+                "PlantUML outputs collide"
+            );
+        }
     }
     Ok(Arc::new(result))
 }
@@ -149,107 +167,43 @@ impl Collector for PlantUmlFile {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let expanded = source::expand(&self.root, &self.path).await?;
-        ensure!(
-            expanded
-                .code
-                .lines()
-                .filter(|s| s.trim_start().starts_with("@startuml"))
-                .count() ==
-                1 &&
-                expanded
-                    .code
-                    .lines()
-                    .filter(|s| s.trim() == "@enduml")
-                    .count() ==
-                    1,
-            "PlantUML file must contain exactly one @startuml/@enduml diagram"
-        );
-        let diagram =
-            identity("plantuml-source", &[&self.project, &self.source]);
-        let quad = |id: &NamedNode, predicate: &str, value: Term| {
-            Quad::new(
-                id.clone(),
-                if predicate == "type" {
-                    NamedNode::new_unchecked(RDF_TYPE)
-                } else {
-                    term(predicate)
-                },
-                value,
-                GraphName::DefaultGraph,
-            )
-        };
-        for value in [
-            quad(&diagram, "type", term("Example").into()),
-            quad(
-                &diagram,
-                "language",
-                Literal::new_simple_literal("plantuml").into(),
-            ),
-            quad(
-                &diagram,
-                "body",
-                Literal::new_simple_literal(&expanded.code).into(),
-            ),
-            quad(
-                &diagram,
-                "sourcePath",
-                Literal::new_simple_literal(&self.source).into(),
-            ),
-            quad(
-                &diagram,
-                "route",
-                Literal::new_simple_literal(&self.output).into(),
-            ),
-            quad(&diagram, "asset", self.asset.clone().into()),
-        ] {
-            stream.write(value).await?;
-        }
         let mut digest = Sha256::new();
-        for (path, body) in expanded.sources {
-            let path = super::page::source_path(&self.root, &path)?;
-            let source = identity("plantuml-input", &[&self.project, &path]);
-            digest.update(path.as_bytes());
-            digest.update([0]);
-            digest.update(body.as_bytes());
-            for value in [
-                quad(&source, "type", term("Example").into()),
-                quad(
-                    &source,
-                    "language",
-                    Literal::new_simple_literal("plantuml-source").into(),
-                ),
-                quad(
-                    &source,
-                    "sourcePath",
-                    Literal::new_simple_literal(path).into(),
-                ),
-                quad(
-                    &source,
-                    "body",
-                    Literal::new_simple_literal(body).into(),
-                ),
-            ] {
-                stream.write(value).await?;
+        let light = source::expand(&self.root, &self.path, None).await?;
+        rendition::Rendition {
+            project: &self.project,
+            source:  &self.source,
+            variant: None,
+            route:   &self.output,
+            asset:   &self.asset,
+        }
+        .write(&self.root, light, stream, &mut digest)
+        .await?;
+        if let Some(dark) = &self.dark {
+            let expanded = source::expand(
+                &self.root,
+                &self.path,
+                Some(&dark.substitution),
+            )
+            .await?;
+            rendition::Rendition {
+                project: &self.project,
+                source:  &self.source,
+                variant: Some("dark"),
+                route:   &dark.output,
+                asset:   &dark.asset,
             }
-            stream
-                .write(Quad::new(
-                    diagram.clone(),
-                    NamedNode::new_unchecked(
-                        "http://purl.org/dc/terms/hasPart",
-                    ),
-                    source,
-                    GraphName::DefaultGraph,
-                ))
-                .await?;
+            .write(&self.root, expanded, stream, &mut digest)
+            .await?;
         }
         Ok(format!(
-            "plantuml-source-v1:{}",
+            "plantuml-source-v2:{}",
             hex::encode(digest.finalize())
         ))
     }
 }
 
+#[cfg(test)]
+mod dark_tests;
 #[cfg(test)]
 mod tests {
     use {

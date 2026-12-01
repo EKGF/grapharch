@@ -173,13 +173,16 @@ pub(super) fn render(
                         asset.route
                     )
                 };
-                if projection.is_some() || hints.color_scheme.is_some() {
+                if projection.is_some() ||
+                    hints.color_scheme.is_some() ||
+                    hints.width.is_some() ||
+                    hints.height.is_some()
+                {
                     image_presentations.push((
                         index,
                         projection,
                         path.clone(),
-                        hints.title.clone(),
-                        hints.color_scheme,
+                        hints.clone(),
                     ));
                 }
                 *dest_url = path.into();
@@ -228,14 +231,13 @@ pub(super) fn render(
         }
     }
     unlink(&mut events, &unlinked);
-    for (index, projection, path, title, scheme) in image_presentations {
+    for (index, projection, path, hints) in image_presentations {
         super::interactive_svg::replace(
             &mut events,
             index,
             projection.as_ref(),
             &path,
-            title.as_deref(),
-            scheme,
+            &hints,
         )?;
     }
     let events = super::super::class_diagram::resolve(events, |iri| {

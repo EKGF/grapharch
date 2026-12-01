@@ -13,6 +13,17 @@ pub(super) struct PlantUmlHint {
     root:   PathBuf,
     input:  PathBuf,
     output: PathBuf,
+    theme:  Option<ThemeHint>,
+}
+
+/// `theme_enabled`: each diagram is also rendered to `<name>_dark.svg` with
+/// its light theme include replaced by the dark one.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct ThemeHint {
+    /// Project-relative light theme include.
+    pub(super) light: PathBuf,
+    /// Project-relative dark theme include.
+    pub(super) dark:  PathBuf,
 }
 impl PlantUmlHint {
     pub(super) fn read(options: Option<&Value>) -> Result<Self> {
@@ -35,11 +46,43 @@ impl PlantUmlHint {
             );
             Ok(path)
         };
+        let root = text("diagram_root", "docs/diagrams")?;
+        let enabled = match options.and_then(|o| o.get("theme_enabled")) {
+            None => false,
+            Some(value) => {
+                value.as_bool().ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "build_plantuml.theme_enabled must be a boolean"
+                    )
+                })?
+            },
+        };
+        let theme = if enabled {
+            let folder = root.join(text("theme_folder", "include/themes")?);
+            Some(ThemeHint {
+                light: folder.join(text("theme_light", "light.puml")?),
+                dark:  folder.join(text("theme_dark", "dark.puml")?),
+            })
+        } else {
+            None
+        };
         Ok(Self {
-            root:   text("diagram_root", "docs/diagrams")?,
-            input:  text("input_folder", "src")?,
+            input: text("input_folder", "src")?,
             output: text("output_folder", "out")?,
+            root,
+            theme,
         })
+    }
+
+    /// The theme variant settings, when `theme_enabled` is set.
+    pub(super) const fn theme(&self) -> Option<&ThemeHint> {
+        self.theme.as_ref()
+    }
+
+    /// The `_dark` SVG `build_plantuml` writes next to `output`.
+    pub(super) fn dark_destination(output: &Path) -> Option<PathBuf> {
+        let stem = output.file_stem()?.to_str()?;
+        Some(output.with_file_name(format!("{stem}_dark.svg")))
     }
 
     /// The project-relative source directory.
@@ -123,6 +166,27 @@ mod tests {
                 &serde_yaml::from_str("diagram_root: ../x\n").unwrap()
             ))
             .is_err()
+        );
+        assert!(hint.theme().is_none());
+        let themed = PlantUmlHint::read(Some(
+            &serde_yaml::from_str(
+                "theme_enabled: true\ntheme_folder: \
+                 include/themes\ntheme_light: light.puml\ntheme_dark: \
+                 dark.puml\n",
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+        let theme = themed.theme().unwrap();
+        assert_eq!(
+            theme.dark,
+            PathBuf::from("docs/diagrams/include/themes/dark.puml")
+        );
+        assert_eq!(
+            PlantUmlHint::dark_destination(Path::new(
+                "docs/diagrams/out/b.svg"
+            )),
+            Some(PathBuf::from("docs/diagrams/out/b_dark.svg"))
         );
     }
 }
