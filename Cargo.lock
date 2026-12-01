@@ -932,9 +932,9 @@ checksum = "5c297a1c74b71ae29df00c3e22dd9534821d60eb9af5a0192823fa2acea70c2a"
 
 [[package]]
 name = "datalog-structural-model"
-version = "3.2.0"
+version = "3.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b382ddd8d67fb236311960873767a97868cbcd1d7721b6ada75cf3bd71329eb9"
+checksum = "90403e39e43aadfd0258571ff6a517e001e4f5f7cd524fa03f12d07e2a8e6b99"
 dependencies = [
  "blake3",
  "rhusky",
@@ -3372,9 +3372,9 @@ checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 
 [[package]]
 name = "inference-engine"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f11db49e112530de74d2063eb5a1c4702f4fdf24bc96d7ed54f597393044eb15"
+checksum = "7d0c6fbdf78c078e6dcec0fe507298333e326e348006abd545be81015dfce75f"
 dependencies = [
  "datalog-structural-model",
  "rdf-reasoning",
@@ -4747,9 +4747,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-reasoning"
-version = "2.17.4"
+version = "2.17.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "594dd1ac4679ce48cedabceee01afc37f6bad074ac49741a87f88615a1b2c063"
+checksum = "b581ac7718f947dc56c47b6dba23bb3135d670f828e518e7918b05430abe2165"
 dependencies = [
  "datalog-structural-model",
  "num-bigint 0.5.1",
@@ -4759,9 +4759,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-structural-model"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4c33bbb3a5d24fad03ebe51505eeb5e8b78759cc2c109ff80b47db5f7705b35"
+checksum = "ba526bb6fd62889c31e3a4b0a83707078c995a5f8e85096f6ae55f491b3e5e76"
 dependencies = [
  "borrow-or-share",
  "iri-rfc3987",
@@ -4961,9 +4961,9 @@ dependencies = [
 
 [[package]]
 name = "rhusky"
-version = "2.0.12"
+version = "2.0.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e59fa3a531c2d63f44b27b9e58f2f68fb3f12cc97ab7638324d6e7f9a10e91c7"
+checksum = "fde3d1b47010e0fe5743f2f6b79094352327eef03c3ff32c550e6a41a58cff91"
 dependencies = [
  "async-fs-io",
  "tokio",
@@ -5477,9 +5477,9 @@ dependencies = [
 
 [[package]]
 name = "shacl-structural-model"
-version = "6.5.1"
+version = "6.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6346a20cc7b45344c3164c01724c0e9e6743231adb87658d16ab9aa3299d955"
+checksum = "1a9f295f0886b54cc1678121f748cd6185ad9e4475b8d847c0b06bb14ebaefc2"
 dependencies = [
  "borrow-or-share",
  "iri-rfc3987",
