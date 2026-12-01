@@ -41,3 +41,5 @@ mod software;
 mod theme;
 
 pub(super) use {budget::MAX_ARTIFACTS, catalog::Catalog, site::write};
+
+mod rustdoc;

@@ -4,6 +4,8 @@ use url::Url;
 /// The original form of a reference, as authored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ReferenceForm {
+    /// A Rustdoc path resolved against the collected Rust scope.
+    Rustdoc(String),
     /// `#heading`
     FragmentOnly(String),
     /// `guide.md#x`, `../src/main.rs`: relative to the referring source.
@@ -23,6 +25,9 @@ pub(crate) enum ReferenceForm {
 impl ReferenceForm {
     pub(crate) fn parse(value: &str) -> Self {
         let value = value.trim();
+        if let Some(path) = value.strip_prefix("rustdoc:") {
+            return Self::Rustdoc(path.into());
+        }
         if let Some(fragment) = value.strip_prefix('#') {
             return Self::FragmentOnly(fragment.to_owned());
         }
@@ -57,6 +62,7 @@ impl ReferenceForm {
     /// The form's local name in the GraphArch vocabulary.
     pub(crate) fn term(&self) -> &'static str {
         match self {
+            Self::Rustdoc(_) => "RustdocForm",
             Self::FragmentOnly(_) => "FragmentForm",
             Self::Relative { .. } => "RelativeForm",
             Self::RootRelative { .. } => "RootRelativeForm",

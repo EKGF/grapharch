@@ -1,0 +1,158 @@
+//! Rustdoc links resolve through retained Rust observations and selected pages.
+use {
+    anyhow::Result,
+    grapharch::publication::{
+        dataset::Dataset,
+        quick_build::{BuildOptions, BuildRequest},
+        render::{PublishOutcome, Publisher},
+    },
+    tokio::fs,
+};
+
+#[tokio::test]
+async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
+-> Result<()> {
+    let source = tempfile::tempdir()?;
+    fs::create_dir(source.path().join("src")).await?;
+    fs::write(
+        source.path().join("Cargo.toml"),
+        "[package]\nname='catalog'\nversion='0.1.0'\n",
+    )
+    .await?;
+    fs::write(source.path().join("README.md"), "# Catalog\n\nSee [`StoreIri`], [a store][StoreIri], [`StoreIri::new()`], and [the type](struct@StoreIri). Also [`Address`], [`types::StoreIri`] and [mapped][api].\n\n[api]: crate::StoreIri\n\n[handbook](https://example.org/handbook)\n\n`[NotALink]`\n").await?;
+    fs::write(
+        source.path().join("src/lib.rs"),
+        "//! See [`StoreIri`].\npub use types::StoreIri;\npub use \
+         types::StoreIri as Address;\npub mod child { use \
+         super::types::StoreIri as Alias;\n/// See [`Alias`] and \
+         [`super::types::StoreIri`].\npub fn build() {}\n}\npub mod types \
+         {\n/// See [`Self::new()`] and [`crate::StoreIri`] and [root \
+         type][root].\n///\n/// [root]: crate::StoreIri\npub struct \
+         StoreIri;\nimpl StoreIri {\n/// Create a [`Self`].\npub fn new() -> \
+         Self { Self }\n}\n}\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let (dataset, plan) = BuildRequest {
+        source:  source.path().into(),
+        output:  output.path().join("build"),
+        options: BuildOptions::offline(),
+    }
+    .collect()
+    .await?;
+    let archive = output.path().join("graph.nq");
+    dataset.export(archive.clone()).await?;
+    source.close()?;
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    let PublishOutcome::Published(site) = Publisher::new(restored)
+        .render(&plan, output.path())
+        .await?
+    else {
+        panic!("website expected")
+    };
+    let home = fs::read_to_string(site.directory.join("index.html")).await?;
+    assert!(
+        home.contains(
+            "href=\"code/rust/catalog/library/struct/catalog/types/StoreIri/\""
+        ),
+        "shortcut must link to the defining Code page"
+    );
+    assert!(home.contains(
+        "href=\"code/rust/catalog/library/method/catalog/types/StoreIri/new/\""
+    ));
+    assert!(home.contains(">a store</a>"));
+    assert!(home.contains(">mapped</a>"));
+    assert!(home.contains("https://example.org/handbook"));
+    assert!(home.contains("[NotALink]"));
+    let item = fs::read_to_string(site.directory.join(
+        "code/rust/catalog/library/struct/catalog/types/StoreIri/index.html",
+    ))
+    .await?;
+    assert!(
+        item.contains("/method/catalog/types/StoreIri/new/"),
+        "associated item must have its own page"
+    );
+    assert!(item.contains("<code>Self::new()</code></a>"));
+    assert!(item.contains("<code>crate::StoreIri</code></a>"));
+    assert!(item.contains(">root type</a>"));
+    let child = fs::read_to_string(site.directory.join(
+        "code/rust/catalog/library/function/catalog/child/build/index.html",
+    ))
+    .await?;
+    assert!(child.contains("<code>Alias</code></a>"));
+    assert!(child.contains("<code>super::types::StoreIri</code></a>"));
+    let refs = fs::read_to_string(site.directory.join("references.nq")).await?;
+    assert!(refs.contains("rustdoc:StoreIri"));
+    assert!(refs.contains("PageLink"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
+-> Result<()> {
+    for (reference, declarations, reason) in [
+        (
+            "Missing",
+            "pub struct Present;",
+            "unresolved Rustdoc reference Missing",
+        ),
+        (
+            "Token",
+            "pub struct Token {}\npub fn Token() {}",
+            "ambiguous Rustdoc reference Token",
+        ),
+    ] {
+        let source = tempfile::tempdir()?;
+        fs::create_dir(source.path().join("src")).await?;
+        fs::write(
+            source.path().join("Cargo.toml"),
+            "[package]\nname='catalog'\nversion='0.1.0'\n",
+        )
+        .await?;
+        fs::write(
+            source.path().join("README.md"),
+            format!("# Catalog\n\nSee [`{reference}`].\n"),
+        )
+        .await?;
+        fs::write(source.path().join("src/lib.rs"), declarations).await?;
+        let output = tempfile::tempdir()?;
+        let strict =
+            tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+                .args(["build", "--offline", "--strict"])
+                .arg(source.path())
+                .arg("--output")
+                .arg(output.path().join("strict"))
+                .output()
+                .await?;
+        assert!(
+            !strict.status.success(),
+            "strict build must reject {reference}"
+        );
+        assert!(
+            String::from_utf8_lossy(&strict.stderr).contains(reason),
+            "{}",
+            String::from_utf8_lossy(&strict.stderr)
+        );
+        let lenient =
+            tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+                .args(["build", "--offline"])
+                .arg(source.path())
+                .arg("--output")
+                .arg(output.path().join("lenient"))
+                .output()
+                .await?;
+        assert!(
+            lenient.status.success(),
+            "{}",
+            String::from_utf8_lossy(&lenient.stderr)
+        );
+        let records = fs::read_to_string(
+            output.path().join("lenient/site/references.nq"),
+        )
+        .await?;
+        assert!(records.contains("BrokenLink"));
+        assert!(records.contains(reason));
+    }
+    Ok(())
+}

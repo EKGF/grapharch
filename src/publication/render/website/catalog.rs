@@ -38,6 +38,7 @@ pub(super) struct Page {
     pub headings:         HashSet<String>,
 }
 pub(in crate::publication::render) struct Catalog {
+    pub(super) rustdoc:            super::rustdoc::Index,
     pub(super) sections: std::sync::Arc<super::site_sections::SiteSections>,
     pub(super) abbreviations:
         std::sync::Arc<super::super::abbreviations::Abbreviations>,
@@ -81,6 +82,7 @@ impl Catalog {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let started = Instant::now();
         let mut catalog = Self {
+            rustdoc:            Default::default(),
             sections:           Default::default(),
             abbreviations:      plan.abbreviations.clone(),
             conformance:        plan.conformance,
@@ -248,6 +250,7 @@ impl Catalog {
         );
         references::read(plan, &mut catalog).await?;
         repository_sections::read(plan, &mut catalog).await?;
+        catalog.rustdoc = super::rustdoc::Index::read(plan, &catalog).await?;
         decisions::read(plan, &mut catalog).await?;
         revisions::read(plan, &mut catalog).await?;
         // Keep only compact headings and page metadata after indexing.
@@ -430,6 +433,18 @@ impl Catalog {
 
     /// Resolve the same authored link for the companion book. Prefer a book
     /// destination for a page, or rebase a website link beside the PDF.
+    pub(in crate::publication::render) fn markdown_events(
+        &self,
+        body: &str,
+        fragment: &NamedNode,
+    ) -> Result<Vec<pulldown_cmark::Event<'static>>> {
+        let page = self.page(&self.owner(fragment)?)?;
+        Ok(crate::publication::rustdoc::events(
+            body,
+            self.rustdoc.enabled(page),
+        ))
+    }
+
     pub(in crate::publication::render) fn pdf_link(
         &self,
         plan: &Plan,

@@ -1,5 +1,7 @@
 //! Rust text is parsed locally. AST values are converted to owned observations
 //! before the collector performs asynchronous I/O.
+mod associated;
+mod imports;
 use {
     anyhow::{Result, ensure},
     quote::ToTokens,
@@ -33,6 +35,7 @@ pub(super) struct ItemFact {
     pub(super) conditions: Vec<String>, // bounded by the input file size.
     pub(super) signature:  String,
     pub(super) module:     Option<ModuleContent>,
+    pub(super) members:    Vec<ItemFact>, // bounded by the parsed source file.
 }
 
 pub(super) enum ModuleContent {
@@ -83,6 +86,7 @@ impl ItemFact {
                 .collect(),
             signature,
             module: None,
+            members: Vec::new(),
         }
     }
 }
@@ -94,7 +98,9 @@ fn read_items(items: &[Item], depth: usize) -> Result<Vec<ItemFact>> {
     );
     let mut facts = Vec::new(); // bounded by the input file size.
     for item in items {
-        if let Item::Mod(module) = item {
+        if let Item::Use(import) = item {
+            imports::read(import, &import.tree, "", &mut facts, 0)?;
+        } else if let Item::Mod(module) = item {
             let path =
                 attr_string(&module.attrs, "path").next().map(PathBuf::from);
             let name = module.ident.unraw().to_string();
@@ -121,6 +127,7 @@ fn read_items(items: &[Item], depth: usize) -> Result<Vec<ItemFact>> {
             facts.push(fact);
         }
     }
+    associated::attach(items, &mut facts);
     Ok(facts)
 }
 

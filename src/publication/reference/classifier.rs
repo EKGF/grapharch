@@ -77,6 +77,14 @@ pub(crate) struct LookupPage {
 
 /// The publication facts the classifier decides against.
 pub(crate) trait ReferenceLookup {
+    /// Resolve a native Rustdoc path when this publication selects Rust Code
+    /// pages.
+    fn rustdoc(&self, value: &str) -> Classification {
+        Classification::broken(format!(
+            "unresolved Rustdoc reference {value}: no Rust scope in this \
+             publication"
+        ))
+    }
     /// A semantic link by IRI (target, page, subject or collected image),
     /// already relative to the referring page.
     fn semantic(&self, value: &str) -> Result<Option<String>>;
@@ -120,11 +128,16 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
         let remote_image = image &&
             Url::parse(value)
                 .is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
-        if !remote_image && let Some(href) = self.lookup.semantic(value)? {
+        let form = ReferenceForm::parse(value);
+        if !remote_image &&
+            !matches!(form, ReferenceForm::Rustdoc(_)) &&
+            let Some(href) = self.lookup.semantic(value)?
+        {
             return Ok(Classification::new(ReferenceKind::Page, href));
         }
         let prefix = "../".repeat(route.matches('/').count());
-        let classification = match ReferenceForm::parse(value) {
+        let classification = match form {
+            ReferenceForm::Rustdoc(path) => self.lookup.rustdoc(&path),
             ReferenceForm::FragmentOnly(anchor) => self.anchor(&anchor, source),
             ReferenceForm::Contact(url) => {
                 Classification::external(ReferenceKind::External, &url)

@@ -62,8 +62,10 @@ pub(super) fn render(
     let body = crate::publication::footnotes::complete(&body, &body)?;
     let mut events = crate::publication::mermaid::events(
         crate::publication::markdown::semantic_events(
-            Parser::new_ext(&body, crate::publication::markdown::options())
-                .collect(),
+            crate::publication::rustdoc::events(
+                &body,
+                catalog.rustdoc.enabled(page),
+            ),
         ),
     )?;
     if smart_symbols {

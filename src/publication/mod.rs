@@ -85,3 +85,5 @@ pub(crate) mod image_hints;
 pub(crate) mod icon;
 
 pub(crate) mod footnotes;
+
+mod rustdoc;

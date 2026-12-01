@@ -55,11 +55,14 @@ impl<'a> Markdown<'a> {
         let contextual =
             crate::publication::footnotes::complete(&contextual, &contextual)?;
         let mut events = crate::publication::mermaid::events(
-            crate::publication::markdown::semantic_events(
-                Parser::new_ext(&contextual, options)
-                    .map(Event::into_static)
-                    .collect(),
-            ),
+            crate::publication::markdown::semantic_events(match site {
+                Some(site) => site.markdown_events(&contextual, fragment)?,
+                None => {
+                    Parser::new_ext(&contextual, options)
+                        .map(Event::into_static)
+                        .collect()
+                },
+            }),
         )?;
         for event in &mut events {
             if let Event::FootnoteReference(label) |

@@ -47,6 +47,15 @@ impl PageLookup<'_> {
 }
 
 impl ReferenceLookup for PageLookup<'_> {
+    fn rustdoc(
+        &self,
+        value: &str,
+    ) -> crate::publication::reference::Classification {
+        self.catalog
+            .rustdoc
+            .classify(value, self.page, self.catalog)
+    }
+
     fn semantic(&self, value: &str) -> Result<Option<String>> {
         let (page, catalog) = (self.page, self.catalog);
         if !catalog.relocated_sections.is_empty() {

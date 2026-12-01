@@ -1,6 +1,7 @@
 //! Static Cargo package sources as a separate contribution, with no project
 //! build, dependency installation, or macro execution.
 mod files;
+mod members;
 mod syntax;
 
 use {
@@ -262,6 +263,10 @@ impl Scan<'_> {
                 &item.line.to_string(),
                 &item.column.to_string(),
             ]);
+            if item.kind == "import" {
+                self.import(&frame.module, &declared, &item).await?;
+                continue;
+            }
             let module = item.module.take();
             self.item(
                 &frame.module,
@@ -272,6 +277,7 @@ impl Scan<'_> {
                 module.is_some(),
             )
             .await?;
+            self.members(&declared, &file, &namespace, &item).await?;
 
             match module {
                 None => {},
