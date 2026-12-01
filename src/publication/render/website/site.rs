@@ -77,7 +77,7 @@ pub(in crate::publication::render) async fn write(
     tokio::fs::write(
         stage.join("style.css"),
         format!(
-            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}\n{theme_tokens}",
+            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}\n{theme_tokens}",
             concat!(
                 include_str!("style.css"),
                 "\n",
@@ -96,7 +96,8 @@ pub(in crate::publication::render) async fn write(
             concat!(
                 include_str!("site_footer.css"),
                 include_str!("site_pdf.css")
-            )
+            ),
+            include_str!("back_to_top.css")
         ),
     )
     .await?;

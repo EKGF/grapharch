@@ -348,7 +348,7 @@ pub(super) fn render(
 <header class="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
 <main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{quality_link}{article_footer}</main>
-{page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<script>{navigation_script}</script></body></html>"##,
+{page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<script>{navigation_script}</script>{back_to_top}</body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),
         extra_head = page.extra_head,
@@ -358,6 +358,7 @@ pub(super) fn render(
         target = esc(plan.target.as_str()),
         navigation_script = include_str!("nav.js"),
         decorations = header.decorations.body_attributes(),
+        back_to_top = super::back_to_top::BackToTop::html(),
         id = esc(page.id),
         fragment_count = page.fragment_count,
         body = body,

@@ -338,9 +338,9 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         .collect();
     assert_eq!(
         scripts.len(),
-        3,
-        "only renderer color-scheme, navigation, and search controls may \
-         execute"
+        4,
+        "only renderer color-scheme, navigation, search and back-to-top \
+         controls may execute"
     );
     assert!(
         scripts[0]
@@ -365,6 +365,15 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             .trim()
     );
 
+    assert!(scripts[3].value().attr("data-back-to-top").is_some());
+    assert_eq!(scripts[3].value().attrs().count(), 1);
+    assert_eq!(
+        scripts[3].text().collect::<String>().trim(),
+        include_str!("../src/publication/render/website/back_to_top.js")
+            .replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .trim()
+    );
     assert_eq!(
         scripts[1].value().attr("src"),
         Some("../search.js")
