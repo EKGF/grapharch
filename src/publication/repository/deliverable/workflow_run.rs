@@ -48,7 +48,16 @@ pub(super) fn signals(
                 .map(|w| w.trim_matches(|c| c == '"' || c == '\'').to_owned())
                 .take(64)
                 .collect(); // bounded: 64 words per command.
-            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            // Redirections such as `2>&1` are not arguments.
+            let words: Vec<&str> = words
+                .iter()
+                .map(String::as_str)
+                .filter(|word| {
+                    !word
+                        .trim_start_matches(|c: char| c.is_ascii_digit())
+                        .starts_with(['>', '<'])
+                })
+                .collect();
             if let ["cd", target, ..] = words.as_slice() {
                 here = expressions
                     .resolve(target)

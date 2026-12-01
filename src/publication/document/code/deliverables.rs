@@ -155,9 +155,11 @@ pub(super) async fn read(
                 },
                 None => segment.into(),
             },
+            // The kind in the title tells same-named deliverables apart in
+            // the sidebar, which lists them by title.
             title: match runtime {
-                Some(runtime) => format!("{name} ({runtime})"),
-                None => name.into(),
+                Some(runtime) => format!("{name} ({label}, {runtime})"),
+                None => format!("{name} ({label})"),
             },
             name: name.into(),
             ..Facts::default()
