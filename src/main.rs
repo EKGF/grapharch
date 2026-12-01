@@ -32,7 +32,8 @@ async fn run() -> anyhow::Result<()> {
             cli.file.is_none() && cli.config.is_none(),
             "build takes its source as a positional argument"
         );
-        return request.build().await;
+        // Boxed so the build pipeline's state does not enlarge startup.
+        return Box::pin(request.build()).await;
     }
 
     if let Some(Commands::Publication { command }) = &cli.command {
