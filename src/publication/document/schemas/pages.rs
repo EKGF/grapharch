@@ -146,7 +146,8 @@ async fn write(
     .await?;
     for (schema, body) in schemas.schemas.values().zip(bodies) {
         let id = identity("schema-page", &[project, schema.iri.as_str()]);
-        let title = schema.path.rsplit('/').next().unwrap_or(&schema.path);
+        // Named by path: file names such as schema.sql repeat.
+        let title = schema.path.as_str();
         page(
             stream,
             project,

@@ -6,7 +6,7 @@ mod site_fixture;
 
 use {
     anyhow::Result,
-    site_fixture::{build, current_tab, overview, page, table, texts},
+    site_fixture::{build, current_tab, overview, page, sidebar, table, texts},
 };
 
 #[tokio::test]
@@ -38,6 +38,11 @@ async fn every_schema_language_is_listed_with_its_level_and_entities()
         "schemas/berth.schema.json | JSON Schema | Unknown | 1",
         "xsd/berth.xsd | XML Schema | Unknown | 1",
     ]);
+    let navigation = sidebar(&index);
+    assert!(
+        navigation.contains("db/schema.sql"),
+        "{navigation}"
+    );
     let sql = page(&site, "data/schemas/db/schema.sql");
     assert_eq!(texts(&sql, "main h2"), ["berth"]);
     assert_eq!(texts(&sql, "main h2 + ul li"), ["id", "length"]);
