@@ -95,6 +95,14 @@ parent's brand, links, a project switcher and badges; the member whose
 the site's own bar shows the project's `dct:title` as the site title, its
 sections and the profile's `ga:headerLink` entries, then search, the colour
 scheme toggle and the repository link. Both rows align with the page content.
+The parent's brand, the site title, the sidebar text and the footer's first
+column start on one line; the first parent link, the first section, the page
+content and the footer's second column start on another. The brand logo's
+`ga:edgeAnchor` decides how it meets the first line: `0`, as on the EKGF
+brand, hangs its symbol outside so that the wordmark starts on the line, and
+without it the logo's outer box starts there. Dragging the sidebar's edge moves
+the second line everywhere at once; the saved width applies before the page is
+first shown and holds across the family's sites on the same origin.
 On narrow screens the sections and the parent strip fold into one menu.
 Breadcrumbs start at the site and are omitted on the pages the sections open.
 Without an umbrella the single-bar header is unchanged.

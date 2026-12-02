@@ -51,3 +51,25 @@ impl UmbrellaHeader<'_> {
         )
     }
 }
+
+impl UmbrellaHeader<'_> {
+    /// The separator that resizes the rail, placed inside the sidebar.
+    pub(super) const RAIL_HANDLE: &'static str =
+        "<div id=\"sidebar-resize\" class=\"sidebar-resize\" \
+         role=\"separator\" tabindex=\"0\" aria-label=\"Resize sidebar\" \
+         aria-orientation=\"vertical\" aria-valuemin=\"180\" \
+         aria-valuemax=\"560\" aria-valuenow=\"240\" title=\"Drag to resize. \
+         Arrow keys adjust the width; Enter resets it.\"></div>";
+    /// Applies a saved rail width before first paint, clamped as the resizer
+    /// clamps it, so that no column edge moves once the page shows.
+    pub(super) const RAIL_PREPAINT: &'static str =
+        "<script data-sidebar-prepaint>(()=>{let \
+         w;try{w=Number(localStorage.getItem('grapharch:sidebar-width'\
+         ))}catch{return}if(!(w>=180&&w<=560))return;w=Math.min(w,Math.\
+         min(560,Math.max(180,Math.floor(innerWidth*.38))));document.\
+         documentElement.style.setProperty('--sidebar-width-preference',w+'px'\
+         )})()</script>";
+    /// The custom property the page grid derives its rail width from; the
+    /// sidebar resizer sets it on the document root.
+    pub(super) const RAIL_PROPERTY: &'static str = "--sidebar-width-preference";
+}

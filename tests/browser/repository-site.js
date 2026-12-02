@@ -24,7 +24,7 @@ async (page) => {
   const script = new URL('sidebar-resize.js', root).href;
   await page.route(otherSite, route => route.fulfill({
     contentType: 'text/html',
-    body: `<div data-repository-project="other-project"><aside><div id="sidebar-resize" role="separator" aria-label="Resize sidebar"></div></aside></div><script src="${script}" defer></script>`,
+    body: `<div data-repository-project="other-project" data-sidebar-width-property="--sidebar-width"><aside><div id="sidebar-resize" role="separator" aria-label="Resize sidebar"></div></aside></div><script src="${script}" defer></script>`,
   }));
   await page.goto(otherSite);
   check(await handle.getAttribute('aria-valuenow') === '256', 'saved width across projects on the same origin');

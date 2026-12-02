@@ -31,6 +31,7 @@ async (page) => {
       umbrellaLink: await textStart('.umbrella-links a'),
       tab: await textStart('.site-bar .primary-navigation a'),
       content: await textStart('main .breadcrumbs, main article h1'),
+      footerSecond: await textStart('.site-footer-grid > :nth-child(2)'),
     },
   });
   const aligned = (group, label) => {
@@ -39,7 +40,7 @@ async (page) => {
     for (const [name, value] of values) check(Math.abs(value - first) <= 1, `${label}: ${name} at ${value}, expected ${first}: ${JSON.stringify(group)}`);
   };
   const results = [];
-  await page.evaluate(() => { document.documentElement.dataset.colorScheme = 'light'; });
+  await page.evaluate(() => { localStorage.removeItem('grapharch:sidebar-width'); document.documentElement.dataset.colorScheme = 'light'; });
   for (const width of [1100, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [kind, url] of [['sidebar', start], ['landing', home]]) {
@@ -52,6 +53,32 @@ async (page) => {
       results.push({ width, kind, ...measured });
     }
   }
+  // Resizing the rail moves line B everywhere together; line A stays put, and
+  // the saved width applies before first paint on the next page.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(start);
+  const before = await lines();
+  const handle = page.locator('.site-navigation > #sidebar-resize');
+  await handle.focus();
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowRight');
+  const resized = await lines();
+  aligned(resized.a, 'line A after resize');
+  aligned(resized.b, 'line B after resize');
+  check(Math.abs(resized.a.title - before.a.title) <= 1, `Line A moved on resize: ${before.a.title} to ${resized.a.title}`);
+  check(Math.abs(resized.b.tab - before.b.tab - 64) <= 1, `Line B did not follow the rail: ${before.b.tab} to ${resized.b.tab}`);
+  for (const url of [home, start]) {
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.waitForSelector('.site-bar .primary-navigation a');
+    const early = await page.evaluate(() => document.documentElement.style.getPropertyValue('--sidebar-width-preference'));
+    check(early === '304px', `Saved rail width must apply before first paint, found ${early}`);
+    const persisted = await lines();
+    aligned(persisted.b, `line B after reload of ${url}`);
+    check(Math.abs(persisted.b.tab - resized.b.tab) <= 1, `Saved width not applied on ${url}`);
+    results.push({ width: 1440, kind: 'resized', url, ...persisted });
+  }
+  await handle.focus();
+  await page.keyboard.press('Enter');
+  check(Math.abs((await lines()).b.tab - before.b.tab) <= 1, 'Enter restores the default rail');
   // The project switcher marks the current project and closes on Escape.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(start);

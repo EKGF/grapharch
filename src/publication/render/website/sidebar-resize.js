@@ -1,10 +1,11 @@
 (() => {
-  const root = document.querySelector('[data-repository-project]');
+  // The root names the custom property its layout derives the rail from.
+  const root = document.querySelector('[data-sidebar-width-property]');
   const handle = document.getElementById('sidebar-resize');
   if (!root || !handle) return;
+  const property = root.dataset.sidebarWidthProperty;
 
   const key = 'grapharch:sidebar-width';
-  const defaultWidth = 240;
   const minimum = 180;
   const limit = 560;
   const maximum = () => Math.min(limit, Math.max(minimum, Math.floor(innerWidth * .38)));
@@ -23,16 +24,26 @@
   };
 
   const saved = read(key);
-  const previous = saved === null ? read(key + ':' + root.dataset.repositoryProject) : null;
-  let preferred = saved ?? previous ?? defaultWidth;
+  const previous = saved === null && root.dataset.repositoryProject ? read(key + ':' + root.dataset.repositoryProject) : null;
+  // Without a saved width the stylesheet's responsive default stays in force.
+  let preferred = saved ?? previous;
   if (previous !== null) save(previous);
 
   function apply(value) {
     const width = Math.round(Math.min(maximum(), Math.max(minimum, value)));
-    root.style.setProperty('--sidebar-width', width + 'px');
+    root.style.setProperty(property, width + 'px');
     handle.setAttribute('aria-valuenow', String(width));
     handle.setAttribute('aria-valuemax', String(maximum()));
     return width;
+  }
+
+  // Resetting returns the rail to the stylesheet's default width.
+  function reset() {
+    preferred = null;
+    try { localStorage.removeItem(key); }
+    catch { /* Nothing was saved when browser policy denies storage. */ }
+    root.style.removeProperty(property);
+    handle.setAttribute('aria-valuenow', String(Math.round(handle.parentElement.getBoundingClientRect().width)));
   }
 
   function resize(value) {
@@ -40,7 +51,12 @@
     save(preferred);
   }
 
-  apply(preferred);
+  if (preferred === null) {
+    handle.setAttribute('aria-valuenow', String(Math.round(handle.parentElement.getBoundingClientRect().width)));
+    handle.setAttribute('aria-valuemax', String(maximum()));
+  } else {
+    apply(preferred);
+  }
   let drag = null;
   handle.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
@@ -70,23 +86,24 @@
   handle.addEventListener('pointerup', finish);
   handle.addEventListener('pointercancel', finish);
   handle.addEventListener('lostpointercapture', finish);
-  handle.addEventListener('dblclick', () => resize(defaultWidth));
+  handle.addEventListener('dblclick', reset);
   handle.addEventListener('keydown', event => {
     const width = Number(handle.getAttribute('aria-valuenow'));
     const step = event.shiftKey ? 40 : 16;
     const widths = {
       ArrowLeft: width - step, ArrowRight: width + step,
-      Home: minimum, End: maximum(), Enter: defaultWidth,
+      Home: minimum, End: maximum(),
     };
+    if (event.key === 'Enter') { event.preventDefault(); reset(); return; }
     if (!Object.hasOwn(widths, event.key)) return;
     event.preventDefault();
     resize(widths[event.key]);
   });
-  addEventListener('resize', () => apply(preferred));
+  addEventListener('resize', () => { if (preferred !== null) apply(preferred); });
   function refreshPreference() {
     if (drag) return;
     preferred = read(key) ?? preferred;
-    apply(preferred);
+    if (preferred !== null) apply(preferred);
   }
   addEventListener('pageshow', event => {
     if (event.persisted) refreshPreference();

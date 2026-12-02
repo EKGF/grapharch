@@ -148,6 +148,39 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
         texts(&nested, ".breadcrumbs a").first().map(String::as_str),
         Some("GraphArch")
     );
+    // The EKGF brand opts into hanging its symbol left of the rail's text
+    // line through ga:edgeAnchor; the rail is resizable before first paint.
+    assert!(
+        nested
+            .select(&selector(
+                ".umbrella-bar .brand-identity[data-edge-anchored]"
+            ))
+            .next()
+            .is_some()
+    );
+    assert!(
+        nested
+            .select(&selector(
+                "html[data-sidebar-width-property='--sidebar-width-preference'\
+                 ] head script[data-sidebar-prepaint]"
+            ))
+            .next()
+            .is_some(),
+        "the saved rail width applies before first paint"
+    );
+    assert!(
+        nested
+            .select(&selector(
+                ".site-navigation > #sidebar-resize[role=separator]"
+            ))
+            .next()
+            .is_some(),
+        "the sidebar offers its resizer"
+    );
+    assert!(
+        tokio::fs::try_exists(publication.directory.join("sidebar-resize.js"))
+            .await?
+    );
     Ok(())
 }
 
@@ -309,6 +342,16 @@ async fn profile_umbrella_replaces_the_theme_family_and_marks_the_current_member
         "an umbrella without header links renders an empty link list"
     );
     assert_eq!(texts(&document, "header .site-title"), ["Tool"]);
+    assert!(
+        document
+            .select(&selector(
+                ".umbrella-bar .brand-identity:not([data-edge-anchored])"
+            ))
+            .next()
+            .is_some(),
+        "a brand without ga:edgeAnchor keeps its outer box on the rail's text \
+         line"
+    );
     Ok(())
 }
 

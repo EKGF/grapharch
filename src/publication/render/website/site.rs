@@ -179,7 +179,7 @@ pub(in crate::publication::render) async fn write(
         umbrella,
     };
     header.favicon.assets(stage, &mut files).await?;
-    if header.theme.repository() {
+    if header.theme.repository() || header.umbrella.is_some() {
         tokio::fs::write(
             stage.join("sidebar-resize.js"),
             include_str!("sidebar-resize.js"),
