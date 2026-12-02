@@ -18,7 +18,7 @@ Fletcher packages.
 
 ## Prepare the build environment
 
-GraphArch embeds Typst 0.15.1 and uses its embedded fonts for diagrams. Install
+GraphArch embeds Typst 0.15.1. For diagrams using Fletcher, install
 the official Typst packages Fletcher 0.6.0, CeTZ 0.5.3, and oxifmt 1.0.0 into
 a local cache. One way to populate the cache is to compile the sample below
 once with Typst 0.15.1 on a connected machine:
@@ -32,9 +32,29 @@ Make the same directory available to the GraphArch build, with the package
 files beneath `preview/<name>/<version>/`. The GraphArch build reads these
 packages locally. Package versions and their content digest are recorded in
 the image provenance. The Typst CLI is only needed if you use it to provision
-the cache or preview diagrams independently.
+the cache or preview diagrams independently. A Typst image that only uses
+built-in functions can compile without a package cache.
 
-## Author and reference a diagram
+To match a document's typeface, set `GRAPHARCH_TYPST_FONTS` to a local
+directory containing its TTF, OTF, TTC, or OTC files. GraphArch reads the
+directory's font files directly and records their digest with the renderer
+provenance. Its built-in fonts are also available.
+
+## Use a diagram in a Markdown site
+
+Link to the Typst source with ordinary Markdown image syntax. This works in
+zero-configuration builds, including builds with a site overlay.
+
+```markdown
+![Source flows into GraphArch](diagrams/diagram.typ)
+```
+
+GraphArch compiles only Typst files referenced as images or explicitly
+declared. A diagram may import or include other `.typ` files by literal
+paths within the documentation root. GraphArch retains those source files and
+their digests, ready for publication from an exported graph.
+
+## Declare an explicit image destination
 
 Save this example as `docs/diagrams/src/diagram.typ`:
 
@@ -72,8 +92,7 @@ vector image draws its text as shapes.
 ![Source flows into GraphArch](diagrams/out/diagram.svg)
 ```
 
-Each source is a self-contained UTF-8 file up to 128 KiB and must compile to one
-page. The diagram compiler exposes the source, the three pinned packages, and
-embedded fonts. Local includes and external files are unavailable in that
-compilation environment. The output passes the shared
-[image validation and publication limits](images.md).
+The source and its local imports may comprise up to 32 UTF-8 files and 128 KiB
+combined. Each diagram must compile to one page. The offline compiler exposes
+the retained Typst files, the pinned packages, and the configured fonts.
+The output passes the shared [image validation and publication limits](images.md).

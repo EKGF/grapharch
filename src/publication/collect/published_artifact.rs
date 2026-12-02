@@ -24,6 +24,7 @@ pub(crate) struct PublishedArtifactFile {
     path:      PathBuf,
     route:     String,
     id:        NamedNode,
+    pdf:       bool,
 }
 impl PublishedArtifactFile {
     pub(crate) fn new(
@@ -53,7 +54,23 @@ impl PublishedArtifactFile {
             id: identity("published-artifact", &[project, &route]),
             path,
             route,
+            pdf: false,
         })
+    }
+
+    pub(crate) fn is_pdf(path: &std::path::Path) -> bool {
+        path.extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+    }
+
+    pub(crate) fn pdf(
+        project: &str,
+        path: PathBuf,
+        route: String,
+    ) -> Result<Self> {
+        let mut asset = Self::new(project, path, format!("downloads/{route}"))?;
+        asset.pdf = true;
+        Ok(asset)
     }
 
     pub(crate) fn id(&self) -> NamedNode { self.id.clone() }
@@ -88,6 +105,16 @@ impl Collector for PublishedArtifactFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let mut file = tokio::fs::File::open(&self.path).await?;
+        if self.pdf {
+            let mut magic = [0; 5];
+            file.read_exact(&mut magic).await?;
+            ensure!(
+                &magic == b"%PDF-",
+                "invalid PDF download {}",
+                self.route
+            );
+            tokio::io::AsyncSeekExt::rewind(&mut file).await?;
+        }
         let mut buffer = vec![0u8; 48 * 1024]; // bounded: one base64 content chunk.
         let mut total = 0u64;
         let mut index = 0u32;
@@ -145,7 +172,15 @@ impl Collector for PublishedArtifactFile {
             self.quad(
                 &self.id,
                 "sourcePath",
-                Literal::new_simple_literal(&self.route),
+                Literal::new_simple_literal(
+                    if self.pdf {
+                        self.route
+                            .strip_prefix("downloads/")
+                            .expect("PDF download namespace")
+                    } else {
+                        &self.route
+                    },
+                ),
             ),
             self.quad(
                 &self.id,
@@ -181,6 +216,15 @@ impl Collector for PublishedArtifactFile {
             ),
         ] {
             stream.write(quad).await?;
+        }
+        if self.pdf {
+            stream
+                .write(self.quad(
+                    &self.id,
+                    "format",
+                    Literal::new_simple_literal("application/pdf"),
+                ))
+                .await?;
         }
         Ok(revision)
     }

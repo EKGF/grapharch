@@ -157,6 +157,19 @@ pub(crate) async fn collect_with_configuration(
         .await?;
 
         super::document::plantuml::document(&dataset, project, &writer).await?;
+        let content = discovery::content_root(
+            &source,
+            &crate::publication::view::RevisionView::new(
+                dataset.clone(),
+                dataset.snapshot_collected_for(project).await?,
+            ),
+            &NamedNode::new(project)?,
+        )
+        .await?;
+        super::collect::fletcher::collect_requested(
+            &dataset, &writer, project, &content,
+        )
+        .await?;
         super::document::fletcher::document(&dataset, project, &writer).await?;
         super::document::use_cases::authored::document(
             &dataset, project, &writer,

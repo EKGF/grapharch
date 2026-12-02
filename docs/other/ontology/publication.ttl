@@ -1132,6 +1132,22 @@ ga:language a owl:DatatypeProperty ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string .
 
+ga:typstImageRequest a owl:DatatypeProperty ;
+    rdfs:label "Typst image request"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The documentation-root-relative path of a Typst file requested by a Markdown image for compilation into a retained vector illustration."@en ;
+    dct:description "The documentation-root-relative path of a Typst file requested by a Markdown image for compilation into a retained vector illustration."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:typstImageSource a owl:DatatypeProperty ;
+    rdfs:label "Typst image source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The documentation-root-relative entrypoint path used to resolve Typst imports in a retained diagram source."@en ;
+    dct:description "The documentation-root-relative entrypoint path used to resolve Typst imports in a retained diagram source."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
 ga:sourcePath a owl:DatatypeProperty ;
     rdfs:label "Source-relative path"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

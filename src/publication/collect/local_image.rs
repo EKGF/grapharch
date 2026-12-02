@@ -73,6 +73,16 @@ impl LocalImageFile {
         source: &Path,
         destination: &str,
     ) -> Result<Self> {
+        let (root, path) =
+            Self::reference_path(root, source, destination).await?;
+        Self::new(project, &root, &path).await
+    }
+
+    pub(super) async fn reference_path(
+        root: Option<&Path>,
+        source: &Path,
+        destination: &str,
+    ) -> Result<(PathBuf, PathBuf)> {
         ensure!(
             !destination.starts_with("//") && !destination.contains('\\'),
             "local Markdown images must use source-relative or \
@@ -105,7 +115,7 @@ impl LocalImageFile {
         let path = resolved.to_file_path().map_err(|()| {
             anyhow::anyhow!("invalid local Markdown image path")
         })?;
-        Self::new(project, root, &path).await
+        Ok((tokio::fs::canonicalize(root).await?, path))
     }
 
     /// Retain the image as a configured collector use's declared asset.

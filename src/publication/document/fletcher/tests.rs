@@ -42,7 +42,7 @@ async fn fletcher_pipeline_publishes_html_and_pdf_from_restored_graph()
         "#let diagram = [Source → GraphArch]",
     )
     .await?;
-    let compiler = engine::Assets::load(packages.path()).await?;
+    let compiler = engine::Assets::load(Some(packages.path()), None).await?;
     for invalid in [
         r#"#import "@preview/fletcher:0.5.8": diagram
 #diagram"#,
@@ -54,7 +54,13 @@ async fn fletcher_pipeline_publishes_html_and_pdf_from_restored_graph()
 #diagram"#,
     ] {
         assert!(
-            engine::svg(&compiler, invalid).is_err(),
+            engine::svg(
+                &compiler,
+                "diagram.typ",
+                invalid,
+                &Default::default()
+            )
+            .is_err(),
             "{invalid}"
         );
     }
