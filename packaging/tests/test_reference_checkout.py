@@ -50,5 +50,26 @@ class ReferenceCheckoutTests(unittest.TestCase):
                     self.assertEqual(actual, expected)
 
 
+    def test_windows_checkout_preserves_publication_ontology_bytes(self):
+        ontology = Path("docs/other/ontology/publication.ttl")
+        expected = (ROOT / ontology).read_bytes().replace(b"\r\n", b"\n")
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory) / "repository"
+            checkout = Path(directory) / "checkout"
+            (repository / ontology.parent).mkdir(parents=True)
+            checkout.mkdir()
+            shutil.copyfile(ROOT / ".gitattributes", repository / ".gitattributes")
+            (repository / ontology).write_bytes(expected)
+
+            def git(*arguments):
+                subprocess.run(["git", *arguments], cwd=repository, check=True, capture_output=True)
+
+            git("init", "--quiet")
+            git("-c", "core.autocrlf=false", "add", ".")
+            git("-c", "core.autocrlf=true", "checkout-index", "--all", f"--prefix={checkout.as_posix()}/")
+            self.assertEqual(hashlib.sha256((checkout / ontology).read_bytes()).digest(),
+                             hashlib.sha256(expected).digest())
+
+
 if __name__ == "__main__":
     unittest.main()
