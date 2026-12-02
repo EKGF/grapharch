@@ -275,3 +275,130 @@ async fn website_reference_compacts_dublin_core_and_renders_dates() -> Result<()
     ));
     Ok(())
 }
+
+#[tokio::test]
+async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let checkout = root.path().join("source");
+    let figures = checkout.join("figures");
+    tokio::fs::create_dir_all(&figures).await?;
+    tokio::fs::write(
+        checkout.join("README.md"),
+        "# Paper\n\n![A two-step flow](figures/flow.typ)\n\n[Read the \
+         paper](paper.pdf)\n",
+    )
+    .await?;
+    tokio::fs::write(
+        figures.join("flow.typ"),
+        "#import \"labels.typ\": label\n#set text(font: \"Liberation \
+         Sans\")\n#label",
+    )
+    .await?;
+    tokio::fs::write(
+        figures.join("labels.typ"),
+        "#let label = [Source → Site]",
+    )
+    .await?;
+    for args in [
+        vec!["init", "-q"],
+        vec!["add", "README.md", "figures"],
+        vec![
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.org",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+    ] {
+        let result = Command::new("git")
+            .args(args)
+            .current_dir(&checkout)
+            .output()
+            .await?;
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    let pdf = b"%PDF-1.7\n%%EOF\n";
+    tokio::fs::write(checkout.join("paper.pdf"), pdf).await?;
+    let fonts = root.path().join("fonts");
+    tokio::fs::create_dir(&fonts).await?;
+    tokio::fs::write(
+        fonts.join("LiberationSans-Regular.ttf"),
+        include_bytes!(
+            "../src/publication/render/fonts/LiberationSans-Regular.ttf"
+        ),
+    )
+    .await?;
+    let output = root.path().join("output");
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict", "--output"])
+        .arg(&output)
+        .current_dir(&checkout)
+        .env_remove("GRAPHARCH_TYPST_PACKAGES")
+        .env("GRAPHARCH_TYPST_FONTS", &fonts)
+        .output()
+        .await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let site = output.join("site");
+    let html = tokio::fs::read_to_string(site.join("index.html")).await?;
+    let page = scraper::Html::parse_document(&html);
+    let image = page
+        .select(
+            &scraper::Selector::parse("img[alt='A two-step flow']").unwrap(),
+        )
+        .next()
+        .expect("retained image");
+    let svg_route = image.value().attr("src").unwrap();
+    let svg = tokio::fs::read_to_string(site.join(svg_route)).await?;
+    assert!(svg.contains("<use"));
+    assert!(html.contains("href=\"downloads/paper.pdf\""));
+    assert_eq!(
+        tokio::fs::read(site.join("downloads/paper.pdf")).await?,
+        pdf
+    );
+    let graph =
+        tokio::fs::read_to_string(output.join("documentation.nq")).await?;
+    assert!(graph.contains("figures/labels.typ"));
+    assert!(graph.contains("sources sha256:"));
+    let manifest: grapharch::publication::render::PublicationManifest =
+        serde_yaml::from_str(
+            &tokio::fs::read_to_string(site.join("manifest.yaml")).await?,
+        )?;
+    tokio::fs::remove_dir_all(&checkout).await?;
+    tokio::fs::remove_dir_all(&fonts).await?;
+    let restored = grapharch::publication::dataset::Dataset::memory()?;
+    restored.import(output.join("documentation.nq")).await?;
+    let plan = grapharch::publication::plan::ResolvedPlan {
+        id:       oxrdf::NamedNode::new(manifest.plan)?,
+        snapshot: oxrdf::NamedNode::new(manifest.plan_snapshot)?,
+    };
+    let grapharch::publication::render::PublishOutcome::Published(publication) =
+        grapharch::publication::render::Publisher::new(restored)
+            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .render(&plan, &root.path().join("restored"))
+            .await?
+    else {
+        panic!("restored website required")
+    };
+    assert_eq!(
+        tokio::fs::read_to_string(publication.directory.join(svg_route))
+            .await?,
+        svg
+    );
+    assert_eq!(
+        tokio::fs::read(publication.directory.join("downloads/paper.pdf"))
+            .await?,
+        pdf
+    );
+    Ok(())
+}

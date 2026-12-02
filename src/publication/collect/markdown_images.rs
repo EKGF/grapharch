@@ -178,6 +178,27 @@ pub(super) async fn describe(
                     generated_binding(root, &input.path, &dest_url, bindings)?
                 {
                     (asset.clone(), asset.as_str().to_owned())
+                } else if let Some(root) = root &&
+                    dest_url.ends_with(".typ")
+                {
+                    let (root, path) = LocalImageFile::reference_path(
+                        Some(root),
+                        &input.path,
+                        &dest_url,
+                    )
+                    .await?;
+                    let path = tokio::fs::canonicalize(path).await?;
+                    let relative = super::page::source_path(&root, &path)?;
+                    let asset = crate::publication::dataset::identity(
+                        "local-image-asset",
+                        &[input.project.as_str(), &relative],
+                    );
+                    metadata.push(input.quad(
+                        &asset,
+                        "typstImageRequest",
+                        Literal::new_simple_literal(relative),
+                    ));
+                    (asset.clone(), asset.as_str().to_owned())
                 } else {
                     let image = LocalImageFile::reference(
                         input.project.as_str(),

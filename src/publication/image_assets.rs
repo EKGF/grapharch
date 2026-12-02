@@ -112,7 +112,7 @@ pub(crate) fn validate_with(
                 "image must have an SVG namespace root"
             );
             let mut count = 0;
-            let mut glyphs = super::svg_glyphs::Glyphs::new(root);
+            let mut svg_uses = super::svg_use::LocalUses::new(root);
             for element in document.descendants() {
                 ensure!(
                     element.pi().is_none_or(|pi| {
@@ -167,7 +167,7 @@ pub(crate) fn validate_with(
                     "unsupported active or external SVG element: {tag}"
                 );
                 if tag == "use" {
-                    glyphs.validate_use(element)?;
+                    svg_uses.validate_use(element)?;
                 }
                 for attribute in element.attributes() {
                     ensure!(
@@ -300,6 +300,11 @@ mod tests {
         let usage = r##"<g><use xlink:href="#glyph" x="5" y="7"/></g>"##;
         let valid = svg(glyph, usage);
         assert!(super::validate(valid.as_bytes(), "image/svg+xml").is_ok());
+        let group = svg(
+            r##"<path id="outline" d="M0 0h10v10Z"/><g id="group"><use href="#outline"/></g>"##,
+            r##"<use href="#group"/>"##,
+        );
+        assert!(super::validate(group.as_bytes(), "image/svg+xml").is_ok());
         for invalid in [
             svg(
                 glyph,

@@ -190,5 +190,8 @@ fn supported(path: &Path) -> bool {
     rdf(path) || path.extension().is_some_and(|value| value == "md")
 }
 fn quick_source(path: &Path) -> bool {
-    supported(path) || super::super::collect::LocalImageFile::supported(path)
+    supported(path) || super::super::collect::LocalImageFile::supported(path) ||
+        super::super::collect::published_artifact::PublishedArtifactFile::is_pdf(
+            path,
+        )
 }

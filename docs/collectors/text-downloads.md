@@ -43,3 +43,12 @@ See the [website workflow](../usage/self-hosting.md) for the complete build
 command. To generate reference entries from the RDF inside a file, configure
 the [RDF File Collector](rdf-files.md); retaining it as a download does not run
 the RDF documentation generators over its contents.
+
+
+## PDF downloads
+
+Link to a PDF under your documentation root with an ordinary Markdown link,
+such as `[Read the paper](paper.pdf)`. GraphArch retains its bytes and publishes
+it under `downloads/`, preserving the source-relative directory within that
+namespace. A PDF generated in the checkout before a local build works without
+a Git commit. A restored documentation graph includes the download.

@@ -93,5 +93,6 @@ fn website_source(path: &Path) -> bool {
         path.extension().is_some_and(|ext| {
             matches!(ext.to_str(), Some("md" | "ttl" | "txt"))
         }) ||
-        LocalImageFile::supported(path)
+        LocalImageFile::supported(path) ||
+        crate::publication::collect::published_artifact::PublishedArtifactFile::is_pdf(path)
 }

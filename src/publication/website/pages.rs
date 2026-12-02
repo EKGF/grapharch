@@ -117,6 +117,10 @@ impl SitePages<'_> {
                     markdown = markdown.with_source_identity(blob.source())?;
                 }
                 work.push(Arc::new(markdown));
+            } else if crate::publication::collect::published_artifact::PublishedArtifactFile::is_pdf(&path) {
+                work.push(Arc::new(crate::publication::collect::published_artifact::PublishedArtifactFile::pdf(
+                    project, path, relative,
+                )?));
             } else if LocalImageFile::supported(&path) {
                 if let Some(blob) = blob {
                     work.push(blob.image_collector(

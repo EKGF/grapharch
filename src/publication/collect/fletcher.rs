@@ -1,4 +1,5 @@
-//! Capture an explicitly declared, self-contained Typst diagram source.
+//! Capture an authored Typst diagram and its local imports.
+mod inputs;
 use {
     super::{Collector, SourceIdentity, diagram_bindings::output_path},
     crate::publication::{
@@ -13,7 +14,6 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::path::{Component, Path, PathBuf},
-    tokio::io::AsyncReadExt,
 };
 
 pub(crate) const MAX_SOURCE: usize = 128 * 1024;
@@ -23,6 +23,7 @@ pub(super) struct FletcherFile {
     processor: String,
     source:    String,
     file:      PathBuf,
+    content:   PathBuf,
     output:    String,
 }
 
@@ -46,6 +47,20 @@ impl FletcherFile {
             &content,
             &view.text(processor, "destination").await?,
         )?;
+        self::FletcherFile::new(
+            project, processor, source, &root, content, output,
+        )
+        .await
+    }
+
+    async fn new(
+        project: &str,
+        processor: &NamedNode,
+        source: &str,
+        root: &Path,
+        content: PathBuf,
+        output: String,
+    ) -> Result<Self> {
         let relative = Path::new(source);
         ensure!(
             relative
@@ -58,7 +73,7 @@ impl FletcherFile {
             .await
             .with_context(|| format!("resolve Fletcher source {source}"))?;
         ensure!(
-            file.starts_with(&root) &&
+            file.starts_with(&content) &&
                 tokio::fs::metadata(&file).await?.is_file(),
             "Fletcher source must be a regular file inside the project root"
         );
@@ -67,6 +82,7 @@ impl FletcherFile {
             processor: processor.as_str().into(),
             source: source.into(),
             file,
+            content,
             output,
         })
     }
@@ -83,16 +99,10 @@ impl Collector for FletcherFile {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let mut source = String::new();
-        tokio::fs::File::open(&self.file)
-            .await?
-            .take((MAX_SOURCE + 1) as u64)
-            .read_to_string(&mut source)
-            .await?;
-        ensure!(
-            source.len() <= MAX_SOURCE,
-            "Fletcher source exceeds 128 KiB"
-        );
+        let files = inputs::read(&self.content, &self.file).await?;
+        let main = super::page::source_path(&self.content, &self.file)?;
+        let source = &files[&main];
+        let mut digest = Sha256::new();
         let diagram = identity("fletcher-source", &[
             &self.project,
             &self.processor,
@@ -109,11 +119,15 @@ impl Collector for FletcherFile {
             ),
             (
                 term("body"),
-                Literal::new_simple_literal(&source).into(),
+                Literal::new_simple_literal(source).into(),
             ),
             (
                 term("sourcePath"),
                 Literal::new_simple_literal(&self.source).into(),
+            ),
+            (
+                term("typstImageSource"),
+                Literal::new_simple_literal(&main).into(),
             ),
             (
                 term("route"),
@@ -130,10 +144,99 @@ impl Collector for FletcherFile {
                 ))
                 .await?;
         }
+        for (path, body) in files {
+            let hash = hex::encode(Sha256::digest(body.as_bytes()));
+            digest.update(format!("{path}\0{hash}\n"));
+            if path == main {
+                continue;
+            }
+            let input =
+                identity("typst-local-input", &[diagram.as_str(), &path]);
+            for (subject, predicate, value) in [
+                (
+                    diagram.clone(),
+                    NamedNode::new_unchecked(
+                        "http://purl.org/dc/terms/hasPart",
+                    ),
+                    Term::from(input.clone()),
+                ),
+                (
+                    input.clone(),
+                    term("sourcePath"),
+                    Literal::new_simple_literal(path).into(),
+                ),
+                (
+                    input.clone(),
+                    term("body"),
+                    Literal::new_simple_literal(body).into(),
+                ),
+                (
+                    input,
+                    term("contentDigest"),
+                    Literal::new_simple_literal(hash).into(),
+                ),
+            ] {
+                stream
+                    .write(Quad::new(
+                        subject,
+                        predicate,
+                        value,
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+            }
+        }
         Ok(format!(
-            "fletcher-source-v1:{}:{}",
+            "fletcher-source-v2:{}:{}",
             self.output,
-            hex::encode(Sha256::digest(source.as_bytes()))
+            hex::encode(digest.finalize())
         ))
     }
+}
+
+pub(crate) async fn collect_requested(
+    dataset: &crate::publication::dataset::Dataset,
+    writer: &crate::publication::writer::GraphWriter,
+    project: &str,
+    root: &Path,
+) -> Result<()> {
+    let view = RevisionView::new(
+        dataset.clone(),
+        dataset.snapshot_collected_for(project).await?,
+    );
+    let pattern = view.pattern(
+        &format!("?asset {} ?path", term("typstImageRequest")),
+        0,
+    );
+    let mut rows = dataset
+        .select(format!(
+            "SELECT DISTINCT ?path WHERE {{ {pattern} }} ORDER BY ?path LIMIT \
+             33"
+        ))
+        .await?;
+    let root = tokio::fs::canonicalize(root).await?;
+    let processor = identity("markdown-typst-collector", &[project]);
+    let mut count = 0;
+    while let Some(row) = rows.next().await? {
+        count += 1;
+        ensure!(
+            count <= 32,
+            "configured Typst diagram count exceeds 32"
+        );
+        let Term::Literal(path) = &row["path"] else {
+            anyhow::bail!("Typst image path must be a literal");
+        };
+        FletcherFile::new(
+            project,
+            &processor,
+            path.value(),
+            &root,
+            root.clone(),
+            path.value().into(),
+        )
+        .await?
+        .collect(writer)
+        .await?;
+    }
+    Ok(())
 }

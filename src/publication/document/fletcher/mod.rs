@@ -1,5 +1,6 @@
 //! Document retained Fletcher source into a validated, publication-ready SVG.
 mod engine;
+mod fonts;
 
 use {
     crate::publication::{
@@ -12,7 +13,11 @@ use {
     anyhow::{Context, Result, ensure},
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
-    std::{collections::BTreeSet, path::Path, sync::Arc},
+    std::{
+        collections::{BTreeMap, BTreeSet},
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 pub(crate) async fn document(
@@ -68,26 +73,67 @@ async fn document_with(
         let compiler = match &assets {
             Some(assets) => Arc::clone(assets),
             None => {
-                let root = packages
-                    .map(Path::to_path_buf)
-                    .or_else(|| {
-                        std::env::var_os("GRAPHARCH_TYPST_PACKAGES")
-                            .map(Into::into)
-                    })
-                    .context(
-                        "set GRAPHARCH_TYPST_PACKAGES to the directory \
-                         containing the installed preview Typst packages",
-                    )?;
+                let root = packages.map(Path::to_path_buf).or_else(|| {
+                    std::env::var_os("GRAPHARCH_TYPST_PACKAGES")
+                        .map(PathBuf::from)
+                });
+                let fonts = std::env::var_os("GRAPHARCH_TYPST_FONTS")
+                    .map(PathBuf::from);
                 Arc::clone(
-                    assets.insert(Arc::new(engine::Assets::load(&root).await?)),
+                    assets.insert(Arc::new(
+                        engine::Assets::load(root.as_deref(), fonts.as_deref())
+                            .await?,
+                    )),
                 )
             },
         };
-        let provenance = compiler.provenance.clone();
-        let revision = format!(
-            "fletcher-svg-v1:{provenance}:{}",
+        let main = view.text(diagram, "typstImageSource").await?;
+        let mut input_rows = view
+            .objects_by(
+                diagram,
+                &NamedNode::new_unchecked("http://purl.org/dc/terms/hasPart"),
+            )
+            .await?;
+        let mut inputs = BTreeMap::new(); // bounded: 31 retained local imports and 128 KiB including the main file.
+        let mut total = code.len();
+        while let Some(row) = input_rows.next().await? {
+            let Term::NamedNode(input) = &row["value"] else {
+                anyhow::bail!("Typst local input must be an IRI");
+            };
+            let path = view.text(input, "sourcePath").await?;
+            let body = view.text(input, "body").await?;
+            total += body.len();
+            ensure!(
+                inputs.len() < 31 &&
+                    total <= MAX_SOURCE &&
+                    path != main &&
+                    !inputs.contains_key(&path),
+                "invalid or oversized retained Typst inputs"
+            );
+            let digest = hex::encode(Sha256::digest(body.as_bytes()));
+            ensure!(
+                digest == view.text(input, "contentDigest").await?,
+                "Typst local input digest mismatch: {path}"
+            );
+            inputs.insert(path, body);
+        }
+        let mut digest = Sha256::new();
+        digest.update(format!(
+            "{main}\0{}\n",
             hex::encode(Sha256::digest(code.as_bytes()))
+        ));
+        for (path, input) in &inputs {
+            digest.update(format!(
+                "{path}\0{}\n",
+                hex::encode(Sha256::digest(input.as_bytes()))
+            ));
+        }
+        let provenance = format!(
+            "{}; sources sha256:{}",
+            compiler.provenance,
+            hex::encode(digest.finalize())
         );
+        let revision = format!("fletcher-svg-v2:{provenance}");
         if dataset
             .is_current(
                 Stage::Document,
@@ -100,12 +146,11 @@ async fn document_with(
         {
             continue;
         }
-        let svg =
-            tokio::task::spawn_blocking(move || engine::svg(&compiler, &code))
-                .await?
-                .with_context(|| {
-                    format!("render Fletcher diagram {source_path}")
-                })?;
+        let svg = tokio::task::spawn_blocking(move || {
+            engine::svg(&compiler, &main, &code, &inputs)
+        })
+        .await?
+        .with_context(|| format!("render Fletcher diagram {source_path}"))?;
         let mut stream = writer
             .begin_stage(
                 project,

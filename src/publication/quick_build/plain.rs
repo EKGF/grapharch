@@ -109,6 +109,10 @@ pub(super) async fn plain(
                     path.clone(),
                     relative,
                 )?));
+            } else if crate::publication::collect::published_artifact::PublishedArtifactFile::is_pdf(path) {
+                inputs.push(Arc::new(crate::publication::collect::published_artifact::PublishedArtifactFile::pdf(
+                    project.as_str(), path.clone(), relative,
+                )?));
             } else if LocalImageFile::supported(path) {
                 inputs.push(Arc::new(
                     LocalImageFile::new(
@@ -198,6 +202,8 @@ pub(super) async fn plain(
         )
         .await?;
         collect_all(images, &writer, 4).await?;
+        crate::publication::collect::fletcher::collect_requested(&dataset, &writer, project.as_str(), &inventory.root).await?;
+        crate::publication::document::fletcher::document(&dataset, project.as_str(), &writer).await?;
         let revisions = crate::publication::repository::page_revisions::collectors(
             &dataset,
             project.as_str(),
