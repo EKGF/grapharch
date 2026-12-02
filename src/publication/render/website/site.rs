@@ -115,6 +115,16 @@ pub(in crate::publication::render) async fn write(
     let sources = site_chrome::ChromeSources::read(plan).await?;
     let identity = site_chrome::SiteIdentity::read(plan, &sources).await?;
     identity.assets(stage, &mut files).await?;
+    let umbrella = site_chrome::Umbrella::read(plan, &sources).await?;
+    if let Some(umbrella) = &umbrella {
+        if !theme.umbrella_header() {
+            return Err(site_chrome::UmbrellaError::UnsupportedSkin(
+                theme_iri.clone(),
+            )
+            .into());
+        }
+        umbrella.assets(stage, &mut files).await?;
+    }
     let software = super::software::Software::read(plan, &catalog).await?;
     let repository_area = if let Some(software) = &software {
         Some(
@@ -166,6 +176,7 @@ pub(in crate::publication::render) async fn write(
         status_band,
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
+        umbrella,
     };
     header.favicon.assets(stage, &mut files).await?;
     if header.theme.repository() {

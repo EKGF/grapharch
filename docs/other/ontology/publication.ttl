@@ -682,8 +682,8 @@ ga:repository a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the source repository of a documentation project, enabling source links and repository-specific presentation."@en ;
     dct:description "Identifies the source repository of a documentation project, enabling source links and repository-specific presentation."@en ;
-    skos:scopeNote "On a ga:RegisteredSite it names the repository a sibling website is published from."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:RegisteredSite ) ] ;
+    skos:scopeNote "On a ga:RegisteredSite it names the repository a sibling website is published from. On a ga:UmbrellaMember it identifies the member a publishing project is, so the project switcher marks it as current."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:RegisteredSite ga:UmbrellaMember ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:showcase a owl:ObjectProperty ;
@@ -3718,6 +3718,38 @@ ga:identityMark a owl:ObjectProperty ;
     skos:scopeNote "The identity marks of the profile, else those of the nearest theme of its lineage declaring any, apply in ga:order; up to four are supported. Narrow screens omit them."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
     rdfs:range ga:BrandMark .
+
+ga:Umbrella a owl:Class ;
+    rdfs:label "Umbrella"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A family of projects whose websites are grouped under one parent site, such as a community or suite, with the parent's identity and the list of its member projects."@en ;
+    dct:description "A family of projects whose websites are grouped under one parent site, such as a community or suite, with the parent's identity and the list of its member projects."@en ;
+    skos:scopeNote "An umbrella has a dct:title, exactly one ga:brandLogo, optional ga:headerLink entries and up to four ga:identityMark partner badges, and one to twenty-four ga:umbrellaMember projects. A website selecting it shows a two-level header: a slim parent strip with the brand, links, a project switcher and the badges, above the site's own bar with its title, sections and controls. Missing or invalid umbrella data fails the build; nothing is defaulted."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: <http://purl.org/dc/terms/> . <urn:example:theme> ga:umbrella <urn:example:family> . <urn:example:family> a ga:Umbrella ; dct:title \"Example\" ; ga:brandLogo <urn:example:brand> ; ga:umbrellaMember <urn:example:tool> . <urn:example:tool> a ga:UmbrellaMember ; dct:title \"Tool\" ; dct:description \"The example tool\" ; ga:url \"https://example.org/tool/\" ; ga:order 1 ; ga:repository <https://github.com/example/tool> ."@en .
+
+ga:umbrella a owl:ObjectProperty ;
+    rdfs:label "Website umbrella"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Places a website in the project family whose parent strip and project switcher top its header."@en ;
+    dct:description "Places a website in the project family whose parent strip and project switcher top its header."@en ;
+    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one. Declare the family once, on a shared theme, so member repositories do not copy it. Without an umbrella the website keeps its single-bar header. The EKGF and EKGF project skins support it; other skins reject it."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
+    rdfs:range ga:Umbrella .
+
+ga:UmbrellaMember a owl:Class ;
+    rdfs:label "Umbrella member"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A project of an umbrella, listed in its project switcher."@en ;
+    dct:description "A project of an umbrella, listed in its project switcher."@en ;
+    skos:scopeNote "A member has a dct:title, a short dct:description, a ga:url following the ga:headerLink URL rules, and a ga:order distinct among the umbrella's members. Its optional ga:repository identifies it as the current project when that is the publishing project's repository."@en .
+
+ga:umbrellaMember a owl:ObjectProperty ;
+    rdfs:label "Umbrella member"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Lists a member project of an umbrella, presented as an entry of its project switcher."@en ;
+    dct:description "Lists a member project of an umbrella, presented as an entry of its project switcher."@en ;
+    rdfs:domain ga:Umbrella ;
+    rdfs:range ga:UmbrellaMember .
 
 ga:image a owl:DatatypeProperty ;
     rdfs:label "Brand mark image"@en ;

@@ -8,7 +8,7 @@ use {
 };
 
 #[tokio::test]
-async fn ekgf_header_uses_community_row_and_source_owned_project_links()
+async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
@@ -61,27 +61,22 @@ async fn ekgf_header_uses_community_row_and_source_owned_project_links()
         let html = tokio::fs::read_to_string(publication.directory.join(route))
             .await?;
         let document = scraper::Html::parse_document(&html);
-        let links = document
-            .select(
-                &scraper::Selector::parse("header .header-navigation a")
-                    .unwrap(),
-            )
-            .collect::<Vec<_>>();
+        // The umbrella strip carries the parent's links, the site bar the
+        // profile's own project links after its sections.
         assert_eq!(
-            links
-                .iter()
-                .map(|link| link.text().collect::<String>())
-                .collect::<Vec<_>>(),
-            [
-                "About",
-                "Quadrants",
-                "Resources",
-                "Membership",
-                "Contact",
-                "Get started",
-                "Specification"
-            ]
+            texts(
+                &document,
+                "header .umbrella-bar .umbrella-links a"
+            ),
+            ["About", "Quadrants", "Resources", "Membership", "Contact"]
         );
+        assert_eq!(
+            texts(&document, "header .site-bar .project-links a"),
+            ["Get started", "Specification"]
+        );
+        let links = document
+            .select(&selector("header .project-links a"))
+            .collect::<Vec<_>>();
         let base =
             url::Url::parse(&format!("https://example.org/docs/{route}"))?;
         assert_eq!(
@@ -89,22 +84,70 @@ async fn ekgf_header_uses_community_row_and_source_owned_project_links()
                 .as_str(),
             "https://example.org/docs/spec/develop/"
         );
-        for selector in [
-            "header .community-header-row .brand-identity",
-            "header .community-header-row .source-link",
-            "header .community-header-row .identity-mark",
-            "header .project-identity-row .brand",
-            "header .community-menu summary",
+        // The site title is the project's dct:title, apart from the tabs.
+        assert_eq!(
+            texts(&document, "header .site-bar .site-title"),
+            ["GraphArch"]
+        );
+        assert!(
+            document
+                .select(&selector(
+                    "header :is(.primary-navigation, .project-links,                      .umbrella-bar) .site-title"
+                ))
+                .next()
+                .is_none(),
+            "site title rendered as a tab in {route}"
+        );
+        // The project switcher lists the EKGF members; only this one is
+        // current.
+        assert_eq!(
+            texts(&document, "header .umbrella-projects summary"),
+            ["EKGF projects"]
+        );
+        assert_eq!(
+            texts(
+                &document,
+                "header .umbrella-projects li .umbrella-project-title"
+            ),
+            ["GraphArch", "DPROD", "Triplify", "EKG Ontologies"]
+        );
+        assert_eq!(
+            texts(
+                &document,
+                "header .umbrella-projects a[aria-current=true]                  .umbrella-project-title"
+            ),
+            ["GraphArch"]
+        );
+        for selector_text in [
+            "header.umbrella-header .umbrella-bar .brand-identity",
+            "header .umbrella-bar .umbrella-marks .identity-mark",
+            "header .site-bar .source-link",
+            "header .site-bar .color-scheme-toggle",
+            "header .site-bar .header-drawer-toggle[aria-expanded=false]",
         ] {
             assert!(
-                document
-                    .select(&scraper::Selector::parse(selector).unwrap())
-                    .next()
-                    .is_some(),
-                "missing {selector} in {route}"
+                document.select(&selector(selector_text)).next().is_some(),
+                "missing {selector_text} in {route}"
+            );
+        }
+        for absent in [".community-header-row", ".project-identity-row"] {
+            assert!(
+                document.select(&selector(absent)).next().is_none(),
+                "single-bar row {absent} remains in {route}"
             );
         }
     }
+    // A breadcrumb starts at the site, not at a generic documentation root.
+    let nested = scraper::Html::parse_document(
+        &tokio::fs::read_to_string(
+            publication.directory.join("guide/nested/index.html"),
+        )
+        .await?,
+    );
+    assert_eq!(
+        texts(&nested, ".breadcrumbs a").first().map(String::as_str),
+        Some("GraphArch")
+    );
     Ok(())
 }
 
@@ -153,6 +196,206 @@ async fn project_header_rejects_missing_titles_and_unsafe_urls() -> Result<()> {
                 .await
                 .is_err(),
             "invalid header entry accepted: {entry}"
+        );
+    }
+    Ok(())
+}
+
+fn selector(text: &str) -> scraper::Selector {
+    scraper::Selector::parse(text).unwrap()
+}
+
+fn texts(document: &scraper::Html, text: &str) -> Vec<String> {
+    document
+        .select(&selector(text))
+        .map(|element| element.text().collect::<String>().trim().to_owned())
+        .collect()
+}
+
+/// Publish a one-page site from `definitions`, after a KG round trip.
+async fn publish(definitions: &str) -> Result<Result<scraper::Html>> {
+    let source = tempfile::tempdir()?;
+    let path = source.path().join("project.ttl");
+    tokio::fs::write(&path, definitions).await?;
+    tokio::fs::write(
+        source.path().join("index.md"),
+        "---\ntitle: Home\npermalink: /\n---\n# Home\n\nHome.\n",
+    )
+    .await?;
+    let collected = website::collect(
+        source.path(),
+        &path,
+        "urn:project",
+        "urn:target",
+        2,
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let rendered = Publisher::new(collected.dataset)
+        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .render(&collected.plan, output.path())
+        .await;
+    Ok(match rendered {
+        Ok(PublishOutcome::Published(publication)) => {
+            Ok(scraper::Html::parse_document(
+                &tokio::fs::read_to_string(
+                    publication.directory.join("index.html"),
+                )
+                .await?,
+            ))
+        },
+        Ok(_) => panic!("publication expected"),
+        Err(error) => Err(error),
+    })
+}
+
+const PREFIXES: &str = "@prefix ga: <https://ekgf.org/ontology/grapharch#> . \
+                        @prefix dct: <http://purl.org/dc/terms/> .\n";
+
+fn project(profile: &str, extra: &str) -> String {
+    format!(
+        "{PREFIXES}<urn:project> a ga:Project; dct:title \"Tool\"; ga:scope \
+         <urn:scope>; ga:target <urn:target>; ga:repository \
+         <https://github.com/example/tool> .\n<urn:scope> a ga:Scope .\n\
+         <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile \
+         <urn:profile>; ga:renderer \
+         <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; \
+         ga:destination \"site\" .\n<urn:profile> a ga:Profile; \
+         {profile} .\n{extra}"
+    )
+}
+
+const FAMILY: &str = r#"
+<urn:family> a ga:Umbrella; dct:title "Example"; ga:brandLogo <urn:brand>;
+    ga:umbrellaMember <urn:guide>, <urn:tool> .
+<urn:brand> a ga:BrandMark; dct:title "Example"; ga:wordmark "Example"; ga:url "https://example.org/";
+    ga:image "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=" .
+<urn:tool> a ga:UmbrellaMember; dct:title "Tool"; dct:description "The tool"; ga:url "https://example.org/tool/"; ga:order 1;
+    ga:repository <https://github.com/example/tool.git> .
+<urn:guide> a ga:UmbrellaMember; dct:title "Guide"; dct:description "The guide"; ga:url "https://example.org/guide/"; ga:order 2 .
+"#;
+
+#[tokio::test]
+async fn profile_umbrella_replaces_the_theme_family_and_marks_the_current_member()
+-> Result<()> {
+    let document = publish(&project(
+        "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
+        FAMILY,
+    ))
+    .await??;
+    assert_eq!(
+        texts(&document, "header .umbrella-projects summary"),
+        ["Example projects"]
+    );
+    assert_eq!(
+        texts(
+            &document,
+            "header .umbrella-projects .umbrella-project-title"
+        ),
+        ["Tool", "Guide"]
+    );
+    assert_eq!(
+        texts(
+            &document,
+            "header .umbrella-projects [aria-current] .umbrella-project-title"
+        ),
+        ["Tool"]
+    );
+    assert!(
+        document
+            .select(&selector("header .umbrella-links"))
+            .next()
+            .is_none(),
+        "an umbrella without header links renders an empty link list"
+    );
+    assert_eq!(texts(&document, "header .site-title"), ["Tool"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn website_without_umbrella_keeps_the_single_bar_header() -> Result<()> {
+    let document =
+        publish(&project("ga:theme ga:RepositoryTheme", "")).await??;
+    for absent in [
+        ".umbrella-header",
+        ".umbrella-bar",
+        ".site-bar",
+        ".umbrella-projects",
+        ".header-drawer-toggle",
+    ] {
+        assert!(
+            document.select(&selector(absent)).next().is_none(),
+            "standalone header renders {absent}"
+        );
+    }
+    assert!(
+        document
+            .select(&selector("header.repository-header"))
+            .next()
+            .is_some()
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn invalid_umbrella_is_a_diagnostic_error() -> Result<()> {
+    for (case, profile, extra, expected) in [
+        (
+            "untyped",
+            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
+            "<urn:family> dct:title \"Example\" .".to_owned(),
+            "is not a declared ga:Umbrella",
+        ),
+        (
+            "no members",
+            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
+            FAMILY.replace(
+                "ga:umbrellaMember <urn:guide>, <urn:tool>",
+                "ga:url \"https://example.org/\"",
+            ),
+            "declares no ga:umbrellaMember",
+        ),
+        (
+            "member without description",
+            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
+            FAMILY.replace("dct:description \"The guide\"; ", ""),
+            "requires dct:description",
+        ),
+        (
+            "duplicate order",
+            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
+            FAMILY.replace("ga:order 2", "ga:order 1"),
+            "distinct ga:order",
+        ),
+        (
+            "no brand",
+            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
+            FAMILY.replace("ga:brandLogo <urn:brand>;", ""),
+            "requires ga:brandLogo",
+        ),
+        (
+            "ambiguous current",
+            "ga:theme ga:EkgfTheme; ga:umbrella <urn:family>",
+            FAMILY.replace(
+                "ga:order 2 .",
+                "ga:order 2; ga:repository <https://github.com/example/tool> .",
+            ),
+            "several members",
+        ),
+        (
+            "unsupported skin",
+            "ga:theme ga:RepositoryTheme; ga:umbrella <urn:family>",
+            FAMILY.to_owned(),
+            "has no umbrella header",
+        ),
+    ] {
+        let error = match publish(&project(profile, &extra)).await? {
+            Ok(_) => panic!("invalid umbrella accepted: {case}"),
+            Err(error) => format!("{error:#}"),
+        };
+        assert!(
+            error.contains(expected),
+            "{case}: expected {expected:?} in {error}"
         );
     }
     Ok(())

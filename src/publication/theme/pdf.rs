@@ -65,6 +65,7 @@ impl PdfTheme {
                     "identityMark" |
                     "headerLink" |
                     "siteFooter" |
+                    "umbrella" |
                     "darkVariant" |
                     "contentEdgeRule" |
                     "remoteImageSource" |

@@ -76,7 +76,7 @@ async fn ekgf_website_theme_is_opt_in_and_survives_source_removal() -> Result<()
                 ]
             } else {
                 [
-                    "header.site-header .brand",
+                    "header.site-header .site-bar .site-title",
                     ".site-layout .site-navigation \
                      nav[aria-label='Documentation']",
                     "a.skip-link[href='#main-content']",
@@ -159,7 +159,7 @@ async fn ekgf_website_theme_is_opt_in_and_survives_source_removal() -> Result<()
             .await?;
             let report = scraper::Html::parse_document(&provenance);
             for selector in [
-                "header.site-header .brand",
+                "header.site-header .site-bar .site-title",
                 ".site-layout .site-navigation nav[aria-label='Documentation']",
                 ".site-layout main#main-content article #document-provenance",
                 "a.skip-link[href='#main-content']",

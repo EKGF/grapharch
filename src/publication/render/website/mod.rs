@@ -40,6 +40,7 @@ mod site_sections;
 mod smart_symbols;
 mod software;
 mod theme;
+mod umbrella_header;
 
 pub(super) use {budget::MAX_ARTIFACTS, catalog::Catalog, site::write};
 

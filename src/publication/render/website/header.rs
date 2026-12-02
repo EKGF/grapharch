@@ -28,6 +28,8 @@ pub(super) struct Header {
     pub(super) decorations:          site_chrome::Decorations,
     /// The documented software project, when the repository was discovered.
     pub(super) software:             Option<super::software::Software>,
+    /// The project family whose strip tops the two-level header.
+    pub(super) umbrella:             Option<site_chrome::Umbrella>,
 }
 
 impl Header {

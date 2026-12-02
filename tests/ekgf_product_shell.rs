@@ -69,10 +69,20 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
             tokio::fs::read_to_string(publication.directory.join("index.html"))
                 .await?;
         let doc = scraper::Html::parse_document(&html);
-        let community = doc
-            .select(&scraper::Selector::parse(".community-header-row").unwrap())
+        // Every EKGF product shares the umbrella strip and the site bar's
+        // controls; only the site title and sections are its own.
+        let strip = doc
+            .select(&scraper::Selector::parse("header .umbrella-bar").unwrap())
             .next()
-            .expect("every EKGF product uses the shared community header");
+            .expect("every EKGF product uses the shared umbrella strip")
+            .inner_html();
+        let community = doc
+            .select(
+                &scraper::Selector::parse("header .site-bar .site-links")
+                    .unwrap(),
+            )
+            .next()
+            .expect("every EKGF product uses the shared site bar controls");
         let pdf_selector = scraper::Selector::parse(
             "a.site-pdf-download[type='application/pdf']:not([download])",
         )
@@ -111,10 +121,13 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
             "{name} PDF open and download controls"
         );
         assert_ne!(download_html, shared_download);
-        let community = community.inner_html().replacen(
-            &download_html,
-            &shared_download,
-            1,
+        let community = format!(
+            "{strip}{}",
+            community.inner_html().replacen(
+                &download_html,
+                &shared_download,
+                1
+            )
         );
         let footer = doc
             .select(&scraper::Selector::parse(".site-footer").unwrap())
@@ -184,7 +197,7 @@ async fn authored_landing_and_documentation_share_one_theme() -> Result<()> {
     assert!(!guide.contains("project-hero-landing"));
     assert!(guide.contains("class=\"site-navigation\""));
     for html in [&home, &guide] {
-        assert!(html.contains("community-header-row"));
+        assert!(html.contains("umbrella-bar"));
         assert!(html.contains("site-footer"));
     }
     Ok(())

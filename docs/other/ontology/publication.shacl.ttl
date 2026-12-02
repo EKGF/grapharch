@@ -311,6 +311,26 @@ ga:HeaderNavigationShape a sh:NodeShape ;
         sh:description "An absolute http or https URL, or a URL relative to the website root without a leading slash, backslash or parent segment."@en ] ;
     sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] .
 
+ga:UmbrellaShape a sh:NodeShape ;
+    sh:targetClass ga:Umbrella ;
+    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path ga:brandLogo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ga:BrandMark ] ;
+    sh:property [ sh:path ga:identityMark ; sh:maxCount 4 ; sh:class ga:BrandMark ] ;
+    sh:property [ sh:path ga:umbrellaMember ; sh:minCount 1 ; sh:maxCount 24 ; sh:class ga:UmbrellaMember ] .
+
+ga:UmbrellaMemberShape a sh:NodeShape ;
+    sh:targetClass ga:UmbrellaMember ;
+    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path dct:description ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path ga:url ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ;
+        sh:not [ sh:pattern "^/" ] ; sh:not [ sh:pattern "\\\\" ] ] ;
+    sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+    sh:property [ sh:path ga:repository ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+
+ga:UmbrellaSelectionShape a sh:NodeShape ;
+    sh:targetSubjectsOf ga:umbrella ;
+    sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:Umbrella ] .
+
 ga:PublicationInventoryVisibilityShape a sh:NodeShape ;
     sh:targetSubjectsOf ga:advertised ;
     sh:property [ sh:path ga:advertised ; sh:datatype xsd:boolean ;

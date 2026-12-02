@@ -45,6 +45,11 @@ impl Theme {
         }
     }
 
+    /// Whether the skin renders the two-level header of a `ga:Umbrella`.
+    pub fn umbrella_header(self) -> bool {
+        matches!(self, Self::Ekgf | Self::EkgfProject)
+    }
+
     pub fn project(self) -> bool { self == Self::EkgfProject }
 
     pub fn community(self) -> bool {
@@ -69,7 +74,9 @@ impl Theme {
                     "\n",
                     include_str!("project.css"),
                     "\n",
-                    include_str!("color_scheme.css")
+                    include_str!("color_scheme.css"),
+                    "\n",
+                    include_str!("umbrella.css")
                 )
             },
             Self::EkgfDocumentation => {
@@ -91,7 +98,9 @@ impl Theme {
                     "\n",
                     include_str!("ekgf_project.css"),
                     "\n",
-                    include_str!("color_scheme.css")
+                    include_str!("color_scheme.css"),
+                    "\n",
+                    include_str!("umbrella.css")
                 )
             },
         }

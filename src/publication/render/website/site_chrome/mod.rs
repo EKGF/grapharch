@@ -20,6 +20,9 @@ mod screen_value;
 mod social;
 mod status_band;
 mod theme_tokens;
+mod umbrella;
+mod umbrella_error;
+mod umbrella_member;
 
 pub(super) use {
     chrome_sources::ChromeSources,
@@ -33,4 +36,6 @@ pub(super) use {
     social::SocialLinks,
     status_band::StatusBand,
     theme_tokens::ThemeTokens,
+    umbrella::Umbrella,
+    umbrella_error::UmbrellaError,
 };

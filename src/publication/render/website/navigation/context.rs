@@ -30,6 +30,23 @@ impl Navigations {
         ))
     }
 
+    /// Whether `page` is the destination of a primary tab, so that a
+    /// breadcrumb on it would only repeat the header's navigation.
+    pub(in crate::publication::render::website) fn is_tab_destination(
+        &self,
+        page: &str,
+    ) -> bool {
+        self.trees
+            .get(&NavigationRegion::Primary)
+            .is_some_and(|tree| {
+                tree.children.get(&None).is_some_and(|roots| {
+                    roots.iter().any(|id| {
+                        tree.destination(id).page.as_deref() == Some(page)
+                    })
+                })
+            })
+    }
+
     pub(in crate::publication::render::website) fn context(
         &self,
         active: &str,
