@@ -134,5 +134,5 @@ html[data-sidebar-resizing]{cursor:col-resize;user-select:none}
 html body:has(>.umbrella-header) .site-footer-inner{padding-inline:var(--grid-gutter)}
 html body:has(>.umbrella-header) .site-footer-grid,html body:has(>.umbrella-header) .site-footer-grid:has(>:nth-child(4):last-child){grid-template-columns:var(--grid-rail) repeat(3,minmax(0,1fr));column-gap:var(--grid-gap)}
 html body:has(>.umbrella-header) .site-footer-grid>:first-child{padding-left:var(--rail-text-inset)}
-html body:has(>.umbrella-header) .site-footer-notes{padding-left:var(--rail-text-inset)}
+html body:has(>.umbrella-header) .site-footer-notes{margin-left:var(--rail-text-inset);padding-inline:0}
 }

@@ -47,6 +47,16 @@ async (page) => {
       await page.goto(url);
       const measured = await lines();
       if (kind === 'sidebar') check(measured.a.sidebar !== null && measured.a.footer !== null, `Missing sidebar or footer text at ${width}`);
+      // The footer's rule runs from line A to the grid's right content edge.
+      const rule = await page.evaluate(() => {
+        const notes = document.querySelector('.site-footer-notes').getBoundingClientRect();
+        const layout = document.querySelector('.site-layout');
+        const box = layout.getBoundingClientRect();
+        const right = box.right - parseFloat(getComputedStyle(layout).paddingRight);
+        return { left: Math.round(notes.left * 10) / 10, right: Math.round(notes.right * 10) / 10, edge: Math.round(right * 10) / 10 };
+      });
+      check(Math.abs(rule.left - measured.a.title) <= 1 && Math.abs(rule.right - rule.edge) <= 1, `Footer rule ${JSON.stringify(rule)} must span line A (${measured.a.title}) to the right content edge at ${width}`);
+      measured.rule = rule;
       aligned(measured.a, `line A, ${kind}, ${width}px`);
       aligned(measured.b, `line B, ${kind}, ${width}px`);
       check(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `Page overflow at ${width}`);
