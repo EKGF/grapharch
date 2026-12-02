@@ -7,8 +7,9 @@ async (page) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(root);
   const project = await page.locator('[data-repository-project]').getAttribute('data-repository-project');
-  const key = 'grapharch:sidebar-width:' + project;
-  await page.evaluate(key => localStorage.removeItem(key), key);
+  const key = 'grapharch:sidebar-width';
+  const legacyKey = key + ':' + project;
+  await page.evaluate(([key, legacyKey]) => { localStorage.removeItem(key); localStorage.removeItem(legacyKey); }, [key, legacyKey]);
   await page.reload();
   const handle = page.getByRole('separator', { name: 'Resize sidebar' });
   await handle.focus();
@@ -19,6 +20,15 @@ async (page) => {
   await page.getByRole('navigation', { name: 'Main sections' }).getByRole('link', { name: 'Repository', exact: true }).click();
   check(page.url() === new URL('repository/releases/', root).href, 'Repository opens Releases');
   check(await handle.getAttribute('aria-valuenow') === '256', 'saved width across pages');
+  const otherSite = new URL('width-preference-fixture/', root).href;
+  const script = new URL('sidebar-resize.js', root).href;
+  await page.route(otherSite, route => route.fulfill({
+    contentType: 'text/html',
+    body: `<div data-repository-project="other-project"><aside><div id="sidebar-resize" role="separator" aria-label="Resize sidebar"></div></aside></div><script src="${script}" defer></script>`,
+  }));
+  await page.goto(otherSite);
+  check(await handle.getAttribute('aria-valuenow') === '256', 'saved width across projects on the same origin');
+  await page.goto(new URL('repository/releases/', root).href);
   const box = await handle.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 120);
   await page.mouse.down();
