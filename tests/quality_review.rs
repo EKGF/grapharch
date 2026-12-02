@@ -23,7 +23,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
         ),
     )
     .await?;
-    tokio::fs::write(&secondary, "<urn:quality:missing> a <http://www.w3.org/2002/07/owl#Class> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Alternate label\"@en ; <http://purl.org/dc/terms/description> \"Alternate definition\"@en .").await?;
+    tokio::fs::write(&secondary, "<urn:quality:missing> a <http://www.w3.org/ns/shacl#NodeShape> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Alternate label\"@en ; <http://purl.org/dc/terms/description> \"Alternate definition\"@en .").await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
@@ -59,7 +59,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
         )
         .await?;
     let replacement = source.path().join("secondary.ttl");
-    tokio::fs::write(&replacement, "<urn:quality:missing> a <http://www.w3.org/2002/07/owl#Class> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Primary label\"@en ; <http://purl.org/dc/terms/description> \"Primary definition\"@en .").await?;
+    tokio::fs::write(&replacement, "<urn:quality:missing> a <http://www.w3.org/ns/shacl#NodeShape> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Primary label\"@en ; <http://purl.org/dc/terms/description> \"Primary definition\"@en .").await?;
     RdfFile::new(
         "urn:specification:project",
         "urn:quality:secondary",
@@ -225,6 +225,46 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     ));
     assert!(typst.contains("Alternate label"));
     assert!(typst.contains("#ga-callout(\"Warning\""));
+    let store = output.path().join("restored-store");
+    let binary = env!("CARGO_BIN_EXE_grapharch");
+    let imported = tokio::process::Command::new(binary)
+        .args(["publication", "import", "--store"])
+        .arg(&store)
+        .arg("--input")
+        .arg(output.path().join("documentation.nq"))
+        .output()
+        .await?;
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let rendered = tokio::process::Command::new(binary)
+        .args(["publication", "render", "--store"])
+        .arg(&store)
+        .args([
+            "--plan",
+            plan.id.as_str(),
+            "--snapshot",
+            plan.snapshot.as_str(),
+            "--edition",
+            "default",
+            "--output-root",
+        ])
+        .arg(output.path().join("cli"))
+        .output()
+        .await?;
+    let stderr = String::from_utf8(rendered.stderr)?;
+    assert!(rendered.status.success(), "{stderr}");
+    assert!(
+        stderr.lines().any(|line| {
+            line.contains("missing-source-definition") &&
+                line.contains("urn:quality:missing") &&
+                line.contains("No English or language-neutral description")
+        }),
+        "the SHACL shape and the missing-description warning must appear on \
+         the same line: {stderr}"
+    );
     Ok(())
 }
 
