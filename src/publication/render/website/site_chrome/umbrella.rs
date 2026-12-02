@@ -157,11 +157,12 @@ impl Umbrella {
             .collect::<String>();
         format!(
             "<div class=\"umbrella-bar\"><div \
-             class=\"header-grid\">{brand}{links}<details \
+             class=\"header-grid\">{brand}{links}<div \
+             class=\"umbrella-tools\"><details \
              class=\"umbrella-projects\"><summary>{title} \
              projects</summary><ul aria-label=\"{title} \
              projects\">{members}</ul></details><div \
-             class=\"umbrella-marks\">{marks}</div></div></div>",
+             class=\"umbrella-marks\">{marks}</div></div></div></div>",
             brand = self.identity.brand_html(prefix),
             marks = self.identity.marks_html(prefix),
         )
