@@ -42,7 +42,8 @@ already shows:
 - In Documentation, a page with children is a heading over them: a folder
   whose README or index page exists, a MkDocs nav section or an mdBook part.
   In a zero-configuration build, a page joins the group of the nearest
-  folder with a README or index page. Pages outside any group come first,
+  folder with a README or index page. [Architecture decision records](../collectors/adr.md)
+  have their own **ADRs** group. Pages outside any group come first,
   without a heading; a flat set of pages has no heading at all.
 
 Heading and item text align with the site title in the header and footer;

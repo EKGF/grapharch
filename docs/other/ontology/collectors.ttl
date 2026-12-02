@@ -4,6 +4,10 @@
 
 # Adapter definitions are shared; source settings belong to ga:CollectorUse.
 
+ga:AdrCollector a ga:Collector ;
+    rdfs:label "ADR collector"@en ;
+    dct:description "Recognises architecture decision records among collected Markdown and groups their existing pages in Documentation."@en .
+
 ga:AbbreviationFileCollector a ga:Collector ;
     rdfs:label "Abbreviation file collector"@en ;
     dct:description "Reads an authored Markdown abbreviation dictionary and retains its source-owned meanings as SKOS concepts."@en .

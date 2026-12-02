@@ -35,6 +35,7 @@ explanations, and diagrams. Renderers present that content as websites or PDFs.
 | [Abbreviation Files](abbreviation-files.md) | An authored Markdown abbreviation dictionary | Source-owned SKOS meanings and retained dictionary provenance |
 | [Publication People](people.md) | ORCID iDs in collected sources and GitHub commit authors, through their public APIs | Editors and contributors in specification and PDF headers |
 | [Fletcher Diagrams](fletcher.md) | An authored Typst file using Fletcher | Retained SVG illustrations with editable source and renderer provenance |
+| [Architecture Decision Records](adr.md) | Numbered ADR Markdown files | A dedicated ADRs group under Documentation |
 
 [Repository Scanners](repositories.md) discover local files or pinned Git blobs
 and dispatch the matching file collectors. They provide discovery and source
