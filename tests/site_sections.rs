@@ -204,3 +204,99 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn architecture_decisions_have_one_documentation_sidebar_group()
+-> Result<()> {
+    let (root, source) = site_fixture::prepare("docs-only")?;
+    for (path, body) in [
+        (
+            "docs/adr/0001-store.md",
+            "# ADR 0001: Storage\n\nRead the [guide](../guide.md).\n",
+        ),
+        (
+            "docs/architecture/decisions/0002-api.md",
+            "# ADR 0002: API\n\nUse the existing API.\n",
+        ),
+        (
+            "notes/adr-0003-network.md",
+            "# ADR 0003: Network\n\nUse the internal network.\n",
+        ),
+        (
+            "docs/2026-history.md",
+            "# Project history\n\nThe team records ADRs.\n",
+        ),
+    ] {
+        let output = source.join(path);
+        tokio::fs::create_dir_all(output.parent().unwrap()).await?;
+        tokio::fs::write(output, body).await?;
+    }
+    let built = site_fixture::build_prepared(root, source).await?;
+    let site = built.site();
+    let guide = page(&site, "docs/guide");
+    let headings =
+        Selector::parse(".repository-sidebar .repository-eyebrow").unwrap();
+    let heading = guide
+        .select(&headings)
+        .find(|group| group.text().collect::<String>() == "ADRs")
+        .expect("one ADR group under Documentation");
+    let nav = heading
+        .next_siblings()
+        .find_map(scraper::ElementRef::wrap)
+        .expect("ADR navigation");
+    let links: Vec<_> = nav
+        .select(&Selector::parse("a").unwrap())
+        .map(|a| a.value().attr("href").unwrap())
+        .collect();
+    assert_eq!(links, [
+        "../../docs/adr/0001-store/",
+        "../../docs/architecture/decisions/0002-api/",
+        "../../notes/adr-0003-network/"
+    ]);
+    assert!(!nav.text().collect::<String>().contains("Project history"));
+    let decision = page(&site, "docs/adr/0001-store");
+    assert_eq!(current_tab(&decision), ["Documentation"]);
+    let anchors = Selector::parse("main a").unwrap();
+    let guide_link = decision
+        .select(&anchors)
+        .find(|link| link.text().collect::<String>() == "guide")
+        .expect("authored guide link");
+    let base = url::Url::parse("https://example.org/docs/adr/0001-store/")?;
+    assert_eq!(
+        base.join(guide_link.value().attr("href").unwrap())?.path(),
+        "/docs/guide/"
+    );
+    let index = page(&site, "adrs");
+    assert_eq!(texts(&index, "main h1"), ["ADRs"]);
+    assert_eq!(texts(&index, "main li a"), [
+        "ADR 0001: Storage",
+        "ADR 0002: API",
+        "ADR 0003: Network"
+    ]);
+    let manifest: grapharch::publication::render::PublicationManifest =
+        serde_yaml::from_str(
+            &tokio::fs::read_to_string(site.join("manifest.yaml")).await?,
+        )?;
+    let restored = grapharch::publication::dataset::Dataset::memory()?;
+    restored
+        .import(built.output.join("documentation.nq"))
+        .await?;
+    tokio::fs::remove_dir_all(&built.source).await?;
+    let plan = grapharch::publication::plan::ResolvedPlan {
+        id:       oxrdf::NamedNode::new(manifest.plan)?,
+        snapshot: oxrdf::NamedNode::new(manifest.plan_snapshot)?,
+    };
+    let grapharch::publication::render::PublishOutcome::Published(replayed) =
+        grapharch::publication::render::Publisher::new(restored)
+            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .render(&plan, &built.output.join("restored"))
+            .await?
+    else {
+        panic!("restored website required");
+    };
+    assert_eq!(
+        texts(&page(&replayed.directory, "adrs"), "main li a"),
+        texts(&index, "main li a")
+    );
+    Ok(())
+}

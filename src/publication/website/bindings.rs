@@ -23,6 +23,7 @@ pub(crate) async fn bind(
     project: &str,
     target: &str,
 ) -> Result<()> {
+    crate::publication::collect::adr::collect(dataset, writer, project).await?;
     crate::publication::document::code::document(
         dataset,
         writer,

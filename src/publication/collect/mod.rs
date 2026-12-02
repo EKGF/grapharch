@@ -2,6 +2,7 @@
 //! RDF.
 
 mod abbreviations;
+pub(crate) mod adr;
 mod anchors;
 mod authored;
 pub(crate) mod authored_use_cases;

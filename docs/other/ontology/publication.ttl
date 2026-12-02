@@ -204,6 +204,12 @@ ga:FletcherDiagram a owl:Class ;
     skos:definition "An authored Typst source retained with a publication so a documentor can produce a reusable Fletcher diagram as an SVG image asset."@en ;
     dct:description "An authored Typst source retained with a publication so a documentor can produce a reusable Fletcher diagram as an SVG image asset."@en .
 
+ga:ArchitectureDecisionRecord a owl:Class ;
+    rdfs:label "Architecture decision record"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An authored Markdown record that captures an architectural decision and is identified by a numbered decision filename."@en ;
+    dct:description "An authored Markdown record that captures an architectural decision and is identified by a numbered decision filename."@en .
+
 ga:Example a owl:Class ;
     rdfs:label "Specification example"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

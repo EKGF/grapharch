@@ -95,7 +95,7 @@ pub(super) async fn bind(
         .await?;
     let result: Result<()> = async {
         for (page, path, parented) in &pages {
-            if *parented {
+            if *parented || crate::publication::collect::adr::recognizes(path) {
                 continue;
             }
             let (own, index) = folder(path);
