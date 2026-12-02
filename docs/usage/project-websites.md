@@ -57,10 +57,62 @@ beside the pages, or an image URL following the header link rules.
     ga:order 1 .
 ```
 
-`ga:EkgfTheme` declares the EKGF identity this way in the
-[theme catalogue](../other/ontology/themes.ttl). A documentation site without
-identity or header links keeps its title, sections, search and repository link
-on one row.
+A documentation site without identity or header links keeps its title,
+sections, search and repository link on one row.
+
+## Project families
+
+Several repositories often publish websites under one parent, such as a
+community or a product suite. Declare that family once as a `ga:Umbrella` and
+select it with `ga:umbrella` on a shared theme, or on a profile. The umbrella
+carries the parent's identity and its member projects:
+
+- `dct:title` names the family, and labels its project switcher;
+- `ga:brandLogo`, `ga:headerLink` and up to four `ga:identityMark` partner
+  badges are the parent's, as described above;
+- each `ga:umbrellaMember` is a `ga:UmbrellaMember` with a `dct:title`, a short
+  `dct:description`, a `ga:url` and a distinct `ga:order`, and optionally the
+  `ga:repository` it is published from.
+
+```turtle
+<urn:example:theme> a ga:Theme ; ga:baseTheme ga:EkgfTheme ;
+    ga:umbrella <urn:example:family> .
+<urn:example:family> a ga:Umbrella ; dct:title "Example" ;
+    ga:brandLogo <urn:example:brand> ; ga:headerLink <urn:example:about> ;
+    ga:umbrellaMember <urn:example:tool>, <urn:example:guide> .
+<urn:example:tool> a ga:UmbrellaMember ; dct:title "Tool" ; ga:order 1 ;
+    dct:description "The example command-line tool" ;
+    ga:url "https://example.org/tool/" ;
+    ga:repository <https://github.com/example/tool> .
+<urn:example:guide> a ga:UmbrellaMember ; dct:title "Guide" ; ga:order 2 ;
+    dct:description "How the example tools fit together" ;
+    ga:url "https://example.org/guide/" .
+```
+
+A website in a family has a two-level header. A slim, muted strip shows the
+parent's brand, links, a project switcher and badges; the member whose
+`ga:repository` is the publishing project's is marked as current. Below it,
+the site's own bar shows the project's `dct:title` as the site title, its
+sections and the profile's `ga:headerLink` entries, then search, the colour
+scheme toggle and the repository link. Both rows align with the page content.
+The parent's brand, the site title, the sidebar text and the footer's first
+column start on one line; the first parent link, the first section, the page
+content and the footer's second column start on another. The brand logo's
+`ga:edgeAnchor` decides how it meets the first line: `0`, as on the EKGF
+brand, hangs its symbol outside so that the wordmark starts on the line, and
+without it the logo's outer box starts there. Dragging the sidebar's edge moves
+the second line everywhere at once; the saved width applies before the page is
+first shown and holds across the family's sites on the same origin.
+On narrow screens the sections and the parent strip fold into one menu.
+Breadcrumbs start at the site and are omitted on the pages the sections open.
+Without an umbrella the single-bar header is unchanged.
+
+Umbrella data is never defaulted: an umbrella without a title, a brand logo or
+members, a member without a title, description, URL or order, duplicate
+orders, or two members claiming the same repository fail the build. The EKGF
+and EKGF project skins present umbrellas; selecting one with another skin is
+an error. `ga:EkgfTheme` declares the EKGF family this way in the
+[theme catalogue](../other/ontology/themes.ttl).
 
 Use ordinary Markdown and the same page frontmatter as a documentation site.
 The content before the first level-two heading forms the hero. Level-two headings

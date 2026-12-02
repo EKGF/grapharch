@@ -6,6 +6,7 @@ use {
     super::{brand_mark::BrandMark, chrome_sources::ChromeSources},
     crate::publication::render::{model::Plan, website::site_base::SiteBases},
     anyhow::{Result, ensure},
+    oxrdf::NamedNode,
     std::path::Path,
 };
 
@@ -22,27 +23,59 @@ impl SiteIdentity {
         let bases = SiteBases::read(plan).await?;
         let brand = match sources.nearest(plan, "brandLogo").await? {
             None => None,
-            Some(subject) => {
-                let mut rows =
-                    plan.source.objects(subject, "brandLogo").await?;
-                let row = rows.next().await?.expect("declared brand logo");
-                ensure!(
-                    rows.next().await?.is_none(),
-                    "{subject} declares more than one ga:brandLogo"
-                );
-                Some(BrandMark::read(plan, &row["value"], &bases).await?)
-            },
+            Some(subject) => Some(Self::brand(plan, subject, &bases).await?),
         };
+        let marks = match sources.nearest(plan, "identityMark").await? {
+            None => Vec::new(),
+            Some(subject) => Self::marks(plan, subject, &bases).await?,
+        };
+        Ok(Self { brand, marks })
+    }
+
+    /// The identity a single subject, such as a `ga:Umbrella`, declares
+    /// itself: its required brand logo and its identity marks.
+    pub async fn of(
+        plan: &Plan,
+        subject: &NamedNode,
+        bases: &SiteBases,
+    ) -> Result<Option<Self>> {
+        if plan.source.optional(subject, "brandLogo").await?.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            brand: Some(Self::brand(plan, subject, bases).await?),
+            marks: Self::marks(plan, subject, bases).await?,
+        }))
+    }
+
+    async fn brand(
+        plan: &Plan,
+        subject: &NamedNode,
+        bases: &SiteBases,
+    ) -> Result<BrandMark> {
+        let mut rows = plan.source.objects(subject, "brandLogo").await?;
+        let row = rows.next().await?.expect("declared brand logo");
+        ensure!(
+            rows.next().await?.is_none(),
+            "{subject} declares more than one ga:brandLogo"
+        );
+        BrandMark::read(plan, &row["value"], bases).await
+    }
+
+    async fn marks(
+        plan: &Plan,
+        subject: &NamedNode,
+        bases: &SiteBases,
+    ) -> Result<Vec<BrandMark>> {
+        // bounded: at most MAX_MARKS identity marks.
         let mut marks = Vec::new();
-        if let Some(subject) = sources.nearest(plan, "identityMark").await? {
-            let mut rows = plan.source.objects(subject, "identityMark").await?;
-            while let Some(row) = rows.next().await? {
-                ensure!(
-                    marks.len() < MAX_MARKS,
-                    "{subject} declares more than {MAX_MARKS} identity marks"
-                );
-                marks.push(BrandMark::read(plan, &row["value"], &bases).await?);
-            }
+        let mut rows = plan.source.objects(subject, "identityMark").await?;
+        while let Some(row) = rows.next().await? {
+            ensure!(
+                marks.len() < MAX_MARKS,
+                "{subject} declares more than {MAX_MARKS} identity marks"
+            );
+            marks.push(BrandMark::read(plan, &row["value"], bases).await?);
         }
         marks.sort_by_key(BrandMark::order);
         ensure!(
@@ -51,7 +84,7 @@ impl SiteIdentity {
                 .all(|pair| pair[0].order() != pair[1].order()),
             "identity marks require distinct orders"
         );
-        Ok(Self { brand, marks })
+        Ok(marks)
     }
 
     /// Whether the header carries any organization identity.

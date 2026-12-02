@@ -6,7 +6,7 @@
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix cmns-pts: <https://www.omg.org/spec/Commons/PartiesAndSituations/> .
 @prefix cmns-rlcmp: <https://www.omg.org/spec/Commons/RolesAndCompositions/> .
-<urn:grapharch:docs> a ga:Project ; dct:title "Grapharch" ;
+<urn:grapharch:docs> a ga:Project ; dct:title "GraphArch" ;
     ga:repository <https://github.com/EKGF/grapharch> ;
     dct:contributor doc:contributor-coates-anthony-b,
         doc:contributor-froehlich-marcel, doc:contributor-mattocks-carl,
@@ -21,7 +21,7 @@ doc:homepage-flow a ga:CollectorUse ;
     ga:source "assets/publication-flow.typ" ;
     ga:destination "assets/publication-flow.svg" .
 doc:scope a ga:Scope .
-doc:website a ga:Target ; dct:title "Grapharch documentation" ;
+doc:website a ga:Target ; dct:title "GraphArch documentation" ;
     ga:scope doc:scope ; ga:profile doc:profile ;
     ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ; ga:destination "site" .
 doc:profile a ga:Profile ; ga:theme ga:EkgfTheme ; ga:headerLink doc:header-specification .

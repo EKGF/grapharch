@@ -28,6 +28,15 @@ impl Links {
         Ok(Self(links))
     }
 
+    /// The links a single subject, such as a `ga:Umbrella`, declares.
+    pub async fn of(
+        plan: &Plan,
+        subject: &NamedNode,
+        bases: &SiteBases,
+    ) -> Result<Self> {
+        Ok(Self(Self::declared(plan, subject, bases).await?))
+    }
+
     /// Whether the header has any link.
     pub fn is_empty(&self) -> bool { self.0.is_empty() }
 

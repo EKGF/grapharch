@@ -1,0 +1,179 @@
+//! A project family a website belongs to (`ga:Umbrella`): the parent's own
+//! identity, links and partner marks, and the member projects offered by the
+//! header's project switcher. The profile's `ga:umbrella`, else that of the
+//! nearest theme of its lineage, applies; a website without one keeps the
+//! single-bar header.
+use {
+    super::{
+        chrome_sources::ChromeSources,
+        identity::SiteIdentity,
+        umbrella_error::UmbrellaError,
+        umbrella_member::UmbrellaMember,
+    },
+    crate::publication::render::{
+        markup::html_escape as esc,
+        model::Plan,
+        website::{
+            header_links::Links,
+            site_base::SiteBases,
+            site_registry::RepositoryUrl,
+        },
+    },
+    anyhow::{Result, bail},
+    oxrdf::{NamedNode, Term},
+    std::path::Path,
+};
+
+/// The most members a project switcher lists.
+pub(super) const MAX_MEMBERS: usize = 24;
+
+const TITLE: &str = "http://purl.org/dc/terms/title";
+
+pub(in crate::publication::render::website) struct Umbrella {
+    title:    String,
+    identity: SiteIdentity,
+    links:    Links,
+    // bounded: at most MAX_MEMBERS members.
+    members:  Vec<UmbrellaMember>,
+    /// The index of the member that is the publishing project.
+    current:  Option<usize>,
+}
+
+impl Umbrella {
+    pub async fn read(
+        plan: &Plan,
+        sources: &ChromeSources,
+    ) -> Result<Option<Self>> {
+        let Some(subject) = sources.nearest(plan, "umbrella").await? else {
+            return Ok(None);
+        };
+        let mut rows = plan.source.objects(subject, "umbrella").await?;
+        let row = rows.next().await?.expect("declared umbrella");
+        if rows.next().await?.is_some() {
+            return Err(UmbrellaError::Ambiguous(subject.clone()).into());
+        }
+        let Term::NamedNode(umbrella) = &row["value"] else {
+            return Err(UmbrellaError::NotIdentified.into());
+        };
+        Self::of(plan, umbrella).await.map(Some)
+    }
+
+    async fn of(plan: &Plan, umbrella: &NamedNode) -> Result<Self> {
+        if !plan.source.has_type(umbrella, "Umbrella").await? {
+            return Err(UmbrellaError::Untyped(umbrella.clone()).into());
+        }
+        let missing = |property| {
+            UmbrellaError::Missing { subject: umbrella.clone(), property }
+        };
+        let title = match plan
+            .source
+            .optional_by(umbrella, &NamedNode::new(TITLE)?)
+            .await?
+        {
+            Some(Term::Literal(text)) if !text.value().trim().is_empty() => {
+                text.value().trim().to_owned()
+            },
+            _ => return Err(missing("dct:title").into()),
+        };
+        let bases = SiteBases::read(plan).await?;
+        let identity = SiteIdentity::of(plan, umbrella, &bases)
+            .await?
+            .ok_or_else(|| missing("ga:brandLogo"))?;
+        let links = Links::of(plan, umbrella, &bases).await?;
+        let members = Self::members(plan, umbrella, &bases).await?;
+        let repository =
+            match plan.source.optional(&plan.project, "repository").await? {
+                None => None,
+                Some(Term::NamedNode(repository)) => {
+                    Some(RepositoryUrl::try_new(repository.as_str())?)
+                },
+                Some(_) => bail!("project ga:repository must be an IRI"),
+            };
+        let mut current = None;
+        for (index, member) in members.iter().enumerate() {
+            if member.is(repository.as_ref()) {
+                if current.is_some() {
+                    return Err(UmbrellaError::AmbiguousCurrent(
+                        umbrella.clone(),
+                    )
+                    .into());
+                }
+                current = Some(index);
+            }
+        }
+        Ok(Self { title, identity, links, members, current })
+    }
+
+    async fn members(
+        plan: &Plan,
+        umbrella: &NamedNode,
+        bases: &SiteBases,
+    ) -> Result<Vec<UmbrellaMember>> {
+        // bounded: at most MAX_MEMBERS members.
+        let mut members = Vec::new();
+        let mut rows = plan.source.objects(umbrella, "umbrellaMember").await?;
+        while let Some(row) = rows.next().await? {
+            if members.len() == MAX_MEMBERS {
+                return Err(
+                    UmbrellaError::TooManyMembers(umbrella.clone()).into()
+                );
+            }
+            members
+                .push(UmbrellaMember::read(plan, &row["value"], bases).await?);
+        }
+        if members.is_empty() {
+            return Err(UmbrellaError::NoMembers(umbrella.clone()).into());
+        }
+        members.sort_by_key(UmbrellaMember::order);
+        if members
+            .windows(2)
+            .any(|pair| pair[0].order() == pair[1].order())
+        {
+            return Err(UmbrellaError::DuplicateOrder(umbrella.clone()).into());
+        }
+        Ok(members)
+    }
+
+    /// The slim parent strip: the umbrella's brand, its links, the project
+    /// switcher with the publishing project marked, and its partner marks.
+    pub fn strip_html(&self, prefix: &str) -> String {
+        let title = esc(&self.title);
+        let links = self.links.html(prefix);
+        let links = if links.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<nav class=\"umbrella-links\" \
+                 aria-label=\"{title}\">{links}</nav>"
+            )
+        };
+        let members = self
+            .members
+            .iter()
+            .enumerate()
+            .map(|(index, member)| {
+                member.html(prefix, self.current == Some(index))
+            })
+            .collect::<String>();
+        format!(
+            "<div class=\"umbrella-bar\"><div \
+             class=\"header-grid\">{brand}{links}<div \
+             class=\"umbrella-tools\"><details \
+             class=\"umbrella-projects\"><summary>{title} \
+             projects</summary><ul aria-label=\"{title} \
+             projects\">{members}</ul></details><div \
+             class=\"umbrella-marks\">{marks}</div></div></div></div>",
+            brand = self.identity.brand_html(prefix),
+            marks = self.identity.marks_html(prefix),
+        )
+    }
+
+    /// Publish the umbrella's embedded images.
+    pub async fn assets(
+        &self,
+        stage: &Path,
+        files: &mut Vec<String>,
+    ) -> Result<()> {
+        self.identity.assets(stage, files).await
+    }
+}

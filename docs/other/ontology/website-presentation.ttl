@@ -135,7 +135,7 @@ ga:edgeAnchor a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Places a header brand mark against the content column's edge: the decimal fraction, from 0 to 1, of the mark's image width that lies inside the column, so that the rest overhangs it."@en ;
     dct:description "Places a header brand mark against the content column's edge: the decimal fraction, from 0 to 1, of the mark's image width that lies inside the column, so that the rest overhangs it."@en ;
-    skos:scopeNote "A brand logo with 0 has its image outside the column and its wordmark at the column's start; an identity mark with 0.6 crosses the column's end at 60 % of its width. Without it, a mark sits inside the column. Narrow screens keep marks inside."@en ;
+    skos:scopeNote "A brand logo with 0 has its image outside the column and its wordmark at the column's start; an identity mark with 0.6 crosses the column's end at 60 % of its width. Without it, a mark sits inside the column. Narrow screens keep marks inside. In the strip of a ga:Umbrella header the brand logo's anchor applies at the rail's text line, counting the symbol and the gap before its wordmark, so 0 starts the wordmark on that line; identity marks there stay inside."@en ;
     rdfs:domain ga:BrandMark ;
     rdfs:range xsd:decimal .
 

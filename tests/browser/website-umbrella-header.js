@@ -1,0 +1,114 @@
+async (page) => {
+  // Acceptance for the two-level ga:Umbrella header on a documentation page
+  // with a sidebar (for example usage/getting-started/ of the GraphArch site).
+  // Two invisible lines run through header, page and footer at every desktop
+  // width: line A where the rail's text starts, line B where content starts.
+  const check = (value, message) => { if (!value) throw new Error(message); };
+  const start = page.url();
+  const home = new URL('../../', start).href;
+  const textStart = selector => page.evaluate(selector => {
+    const element = document.querySelector(selector);
+    if (!element) return null;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+      acceptNode: node => node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+    });
+    const text = walker.nextNode();
+    if (!text) return null;
+    const range = document.createRange();
+    const offset = text.textContent.search(/\S/);
+    range.setStart(text, offset);
+    range.setEnd(text, offset + 1);
+    return Math.round(range.getBoundingClientRect().left * 10) / 10;
+  }, selector);
+  const lines = async () => ({
+    a: {
+      wordmark: await textStart('.umbrella-bar .brand-identity span'),
+      title: await textStart('.site-bar .site-title'),
+      sidebar: await textStart('.site-navigation nav a'),
+      footer: await textStart('.site-footer-inner'),
+    },
+    b: {
+      umbrellaLink: await textStart('.umbrella-links a'),
+      tab: await textStart('.site-bar .primary-navigation a'),
+      content: await textStart('main .breadcrumbs, main article h1'),
+      footerSecond: await textStart('.site-footer-grid > :nth-child(2)'),
+    },
+  });
+  const aligned = (group, label) => {
+    const values = Object.entries(group).filter(([, value]) => value !== null);
+    const first = values[0][1];
+    for (const [name, value] of values) check(Math.abs(value - first) <= 1, `${label}: ${name} at ${value}, expected ${first}: ${JSON.stringify(group)}`);
+  };
+  const results = [];
+  await page.evaluate(() => { localStorage.removeItem('grapharch:sidebar-width'); document.documentElement.dataset.colorScheme = 'light'; });
+  for (const width of [1100, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [kind, url] of [['sidebar', start], ['landing', home]]) {
+      await page.goto(url);
+      const measured = await lines();
+      if (kind === 'sidebar') check(measured.a.sidebar !== null && measured.a.footer !== null, `Missing sidebar or footer text at ${width}`);
+      // The footer's rule runs from line A to the grid's right content edge.
+      const rule = await page.evaluate(() => {
+        const notes = document.querySelector('.site-footer-notes').getBoundingClientRect();
+        const layout = document.querySelector('.site-layout');
+        const box = layout.getBoundingClientRect();
+        const right = box.right - parseFloat(getComputedStyle(layout).paddingRight);
+        return { left: Math.round(notes.left * 10) / 10, right: Math.round(notes.right * 10) / 10, edge: Math.round(right * 10) / 10 };
+      });
+      check(Math.abs(rule.left - measured.a.title) <= 1 && Math.abs(rule.right - rule.edge) <= 1, `Footer rule ${JSON.stringify(rule)} must span line A (${measured.a.title}) to the right content edge at ${width}`);
+      measured.rule = rule;
+      aligned(measured.a, `line A, ${kind}, ${width}px`);
+      aligned(measured.b, `line B, ${kind}, ${width}px`);
+      check(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `Page overflow at ${width}`);
+      results.push({ width, kind, ...measured });
+    }
+  }
+  // Resizing the rail moves line B everywhere together; line A stays put, and
+  // the saved width applies before first paint on the next page.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(start);
+  const before = await lines();
+  const handle = page.locator('.site-navigation > #sidebar-resize');
+  await handle.focus();
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowRight');
+  const resized = await lines();
+  aligned(resized.a, 'line A after resize');
+  aligned(resized.b, 'line B after resize');
+  check(Math.abs(resized.a.title - before.a.title) <= 1, `Line A moved on resize: ${before.a.title} to ${resized.a.title}`);
+  check(Math.abs(resized.b.tab - before.b.tab - 64) <= 1, `Line B did not follow the rail: ${before.b.tab} to ${resized.b.tab}`);
+  for (const url of [home, start]) {
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.waitForSelector('.site-bar .primary-navigation a');
+    const early = await page.evaluate(() => document.documentElement.style.getPropertyValue('--sidebar-width-preference'));
+    check(early === '304px', `Saved rail width must apply before first paint, found ${early}`);
+    const persisted = await lines();
+    aligned(persisted.b, `line B after reload of ${url}`);
+    check(Math.abs(persisted.b.tab - resized.b.tab) <= 1, `Saved width not applied on ${url}`);
+    results.push({ width: 1440, kind: 'resized', url, ...persisted });
+  }
+  await handle.focus();
+  await page.keyboard.press('Enter');
+  check(Math.abs((await lines()).b.tab - before.b.tab) <= 1, 'Enter restores the default rail');
+  // The project switcher marks the current project and closes on Escape.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(start);
+  const switcher = page.locator('.umbrella-projects');
+  await switcher.locator('summary').click();
+  check(await switcher.locator('a[aria-current]').count() === 1, 'Exactly one current project');
+  await page.keyboard.press('Escape');
+  check(!await switcher.evaluate(node => node.open), 'Escape closes the project switcher');
+  // Narrow screens fold the sections and the strip into one drawer.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(start);
+  const toggle = page.locator('.header-drawer-toggle');
+  check(!await page.locator('.umbrella-bar').isVisible(), 'Strip starts folded on narrow screens');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  check(await toggle.getAttribute('aria-expanded') === 'true', 'Drawer toggle reports its state');
+  check(await page.locator('.umbrella-projects li').first().isVisible(), 'Drawer lists the member projects');
+  check(await page.locator('.site-bar .primary-navigation a').first().isVisible(), 'Drawer lists the sections');
+  await page.keyboard.press('Escape');
+  check(await toggle.getAttribute('aria-expanded') === 'false', 'Escape closes the drawer');
+  check(await toggle.evaluate(node => node === document.activeElement), 'Escape restores focus to the toggle');
+  return results;
+}

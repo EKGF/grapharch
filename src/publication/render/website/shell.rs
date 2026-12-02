@@ -157,7 +157,15 @@ pub(super) fn render(
         format!("{project_brand}{header_links}")
     };
     let product_controls = if community_row { "" } else { &header_links };
-    let header_content = if header.theme.documentation_identity() {
+    let header_content = if let Some(umbrella) = &header.umbrella {
+        super::umbrella_header::UmbrellaHeader {
+            header,
+            umbrella,
+            prefix,
+            tabs: &header.primary_navigation(page.id, active, prefix),
+        }
+        .html()
+    } else if header.theme.documentation_identity() {
         super::documentation_header::DocumentationHeader {
             header,
             prefix,
@@ -192,25 +200,26 @@ pub(super) fn render(
     };
     let explicit_sidebar = section_sidebar;
     let primary_navigation = header.primary_navigation(page.id, active, prefix);
-    let primary_navigation = if header.theme.documentation_identity() {
-        String::new()
-    } else if header.navigation.sectioned() {
-        format!(
-            "<div class=\"project-identity-row \
-             documentation-product-row\"\
-             >{project_brand}{primary_navigation}{product_controls}</div>"
-        )
-    } else if header.navigation.documentation {
-        format!(
-            "<div class=\"project-identity-row documentation-product-row\"><a \
-             class=\"documentation-title\" \
-             href=\"{prefix}\">{}</a>{primary_navigation}{product_controls}</\
-             div>",
-            esc(project_title)
-        )
-    } else {
-        primary_navigation
-    };
+    let primary_navigation =
+        if header.theme.documentation_identity() || header.umbrella.is_some() {
+            String::new()
+        } else if header.navigation.sectioned() {
+            format!(
+                "<div class=\"project-identity-row \
+                 documentation-product-row\"\
+                 >{project_brand}{primary_navigation}{product_controls}</div>"
+            )
+        } else if header.navigation.documentation {
+            format!(
+                "<div class=\"project-identity-row \
+                 documentation-product-row\"><a class=\"documentation-title\" \
+                 href=\"{prefix}\">{}</\
+                 a>{primary_navigation}{product_controls}</div>",
+                esc(project_title)
+            )
+        } else {
+            primary_navigation
+        };
     let footer_navigation = header
         .navigation
         .html(NavigationRegion::Footer, active, prefix)
@@ -235,6 +244,11 @@ pub(super) fn render(
     } else {
         "site-navigation"
     };
+    let rail_handle = if header.umbrella.is_some() {
+        super::umbrella_header::UmbrellaHeader::RAIL_HANDLE
+    } else {
+        ""
+    };
     let navigation_panel = if without_sidebar ||
         page.hidden.navigation() ||
         (project_page && header.navigation.documentation)
@@ -244,7 +258,7 @@ pub(super) fn render(
         format!(
             "<aside class=\"{sidebar_class}\" data-project=\"{}\" \
              data-target=\"{}\"><details open><summary>Browse \
-             documentation</summary>{}</details></aside>",
+             documentation</summary>{}</details>{rail_handle}</aside>",
             esc(plan.project.as_str()),
             esc(plan.target.as_str()),
             match &integrated_outline {
@@ -264,7 +278,8 @@ pub(super) fn render(
             "<aside class=\"site-navigation\" data-project=\"{}\" \
              data-target=\"{}\"><details open><summary>Browse \
              documentation</summary><nav \
-             aria-label=\"Documentation\">{navigation}</nav></details></aside>",
+             aria-label=\"Documentation\">{navigation}</nav></\
+             details>{rail_handle}</aside>",
             esc(plan.project.as_str()),
             esc(plan.target.as_str())
         )
@@ -294,7 +309,16 @@ pub(super) fn render(
     };
     let (root_label, root_route) =
         page.breadcrumb_root.unwrap_or(("Docs", prefix));
-    let trail = if project_page || !header.chrome.breadcrumbs() {
+    let (root_label, root_route) =
+        match (&header.umbrella, page.breadcrumb_root) {
+            (Some(_), None) => (project_title.as_str(), prefix),
+            _ => (root_label, root_route),
+        };
+    let trail = if project_page ||
+        !header.chrome.breadcrumbs() ||
+        (header.umbrella.is_some() &&
+            header.navigation.is_tab_destination(page.id))
+    {
         String::new()
     } else {
         format!(
@@ -343,12 +367,12 @@ pub(super) fn render(
     let status_band = header.status_band.html();
     Ok(format!(
         r##"<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {project_title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-fragment-count" content="{fragment_count}">{prepaint}{extra_head}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head>
+<html lang="en"{html_attribute}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {project_title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-fragment-count" content="{fragment_count}">{prepaint}{rail_prepaint}{extra_head}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head>
 <body{body_attribute}{layout_attribute}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
-<header class="site-header">{header_content}{primary_navigation}</header>
+<header class="site-header{header_class}" id="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
 <main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{quality_link}{article_footer}</main>
-{page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<script>{navigation_script}</script>{back_to_top}</body></html>"##,
+{page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<script>{navigation_script}</script>{back_to_top}{rail_script}</body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),
         extra_head = page.extra_head,
@@ -359,6 +383,29 @@ pub(super) fn render(
         navigation_script = include_str!("nav.js"),
         decorations = header.decorations.body_attributes(),
         back_to_top = super::back_to_top::BackToTop::html(),
+        html_attribute = if header.umbrella.is_some() {
+            format!(
+                " data-sidebar-width-property=\"{}\"",
+                super::umbrella_header::UmbrellaHeader::RAIL_PROPERTY
+            )
+        } else {
+            String::new()
+        },
+        rail_prepaint = if header.umbrella.is_some() {
+            super::umbrella_header::UmbrellaHeader::RAIL_PREPAINT
+        } else {
+            ""
+        },
+        rail_script = if header.umbrella.is_some() {
+            format!("<script src=\"{prefix}sidebar-resize.js\" defer></script>")
+        } else {
+            String::new()
+        },
+        header_class = if header.umbrella.is_some() {
+            " umbrella-header"
+        } else {
+            ""
+        },
         id = esc(page.id),
         fragment_count = page.fragment_count,
         body = body,
