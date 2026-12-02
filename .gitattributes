@@ -5,3 +5,7 @@ examples/ekg-ontologies/sources/** -text -whitespace
 examples/w3c-rdf12-n-triples/source.html -text
 examples/w3c-rdf12-n-triples/w3c-logo.png -text
 examples/w3c-rdf12-n-triples/w3c-logo.svg -text
+
+# The shipped publication ontology is collected under a byte limit. Keep
+# first-party ontology bytes identical on Windows and Unix checkouts.
+docs/other/ontology/*.ttl text eol=lf
