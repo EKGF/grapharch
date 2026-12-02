@@ -116,7 +116,14 @@ impl PublicationManifest {
     pub fn ensure_publishable(&self) -> Result<()> {
         use crate::publication::diagnostics::Severity;
         for diagnostic in &self.diagnostics {
-            eprintln!("{}: {}", diagnostic.code, diagnostic.message);
+            if diagnostic.reference.is_empty() {
+                eprintln!("{}: {}", diagnostic.code, diagnostic.message);
+            } else {
+                eprintln!(
+                    "{}: [{}] {}",
+                    diagnostic.code, diagnostic.reference, diagnostic.message
+                );
+            }
         }
         let errors = self
             .diagnostics
