@@ -477,6 +477,7 @@ ga:editionRoute a owl:DatatypeProperty ;
     skos:definition "Gives the website-relative folder that holds a rendered edition's index.html, such as specs/dprod/specification/."@en ;
     dct:description "Gives the website-relative folder that holds a rendered edition's index.html, such as specs/dprod/specification/."@en ;
     skos:scopeNote "Relative path segments of letters, digits, '-', '_' and '.', ending in '/'."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:SpecificationEdition ga:SectionShortcut ) ] ;
     rdfs:range xsd:string .
 
 ga:specifies a owl:ObjectProperty ;
@@ -484,7 +485,8 @@ ga:specifies a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Names the subject a published specification documents, such as an owl:Ontology, whose Data page its card links."@en ;
     dct:description "Names the subject a published specification documents, such as an owl:Ontology, whose Data page its card links."@en ;
-    rdfs:domain ga:PublishedSpecification .
+    rdfs:domain ga:PublishedSpecification ;
+    rdfs:range rdfs:Resource .
 
 ga:definitions a owl:DatatypeProperty ;
     rdfs:label "Publication definitions"@en ;
