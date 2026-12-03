@@ -12,6 +12,7 @@ mod file_placement;
 mod folder_groups;
 mod model_slugs;
 mod ontology_home;
+mod ontology_membership;
 mod ontology_specs;
 mod ontology_summary;
 mod overlay;

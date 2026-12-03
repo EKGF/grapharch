@@ -56,13 +56,16 @@ impl SiteSections {
         let mut placed = BTreeMap::new();
         let mut project = BTreeSet::new();
         for page in pages.values().filter(|page| !page.asset) {
-            let membership =
+            let mut membership =
                 inventory.membership(&page.id).cloned().ok_or_else(|| {
                     anyhow::anyhow!(
                         "selected page {} has no website section",
                         page.id
                     )
                 })?;
+            // A page hidden from navigation keeps its section but is not
+            // an entry of the section's sidebar.
+            membership.listed &= !page.hidden;
             present.insert(membership.section.clone());
             if membership.section == SectionIri::project() {
                 project.insert(page.id.as_str().to_owned());
