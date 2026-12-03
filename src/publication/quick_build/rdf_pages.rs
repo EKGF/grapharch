@@ -23,8 +23,8 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
-    anyhow::{Result, ensure},
-    oxrdf::{Literal, NamedNode, Term},
+    anyhow::Result,
+    oxrdf::{Literal, NamedNode},
     std::{collections::HashSet, sync::Arc},
 };
 
