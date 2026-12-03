@@ -12,6 +12,7 @@ use {
             Readiness,
             SpecificationMetadata,
         },
+        ontology_membership::PageNote,
         ontology_summary::{OntologySummary, date},
     },
     crate::publication::{
@@ -45,9 +46,18 @@ pub(super) async fn publish(
     project: &NamedNode,
     site_title: &str,
     ontologies: &[OntologyHome],
+    notes: &[PageNote],
     configured: &ConfiguredSpecifications,
 ) -> Result<()> {
-    if ontologies.is_empty() {
+    let note = |page: &NamedNode| {
+        notes
+            .iter()
+            .find(|note| &note.page == page)
+            .and_then(PageNote::markdown)
+    };
+    if ontologies.is_empty() &&
+        notes.iter().all(|note| note.markdown().is_none())
+    {
         return Ok(());
     }
     let snapshot = dataset.snapshot_for(project.as_str()).await?;
@@ -131,10 +141,32 @@ pub(super) async fn publish(
                     &mut stream,
                     &home.page,
                     "ontology-summary",
-                    &summary.markdown(&home.relative, specification)?,
+                    &format!(
+                        "{}{}",
+                        note(&home.page).unwrap_or_default(),
+                        summary.markdown(home, specification)?
+                    ),
                     0,
                 )
                 .await?;
+        }
+        // A file page that is not an ontology's own page starts with the
+        // ontologies it is part of.
+        for page_note in notes {
+            if ontologies.iter().any(|home| home.page == page_note.page) {
+                continue;
+            }
+            if let Some(markdown) = page_note.markdown() {
+                topics
+                    .add(
+                        &mut stream,
+                        &page_note.page,
+                        "ontology-membership",
+                        &markdown,
+                        0,
+                    )
+                    .await?;
+            }
         }
         Ok(())
     }
@@ -229,9 +261,19 @@ impl DiscoveredSpecification<'_> {
                 stream.write(quad).await?;
             }
             stream.complete().await?;
-            RdfFile::new(project.as_str(), SOURCE, self.home.path.clone())?
-                .collect(&writer)
-                .await?;
+            // The specification covers the terms of every file of the
+            // ontology, not only those of the file that declares it.
+            for path in std::iter::once(&self.home.path).chain(
+                self.home
+                    .members
+                    .iter()
+                    .filter(|member| !member.declares)
+                    .map(|member| &member.path),
+            ) {
+                RdfFile::new(project.as_str(), SOURCE, path.clone())?
+                    .collect(&writer)
+                    .await?;
+            }
             SpecificationBuild {
                 dataset:   &dataset,
                 writer:    &writer,

@@ -6,7 +6,8 @@ use {
         discover::Inventory,
         document::{has_home, label},
         model_slugs::ModelSlugs,
-        ontology_home::OntologyHome,
+        ontology_home::{OntologyHome, WrittenPage},
+        ontology_membership::{OntologyMembership, PageNote},
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
         rdf_sources::RdfSource,
@@ -46,6 +47,8 @@ struct Context<'a> {
     specified:      &'a ConfiguredSpecifications,
     /// The route segment of each ontology, shape and taxonomy page.
     slugs:          ModelSlugs,
+    /// Which ontology each file of Data → Ontologies belongs to.
+    membership:     OntologyMembership,
 }
 
 /// The pages one build wrote for its RDF files.
@@ -54,6 +57,8 @@ pub(super) struct RdfPages {
     pub(super) ontologies: Vec<OntologyHome>,
     /// Whether any file contributed a named typed subject of its own.
     pub(super) documented: bool,
+    /// What each file page says of the ontologies it belongs to.
+    pub(super) notes:      Vec<PageNote>,
 }
 
 pub(super) async fn rdf_pages(
@@ -89,17 +94,6 @@ pub(super) async fn rdf_pages(
             )
             .into_map(),
     );
-    // Links between reference pages lead only to subjects a page here
-    // documents: not to terms other collectors contributed, nor to those of
-    // a file a configured specification documents instead.
-    let known = Arc::new(
-        sources
-            .iter()
-            .filter(|source| !specified.documented_elsewhere(&source.relative))
-            .flat_map(|source| source.terms.iter().chain(&source.instances))
-            .cloned()
-            .collect::<HashSet<_>>(),
-    );
     let homes = super::file_placement::decide(&view, project, &sources).await?;
     homes
         .write(
@@ -109,6 +103,28 @@ pub(super) async fn rdf_pages(
         )
         .await?;
     let ontologies = term("OntologiesSubsection");
+    let membership = OntologyMembership::read(
+        dataset,
+        project,
+        &sources,
+        &homes,
+        &ontologies,
+    )
+    .await?;
+    // Links between reference pages lead only to subjects a page here
+    // documents: not to terms other collectors contributed, nor to those of
+    // a file (or a member of an ontology) a configured specification
+    // documents instead.
+    let known = Arc::new(
+        sources
+            .iter()
+            .filter(|source| {
+                !specified.documents(&source.relative, &membership)
+            })
+            .flat_map(|source| source.terms.iter().chain(&source.instances))
+            .cloned()
+            .collect::<HashSet<_>>(),
+    );
     let context = Context {
         dataset,
         writer,
@@ -123,17 +139,24 @@ pub(super) async fn rdf_pages(
         snapshot,
         specified,
         slugs: ModelSlugs::read(&sources).await?,
+        membership,
     };
     let mut models = ModelIndexes::default();
     // bounded: one per ontology page, within the model index budget.
     let mut ontologies = Vec::new();
+    // bounded: one per collected RDF file.
+    let mut written = Vec::new();
     for source in sources.iter().filter(|source| source.has_page()) {
-        ontologies.extend(context.write(source, &mut models).await?);
+        let (ontology, page) = context.write(source, &mut models).await?;
+        ontologies.extend(ontology);
+        written.push(page);
     }
     models.write(writer, project).await?;
+    let notes = context.membership.attach(&mut ontologies, &written);
     Ok(RdfPages {
         ontologies,
         documented: sources.iter().any(RdfSource::has_subjects),
+        notes,
     })
 }
 
@@ -176,7 +199,7 @@ impl Context<'_> {
         &self,
         source: &RdfSource,
         models: &mut ModelIndexes,
-    ) -> Result<Option<OntologyHome>> {
+    ) -> Result<(Option<OntologyHome>, WrittenPage)> {
         let relative = source.relative.as_str();
         let placement = self
             .homes
@@ -187,6 +210,23 @@ impl Context<'_> {
         let title = self.title(source, &placement).await?;
         let (route, mut facts) = match &placement {
             Placement::HomePage => (String::new(), Vec::new()),
+            Placement::Model(subsection)
+                if let Some(parent) = self.membership.parent(relative) =>
+            {
+                // A member file sits beneath its ontology's page.
+                (
+                    format!(
+                        "{}{}/{}/",
+                        ModelKind::Ontology.route(),
+                        self.slugs.segment(&parent.relative),
+                        self.slugs.segment(relative)
+                    ),
+                    vec![
+                        quad(&page, "siteSubsection", subsection.clone()),
+                        quad(&page, "parentTopic", parent.page.clone()),
+                    ],
+                )
+            },
             Placement::Model(_) => {
                 let (kind, _) = source.model.as_ref().expect("a model");
                 (
@@ -264,7 +304,15 @@ impl Context<'_> {
                         "route",
                         Literal::new_simple_literal(&route),
                     ),
-                    quad(&page, "navigationHidden", Literal::from(false)),
+                    // A member file is reached from its ontology's
+                    // Overview, not from a sidebar entry of its own.
+                    quad(
+                        &page,
+                        "navigationHidden",
+                        Literal::from(
+                            self.membership.parent(relative).is_some(),
+                        ),
+                    ),
                 ] {
                     stream.write(q).await?;
                 }
@@ -275,7 +323,7 @@ impl Context<'_> {
             // A configured specification documents this file's terms in the
             // same build; its page is the Overview that links it.
             if source.has_subjects() &&
-                !self.specified.documented_elsewhere(relative)
+                !self.specified.documents(relative, &self.membership)
             {
                 super::rdf_topics::Topics {
                     dataset:        self.dataset,
@@ -301,7 +349,15 @@ impl Context<'_> {
             return Err(error);
         }
         stream.complete().await?;
-        Ok(match (&placement, &source.model) {
+        let written = WrittenPage {
+            path:     source.path.clone(),
+            relative: relative.to_owned(),
+            view:     source.view.clone(),
+            page:     page.clone(),
+            title:    title.clone(),
+            declares: matches!(source.model, Some((_, Some(_)))),
+        };
+        let home = match (&placement, &source.model) {
             (
                 Placement::Model(_),
                 Some((ModelKind::Ontology, Some(ontology))),
@@ -314,9 +370,11 @@ impl Context<'_> {
                     page,
                     route,
                     title,
+                    members: Vec::new(),
                 })
             },
             _ => None,
-        })
+        };
+        Ok((home, written))
     }
 }

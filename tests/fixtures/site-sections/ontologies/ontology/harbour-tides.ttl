@@ -1,0 +1,5 @@
+@prefix hb: <https://example.test/harbour/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+hb:Tide a owl:Class ; rdfs:label "tide"@en ; rdfs:comment "The rise and fall of the water at a berth."@en ; rdfs:isDefinedBy hb: .
+hb:tideHeight a owl:DatatypeProperty ; rdfs:label "tide height"@en ; rdfs:domain hb:Tide ; rdfs:isDefinedBy hb: .

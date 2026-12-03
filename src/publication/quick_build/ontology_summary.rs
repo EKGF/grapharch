@@ -12,7 +12,16 @@ use {
 const DCT: &str = "http://purl.org/dc/terms/";
 const OWL: &str = "http://www.w3.org/2002/07/owl#";
 const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
-const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+const CLASSES: [&str; 2] = [
+    "http://www.w3.org/2002/07/owl#Class",
+    "http://www.w3.org/2000/01/rdf-schema#Class",
+];
+const PROPERTIES: [&str; 4] = [
+    "http://www.w3.org/2002/07/owl#ObjectProperty",
+    "http://www.w3.org/2002/07/owl#DatatypeProperty",
+    "http://www.w3.org/2002/07/owl#AnnotationProperty",
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property",
+];
 /// Most values one summary row lists.
 const MAX_VALUES: usize = 32;
 
@@ -65,29 +74,30 @@ impl OntologySummary {
             publishers: objects(view, iri, &format!("{DCT}publisher")).await?,
             licenses: objects(view, iri, &format!("{DCT}license")).await?,
             imports: objects(view, iri, &format!("{OWL}imports")).await?,
-            classes: count(view, &[
-                &format!("{OWL}Class"),
-                &format!("{RDFS}Class"),
-            ])
-            .await?,
-            properties: count(view, &[
-                &format!("{OWL}ObjectProperty"),
-                &format!("{OWL}DatatypeProperty"),
-                &format!("{OWL}AnnotationProperty"),
-                &format!("{RDF}Property"),
-            ])
-            .await?,
+            classes: Self::aggregate(home, &CLASSES).await?,
+            properties: Self::aggregate(home, &PROPERTIES).await?,
             declared,
         })
+    }
+
+    /// The terms of `classes` across the ontology's files: every one the
+    /// declaring file types, and each member file's that it defines.
+    async fn aggregate(home: &OntologyHome, classes: &[&str]) -> Result<u64> {
+        let mut total = count(&home.view, classes, None).await?;
+        for member in &home.members {
+            total += count(&member.view, classes, Some(&home.ontology)).await?;
+        }
+        Ok(total)
     }
 
     /// The summary topic; `specification` is the relative link to the
     /// generated specification, or the reason there is none.
     pub(super) fn markdown(
         &self,
-        source: &str,
+        home: &OntologyHome,
         specification: Result<&str, &str>,
     ) -> Result<String> {
+        let source = home.relative.as_str();
         let mut body = String::from("## Overview\n\n");
         for description in &self.descriptions {
             writeln!(body, "{}\n", description.trim())?;
@@ -120,11 +130,33 @@ impl OntologySummary {
         }
         writeln!(body, "| Classes | {} |", self.classes)?;
         writeln!(body, "| Properties | {} |", self.properties)?;
-        writeln!(
-            body,
-            "| Source file | `{}` ([distribution](#distribution)) |",
-            source.replace('`', "'")
-        )?;
+        if home.members.is_empty() {
+            writeln!(
+                body,
+                "| Source file | `{}` ([distribution](#distribution)) |",
+                source.replace('`', "'")
+            )?;
+        } else {
+            writeln!(
+                body,
+                "| Source files | `{}` ([distribution](#distribution)){} |",
+                source.replace('`', "'"),
+                home.members
+                    .iter()
+                    .map(|member| {
+                        format!(
+                            "<br>[{}]({}) `{}`",
+                            PlainText::new(&member.title).cell(),
+                            super::ontology_home::source_href(
+                                source,
+                                &member.relative
+                            ),
+                            member.relative.replace('`', "'")
+                        )
+                    })
+                    .collect::<String>()
+            )?;
+        }
         body.push('\n');
         match specification {
             Ok(href) => {
@@ -209,8 +241,21 @@ async fn literals(
         .collect())
 }
 
-/// How many distinct named subjects the file types with any of `classes`.
-async fn count(view: &RevisionView, classes: &[&str]) -> Result<u64> {
+/// How many distinct named subjects the file types with any of `classes`,
+/// only those `rdfs:isDefinedBy` `ontology` when it is given.
+async fn count(
+    view: &RevisionView,
+    classes: &[&str],
+    ontology: Option<&NamedNode>,
+) -> Result<u64> {
+    let defined = ontology
+        .map(|ontology| {
+            view.pattern(
+                &format!("?s <{RDFS}isDefinedBy> <{}>", ontology.as_str()),
+                1,
+            )
+        })
+        .unwrap_or_default();
     let values = classes
         .iter()
         .map(|class| format!("<{class}>"))
@@ -220,7 +265,7 @@ async fn count(view: &RevisionView, classes: &[&str]) -> Result<u64> {
         .dataset()
         .select(format!(
             "SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE {{ VALUES ?class {{ \
-             {values} }} {} FILTER(isIRI(?s)) }}",
+             {values} }} {} {defined} FILTER(isIRI(?s)) }}",
             view.pattern("?s a ?class", 0)
         ))
         .await?;

@@ -220,7 +220,10 @@ pub(super) async fn plain(
         )
         .await?;
         collect_all(revisions, &writer, 4).await?;
-        super::data_section::Ontologies(pages.ontologies)
+        super::data_section::Ontologies {
+            homes: pages.ontologies,
+            notes: pages.notes,
+        }
             .publish(&dataset, &writer, &project, &title)
             .await?;
         crate::publication::website::bind(

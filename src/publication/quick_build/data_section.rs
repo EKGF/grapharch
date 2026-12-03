@@ -7,6 +7,7 @@ use {
     super::{
         discover::{self, Inventory},
         ontology_home::OntologyHome,
+        ontology_membership::PageNote,
     },
     crate::publication::{
         collect::{Collector, RdfFile},
@@ -32,7 +33,11 @@ pub(crate) struct DataSources {
 
 /// The ontologies of the Data section, between their pages and their
 /// specifications.
-pub(crate) struct Ontologies(pub(super) Vec<OntologyHome>);
+pub(crate) struct Ontologies {
+    pub(super) homes: Vec<OntologyHome>,
+    /// What each file page says of the ontologies it belongs to.
+    pub(super) notes: Vec<PageNote>,
+}
 
 impl DataSources {
     /// The data and RDF files among a configured website's discovered
@@ -112,24 +117,48 @@ impl DataSources {
         writer: &GraphWriter,
         project: &NamedNode,
     ) -> Result<Ontologies> {
-        Ok(Ontologies(
-            super::rdf_pages::rdf_pages(
-                dataset,
-                writer,
-                project,
-                &self.inventory,
-                ClassDiagrams::local(),
-                &ConfiguredSpecifications::read(dataset, project).await?,
-            )
-            .await?
-            .ontologies,
-        ))
+        let pages = super::rdf_pages::rdf_pages(
+            dataset,
+            writer,
+            project,
+            &self.inventory,
+            ClassDiagrams::local(),
+            &ConfiguredSpecifications::read(dataset, project).await?,
+        )
+        .await?;
+        Ok(Ontologies { homes: pages.ontologies, notes: pages.notes })
     }
 }
 
 impl Ontologies {
-    /// Whether the Data section has no ontology.
-    pub(crate) fn is_empty(&self) -> bool { self.0.is_empty() }
+    /// Whether the Data section has no ontology and no file note.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.homes.is_empty() &&
+            self.notes.iter().all(|note| note.markdown().is_none())
+    }
+
+    /// The other files of each ontology, by the path of the file that
+    /// declares it.
+    pub(crate) fn member_paths(&self) -> BTreeMap<String, Vec<PathBuf>> {
+        self.homes
+            .iter()
+            .filter(|home| home.members.iter().any(|member| !member.declares))
+            .map(|home| {
+                (
+                    home.relative.clone(),
+                    home.members
+                        .iter()
+                        .filter(|member| !member.declares)
+                        .map(|member| member.path.clone())
+                        .collect(),
+                )
+            })
+            .collect()
+    }
+
+    /// Whether a specification may be generated, which names the site as
+    /// its publisher.
+    pub(crate) fn generates(&self) -> bool { !self.homes.is_empty() }
 
     /// Summarise each ontology on its page and publish its specification:
     /// the one a configured target already builds from the same file, or
@@ -148,7 +177,8 @@ impl Ontologies {
             writer,
             project,
             site_title,
-            &self.0,
+            &self.homes,
+            &self.notes,
             &configured,
         )
         .await
@@ -253,5 +283,18 @@ impl ConfiguredSpecifications {
     /// the file.
     pub(super) fn documented_elsewhere(&self, relative: &str) -> bool {
         self.routes.contains_key(relative) || self.collected.contains(relative)
+    }
+
+    /// Whether a configured specification documents `relative`'s terms,
+    /// directly or as a member of the ontology it belongs to.
+    pub(super) fn documents(
+        &self,
+        relative: &str,
+        membership: &super::ontology_membership::OntologyMembership,
+    ) -> bool {
+        self.documented_elsewhere(relative) ||
+            membership.parent(relative).is_some_and(|parent| {
+                self.documented_elsewhere(&parent.relative)
+            })
     }
 }
