@@ -297,8 +297,9 @@ discovered RDF file that types a resource as a `ga:Project`, `ga:Target`,
 `ga:SiteFooter`, `ga:CollectorUse` or `ga:DocumentorUse` is a definitions
 file, wherever it lives. Discovery honours `.gitignore`, the default
 exclusions and an overlay's exclusions. A definitions file is configuration:
-it is never a page or a Data artefact, and neither is a file its definitions
-collect as specification content (`ga:sourcePath`). Other files are read only
+it is never a page or a Data artefact, and neither is a Markdown file its
+definitions collect as specification content (`ga:sourcePath`); an RDF file
+they collect keeps its home in Data. Other files are read only
 when a definition names them.
 
 When one file declares a `ga:Project`, the build publishes it. When several

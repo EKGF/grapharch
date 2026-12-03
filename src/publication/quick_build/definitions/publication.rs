@@ -148,13 +148,16 @@ impl DefinedPublication {
         root: &Path,
         path: &Path,
     ) -> bool {
+        // Authored Markdown a specification collects is its content; RDF
+        // and other data keep their one home in Data.
         self.files.contains(path) ||
-            path.strip_prefix(root)
-                .ok()
-                .and_then(Path::to_str)
-                .is_some_and(|relative| {
-                    self.sources.iter().any(|source| source == relative)
-                })
+            path.extension().is_some_and(|extension| extension == "md") &&
+                path.strip_prefix(root)
+                    .ok()
+                    .and_then(Path::to_str)
+                    .is_some_and(|relative| {
+                        self.sources.iter().any(|source| source == relative)
+                    })
     }
 
     /// The facts that list the specifications in the Specs section.

@@ -43,6 +43,16 @@ pub(crate) struct Specification {
     pub(crate) editions:    Vec<Edition>,
 }
 
+impl Specification {
+    /// Whether the build generated this specification beneath its subject's
+    /// Data page, rather than from publication definitions.
+    fn generated(&self) -> bool {
+        self.editions
+            .iter()
+            .all(|edition| edition.route.as_str().starts_with("data/"))
+    }
+}
+
 /// Every published specification of a website, in display order.
 #[derive(Debug, Default)]
 pub(crate) struct Specifications(
@@ -117,6 +127,20 @@ impl Specifications {
                 &b.title,
                 &b.id,
             ))
+        });
+        // A specification its publication definitions declare supersedes
+        // the one a build generates beneath the same subject's Data page.
+        let declared: Vec<NamedNode> = list
+            .iter()
+            .filter(|specification| !specification.generated())
+            .filter_map(|specification| specification.subject.clone())
+            .collect(); // bounded: MAX_SPECIFICATIONS.
+        list.retain(|specification| {
+            !specification.generated() ||
+                specification
+                    .subject
+                    .as_ref()
+                    .is_none_or(|subject| !declared.contains(subject))
         });
         let mut slugs = std::collections::BTreeSet::new(); // bounded: MAX_SPECIFICATIONS.
         for specification in &list {
