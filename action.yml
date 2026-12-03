@@ -53,6 +53,9 @@ outputs:
     value: ${{ steps.build.outputs.pdf-path }}
   kg-path:
     value: ${{ steps.build.outputs.kg-path }}
+branding:
+  icon: book-open
+  color: blue
 runs:
   using: composite
   steps:
