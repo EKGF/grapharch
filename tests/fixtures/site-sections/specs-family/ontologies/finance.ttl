@@ -1,0 +1,10 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix fin: <https://example.org/finance/> .
+
+<https://example.org/finance/> a owl:Ontology ;
+    rdfs:label "Finance ontology"@en .
+fin:Account a owl:Class ;
+    rdfs:label "Account"@en ;
+    skos:definition "A record of money held for a party."@en .

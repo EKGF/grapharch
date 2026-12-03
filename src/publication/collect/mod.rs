@@ -62,6 +62,7 @@ pub(crate) use {
     authored::{GeneratedPage, RepositoryInput},
     image::ImageAsset,
     markdown_images::{cached_http_image, default_http_image_factory},
+    source::MAX_RDF_BYTES,
 };
 pub use {
     authored::{MarkdownFile, SparqlFile},

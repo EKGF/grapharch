@@ -1,0 +1,98 @@
+//! Render the placed specification builds into the website directory, each
+//! target from its own pinned plan, so a specification keeps its own look.
+use {
+    super::placement::{PlacedBuild, SPECS_FOLDER},
+    crate::publication::{
+        document::specs::EditionRoute,
+        pdf_name::Edition,
+        render::{PublishOutcome, Publisher, SiteBar, SiteBarVersion},
+    },
+    anyhow::{Context, Result, bail, ensure},
+    std::path::Path,
+};
+
+impl PlacedBuild {
+    /// Render every target into a staging root beside `site`, then move each
+    /// target's output to its website folder. Specification pages carry the
+    /// website's bar: its `title`, and a link back to the Specs landing page
+    /// when the section has one, else to the home page.
+    pub(in crate::publication::quick_build) async fn render(
+        &self,
+        site: &Path,
+        title: &str,
+        landing: bool,
+        editions: &[(String, EditionRoute)],
+    ) -> Result<()> {
+        let own = self.edition().map(|edition| edition.route.clone());
+        let parent = site
+            .parent()
+            .context("the website directory has a parent")?;
+        let staging = tempfile::Builder::new()
+            .prefix(".grapharch-specs-")
+            .tempdir_in(parent)?;
+        for placed in &self.targets {
+            let up = "../".repeat(placed.route.as_str().matches('/').count());
+            let publisher = Publisher::new(self.dataset().clone())
+                .with_edition(Edition::Default)
+                .with_site_bar(SiteBar {
+                    site:     title.to_owned(),
+                    home:     format!("{up}index.html"),
+                    specs:    if landing {
+                        format!("{up}{SPECS_FOLDER}index.html")
+                    } else {
+                        format!("{up}index.html")
+                    },
+                    versions: editions
+                        .iter()
+                        .map(|(title, route)| {
+                            SiteBarVersion {
+                                title:   title.clone(),
+                                href:    format!(
+                                    "{up}{}index.html",
+                                    route.as_str()
+                                ),
+                                current: Some(route) == own.as_ref(),
+                            }
+                        })
+                        .collect(), // bounded: the specification's editions.
+                });
+            let PublishOutcome::Published(publication) =
+                publisher.render(&placed.plan, staging.path()).await?
+            else {
+                bail!("specification publication was superseded")
+            };
+            publication.manifest.ensure_publishable()?;
+            let output = staging.path().join(&placed.target.destination);
+            let destination =
+                site.join(placed.route.as_str().trim_end_matches('/'));
+            if let Some(folder) = destination.parent() {
+                tokio::fs::create_dir_all(folder).await?;
+            }
+            // Targets may share a destination folder, such as two PDFs.
+            if tokio::fs::try_exists(&destination).await? {
+                let mut entries = tokio::fs::read_dir(&output).await?;
+                while let Some(entry) = entries.next_entry().await? {
+                    let moved = destination.join(entry.file_name());
+                    ensure!(
+                        !tokio::fs::try_exists(&moved).await?,
+                        "{} would replace {} in the website",
+                        placed.target.iri,
+                        moved.display()
+                    );
+                    tokio::fs::rename(entry.path(), moved).await?;
+                }
+            } else {
+                tokio::fs::rename(&output, &destination)
+                    .await
+                    .with_context(|| {
+                        format!(
+                            "move {} to {}",
+                            output.display(),
+                            destination.display()
+                        )
+                    })?;
+            }
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,263 @@
+//! A project home page: an authored Markdown page that claims the website
+//! root (`permalink: /`) takes the home page from the README. The Markdown
+//! pages in its folder are the project's pages: they become the first
+//! entries of the header, before the generated sections, and the README
+//! becomes the Documentation section's landing page.
+use {
+    super::quads::quad,
+    crate::publication::{
+        dataset::{Dataset, Stage},
+        site_section::SectionIri,
+        term,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    anyhow::{Result, bail, ensure},
+    oxrdf::{Literal, NamedNode, Term},
+    serde::Deserialize,
+    std::path::{Path, PathBuf},
+};
+
+const PROCESSOR: &str = "urn:grapharch:quick-project-home";
+/// Where the README is published when a project page is the home page.
+pub(super) const README_ROUTE: &str = "readme/";
+/// Most project pages in the header.
+const MAX_PAGES: usize = 16;
+/// Most bytes read to find a page's frontmatter.
+const MAX_FRONTMATTER: usize = 64 * 1024;
+
+#[derive(Default, Deserialize)]
+struct Frontmatter {
+    permalink: Option<String>,
+}
+
+/// The project home page and its folder's pages, source-relative.
+pub(super) struct ProjectHome {
+    // bounded: MAX_PAGES.
+    pages: Vec<String>,
+}
+
+impl ProjectHome {
+    /// Find the one authored page, other than a root README or index page,
+    /// that claims the website root.
+    pub(super) async fn find(
+        root: &Path,
+        files: &[PathBuf],
+    ) -> Result<Option<Self>> {
+        let mut homes = Vec::new();
+        for path in files
+            .iter()
+            .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+        {
+            let relative =
+                crate::publication::collect::page::source_path(root, path)?;
+            if !relative.contains('/') {
+                continue;
+            }
+            if Self::claims_root(path).await? {
+                homes.push(relative);
+            }
+        }
+        let home = match homes.as_slice() {
+            [] => return Ok(None),
+            [home] => home.clone(),
+            several => {
+                bail!(
+                    "several pages claim the website root with `permalink: \
+                     /`: {}",
+                    several.join(", ")
+                )
+            },
+        };
+        let folder = home
+            .rsplit_once('/')
+            .map_or("", |(folder, _)| folder)
+            .to_owned();
+        let mut pages = Vec::new();
+        for path in files {
+            let relative =
+                crate::publication::collect::page::source_path(root, path)?;
+            if relative.ends_with(".md") &&
+                relative.rsplit_once('/').map_or("", |(parent, _)| parent) ==
+                    folder
+            {
+                ensure!(
+                    pages.len() < MAX_PAGES,
+                    "the project home folder {folder} has more than \
+                     {MAX_PAGES} pages"
+                );
+                pages.push(relative);
+            }
+        }
+        Ok(Some(Self { pages }))
+    }
+
+    async fn claims_root(path: &Path) -> Result<bool> {
+        let bytes = tokio::fs::read(path).await?;
+        let text =
+            String::from_utf8_lossy(&bytes[..bytes.len().min(MAX_FRONTMATTER)]);
+        let Some(rest) = text
+            .strip_prefix("---\n")
+            .or_else(|| text.strip_prefix("---\r\n"))
+        else {
+            return Ok(false);
+        };
+        let Some(end) = rest.find("\n---") else {
+            return Ok(false)
+        };
+        let frontmatter: Frontmatter =
+            serde_yaml::from_str(&rest[..end]).unwrap_or_default();
+        Ok(frontmatter
+            .permalink
+            .is_some_and(|permalink| permalink.trim_matches('/').is_empty()))
+    }
+
+    /// Place the project pages in the Project section, list them in the
+    /// header in navigation order, and send the Documentation tab to the
+    /// README.
+    pub(super) async fn bind(
+        &self,
+        dataset: &Dataset,
+        writer: &GraphWriter,
+        project: &NamedNode,
+        profile: &NamedNode,
+    ) -> Result<()> {
+        let view = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for(project.as_str()).await?,
+        );
+        let mut rows = dataset
+            .select(format!(
+                "SELECT ?page ?path ?title ?order ?route WHERE {{ {} OPTIONAL {{ {} }} }} ORDER BY ?path",
+                view.pattern(
+                    &format!(
+                        "?page a {} ; {} ?path ; <http://purl.org/dc/terms/title> ?title ; {} ?route",
+                        term("Page"),
+                        term("sourcePath"),
+                        term("route")
+                    ),
+                    0
+                ),
+                view.pattern(&format!("?page {} ?order", term("navigationOrder")), 1),
+            ))
+            .await?;
+        let mut entries = Vec::new(); // bounded: MAX_PAGES.
+        let mut readme = false;
+        while let Some(row) = rows.next().await? {
+            let (
+                Term::NamedNode(page),
+                Term::Literal(path),
+                Term::Literal(title),
+                Term::Literal(route),
+            ) = (
+                &row["page"],
+                &row["path"],
+                &row["title"],
+                &row["route"],
+            )
+            else {
+                continue;
+            };
+            readme |= route.value() == README_ROUTE;
+            if !self.pages.iter().any(|candidate| candidate == path.value()) {
+                continue;
+            }
+            let order = match row.get("order") {
+                Some(order) => {
+                    crate::publication::validation::unsigned(
+                        order,
+                        "navigation order",
+                    )?
+                },
+                None => u32::MAX,
+            };
+            entries.push((
+                order,
+                route.value().is_empty(),
+                title.value().to_owned(),
+                page.clone(),
+            ));
+        }
+        // The home page leads, then the other pages in navigation order.
+        entries.sort_by(|a, b| (!a.1, a.0, &a.2).cmp(&(!b.1, b.0, &b.2)));
+        let navigation =
+            crate::publication::dataset::identity("project-navigation", &[
+                project.as_str(),
+            ]);
+        let mut stream = writer
+            .begin_stage(
+                project.as_str(),
+                PROCESSOR,
+                project.as_str(),
+                "quick-project-home-v1",
+                Stage::Document,
+            )
+            .await?;
+        let mut facts = vec![
+            quad(profile, "navigation", navigation.clone()),
+            quad(&navigation, "type", term("Navigation")),
+            quad(
+                &navigation,
+                "navigationRegion",
+                Literal::new_simple_literal("primary"),
+            ),
+            super::quads::title_quad(&navigation, "Project pages"),
+        ];
+        for (index, (_, _, title, page)) in entries.iter().enumerate() {
+            let entry = crate::publication::dataset::identity(
+                "project-navigation-entry",
+                &[project.as_str(), page.as_str()],
+            );
+            facts.extend([
+                quad(
+                    page,
+                    "siteSection",
+                    SectionIri::project().as_named_node().clone(),
+                ),
+                quad(&navigation, "navigationEntry", entry.clone()),
+                quad(&entry, "type", term("NavigationEntry")),
+                super::quads::title_quad(&entry, title),
+                quad(&entry, "page", page.clone()),
+                quad(&entry, "order", Literal::from(index as u32 + 1)),
+            ]);
+        }
+        if readme {
+            let shortcut =
+                crate::publication::dataset::identity("section-shortcut", &[
+                    project.as_str(),
+                    SectionIri::documentation().as_str(),
+                ]);
+            facts.extend([
+                quad(&shortcut, "type", term("SectionShortcut")),
+                quad(
+                    &shortcut,
+                    "siteSection",
+                    SectionIri::documentation().as_named_node().clone(),
+                ),
+                quad(
+                    &shortcut,
+                    "editionRoute",
+                    Literal::new_simple_literal(README_ROUTE),
+                ),
+            ]);
+        }
+        let result: Result<()> = async {
+            for fact in facts {
+                stream.write(fact).await?;
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(error) = result {
+            stream.abort().await?;
+            return Err(error);
+        }
+        stream.complete().await
+    }
+
+    /// Whether `relative` is the root README, which moves to
+    /// [`README_ROUTE`].
+    pub(super) fn moves_readme(relative: &str) -> bool {
+        relative.eq_ignore_ascii_case("README.md")
+    }
+}

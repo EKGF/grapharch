@@ -1,0 +1,16 @@
+/* The website's thin bar atop an embedded specification edition. */
+.site-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.4rem max(1rem, calc((100vw - 72rem) / 2));
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  font: 500 0.875rem/1.4 system-ui, sans-serif;
+  background: color-mix(in srgb, var(--authority-color, #345) 7%, Canvas);
+}
+.site-bar a { color: inherit; text-decoration: none; }
+.site-bar a:hover, .site-bar a:focus-visible { text-decoration: underline; }
+.site-bar-title { font-weight: 700; }
+.site-bar-version { display: inline-flex; gap: 0.4rem; align-items: center; margin-left: auto; }
+.site-bar-version select { font: inherit; }

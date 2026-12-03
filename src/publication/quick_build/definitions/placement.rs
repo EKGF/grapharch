@@ -1,0 +1,112 @@
+//! Where each rendered specification target lands in the website.
+use {
+    super::{build::SpecificationBuild, project::DefinedTarget},
+    crate::publication::{
+        Renderer,
+        dataset::Dataset,
+        document::specs::EditionRoute,
+        plan::ResolvedPlan,
+        view::RevisionView,
+    },
+    anyhow::{Context, Result},
+    oxrdf::{NamedNode, Term},
+};
+
+/// The website folder of the Specs section's published editions.
+pub(in crate::publication::quick_build) const SPECS_FOLDER: &str = "specs/";
+
+/// A collected specification build and the website folder of each target.
+pub(in crate::publication::quick_build) struct PlacedBuild {
+    pub(in crate::publication::quick_build) build:   SpecificationBuild,
+    pub(in crate::publication::quick_build) slug:    String,
+    // bounded: the project's capped targets.
+    pub(in crate::publication::quick_build) targets: Vec<PlacedTarget>,
+}
+
+/// One rendered target and its website folder.
+pub(in crate::publication::quick_build) struct PlacedTarget {
+    pub(in crate::publication::quick_build) plan:   ResolvedPlan,
+    pub(in crate::publication::quick_build) target: DefinedTarget,
+    pub(in crate::publication::quick_build) route:  EditionRoute,
+}
+
+impl PlacedBuild {
+    /// Place every target beneath `specs/<slug>/`, except that a target
+    /// declared beneath the project's own website keeps its declared place
+    /// relative to that website.
+    pub(in crate::publication::quick_build) async fn place(
+        build: SpecificationBuild,
+        slug: String,
+    ) -> Result<Self> {
+        let site = build.project.site().map(|site| site.destination.clone());
+        let mut targets = Vec::new();
+        for plan in &build.plans {
+            let view =
+                RevisionView::new(build.dataset.clone(), plan.snapshot.clone());
+            let Term::NamedNode(iri) = view
+                .optional(&plan.id, "target")
+                .await?
+                .context("a plan names its target")?
+            else {
+                anyhow::bail!("a plan's target must be an IRI")
+            };
+            let target = build
+                .project
+                .targets
+                .iter()
+                .find(|target| target.iri == iri)
+                .with_context(|| format!("plan target {iri} is not declared"))?
+                .clone();
+            let version = build
+                .version
+                .as_ref()
+                .map(|version| format!("{}/", version.slug()))
+                .unwrap_or_default();
+            let folder = match site.as_deref().and_then(|site| {
+                target.destination.strip_prefix(site)?.strip_prefix('/')
+            }) {
+                Some(within) if build.version.is_none() => {
+                    format!("{}/", within.trim_end_matches('/'))
+                },
+                _ => {
+                    format!(
+                        "{SPECS_FOLDER}{slug}/{version}{}/",
+                        target.destination.trim_end_matches('/')
+                    )
+                },
+            };
+            targets.push(PlacedTarget {
+                plan: plan.clone(),
+                route: EditionRoute::try_new(&folder).with_context(|| {
+                    format!(
+                        "place {} of {}",
+                        target.iri, build.project.relative
+                    )
+                })?,
+                target,
+            });
+        }
+        Ok(Self { build, slug, targets })
+    }
+
+    /// The target whose HTML is the specification edition: the first
+    /// specification or specification-pages target.
+    pub(in crate::publication::quick_build) fn edition(
+        &self,
+    ) -> Option<&PlacedTarget> {
+        self.targets.iter().find(|placed| {
+            matches!(
+                placed.target.renderer,
+                Renderer::Specification | Renderer::SpecificationPages
+            )
+        })
+    }
+
+    pub(in crate::publication::quick_build) fn dataset(&self) -> &Dataset {
+        &self.build.dataset
+    }
+
+    pub(in crate::publication::quick_build) fn project(&self) -> &NamedNode {
+        &self.build.project.iri
+    }
+}

@@ -49,8 +49,10 @@ mod publication_date;
 mod quality;
 mod rdf_tables;
 mod record;
+mod site_bar;
 mod software_cover;
 mod specification;
+pub(crate) use specification::edition_pages::edition_outline;
 mod staging;
 mod table_captions;
 mod typst;
@@ -64,7 +66,10 @@ pub(crate) async fn prepare_book_worker(root: &Path) -> Result<()> {
 pub(crate) async fn compile_book(root: &Path, main: &str) -> Result<()> {
     book_worker::compile(root, main).await
 }
-pub use model::{BookPublication, PublicationManifest};
+pub use {
+    model::{BookPublication, PublicationManifest},
+    site_bar::{SiteBar, SiteBarVersion},
+};
 pub(crate) fn book_compiler_fingerprint() -> String {
     bookshelf::compiler_digest()
 }
@@ -143,6 +148,8 @@ pub struct Publisher {
     compile_slots:   Arc<Semaphore>,
     assets:          Arc<OnceCell<Arc<engine::Assets>>>,
     edition:         Option<crate::publication::pdf_name::Edition>,
+    /// The website bar atop specification pages embedded in a website.
+    site_bar:        Option<site_bar::SiteBar>,
 }
 
 impl Publisher {
@@ -160,6 +167,7 @@ impl Publisher {
             compile_slots: Arc::new(Semaphore::new(1)),
             assets: Arc::new(OnceCell::new()),
             edition: None,
+            site_bar: None,
         }
     }
 
@@ -176,6 +184,13 @@ impl Publisher {
         edition: crate::publication::pdf_name::Edition,
     ) -> Self {
         self.edition = Some(edition);
+        self
+    }
+
+    /// Show `bar` atop every page of a specification edition, which a
+    /// website publishes in its Specs section.
+    pub fn with_site_bar(mut self, bar: SiteBar) -> Self {
+        self.site_bar = Some(bar);
         self
     }
 
@@ -264,6 +279,7 @@ impl Publisher {
             paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
                 .await?;
         plan.companion_pdf = paired_pdf == paired_pdf::PairedPdf::Compiled;
+        plan.site_bar = self.site_bar.clone();
         if plan.companion_pdf &&
             plan.renderer != crate::publication::Renderer::Website
         {

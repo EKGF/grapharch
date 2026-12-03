@@ -1,0 +1,11 @@
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<urn:test:overlay> a ga:SiteOverlay ;
+    ga:definitions "publication/draft.ttl", "site/site.ttl" ;
+    ga:specificationVersion <urn:test:release>, <urn:test:draft> .
+<urn:test:release> a ga:SpecificationVersion ; dct:title "1.0" ; ga:order 1 ;
+    ga:gitRef "v1" ; ga:definitions "publication/release.ttl" ;
+    ga:publicationStatus "Frozen" ; ga:iconName "archive" ; ga:iconTone "accent" .
+<urn:test:draft> a ga:SpecificationVersion ; dct:title "Draft" ; ga:order 2 ;
+    ga:gitRef "main" ; ga:definitions "publication/draft.ttl" .

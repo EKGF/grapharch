@@ -67,6 +67,7 @@ pub(super) fn render(
                 catalog.rustdoc.enabled(page),
             ),
         ),
+        &|asset| catalog.pages.contains_key(asset),
     )?;
     if smart_symbols {
         super::smart_symbols::SmartSymbols::apply(&mut events);

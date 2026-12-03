@@ -60,7 +60,10 @@ pub(super) fn render(
         page.presentation.explicit_hero &&
         !page.presentation.landing &&
         !page.report;
-    let project_page = (header.theme.project() ||
+    let project_page = (header
+        .sections
+        .project_layout(page.id)
+        .unwrap_or(header.theme.project()) ||
         page.presentation.explicit_hero) &&
         !page.report &&
         !header.sections.contains(page.id) &&

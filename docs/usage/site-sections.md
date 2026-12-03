@@ -8,11 +8,12 @@ grapharch:
 ---
 # Website sections
 
-A website built with `grapharch build` groups its pages into four primary
+A website built with `grapharch build` groups its pages into primary
 sections, always in this order:
 
 | Section | Landing page | Contains |
 | --- | --- | --- |
+| **Specs** | `/specs/`, or the one edition itself | specifications rendered from the repository's [publication definitions](#specs) |
 | **Documentation** | the home page | the README, guides and every other authored page |
 | **Code** | `/code/` | what the source code delivers, such as its module tree |
 | **Data** | `/data/` | data and metadata, such as declared data elements |
@@ -20,8 +21,10 @@ sections, always in this order:
 
 Each section with content has a header tab, a landing page and its own
 sidebar. A section without content is omitted: a repository of Markdown
-guides shows only Documentation and Repository, and a repository without
-license, manifest or contribution facts shows no Repository tab.
+guides shows only Documentation and Repository, a repository without
+license, manifest or contribution facts shows no Repository tab, and a
+repository without publication definitions, such as a plain Rust crate,
+shows no Specs tab.
 
 The landing page of Code and Data is a table with one row per subsection that
 has pages: its name links the subsection's first page, and the count says how
@@ -284,10 +287,131 @@ The landing page then gains a row for the subsection, the sidebar a group, and
 the section a tab if it had no content before. A page placed in an undeclared
 subsection, or in two sections, fails the build.
 
+## Specs
+
+A repository may declare how it is published as a specification: a
+`ga:Project` with specification, specification-pages or PDF targets.
+`grapharch build` finds these **publication definitions by content**: any
+discovered RDF file that types a resource as a `ga:Project`, `ga:Target`,
+`ga:Scope`, `ga:Profile`, `ga:SiteOverlay`, `ga:Navigation`,
+`ga:SiteFooter`, `ga:CollectorUse` or `ga:DocumentorUse` is a definitions
+file, wherever it lives. Discovery honours `.gitignore`, the default
+exclusions and an overlay's exclusions. A definitions file is configuration:
+it is never a page or a Data artefact, and neither is a file its definitions
+collect as specification content (`ga:sourcePath`). Other files are read only
+when a definition names them.
+
+When one file declares a `ga:Project`, the build publishes it. When several
+do, such as one definitions file per branch, the build fails with a list of
+them, unless a [site overlay](site-overlays.md) selects the files to publish:
+
+```turtle
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:definitions "publication/definitions/develop.ttl", "publication/project-site.ttl" .
+```
+
+One build produces the whole site. Each selected project's specification
+targets are built from the **current commit**, with the pipeline the
+definitions are written for: a project that names its collectors
+(`ga:collector`) is built from the commit's Git objects, as an exact-revision
+build would, and needs its website's address, the `ga:latestVersion` or
+`ga:thisVersion` of a website target, to derive each target's version; a
+project without collectors is built from its family hints, as `publication
+build-family` would. Uncommitted edits are not part of such a specification.
+`publication build-site`, `build-family` and `build-revision` are unchanged.
+
+Every target renders in its own layout, the specification theme included,
+beneath `specs/<project>/<destination>/`; a target declared beneath the
+project's own website destination keeps its declared place in the site. A
+website target that the definitions publish as its own site, other than the
+project's main website, is published there too. Specification pages carry a
+thin **site bar** above their own layout: the site's name linking home, a
+`← Specs` link back to the Specs landing page (or home, when the section has
+none), and a version switcher when the specification has several editions.
+Links to a specification and its pages open in the same tab; only PDFs open
+in a new one.
+
+The Specs landing page skips any level with a single choice:
+
+| The site publishes | The Specs tab opens |
+| --- | --- |
+| several specifications, or a paginated family edition with several ontologies | a landing page with one card per specification or ontology |
+| one specification with several editions | a landing page with one version card per edition |
+| one specification with one edition | the edition itself |
+
+A specification with several editions in a site with several specifications
+has its own page of version cards at `specs/<slug>/`. The cards reuse the
+resource-list presentation of [publication version pages](publication-versions.md).
+The facts behind them are RDF in the documentation graph: each
+`ga:PublishedSpecification` has a `ga:slug`, a `dct:title` and its
+`ga:specificationEdition` entries, each a `ga:SpecificationEdition` with a
+`dct:title` and a `ga:editionRoute`; the Specs tab of a single edition is a
+`ga:SectionShortcut`.
+
+### Versions
+
+By default a specification has one edition, the current commit. Building
+other branches is an explicit, advanced option: declare each version on the
+site overlay, with the Git reference that supplies its content and the
+definitions, at the current commit, that control its build.
+
+```turtle
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:definitions "publication/definitions/develop.ttl" ;
+    ga:specificationVersion <urn:example:v1>, <urn:example:develop> .
+<urn:example:v1> a ga:SpecificationVersion ;
+    dct:title "1.0" ; ga:gitRef "main" ; ga:order 1 ;
+    ga:definitions "publication/definitions/main.ttl" ;
+    ga:publicationStatus "Frozen" ; ga:iconName "archive" ; ga:iconTone "accent" .
+<urn:example:develop> a ga:SpecificationVersion ;
+    dct:title "Develop (latest)" ; ga:gitRef "develop" ; ga:order 2 ;
+    ga:definitions "publication/definitions/develop.ttl" .
+```
+
+Each version is one edition, published at `specs/<project>/<ref>/`. The
+reference is a branch, tag or `origin/` remote branch of the local clone; a
+missing reference fails the build. Versions need definitions that name their
+collectors.
+
+### Specs and Data
+
+An ontology has one home: its page in **Data → Ontologies**, under the
+[one-home rule](#one-home-per-file). Specs is a separate publication view of
+the same source, the rendered edition, not a second page for the file. The
+two link each other: a specification card links its ontology's Data page,
+and that page ends with a **Specification** section linking every edition.
+
+### A project home page
+
+A Markdown page that claims the site root with `permalink: /`, other than the
+root README, is the home page; it is found by content, wherever it lives. The
+Markdown pages in its folder are the project's pages: they lead the header in
+`nav_order`, before Specs, Documentation, Code, Data and Repository, and they
+belong to the Project section, which has no tab of its own. The README moves
+to `readme/`, which the Documentation tab then opens. When the selected
+definitions include a project whose only target is a website, or whose
+website contains its other targets, its `dct:title` titles the site and
+its website profile refines the generated site, as an overlay's would: a
+project theme such as `ga:EkgfProjectTheme` keeps its header, footer and
+brand, lays out the project pages in its project layout and gives the
+generated sections the standard sidebar body. An overlay beside it then
+only selects and excludes sources; declaring a theme, navigation or footer
+in both fails the build.
+
+### Lenient builds
+
+A zero-configuration build without `--strict` warns instead of failing on
+content a target cannot draw: a Mermaid diagram of a kind other than a
+flowchart stays its fenced source as a code block, with an
+`unsupported-mermaid-diagram` warning, and raw HTML in Markdown is omitted
+from the companion PDF with an `unsupported-raw-html` warning, while the
+website keeps what it supports. `--strict` fails on both.
+
 ## Overlays
 
 A [site overlay](site-overlays.md) layers onto the sections as onto the other
 generated regions. A `ga:navigation` tree for the `"primary"` region replaces
-the Documentation tab; the Code and Data tabs follow it, then Repository. A
+the Documentation tab, unless a project home page moved the README; the
+Specs, Code and Data tabs follow it, then Repository. A
 `"sidebar"` tree replaces the Documentation sidebar only. Code and Data keep
 their generated sidebars.

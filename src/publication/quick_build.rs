@@ -4,6 +4,7 @@ mod aliases;
 mod brand_assets;
 mod configuration;
 mod configured;
+mod definitions;
 mod discover;
 mod document;
 mod file_placement;
@@ -14,6 +15,7 @@ mod ontology_summary;
 mod overlay;
 pub(crate) mod pinned;
 mod plain;
+mod project_home;
 mod quads;
 mod rdf_models;
 mod rdf_pages;
@@ -21,4 +23,7 @@ mod rdf_sources;
 mod rdf_topics;
 mod request;
 
-pub use request::{BuildOptions, BuildRequest};
+pub use {
+    definitions::CompetingDefinitions,
+    request::{BuildOptions, BuildRequest},
+};

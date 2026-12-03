@@ -105,7 +105,10 @@ pub(super) fn render(
         ""
     };
     let title = esc(&header.title);
-    let presented = if page.presentation.explicit_hero && !page.report {
+    let presented = if (page.presentation.explicit_hero ||
+        page.presentation.presents_sections()) &&
+        !page.report
+    {
         Some(super::project::sections(
             &format!("{}{}", page.heading, page.body),
             page.panels,
