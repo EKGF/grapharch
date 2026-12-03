@@ -30,6 +30,7 @@ mod shacl_queries;
 pub(crate) mod site_sections;
 pub(crate) mod skos;
 pub(crate) mod source_prefixes;
+pub(crate) mod specs;
 pub(crate) mod term_table;
 pub(crate) mod use_cases;
 mod vocabulary_reference;

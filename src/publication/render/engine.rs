@@ -138,10 +138,20 @@ pub(super) async fn compile_file(
         let document = result.output.map_err(|diagnostics| {
             anyhow::anyhow!("Typst compilation failed: {diagnostics:?}")
         })?;
+        // GraphArch validates an SVG's foreignObject labels against its own
+        // allowlist before embedding it (`svg_foreign_object`), so Typst's
+        // generic notice about them is not a defect of this document.
+        let warnings: Vec<_> = result
+            .warnings
+            .iter()
+            .filter(|warning| {
+                warning.message != "image contains foreign object"
+            })
+            .collect(); // bounded: the compiler's warnings.
         ensure!(
-            result.warnings.is_empty(),
+            warnings.is_empty(),
             "Typst compilation warnings: {:?}",
-            result.warnings
+            warnings
         );
         tracing::info!(
             elapsed_ms = started.elapsed().as_millis(),

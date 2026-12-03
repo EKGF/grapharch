@@ -1,0 +1,138 @@
+//! Publication definitions are recognized by content: an RDF file that types
+//! a resource with a GraphArch publication class, wherever it lives.
+use {
+    crate::publication::{RDF_TYPE, collect::MAX_RDF_BYTES, term},
+    anyhow::{Context, Result, ensure},
+    oxrdf::{NamedNode, Term},
+    oxrdfio::{RdfFormat, RdfParser},
+    std::{
+        collections::BTreeSet,
+        path::{Path, PathBuf},
+    },
+};
+
+/// Classes whose instances configure a publication rather than describe
+/// data: a file typing any resource with one of them is a definitions file.
+const DEFINITION_CLASSES: [&str; 9] = [
+    "Project",
+    "Target",
+    "Scope",
+    "Profile",
+    "SiteOverlay",
+    "Navigation",
+    "SiteFooter",
+    "CollectorUse",
+    "DocumentorUse",
+];
+
+/// One RDF file that configures a publication.
+#[derive(Clone, Debug)]
+pub(in crate::publication::quick_build) struct DefinitionFile {
+    pub(in crate::publication::quick_build) path:     PathBuf,
+    /// The path relative to the source root, with `/` separators.
+    pub(in crate::publication::quick_build) relative: String,
+    /// The `ga:Project` resources the file declares.
+    // bounded: the projects of one budgeted RDF file.
+    pub(in crate::publication::quick_build) projects: BTreeSet<NamedNode>,
+}
+
+/// Every definitions file among the discovered sources, in path order.
+#[derive(Debug, Default)]
+pub(in crate::publication::quick_build) struct DefinitionFiles(
+    // bounded: the discovery source budget.
+    Vec<DefinitionFile>,
+);
+
+impl DefinitionFiles {
+    /// Read every discovered RDF file and keep those that configure a
+    /// publication.
+    pub(in crate::publication::quick_build) async fn detect(
+        root: &Path,
+        files: &[PathBuf],
+    ) -> Result<Self> {
+        let mut found = Vec::new();
+        for path in files
+            .iter()
+            .filter(|path| super::super::discover::rdf(path))
+        {
+            let bytes = tokio::fs::read(path)
+                .await
+                .with_context(|| format!("read {}", path.display()))?;
+            ensure!(
+                bytes.len() as u64 <= MAX_RDF_BYTES,
+                "RDF file exceeds the byte budget: {}",
+                path.display()
+            );
+            let path = path.clone();
+            let scanned = tokio::task::spawn_blocking(move || {
+                scan(&path, &bytes).map(|found| (path, found))
+            })
+            .await??;
+            if let (path, Some(projects)) = scanned {
+                let relative = crate::publication::collect::page::source_path(
+                    root, &path,
+                )?;
+                found.push(DefinitionFile { path, relative, projects });
+            }
+        }
+        Ok(Self(found))
+    }
+
+    pub(in crate::publication::quick_build) fn iter(
+        &self,
+    ) -> impl Iterator<Item = &DefinitionFile> {
+        self.0.iter()
+    }
+
+    /// Whether `path` is a definitions file, which is configuration, never
+    /// a data artefact or page.
+    pub(in crate::publication::quick_build) fn contains(
+        &self,
+        path: &Path,
+    ) -> bool {
+        self.0.iter().any(|file| file.path == path)
+    }
+}
+
+/// The projects a definitions file declares, or `None` for a file that
+/// configures nothing.
+fn scan(path: &Path, bytes: &[u8]) -> Result<Option<BTreeSet<NamedNode>>> {
+    let format = RdfFormat::from_extension(
+        path.extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or(""),
+    )
+    .with_context(|| format!("unsupported RDF format: {}", path.display()))?;
+    let base = url::Url::from_file_path(path).map_err(|_| {
+        anyhow::anyhow!("invalid RDF file path {}", path.display())
+    })?;
+    let classes: Vec<Term> = DEFINITION_CLASSES
+        .iter()
+        .map(|class| term(class).into())
+        .collect(); // bounded: DEFINITION_CLASSES.
+    let project: Term = term("Project").into();
+    let mut definitions = false;
+    let mut projects = BTreeSet::new();
+    for quad in RdfParser::from_format(format)
+        .with_base_iri(base.as_str())?
+        .for_reader(bytes)
+    {
+        let quad = quad.with_context(|| format!("parse {}", path.display()))?;
+        if quad.predicate.as_str() != RDF_TYPE ||
+            !classes.contains(&quad.object)
+        {
+            continue;
+        }
+        definitions = true;
+        if quad.object == project {
+            let Term::NamedNode(subject) = Term::from(quad.subject) else {
+                anyhow::bail!(
+                    "{} declares a ga:Project without an IRI",
+                    path.display()
+                )
+            };
+            projects.insert(subject);
+        }
+    }
+    Ok(definitions.then_some(projects))
+}

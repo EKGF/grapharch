@@ -2,6 +2,7 @@
 //! graph; this renderer owns document structure, numbering and presentation.
 pub(in crate::publication::render) mod authority;
 mod config;
+pub(crate) mod edition_pages;
 mod library;
 pub(in crate::publication::render) mod metadata;
 mod native;
@@ -50,10 +51,14 @@ pub(super) async fn write(
              rel=\"icon\" href=\"data:,\"><meta name=\"grapharch-revision\" \
              content=\"{}\"></head><body class=\"specification\" \
              style=\"--authority-color:{}\"><a class=\"skip-link\" \
-             href=\"#document\">Skip to document</a>\n",
+             href=\"#document\">Skip to document</a>{}\n",
             html_escape(&plan.title),
             html_escape(plan.revision.as_str()),
-            header.color
+            header.color,
+            plan.site_bar
+                .as_ref()
+                .map(|bar| bar.html(""))
+                .unwrap_or_default()
         )
         .as_bytes(),
     )

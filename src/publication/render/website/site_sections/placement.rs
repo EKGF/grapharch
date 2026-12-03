@@ -36,6 +36,11 @@ pub(in crate::publication::render::website) struct SiteSections {
     pub(super) children:  BTreeMap<String, Vec<String>>,
     // bounded: declared sections.
     pub(super) present:   BTreeSet<SectionIri>,
+    pub(super) shortcuts: super::shortcut::Shortcuts,
+    /// Pages of the Project section, which a project theme lays out as
+    /// project pages.
+    // bounded: the selected website page budget.
+    pub(super) project: BTreeSet<String>,
 }
 
 impl SiteSections {
@@ -49,6 +54,7 @@ impl SiteSections {
         let hints = Self::hints(plan).await?;
         let mut present = BTreeSet::new();
         let mut placed = BTreeMap::new();
+        let mut project = BTreeSet::new();
         for page in pages.values().filter(|page| !page.asset) {
             let mut membership =
                 inventory.membership(&page.id).cloned().ok_or_else(|| {
@@ -61,6 +67,10 @@ impl SiteSections {
             // an entry of the section's sidebar.
             membership.listed &= !page.hidden;
             present.insert(membership.section.clone());
+            if membership.section == SectionIri::project() {
+                project.insert(page.id.as_str().to_owned());
+                continue
+            }
             if membership.section == SectionIri::documentation() {
                 continue
             }
@@ -93,7 +103,16 @@ impl SiteSections {
                     .cmp(&(b.order, &b.title, &b.route))
             });
         }
-        let sections = Self { catalogue, pages: placed, children, present };
+        let shortcuts = super::shortcut::Shortcuts::read(plan).await?;
+        present.extend(shortcuts.sections().cloned());
+        let sections = Self {
+            catalogue,
+            pages: placed,
+            children,
+            present,
+            shortcuts,
+            project,
+        };
         ensure!(
             sections.present.contains(&SectionIri::documentation()) ||
                 pages.values().all(|page| page.asset),
@@ -126,6 +145,16 @@ impl SiteSections {
             }
         }
         Ok(hints)
+    }
+
+    /// Whether a project theme lays the page out as a project page: in a
+    /// site with a Project section, only that section's pages are; `None`
+    /// leaves the decision to the theme.
+    pub(in crate::publication::render::website) fn project_layout(
+        &self,
+        page: &str,
+    ) -> Option<bool> {
+        (!self.project.is_empty()).then(|| self.project.contains(page))
     }
 
     /// The section of a selected page other than Documentation.

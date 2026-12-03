@@ -3,7 +3,9 @@
 use {
     super::{
         configuration,
+        definitions::DefinedPublication,
         discover,
+        overlay,
         plain::{Repository, plain},
     },
     crate::publication::{
@@ -20,7 +22,7 @@ use {
         },
         source_link::{CommitId, RepositoryPath},
     },
-    anyhow::Result,
+    anyhow::{Result, ensure},
     clap::Args,
     std::{path::PathBuf, sync::Arc},
 };
@@ -73,7 +75,8 @@ impl BuildRequest {
     /// Collect, plan, and publish; invalid explicit configuration is never
     /// ignored.
     pub async fn build(&self) -> Result<()> {
-        let (dataset, plan) = self.collect().await?;
+        let (dataset, plan, specifications) =
+            self.collect_publication().await?;
         let PublishOutcome::Published(publication) =
             Publisher::new(dataset.clone())
                 .with_edition(crate::publication::pdf_name::Edition::Default)
@@ -82,6 +85,23 @@ impl BuildRequest {
         else {
             anyhow::bail!("publication was superseded")
         };
+        if let Some(specifications) = &specifications {
+            let project = crate::publication::view::RevisionView::new(
+                dataset.clone(),
+                plan.snapshot.clone(),
+            )
+            .node(&plan.id, "project")
+            .await?;
+            let view = crate::publication::view::RevisionView::new(
+                dataset.clone(),
+                dataset.snapshot_for(project.as_str()).await?,
+            );
+            let title =
+                crate::publication::render::page_title(&view, &project).await?;
+            specifications
+                .render(&publication.directory, &title, &project)
+                .await?;
+        }
         let graph = self.output.join("documentation.nq");
         dataset.export(graph.clone()).await?;
         // Reference decisions join the documentation graph in their own named
@@ -111,7 +131,16 @@ impl BuildRequest {
     }
 
     /// Retain the complete plan so it can be rendered after source removal.
+    /// Specifications built from publication definitions are listed in the
+    /// plan, but rendered only by [`Self::build`].
     pub async fn collect(&self) -> Result<(Dataset, ResolvedPlan)> {
+        let (dataset, plan, _) = self.collect_publication().await?;
+        Ok((dataset, plan))
+    }
+
+    async fn collect_publication(
+        &self,
+    ) -> Result<(Dataset, ResolvedPlan, Option<DefinedPublication>)> {
         let source = tokio::fs::canonicalize(&self.source).await?;
         let budget = self
             .options
@@ -124,7 +153,9 @@ impl BuildRequest {
             Some(file) => {
                 match file.inspect(&source).await? {
                     configuration::Configuration::Publication => {
-                        return self.configured(&source, file.path()).await;
+                        let (dataset, plan) =
+                            self.configured(&source, file.path()).await?;
+                        return Ok((dataset, plan, None));
                     },
                     configuration::Configuration::Overlay(overlay) => {
                         Some(overlay)
@@ -132,7 +163,7 @@ impl BuildRequest {
                 }
             },
         };
-        let inventory = discover::Inventory::read(
+        let mut inventory = discover::Inventory::read(
             &source,
             &self.output,
             budget,
@@ -172,7 +203,7 @@ impl BuildRequest {
                     },
                 )
                 .await?;
-            return Ok((built.dataset, built.plan));
+            return Ok((built.dataset, built.plan, None));
         }
         if let Some(path) = &inventory.mdbook {
             let configuration =
@@ -207,7 +238,7 @@ impl BuildRequest {
                     },
                 )
                 .await?;
-            return Ok((built.dataset, built.plan));
+            return Ok((built.dataset, built.plan, None));
         }
         let origin = url::Url::from_file_path(&source)
             .map_err(|_| anyhow::anyhow!("invalid source path"))?;
@@ -237,6 +268,22 @@ impl BuildRequest {
                 CommitId::try_new(git.head.as_str())?,
                 RepositoryPath::within(&git.root, &inventory.root)?,
             )));
+        }
+        let defined = DefinedPublication::read(
+            &inventory.root,
+            &inventory.files,
+            overlay
+                .as_ref()
+                .map_or(&[][..], overlay::SiteOverlay::definitions),
+            overlay
+                .as_ref()
+                .map_or(&[][..], overlay::SiteOverlay::versions),
+            facts.name().as_deref(),
+        )
+        .await?;
+        inventory.files.retain(|path| !defined.claims(path));
+        if let Some(specifications) = defined.facts(&project).await? {
+            extra.push(Arc::new(specifications));
         }
         let repository = Repository {
             name:     facts.name(),
@@ -276,13 +323,32 @@ impl BuildRequest {
                 overlay.file().to_owned(),
             )?));
         }
-        plain(
+        if let Some((_, file)) = &defined.profile {
+            ensure!(
+                overlay.as_ref().is_none_or(|overlay| !overlay.presents()),
+                "the overlay declares a theme, navigation or footer, and the \
+                 selected definitions declare the project website's profile; \
+                 declare the presentation in one of them"
+            );
+            extra.push(Arc::new(RdfFile::new(
+                project.as_str(),
+                "urn:grapharch:site-definitions",
+                file.clone(),
+            )?));
+        }
+        let (dataset, plan) = plain(
             &inventory,
             project,
             extra,
             &repository,
             overlay.as_ref(),
+            super::plain::DefinedSite {
+                title:     defined.title.as_deref(),
+                profile:   defined.profile.as_ref().map(|(profile, _)| profile),
+                collected: &defined.collected,
+            },
         )
-        .await
+        .await?;
+        Ok((dataset, plan, Some(defined)))
     }
 }

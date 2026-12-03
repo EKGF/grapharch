@@ -81,5 +81,13 @@ pub(crate) async fn collect(
         source.to_owned(),
         facts,
     )));
-    plain(&inventory, project, extra, &repository, None).await
+    plain(
+        &inventory,
+        project,
+        extra,
+        &repository,
+        None,
+        super::plain::DefinedSite::default(),
+    )
+    .await
 }

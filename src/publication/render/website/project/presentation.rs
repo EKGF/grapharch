@@ -27,6 +27,20 @@ pub(in crate::publication::render::website) struct Presentation {
     pub hero_icon:     Option<String>,
 }
 
+impl Presentation {
+    /// Whether the page selects a section presentation, such as resource
+    /// cards, which every layout honours.
+    pub(in crate::publication::render::website) fn presents_sections(
+        &self,
+    ) -> bool {
+        !(self.features.is_empty() &&
+            self.resources.is_empty() &&
+            self.timelines.is_empty() &&
+            self.callouts.is_empty() &&
+            self.terms.is_empty())
+    }
+}
+
 /// A bundled icon in one theme tone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::publication::render::website) struct Marker {

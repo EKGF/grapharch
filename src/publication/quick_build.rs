@@ -5,6 +5,7 @@ mod brand_assets;
 mod configuration;
 mod configured;
 mod data_section;
+mod definitions;
 mod discover;
 mod document;
 mod file_placement;
@@ -17,6 +18,7 @@ mod ontology_summary;
 mod overlay;
 pub(crate) mod pinned;
 mod plain;
+mod project_home;
 mod quads;
 mod rdf_models;
 mod rdf_pages;
@@ -25,4 +27,7 @@ mod rdf_topics;
 mod request;
 
 pub(crate) use data_section::DataSources;
-pub use request::{BuildOptions, BuildRequest};
+pub use {
+    definitions::CompetingDefinitions,
+    request::{BuildOptions, BuildRequest},
+};

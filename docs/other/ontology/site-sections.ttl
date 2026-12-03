@@ -6,6 +6,18 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 
+ga:ProjectSection a ga:SiteSection ;
+    rdfs:label "Project"@en ;
+    dct:description "The authored project pages of a project home page, listed first in the header, each by its own title."@en ;
+    ga:sectionOrder 1 ;
+    ga:sectionRoute "" .
+
+ga:SpecsSection a ga:SiteSection ;
+    rdfs:label "Specs"@en ;
+    dct:description "Specifications rendered from the repository's publication definitions, one edition per version."@en ;
+    ga:sectionOrder 5 ;
+    ga:sectionRoute "specs/" .
+
 ga:DocumentationSection a ga:SiteSection ;
     rdfs:label "Documentation"@en ;
     dct:description "Authored guides and other authored pages; the home page is its landing page."@en ;

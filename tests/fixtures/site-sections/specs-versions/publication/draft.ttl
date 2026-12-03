@@ -1,0 +1,41 @@
+# Definitions that name their collectors: an exact build of one commit.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:test:spec> a ga:Project ; dct:title "Finance" ;
+    ga:repository <https://github.com/example/finance> ;
+    ga:scope <urn:test:spec:scope> ;
+    ga:target <urn:test:spec:specification> ;
+    ga:collector <urn:test:spec:ontology>, <urn:test:spec:abstract>, <urn:test:spec:status> .
+<urn:test:spec:scope> a ga:Scope .
+<urn:test:spec:profile> a ga:Profile ; ga:disableRenderer ga:OwlClassDiagramRenderer .
+<urn:test:spec:specification> a ga:Target ; dct:title "Finance specification" ;
+    ga:scope <urn:test:spec:scope> ; ga:profile <urn:test:spec:profile> ;
+    ga:renderer ga:SpecificationRenderer ; ga:documentType ga:SpecificationDocument ; ga:destination "specification" ;
+    ga:publisher <urn:test:publisher> ;
+    ga:publicationStatus "Draft" ; ga:slug "finance" .
+<urn:test:spec:ontology> a ga:CollectorUse ; ga:collectorType ga:RdfFileCollector ;
+    ga:sourcePath "model/finance.ttl" ; ga:source "model/finance.ttl" ;
+    ga:subject <https://example.org/finance/> .
+<urn:test:publisher> rdfs:label "Example publisher"@en ; ga:shortName "EX" ; ga:slug "example" ;
+    ga:accentColor "#2b5f9f" ; ga:url "https://example.org/" .
+<urn:test:spec:specification> ga:publicationDate "2026-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<urn:test:publisher> a <https://ekgf.org/ontology/artifact-governance#Authority> ;
+    <https://www.omg.org/spec/Commons/RolesAndCompositions/isPlayedBy> <urn:test:organization> .
+<urn:test:organization> a <https://www.omg.org/spec/Commons/Organizations/Organization> ;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Example Organization"@en .
+<urn:test:spec:specification> ga:latestVersion <https://example.org/finance/spec/> .
+<urn:test:spec:abstract> a ga:CollectorUse ; ga:collectorType ga:MarkdownFileCollector ;
+    ga:sourcePath "publication/abstract.md" ; ga:source "publication/abstract.md" ;
+    ga:fragment <urn:test:spec:abstract-fragment> ; dct:identifier "abstract" ; ga:includedIn <urn:test:spec:scope> .
+<urn:test:spec:status> a ga:CollectorUse ; ga:collectorType ga:MarkdownFileCollector ;
+    ga:sourcePath "publication/status.md" ; ga:source "publication/status.md" ;
+    ga:fragment <urn:test:spec:status-fragment> ; dct:identifier "status" ; ga:includedIn <urn:test:spec:scope> .
+<urn:test:spec:component:abstract> a ga:Component ; dct:title "Abstract" ; ga:fragment <urn:test:spec:abstract-fragment> .
+<urn:test:spec:component:status> a ga:Component ; dct:title "Status of This Document" ; ga:fragment <urn:test:spec:status-fragment> .
+<urn:test:spec:placement:abstract> a ga:Placement ; ga:component <urn:test:spec:component:abstract> ;
+    ga:sectionKind "abstract" ; ga:sectionRole "abstract" ; ga:order 0 .
+<urn:test:spec:placement:status> a ga:Placement ; ga:component <urn:test:spec:component:status> ;
+    ga:sectionKind "status" ; ga:sectionRole "status" ; ga:order 1 .
+<urn:test:spec:profile> ga:placement <urn:test:spec:placement:abstract>, <urn:test:spec:placement:status> .

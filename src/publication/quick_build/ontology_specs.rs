@@ -38,6 +38,15 @@ const DCT_TITLE: &str = "http://purl.org/dc/terms/title";
 const AUTHORITY: &str =
     "https://ekgf.org/ontology/artifact-governance#Authority";
 
+/// The specifications other definitions already build: those a configured
+/// target builds from a file, and the files publication definitions
+/// declare a Specs-section specification for.
+#[derive(Clone, Copy)]
+pub(super) struct Specified<'a> {
+    pub(super) configured: &'a ConfiguredSpecifications,
+    pub(super) declared:   &'a [String],
+}
+
 /// Summarise each discovered ontology on its page and publish the
 /// specification of each that can have one.
 pub(super) async fn publish(
@@ -47,8 +56,9 @@ pub(super) async fn publish(
     site_title: &str,
     ontologies: &[OntologyHome],
     notes: &[PageNote],
-    configured: &ConfiguredSpecifications,
+    specified: Specified<'_>,
 ) -> Result<()> {
+    let Specified { configured, declared } = specified;
     let note = |page: &NamedNode| {
         notes
             .iter()
@@ -115,7 +125,16 @@ pub(super) async fn publish(
                     .await?;
             }
             let specification = match readiness {
-                Readiness::Ready(_) | Readiness::Configured(_) => {
+                Readiness::Configured(_) => Ok(href.as_str()),
+                Readiness::Ready(_) => {
+                    // The generated specification is also an edition of
+                    // the Specs section, unless publication definitions
+                    // declare the one the Specs section lists.
+                    if !declared.contains(&home.relative) {
+                        for quad in specs_listing(home)? {
+                            stream.write(quad).await?;
+                        }
+                    }
                     Ok(href.as_str())
                 },
                 Readiness::Gap(gap) => {
@@ -184,6 +203,65 @@ pub(super) async fn publish(
         }
     }
     Ok(())
+}
+
+/// The Specs section facts of a discovered ontology's specification: one
+/// `ga:PublishedSpecification` with the generated edition beneath its page.
+fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
+    let specification =
+        identity("discovered-specification", &[home.page.as_str()]);
+    let edition = identity("discovered-specification-edition", &[home
+        .page
+        .as_str()]);
+    let route = crate::publication::document::specs::EditionRoute::try_new(
+        &format!("{}/", home.specification_route()),
+    )?;
+    let slug = crate::publication::collect::page::slug(&home.relative);
+    Ok([
+        (
+            specification.clone(),
+            rdf_type(),
+            Term::from(term("PublishedSpecification")),
+        ),
+        (
+            specification.clone(),
+            term("slug"),
+            Literal::new_simple_literal(&slug).into(),
+        ),
+        (
+            specification.clone(),
+            NamedNode::new_unchecked(DCT_TITLE),
+            Literal::new_simple_literal(&home.title).into(),
+        ),
+        (
+            specification.clone(),
+            term("specifies"),
+            home.ontology.clone().into(),
+        ),
+        (
+            specification,
+            term("specificationEdition"),
+            edition.clone().into(),
+        ),
+        (
+            edition.clone(),
+            rdf_type(),
+            term("SpecificationEdition").into(),
+        ),
+        (
+            edition.clone(),
+            NamedNode::new_unchecked(DCT_TITLE),
+            Literal::new_simple_literal(PUBLICATION_STATUS).into(),
+        ),
+        (
+            edition,
+            term("editionRoute"),
+            Literal::new_simple_literal(route.as_str()).into(),
+        ),
+    ]
+    .into_iter()
+    .map(|(s, p, o)| Quad::new(s, p, o, GraphName::DefaultGraph))
+    .collect()) // bounded: eight statements.
 }
 
 /// The date Git last changed `path`, as the collected page revision records.

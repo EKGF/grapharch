@@ -15,6 +15,35 @@ use {
     std::collections::BTreeSet,
 };
 
+/// A Mermaid diagram of a kind the native layout does not draw. A lenient
+/// build keeps its fenced source as a code block and records a warning.
+#[derive(Debug)]
+pub(crate) struct UnsupportedMermaid(String);
+
+impl std::fmt::Display for UnsupportedMermaid {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "native Mermaid currently supports flowcharts only, not {}",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for UnsupportedMermaid {}
+
+impl UnsupportedMermaid {
+    /// The kind of a parseable diagram the native layout does not draw.
+    fn of(code: &str) -> Option<Self> {
+        let parsed = mermaid_rs_renderer::parse_mermaid_strict(code).ok()?;
+        (!matches!(
+            parsed.graph.kind,
+            mermaid_rs_renderer::DiagramKind::Flowchart
+        ))
+        .then(|| Self(format!("{:?}", parsed.graph.kind)))
+    }
+}
+
 /// Generate retained SVG assets for Mermaid fences in a pinned RDF revision.
 pub struct MermaidDocumentor {
     dataset:  Dataset,
@@ -78,13 +107,16 @@ impl MermaidDocumentor {
                     parsed.init_config.is_none(),
                     "Mermaid initialization directives are unsupported"
                 );
-                ensure!(
-                    matches!(
-                        parsed.graph.kind,
-                        mermaid_rs_renderer::DiagramKind::Flowchart
-                    ),
-                    "native Mermaid currently supports flowcharts only"
-                );
+                if !matches!(
+                    parsed.graph.kind,
+                    mermaid_rs_renderer::DiagramKind::Flowchart
+                ) {
+                    return Err(UnsupportedMermaid(format!(
+                        "{:?}",
+                        parsed.graph.kind
+                    ))
+                    .into());
+                }
                 ensure!(
                     parsed.graph.nodes.len() <= 128 &&
                         parsed.graph.edges.len() <= 256 &&
@@ -145,6 +177,7 @@ impl MermaidDocumentor {
         body: &str,
         writer: &GraphWriter,
         assets: &mut BTreeSet<NamedNode>,
+        lenient: bool,
     ) -> Result<bool> {
         ensure!(
             body.len() <= 1024 * 1024,
@@ -180,9 +213,17 @@ impl MermaidDocumentor {
                     ensure!(code.len() <= 32 * 1024, "Mermaid diagram exceeds 32 KiB");
                 }
                 let asset = NamedNode::new(crate::publication::mermaid::id(&code))?;
-                if assets.insert(asset.clone()) {
-                    ensure!(assets.len() <= 256, "Mermaid publication exceeds 256 assets");
+                if !assets.contains(&asset) {
+                    ensure!(assets.len() < 256, "Mermaid publication exceeds 256 assets");
+                    // A lenient build keeps an undrawable diagram as its
+                    // source before any drawing is attempted.
+                    if lenient && let Some(unsupported) = UnsupportedMermaid::of(&code) {
+                        eprintln!("warning: {fragment}: {unsupported}; the diagram is shown as its source");
+                        self.warn(&mut stream, fragment, &asset, &unsupported).await?;
+                        continue;
+                    }
                     self.asset(code, &asset, writer).await?;
+                    assets.insert(asset.clone());
                 }
                 let reference = identity("mermaid-reference", &[fragment.as_str(), asset.as_str()]);
                 for quad in [
@@ -208,6 +249,50 @@ impl MermaidDocumentor {
         };
         stream.complete().await?;
         Ok(present)
+    }
+}
+impl MermaidDocumentor {
+    /// Record that a diagram is kept as its source, as a typed warning.
+    async fn warn(
+        &self,
+        stream: &mut crate::publication::writer::ContributionStream,
+        fragment: &NamedNode,
+        asset: &NamedNode,
+        unsupported: &UnsupportedMermaid,
+    ) -> Result<()> {
+        let id = identity("mermaid-warning", &[
+            fragment.as_str(),
+            asset.as_str(),
+        ]);
+        let context = crate::publication::diagnostic_graph::Context {
+            graph:     NamedNode::new_unchecked("urn:grapharch:quality"),
+            id:        id.clone(),
+            project:   NamedNode::new(&self.project)?,
+            about:     fragment.clone(),
+            revision:  self.snapshot.clone(),
+            processor: identity("mermaid-documentor", &[&self.project]),
+            source:    fragment.as_str().into(),
+        };
+        let diagnostic = crate::publication::diagnostics::Diagnostic {
+            severity:        crate::publication::diagnostics::Severity::Warning,
+            code:            "unsupported-mermaid-diagram".into(),
+            message:         format!(
+                "{unsupported}; the diagram is shown as its source"
+            ),
+            reference:       format!("{asset} in {fragment}"),
+            source_fragment: Some(fragment.as_str().into()),
+        };
+        for quad in crate::publication::diagnostic_graph::quads(
+            &context,
+            id.as_str(),
+            &[diagnostic],
+        )?
+        .into_iter()
+        .filter(|quad| quad.predicate != term("diagnosticCount"))
+        {
+            stream.write(quad).await?;
+        }
+        Ok(())
     }
 }
 fn q(subject: &NamedNode, predicate: &str, value: impl Into<Term>) -> Quad {
@@ -243,6 +328,17 @@ impl Documentor for MermaidDocumentor {
                  FILTER(CONTAINS(?body, \"mermaid\")) }} LIMIT 8193"
             ))
             .await?;
+        // The policy is a build default, not collected content.
+        let settings = RevisionView::new(
+            self.dataset.clone(),
+            self.dataset.snapshot_for(&self.project).await?,
+        );
+        let lenient = crate::publication::reference::LinkPolicy::read(
+            &settings,
+            &NamedNode::new(&self.project)?,
+        )
+        .await? ==
+            crate::publication::reference::LinkPolicy::Lenient;
         // bounded: at most 8192 fragment identities and 256 retained assets.
         let mut fragments = BTreeSet::new();
         let mut assets = BTreeSet::new();
@@ -260,7 +356,13 @@ impl Documentor for MermaidDocumentor {
                 anyhow::bail!("Markdown body must be a literal")
             };
             if self
-                .fragment(fragment, body.value(), writer, &mut assets)
+                .fragment(
+                    fragment,
+                    body.value(),
+                    writer,
+                    &mut assets,
+                    lenient,
+                )
                 .await?
             {
                 fragments.insert(fragment.clone());

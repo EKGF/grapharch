@@ -57,6 +57,8 @@ pub(crate) async fn bind(
         ),
     )
     .await?;
+    crate::publication::document::specs::document(dataset, writer, project)
+        .await?;
     crate::publication::document::site_sections::document(
         dataset, writer, project,
     )
@@ -90,7 +92,7 @@ pub(crate) async fn bind(
                 1
             ),
             sectioned = view.pattern(
-                &format!("?fragment a {}", term("SectionLandingPage")),
+                &format!("?fragment {} ?section", term("siteSection")),
                 2
             ),
             licence = view.pattern(

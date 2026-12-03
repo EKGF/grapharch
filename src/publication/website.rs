@@ -272,7 +272,7 @@ pub(crate) async fn collect_with_configuration(
                 .await?
             };
             ontologies
-                .publish(&dataset, &writer, &project_id, &title)
+                .publish(&dataset, &writer, &project_id, &title, &[])
                 .await?;
         }
         let source_view = RevisionView::new(

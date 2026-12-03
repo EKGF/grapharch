@@ -1,0 +1,32 @@
+# The definitions live in an arbitrary folder: GraphArch finds them by
+# content.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
+@prefix artpub: <https://ekgf.org/ontology/artifact-publication#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+<urn:test:project> a ga:Project ; dct:title "Finance" ; ga:target <urn:test:specification> .
+<urn:test:scope> a ga:Scope .
+<urn:test:profile> a ga:Profile ; artpub:publishesFamily <urn:test:family> ;
+    ga:disableRenderer ga:OwlClassDiagramRenderer .
+<urn:test:family> a artgov:Family ; rdfs:label "Finance family"@en .
+<urn:test:reference> a artgov:Reference ; artgov:inFamily <urn:test:family> ;
+    artgov:refersTo <https://example.org/finance/> .
+<https://example.org/finance/> sh:declare [ sh:prefix "fin" ; sh:namespace "https://example.org/finance/" ] .
+<urn:test:specification> a ga:Target ; dct:title "Finance reference" ;
+    dct:description "The finance ontology specification." ; rdfs:comment "Test preview." ;
+    ga:scope <urn:test:scope> ; ga:profile <urn:test:profile> ;
+    ga:renderer ga:SpecificationRenderer ; ga:documentType ga:SpecificationDocument ;
+    ga:slug "finance" ; ga:destination "specification" .
+<urn:test:specification> ga:publisher <urn:test:publisher> .
+<urn:test:publisher> rdfs:label "Example publisher"@en ; ga:shortName "EX" ;
+    ga:slug "example" ; ga:accentColor "#2b5f9f" ; ga:url "https://example.org/" .
+<urn:test:specification> ga:publicationStatus "Draft" .
+<urn:test:specification> ga:publicationDate "2026-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<urn:test:publisher> a <https://ekgf.org/ontology/artifact-governance#Authority> ;
+    <https://www.omg.org/spec/Commons/RolesAndCompositions/isPlayedBy> <urn:test:organization> .
+<urn:test:organization> a <https://www.omg.org/spec/Commons/Organizations/Organization> ;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Example Organization"@en .
+<urn:test:specification> ga:thisVersion <https://example.org/finance/spec/> ; ga:latestVersion <https://example.org/finance/spec/> .

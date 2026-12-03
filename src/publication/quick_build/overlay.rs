@@ -23,6 +23,8 @@ use {
 /// A validated overlay and the decisions discovery and documentation take
 /// from it before the website is collected.
 pub(super) struct SiteOverlay {
+    /// The overlay declares a theme, navigation or footer.
+    presents:       bool,
     node:           NamedNode,
     file:           PathBuf,
     exclusions:     SourceExclusions,
@@ -30,6 +32,13 @@ pub(super) struct SiteOverlay {
     /// The overlay's `dct:title`, replacing the discovered site title.
     title:          Option<String>,
     brand:          BrandDiscovery,
+    /// The publication definitions files the overlay selects
+    /// (`ga:definitions`), relative to the source root.
+    // bounded: the overlay's declared paths.
+    definitions: Vec<String>,
+    /// Explicitly configured specification versions.
+    // bounded: the overlay's capped versions.
+    versions: Vec<super::definitions::VersionDeclaration>,
 }
 
 /// Which conventional brand files a build may adopt for the overlay.
@@ -54,18 +63,10 @@ impl SiteOverlay {
         root: &Path,
     ) -> Result<Self> {
         if view.optional(node, "theme").await?.is_some() {
-            let lineage =
-                Lineage::read(view, node, Builtin::Repository).await?;
-            ensure!(
-                lineage.builtin().repository_layout(),
-                "the theme {} of overlay {node} refines {}, whose layout \
-                 replaces the generated header, sidebar and footer; an \
-                 overlay theme sets ga:baseTheme ga:RepositoryTheme (or \
-                 another theme with the repository layout, such as \
-                 ga:ReaderTheme) to keep them",
-                lineage.selected(),
-                lineage.builtin().iri()
-            );
+            // Any catalogue lineage is accepted: a theme without the
+            // generated sidebar layout keeps its chrome, and the generated
+            // sections take the standard sidebar body.
+            Lineage::read(view, node, Builtin::Repository).await?;
         }
         let discover = match view.optional(node, "discoverBrandAssets").await? {
             None => true,
@@ -101,9 +102,36 @@ impl SiteOverlay {
             favicon: discover &&
                 view.optional(node, "favicon").await?.is_none(),
         };
+        let mut definitions = Vec::new();
+        let mut rows = view.objects(node, "definitions").await?;
+        while let Some(row) = rows.next().await? {
+            let oxrdf::Term::Literal(path) = &row["value"] else {
+                anyhow::bail!(
+                    "overlay {node} ga:definitions must be a source-relative \
+                     path literal"
+                )
+            };
+            ensure!(
+                definitions.len() < 16,
+                "overlay {node} selects more than 16 definitions files"
+            );
+            definitions.push(path.value().to_owned());
+        }
+        definitions.sort();
+        let versions =
+            super::definitions::VersionDeclaration::read_all(view, node)
+                .await?;
+        let mut presents = false;
+        for field in ["theme", "navigation", "siteFooter", "footerGroup"] {
+            presents |=
+                view.objects(node, field).await?.next().await?.is_some();
+        }
         Ok(Self {
+            presents,
+            versions,
             title,
             brand,
+            definitions,
             node: node.clone(),
             file: file.path().to_owned(),
             exclusions: SourceExclusions::read(root, view, node).await?,
@@ -122,6 +150,18 @@ impl SiteOverlay {
     }
 
     pub(super) fn title(&self) -> Option<&str> { self.title.as_deref() }
+
+    /// Whether the overlay declares presentation: a theme, navigation or
+    /// footer.
+    pub(super) fn presents(&self) -> bool { self.presents }
+
+    /// The definitions files the overlay selects, relative to the source.
+    pub(super) fn definitions(&self) -> &[String] { &self.definitions }
+
+    /// The specification versions the overlay configures.
+    pub(super) fn versions(&self) -> &[super::definitions::VersionDeclaration] {
+        &self.versions
+    }
 
     pub(super) fn brand(&self) -> BrandDiscovery { self.brand }
 

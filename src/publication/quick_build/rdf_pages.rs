@@ -55,10 +55,10 @@ struct Context<'a> {
 pub(super) struct RdfPages {
     /// The ontology pages, for their summaries and specifications.
     pub(super) ontologies: Vec<OntologyHome>,
-    /// Whether any file contributed a named typed subject of its own.
-    pub(super) documented: bool,
     /// What each file page says of the ontologies it belongs to.
     pub(super) notes:      Vec<PageNote>,
+    /// Whether any file has a named typed subject to document.
+    pub(super) documented: bool,
 }
 
 pub(super) async fn rdf_pages(
@@ -155,8 +155,8 @@ pub(super) async fn rdf_pages(
     let notes = context.membership.attach(&mut ontologies, &written);
     Ok(RdfPages {
         ontologies,
-        documented: sources.iter().any(RdfSource::has_subjects),
         notes,
+        documented: sources.iter().any(RdfSource::has_subjects),
     })
 }
 

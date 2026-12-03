@@ -51,7 +51,7 @@ without the file, with these statements layered on top:
 
 | Statement | Effect |
 | --- | --- |
-| `ga:theme` | Theme tokens such as `ga:accent` and `ga:linkColor` restyle the generated layout. The theme's `ga:baseTheme` chain must end at a catalogue theme with the repository layout of the generated website: `ga:RepositoryTheme` (the default), `ga:ReaderTheme`, `ga:SpecificationTheme` or `ga:OverviewTheme`. An EKGF theme, which brings its own header and footer, fails the build. |
+| `ga:theme` | Theme tokens such as `ga:accent` and `ga:linkColor` restyle the generated layout. Any catalogue lineage works. A theme with the generated website's layout (`ga:RepositoryTheme`, the default, `ga:ReaderTheme`, `ga:SpecificationTheme` or `ga:OverviewTheme`) restyles it; a theme with its own layout, such as `ga:EkgfProjectTheme`, brings its header, footer and brand, lays out the [project pages](site-sections.md#a-project-home-page) in its project layout, and gives the generated sections (Specs, Documentation, Code, Data, Repository) the standard sidebar body. |
 | `ga:siteRegistry` | Links into a registered repository lead to its website, as described in [Link sibling websites](self-hosting.md#link-sibling-websites). The footer gains a **Related sites** column listing every registered website other than this one, by `dct:title` or repository path. `ga:relatedSitesTitle "…"` renames the column. |
 | `ga:excludeSourcePath`, `ga:excludeSourcePattern` | Discovery skips an exact file or directory subtree, or every match of a glob, relative to the repository root. |
 | `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams, so the build needs neither PlantUML nor Java. |
@@ -76,6 +76,16 @@ Regions it does not declare stay generated:
 
 A navigation tree without entries fails the build and names its region.
 A `ga:siteFooter` replaces the whole footer, as on any profile.
+
+## Select publication definitions
+
+A build finds publication definitions by content and lists their
+specifications in the [Specs section](site-sections.md#specs). When several
+files each declare a `ga:Project`, such as one per branch, name the ones to
+publish with `ga:definitions`, by path relative to the source root. Further
+branches become versions of a specification only when the overlay declares
+them with `ga:specificationVersion`, as described in
+[Versions](site-sections.md#versions).
 
 ## What an overlay cannot contain
 

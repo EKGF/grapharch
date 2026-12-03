@@ -169,6 +169,7 @@ impl Ontologies {
         writer: &GraphWriter,
         project: &NamedNode,
         site_title: &str,
+        declared: &[String],
     ) -> Result<()> {
         let configured =
             ConfiguredSpecifications::read(dataset, project).await?;
@@ -179,7 +180,10 @@ impl Ontologies {
             site_title,
             &self.homes,
             &self.notes,
-            &configured,
+            super::ontology_specs::Specified {
+                configured: &configured,
+                declared,
+            },
         )
         .await
     }

@@ -63,6 +63,7 @@ impl<'a> Markdown<'a> {
                         .collect()
                 },
             }),
+            &|asset| plan.images.link(fragment, asset).is_some(),
         )?;
         for event in &mut events {
             if let Event::FootnoteReference(label) |
@@ -102,6 +103,34 @@ impl<'a> Markdown<'a> {
         );
         plan.heading_policy
             .apply(fragment, base_level, &mut events)?;
+        let raw_html = |event: &Event<'_>| {
+            matches!(
+                event,
+                Event::Html(_) |
+                    Event::InlineHtml(_) |
+                    Event::Start(Tag::HtmlBlock) |
+                    Event::End(TagEnd::HtmlBlock)
+            )
+        };
+        if events.iter().any(raw_html) {
+            // A lenient build omits raw HTML the shared output cannot
+            // represent, with a warning; a strict build fails.
+            ensure!(
+                crate::publication::reference::LinkPolicy::read(
+                    &plan.source,
+                    &plan.project
+                )
+                .await? ==
+                    crate::publication::reference::LinkPolicy::Lenient,
+                "raw HTML is not supported in shared Markdown"
+            );
+            eprintln!(
+                "warning: unsupported-raw-html: {fragment}: raw HTML is \
+                 omitted from the shared {} output, such as its PDF",
+                plan.renderer.as_str()
+            );
+            events.retain(|event| !raw_html(event));
+        }
         let mut headings = HashMap::new();
         let mut heading_ids = HashSet::new();
         let mut links = HashMap::new();

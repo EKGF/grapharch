@@ -1,0 +1,158 @@
+//! Collect the specification targets of a defined project from the current
+//! commit, with the pipeline its definitions are written for.
+use {
+    super::{
+        project::{DefinedProject, DefinedTarget, Pipeline},
+        version::VersionDeclaration,
+    },
+    crate::publication::{
+        Renderer,
+        collect::git::{self, CommittedDefinitions},
+        dataset::Dataset,
+        ontology_family::{FamilySource, collect_discovered_from},
+        pdf_name::Edition,
+        plan::ResolvedPlan,
+        revision_build::{self, PublicationUrl, RevisionInputs},
+    },
+    anyhow::{Context, Result, ensure},
+    std::path::Path,
+};
+
+/// The collected specifications of one defined project, ready to render.
+pub(in crate::publication::quick_build) struct SpecificationBuild {
+    pub(in crate::publication::quick_build) project: DefinedProject,
+    /// The configured version this build renders; `None` for the current
+    /// commit.
+    pub(in crate::publication::quick_build) version: Option<VersionDeclaration>,
+    pub(in crate::publication::quick_build) dataset: Dataset,
+    // bounded: the project's capped targets.
+    pub(in crate::publication::quick_build) plans:   Vec<ResolvedPlan>,
+}
+
+impl SpecificationBuild {
+    /// Collect every target of `project` except the website the zero-
+    /// configuration site replaces. `address` is where the project's
+    /// specifications are published, which an exact-revision build needs to
+    /// derive each target's version.
+    pub(in crate::publication::quick_build) async fn collect(
+        root: &Path,
+        project: DefinedProject,
+        version: Option<VersionDeclaration>,
+        address: Option<&url::Url>,
+    ) -> Result<Option<Self>> {
+        let site = project.site().map(|site| site.iri.clone());
+        let selected: Vec<&DefinedTarget> = project
+            .targets
+            .iter()
+            .filter(|target| Some(&target.iri) != site.as_ref())
+            .collect(); // bounded: the project's capped targets.
+        if !selected
+            .iter()
+            .any(|target| target.renderer != Renderer::Website)
+        {
+            return Ok(None);
+        }
+        let targets: Vec<oxrdf::NamedNode> =
+            selected.iter().map(|target| target.iri.clone()).collect(); // bounded: as above.
+        let (dataset, plans) = match project.pipeline {
+            Pipeline::Configured => {
+                let address = address.with_context(|| {
+                    format!(
+                        "{} builds {} from its configured collectors, which \
+                         needs the address the website is published at: \
+                         declare ga:latestVersion on its website target",
+                        project.relative, project.iri
+                    )
+                })?;
+                Self::configured(
+                    root,
+                    &project,
+                    version.as_ref(),
+                    targets,
+                    address,
+                )
+                .await?
+            },
+            Pipeline::Family => {
+                ensure!(
+                    version.is_none(),
+                    "{} is built from its family hints; configured versions \
+                     need definitions that name their collectors",
+                    project.relative
+                );
+                let source = if tokio::fs::try_exists(root.join(".git")).await?
+                {
+                    FamilySource::LocalRepository(root)
+                } else {
+                    FamilySource::Directory(root)
+                };
+                let built = collect_discovered_from(
+                    Dataset::memory()?,
+                    source,
+                    Some(Path::new(&project.relative)),
+                    &git::TargetSelection::targets(targets)?,
+                    4,
+                )
+                .await
+                .with_context(|| {
+                    format!("build the specifications of {}", project.relative)
+                })?;
+                (built.dataset, built.plans)
+            },
+        };
+        Ok(Some(Self { project, version, dataset, plans }))
+    }
+
+    async fn configured(
+        root: &Path,
+        project: &DefinedProject,
+        version: Option<&VersionDeclaration>,
+        targets: Vec<oxrdf::NamedNode>,
+        address: &url::Url,
+    ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
+        let content = git::local_commit(
+            root,
+            project.iri.as_str(),
+            version.map(|version| version.reference.as_str()),
+        )
+        .await?;
+        // Definitions always come from the current commit, which controls
+        // every version's build.
+        let commit = git::local_commit(root, project.iri.as_str(), None)
+            .await?
+            .commit;
+        let definitions_path = match version {
+            Some(version) => root.join(&version.definitions),
+            None => project.definitions.clone(),
+        };
+        let definitions = CommittedDefinitions::checkout(
+            &definitions_path,
+            &commit,
+            project.iri.as_str(),
+        )
+        .await
+        .with_context(|| {
+            format!(
+                "the specification is built from the current commit, so {} \
+                 must be committed unchanged",
+                project.relative
+            )
+        })?;
+        ensure!(
+            address.path().ends_with('/'),
+            "the website address {address} must be a directory URL"
+        );
+        revision_build::collect(RevisionInputs {
+            content,
+            definitions,
+            project: project.iri.clone(),
+            targets: revision_build::TargetSelection::targets(targets)?,
+            publication_url: PublicationUrl::try_new(address.as_str())?,
+            edition: Some(Edition::Default),
+        })
+        .await
+        .with_context(|| {
+            format!("build the specifications of {}", project.relative)
+        })
+    }
+}

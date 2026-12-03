@@ -1,0 +1,299 @@
+//! The Specs section: a zero-configuration build reads publication
+//! definitions found by content, renders their specifications from the
+//! current sources in their own layout, and lists them in a Specs section
+//! that skips any level with a single choice.
+#[path = "support/site_fixture.rs"]
+mod site_fixture;
+
+use {
+    anyhow::Result,
+    site_fixture::{build, page, prepare, tabs, texts},
+    std::path::Path,
+    tokio::process::Command,
+};
+
+fn html(site: &Path, file: &str) -> String {
+    std::fs::read_to_string(site.join(file))
+        .unwrap_or_else(|error| panic!("{file}: {error}"))
+}
+
+#[tokio::test]
+async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
+    let built = build("specs-single").await?;
+    let site = built.site();
+    let home = page(&site, "");
+    // Specs leads the generated sections and opens the one edition directly.
+    assert_eq!(tabs(&home), [
+        "Specs",
+        "Documentation",
+        "Data",
+        "Repository"
+    ]);
+    let header = html(&site, "index.html");
+    assert!(
+        header.contains("href=\"specs/finance/specification/\">Specs</a>"),
+        "the Specs tab opens the edition: {header}"
+    );
+    assert!(
+        !site.join("specs/index.html").exists(),
+        "a single edition has no Specs landing page"
+    );
+    // The specification keeps its own layout, under a thin site bar.
+    let specification = html(&site, "specs/finance/specification/index.html");
+    assert!(
+        specification.contains("<body class=\"specification\""),
+        "{specification}"
+    );
+    assert!(
+        specification.contains("<nav class=\"site-bar\""),
+        "{specification}"
+    );
+    assert!(
+        specification
+            .contains("class=\"site-bar-title\" href=\"../../../index.html\">"),
+        "the bar names the site and links its home: {specification}"
+    );
+    assert!(
+        specification.contains("href=\"../../../index.html\">← Specs</a>"),
+        "without a Specs landing page the back link leads home: \
+         {specification}"
+    );
+    assert!(
+        !specification.contains("class=\"site-bar-version\""),
+        "one edition has no switcher"
+    );
+    // The definitions are configuration, not data; the ontology stays data.
+    let data = html(&site, "data/index.html");
+    assert!(!data.contains("publication.ttl"), "{data}");
+    let ontologies = std::fs::read_dir(site.join("data/ontologies"))?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("index.html"))
+        .find(|page| {
+            std::fs::read_to_string(page)
+                .is_ok_and(|text| text.contains("Finance ontology"))
+        })
+        .expect("the ontology keeps its Data page");
+    let ontology = std::fs::read_to_string(ontologies)?;
+    assert!(
+        ontology.contains("specs/finance/specification/index.html"),
+        "the Data page links the specification edition: {ontology}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_family_lists_one_card_per_ontology() -> Result<()> {
+    let built = build("specs-family").await?;
+    let site = built.site();
+    let landing = page(&site, "specs");
+    assert_eq!(texts(&landing, "main h1"), ["Specs"]);
+    assert_eq!(texts(&landing, "main h3"), [
+        "Finance ontology",
+        "Trade ontology"
+    ]);
+    let body = html(&site, "specs/index.html");
+    assert!(
+        body.contains("href=\"../specs/finance/specification/fin/index.html\""),
+        "a card opens its ontology's page of the edition: {body}"
+    );
+    assert!(
+        body.contains("Data page"),
+        "a card links the data page: {body}"
+    );
+    let header = html(&site, "index.html");
+    assert!(
+        header.contains("href=\"specs/\">Specs</a>"),
+        "{header}"
+    );
+    let ontology = html(
+        &site,
+        "specs/finance/specification/fin/index.html",
+    );
+    assert!(
+        ontology.contains("href=\"../../../../specs/index.html\">← Specs</a>"),
+        "the bar links back to the Specs landing page: {ontology}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn competing_definitions_are_a_typed_error_listing_them() -> Result<()> {
+    let (root, source) = prepare("specs-competing")?;
+    let output = root.path().join("output");
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline"])
+        .arg(&source)
+        .arg("--output")
+        .arg(&output)
+        .output()
+        .await?;
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains(
+            "2 publication definition files each declare a ga:Project"
+        ),
+        "{stderr}"
+    );
+    assert!(stderr.contains("one/publication.ttl"), "{stderr}");
+    assert!(stderr.contains("two/publication.ttl"), "{stderr}");
+    assert!(stderr.contains("ga:definitions"), "{stderr}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_overlay_selects_one_of_competing_definitions() -> Result<()> {
+    let (root, source) = prepare("specs-competing")?;
+    std::fs::create_dir(source.join(".grapharch"))?;
+    std::fs::write(
+        source.join(".grapharch/project.ttl"),
+        "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
+         .\n<urn:test:overlay> a ga:SiteOverlay ; ga:definitions \
+         \"two/publication.ttl\" .\n",
+    )?;
+    let built = site_fixture::build_prepared(root, source).await?;
+    assert!(
+        built
+            .site()
+            .join("specs/finance/specification/index.html")
+            .exists()
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_repository_without_definitions_has_no_specs_tab() -> Result<()> {
+    let built = build("code-and-data").await?;
+    let home = page(&built.site(), "");
+    assert!(
+        !tabs(&home).contains(&"Specs".to_owned()),
+        "{:?}",
+        tabs(&home)
+    );
+    assert!(!built.site().join("specs").exists());
+    Ok(())
+}
+
+/// Run `git` in `directory`, failing the test on error.
+async fn git(directory: &Path, arguments: &[&str]) -> Result<()> {
+    let output = Command::new("git")
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "tag.gpgsign=false",
+        ])
+        .args(arguments)
+        .current_dir(directory)
+        .output()
+        .await?;
+    anyhow::ensure!(
+        output.status.success(),
+        "git {arguments:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    git(&source, &["init", "-q", "-b", "main"]).await?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &["commit", "-q", "-m", "release"]).await?;
+    git(&source, &["tag", "v1"]).await?;
+    std::fs::write(
+        source.join("publication/abstract.md"),
+        "The draft finance specification.\n",
+    )?;
+    git(&source, &["commit", "-q", "-am", "draft"]).await?;
+    let built = site_fixture::build_prepared(root, source).await?;
+    let site = built.site();
+    let landing = page(&site, "specs");
+    assert_eq!(texts(&landing, "main h3"), ["1.0", "Draft"]);
+    let body = html(&site, "specs/index.html");
+    assert!(
+        body.contains("href=\"../specs/finance/v1/specification/index.html\""),
+        "{body}"
+    );
+    assert!(
+        body.contains(
+            "href=\"../specs/finance/main/specification/index.html\""
+        ),
+        "{body}"
+    );
+    assert!(
+        body.contains("Frozen"),
+        "the version's status is its badge: {body}"
+    );
+    let release = html(&site, "specs/finance/v1/specification/index.html");
+    let draft = html(
+        &site,
+        "specs/finance/main/specification/index.html",
+    );
+    assert!(
+        !release.contains("draft finance"),
+        "the release is built from its tag"
+    );
+    assert!(
+        draft.contains("draft finance"),
+        "the draft is built from main"
+    );
+    assert!(
+        draft.contains(
+            "<option value=\"../../../../specs/finance/v1/specification/index.\
+             html\">1.0</option>"
+        ),
+        "{draft}"
+    );
+    assert!(
+        draft.contains("selected>Draft</option>"),
+        "{draft}"
+    );
+    assert!(
+        draft.contains("href=\"../../../../specs/index.html\">← Specs</a>"),
+        "{draft}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
+    let built = build("project-site").await?;
+    let site = built.site();
+    let home = html(&site, "index.html");
+    assert!(
+        home.contains(
+            "content=\"https://ekgf.org/ontology/grapharch#EkgfProjectTheme\""
+        ),
+        "{home}"
+    );
+    assert_eq!(
+        texts(&page(&site, ""), ".primary-navigation a"),
+        ["Finance", "Why Finance?", "Documentation"]
+    );
+    // Project pages use the project layout; generated sections the sidebar.
+    for project in ["index.html", "why/index.html"] {
+        let page = html(&site, project);
+        assert!(page.contains("project-hero"), "{project}");
+        assert!(
+            !page.contains("<aside class=\"site-navigation\""),
+            "{project}"
+        );
+    }
+    for generated in ["readme/index.html", "docs/guide/index.html"] {
+        assert!(
+            html(&site, generated).contains("<aside class=\"site-navigation\""),
+            "{generated}"
+        );
+    }
+    assert!(
+        home.contains("href=\"readme/\">Documentation</a>"),
+        "{home}"
+    );
+    Ok(())
+}

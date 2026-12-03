@@ -35,6 +35,16 @@ pub(super) struct Repository {
     pub(super) images:   crate::publication::remote_image::CacheMode,
 }
 
+/// What the selected publication definitions contribute to the site: the
+/// title and profile of the project website it stands for.
+#[derive(Clone, Copy, Default)]
+pub(super) struct DefinedSite<'a> {
+    pub(super) title:     Option<&'a str>,
+    pub(super) profile:   Option<&'a NamedNode>,
+    /// Files the definitions' specifications collect.
+    pub(super) collected: &'a [String],
+}
+
 /// Collect an unconfigured tree of Markdown, RDF and images as one website.
 pub(super) async fn plain(
     inventory: &discover::Inventory,
@@ -42,7 +52,18 @@ pub(super) async fn plain(
     extra: Vec<Arc<dyn Collector>>,
     repository: &Repository,
     overlay: Option<&overlay::SiteOverlay>,
+    defined: DefinedSite<'_>,
 ) -> Result<(Dataset, ResolvedPlan)> {
+    // The defined project website's profile, else the overlay, refines the
+    // generated target.
+    let profile = defined
+        .profile
+        .or(overlay.map(overlay::SiteOverlay::profile));
+    let home = super::project_home::ProjectHome::find(
+        &inventory.root,
+        &inventory.files,
+    )
+    .await?;
     let target = identity("quick-target", &[project.as_str()]);
     let dataset = Dataset::memory()?;
     let (writer, worker) =
@@ -93,6 +114,13 @@ pub(super) async fn plain(
                         path.clone(),
                     )?
                     .with_default_title()
+                    .with_route_if(
+                        home.is_some() &&
+                            super::project_home::ProjectHome::moves_readme(
+                                &relative,
+                            ),
+                        super::project_home::README_ROUTE,
+                    )
                     .with_repository_input(
                         repository_document
                             .map(RepositoryInput::Document)
@@ -138,19 +166,10 @@ pub(super) async fn plain(
         collect_all(inputs, &writer, 4).await?;
         let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
-        let mut projects = dataset
-            .select(format!(
-                "SELECT ?p WHERE {{ {} }} LIMIT 1",
-                view.pattern(&format!("?p a {}", crate::publication::term("Project")), 0)
-            ))
-            .await?;
-        ensure!(
-            projects.next().await?.is_none(),
-            "publication configuration was found outside \
-             grapharch.ttl/project.ttl; use publication build-family or \
-             build-site with explicit identifiers"
-        );
-        let title = match overlay.and_then(overlay::SiteOverlay::title) {
+        let title = match overlay
+            .and_then(overlay::SiteOverlay::title)
+            .or(defined.title)
+        {
             Some(title) => title.to_owned(),
             None => {
                 document::title(
@@ -176,7 +195,7 @@ pub(super) async fn plain(
             &target,
             &title,
             repository,
-            overlay.map(overlay::SiteOverlay::profile),
+            profile,
             &brand,
         )
         .await?;
@@ -205,6 +224,12 @@ pub(super) async fn plain(
         );
         document::home(&dataset, &writer, &project, &title).await?;
         super::folder_groups::bind(&dataset, &writer, &project).await?;
+        if let Some(home) = &home {
+            let profile = profile.cloned().unwrap_or_else(|| {
+                identity("quick-profile", &[project.as_str()])
+            });
+            home.bind(&dataset, &writer, &project, &profile).await?;
+        }
         let images = crate::publication::collect::http_image_collectors_in(
             &dataset,
             project.as_str(),
@@ -224,8 +249,8 @@ pub(super) async fn plain(
             homes: pages.ontologies,
             notes: pages.notes,
         }
-            .publish(&dataset, &writer, &project, &title)
-            .await?;
+        .publish(&dataset, &writer, &project, &title, defined.collected)
+        .await?;
         crate::publication::website::bind(
             &dataset,
             &writer,
