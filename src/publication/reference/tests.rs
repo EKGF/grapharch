@@ -3,7 +3,6 @@ use {
     super::{
         Classification,
         ForgeObject,
-        LinkPolicy,
         LookupPage,
         ReferenceClassifier,
         ReferenceForm,
@@ -70,7 +69,7 @@ impl ReferenceLookup for Site {
 }
 
 fn classify(value: &str, image: bool) -> Classification {
-    ReferenceClassifier::new(&Site, LinkPolicy::Lenient)
+    ReferenceClassifier::new(&Site)
         .classify(value, "docs/guide.md", "docs/guide/", image)
         .unwrap()
 }
@@ -258,7 +257,7 @@ fn every_kind_is_decided_from_the_table() {
 }
 
 #[test]
-fn broken_references_are_text_unless_strict() {
+fn broken_references_are_text_with_a_located_issue() {
     for value in ["#missing", "guide.md#missing", "/nowhere/", "javascript:x"] {
         let classification = classify(value, false);
         assert!(
@@ -266,13 +265,22 @@ fn broken_references_are_text_unless_strict() {
             "{value}"
         );
         assert!(classification.href.is_none());
-        assert!(
-            ReferenceClassifier::new(&Site, LinkPolicy::Strict)
-                .classify(value, "docs/guide.md", "docs/guide/", false)
-                .is_err(),
-            "{value}"
+        let issue = classification
+            .issue(value, "docs/guide.md")
+            .expect("a broken reference is an issue");
+        assert_eq!(issue.code, "unresolved-reference");
+        assert_eq!(issue.reference, value);
+        assert_eq!(
+            issue.location.map(|location| location.file).as_deref(),
+            Some("docs/guide.md")
         );
+        assert!(issue.suggestion.is_some());
     }
+    assert!(
+        classify("guide.md", false)
+            .issue("guide.md", "x.md")
+            .is_none()
+    );
 }
 
 #[test]
@@ -291,15 +299,17 @@ fn allowed_remote_images_keep_their_query_and_disallowed_ones_have_no_href() {
         classify("https://elsewhere.example/a.png", false).kind,
         ReferenceKind::External
     );
-    // Strict builds fail on a disallowed remote image.
+    // A disallowed remote image is an issue; an allowed one is not.
+    assert_eq!(
+        disallowed
+            .issue("https://elsewhere.example/a.png", "docs/guide.md")
+            .map(|issue| issue.code)
+            .as_deref(),
+        Some("remote-image-disallowed")
+    );
     assert!(
-        ReferenceClassifier::new(&Site, LinkPolicy::Strict)
-            .classify(
-                "https://elsewhere.example/a.png",
-                "docs/guide.md",
-                "docs/guide/",
-                true
-            )
-            .is_err()
+        allowed
+            .issue("https://photos.example/a.png", "docs/guide.md")
+            .is_none()
     );
 }

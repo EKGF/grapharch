@@ -1,0 +1,232 @@
+//! One build policy for every content and source error. By default each
+//! error is a typed quality issue: the affected item falls back, the site and
+//! its quality-issues report are written, and the build succeeds. `--strict`
+//! writes the same output and then fails; `--fail-fast` stops at the first
+//! error without publishing.
+use {anyhow::Result, std::path::Path, tokio::process::Command};
+
+fn write(root: &Path, path: &str, body: &str) {
+    let path = root.join(path);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, body).unwrap();
+}
+
+async fn build(root: &Path, extra: &[&str]) -> Result<std::process::Output> {
+    Ok(Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .arg("build")
+        .arg(root.join("source"))
+        .arg("--output")
+        .arg(root.join("output"))
+        .arg("--offline")
+        .args(extra)
+        .output()
+        .await?)
+}
+
+/// One converted error class: the sources that cause it and its code.
+struct Case {
+    name:  &'static str,
+    code:  &'static str,
+    /// Whether the default strict threshold (error) fails it.
+    error: bool,
+    files: &'static [(&'static str, &'static str)],
+    /// Text the fallback leaves in the published page.
+    shows: &'static str,
+}
+
+const CASES: [Case; 5] = [
+    Case {
+        name:  "heading level skip",
+        code:  "markdown-heading-level-skipped",
+        error: false,
+        files: &[(
+            "index.md",
+            "# Home\n\n## Parent\n\n#### Skipped level\n\nProse.\n",
+        )],
+        shows: "Skipped level",
+    },
+    Case {
+        name:  "raw HTML",
+        code:  "raw-html-dropped",
+        error: false,
+        files: &[(
+            "index.md",
+            "# Home\n\n<div class=\"note\">\n\nKept Markdown.\n\n</div>\n",
+        )],
+        shows: "Kept Markdown.",
+    },
+    Case {
+        name:  "unresolved link",
+        code:  "unresolved-reference",
+        error: true,
+        files: &[(
+            "index.md",
+            "# Home\n\nRead the [missing guide](missing.md).\n",
+        )],
+        shows: "missing guide",
+    },
+    Case {
+        name:  "invalid SVG",
+        code:  "invalid-image-skipped",
+        error: true,
+        files: &[
+            ("index.md", "# Home\n\nThe diagram follows.\n"),
+            (
+                "diagram.svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)\
+                 </script></svg>",
+            ),
+        ],
+        shows: "The diagram follows.",
+    },
+    Case {
+        name:  "external SVG style",
+        code:  "svg-external-style-dropped",
+        error: false,
+        files: &[
+            ("index.md", "# Home\n\nThe logo follows.\n"),
+            (
+                "logo.svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>@import \
+                 url(https://fonts.example/font.css);\nrect{fill:red}\
+                 </style><rect width=\"1\" height=\"1\"/></svg>",
+            ),
+        ],
+        shows: "The logo follows.",
+    },
+];
+
+fn fixture(case: &Case) -> Result<tempfile::TempDir> {
+    let root = tempfile::tempdir()?;
+    for (path, body) in case.files {
+        write(root.path(), &format!("source/{path}"), body);
+    }
+    Ok(root)
+}
+
+fn site(root: &Path) -> std::path::PathBuf { root.join("output/site") }
+
+#[tokio::test]
+async fn lenient_builds_publish_every_error_as_a_quality_issue() -> Result<()> {
+    for case in &CASES {
+        let root = fixture(case)?;
+        let result = build(root.path(), &[]).await?;
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(result.status.success(), "{}: {stderr}", case.name);
+        assert!(
+            stderr.contains("quality issue(s); see ") &&
+                stderr.contains("quality-issues.html"),
+            "{}: one-line summary with the report path: {stderr}",
+            case.name
+        );
+        assert!(
+            stderr.contains(case.code),
+            "{}: {stderr}",
+            case.name
+        );
+        let index =
+            std::fs::read_to_string(site(root.path()).join("index.html"))?;
+        assert!(
+            index.contains(case.shows),
+            "{}: fallback output",
+            case.name
+        );
+        assert!(
+            index.contains("quality-issues.html\">Quality issues ("),
+            "{}: the footer links the report with its count",
+            case.name
+        );
+        let report = std::fs::read_to_string(
+            site(root.path()).join("quality-issues.html"),
+        )?;
+        assert!(
+            report.contains(case.code),
+            "{}: {report}",
+            case.name
+        );
+        assert!(
+            report.contains("Suggested fix:"),
+            "{}: the report suggests a fix",
+            case.name
+        );
+        let graph = std::fs::read_to_string(
+            root.path().join("output/documentation.nq"),
+        )?;
+        assert!(
+            graph.contains(&format!("\"{}\"", case.code)),
+            "{}: the issue is RDF in documentation.nq",
+            case.name
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn strict_builds_publish_then_fail_at_their_threshold() -> Result<()> {
+    for case in &CASES {
+        let root = fixture(case)?;
+        let warning = build(root.path(), &["--strict=warning"]).await?;
+        assert!(!warning.status.success(), "{}", case.name);
+        assert!(
+            site(root.path()).join("quality-issues.html").is_file(),
+            "{}: a failed strict build still writes its output",
+            case.name
+        );
+        let error = build(root.path(), &["--strict"]).await?;
+        assert_eq!(
+            error.status.success(),
+            !case.error,
+            "{}: --strict fails only on errors: {}",
+            case.name,
+            String::from_utf8_lossy(&error.stderr)
+        );
+        assert!(site(root.path()).join("index.html").is_file());
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn fail_fast_builds_stop_at_the_first_error() -> Result<()> {
+    for case in &CASES {
+        let root = fixture(case)?;
+        let result = build(root.path(), &["--fail-fast"]).await?;
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(!result.status.success(), "{}", case.name);
+        assert!(
+            stderr.contains(case.code),
+            "{}: {stderr}",
+            case.name
+        );
+        assert!(
+            !site(root.path()).join("index.html").exists(),
+            "{}: nothing is published",
+            case.name
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_clean_build_reports_no_issues_and_links_no_report() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    write(
+        root.path(),
+        "source/index.md",
+        "# Home\n\n## Part\n\nProse.\n",
+    );
+    let result = build(root.path(), &["--strict=warning"]).await?;
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{stderr}");
+    assert!(stderr.contains("No quality issues"), "{stderr}");
+    assert!(!site(root.path()).join("quality-issues.html").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn strict_and_fail_fast_are_exclusive() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    write(root.path(), "source/index.md", "# Home\n");
+    let result = build(root.path(), &["--strict", "--fail-fast"]).await?;
+    assert!(!result.status.success());
+    Ok(())
+}

@@ -52,11 +52,18 @@ impl RepositoryFooter<'_> {
             )
         };
         let extra = header.footer_additions.bottom_html(prefix)?;
+        // The Repository links carry the report on a site that has them.
+        let quality =
+            if header.repository_area.is_none() && header.quality_issues > 0 {
+                format!(" · {}", header.quality_link(prefix))
+            } else {
+                String::new()
+            };
         let credit = if header.chrome.generator_credit() {
             format!(
                 "<div><span class=\"site-footer-credit\">{credit}</span> <a \
                  href=\"{prefix}provenance.html\">Document \
-                 provenance</a></div>"
+                 provenance</a>{quality}</div>"
             )
         } else {
             String::new()

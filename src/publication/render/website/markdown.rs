@@ -1,9 +1,6 @@
 use {
     super::catalog::{Catalog, Page},
-    crate::publication::{
-        collect::page::slug,
-        reference::{ReferenceClassifier, ReferenceKind},
-    },
+    crate::publication::{collect::page::slug, reference::ReferenceClassifier},
     anyhow::{Result, ensure},
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     std::collections::HashMap,
@@ -197,30 +194,10 @@ pub(super) fn render(
             Event::Html(_) |
             Event::InlineHtml(_) |
             Event::Start(Tag::HtmlBlock) |
-            Event::End(TagEnd::HtmlBlock)
-                if catalog.link_policy ==
-                    crate::publication::reference::LinkPolicy::Lenient =>
-            {
-                // Zero configuration publishes what it can: raw HTML is
-                // dropped with a diagnostic; its Markdown content remains.
-                if let Event::Html(html) | Event::InlineHtml(html) = event {
-                    tracing::warn!(
-                        code = "raw-html-dropped",
-                        "{}: raw HTML dropped: {}",
-                        page.source,
-                        html.trim()
-                    );
-                }
+            Event::End(TagEnd::HtmlBlock) => {
+                // Raw HTML is dropped; its Markdown content remains. The plan
+                // already recorded it as a quality issue.
                 *event = Event::Text("".into());
-            },
-            Event::Html(_) |
-            Event::InlineHtml(_) |
-            Event::Start(Tag::HtmlBlock) => {
-                anyhow::bail!(
-                    "{}: raw HTML must be represented by a supported \
-                     documentation construct",
-                    page.source
-                )
             },
             Event::Start(Tag::Table(columns)) => {
                 ensure!(
@@ -304,7 +281,7 @@ fn unlink(events: &mut Vec<Event<'_>>, starts: &[usize]) {
 }
 
 /// The href of one reference, decided by the reference classifier; `None`
-/// for a broken reference under the lenient link policy.
+/// for a broken reference, which is reported as a quality issue.
 pub(super) fn link(
     value: &str,
     page: &Page,
@@ -328,19 +305,16 @@ pub(super) fn link(
             _ => {
                 let lookup =
                     super::reference_lookup::PageLookup { page, catalog };
-                ReferenceClassifier::new(&lookup, catalog.link_policy)
-                    .classify(value, &page.source, &page.route, false)?
+                let classification = ReferenceClassifier::new(&lookup)
+                    .classify(value, &page.source, &page.route, false)?;
+                if let Some(issue) = classification.issue(value, &page.source) {
+                    catalog.issues.report(issue)?;
+                }
+                classification
             },
         };
     catalog
         .recorder
         .record(&page.source, value, &classification)?;
-    if let ReferenceKind::Broken(reason) = &classification.kind {
-        tracing::warn!(
-            code = "broken-reference",
-            "{}: {reason}",
-            page.source
-        );
-    }
     Ok(classification.href)
 }

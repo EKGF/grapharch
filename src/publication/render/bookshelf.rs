@@ -14,7 +14,7 @@ use {
         typst,
     },
     crate::publication::{
-        diagnostics::{Diagnostic, FailureMode, Severity},
+        diagnostics::{Diagnostic, Severity},
         view::RevisionView,
     },
     anyhow::{Result, ensure},
@@ -193,7 +193,7 @@ pub(super) async fn write(
     plan: &Plan,
     stage: &Path,
     directory: &Path,
-    mode: FailureMode,
+    policy: crate::publication::build_policy::BuildPolicy,
     executable: Option<&Path>,
     jobs: usize,
 ) -> Result<(Vec<String>, Vec<Diagnostic>)> {
@@ -500,7 +500,7 @@ pub(super) async fn write(
             }
             let (i, result) = pool.next().await?;
             books[i]
-                .record_compilation(stage, result, mode, &mut diagnostics)
+                .record_compilation(stage, result, policy, &mut diagnostics)
                 .await?;
         }
         Ok::<_, anyhow::Error>(())
@@ -575,7 +575,7 @@ pub(super) async fn write(
         }
     }
     let (page_files, mut page_diagnostics) =
-        pages::write_catalog(plan, stage, mode, &catalog, Some(&contexts))
+        pages::write_catalog(plan, stage, policy, &catalog, Some(&contexts))
             .await?;
     files.extend(page_files);
     diagnostics.append(&mut page_diagnostics);
@@ -726,7 +726,7 @@ async fn catalogue(
     );
     let warnings = diagnostics
         .iter()
-        .filter(|diagnostic| matches!(diagnostic.severity, Severity::Warning))
+        .filter(|diagnostic| diagnostic.severity < Severity::Error)
         .cloned()
         .collect::<Vec<_>>(); // bounded: the publication diagnostic limit is 1024.
     let mut quality_html = Vec::new(); // bounded: the same diagnostic and message budgets as the shared report.

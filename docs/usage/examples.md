@@ -35,7 +35,7 @@ cargo run --example publish_showcase -- --skos
 cargo run --example publish_showcase -- --use-cases
 cargo run --example publish_showcase -- --mixed
 cargo run --example publish_showcase -- --specification
-cargo run --example publish_showcase -- --w3c --keep-going
+cargo run --example publish_showcase -- --w3c
 cargo test --test showcases
 ```
 
@@ -45,8 +45,9 @@ and `output/pdf/grapharch-w3c-rdf12-n-triples`. The DPROD example is an
 exact-revision build; its tests commit `content/` and `definitions.ttl` to two
 Git repositories and run `grapharch publication build-revision`
 (`cargo test --test revision_build --test dprod_showcase`).
-The RDF 1.2 keep-going run deliberately exits nonzero after producing diagnostic
-artifacts because its upstream source has an unresolved link.
+The RDF 1.2 run reports an `unresolved-native-reference` quality issue because
+its upstream source has an unresolved link; with `--strict` it exits nonzero
+after producing the artifacts.
 Each output root includes `documentation.nq`, an export containing the retained
 contributions, validated revision, pinned plans, and publication-job records.
 

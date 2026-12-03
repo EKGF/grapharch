@@ -14,12 +14,7 @@ mod tables;
 #[cfg(test)]
 use kind::ForgeObject;
 pub(crate) use {
-    classifier::{
-        LinkPolicy,
-        LookupPage,
-        ReferenceClassifier,
-        ReferenceLookup,
-    },
+    classifier::{LookupPage, ReferenceClassifier, ReferenceLookup},
     form::ReferenceForm,
     kind::{
         Classification,

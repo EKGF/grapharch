@@ -1,48 +1,150 @@
-//! Explicit execution policy and machine-readable publication diagnostics.
-use serde::{Deserialize, Serialize};
+//! Machine-readable publication diagnostics: typed quality issues.
+use {
+    anyhow::{Result, bail},
+    serde::{Deserialize, Serialize},
+    std::{fmt, str::FromStr},
+};
 
-/// Whether an operation stops at its first recoverable error.
+/// Diagnostic importance, independent of the build policy. Ordered from
+/// least to most severe, so a strict threshold compares directly.
 #[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize,
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize,
 )]
-#[serde(rename_all = "kebab-case")]
-pub enum FailureMode {
-    /// Reject the first error; this is the default.
-    #[default]
-    FailFast,
-    /// Continue supported work and report every encountered error.
-    KeepGoing,
-}
-
-/// Diagnostic importance, independent of the execution policy.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     /// Informational observation.
     Info,
-    /// Nonfatal concern.
+    /// Content rendered with a fallback; the publication is complete.
     Warning,
-    /// An error that prevents a clean publication.
+    /// Content was skipped or is wrong; the publication is incomplete.
     Error,
 }
 
-/// An error retained with an explicitly requested diagnostic preview.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+impl Severity {
+    /// The lowercase name used on the command line and in the KG.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Info => "info",
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+}
+
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl FromStr for Severity {
+    type Err = anyhow::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        match value {
+            "info" => Ok(Self::Info),
+            "warning" => Ok(Self::Warning),
+            "error" => Ok(Self::Error),
+            other => {
+                bail!("severity must be info, warning or error, not {other}")
+            },
+        }
+    }
+}
+
+/// Where in a source file an issue was observed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceLocation {
+    /// Source file, relative to the source root where known.
+    pub file: String,
+    /// One-based line, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
+}
+
+impl SourceLocation {
+    /// A whole source file.
+    pub fn file(file: impl Into<String>) -> Self {
+        Self { file: file.into(), line: None }
+    }
+
+    /// One line of a source file.
+    pub fn line(file: impl Into<String>, line: u32) -> Self {
+        Self { file: file.into(), line: Some(line) }
+    }
+}
+
+impl fmt::Display for SourceLocation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.line {
+            Some(line) => write!(f, "{}:{line}", self.file),
+            None => f.write_str(&self.file),
+        }
+    }
+}
+
+/// A typed quality issue: what went wrong, where, and how to fix it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
     /// Importance of this diagnostic.
     pub severity:        Severity,
     /// Stable category for tools and editor integrations.
     pub code:            String,
-    /// Human-readable explanation.
+    /// Human-readable explanation, including the fallback applied.
     pub message:         String,
-    /// Native reference associated with the error.
+    /// Native reference associated with the issue.
     pub reference:       String,
-    /// Identified fragment containing the error, when known.
+    /// Identified fragment containing the issue, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_fragment: Option<String>,
+    /// Source file and line, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location:        Option<SourceLocation>,
+    /// How to fix the source, when a fix is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestion:      Option<String>,
 }
 
 impl Diagnostic {
+    /// An issue about `reference`.
+    pub fn new(
+        severity: Severity,
+        code: impl Into<String>,
+        message: impl Into<String>,
+        reference: impl Into<String>,
+    ) -> Self {
+        Self {
+            severity,
+            code: code.into(),
+            message: message.into(),
+            reference: reference.into(),
+            source_fragment: None,
+            location: None,
+            suggestion: None,
+        }
+    }
+
+    /// The fragment that contains the issue.
+    pub fn in_fragment(mut self, fragment: impl Into<String>) -> Self {
+        self.source_fragment = Some(fragment.into());
+        self
+    }
+
+    /// The source file and line of the issue.
+    pub fn at(mut self, location: SourceLocation) -> Self {
+        self.location = Some(location);
+        self
+    }
+
+    /// How to fix the source.
+    pub fn suggest(mut self, fix: impl Into<String>) -> Self {
+        self.suggestion = Some(fix.into());
+        self
+    }
+
+    /// The error a fail-fast build stops with.
+    pub fn failure(&self) -> anyhow::Error { anyhow::anyhow!("{self}") }
+
     /// A documentation fragment usable by HTML, PDF, and diagnostic renderers.
     pub fn markdown(&self) -> String {
         let literal = |value: &str| {
@@ -51,14 +153,43 @@ impl Diagnostic {
                 .map(|line| format!("    {line}\n"))
                 .collect::<String>()
         };
-        format!(
+        let mut markdown = format!(
             "Diagnostic \
              ({:?})\n\nCode:\n\n{}\nMessage:\n\n{}\nReference:\n\n{}",
             self.severity,
             literal(&self.code),
             literal(&self.message),
             literal(&self.reference)
-        )
+        );
+        if let Some(location) = &self.location {
+            markdown.push_str(&format!(
+                "\nLocation:\n\n{}",
+                literal(&location.to_string())
+            ));
+        }
+        if let Some(suggestion) = &self.suggestion {
+            markdown.push_str(&format!(
+                "\nSuggested fix:\n\n{}",
+                literal(suggestion)
+            ));
+        }
+        markdown
+    }
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}: ", self.severity, self.code)?;
+        if let Some(location) = &self.location {
+            write!(f, "{location}: ")?;
+        } else if !self.reference.is_empty() {
+            write!(f, "[{}] ", self.reference)?;
+        }
+        f.write_str(&self.message)?;
+        if let Some(suggestion) = &self.suggestion {
+            write!(f, " ({suggestion})")?;
+        }
+        Ok(())
     }
 }
 
@@ -157,15 +288,12 @@ mod tests {
 
     #[test]
     fn diagnostic_fragments_preserve_untrusted_messages_as_literal_text() {
-        let diagnostic = Diagnostic {
-            severity:        Severity::Error,
-            code:            "parse-failed".into(),
-            message:         "<script>unsafe()</script>\n```\n# injected \
-                              heading"
-                .into(),
-            reference:       "`<source>`".into(),
-            source_fragment: None,
-        };
+        let diagnostic = Diagnostic::new(
+            Severity::Error,
+            "parse-failed",
+            "<script>unsafe()</script>\n```\n# injected heading",
+            "`<source>`",
+        );
         let markdown = diagnostic.markdown();
         assert!(markdown.contains("    <script>unsafe()</script>"));
         assert!(markdown.contains("    # injected heading"));

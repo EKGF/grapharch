@@ -27,8 +27,8 @@ pub(super) struct Plan {
     link_index:           HashMap<NamedNode, String>,
     pub abbreviations:    std::sync::Arc<super::abbreviations::Abbreviations>,
     pub conformance:      super::normative::Conformance,
-    /// Whether a Markdown heading may skip a level.
-    pub heading_policy:   crate::publication::heading_policy::HeadingPolicy,
+    /// What quality issues found while rendering do to the publication.
+    pub policy:           crate::publication::build_policy::BuildPolicy,
     pub images:           super::collected_images::Images,
     pub quality_evidence: super::quality::EvidenceIndex,
     pub quality:          Vec<crate::publication::diagnostics::Diagnostic>,
@@ -97,10 +97,10 @@ pub struct PublicationManifest {
     /// Results of independently rendered books, pinned to this publication.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub books:          Vec<BookPublication>,
-    /// Execution policy used for this publication.
+    /// What quality issues did to this publication.
     #[serde(default)]
-    pub failure_mode:   crate::publication::diagnostics::FailureMode,
-    /// Errors in an explicitly requested keep-going preview.
+    pub policy:         crate::publication::build_policy::BuildPolicy,
+    /// Every quality issue of this publication.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics:    Vec<crate::publication::diagnostics::Diagnostic>,
     /// The named PDF edition among `files`, if any.
@@ -112,31 +112,14 @@ pub struct PublicationManifest {
 }
 
 impl PublicationManifest {
-    /// Apply the one publication outcome rule: every recorded diagnostic is
-    /// reported, warnings leave the publication successful, and any error
-    /// fails it. Every publishing command uses this rule.
-    pub fn ensure_publishable(&self) -> Result<()> {
-        use crate::publication::diagnostics::Severity;
+    /// Apply the one publication outcome rule: every issue is reported, and
+    /// the build policy decides whether the issues fail the publication.
+    /// Every publishing command uses this rule.
+    pub fn verdict(&self) -> crate::publication::build_policy::Verdict {
         for diagnostic in &self.diagnostics {
-            if diagnostic.reference.is_empty() {
-                eprintln!("{}: {}", diagnostic.code, diagnostic.message);
-            } else {
-                eprintln!(
-                    "{}: [{}] {}",
-                    diagnostic.code, diagnostic.reference, diagnostic.message
-                );
-            }
+            eprintln!("{diagnostic}");
         }
-        let errors = self
-            .diagnostics
-            .iter()
-            .filter(|diagnostic| matches!(diagnostic.severity, Severity::Error))
-            .count();
-        ensure!(
-            errors == 0,
-            "publication produced with {errors} error(s)"
-        );
-        Ok(())
+        self.policy.verdict(&self.diagnostics)
     }
 }
 
@@ -180,11 +163,6 @@ impl Plan {
             super::normative::Conformance::read(&source, &target).await?;
         let (quality, quality_evidence) =
             super::quality::read(&view, &handle.id, &dataset).await?;
-        let heading_policy =
-            crate::publication::heading_policy::HeadingPolicy::read(
-                &source, &project,
-            )
-            .await?;
         let mut plan = Self {
             dataset,
             handle,
@@ -201,7 +179,7 @@ impl Plan {
             images: Default::default(),
             abbreviations: Default::default(),
             conformance,
-            heading_policy,
+            policy: Default::default(),
             quality,
             quality_evidence,
             provenance: Default::default(),
@@ -370,7 +348,7 @@ impl Plan {
             files,
             books: Vec::new(),
             diagnostics: Vec::new(),
-            failure_mode: Default::default(),
+            policy: Default::default(),
             pdf: self.pdf_file.clone(),
             rdf: None,
         }

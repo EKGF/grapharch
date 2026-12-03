@@ -33,7 +33,7 @@ async fn run() -> anyhow::Result<()> {
             "build takes its source as a positional argument"
         );
         // Keep command execution off the startup dispatch future’s stack.
-        return Box::pin(request.build()).await;
+        return Box::pin(request.build(cli.policy())).await;
     }
 
     if let Some(Commands::Publication { command }) = &cli.command {
@@ -41,18 +41,17 @@ async fn run() -> anyhow::Result<()> {
             cli.file.is_none() && cli.config.is_none(),
             "publication commands use their own explicit input arguments"
         );
-        let mode = if cli.keep_going {
-            grapharch::publication::diagnostics::FailureMode::KeepGoing
-        } else {
-            grapharch::publication::diagnostics::FailureMode::FailFast
-        };
-        return Box::pin(grapharch::publication::cli::run(command, mode)).await;
+        return Box::pin(grapharch::publication::cli::run(
+            command,
+            cli.policy(),
+        ))
+        .await;
     }
 
     anyhow::ensure!(
-        !cli.keep_going,
-        "--keep-going is supported by the publication pipeline, not the \
-         legacy generation prototype"
+        cli.strict.is_none() && !cli.fail_fast,
+        "--strict and --fail-fast are supported by the publication pipeline, \
+         not the legacy generation prototype"
     );
     let doc_model = Arc::new(Model::new()?);
     let loader_store = LoaderStore::new_in_memory()?;

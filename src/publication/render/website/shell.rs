@@ -98,16 +98,20 @@ pub(super) fn render(
     } else {
         "site-layout gallery-layout"
     };
-    let quality_link = if plan.quality.is_empty() {
+    let quality_link = if header.quality_issues == 0 {
         String::new()
     } else {
-        format!(
-            "<p><a href=\"{prefix}quality-issues.html\">Quality issues</a></p>"
-        )
+        format!("<p>{}</p>", header.quality_link(prefix))
     };
     let generator_credit = if header.chrome.generator_credit() {
+        let quality = if header.quality_issues == 0 {
+            String::new()
+        } else {
+            format!("{} · ", header.quality_link(prefix))
+        };
         format!(
-            "{} · <a href=\"{prefix}provenance.html\">Provenance</a> · ",
+            "{} · <a href=\"{prefix}provenance.html\">Provenance</a> · \
+             {quality}",
             super::super::credit::html()
         )
     } else {

@@ -271,55 +271,6 @@ async fn rdf_base_iri_is_part_of_the_source_revision() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn keep_going_collectors_finish_independent_sources_and_report_failures()
--> anyhow::Result<()> {
-    use {
-        grapharch::publication::{
-            collect::{MarkdownFile, collect_all_with_mode},
-            diagnostics::FailureMode,
-        },
-        std::sync::Arc,
-    };
-    for mode in [FailureMode::FailFast, FailureMode::KeepGoing] {
-        let temp = tempfile::tempdir()?;
-        let good = temp.path().join("good.md");
-        tokio::fs::write(&good, "Independent valid content.").await?;
-        let dataset = Dataset::memory()?;
-        let before = dataset.snapshot_for("urn:project").await?;
-        let (writer, worker) =
-            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
-        let collectors: Vec<Arc<dyn Collector>> = vec![
-            Arc::new(MarkdownFile::new(
-                "urn:project",
-                "urn:missing",
-                temp.path().join("missing.md"),
-            )?),
-            Arc::new(MarkdownFile::new(
-                "urn:project",
-                "urn:good",
-                good,
-            )?),
-        ];
-        let report = collect_all_with_mode(collectors, &writer, 1, mode).await;
-        if mode == FailureMode::FailFast {
-            assert!(report.is_err());
-            assert_eq!(dataset.snapshot_for("urn:project").await?, before);
-        } else {
-            let report = report?;
-            assert_eq!(report.completed, 1);
-            assert_eq!(report.errors.len(), 1);
-            assert_ne!(dataset.snapshot_for("urn:project").await?, before);
-            let mut diagnostics = dataset.select("SELECT ?diagnostic WHERE { GRAPH ?g { ?diagnostic a <https://ekgf.org/ontology/grapharch#Diagnostic> } } LIMIT 1".into()).await?;
-            assert!(diagnostics.next().await?.is_some());
-        }
-        assert!(dataset.ensure_ready("urn:project").await.is_err());
-        drop(writer);
-        worker.await??;
-    }
-    Ok(())
-}
-
-#[tokio::test]
 async fn fibo_modules_are_normalized_without_reclassifying_arbitrary_parts()
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;

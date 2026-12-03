@@ -1,0 +1,112 @@
+---
+title: Build policy
+parent: Usage
+nav_order: 12
+permalink: /usage/build-policy/
+grapharch:
+  subject: urn:grapharch:docs:topic:build-policy
+---
+
+# Choose what errors do to a build
+
+GraphArch mostly runs in CI, where people want a site to look at, with or
+without problems. A content or source error therefore does not stop a build. It
+becomes a typed **quality issue**, the affected item is skipped or published
+with a fallback, and the website, its PDFs and the quality-issues report are
+always written.
+
+Each issue has a stable code, a severity, the source file and line where known,
+an explanation that names the fallback, and a suggested fix. Issues are recorded
+as `ga:Diagnostic` resources in `documentation.nq` (`ga:code`, `ga:severity`,
+`ga:sourceFile`, `ga:sourceLine`, `ga:message`, `ga:suggestedFix`) and in the
+publication manifest.
+
+## The three modes
+
+| Mode | Command | Output | Exit status |
+| --- | --- | --- | --- |
+| Lenient (default) | `grapharch build` | Always written | 0 |
+| Strict | `grapharch build --strict` or `--strict=warning` | Always written | Nonzero when an issue is at or above the threshold |
+| Fail fast | `grapharch build --fail-fast` | Not published | Nonzero at the first warning or error |
+
+**Lenient** reports every issue on standard error and prints a one-line summary
+with the path of the report, for example:
+
+```text
+3 quality issue(s); see /work/output/grapharch/site/quality-issues.html
+```
+
+**Strict** runs the full build first, so the output and report of a failed strict
+build are still available to inspect. `--strict` fails on errors;
+`--strict=warning` also fails on warnings.
+
+**Fail fast** stops at the first issue that is at least a warning, as builds did
+before issues existed. Informational review findings, such as competing source
+annotations, never stop a build.
+
+`--strict` and `--fail-fast` are global and exclusive. They apply to
+`grapharch build` and to the `publication` commands (`build-family`,
+`build-site` and `render`).
+
+## Severities
+
+| Severity | Meaning | Examples |
+| --- | --- | --- |
+| `error` | Content was skipped or is wrong | Unresolved links and anchors, an image that failed validation, a disallowed remote image, an RDF file that could not be parsed |
+| `warning` | Content was published with a fallback | A heading that skips a level, raw HTML, an SVG style that references an external resource, a prefix declared for several namespaces |
+| `info` | A review finding | Competing source annotations, a missing label or description |
+
+## Where issues appear
+
+- The **quality-issues report** (`quality-issues.html`) lists every issue,
+  grouped by code, with its location and suggested fix. On a repository site it
+  is part of the Repository section as *Quality issues (N)*.
+- The **footer** of every page links the report, with its count, when there are
+  issues. A clean build has no report and no link.
+- `documentation.nq` records each issue as RDF, so issues can be queried beside
+  the content they concern.
+
+## Always fatal
+
+Some failures leave no meaningful output, so every mode stops with an error:
+
+- the output directory cannot be written, or the disk is full;
+- the top-level configuration cannot be parsed, leaving no build plan
+  (`grapharch.ttl`, `project.ttl`, publication definitions, `mkdocs.yml`);
+- an external tool required for a requested output is missing and has no
+  fallback;
+- an internal invariant is violated. Such defects remain panics or internal
+  errors and should be reported as GraphArch bugs.
+
+## Use it in CI
+
+Publish with the default lenient build, so every pull request gets a site to
+review, and enforce quality in a separate gate job:
+
+```yaml
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EKGF/grapharch@<release-commit-sha> # vX.Y.Z
+        id: grapharch
+        with:
+          mode: install
+      - run: ${{ steps.grapharch.outputs.binary-path }} build .
+      # Upload output/grapharch/site as the preview.
+
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EKGF/grapharch@<release-commit-sha> # vX.Y.Z
+        id: grapharch
+        with:
+          mode: install
+      - run: ${{ steps.grapharch.outputs.binary-path }} build --strict .
+```
+
+The gate fails on errors such as broken links while the preview stays
+available. Use `--strict=warning` once a project has cleared its warnings, and
+`--fail-fast` for quick local feedback.

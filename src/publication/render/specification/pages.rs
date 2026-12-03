@@ -14,7 +14,7 @@ use {
         route::{PageRoute, PageSlug},
     },
     crate::publication::{
-        diagnostics::{Diagnostic, FailureMode, Severity},
+        diagnostics::{Diagnostic, Severity},
         native_html::{self, Links},
     },
     anyhow::{Context, Result, ensure},
@@ -358,10 +358,10 @@ pub(in crate::publication::render) async fn catalog(
 pub(in crate::publication::render) async fn write(
     plan: &Plan,
     stage: &Path,
-    mode: FailureMode,
+    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<(Vec<String>, Vec<Diagnostic>)> {
     let catalog = catalog(plan).await?;
-    write_catalog(plan, stage, mode, &catalog, None).await
+    write_catalog(plan, stage, policy, &catalog, None).await
 }
 
 pub(in crate::publication::render) fn book_contents(
@@ -421,7 +421,7 @@ pub(in crate::publication::render) struct BookContext {
 pub(in crate::publication::render) async fn write_catalog(
     plan: &Plan,
     stage: &Path,
-    mode: FailureMode,
+    policy: crate::publication::build_policy::BuildPolicy,
     catalog: &Catalog,
     books: Option<&HashMap<usize, BookContext>>,
 ) -> Result<(Vec<String>, Vec<Diagnostic>)> {
@@ -673,7 +673,19 @@ pub(in crate::publication::render) async fn write_catalog(
             routed = home.render(&routed);
         }
         for (reference, message) in errors {
-            ensure!(mode == FailureMode::KeepGoing, "{message}");
+            let issue = policy.admit(
+                Diagnostic::new(
+                    Severity::Error,
+                    "unresolved-native-reference",
+                    message,
+                    reference,
+                )
+                .in_fragment(entry.fragment.as_str())
+                .suggest(
+                    "Link to a heading or anchor that a selected fragment \
+                     defines, or select the fragment that defines it",
+                ),
+            )?;
             ensure!(
                 diagnostics.len() < 1024,
                 "diagnostic budget exceeded"
@@ -684,18 +696,12 @@ pub(in crate::publication::render) async fn write_catalog(
                      role=\"alert\"><p \
                      class=\"markdown-alert-title\">Publication \
                      diagnostic</p><p>{}</p></aside>",
-                    html_escape(&message)
+                    html_escape(&issue.message)
                 )
                 .as_bytes(),
             )
             .await?;
-            diagnostics.push(Diagnostic {
-                severity: Severity::Error,
-                code: "unresolved-native-reference".into(),
-                message,
-                reference,
-                source_fragment: Some(entry.fragment.as_str().into()),
-            });
+            diagnostics.push(issue);
         }
         file.write_all(
             format!(

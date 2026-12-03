@@ -35,11 +35,13 @@ alternative text. SVG validation rejects active content and external references.
 
 A `<style>` element may use `url()` only for a same-document fragment such
 as `url(#gradient)`, or for a base64 `data:` URL of a font or a PNG, JPEG,
-GIF or WebP image. A zero-configuration build without `--strict` removes
-each other style rule, such as an `@import` or an `@font-face` that loads a
-web font, keeps the rest of the stylesheet, and reports
-`svg-external-style-dropped` naming the file. Explicit configurations and
-`--strict` builds fail on such a rule instead.
+GIF or WebP image. A build removes each other style rule, such as an
+`@import` or an `@font-face` that loads a web font, keeps the rest of the
+stylesheet, and reports an `svg-external-style-dropped` quality issue naming the
+file. An image that still fails validation is not published: its references
+show their alternative text, and the build reports `invalid-image-skipped`. The
+[build policy](../usage/build-policy.md) decides whether these issues fail the
+build.
 
 ## Use source-local images
 
@@ -165,10 +167,10 @@ theme of its lineage, lists the hosts it allows, like Next.js
   only this cache. An uncached image is reported (`remote-image-not-cached`)
   and not embedded. A linked image still links.
 - **Disallowed hosts.** A remote image from any other host is not loaded:
-  its alternative text remains, and the build reports
-  `remote-image-disallowed`. The reference is recorded as a
-  `ga:DisallowedRemoteImage`. Under strict links, the default for explicit
-  configurations and for `--strict` builds, it fails the build.
+  its alternative text remains, and the build reports a
+  `remote-image-disallowed` quality issue. The reference is recorded as a
+  `ga:DisallowedRemoteImage`. `--strict` builds then fail; `--fail-fast` builds
+  stop.
 - **Status badges.** Badges such as shields.io are linked regardless of the
   allowlist and never fetched.
 - **SVG.** An SVG may reference remote images only through `<image href>` to

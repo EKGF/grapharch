@@ -101,36 +101,21 @@ impl<'a> Markdown<'a> {
             (1..=4).contains(&heading_depth),
             "fragment headingDepth must be between 1 and 4"
         );
-        plan.heading_policy
-            .apply(fragment, base_level, &mut events)?;
-        let raw_html = |event: &Event<'_>| {
-            matches!(
+        // Planning reported skipped levels and raw HTML as quality issues;
+        // rendering applies their fallbacks.
+        crate::publication::markdown_outline::map_outline(
+            base_level,
+            &mut events,
+        )?;
+        events.retain(|event| {
+            !matches!(
                 event,
                 Event::Html(_) |
                     Event::InlineHtml(_) |
                     Event::Start(Tag::HtmlBlock) |
                     Event::End(TagEnd::HtmlBlock)
             )
-        };
-        if events.iter().any(raw_html) {
-            // A lenient build omits raw HTML the shared output cannot
-            // represent, with a warning; a strict build fails.
-            ensure!(
-                crate::publication::reference::LinkPolicy::read(
-                    &plan.source,
-                    &plan.project
-                )
-                .await? ==
-                    crate::publication::reference::LinkPolicy::Lenient,
-                "raw HTML is not supported in shared Markdown"
-            );
-            eprintln!(
-                "warning: unsupported-raw-html: {fragment}: raw HTML is \
-                 omitted from the shared {} output, such as its PDF",
-                plan.renderer.as_str()
-            );
-            events.retain(|event| !raw_html(event));
-        }
+        });
         let mut headings = HashMap::new();
         let mut heading_ids = HashSet::new();
         let mut links = HashMap::new();
@@ -138,11 +123,6 @@ impl<'a> Markdown<'a> {
         let mut external_images = Vec::new();
         for index in 0..events.len() {
             match &events[index] {
-                Event::Html(_) |
-                Event::InlineHtml(_) |
-                Event::Start(Tag::HtmlBlock) => {
-                    bail!("raw HTML is not supported in shared Markdown")
-                },
                 Event::Start(Tag::Image { dest_url, .. }) => {
                     if crate::publication::icon::Icon::parse_uri(dest_url)?
                         .is_some()

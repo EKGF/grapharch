@@ -491,18 +491,14 @@ forge at the collected commit, `<repository>/blob/<commit>/<path>`
 leave the repository is broken. Badge images (shields.io, docs.rs, Codecov and
 similar) are linked, never downloaded, so they can never fail a build.
 
-Zero-configuration builds use `ga:LenientLinks`: a broken reference renders as
-its text and raw HTML in Markdown is dropped, each with a warning. `grapharch
-build --strict`, and every configured publication unless it declares
-`ga:linkPolicy ga:LenientLinks`, keep failing instead.
-
-Markdown headings that skip a level, such as `##` followed by `####`, follow
-`ga:headingPolicy`. Imported MkDocs sites and zero-configuration builds use
-`ga:LenientHeadings`: the website keeps the authored levels and reports a
-`markdown-heading-level-skipped` warning, and the PDF outline places each such
-heading one level below its nearest shallower heading. `grapharch build
---strict`, and every configured publication unless it declares
-`ga:headingPolicy ga:LenientHeadings`, reject them.
+A broken reference renders as its text and is reported as an
+`unresolved-reference` quality issue; raw HTML in Markdown is dropped, keeping
+its Markdown content, with a `raw-html-dropped` issue. Markdown headings that
+skip a level, such as `##` followed by `####`, keep their authored levels on the
+website, while the PDF outline places each such heading one level below its
+nearest shallower heading, with a `markdown-heading-level-skipped` issue. The
+[build policy](build-policy.md) decides whether issues fail the build: `--strict` fails after publishing,
+and `--fail-fast` stops at the first one.
 
 To link repository files from a configured publication, or to point them at a
 different location, declare the repository's HTTPS browse location:

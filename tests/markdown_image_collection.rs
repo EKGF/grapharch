@@ -132,6 +132,17 @@ struct Published {
 }
 
 async fn publish_shared_image(profile: &str) -> Result<Published> {
+    publish_shared_image_with(
+        profile,
+        grapharch::publication::build_policy::BuildPolicy::Lenient,
+    )
+    .await
+}
+
+async fn publish_shared_image_with(
+    profile: &str,
+    policy: grapharch::publication::build_policy::BuildPolicy,
+) -> Result<Published> {
     use grapharch::publication::{
         assembly::Assembler,
         plan::TargetPlanner,
@@ -183,7 +194,8 @@ async fn publish_shared_image(profile: &str) -> Result<Published> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_policy(policy);
     let PublishOutcome::Published(site) =
         publisher.render(&built.plan, output.path()).await?
     else {
@@ -272,11 +284,8 @@ async fn allowed_remote_images_are_linked_on_the_website_and_embedded_in_pdf()
 #[tokio::test]
 async fn remote_images_of_hosts_not_on_the_allowlist_are_not_loaded()
 -> Result<()> {
-    // Lenient links: a typed warning, and the image is not loaded.
-    let Published { pages, typst, .. } = publish_shared_image(
-        ". <urn:test:project> ga:linkPolicy ga:LenientLinks",
-    )
-    .await?;
+    // A quality issue, and the image is not loaded.
+    let Published { pages, typst, .. } = publish_shared_image("").await?;
     assert!(!pages[0].contains("<img"), "{}", pages[0]);
     assert!(
         pages[0].contains("Shared recorded badge"),
@@ -287,11 +296,14 @@ async fn remote_images_of_hosts_not_on_the_allowlist_are_not_loaded()
 }
 
 #[tokio::test]
-async fn strict_builds_fail_on_a_disallowed_remote_image() {
-    let error = publish_shared_image("")
-        .await
-        .err()
-        .expect("strict failure");
+async fn fail_fast_builds_stop_at_a_disallowed_remote_image() {
+    let error = publish_shared_image_with(
+        "",
+        grapharch::publication::build_policy::BuildPolicy::FailFast,
+    )
+    .await
+    .err()
+    .expect("fail-fast failure");
     assert!(
         format!("{error:#}")
             .contains("not on the ga:remoteImageSource allowlist"),

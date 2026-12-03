@@ -135,16 +135,6 @@ pub(super) async fn defaults(
             "destination",
             Literal::new_simple_literal("site"),
         ),
-        quad(
-            project,
-            "linkPolicy",
-            term(repository.policy.term()),
-        ),
-        quad(
-            project,
-            crate::publication::heading_policy::POLICY_SETTING,
-            term(repository.headings.term()),
-        ),
         quad(&scope, "type", term("Scope")),
         quad(&profile, "type", term("Profile")),
     ]

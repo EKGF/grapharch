@@ -5,9 +5,9 @@ use {
     anyhow::Result,
     grapharch::publication::{
         assembly::Assembler,
+        build_policy::BuildPolicy,
         collect::{Collector, RdfFile},
         dataset::Dataset,
-        diagnostics::FailureMode,
         ontology_family,
         plan::TargetPlanner,
         render::{PublishOutcome, Publisher},
@@ -168,7 +168,7 @@ async fn bookshelf(failed_worker: bool) -> Result<String> {
     };
     let publisher = Publisher::new(restored)
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
-        .with_failure_mode(FailureMode::KeepGoing)
+        .with_policy(BuildPolicy::Lenient)
         .with_book_workers(executable, 1)?;
     let PublishOutcome::Published(publication) =
         publisher.render(&built.plan, output.path()).await?

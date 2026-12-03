@@ -3,7 +3,7 @@ use {
     crate::publication::{
         dataset::{CONTROL, Dataset, identity},
         diagnostic_graph::{self, Context},
-        diagnostics::{Diagnostic, Severity},
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         term,
         view::RevisionView,
         writer::ContributionStream,
@@ -122,13 +122,12 @@ pub(super) async fn append(
             ),
             source:    subject.as_str().into(),
         };
-        let diagnostic = Diagnostic {
-            severity: Severity::Warning,
-            code: "competing-source-annotations".into(),
+        let diagnostic = Diagnostic::new(
+            Severity::Info,
+            "competing-source-annotations",
             message,
-            reference: subject.as_str().into(),
-            source_fragment: None,
-        };
+            subject.as_str(),
+        );
         for quad in diagnostic_graph::quads(&context, &job, &[diagnostic])?
             .into_iter()
             .filter(|q| q.predicate != term("diagnosticCount"))
@@ -194,13 +193,118 @@ pub(super) async fn append(
                 .await?;
         }
     }
-    retain_source_warnings(
+    let count = markdown_issues(
+        dataset, view, revision, project, plan, selected, stream, count,
+    )
+    .await?;
+    retain_source_issues(
         dataset, revision, project, plan, selected, stream, count,
     )
     .await
 }
 
-async fn retain_source_warnings(
+/// Report Markdown the outline-based outputs cannot represent as authored:
+/// skipped heading levels and raw HTML. Rendering applies the fallbacks.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the shared quality stage inputs"
+)]
+async fn markdown_issues(
+    dataset: &Dataset,
+    view: &RevisionView,
+    revision: &NamedNode,
+    project: &NamedNode,
+    plan: &NamedNode,
+    selected: Option<(&NamedNode, &NamedNode)>,
+    stream: &mut ContributionStream,
+    mut count: usize,
+) -> Result<usize> {
+    let fragments = view.pattern(
+        &format!(
+            "?fragment {} \"text/markdown\" ; {} ?body ; {} ?subject",
+            term("format"),
+            term("body"),
+            term("subject")
+        ),
+        0,
+    );
+    let path = view.pattern(
+        &format!("?fragment {} ?path", term("sourcePath")),
+        1,
+    );
+    let selection = selection_pattern(dataset, selected, "?subject");
+    let mut rows = dataset
+        .select(format!(
+            "SELECT DISTINCT ?fragment ?subject ?body ?path WHERE {{ \
+             {fragments} {selection} OPTIONAL {{ {path} }} \
+             FILTER(isIRI(?subject) && (CONTAINS(?body, \"#\") || \
+             CONTAINS(?body, \"<\"))) }} ORDER BY ?fragment LIMIT 8193"
+        ))
+        .await?;
+    let mut seen = 0;
+    while let Some(row) = rows.next().await? {
+        seen += 1;
+        ensure!(
+            seen <= 8192,
+            "publication exceeds 8192 Markdown fragments"
+        );
+        let (
+            Term::NamedNode(fragment),
+            Term::NamedNode(subject),
+            Term::Literal(body),
+        ) = (&row["fragment"], &row["subject"], &row["body"])
+        else {
+            anyhow::bail!("Markdown fragment, subject and body must be typed")
+        };
+        let location = match row.get("path") {
+            Some(Term::Literal(path)) => {
+                Some(SourceLocation::file(path.value()))
+            },
+            _ => None,
+        };
+        for mut issue in
+            crate::publication::markdown_outline::MarkdownFindings::inspect(
+                body.value(),
+                subject.as_str(),
+            )?
+            .into_issues()
+        {
+            count += 1;
+            ensure!(
+                count <= 1024,
+                "publication exceeds 1024 quality issues"
+            );
+            issue.source_fragment = Some(fragment.as_str().into());
+            issue.location = location.clone();
+            let job = identity("markdown-quality-issue", &[
+                revision.as_str(),
+                fragment.as_str(),
+                &issue.code,
+            ])
+            .into_string();
+            let context = Context {
+                graph:     plan.clone(),
+                id:        plan.clone(),
+                project:   project.clone(),
+                about:     subject.clone(),
+                revision:  revision.clone(),
+                processor: NamedNode::new_unchecked(
+                    "urn:grapharch:quality-inspector",
+                ),
+                source:    fragment.as_str().into(),
+            };
+            for quad in diagnostic_graph::quads(&context, &job, &[issue])?
+                .into_iter()
+                .filter(|q| q.predicate != term("diagnosticCount"))
+            {
+                stream.write(quad).await?;
+            }
+        }
+    }
+    Ok(count)
+}
+
+async fn retain_source_issues(
     dataset: &Dataset,
     revision: &NamedNode,
     project: &NamedNode,
@@ -213,23 +317,32 @@ async fn retain_source_warnings(
     let view = RevisionView::new(dataset.clone(), revision.clone());
     let findings = view.pattern(
         &format!(
-            "?issue a <{ga}Diagnostic> ; <{ga}severity> \"warning\" ; \
+            "?issue a <{ga}Diagnostic> ; <{ga}severity> ?severity ; \
              <{ga}code> ?code ; <{ga}message> ?message ; \
              <{ga}unresolvedReference> ?reference"
         ),
         0,
     );
-    let fragment = view.pattern(
-        &format!("?issue <{ga}sourceFragment> ?fragment"),
-        1,
-    );
+    let optional = |field: &str, variable: &str, index: u16| {
+        format!(
+            "OPTIONAL {{ {} }}",
+            view.pattern(
+                &format!("?issue <{ga}{field}> ?{variable}"),
+                index
+            )
+        )
+    };
+    let fragment = optional("sourceFragment", "fragment", 1);
+    let file = optional("sourceFile", "file", 2);
+    let line = optional("sourceLine", "line", 3);
+    let fix = optional("suggestedFix", "fix", 4);
     let selection = selection_pattern(dataset, selected, "?selectedSubject");
     let mut rows = dataset
         .select(format!(
-            "SELECT DISTINCT ?code ?message ?reference ?fragment WHERE {{ \
-             {findings} BIND(IRI(?reference) AS ?selectedSubject) {selection} \
-             OPTIONAL {{ {fragment} }} }} ORDER BY ?reference ?code ?message \
-             LIMIT 1025"
+            "SELECT DISTINCT ?severity ?code ?message ?reference ?fragment \
+             ?file ?line ?fix WHERE {{ {findings} BIND(IRI(?reference) AS \
+             ?selectedSubject) {selection} {fragment} {file} {line} {fix} }} \
+             ORDER BY ?reference ?code ?message LIMIT 1025"
         ))
         .await?;
     while let Some(row) = rows.next().await? {
@@ -272,13 +385,29 @@ async fn retain_source_warnings(
             None => None,
             _ => anyhow::bail!("source fragment must be an IRI"),
         };
-        let diagnostic = Diagnostic {
-            severity: Severity::Warning,
+        let optional_text = |name: &str| -> Result<Option<String>> {
+            match row.get(name) {
+                None => Ok(None),
+                Some(Term::Literal(v)) => Ok(Some(v.value().into())),
+                Some(_) => anyhow::bail!("diagnostic {name} must be a literal"),
+            }
+        };
+        let mut diagnostic = Diagnostic::new(
+            text("severity")?.parse()?,
             code,
             message,
             reference,
-            source_fragment,
-        };
+        );
+        diagnostic.source_fragment = source_fragment;
+        diagnostic.location =
+            match (optional_text("file")?, optional_text("line")?) {
+                (Some(file), Some(line)) => {
+                    Some(SourceLocation::line(file, line.parse()?))
+                },
+                (Some(file), None) => Some(SourceLocation::file(file)),
+                (None, _) => None,
+            };
+        diagnostic.suggestion = optional_text("fix")?;
         for quad in diagnostic_graph::quads(&context, &job, &[diagnostic])?
             .into_iter()
             .filter(|q| q.predicate != term("diagnosticCount"))

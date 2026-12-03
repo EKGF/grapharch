@@ -1027,7 +1027,14 @@ impl Documentor for AnnotatedTermDocumentor {
                             processor: processor.clone(),
                             source:    self.subject.as_str().into(),
                         };
-                    let diagnostic = crate::publication::diagnostics::Diagnostic { severity: crate::publication::diagnostics::Severity::Warning, code: code.clone(), message, reference: self.subject.as_str().into(), source_fragment: Some(self.fragment_id().into_string()) };
+                    let diagnostic =
+                        crate::publication::diagnostics::Diagnostic::new(
+                            crate::publication::diagnostics::Severity::Info,
+                            code.clone(),
+                            message,
+                            self.subject.as_str(),
+                        )
+                        .in_fragment(self.fragment_id().into_string());
                     let job = identity("source-quality", &[
                         self.subject.as_str(),
                         &code,

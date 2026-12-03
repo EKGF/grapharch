@@ -123,6 +123,33 @@ pub(crate) fn quads(
                 NamedNode::new(source)?.into(),
             );
         }
+        if let Some(location) = &error.location {
+            put(
+                &id,
+                "sourceFile",
+                Literal::new_simple_literal(&location.file).into(),
+            );
+            if let Some(line) = location.line {
+                put(
+                    &id,
+                    "sourceLine",
+                    Literal::new_typed_literal(
+                        line.to_string(),
+                        NamedNode::new_unchecked(
+                            "http://www.w3.org/2001/XMLSchema#positiveInteger",
+                        ),
+                    )
+                    .into(),
+                );
+            }
+        }
+        if let Some(suggestion) = &error.suggestion {
+            put(
+                &id,
+                "suggestedFix",
+                Literal::new_simple_literal(suggestion).into(),
+            );
+        }
         put(&fragment, "type", term("Fragment").into());
         put(&fragment, "subject", id.into());
         put(
@@ -142,4 +169,50 @@ pub(crate) fn quads(
         );
     }
     Ok(quads)
+}
+
+/// Who observed an issue while producing a contribution, so the issue is
+/// retained with the source revision and reaches every publication's
+/// quality-issues report.
+pub(crate) struct Observer<'a> {
+    pub project:   &'a str,
+    pub processor: &'a str,
+    pub source:    &'a str,
+}
+
+impl Observer<'_> {
+    /// Write `issue`, about `about`, into the contribution being produced.
+    pub(crate) async fn contribute(
+        &self,
+        stream: &mut crate::publication::writer::ContributionStream,
+        about: &NamedNode,
+        issue: Diagnostic,
+    ) -> Result<()> {
+        let job = crate::publication::dataset::identity("quality-issue", &[
+            self.processor,
+            about.as_str(),
+            &issue.code,
+            &issue.message,
+        ])
+        .into_string();
+        let context = Context {
+            graph:     NamedNode::new_unchecked("urn:grapharch:quality"),
+            id:        NamedNode::new(&job)?,
+            project:   NamedNode::new(self.project)?,
+            about:     about.clone(),
+            revision:  crate::publication::dataset::identity(
+                "observed-source",
+                &[self.project, self.processor, self.source],
+            ),
+            processor: NamedNode::new(self.processor)?,
+            source:    self.source.into(),
+        };
+        for quad in quads(&context, &job, &[issue])?
+            .into_iter()
+            .filter(|quad| quad.predicate != term("diagnosticCount"))
+        {
+            stream.write(quad).await?;
+        }
+        Ok(())
+    }
 }

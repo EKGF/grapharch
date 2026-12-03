@@ -180,6 +180,7 @@ pub(in crate::publication::render) async fn write(
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
         umbrella,
+        quality_issues: plan.quality.len() + catalog.issues()?.len(),
     };
     header.favicon.assets(stage, &mut files).await?;
     if header.theme.repository() || header.umbrella.is_some() {
@@ -255,7 +256,10 @@ pub(in crate::publication::render) async fn write(
         .await?;
         files.push(crate::publication::render::diagram_notes::ROUTE.into());
     }
-    if !plan.quality.is_empty() {
+    // Every issue: those the plan recorded and those found while rendering.
+    let mut issues = plan.quality.clone();
+    issues.extend(catalog.issues()?);
+    if !issues.is_empty() {
         ensure!(
             !files.iter().any(|route| route == "quality-issues.html"),
             "authored page conflicts with the quality report route"
@@ -265,7 +269,7 @@ pub(in crate::publication::render) async fn write(
         let mut body = Vec::new();
         crate::publication::render::quality::html_heading(
             &mut body,
-            &plan.quality,
+            &issues,
             "Quality issues",
             &plan.quality_evidence,
             1,

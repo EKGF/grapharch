@@ -106,9 +106,9 @@ parent publication job with `dct:isPartOf`, its book plan with
 artifact entities carry their locations and PDF checksums; `ga:reused` records
 verified reuse. No worker writes directly to these graphs.
 
-A failed PDF blocks the complete publication in fail-fast mode. With explicit
-`--keep-going`, successful PDFs and HTML can be published with diagnostics;
-failed books show a failure state and have no PDF download link. Diagnostics
+A failed PDF is a `book-render-failed` quality issue: successful PDFs and HTML
+are published, and failed books show a failure state and have no PDF download
+link. `--fail-fast` blocks the complete publication instead. Diagnostics
 also go into the KG against the observed input revision. Previously generated
 PDFs with different content are never advertised as current results.
 

@@ -76,7 +76,6 @@ pub(crate) fn book_compiler_fingerprint() -> String {
 use {
     crate::publication::{
         dataset::Dataset,
-        diagnostics::FailureMode,
         plan::ResolvedPlan,
         view::RevisionView,
     },
@@ -123,7 +122,28 @@ impl Publication {
 
     /// The Typst source the PDF was compiled from.
     pub fn typst_source(&self) -> PathBuf { self.source.join("main.typ") }
+
+    /// The quality-issues report, when this generation has one.
+    pub fn quality_report(&self) -> Option<PathBuf> {
+        let report = self.directory.join(QUALITY_REPORT);
+        report.is_file().then_some(report)
+    }
+
+    /// Report every issue, print the one-line summary with the report path,
+    /// and fail when the build policy says the issues fail the build. Call it
+    /// after all output is written.
+    pub fn conclude(&self) -> Result<()> {
+        let verdict = self.manifest.verdict();
+        eprintln!(
+            "{}",
+            verdict.summary(self.quality_report().as_deref())
+        );
+        verdict.ensure_passed()
+    }
 }
+
+/// Route of a website's quality-issues report.
+pub const QUALITY_REPORT: &str = "quality-issues.html";
 
 /// Superseded work never replaces a newer accepted request's artifacts.
 pub enum PublishOutcome {
@@ -139,7 +159,7 @@ pub enum PublishOutcome {
 pub struct Publisher {
     book_executable: Option<PathBuf>,
     book_jobs:       usize,
-    failure_mode:    FailureMode,
+    policy:          crate::publication::build_policy::BuildPolicy,
     dataset:         Dataset,
     session:         String,
     sequence:        Arc<AtomicU64>,
@@ -158,7 +178,7 @@ impl Publisher {
         Self {
             book_executable: None,
             book_jobs: 2,
-            failure_mode: FailureMode::FailFast,
+            policy: crate::publication::build_policy::BuildPolicy::default(),
             dataset,
             session: Uuid::new_v4().to_string(),
             sequence: Arc::new(AtomicU64::new(1)),
@@ -171,9 +191,12 @@ impl Publisher {
         }
     }
 
-    /// Choose explicit diagnostic-preview behavior. Default is fail-fast.
-    pub fn with_failure_mode(mut self, mode: FailureMode) -> Self {
-        self.failure_mode = mode;
+    /// Choose what quality issues do to the publication. Default is lenient.
+    pub fn with_policy(
+        mut self,
+        policy: crate::publication::build_policy::BuildPolicy,
+    ) -> Self {
+        self.policy = policy;
         self
     }
 
@@ -275,6 +298,10 @@ impl Publisher {
             return self.run_rdf(handle, root, job).await;
         }
         let mut plan = Plan::read(self.dataset.clone(), handle).await?;
+        // Collection, documentation and planning recorded their issues in
+        // the plan; a fail-fast build stops at the first before rendering.
+        self.policy.admit_all(&plan.quality)?;
+        plan.policy = self.policy;
         let paired_pdf =
             paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
                 .await?;
@@ -315,7 +342,7 @@ impl Publisher {
             &plan.job_subject(),
             &destination,
             &job,
-            self.failure_mode,
+            self.policy,
         )
         .await?;
         let result = async {
@@ -374,12 +401,8 @@ impl Publisher {
                 crate::publication::Renderer::SpecificationPages
             {
                 Some(
-                    specification::pages::write(
-                        plan,
-                        &stage.path,
-                        self.failure_mode,
-                    )
-                    .await?,
+                    specification::pages::write(plan, &stage.path, self.policy)
+                        .await?,
                 )
             } else {
                 None
@@ -391,7 +414,7 @@ impl Publisher {
                             plan,
                             &stage.path,
                             &destination,
-                            self.failure_mode,
+                            self.policy,
                             self.book_executable.as_deref(),
                             self.book_jobs,
                         ))
@@ -400,15 +423,24 @@ impl Publisher {
                 } else {
                     None
                 };
-            let diagnostics = if let Some((_, diagnostics)) = &book_files {
-                diagnostics.clone()
-            } else if let Some((_, diagnostics)) = &page_files {
-                diagnostics.clone()
-            } else if website_files.is_some() {
-                plan.quality.clone()
+            // Every issue of this publication: those recorded in the plan and
+            // those the renderer found.
+            let mut diagnostics = plan.quality.clone();
+            if let Some((_, rendered)) = &book_files {
+                diagnostics.extend(rendered.iter().cloned());
+            } else if let Some((_, rendered)) = &page_files {
+                diagnostics.extend(rendered.iter().cloned());
+            } else if let Some((_, catalog)) = &website_files {
+                diagnostics.extend(catalog.issues()?);
             } else {
-                content::write(plan, &stage.path, self.failure_mode).await?
-            };
+                let rendered =
+                    content::write(plan, &stage.path, self.policy).await?;
+                diagnostics.extend(
+                    rendered
+                        .into_iter()
+                        .filter(|issue| !plan.quality.contains(issue)),
+                );
+            }
             if plan.is_html() {
                 let style = if matches!(
                     plan.renderer.as_str(),
@@ -478,7 +510,7 @@ impl Publisher {
                 crate::publication::icon::write_licenses(&stage.path).await?,
             );
             manifest.diagnostics = diagnostics;
-            manifest.failure_mode = self.failure_mode;
+            manifest.policy = self.policy;
             let metadata = serde_yaml::to_string(&manifest)?;
             ensure!(
                 metadata.len() as u64 <= files::METADATA_LIMIT,

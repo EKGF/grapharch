@@ -416,8 +416,8 @@ ga:ExternalLink a owl:NamedIndividual , ga:ReferenceKind ;
 ga:BrokenLink a owl:NamedIndividual , ga:ReferenceKind ;
     rdfs:label "Broken"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A reference that resolves to nothing; it fails the build under ga:StrictLinks and renders as text with a diagnostic under ga:LenientLinks."@en ;
-    dct:description "A reference that resolves to nothing; it fails the build under ga:StrictLinks and renders as text with a diagnostic under ga:LenientLinks."@en .
+    skos:definition "A reference that resolves to nothing; it renders as text and is reported as an unresolved-reference quality issue."@en ;
+    dct:description "A reference that resolves to nothing; it renders as text and is reported as an unresolved-reference quality issue."@en .
 
 ga:referenceKind a owl:ObjectProperty ;
     rdfs:label "Reference kind"@en ;
@@ -426,58 +426,6 @@ ga:referenceKind a owl:ObjectProperty ;
     dct:description "Identifies the classified kind of a reference."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range ga:ReferenceKind .
-
-ga:LinkPolicy a owl:Class ;
-    rdfs:label "Link policy"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Whether a reference that resolves to nothing fails the build of a publication."@en ;
-    dct:description "Whether a reference that resolves to nothing fails the build of a publication."@en .
-
-ga:StrictLinks a owl:NamedIndividual , ga:LinkPolicy ;
-    rdfs:label "Strict"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A broken reference fails the build; the default for configured publications and for grapharch build --strict."@en ;
-    dct:description "A broken reference fails the build; the default for configured publications and for grapharch build --strict."@en .
-
-ga:LenientLinks a owl:NamedIndividual , ga:LinkPolicy ;
-    rdfs:label "Lenient"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A broken reference renders as text and raw HTML in Markdown is dropped, each recorded as a diagnostic; the default for zero-configuration builds."@en ;
-    dct:description "A broken reference renders as text and raw HTML in Markdown is dropped, each recorded as a diagnostic; the default for zero-configuration builds."@en .
-
-ga:linkPolicy a owl:ObjectProperty ;
-    rdfs:label "Link policy"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Selects whether broken references fail the publication of a project."@en ;
-    dct:description "Selects whether broken references fail the publication of a project."@en ;
-    rdfs:domain ga:Project ;
-    rdfs:range ga:LinkPolicy .
-
-ga:HeadingPolicy a owl:Class ;
-    rdfs:label "Heading policy"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Whether a Markdown heading that skips an intermediate level fails the build of a publication."@en ;
-    dct:description "Whether a Markdown heading that skips an intermediate level fails the build of a publication."@en .
-
-ga:StrictHeadings a owl:NamedIndividual , ga:HeadingPolicy ;
-    rdfs:label "Strict"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A Markdown heading that skips an intermediate level fails the build; the default for configured publications and for grapharch build --strict."@en ;
-    dct:description "A Markdown heading that skips an intermediate level fails the build; the default for configured publications and for grapharch build --strict."@en .
-
-ga:LenientHeadings a owl:NamedIndividual , ga:HeadingPolicy ;
-    rdfs:label "Lenient"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A Markdown heading that skips an intermediate level renders as authored on the website with a markdown-heading-level-skipped warning, while the PDF outline places it one level below its nearest shallower heading; the default for imported MkDocs sites and zero-configuration builds."@en ;
-    dct:description "A Markdown heading that skips an intermediate level renders as authored on the website with a markdown-heading-level-skipped warning, while the PDF outline places it one level below its nearest shallower heading; the default for imported MkDocs sites and zero-configuration builds."@en .
-
-ga:headingPolicy a owl:ObjectProperty ;
-    rdfs:label "Heading policy"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Selects whether Markdown headings that skip a level fail the publication of a project."@en ;
-    dct:description "Selects whether Markdown headings that skip a level fail the publication of a project."@en ;
-    rdfs:domain ga:Project ;
-    rdfs:range ga:HeadingPolicy .
 
 ga:repositoryFileExists a owl:DatatypeProperty ;
     rdfs:label "Repository file exists"@en ;
@@ -852,7 +800,7 @@ ga:sourceLine a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The one-based line of the source observation."@en ;
     dct:description "The one-based line of the source observation."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ga:Diagnostic ) ] ;
     rdfs:range xsd:positiveInteger .
 
 ga:sourceColumn a owl:DatatypeProperty ;

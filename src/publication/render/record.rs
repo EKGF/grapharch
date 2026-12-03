@@ -2,7 +2,7 @@ use {
     super::{PublishOutcome, job_subject::JobSubject},
     crate::publication::{
         RDF_TYPE,
-        diagnostics::{Diagnostic, FailureMode, Severity},
+        diagnostics::{Diagnostic, Severity},
         term,
     },
     anyhow::Result,
@@ -16,7 +16,7 @@ pub(super) async fn begin(
     plan: &JobSubject,
     directory: &Path,
     job: &str,
-    mode: FailureMode,
+    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<()> {
     let id = NamedNode::new(format!("urn:grapharch:publication:{job}"))?;
     let directory = url::Url::from_directory_path(directory).map_err(|_| {
@@ -30,11 +30,7 @@ pub(super) async fn begin(
         ),
         (
             term("executionPolicy"),
-            Literal::new_simple_literal(match mode {
-                FailureMode::FailFast => "fail-fast",
-                FailureMode::KeepGoing => "keep-going",
-            })
-            .into(),
+            Literal::new_simple_literal(policy.to_string()).into(),
         ),
         (term("project"), plan.project.clone().into()),
         (term("target"), plan.target.clone().into()),
@@ -136,13 +132,12 @@ async fn finish(
             publication.manifest.diagnostics.clone()
         },
         Err(error) => {
-            vec![Diagnostic {
-                severity:        Severity::Error,
-                code:            "publication-failed".into(),
-                message:         format!("{error:#}"),
-                reference:       String::new(),
-                source_fragment: None,
-            }]
+            vec![Diagnostic::new(
+                Severity::Error,
+                "publication-failed",
+                format!("{error:#}"),
+                "",
+            )]
         },
         _ => Vec::new(),
     };

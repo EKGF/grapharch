@@ -148,7 +148,7 @@ only graph authority metadata is tested with another publisher name and accent.
 ## Published W3C document collection
 
 ```bash
-cargo run --example publish_showcase -- --w3c --keep-going
+cargo run --example publish_showcase -- --w3c
 cargo run -- publication collect --store /tmp/grapharch-w3c --project urn:w3c:project --collector urn:w3c:collector --kind w3c-specification --source examples/w3c-rdf12-n-triples/source.html --source-url https://www.w3.org/TR/2026/WD-rdf12-n-triples-20261023/
 ```
 

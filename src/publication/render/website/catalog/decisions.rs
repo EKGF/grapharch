@@ -74,14 +74,19 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
         }
         let lookup =
             super::super::reference_lookup::PageLookup { page, catalog };
-        // A broken reference under the strict policy fails when the page
-        // renders, with the page's own context; record only decisions here.
-        if let Ok(classification) = ReferenceClassifier::new(
-            &lookup,
-            catalog.link_policy,
-        )
-        .classify(&original, &page.source, &page.route, false)
-        {
+        // A lookup failure surfaces when the page renders, with the page's
+        // own context; record only decisions here.
+        if let Ok(classification) = ReferenceClassifier::new(&lookup).classify(
+            &original,
+            &page.source,
+            &page.route,
+            false,
+        ) {
+            // Every broken reference is known before any page renders, so
+            // the report and its links are complete on every page.
+            if let Some(issue) = classification.issue(&original, &page.source) {
+                catalog.issues.report(issue)?;
+            }
             decisions.insert((source, original), classification);
         }
     }

@@ -118,6 +118,9 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
     let source_revision = restored.snapshot_for(project).await?;
     let strict = Publisher::new(restored.clone())
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_policy(
+            grapharch::publication::build_policy::BuildPolicy::FailFast,
+        )
         .render(&plan, temp.path())
         .await;
     assert!(
@@ -129,9 +132,7 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
     );
     let outcome = Publisher::new(restored.clone())
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
-        .with_failure_mode(
-            grapharch::publication::diagnostics::FailureMode::KeepGoing,
-        )
+        .with_policy(grapharch::publication::build_policy::BuildPolicy::Lenient)
         .render(&plan, temp.path())
         .await?;
     let PublishOutcome::Published(publication) = outcome else {

@@ -19,7 +19,7 @@ use {
         model::Plan,
     },
     crate::publication::{
-        diagnostics::{Diagnostic, FailureMode, Severity},
+        diagnostics::{Diagnostic, Severity},
         native_html::{self, Links},
     },
     anyhow::{Result, ensure},
@@ -36,7 +36,7 @@ pub(super) const STYLE: &str = include_str!("style.css");
 pub(super) async fn write(
     plan: &Plan,
     stage: &Path,
-    mode: FailureMode,
+    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<Vec<Diagnostic>> {
     // Validate publication identity before emitting any visible generation.
     let header = metadata::header(plan).await?;
@@ -83,7 +83,7 @@ pub(super) async fn write(
             if !navigation &&
                 !matches!(entry.kind.as_str(), "abstract" | "status")
             {
-                diagnostics = toc(&mut file, plan, mode).await?;
+                diagnostics = toc(&mut file, plan, policy).await?;
                 navigation = true;
             }
             let id = plan.anchor(&entry.placement, None);
@@ -135,7 +135,7 @@ pub(super) async fn write(
         file.write_all(b"</section>\n").await?;
     }
     if !navigation {
-        diagnostics = toc(&mut file, plan, mode).await?;
+        diagnostics = toc(&mut file, plan, policy).await?;
     }
     if !plan.quality.is_empty() {
         let title = outline.component("appendix", "Quality issues", 1)?;
@@ -189,7 +189,7 @@ pub(super) async fn write(
 async fn toc(
     file: &mut BufWriter<File>,
     plan: &Plan,
-    mode: FailureMode,
+    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<Vec<Diagnostic>> {
     file.write_all(b"<nav id=\"toc\" class=\"toc\" role=\"doc-toc\" aria-labelledby=\"toc-title\"><h2 id=\"toc-title\">Table of Contents</h2>").await?;
     file.write_all(include_str!("navigation.html").as_bytes())
@@ -321,27 +321,31 @@ async fn toc(
     let mut seen_errors = HashSet::new();
     for (link, source) in links {
         if let Some(id) = link.strip_prefix('#') &&
-            !ids.contains(id)
+            !ids.contains(id) &&
+            seen_errors.insert((link.clone(), source.clone()))
         {
             ensure!(
-                mode == FailureMode::KeepGoing,
-                "unresolved native reference {link}"
+                diagnostics.len() < 1024,
+                "diagnostic budget exceeded"
             );
-            if seen_errors.insert((link.clone(), source.clone())) {
-                ensure!(
-                    diagnostics.len() < 1024,
-                    "diagnostic budget exceeded"
-                );
-                diagnostics.push(Diagnostic {
-                    severity:        Severity::Error,
-                    code:            "unresolved-native-reference".into(),
-                    message:         format!(
-                        "No selected content defines the anchor {link}"
+            diagnostics.push(
+                policy.admit(
+                    Diagnostic::new(
+                        Severity::Error,
+                        "unresolved-native-reference",
+                        format!(
+                            "No selected content defines the anchor {link}; \
+                             the link is rendered as text"
+                        ),
+                        link,
+                    )
+                    .in_fragment(source)
+                    .suggest(
+                        "Link to a heading or anchor that a selected fragment \
+                         defines, or select the fragment that defines it",
                     ),
-                    reference:       link,
-                    source_fragment: Some(source),
-                });
-            }
+                )?,
+            );
         }
     }
     if !plan.quality.is_empty() {

@@ -1,5 +1,8 @@
 //! What a reference points at, and the href a renderer writes for it.
-use url::Url;
+use {
+    crate::publication::diagnostics::{Diagnostic, Severity, SourceLocation},
+    url::Url,
+};
 
 /// A forge object a URL names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,5 +109,43 @@ impl Classification {
             kind: ReferenceKind::Broken(reason.into()),
             href: None,
         }
+    }
+
+    /// The quality issue of a reference `original` written in the page with
+    /// source `source`, if this classification is one: a broken reference
+    /// renders as text, a disallowed remote image as its alternative text.
+    pub(crate) fn issue(
+        &self,
+        original: &str,
+        source: &str,
+    ) -> Option<Diagnostic> {
+        let (code, message, fix) = match &self.kind {
+            ReferenceKind::Broken(reason) => {
+                (
+                    "unresolved-reference",
+                    format!("{reason}; the link is rendered as text"),
+                    "Point the link at a page, heading or file this \
+                     publication contains, or remove it",
+                )
+            },
+            ReferenceKind::RemoteImage(RemoteImageState::Disallowed) => {
+                (
+                    "remote-image-disallowed",
+                    format!(
+                        "remote image {original} is from a host not on the \
+                         ga:remoteImageSource allowlist; its alternative text \
+                         is shown instead"
+                    ),
+                    "Add the host to ga:remoteImageSource, or store the image \
+                     beside the page",
+                )
+            },
+            _ => return None,
+        };
+        Some(
+            Diagnostic::new(Severity::Error, code, message, original)
+                .at(SourceLocation::file(source))
+                .suggest(fix),
+        )
     }
 }

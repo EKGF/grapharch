@@ -66,9 +66,9 @@ anchors, and representative grammar, tables, and source blocks.
 
 The specialized published-document collector is an initial migration path and a
 way to populate behavioral tests. The RDF 1.2 source contains a broken
-`#must-signal-errors` reference. Fail-fast rendering rejects it; explicit
-keep-going rendering records a KG diagnostic, includes an HTML/PDF addendum, and
-the CLI exits unsuccessfully after producing the preview. It does not substitute for importing a ReSpec
+`#must-signal-errors` reference. Fail-fast rendering rejects it; the default
+lenient rendering records a KG diagnostic and includes an HTML/PDF addendum, and
+a `--strict` build exits unsuccessfully after producing the preview. It does not substitute for importing a ReSpec
 authoring repository. Source markup is retained as provenance; rendered sections
 are independently identified fragments, not an opaque copy of the original page.
 

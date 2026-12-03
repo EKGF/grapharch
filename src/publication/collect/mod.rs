@@ -120,13 +120,12 @@ pub trait Collector: Send + Sync {
                 let error = error
                     .context(format!("failed to collect {}", identity.source));
                 stream.abort().await?;
-                let diagnostic = super::diagnostics::Diagnostic {
-                    severity:        super::diagnostics::Severity::Error,
-                    code:            "collection-failed".into(),
-                    message:         format!("{error:#}"),
-                    reference:       identity.source.into(),
-                    source_fragment: None,
-                };
+                let diagnostic = super::diagnostics::Diagnostic::new(
+                    super::diagnostics::Severity::Error,
+                    "collection-failed",
+                    format!("{error:#}"),
+                    identity.source,
+                );
                 if let Err(record_error) = writer
                     .record_diagnostic(
                         identity.project,
@@ -152,86 +151,31 @@ pub trait Collector: Send + Sync {
     }
 }
 
-/// Completed independent work and retained errors from a collector batch.
-pub struct CollectionReport {
-    /// Successfully completed inputs.
-    pub completed: usize,
-    /// Errors that prevent a clean project build.
-    pub errors:    Vec<super::diagnostics::Diagnostic>,
-}
-
-/// Schedule a lazy collector iterator with bounded concurrency, failing fast.
+/// Schedule a lazy collector iterator with bounded concurrency. A collector
+/// that fails could not produce its source at all; content errors inside a
+/// source are quality issues the collector records itself.
 pub async fn collect_all(
     work: impl IntoIterator<Item = Arc<dyn Collector>>,
     writer: &GraphWriter,
     concurrency: usize,
 ) -> Result<()> {
-    collect_all_with_mode(
-        work,
-        writer,
-        concurrency,
-        super::diagnostics::FailureMode::FailFast,
-    )
-    .await?;
-    Ok(())
-}
-
-/// Continue independent inputs only when explicitly requested. Failed inputs
-/// still block assembly; errors are recorded as KG documentation fragments.
-pub async fn collect_all_with_mode(
-    work: impl IntoIterator<Item = Arc<dyn Collector>>,
-    writer: &GraphWriter,
-    concurrency: usize,
-    mode: super::diagnostics::FailureMode,
-) -> Result<CollectionReport> {
     ensure!(
         concurrency > 0,
         "collector concurrency must be positive"
     );
     let mut tasks = JoinSet::new();
-    let mut report = CollectionReport { completed: 0, errors: Vec::new() };
     for collector in work {
         if tasks.len() == concurrency {
-            outcome(
-                tasks.join_next().await.ok_or_else(|| {
-                    anyhow::anyhow!("collector task missing")
-                })??,
-                mode,
-                &mut report,
-            )?;
+            tasks
+                .join_next()
+                .await
+                .ok_or_else(|| anyhow::anyhow!("collector task missing"))???;
         }
         let writer = writer.clone();
         tasks.spawn(async move { collector.collect(&writer).await });
     }
     while let Some(result) = tasks.join_next().await {
-        outcome(result?, mode, &mut report)?;
-    }
-    Ok(report)
-}
-
-fn outcome(
-    result: Result<()>,
-    mode: super::diagnostics::FailureMode,
-    report: &mut CollectionReport,
-) -> Result<()> {
-    match result {
-        Ok(()) => report.completed += 1,
-        Err(error) if mode == super::diagnostics::FailureMode::FailFast => {
-            return Err(error)
-        },
-        Err(error) => {
-            ensure!(
-                report.errors.len() < 1024,
-                "collector diagnostic budget exceeded"
-            );
-            report.errors.push(super::diagnostics::Diagnostic {
-                severity:        super::diagnostics::Severity::Error,
-                code:            "collection-failed".into(),
-                message:         format!("{error:#}"),
-                reference:       String::new(),
-                source_fragment: None,
-            });
-        },
+        result??;
     }
     Ok(())
 }
