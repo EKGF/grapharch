@@ -62,13 +62,11 @@ impl UmbrellaHeader<'_> {
          Arrow keys adjust the width; Enter resets it.\"></div>";
     /// Applies a saved rail width before first paint, clamped as the resizer
     /// clamps it, so that no column edge moves once the page shows.
-    pub(super) const RAIL_PREPAINT: &'static str =
-        "<script data-sidebar-prepaint>(()=>{let \
-         w;try{w=Number(localStorage.getItem('grapharch:sidebar-width'\
-         ))}catch{return}if(!(w>=180&&w<=560))return;w=Math.min(w,Math.\
-         min(560,Math.max(180,Math.floor(innerWidth*.38))));document.\
-         documentElement.style.setProperty('--sidebar-width-preference',w+'px'\
-         )})()</script>";
+    pub(super) const RAIL_PREPAINT: &'static str = concat!(
+        "<script data-sidebar-prepaint>",
+        include_str!("sidebar-prepaint.js"),
+        "</script>"
+    );
     /// The custom property the page grid derives its rail width from; the
     /// sidebar resizer sets it on the document root.
     pub(super) const RAIL_PROPERTY: &'static str = "--sidebar-width-preference";
