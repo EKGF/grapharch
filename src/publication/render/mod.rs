@@ -132,8 +132,24 @@ impl Publication {
     /// Report every issue, print the one-line summary with the report path,
     /// and fail when the build policy says the issues fail the build. Call it
     /// after all output is written.
-    pub fn conclude(&self) -> Result<()> {
-        let verdict = self.manifest.verdict();
+    pub fn conclude(&self) -> Result<()> { self.conclude_with(&[]) }
+
+    /// [`Self::conclude`], counting the issues of publications built beside
+    /// this one, such as a website's specifications.
+    pub fn conclude_with(
+        &self,
+        beside: &[crate::publication::diagnostics::Diagnostic],
+    ) -> Result<()> {
+        for issue in beside {
+            eprintln!("{issue}");
+        }
+        let verdict = self
+            .manifest
+            .policy
+            .verdict(self.manifest.diagnostics.iter().chain(beside));
+        for issue in &self.manifest.diagnostics {
+            eprintln!("{issue}");
+        }
         eprintln!(
             "{}",
             verdict.summary(self.quality_report().as_deref())

@@ -1079,7 +1079,7 @@ ga:executionPolicy a owl:DatatypeProperty ;
     dct:description "Records whether an operation stops at the first error or continues to collect diagnostics and produce permitted diagnostic output."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string ;
-    skos:scopeNote "Current policy values are lenient, strict=error, strict=warning and fail-fast. Lenient and strict publish every artifact with its quality issues; strict then reports an unsuccessful build when an issue reaches its severity threshold, and fail-fast stops at the first warning or error."@en .
+    skos:scopeNote "Values are lenient, strict=error, strict=warning and fail-fast; see the build policy usage guide."@en .
 
 ga:field a owl:DatatypeProperty ;
     rdfs:label "Metadata field"@en ;

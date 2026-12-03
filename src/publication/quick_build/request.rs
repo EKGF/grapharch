@@ -83,6 +83,8 @@ impl BuildRequest {
         else {
             anyhow::bail!("publication was superseded")
         };
+        // bounded: each specification publication's issue budget.
+        let mut extra_issues = Vec::new();
         if let Some(specifications) = &specifications {
             let project = crate::publication::view::RevisionView::new(
                 dataset.clone(),
@@ -96,8 +98,8 @@ impl BuildRequest {
             );
             let title =
                 crate::publication::render::page_title(&view, &project).await?;
-            specifications
-                .render(&publication.directory, &title, &project)
+            extra_issues = specifications
+                .render(&publication.directory, &title, &project, policy)
                 .await?;
         }
         let graph = self.output.join("documentation.nq");
@@ -125,7 +127,7 @@ impl BuildRequest {
                 .await?
                 .display()
         );
-        publication.conclude()
+        publication.conclude_with(&extra_issues)
     }
 
     /// Retain the complete plan so it can be rendered after source removal.
