@@ -27,6 +27,9 @@ use {
 /// the document's sections and their subsections.
 const OUTLINE_DEPTH: usize = 2;
 
+/// The breadcrumb of a specification beneath its ontology's page.
+const SPECIFICATION_CRUMB: &str = "Specification";
+
 /// Every integrated specification of the website, by the route of its
 /// document, with the Data page of its ontology.
 pub(super) struct IntegratedSpecifications(BTreeMap<String, NamedNode>);
@@ -113,11 +116,7 @@ impl IntegratedSpecification<'_> {
             catalog.navigation(self.page, &prefix)?
         };
         let body = format!(
-            "<p class=\"specification-context\"><a \
-             href=\"{prefix}{}\">{}</a></p><div \
-             class=\"integrated-specification\"{}>{}</div>",
-            esc(&owner.route),
-            esc(&format!("Back to {}", owner.title)),
+            "<div class=\"integrated-specification\"{}>{}</div>",
             document
                 .color
                 .as_deref()
@@ -140,6 +139,7 @@ impl IntegratedSpecification<'_> {
             navigation:       &navigation,
             breadcrumb_root:  None,
             breadcrumbs:      &breadcrumbs,
+            trail_label:      Some(SPECIFICATION_CRUMB),
             heading:          "",
             body:             &body,
             gallery:          "",

@@ -1,7 +1,8 @@
 /* Project sites use ordinary Markdown headings as hero, sections and cards. */
 .theme-ekgf.project-website{background:#fff}
 .project-website .project-layout{display:block;max-width:none;padding:0}
-.project-website main{padding:0;max-width:none;min-width:0}
+/* A project landing page runs full width; a page in the sidebar layout keeps the documentation rhythm. */
+.project-website :not(.site-layout)>main{padding:0;max-width:none;min-width:0}
 .project-website main>article{max-width:none}
 .project-hero{padding:9rem 1.5rem;background:linear-gradient(135deg,#4051b50d,#fff 75%);border-bottom:1px solid var(--line);text-align:center}
 .project-container{max-width:var(--content-width);margin:auto}

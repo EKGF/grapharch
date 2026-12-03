@@ -18,6 +18,8 @@ pub(super) struct Page<'a> {
     pub navigation:       &'a str,
     pub breadcrumb_root:  Option<(&'a str, &'a str)>,
     pub breadcrumbs:      &'a str,
+    /// The breadcrumb trail's last entry where it is not the page title.
+    pub trail_label:      Option<&'a str>,
     pub heading:          &'a str,
     pub body:             &'a str,
     pub gallery:          &'a str,
@@ -326,7 +328,7 @@ pub(super) fn render(
              aria-hidden=\"true\">/</span>{breadcrumbs}<span>{}</span></div>",
             esc(root_route),
             esc(root_label),
-            esc(page.title)
+            esc(page.trail_label.unwrap_or(page.title))
         )
     };
     let neighbors = if project_page || !header.chrome.page_neighbors() {

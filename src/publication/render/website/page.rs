@@ -230,6 +230,7 @@ impl PageWriter<'_> {
                 prefix: &prefix,
                 navigation: &navigation,
                 breadcrumbs: &breadcrumbs,
+                trail_label: None,
                 heading: &heading,
                 body: &match self.catalog.last_updated.get(&page.source) {
                     Some(date) => {

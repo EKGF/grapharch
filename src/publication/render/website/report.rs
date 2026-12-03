@@ -51,6 +51,7 @@ impl Report<'_> {
             prefix: "./",
             navigation: &navigation,
             breadcrumbs: "",
+            trail_label: None,
             heading: "",
             body: content,
             gallery: "",

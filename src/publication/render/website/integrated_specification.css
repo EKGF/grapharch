@@ -1,7 +1,6 @@
 /* A specification rendered inside the website: the standards-style document
    keeps its structure and authority colour, on the site's own tokens so the
    light and dark schemes both apply. */
-.specification-context{margin:0 0 24px;font-size:.85rem}.specification-context a{color:var(--muted);text-decoration:none}.specification-context a::before{content:"← "}.specification-context a:hover{color:var(--accent)}
 .integrated-specification{--authority-color:var(--accent);overflow-wrap:anywhere}
 .integrated-specification :is(h2,h3,h4,h5,h6){position:relative}
 .integrated-specification :is(h2,h3,h4,h5,h6)>.self-link{position:absolute;right:100%;top:0;width:1.25em;padding-right:.25em;font-size:.85em;text-align:center;text-decoration:none;opacity:0}
@@ -22,5 +21,5 @@
 .integrated-specification .toc-number{font-variant-numeric:tabular-nums}
 .integrated-specification .ga-table-figure{margin:24px 0}.integrated-specification .ga-table-figure>figcaption{font-weight:600;margin:0 0 10px;text-align:center}
 .integrated-specification .quality-evidence{margin:12px 0 16px;padding:12px 16px;border-left:3px solid var(--line);background:var(--soft)}
-@media print{.specification-context{display:none}.integrated-specification .self-link{display:none}}
+@media print{.integrated-specification .self-link{display:none}}
 .page-outline a{overflow-wrap:anywhere}
