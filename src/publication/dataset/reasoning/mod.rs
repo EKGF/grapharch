@@ -1,6 +1,6 @@
 //! Store adapter for the exact two-rule RDFS executor.
 use {
-    super::{Dataset, Rows, identity, original_graph},
+    super::{CONTROL, Dataset, Rows, identity, original_graph},
     crate::publication::term,
     inference_engine::reasoning::{
         Evidence,
@@ -79,8 +79,9 @@ impl Adapter {
         let result: io::Result<()> = async {
             let pattern = Dataset::logical_pattern(&snapshot, "?s ?p ?o", 0);
             let query = format!(
-                "SELECT ?s ?p ?o WHERE {{ {pattern} FILTER(?_original0 = {}) \
-                 }}",
+                "SELECT ?s ?p ?o WHERE {{ {pattern} GRAPH <{CONTROL}> {{ \
+                 ?_physical0 {} {} }} }}",
+                term("original"),
                 original_graph(&selected)
             );
             let mut rows =

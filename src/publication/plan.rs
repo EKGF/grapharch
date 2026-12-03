@@ -76,7 +76,7 @@ impl TargetPlanner {
         let mut rows = self
             .dataset
             .select(format!(
-                "SELECT ?_owner0 WHERE {{ {registered} }} LIMIT 1"
+                "SELECT ?_physical0 WHERE {{ {registered} }} LIMIT 1"
             ))
             .await?;
         ensure!(

@@ -33,22 +33,47 @@ impl Dataset {
     /// contributions. Use distinct discriminators for joins. Pattern text
     /// is SPARQL authored by the caller; source-native text must be
     /// represented as escaped RDF terms.
+    ///
+    /// The pattern binds `?_physical{discriminator}`, the physical graph that
+    /// holds the matched assertion. Snapshot membership is a `FILTER EXISTS`
+    /// on that graph, so the evaluator matches the caller's selective
+    /// pattern first and then checks each candidate graph with point
+    /// lookups: each nested `EXISTS` holds one quad pattern whose subject or
+    /// object the enclosing level has bound, so no level is evaluated as an
+    /// unbound scan or hash join over all contributions. A physical graph
+    /// belongs to exactly one attempt, one version
+    /// and, within a snapshot, at most one owner, so the filter keeps the
+    /// solution multiplicity of the equivalent join. Joining the membership
+    /// chain instead let the planner enumerate every visible contribution
+    /// for each outer solution, which made optional and negated logical
+    /// patterns quadratic in the number of contributions. Reach the
+    /// contribution's attempt through [`Self::logical_attempt`].
     pub fn logical_pattern(
         snapshot: &NamedNode,
         pattern: &str,
         discriminator: u16,
     ) -> String {
         format!(
-            "GRAPH {snapshot} {{ ?_owner{discriminator} {} \
-             ?_version{discriminator} }} GRAPH <{CONTROL}> {{ \
-             ?_version{discriminator} {} ?_attempt{discriminator} . \
-             ?_physical{discriminator} {} ?_attempt{discriminator} ; {} \
-             ?_original{discriminator} }} GRAPH ?_physical{discriminator} {{ \
-             {pattern} }}",
-            term("head"),
-            term("data"),
+            "GRAPH ?_physical{discriminator} {{ {pattern} }} FILTER EXISTS {{ \
+             GRAPH <{CONTROL}> {{ ?_physical{discriminator} {} \
+             ?_attempt{discriminator} }} FILTER EXISTS {{ GRAPH <{CONTROL}> \
+             {{ ?_version{discriminator} {} ?_attempt{discriminator} }} \
+             FILTER EXISTS {{ GRAPH {snapshot} {{ ?_owner{discriminator} {} \
+             ?_version{discriminator} }} }} }} }}",
             term("attempt"),
-            term("original")
+            term("data"),
+            term("head"),
+        )
+    }
+
+    /// Control-graph triples binding `?_attempt{discriminator}` to the
+    /// attempt that wrote the physical graph matched by the
+    /// [`Self::logical_pattern`] with the same discriminator. Place them
+    /// inside a `GRAPH <urn:grapharch:control>` block.
+    pub fn logical_attempt(discriminator: u16) -> String {
+        format!(
+            "?_physical{discriminator} {} ?_attempt{discriminator} .",
+            term("attempt")
         )
     }
 
@@ -68,20 +93,30 @@ impl Dataset {
         let store = self.store.clone();
         let (sender, receiver) = mpsc::channel(2);
         let task = tokio::task::spawn_blocking(move || {
+            let started = std::time::Instant::now();
             let QueryResults::Solutions(rows) = store.query(query.as_str())?
             else {
                 anyhow::bail!("expected SELECT query")
             };
+            let mut count = 0_usize;
             for row in rows {
+                count += 1;
                 let row = row?;
                 ensure!(
                     row.len() <= 32,
                     "query exceeds projected-column limit"
                 );
                 if sender.blocking_send(row).is_err() {
-                    return Ok(());
+                    break;
                 }
             }
+            tracing::debug!(
+                target: "grapharch::sparql",
+                elapsed_us = started.elapsed().as_micros(),
+                rows = count,
+                %query,
+                "SPARQL SELECT finished"
+            );
             Ok(())
         });
         Ok(Rows { receiver, task: Some(task) })

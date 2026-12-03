@@ -127,8 +127,9 @@ pub(super) async fn collectors(
     let mut rows = dataset
         .select(format!(
             "SELECT DISTINCT ?url ?sha WHERE {{ {pattern} GRAPH \
-             <urn:grapharch:control> {{ ?_attempt0 {} \
+             <urn:grapharch:control> {{ {} ?_attempt0 {} \
              <urn:grapharch:git-provenance> }} }} ORDER BY ?url ?sha LIMIT {}",
+            Dataset::logical_attempt(0),
             term("collector"),
             4 * MAX_REPOSITORIES + 1
         ))

@@ -39,7 +39,8 @@ pub(super) async fn append(
     .map(|iri| format!("<{iri}>"))
     .join(" ");
     let source = format!(
-        "GRAPH <{CONTROL}> {{ ?_attempt0 {} \"collect\" }}",
+        "GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" }}",
+        Dataset::logical_attempt(0),
         term("stage")
     );
     let mut groups = dataset
@@ -74,11 +75,12 @@ pub(super) async fn append(
         let mut rows = dataset
             .select(format!(
                 "SELECT DISTINCT ?value ?origin ?location WHERE {{ {values} \
-                 GRAPH <{CONTROL}> {{ ?_attempt0 {} \"collect\" ; {} ?origin \
-                 }} FILTER(isLiteral(?value) && LCASE(LANG(?value)) = \
+                 GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} \
+                 ?origin }} FILTER(isLiteral(?value) && LCASE(LANG(?value)) = \
                  {language} && DATATYPE(?value) = {datatype}) \
                  BIND(IRI(STR(?origin)) AS ?artifact) OPTIONAL {{ {location} \
                  }} }} ORDER BY ?value ?origin ?location LIMIT 129",
+                Dataset::logical_attempt(0),
                 term("stage"),
                 term("source")
             ))

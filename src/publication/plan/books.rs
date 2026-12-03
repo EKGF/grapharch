@@ -31,7 +31,7 @@ pub(super) async fn append(
         );
         let mut rows = dataset
             .select(format!(
-                "SELECT ?_owner0 WHERE {{ {types} }} LIMIT 1"
+                "SELECT ?_physical0 WHERE {{ {types} }} LIMIT 1"
             ))
             .await?;
         let ontology = rows.next().await?.is_some();

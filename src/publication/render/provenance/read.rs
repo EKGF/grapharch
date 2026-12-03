@@ -10,7 +10,8 @@ use {
 pub(super) const PROV: &str = "http://www.w3.org/ns/prov#";
 const DCT: &str = "http://purl.org/dc/terms/";
 pub(super) const SCHEMA: &str = "https://schema.org/";
-pub(super) const CONTROL: &str = "GRAPH <urn:grapharch:control> { ?_attempt0 \
+pub(super) const CONTROL: &str = "GRAPH <urn:grapharch:control> { ?_physical0 \
+                                  <https://ekgf.org/ontology/grapharch#attempt> ?_attempt0 . ?_attempt0 \
                                   <https://ekgf.org/ontology/grapharch#collector> \
                                   <urn:grapharch:git-provenance> }";
 

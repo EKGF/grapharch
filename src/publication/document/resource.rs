@@ -102,7 +102,7 @@ impl ResourceDocumentor {
             let mut current = self
                 .dataset
                 .select(format!(
-                    "SELECT ?_owner0 WHERE {{ {pattern} }} LIMIT 1"
+                    "SELECT ?_physical0 WHERE {{ {pattern} }} LIMIT 1"
                 ))
                 .await?;
             if current.next().await?.is_none() {
