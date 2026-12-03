@@ -44,7 +44,8 @@ impl Topics<'_> {
         stream: &mut ContributionStream,
         source: &RdfSource,
     ) -> Result<()> {
-        let mut order = 0u32;
+        // Order 0 is the ontology summary's, on an ontology's page.
+        let mut order = 1u32;
         for subject in &source.terms {
             self.subject(stream, subject, None, order).await?;
             order += 1;

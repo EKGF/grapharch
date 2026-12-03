@@ -4,8 +4,9 @@ use {
     super::{
         discover::Inventory,
         document::{has_home, label},
+        ontology_home::OntologyHome,
         quads::{quad, title_quad},
-        rdf_models::ModelIndexes,
+        rdf_models::{ModelIndexes, ModelKind},
         rdf_sources::RdfSource,
     },
     crate::publication::{
@@ -47,7 +48,7 @@ pub(super) async fn rdf_pages(
     inventory: &Inventory,
     has_code: bool,
     class_diagrams: ClassDiagrams,
-) -> Result<()> {
+) -> Result<Vec<OntologyHome>> {
     let snapshot = dataset
         .snapshot_document_input_for(project.as_str())
         .await?;
@@ -89,8 +90,10 @@ pub(super) async fn rdf_pages(
         snapshot,
     };
     let mut models = ModelIndexes::default();
+    // bounded: one per ontology page, within the model index budget.
+    let mut ontologies = Vec::new();
     for source in sources.iter().filter(|source| source.has_page()) {
-        context.write(source, &mut models).await?;
+        ontologies.extend(context.write(source, &mut models).await?);
     }
     models.write(writer, project).await?;
     ensure!(
@@ -103,7 +106,7 @@ pub(super) async fn rdf_pages(
         "no named typed RDF resources, Markdown pages or Rust source found; \
          select supported documentation sources"
     );
-    Ok(())
+    Ok(ontologies)
 }
 
 /// Every named typed subject, for links between reference pages.
@@ -164,11 +167,13 @@ impl Context<'_> {
         }))
     }
 
+    /// Write the file's page; an ontology's page is returned for its
+    /// summary and specification.
     async fn write(
         &self,
         source: &RdfSource,
         models: &mut ModelIndexes,
-    ) -> Result<()> {
+    ) -> Result<Option<OntologyHome>> {
         let relative = source.relative.as_str();
         let placement = self
             .homes
@@ -283,6 +288,23 @@ impl Context<'_> {
             stream.abort().await?;
             return Err(error);
         }
-        stream.complete().await
+        stream.complete().await?;
+        Ok(match (&placement, &source.model) {
+            (
+                Placement::Model(_),
+                Some((ModelKind::Ontology, Some(ontology))),
+            ) if source.has_subjects() => {
+                Some(OntologyHome {
+                    path: source.path.clone(),
+                    relative: relative.to_owned(),
+                    view: source.view.clone(),
+                    ontology: ontology.clone(),
+                    page,
+                    route,
+                    title,
+                })
+            },
+            _ => None,
+        })
     }
 }

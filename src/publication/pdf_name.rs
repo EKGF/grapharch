@@ -32,6 +32,31 @@ impl Slug {
         Ok(Self(value.to_owned()))
     }
 
+    /// The slug of free text: its ASCII letters and digits, lowercased, in
+    /// hyphen-separated words, at most 64 characters.
+    pub fn from_text(text: &str) -> Result<Self> {
+        let words = text
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_ascii_lowercase)
+            .collect::<Vec<_>>();
+        let mut slug = String::new();
+        for word in words {
+            if slug.len() + word.len() + usize::from(!slug.is_empty()) > 64 {
+                break;
+            }
+            if !slug.is_empty() {
+                slug.push('-');
+            }
+            slug.push_str(&word);
+        }
+        ensure!(
+            !slug.is_empty(),
+            "{text:?} has no ASCII letters or digits to form a slug"
+        );
+        Self::try_new(&slug)
+    }
+
     pub fn as_str(&self) -> &str { &self.0 }
 
     async fn declared(

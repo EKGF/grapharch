@@ -1,0 +1,6 @@
+@prefix vs: <https://example.test/vessel/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+vs: a owl:Ontology ; rdfs:label "Vessel ontology"@en ; rdfs:comment "Ships and their identifiers."@en .
+vs:Vessel a owl:Class ; rdfs:label "vessel"@en ; rdfs:isDefinedBy vs: .
+vs:imo a owl:DatatypeProperty ; rdfs:label "IMO number"@en ; rdfs:domain vs:Vessel ; rdfs:isDefinedBy vs: .

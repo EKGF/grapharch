@@ -173,6 +173,53 @@ declared ontology, concept scheme or shape is named after it instead. Each
 model subsection's index page lists its files with the number of subjects
 they document.
 
+## Ontology pages and specifications
+
+A file homed in Data → Ontologies that declares an `owl:Ontology` is an
+ontology, listed in the sidebar's **Ontologies** group apart from the
+**Datasets**. Its page begins with an **Overview** of what the ontology
+declares about itself: its `dct:description` (or else `rdfs:comment`), IRI,
+`owl:versionIRI`, `dct:publisher`, `dct:license` and `owl:imports`, the
+number of classes and properties the file declares, and the source file
+with a link to its **Distribution** section. Nothing is inferred or fetched;
+an annotation the ontology does not make is not shown.
+
+The same build generates the ontology's specification, the standards-style
+reference of the [specification renderer](specification-renderer.md) with
+its PDF edition, at `/data/ontologies/<file>/specification/`, and the
+Overview links it as **Read the specification**. No header link or second
+build is needed. The specification is built in its own graph from the
+ontology's source file alone, then retained in the website, so its term
+fragments never replace the website's own. It documents the classes and
+properties that are `rdfs:isDefinedBy` the ontology and takes its metadata
+from the ontology:
+
+| Specification metadata | From |
+| --- | --- |
+| title | the ontology's label, as on its page |
+| abstract | `dct:description`, or else `rdfs:comment` |
+| further introduction | `rdfs:comment`, when the abstract is the `dct:description` |
+| status | **Generated preview**, with a statement that GraphArch generated it from the file and that nobody reviewed it |
+| publisher | the website itself, named after the site title |
+| date | `dct:modified`, else `dct:issued`, else the date Git last changed the file |
+| this version, latest version | `owl:versionIRI` and the ontology IRI |
+| license | the first HTTP(S) `dct:license` |
+| namespace prefix | `vann:preferredNamespacePrefix` with `vann:preferredNamespaceUri`, or `sh:declare`; without one, terms are shown by IRI |
+
+A term without one English label or definition is shown with its
+annotation gaps instead of failing the build. When the specification cannot
+be generated, the Overview says why instead of linking it, and the page
+records the reason's code as `ga:specificationGap`:
+
+| Code | Reason |
+| --- | --- |
+| `ontology-specification-non-http-identity` | the ontology IRI is not an HTTP(S) IRI to cite as its version |
+| `ontology-specification-no-defined-terms` | no class or property of the file is `rdfs:isDefinedBy` the ontology |
+| `ontology-specification-no-date` | neither the ontology nor Git dates the file |
+
+A configured publication keeps declaring its specification explicitly, with
+[`ga:ontologySource`](specification-renderer.md#document-reused-vocabulary).
+
 ## Schemas
 
 Schema files are read as text and never executed, imported or compiled:

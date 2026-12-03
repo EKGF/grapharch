@@ -1,0 +1,4 @@
+@prefix hb: <https://example.test/harbour/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<urn:uuid:0d6b3a10-0001-4c1e-9f00-000000000001> a hb:Berth ; rdfs:label "North quay"@en ; hb:length 220 .
+<urn:uuid:0d6b3a10-0002-4c1e-9f00-000000000002> a hb:Berth ; rdfs:label "South quay"@en ; hb:length 180 .

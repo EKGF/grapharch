@@ -14,6 +14,17 @@ to change for those that need more than one line. The version given is the
 first release containing the change; a build that skips several releases
 meets every change in between.
 
+## Ontology specifications in the website (0.2.52)
+
+A zero-configuration build generates the specification of each ontology it
+finds at `/data/ontologies/<file>/specification/`, linked from the
+ontology's page; see
+[Ontology pages and specifications](site-sections.md#ontology-pages-and-specifications).
+A repository that built its specification separately and joined it to the
+website with a `ga:headerLink`, such as "Specification", drops that link and
+the second build. An ontology's page now begins with an Overview of its
+metadata.
+
 ## One home per data file (0.2.49)
 
 Every data, schema and RDF file now has exactly one page; see
