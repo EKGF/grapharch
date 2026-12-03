@@ -5,6 +5,7 @@
 //! replacing the other's contributions.
 use {
     super::{
+        data_section::ConfiguredSpecifications,
         ontology_home::{
             OntologyHome,
             PUBLICATION_STATUS,
@@ -44,6 +45,7 @@ pub(super) async fn publish(
     project: &NamedNode,
     site_title: &str,
     ontologies: &[OntologyHome],
+    configured: &ConfiguredSpecifications,
 ) -> Result<()> {
     if ontologies.is_empty() {
         return Ok(());
@@ -56,7 +58,10 @@ pub(super) async fn publish(
     for home in ontologies {
         let summary = OntologySummary::read(home).await?;
         let committed = committed(&view, &home.relative).await?;
-        let readiness = home.readiness(&summary, committed).await?;
+        let readiness = match configured.route(&home.relative) {
+            Some(route) => Readiness::Configured(route.to_owned()),
+            None => home.readiness(&summary, committed).await?,
+        };
         decided.push((home, summary, readiness));
     }
     let mut stream = writer
@@ -78,9 +83,31 @@ pub(super) async fn publish(
         )
         .await?;
         for (home, summary, readiness) in &decided {
-            let href = home.specification_href();
+            let href = match readiness {
+                Readiness::Configured(route) => home.specification_href(route),
+                _ => home.specification_href(&home.specification_route()),
+            };
+            let route = match readiness {
+                Readiness::Configured(route) => Some(route.clone()),
+                Readiness::Ready(_) => Some(home.specification_route()),
+                Readiness::Gap(_) => None,
+            };
+            if let Some(route) = route {
+                // The website renders the specification inside its chrome,
+                // in the Data section beneath this page.
+                stream
+                    .write(Quad::new(
+                        home.page.clone(),
+                        term("specificationRoute"),
+                        Literal::new_simple_literal(format!("{route}/")),
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+            }
             let specification = match readiness {
-                Readiness::Ready(_) => Ok(href.as_str()),
+                Readiness::Ready(_) | Readiness::Configured(_) => {
+                    Ok(href.as_str())
+                },
                 Readiness::Gap(gap) => {
                     tracing::warn!(
                         code = gap.code(),

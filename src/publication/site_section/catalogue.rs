@@ -48,8 +48,8 @@ impl SectionCatalogue {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?s ?label ?order ?route ?description WHERE {{ {} {} \
-                 {} {} OPTIONAL {{ {} }} }} ORDER BY ?order ?s",
+                "SELECT DISTINCT ?s ?label ?order ?route ?description WHERE \
+                 {{ {} {} {} {} OPTIONAL {{ {} }} }} ORDER BY ?order ?s",
                 view.pattern(&format!("?s a {}", term("SiteSection")), 0),
                 view.pattern(&format!("?s <{RDFS_LABEL}> ?label"), 1),
                 view.pattern(&format!("?s {} ?order", term("sectionOrder")), 2),
@@ -100,9 +100,9 @@ impl SectionCatalogue {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?s ?label ?order ?section ?class ?description WHERE \
-                 {{ {} {} {} {} OPTIONAL {{ {} }} OPTIONAL {{ {} }} }} ORDER \
-                 BY ?order ?s",
+                "SELECT DISTINCT ?s ?label ?order ?section ?class \
+                 ?description WHERE {{ {} {} {} {} OPTIONAL {{ {} }} OPTIONAL \
+                 {{ {} }} }} ORDER BY ?order ?s",
                 view.pattern(&format!("?s a {}", term("SiteSubsection")), 0),
                 view.pattern(&format!("?s <{RDFS_LABEL}> ?label"), 1),
                 view.pattern(&format!("?s {} ?order", term("sectionOrder")), 2),

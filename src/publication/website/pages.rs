@@ -12,6 +12,7 @@ use {
             source_checkout::SourceCheckout,
         },
         dataset::identity,
+        quick_build::DataSources,
         source_link::{self, CommitId, RepositoryPath},
         view::RevisionView,
     },
@@ -31,6 +32,8 @@ pub(crate) struct SitePages<'a> {
     pub(crate) mkdocs_metadata: bool,
     /// A discovered file that is configuration rather than content.
     pub(crate) skip:            Option<&'a Path>,
+    /// The RDF files the Data section collects instead of as downloads.
+    pub(crate) data:            Option<&'a DataSources>,
 }
 
 impl SitePages<'_> {
@@ -51,6 +54,22 @@ impl SitePages<'_> {
             "a project declares at most one home source path"
         );
         Ok(Some(value.value().to_owned()))
+    }
+
+    /// The data and RDF files of the whole source tree, not only of its
+    /// content root, which the Data section collects and pages.
+    pub(crate) async fn data_sources(
+        &self,
+        view: &RevisionView,
+        project: &str,
+    ) -> Result<DataSources> {
+        let project = NamedNode::new(project)?;
+        let paths = discovery::discover(self.source, view, &project).await?;
+        Ok(DataSources::configured(
+            self.source,
+            &paths,
+            self.skip,
+        ))
     }
 
     /// One collector per discovered page or asset, plus the blob provenance of
@@ -83,7 +102,9 @@ impl SitePages<'_> {
             work.push(Arc::new(checkout));
         }
         for path in paths {
-            if self.skip == Some(path.as_path()) {
+            if self.skip == Some(path.as_path()) ||
+                self.data.is_some_and(|data| data.contains(&path))
+            {
                 continue;
             }
             let relative = crate::publication::collect::page::source_path(

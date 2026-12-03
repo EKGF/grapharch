@@ -1,6 +1,13 @@
 //! Selected binary assets and the retained publication inventory artifact.
 use {
-    super::{artifact, page::PageWriter},
+    super::{
+        artifact,
+        integrated_specification::{
+            IntegratedSpecification,
+            IntegratedSpecifications,
+        },
+        page::PageWriter,
+    },
     anyhow::{Result, ensure},
 };
 
@@ -11,7 +18,8 @@ impl PageWriter<'_> {
         self,
         files: &mut Vec<String>,
     ) -> Result<()> {
-        let Self { plan, stage, catalog, .. } = self;
+        let Self { plan, stage, catalog, header } = self;
+        let specifications = IntegratedSpecifications::read(plan).await?;
         let mut assets = plan.assets().await?;
         let mut asset_bytes = 0u64;
         let mut image_bytes = 0u64;
@@ -56,6 +64,18 @@ impl PageWriter<'_> {
                     .ok_or_else(|| anyhow::anyhow!("artifact has no parent"))?,
             )
             .await?;
+            if let Some(page) = specifications.page(&asset.route) {
+                let html = IntegratedSpecification {
+                    artifact: id,
+                    route: &asset.route,
+                    page,
+                }
+                .render(plan, catalog, header)
+                .await?;
+                tokio::fs::write(&output, html).await?;
+                files.push(asset.route.clone());
+                continue;
+            }
             artifact::write(plan, id, &output).await?;
             if let Some(oxrdf::Term::Literal(mime)) = image &&
                 mime.value().starts_with("image/")

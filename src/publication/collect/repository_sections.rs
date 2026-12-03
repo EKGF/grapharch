@@ -83,7 +83,7 @@ pub(super) fn collect(
             input.quad(
                 &part,
                 "type",
-                crate::publication::term("RepositorySection"),
+                crate::publication::term("ReadmeSection"),
             ),
             input.quad(
                 &part,

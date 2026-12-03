@@ -2,6 +2,7 @@
 //! named typed subjects it contributes first, at the file's one home.
 use {
     super::{
+        data_section::ConfiguredSpecifications,
         discover::Inventory,
         document::{has_home, label},
         ontology_home::OntologyHome,
@@ -39,6 +40,16 @@ struct Context<'a> {
     homes:          FileHomes,
     datasets:       FileLabels,
     vocabularies:   FileLabels,
+    /// The files whose terms a configured specification documents.
+    specified:      &'a ConfiguredSpecifications,
+}
+
+/// The pages one build wrote for its RDF files.
+pub(super) struct RdfPages {
+    /// The ontology pages, for their summaries and specifications.
+    pub(super) ontologies: Vec<OntologyHome>,
+    /// Whether any file contributed a named typed subject of its own.
+    pub(super) documented: bool,
 }
 
 pub(super) async fn rdf_pages(
@@ -46,14 +57,13 @@ pub(super) async fn rdf_pages(
     writer: &GraphWriter,
     project: &NamedNode,
     inventory: &Inventory,
-    has_code: bool,
     class_diagrams: ClassDiagrams,
-) -> Result<Vec<OntologyHome>> {
+    specified: &ConfiguredSpecifications,
+) -> Result<RdfPages> {
     let snapshot = dataset
         .snapshot_document_input_for(project.as_str())
         .await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let known = Arc::new(known_subjects(dataset, &view).await?);
     let prefixes = Arc::new(
         NamespaceBindings::well_known()
             .read_declarations(dataset, &view)
@@ -67,6 +77,17 @@ pub(super) async fn rdf_pages(
         has_home(dataset, &view).await?,
     )
     .await?;
+    // Links between reference pages lead only to subjects a page here
+    // documents: not to terms other collectors contributed, nor to those of
+    // a file a configured specification documents instead.
+    let known = Arc::new(
+        sources
+            .iter()
+            .filter(|source| specified.route(&source.relative).is_none())
+            .flat_map(|source| source.terms.iter().chain(&source.instances))
+            .cloned()
+            .collect::<HashSet<_>>(),
+    );
     let homes = super::file_placement::decide(&view, project, &sources).await?;
     homes
         .write(
@@ -88,6 +109,7 @@ pub(super) async fn rdf_pages(
             .await?,
         homes,
         snapshot,
+        specified,
     };
     let mut models = ModelIndexes::default();
     // bounded: one per ontology page, within the model index budget.
@@ -96,44 +118,10 @@ pub(super) async fn rdf_pages(
         ontologies.extend(context.write(source, &mut models).await?);
     }
     models.write(writer, project).await?;
-    ensure!(
-        sources.iter().any(RdfSource::has_subjects) ||
-            has_code ||
-            inventory
-                .files
-                .iter()
-                .any(|path| path.extension().is_some_and(|ext| ext == "md")),
-        "no named typed RDF resources, Markdown pages or Rust source found; \
-         select supported documentation sources"
-    );
-    Ok(ontologies)
-}
-
-/// Every named typed subject, for links between reference pages.
-async fn known_subjects(
-    dataset: &Dataset,
-    view: &RevisionView,
-) -> Result<HashSet<NamedNode>> {
-    let mut rows = dataset
-        .select(format!(
-            "SELECT DISTINCT ?s WHERE {{ {} FILTER(isIRI(?s) && \
-             !STRSTARTS(STR(?s), \"urn:grapharch:\")) }} ORDER BY ?s LIMIT \
-             20001",
-            view.pattern("?s a ?kind", 0)
-        ))
-        .await?;
-    let mut known = HashSet::new(); // bounded: 20,000 named RDF subjects.
-    while let Some(row) = rows.next().await? {
-        ensure!(
-            known.len() < 20_000,
-            "quick reference exceeds 20,000 subjects; configure a scoped \
-             publication"
-        );
-        if let Term::NamedNode(subject) = &row["s"] {
-            known.insert(subject.clone());
-        }
-    }
-    Ok(known)
+    Ok(RdfPages {
+        ontologies,
+        documented: sources.iter().any(RdfSource::has_subjects),
+    })
 }
 
 impl Context<'_> {
@@ -265,6 +253,11 @@ impl Context<'_> {
                 stream
                     .write(quad(&page, "navigationOrder", Literal::from(500)))
                     .await?;
+            }
+            // A configured specification documents this file's terms in the
+            // same build; its page is the Overview that links it.
+            if source.has_subjects() && self.specified.route(relative).is_none()
+            {
                 super::rdf_topics::Topics {
                     dataset:        self.dataset,
                     writer:         self.writer,

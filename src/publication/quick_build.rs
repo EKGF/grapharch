@@ -4,6 +4,7 @@ mod aliases;
 mod brand_assets;
 mod configuration;
 mod configured;
+mod data_section;
 mod discover;
 mod document;
 mod file_placement;
@@ -21,4 +22,5 @@ mod rdf_sources;
 mod rdf_topics;
 mod request;
 
+pub(crate) use data_section::DataSources;
 pub use request::{BuildOptions, BuildRequest};

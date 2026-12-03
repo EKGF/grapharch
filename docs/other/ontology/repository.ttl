@@ -581,7 +581,7 @@ ga:linkedRegistryListing a owl:ObjectProperty ;
     rdfs:range ga:PackageRegistryListing .
 
 # Source-native README sections retained separately from the overview.
-ga:RepositorySection a owl:Class ;
+ga:ReadmeSection a owl:Class ;
     rdfs:label "Repository information section"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A conventional README section retained with its original content and canonical repository topic."@en ;
@@ -600,14 +600,14 @@ ga:repositorySection a owl:ObjectProperty ;
     skos:definition "Links a README fragment to a retained information section whose repository topic determines its publication page."@en ;
     dct:description "Links a README fragment to a retained information section whose repository topic determines its publication page."@en ;
     rdfs:domain ga:Fragment ;
-    rdfs:range ga:RepositorySection .
+    rdfs:range ga:ReadmeSection .
 
 ga:repositoryTopic a owl:ObjectProperty ;
     rdfs:label "Repository topic"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Identifies the canonical repository information topic of a retained section of an authored document."@en ;
     dct:description "Identifies the canonical repository information topic of a retained section of an authored document."@en ;
-    rdfs:domain ga:RepositorySection ;
+    rdfs:domain ga:ReadmeSection ;
     rdfs:range ga:RepositoryTopic .
 
 ga:repositoryBadge a owl:DatatypeProperty ;
