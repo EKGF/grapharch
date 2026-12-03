@@ -72,14 +72,17 @@ impl BuildRequest {
     /// ignored. Content and source errors become quality issues; `policy`
     /// decides, after all output is written, whether they fail the build.
     pub async fn build(&self, policy: BuildPolicy) -> Result<()> {
+        // Sub-builds are boxed: their futures would otherwise nest inline,
+        // and a debug build overflows Windows' 1 MiB main-thread stack.
         let (dataset, plan, specifications) =
-            self.collect_publication().await?;
-        let PublishOutcome::Published(publication) =
+            Box::pin(self.collect_publication()).await?;
+        let PublishOutcome::Published(publication) = Box::pin(
             Publisher::new(dataset.clone())
                 .with_edition(crate::publication::pdf_name::Edition::Default)
                 .with_policy(policy)
-                .render(&plan, &self.output)
-                .await?
+                .render(&plan, &self.output),
+        )
+        .await?
         else {
             anyhow::bail!("publication was superseded")
         };
@@ -98,9 +101,13 @@ impl BuildRequest {
             );
             let title =
                 crate::publication::render::page_title(&view, &project).await?;
-            extra_issues = specifications
-                .render(&publication.directory, &title, &project, policy)
-                .await?;
+            extra_issues = Box::pin(specifications.render(
+                &publication.directory,
+                &title,
+                &project,
+                policy,
+            ))
+            .await?;
         }
         let graph = self.output.join("documentation.nq");
         dataset.export(graph.clone()).await?;
@@ -154,7 +161,8 @@ impl BuildRequest {
                 match file.inspect(&source).await? {
                     configuration::Configuration::Publication => {
                         let (dataset, plan) =
-                            self.configured(&source, file.path()).await?;
+                            Box::pin(self.configured(&source, file.path()))
+                                .await?;
                         return Ok((dataset, plan, None));
                     },
                     configuration::Configuration::Overlay(overlay) => {
@@ -179,7 +187,7 @@ impl BuildRequest {
                 .await?;
             let project = configuration.project.clone();
             let target = configuration.target.clone();
-            let built =
+            let built = Box::pin(
                 crate::publication::website::collect_with_configuration(
                     &inventory.root,
                     path,
@@ -201,8 +209,9 @@ impl BuildRequest {
                         repository:       None,
                         extra_collectors: Vec::new(),
                     },
-                )
-                .await?;
+                ),
+            )
+            .await?;
             return Ok((built.dataset, built.plan, None));
         }
         if let Some(path) = &inventory.mdbook {
@@ -214,7 +223,7 @@ impl BuildRequest {
                 .await?;
             let project = configuration.project.clone();
             let target = configuration.target.clone();
-            let built =
+            let built = Box::pin(
                 crate::publication::website::collect_with_configuration(
                     &inventory.root,
                     path,
@@ -236,8 +245,9 @@ impl BuildRequest {
                         repository:       None,
                         extra_collectors: Vec::new(),
                     },
-                )
-                .await?;
+                ),
+            )
+            .await?;
             return Ok((built.dataset, built.plan, None));
         }
         let origin = url::Url::from_file_path(&source)
@@ -269,7 +279,7 @@ impl BuildRequest {
                 RepositoryPath::within(&git.root, &inventory.root)?,
             )));
         }
-        let defined = DefinedPublication::read(
+        let defined = Box::pin(DefinedPublication::read(
             &inventory.root,
             &inventory.files,
             overlay
@@ -279,7 +289,7 @@ impl BuildRequest {
                 .as_ref()
                 .map_or(&[][..], overlay::SiteOverlay::versions),
             facts.name().as_deref(),
-        )
+        ))
         .await?;
         inventory.files.retain(|path| !defined.claims(path));
         if let Some(specifications) = defined.facts(&project).await? {
@@ -326,7 +336,7 @@ impl BuildRequest {
                 file.clone(),
             )?));
         }
-        let (dataset, plan) = plain(
+        let (dataset, plan) = Box::pin(plain(
             &inventory,
             project,
             extra,
@@ -337,7 +347,7 @@ impl BuildRequest {
                 profile:   defined.profile.as_ref().map(|(profile, _)| profile),
                 collected: &defined.collected,
             },
-        )
+        ))
         .await?;
         Ok((dataset, plan, Some(defined)))
     }

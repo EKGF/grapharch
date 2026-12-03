@@ -397,11 +397,12 @@ impl SpecificationBuild<'_> {
             .resolve(project, target, writer)
             .await?;
         let stage = tempfile::tempdir()?;
-        let PublishOutcome::Published(publication) =
+        let PublishOutcome::Published(publication) = Box::pin(
             Publisher::new(dataset.clone())
                 .with_edition(crate::publication::pdf_name::Edition::Default)
-                .render(&plan, stage.path())
-                .await?
+                .render(&plan, stage.path()),
+        )
+        .await?
         else {
             anyhow::bail!("ontology specification publication was superseded")
         };

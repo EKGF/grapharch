@@ -402,3 +402,19 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
     );
     Ok(())
 }
+
+/// Sub-builds are boxed, so the top-level build future stays small; inline
+/// they made it about 18 KiB and overflowed Windows' 1 MiB main-thread stack.
+#[test]
+fn build_future_keeps_its_sub_builds_boxed() {
+    let request = grapharch::publication::quick_build::BuildRequest {
+        source:  ".".into(),
+        output:  "output".into(),
+        options: grapharch::publication::quick_build::BuildOptions::default(),
+    };
+    let size =
+        std::mem::size_of_val(&request.build(
+            grapharch::publication::build_policy::BuildPolicy::default(),
+        ));
+    assert!(size <= 2048, "the build future is {size} bytes");
+}
