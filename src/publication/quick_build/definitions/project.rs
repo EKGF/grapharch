@@ -50,14 +50,9 @@ pub(in crate::publication::quick_build) struct DefinedProject {
     pub(in crate::publication::quick_build) title:       Option<String>,
     pub(in crate::publication::quick_build) pipeline:    Pipeline,
     /// Repository files the definitions collect as specification content
-    /// (`ga:sourcePath`), whose home is the specification.
+    /// (`ga:sourcePath`); a generated specification of one is superseded.
     // bounded: the definitions file's capped statements.
     pub(in crate::publication::quick_build) sources: Vec<String>,
-    /// The Markdown files the definitions collect as specification
-    /// fragments (`ga:MarkdownFileCollector`), whose home is the
-    /// specification rather than a website page.
-    // bounded: as above.
-    pub(in crate::publication::quick_build) fragments: Vec<String>,
     // bounded: MAX_TARGETS, in IRI order.
     pub(in crate::publication::quick_build) targets:     Vec<DefinedTarget>,
 }
@@ -139,7 +134,6 @@ impl DefinedProject {
         );
         targets.sort_by(|a, b| a.iri.cmp(&b.iri));
         let mut sources = Vec::new();
-        let mut fragments = Vec::new();
         let mut rows = view
             .dataset()
             .select(format!(
@@ -172,13 +166,9 @@ impl DefinedProject {
                 file.relative
             );
             sources.push(path.value().to_owned());
-            if row.get("fragment").is_some() {
-                fragments.push(path.value().to_owned());
-            }
         }
         Ok(Self {
             sources,
-            fragments,
             iri: iri.clone(),
             definitions: file.path.clone(),
             relative: file.relative.clone(),

@@ -277,8 +277,7 @@ impl BuildRequest {
             facts.name().as_deref(),
         )
         .await?;
-        let root = inventory.root.clone();
-        inventory.files.retain(|path| !defined.claims(&root, path));
+        inventory.files.retain(|path| !defined.claims(path));
         if let Some(specifications) = defined.facts(&project).await? {
             extra.push(Arc::new(specifications));
         }

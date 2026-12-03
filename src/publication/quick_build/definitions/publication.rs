@@ -27,10 +27,6 @@ pub(in crate::publication::quick_build) struct DefinedPublication {
     /// the definitions file declaring it.
     pub(in crate::publication::quick_build) profile:
         Option<(NamedNode, PathBuf)>,
-    /// Source-relative files the specifications collect, whose home is the
-    /// specification rather than a website page.
-    // bounded: the selected projects' capped source paths.
-    pub(in crate::publication::quick_build) sources: Vec<String>,
     /// Source-relative files the specifications collect; a generated
     /// specification of one of them is superseded by the declared one.
     // bounded: as above.
@@ -62,10 +58,6 @@ impl DefinedPublication {
                 site.definitions.clone(),
             ))
         });
-        let sources: Vec<String> = projects
-            .iter()
-            .flat_map(|project| project.fragments.iter().cloned())
-            .collect(); // bounded: as above.
         let mut builds: Vec<PlacedBuild> = Vec::new();
         for project in projects {
             if project.specifications().next().is_none() {
@@ -158,26 +150,16 @@ impl DefinedPublication {
             .iter()
             .flat_map(|placed| placed.build.project.sources.iter().cloned())
             .collect(); // bounded: the selected projects' capped source paths.
-        Ok(Self { files, title, profile, sources, collected, builds })
+        Ok(Self { files, title, profile, collected, builds })
     }
 
     /// Whether `relative` is a definitions file or specification content,
     /// neither of which is a website page or data artefact.
     pub(in crate::publication::quick_build) fn claims(
         &self,
-        root: &Path,
         path: &Path,
     ) -> bool {
-        // Authored Markdown a specification collects is its content; RDF
-        // and other data keep their one home in Data.
-        self.files.contains(path) ||
-            path.extension().is_some_and(|extension| extension == "md") &&
-                path.strip_prefix(root)
-                    .ok()
-                    .and_then(Path::to_str)
-                    .is_some_and(|relative| {
-                        self.sources.iter().any(|source| source == relative)
-                    })
+        self.files.contains(path)
     }
 
     /// The facts that list the specifications in the Specs section.
