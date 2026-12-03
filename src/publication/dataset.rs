@@ -323,6 +323,9 @@ pub(crate) fn original_graph(graph: &GraphName) -> Literal {
 }
 
 #[cfg(test)]
+mod logical_pattern_tests;
+
+#[cfg(test)]
 mod coordination_tests {
     use {
         super::*,

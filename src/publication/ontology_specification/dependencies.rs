@@ -118,9 +118,10 @@ pub(super) async fn sources(
              <http://www.w3.org/2004/02/skos/core#definition> \
              <http://www.w3.org/ns/prov#definition> }} \
              {pattern} FILTER(isLiteral(?definition) && \
-             (LANG(?definition) = \"\" || LCASE(LANG(?definition)) = \"en\")) GRAPH <{}> {{ ?_attempt0 {} ?source }} }} \
+             (LANG(?definition) = \"\" || LCASE(LANG(?definition)) = \"en\")) GRAPH <{}> {{ {} ?_attempt0 {} ?source }} }} \
              ORDER BY ?subject ?source",
             crate::publication::dataset::CONTROL,
+            Dataset::logical_attempt(0),
             term("source")
         ))
         .await?;

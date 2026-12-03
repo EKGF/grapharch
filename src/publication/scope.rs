@@ -160,7 +160,7 @@ impl ScopeResolver {
             let mut defined = self
                 .dataset
                 .select(format!(
-                    "SELECT ?_owner0 WHERE {{ {kind} }} LIMIT 1"
+                    "SELECT ?_physical0 WHERE {{ {kind} }} LIMIT 1"
                 ))
                 .await?;
             ensure!(

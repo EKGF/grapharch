@@ -3,7 +3,13 @@
 //! need a newer GraphArch, or contain a mistake, and silently ignoring it
 //! would build as if the statement were absent.
 use {
-    super::{NAMESPACE, RDF_TYPE, dataset::CONTROL, term, view::RevisionView},
+    super::{
+        NAMESPACE,
+        RDF_TYPE,
+        dataset::{CONTROL, Dataset},
+        term,
+        view::RevisionView,
+    },
     anyhow::{Result, bail},
     oxrdf::{NamedOrBlankNode, Term},
     oxrdfio::{RdfFormat, RdfParser},
@@ -191,9 +197,10 @@ impl RevisionView {
                 .dataset()
                 .select(format!(
                     "SELECT DISTINCT ?term ?origin WHERE {{ {pattern} GRAPH \
-                     <{CONTROL}> {{ ?_attempt0 {} ?origin }} \
+                     <{CONTROL}> {{ {} ?_attempt0 {} ?origin }} \
                      FILTER(isIRI(?term) && STRSTARTS(STR(?term), \
                      \"{NAMESPACE}\")) }}",
+                    Dataset::logical_attempt(0),
                     term("source")
                 ))
                 .await?;

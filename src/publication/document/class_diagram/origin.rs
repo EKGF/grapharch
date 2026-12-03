@@ -1,6 +1,10 @@
 //! One bounded origin query for all selected diagram facts; assertions win.
 use {
-    crate::publication::{dataset::CONTROL, term, view::RevisionView},
+    crate::publication::{
+        dataset::{CONTROL, Dataset},
+        term,
+        view::RevisionView,
+    },
     anyhow::{Result, ensure},
     oxrdf::Term,
     std::collections::HashSet,
@@ -28,10 +32,12 @@ pub(super) async fn inferred(
         .dataset()
         .select(format!(
             "SELECT DISTINCT ?s ?p ?o WHERE {{ VALUES (?s ?p ?o) {{ {values} \
-             }} {derived} GRAPH <{CONTROL}> {{ ?_attempt60 {} \"reason\" }} \
-             FILTER NOT EXISTS {{ {asserted} GRAPH <{CONTROL}> {{ ?_attempt61 \
-             {} \"collect\" }} }} }} LIMIT 97",
+             }} {derived} GRAPH <{CONTROL}> {{ {} ?_attempt60 {} \"reason\" \
+             }} FILTER NOT EXISTS {{ {asserted} GRAPH <{CONTROL}> {{ {} \
+             ?_attempt61 {} \"collect\" }} }} }} LIMIT 97",
+            Dataset::logical_attempt(60),
             term("stage"),
+            Dataset::logical_attempt(61),
             term("stage"),
         ))
         .await?;
