@@ -131,7 +131,7 @@ pub(super) fn render(
             "<nav class=\"breadcrumbs code-breadcrumbs\" \
              aria-label=\"Breadcrumb\">{}{}</nav>",
             page.breadcrumbs,
-            esc(page.title)
+            esc(page.trail_label.unwrap_or(page.title))
         )
     } else {
         String::new()

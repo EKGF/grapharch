@@ -66,12 +66,19 @@ pub(crate) fn route(source: &str, permalink: Option<&str>) -> Result<String> {
     })
 }
 
+/// A heading's anchor: lower-case words joined by hyphens. The colon of a
+/// compact IRI such as `ga:Project` separates its words too, so the anchor is
+/// `ga-project`; a colon followed by a space, as in a title, is dropped.
 pub(crate) fn slug(text: &str) -> String {
     let mut output = String::new();
-    for character in text.to_lowercase().chars() {
+    let lower = text.to_lowercase();
+    let mut characters = lower.chars().peekable();
+    while let Some(character) = characters.next() {
+        let curie = character == ':' &&
+            characters.peek().is_some_and(|next| next.is_alphanumeric());
         if character.is_alphanumeric() || character == '_' {
             output.push(character);
-        } else if (character.is_whitespace() || character == '-') &&
+        } else if (character.is_whitespace() || character == '-' || curie) &&
             !output.ends_with('-')
         {
             output.push('-');

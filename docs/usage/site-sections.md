@@ -99,7 +99,9 @@ The repository is one `dcat:Catalog`, also its one `dcat:Dataset`, with a
 Code, documentation and configuration are not distributions. Hidden
 directories, `node_modules`, `target` and `vendor` are skipped, as are tool
 configuration files such as `package.json`, `tsconfig*.json`, `pom.xml`,
-`*.schema.json` and the GraphArch configuration itself.
+`*.schema.json` and the GraphArch configuration itself: a site overlay or
+a configured website's definitions file is neither a distribution nor a
+page.
 
 Each distribution records `dct:title`, `ga:distributionPath`,
 `dcat:mediaType` (an IANA media type IRI), `dct:format`, `dcat:byteSize`,
@@ -144,6 +146,13 @@ The home follows the most specific thing the file declares, in this order:
 | a schema file | Data → Schemas |
 | any other data file, RDF instance data included | Data → Datasets, `/data/datasets/<path>/` |
 
+The `<file>` segment of an ontology is its `vann:preferredNamespacePrefix`,
+such as `/data/ontologies/ga/`; any other ontology, shape or taxonomy file is
+named by its path, with separators as hyphens and without the extension,
+such as `/data/shapes/other-ontology-publication-shacl/` for
+`other/ontology/publication.shacl.ttl`. Two files with one route fail the
+build with `colliding-data-route`.
+
 Datasets is the DCAT catalogue, so its index lists every distribution, but
 a file homed in another subsection links to that home page instead of having
 a second page: the Datasets sidebar lists only the files homed in Datasets,
@@ -163,7 +172,13 @@ An RDF file's page documents the named subjects it contributes first, with
 the same term, SKOS and shape rendering in every subsection. Vocabulary
 terms, the subjects typed with an RDF, RDFS, OWL, SKOS or SHACL class, come
 first, each headed by its label, or else its compact IRI, with its IRI shown
-once above its predicate table. The other subjects, instances of the file's
+once above its predicate table. A heading's anchor is its words in lower
+case joined by hyphens, the colon of a compact IRI included: `ga:Project`
+is `#ga-project`. IRIs are compacted with each ontology's
+`vann:preferredNamespacePrefix`, then its `sh:declare` aliases, then the
+`@prefix` directives of the Turtle files, then the well-known vocabularies;
+one prefix bound to two namespaces at one level fails the build with
+`conflicting-namespace-prefix`. The other subjects, instances of the file's
 or other classes, follow under one **N instances** heading, so the page
 outline lists the terms and a single entry for the instances. A subject
 already documented by an earlier file is not repeated; a file whose subjects
@@ -172,7 +187,13 @@ are all documented elsewhere lists those files instead.
 A page in Data is labelled like every other file page, with the file name,
 or the folder's README title or humanised folder name where names collide,
 and the full path as its tooltip. An ontology, taxonomy or shape set with a
-declared ontology, concept scheme or shape is named after it instead. Each
+declared ontology, concept scheme or shape is named after its title
+(`dct:title`, else `skos:prefLabel`, `rdfs:label` or `sh:name`), verbatim,
+and that one name is used in the sidebar, the page heading, the breadcrumb
+and the specification's breadcrumb. A file that declares no titled root,
+such as a module that only adds terms to another ontology, keeps its file
+name; to give it a title, declare an `owl:Ontology` with a `dct:title` in
+it. Each
 model subsection's index page lists its files with the number of subjects
 they document.
 
@@ -220,8 +241,40 @@ records the reason's code as `ga:specificationGap`:
 | `ontology-specification-no-defined-terms` | no class or property of the file is `rdfs:isDefinedBy` the ontology |
 | `ontology-specification-no-date` | neither the ontology nor Git dates the file |
 
-A configured publication keeps declaring its specification explicitly, with
-[`ga:ontologySource`](specification-renderer.md#document-reused-vocabulary).
+The specification is a page of the website, not a separate site. It has
+the site's header, with the umbrella strip and site bar where the profile
+configures them, its search and colour-scheme toggle, the Data sidebar with
+the ontology's page current, and the site footer. A breadcrumb and a
+**Back to** link lead to the ontology's page. The document's own table of
+contents becomes the page's **On this page** outline, listing its sections
+and their subsections; the standards-style content and the PDF edition are
+the [specification renderer's](specification-renderer.md) own.
+
+## Configured websites
+
+A website configured with a `ga:Project` and website `ga:Target`, with its
+own navigation, has the same Data section. The RDF files beneath its content
+root, apart from the definitions file, are collected as Data pages instead
+of downloads, each at its one home: an ontology under Data → Ontologies with
+its Overview and specification, other RDF data under Data → Datasets. A
+Markdown link to such a file leads to its page, whose **Distribution**
+section links the file itself.
+
+When a target of the project already builds a file's specification with
+[`ga:ontologySource`](specification-renderer.md#document-reused-vocabulary),
+that is the ontology's one specification: its Overview links the
+configured destination, such as `spec/develop/`, which shares the site's
+chrome in the same way, and no second specification is generated. The
+GraphArch documentation does this for its publication ontology.
+
+A profile that must not show the Data section omits it explicitly:
+
+```turtle
+doc:profile ga:omitSiteSection ga:DataSection .
+```
+
+Only `ga:DataSection` can be omitted. Without the statement the section is
+shown; there is no implicit fallback.
 
 ## Schemas
 

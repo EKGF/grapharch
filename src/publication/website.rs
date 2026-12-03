@@ -6,6 +6,7 @@ mod native_models;
 mod pages;
 pub(crate) use pages::SitePages;
 mod bindings;
+mod data_section;
 mod navigation;
 pub(crate) use bindings::{LICENCE_ROLE, bind};
 use {
@@ -18,6 +19,7 @@ use {
         writer::GraphWriter,
     },
     anyhow::{Result, ensure},
+    data_section::DataSection,
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
 };
@@ -76,6 +78,7 @@ pub async fn collect_with_asset_factory(
                 "urn:grapharch:website-definitions",
                 definitions.to_owned(),
             )?),
+            data_root:        DataRoot::SourceTree,
             mkdocs_metadata:  false,
             repository:       None,
             extra_collectors: Vec::new(),
@@ -84,8 +87,20 @@ pub async fn collect_with_asset_factory(
     .await
 }
 
+/// Where a configured website finds the files of its Data section.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DataRoot {
+    /// The whole source tree: a website defined by GraphArch configuration,
+    /// whose ontologies may sit beside its content source.
+    SourceTree,
+    /// Only the content root: an imported MkDocs or mdBook configuration,
+    /// whose `docs_dir` or `src` bounds what it publishes.
+    ContentRoot,
+}
+
 pub(crate) struct SourceConfiguration {
     pub collector:        Arc<dyn Collector>,
+    pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
     pub repository:       Option<Arc<super::collect::git::RepositoryScan>>,
     pub extra_collectors: Vec<Arc<dyn Collector>>,
@@ -111,14 +126,35 @@ pub(crate) async fn collect_with_configuration(
             dataset.clone(),
             dataset.snapshot_collected_for(project).await?,
         );
-        let pages = pages::SitePages {
+        let project_id = NamedNode::new(project)?;
+        let target_id = NamedNode::new(target)?;
+        let data = if DataSection::shown(&view, &target_id).await? {
+            Some(
+                pages::SitePages {
+                    source:          &source,
+                    repository:      configuration.repository.as_deref(),
+                    mkdocs_metadata: configuration.mkdocs_metadata,
+                    skip:            Some(&definitions),
+                    data:            None,
+                }
+                .data_sources(&view, project, configuration.data_root)
+                .await?,
+            )
+        } else {
+            None
+        };
+        let mut pages = pages::SitePages {
             source:          &source,
             repository:      configuration.repository.as_deref(),
             mkdocs_metadata: configuration.mkdocs_metadata,
             skip:            Some(&definitions),
+            data:            data.as_ref(),
         }
         .collectors(&view, project)
         .await?;
+        if let Some(data) = &data {
+            pages.extend(data.collectors(&dataset, &view, &project_id).await?);
+        }
         let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: 256 discovered sources and two repository records.
         ensure!(
             configuration.extra_collectors.len() <= 64,
@@ -157,6 +193,12 @@ pub(crate) async fn collect_with_configuration(
         .await?;
 
         super::document::plantuml::document(&dataset, project, &writer).await?;
+        let ontologies = match &data {
+            Some(data) => {
+                Some(data.document(&dataset, &writer, &project_id).await?)
+            },
+            None => None,
+        };
         let content = discovery::content_root(
             &source,
             &crate::publication::view::RevisionView::new(
@@ -206,6 +248,22 @@ pub(crate) async fn collect_with_configuration(
             &source, &dataset, &writer, project,
         )
         .await?;
+        // Only generated specifications name the site as their publisher.
+        if let Some(ontologies) = ontologies.as_ref().filter(|o| !o.is_empty())
+        {
+            let title = DataSection::site_title(
+                &RevisionView::new(
+                    dataset.clone(),
+                    dataset.snapshot_for(project).await?,
+                ),
+                &project_id,
+                &target_id,
+            )
+            .await?;
+            ontologies
+                .publish(&dataset, &writer, &project_id, &title, &[])
+                .await?;
+        }
         let source_view = RevisionView::new(
             dataset.clone(),
             dataset.snapshot_for(project).await?,
@@ -227,7 +285,7 @@ pub(crate) async fn collect_with_configuration(
         let revision =
             Assembler::new(dataset.clone()).assemble(project).await?;
         TargetPlanner::new(dataset.clone(), revision)
-            .resolve(project, &NamedNode::new(target)?, &writer)
+            .resolve(project, &target_id, &writer)
             .await
     }
     .await;

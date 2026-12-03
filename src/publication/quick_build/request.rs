@@ -195,6 +195,8 @@ impl BuildRequest {
                     },
                     crate::publication::website::SourceConfiguration {
                         collector:        Arc::new(configuration),
+                        data_root:
+                            crate::publication::website::DataRoot::ContentRoot,
                         mkdocs_metadata:  true,
                         repository:       None,
                         extra_collectors: Vec::new(),
@@ -228,6 +230,8 @@ impl BuildRequest {
                     },
                     crate::publication::website::SourceConfiguration {
                         collector:        Arc::new(configuration),
+                        data_root:
+                            crate::publication::website::DataRoot::ContentRoot,
                         mkdocs_metadata:  false,
                         repository:       None,
                         extra_collectors: Vec::new(),

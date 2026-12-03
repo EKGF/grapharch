@@ -18,7 +18,7 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
-    anyhow::Result,
+    anyhow::{Result, ensure},
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
 };
@@ -200,18 +200,28 @@ pub(super) async fn plain(
         )
         .await?;
         let has_code = crate::publication::document::code::available(&view).await?;
-        let ontologies = super::rdf_pages::rdf_pages(
+        let pages = super::rdf_pages::rdf_pages(
             &dataset,
             &writer,
             &project,
             inventory,
-            has_code,
             overlay.map_or_else(
                 crate::publication::document::class_diagram::ClassDiagrams::local,
                 overlay::SiteOverlay::class_diagrams,
             ),
+            &super::data_section::ConfiguredSpecifications::default(),
         )
         .await?;
+        ensure!(
+            pages.documented ||
+                has_code ||
+                inventory
+                    .files
+                    .iter()
+                    .any(|path| path.extension().is_some_and(|ext| ext == "md")),
+            "no named typed RDF resources, Markdown pages or Rust source \
+             found; select supported documentation sources"
+        );
         document::home(&dataset, &writer, &project, &title).await?;
         super::folder_groups::bind(&dataset, &writer, &project).await?;
         if let Some(home) = &home {
@@ -235,15 +245,9 @@ pub(super) async fn plain(
         )
         .await?;
         collect_all(revisions, &writer, 4).await?;
-        super::ontology_specs::publish(
-            &dataset,
-            &writer,
-            &project,
-            &title,
-            &ontologies,
-            defined.collected,
-        )
-        .await?;
+        super::data_section::Ontologies(pages.ontologies)
+            .publish(&dataset, &writer, &project, &title, defined.collected)
+            .await?;
         crate::publication::website::bind(
             &dataset,
             &writer,

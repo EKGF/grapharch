@@ -1,11 +1,13 @@
 //! Display namespace bindings retained as source RDF, independent of parser
 //! prefix spellings. These labels never change a resource's canonical IRI.
 //!
-//! Turtle `@prefix` directives are parser syntax: they are not retained in the
-//! collected KG, so renderers cannot honour them. Sources that need a display
-//! prefix beyond the well-known vocabularies declare it as RDF with
-//! `sh:declare`.
+//! Precedence, highest first: an ontology's `vann:preferredNamespacePrefix`,
+//! its `sh:declare` aliases, the Turtle `@prefix` directives of the source
+//! files (read from the files, since a parser keeps none in the graph), and
+//! the well-known vocabularies. Conflicts within one level are a typed
+//! [`PrefixConflict`].
 use {
+    super::source_prefixes::{PrefixConflict, SourcePrefixes},
     crate::publication::{dataset::Dataset, view::RevisionView},
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
@@ -68,21 +70,24 @@ const DECLARATION_BUDGET: usize = 256;
 #[derive(Clone, Debug)]
 pub(crate) struct NamespaceBindings {
     // bounded: well-known entries plus the source declaration budget.
-    bindings: BTreeMap<String, String>,
-    declared: BTreeSet<String>,
+    bindings:  BTreeMap<String, String>,
+    declared:  BTreeSet<String>,
+    /// Preferred prefixes to their namespace and declaring ontology.
+    preferred: BTreeMap<String, (String, String)>,
 }
 
 impl NamespaceBindings {
     /// Bindings for the well-known vocabularies only.
     pub(crate) fn well_known() -> Self {
         Self {
-            bindings: WELL_KNOWN
+            bindings:  WELL_KNOWN
                 .iter()
                 .map(|(namespace, prefix)| {
                     ((*namespace).to_owned(), (*prefix).to_owned())
                 })
                 .collect(),
-            declared: BTreeSet::new(),
+            declared:  BTreeSet::new(),
+            preferred: BTreeMap::new(),
         }
     }
 
@@ -192,6 +197,104 @@ impl NamespaceBindings {
         Ok(self)
     }
 
+    /// Record an ontology's preferred namespace prefix. One namespace with
+    /// two preferred prefixes, or one prefix preferred for two namespaces,
+    /// is a [`PrefixConflict`].
+    pub(crate) fn prefer(
+        &mut self,
+        namespace: &str,
+        prefix: &str,
+        ontology: &str,
+    ) -> Result<()> {
+        let conflict = |first: (String, String)| {
+            PrefixConflict {
+                prefix: prefix.to_owned(),
+                first,
+                second: (namespace.to_owned(), ontology.to_owned()),
+            }
+        };
+        if let Some((bound, owner)) = self.preferred.get(prefix) &&
+            bound != namespace
+        {
+            return Err(conflict((bound.clone(), owner.clone())).into());
+        }
+        if let Some((other, (_, owner))) = self
+            .preferred
+            .iter()
+            .find(|(other, (bound, _))| bound == namespace && *other != prefix)
+        {
+            return Err(PrefixConflict {
+                prefix: format!("{other}/{prefix}"),
+                first:  (namespace.to_owned(), owner.clone()),
+                second: (namespace.to_owned(), ontology.to_owned()),
+            }
+            .into());
+        }
+        self.declare(namespace, prefix)?;
+        self.preferred.insert(
+            prefix.to_owned(),
+            (namespace.to_owned(), ontology.to_owned()),
+        );
+        Ok(())
+    }
+
+    /// Apply every ontology's `vann:preferredNamespaceUri` and
+    /// `vann:preferredNamespacePrefix` in a view.
+    pub(crate) async fn read_preferred(
+        mut self,
+        dataset: &Dataset,
+        view: &RevisionView,
+    ) -> Result<Self> {
+        let pattern = view.pattern(
+            "?ontology a <http://www.w3.org/2002/07/owl#Ontology> ; \
+             <http://purl.org/vocab/vann/preferredNamespaceUri> ?namespace ; \
+             <http://purl.org/vocab/vann/preferredNamespacePrefix> ?prefix",
+            0,
+        );
+        let mut rows = dataset
+            .select(format!(
+                "SELECT DISTINCT ?ontology ?namespace ?prefix WHERE {{ \
+                 {pattern} }} ORDER BY ?ontology ?namespace ?prefix LIMIT {}",
+                DECLARATION_BUDGET + 1
+            ))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            let (Term::Literal(namespace), Term::Literal(prefix)) =
+                (&row["namespace"], &row["prefix"])
+            else {
+                anyhow::bail!(
+                    "preferred namespace declarations must be literals"
+                )
+            };
+            self.prefer(
+                namespace.value(),
+                prefix.value(),
+                &row["ontology"].to_string(),
+            )?;
+        }
+        Ok(self)
+    }
+
+    /// Add the source files' prefix directives below every declaration: a
+    /// namespace or prefix an ontology already declares keeps its binding.
+    pub(crate) fn with_source_prefixes(
+        mut self,
+        sources: &SourcePrefixes,
+    ) -> Self {
+        for (prefix, namespace) in sources.iter() {
+            let claimed = self.declared.contains(namespace) ||
+                self.bindings.iter().any(|(existing, bound)| {
+                    bound == prefix && self.declared.contains(existing)
+                });
+            if !claimed {
+                self.release(namespace, prefix);
+                self.bindings
+                    .insert(namespace.to_owned(), prefix.to_owned());
+            }
+        }
+        self
+    }
+
     /// The display map consumed by documentors: namespace to prefix.
     pub(crate) fn into_map(self) -> BTreeMap<String, String> { self.bindings }
 
@@ -202,111 +305,4 @@ impl NamespaceBindings {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::NamespaceBindings;
-
-    #[test]
-    fn well_known_vocabularies_include_dublin_core_elements() {
-        let map = NamespaceBindings::well_known().into_map();
-        for (namespace, prefix) in [
-            ("http://purl.org/dc/elements/1.1/", "dc"),
-            ("http://purl.org/dc/terms/", "dct"),
-            ("http://www.w3.org/ns/dcat#", "dcat"),
-            ("http://www.w3.org/ns/prov#", "prov"),
-            ("http://purl.org/vocab/vann/", "vann"),
-            ("http://xmlns.com/foaf/0.1/", "foaf"),
-            ("https://schema.org/", "schema"),
-            ("http://www.w3.org/2006/time#", "time"),
-        ] {
-            assert_eq!(
-                map.get(namespace).map(String::as_str),
-                Some(prefix)
-            );
-        }
-        let prefixes: std::collections::BTreeSet<_> = map.values().collect();
-        assert_eq!(
-            prefixes.len(),
-            map.len(),
-            "prefixes must be unique"
-        );
-    }
-
-    #[test]
-    fn prof_iris_render_as_prefixed_names() {
-        let map = NamespaceBindings::well_known().into_map();
-        let render = |iri: &str| {
-            map.iter()
-                .filter(|(namespace, _)| iri.starts_with(namespace.as_str()))
-                .max_by_key(|(namespace, _)| namespace.len())
-                .map(|(namespace, prefix)| {
-                    format!("{prefix}:{}", &iri[namespace.len()..])
-                })
-        };
-        assert_eq!(
-            render("http://www.w3.org/ns/dx/prof/Profile").as_deref(),
-            Some("prof:Profile")
-        );
-        assert_eq!(
-            render("http://www.w3.org/ns/dx/prof/role/specification")
-                .as_deref(),
-            Some("role:specification")
-        );
-    }
-
-    #[test]
-    fn source_declarations_outrank_well_known_prefixes() -> anyhow::Result<()> {
-        let mut bindings = NamespaceBindings::well_known();
-        bindings.declare("https://example.org/time#", "time")?;
-        bindings.declare("http://purl.org/dc/elements/1.1/", "dce")?;
-        let map = bindings.into_map();
-        assert_eq!(
-            map.get("https://example.org/time#").map(String::as_str),
-            Some("time")
-        );
-        assert!(!map.contains_key("http://www.w3.org/2006/time#"));
-        assert_eq!(
-            map.get("http://purl.org/dc/elements/1.1/")
-                .map(String::as_str),
-            Some("dce")
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn conflicting_source_declarations_fail() -> anyhow::Result<()> {
-        let mut bindings = NamespaceBindings::well_known();
-        bindings.declare("https://example.org/a#", "ex")?;
-        assert!(bindings.declare("https://example.org/b#", "ex").is_err());
-        Ok(())
-    }
-
-    #[test]
-    fn aliases_never_replace_a_declared_namespace() -> anyhow::Result<()> {
-        let mut bindings = NamespaceBindings::well_known();
-        bindings.declare("https://example.org/a#", "own")?;
-        bindings.declare_alias("https://example.org/a#", "alias")?;
-        assert_eq!(
-            bindings
-                .into_map()
-                .get("https://example.org/a#")
-                .map(String::as_str),
-            Some("own")
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn publication_defaults_never_replace_source_declarations()
-    -> anyhow::Result<()> {
-        let mut bindings = NamespaceBindings::well_known();
-        bindings.declare("https://example.org/a#", "own")?;
-        let map = bindings
-            .with_default("https://example.org/a#", "fallback")
-            .into_map();
-        assert_eq!(
-            map.get("https://example.org/a#").map(String::as_str),
-            Some("own")
-        );
-        Ok(())
-    }
-}
+mod tests;

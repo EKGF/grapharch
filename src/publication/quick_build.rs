@@ -4,11 +4,13 @@ mod aliases;
 mod brand_assets;
 mod configuration;
 mod configured;
+mod data_section;
 mod definitions;
 mod discover;
 mod document;
 mod file_placement;
 mod folder_groups;
+mod model_slugs;
 mod ontology_home;
 mod ontology_specs;
 mod ontology_summary;
@@ -23,6 +25,7 @@ mod rdf_sources;
 mod rdf_topics;
 mod request;
 
+pub(crate) use data_section::DataSources;
 pub use {
     definitions::CompetingDefinitions,
     request::{BuildOptions, BuildRequest},

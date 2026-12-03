@@ -90,6 +90,7 @@ impl FamilySite {
                     repository:      None,
                     mkdocs_metadata: false,
                     skip:            None,
+                    data:            None,
                 };
                 (pages.collectors(view, project).await?, None)
             },
@@ -138,6 +139,7 @@ impl FamilySite {
             repository:      Some(scan),
             mkdocs_metadata: false,
             skip:            None,
+            data:            None,
         }
         .collectors(view, project)
         .await

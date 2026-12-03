@@ -14,6 +14,25 @@ pub(super) async fn write(
     id: &NamedNode,
     output: &Path,
 ) -> Result<()> {
+    let mut file = tokio::fs::File::create(output).await?;
+    restore(plan, id, &mut file).await?;
+    file.flush().await?;
+    Ok(())
+}
+
+/// The artifact's bytes in memory, for a page the website renders from it.
+pub(super) async fn read(plan: &Plan, id: &NamedNode) -> Result<Vec<u8>> {
+    // bounded: one artifact, within MAX_ARTIFACT_BYTES.
+    let mut bytes = Vec::new();
+    restore(plan, id, &mut bytes).await?;
+    Ok(bytes)
+}
+
+async fn restore(
+    plan: &Plan,
+    id: &NamedNode,
+    file: &mut (impl tokio::io::AsyncWrite + Unpin),
+) -> Result<()> {
     let expected_size: u64 =
         plan.source.text(id, "contentSize").await?.parse()?;
     ensure!(
@@ -38,7 +57,6 @@ pub(super) async fn write(
              ?order"
         ))
         .await?;
-    let mut file = tokio::fs::File::create(output).await?;
     let mut hash = Sha256::new();
     let mut bytes = 0u64;
     let mut order = 0u64;
@@ -72,6 +90,5 @@ pub(super) async fn write(
             hex::encode(hash.finalize()) == expected_digest,
         "artifact size or digest mismatch"
     );
-    file.flush().await?;
     Ok(())
 }

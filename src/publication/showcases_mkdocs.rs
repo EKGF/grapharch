@@ -128,6 +128,7 @@ pub(super) async fn configured(
         &super::collect::default_http_image_factory,
         website::SourceConfiguration {
             collector: Arc::new(importer),
+            data_root: crate::publication::website::DataRoot::ContentRoot,
             mkdocs_metadata: true,
             repository: Some(repository),
             extra_collectors,
