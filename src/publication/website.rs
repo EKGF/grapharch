@@ -235,7 +235,9 @@ pub(crate) async fn collect_with_configuration(
             &source, &dataset, &writer, project,
         )
         .await?;
-        if let Some(ontologies) = &ontologies {
+        // Only generated specifications name the site as their publisher.
+        if let Some(ontologies) = ontologies.as_ref().filter(|o| !o.is_empty())
+        {
             let title = DataSection::site_title(
                 &RevisionView::new(
                     dataset.clone(),

@@ -96,6 +96,7 @@ impl Area {
             navigation: &navigation,
             breadcrumb_root: None,
             breadcrumbs: "",
+            trail_label: None,
             heading: &format!("<h1>{}</h1>", esc(title)),
             body: &body,
             gallery: "",

@@ -90,6 +90,30 @@ async fn configured_data_section(site: &std::path::Path) -> Result<()> {
             .any(|href| href.ends_with("data/ontologies/ontologyharbourttl/")),
         "a breadcrumb back to the ontology page: {back:?}"
     );
+    // The trail names the ontology once, as the sidebar does, and ends at
+    // the specification rather than repeating the document title.
+    let trail = texts(
+        &specification,
+        ".breadcrumbs a, .breadcrumbs span:not([aria-hidden])",
+    );
+    assert_eq!(
+        trail
+            .iter()
+            .rev()
+            .take(2)
+            .rev()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        ["Harbour ontology", "Specification"],
+        "{trail:?}"
+    );
+    assert!(
+        specification
+            .select(&selector(".specification-context"))
+            .next()
+            .is_none(),
+        "the breadcrumb is the one way back to the ontology page"
+    );
     let text =
         texts(&specification, "main .integrated-specification").join(" ");
     for expected in [

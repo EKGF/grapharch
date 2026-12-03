@@ -119,6 +119,9 @@ impl DataSources {
 }
 
 impl Ontologies {
+    /// Whether the Data section has no ontology.
+    pub(crate) fn is_empty(&self) -> bool { self.0.is_empty() }
+
     /// Summarise each ontology on its page and publish its specification:
     /// the one a configured target already builds from the same file, or
     /// else one generated beneath the ontology's page.

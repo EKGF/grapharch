@@ -174,7 +174,13 @@ are all documented elsewhere lists those files instead.
 A page in Data is labelled like every other file page, with the file name,
 or the folder's README title or humanised folder name where names collide,
 and the full path as its tooltip. An ontology, taxonomy or shape set with a
-declared ontology, concept scheme or shape is named after it instead. Each
+declared ontology, concept scheme or shape is named after its title
+(`dct:title`, else `skos:prefLabel`, `rdfs:label` or `sh:name`), verbatim,
+and that one name is used in the sidebar, the page heading, the breadcrumb
+and the specification's breadcrumb. A file that declares no titled root,
+such as a module that only adds terms to another ontology, keeps its file
+name; to give it a title, declare an `owl:Ontology` with a `dct:title` in
+it. Each
 model subsection's index page lists its files with the number of subjects
 they document.
 

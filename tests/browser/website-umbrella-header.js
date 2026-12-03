@@ -25,6 +25,7 @@ async (page) => {
       wordmark: await textStart('.umbrella-bar .brand-identity span'),
       title: await textStart('.site-bar .site-title'),
       sidebar: await textStart('.site-navigation nav a'),
+      groupHeading: await textStart('.site-navigation .repository-eyebrow'),
       footer: await textStart('.site-footer-inner'),
     },
     b: {
@@ -58,6 +59,17 @@ async (page) => {
       check(Math.abs(rule.left - measured.a.title) <= 1 && Math.abs(rule.right - rule.edge) <= 1, `Footer rule ${JSON.stringify(rule)} must span line A (${measured.a.title}) to the right content edge at ${width}`);
       measured.rule = rule;
       aligned(measured.a, `line A, ${kind}, ${width}px`);
+      // Each later group heading keeps clear space above it.
+      const crowded = await page.evaluate(() => [...document.querySelectorAll('.site-navigation .repository-eyebrow')]
+        .filter(heading => heading.previousElementSibling)
+        .map(heading => heading.getBoundingClientRect().top - heading.previousElementSibling.getBoundingClientRect().bottom)
+        .filter(gap => gap < 24));
+      check(crowded.length === 0, `Sidebar group headings crowd the group above: ${crowded}`);
+      // Content starts one documentation gap below the header on every site.
+      if (kind === 'sidebar') {
+        const gap = await page.evaluate(() => Math.round(document.querySelector('main .breadcrumbs, main article h1').getBoundingClientRect().top - document.querySelector('.site-header, header').getBoundingClientRect().bottom));
+        check(gap >= 32, `Content sits ${gap}px under the header at ${width}`);
+      }
       aligned(measured.b, `line B, ${kind}, ${width}px`);
       check(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `Page overflow at ${width}`);
       results.push({ width, kind, ...measured });

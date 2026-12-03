@@ -145,13 +145,15 @@ impl Context<'_> {
             Some(root) => label(&source.view, root).await?,
             None => None,
         }
+        // A file without a title is labelled by its file name, as the
+        // untitled datasets and vocabularies are.
         .unwrap_or_else(|| {
             source
                 .path
-                .file_stem()
+                .file_name()
                 .unwrap()
                 .to_string_lossy()
-                .replace(['-', '_'], " ")
+                .into_owned()
         }))
     }
 
