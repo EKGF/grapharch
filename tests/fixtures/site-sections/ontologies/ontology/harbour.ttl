@@ -1,0 +1,14 @@
+@prefix hb: <https://example.test/harbour/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+hb: a owl:Ontology ; rdfs:label "Harbour ontology"@en ;
+  dct:description "Berths, vessels and their moorings."@en ;
+  owl:versionIRI <https://example.test/harbour/1.0/> ;
+  dct:publisher <https://example.test/port-authority> ;
+  dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+  owl:imports <https://example.test/vessel/> .
+hb:Berth a owl:Class ; rdfs:label "berth"@en ; rdfs:comment "A place where a vessel moors."@en ; rdfs:isDefinedBy hb: .
+hb:Mooring a owl:Class ; rdfs:label "mooring"@en ; rdfs:isDefinedBy hb: .
+hb:atBerth a owl:ObjectProperty ; rdfs:label "at berth"@en ; rdfs:domain hb:Mooring ; rdfs:range hb:Berth ; rdfs:isDefinedBy hb: .
+hb:length a owl:DatatypeProperty ; rdfs:label "length"@en ; rdfs:domain hb:Berth ; rdfs:isDefinedBy hb: .

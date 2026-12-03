@@ -429,3 +429,11 @@ ga:listedEntries a owl:DatatypeProperty ;
     dct:description "Gives how many entries a subsection index page lists, when that includes entries whose page is in another subsection, such as files that Datasets catalogues but whose home is Ontologies."@en ;
     rdfs:domain ga:Page ;
     rdfs:range xsd:integer .
+
+ga:specificationGap a owl:DatatypeProperty ;
+    rdfs:label "Specification gap"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the diagnostic code of the reason a zero-configuration build generates no specification for the ontology that a page documents, such as an ontology whose classes and properties are not rdfs:isDefinedBy it."@en ;
+    dct:description "Gives the diagnostic code of the reason a zero-configuration build generates no specification for the ontology that a page documents, such as an ontology whose classes and properties are not rdfs:isDefinedBy it."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .

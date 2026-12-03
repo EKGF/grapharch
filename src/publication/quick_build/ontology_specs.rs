@@ -1,0 +1,345 @@
+//! The specifications of the ontologies a zero-configuration build
+//! discovers. Each is documented and rendered in its own graph from the
+//! ontology's source file alone, then retained beneath the ontology's page,
+//! so the specification and the website come from one build without either
+//! replacing the other's contributions.
+use {
+    super::{
+        ontology_home::{
+            OntologyHome,
+            PUBLICATION_STATUS,
+            Readiness,
+            SpecificationMetadata,
+        },
+        ontology_summary::{OntologySummary, date},
+    },
+    crate::publication::{
+        RDF_TYPE,
+        collect::{Collector, RdfFile},
+        dataset::{Dataset, Stage, identity},
+        document::generated_topic::GeneratedTopics,
+        ontology_specification::{SourcePolicy, SpecificationBuild},
+        pdf_name::Slug,
+        term,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    anyhow::Result,
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+};
+
+const PROCESSOR: &str = "urn:grapharch:quick-ontology-summaries";
+const DEFINITIONS: &str = "urn:grapharch:discovered-specification-definitions";
+const SOURCE: &str = "urn:grapharch:discovered-specification-source";
+const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+const DCT_TITLE: &str = "http://purl.org/dc/terms/title";
+const AUTHORITY: &str =
+    "https://ekgf.org/ontology/artifact-governance#Authority";
+
+/// Summarise each discovered ontology on its page and publish the
+/// specification of each that can have one.
+pub(super) async fn publish(
+    dataset: &Dataset,
+    writer: &GraphWriter,
+    project: &NamedNode,
+    site_title: &str,
+    ontologies: &[OntologyHome],
+) -> Result<()> {
+    if ontologies.is_empty() {
+        return Ok(());
+    }
+    let snapshot = dataset.snapshot_for(project.as_str()).await?;
+    let view = RevisionView::new(dataset.clone(), snapshot.clone());
+    // bounded: one entry per discovered ontology, within the model index
+    // budget.
+    let mut decided = Vec::new();
+    for home in ontologies {
+        let summary = OntologySummary::read(home).await?;
+        let committed = committed(&view, &home.relative).await?;
+        let readiness = home.readiness(&summary, committed).await?;
+        decided.push((home, summary, readiness));
+    }
+    let mut stream = writer
+        .begin_stage(
+            project.as_str(),
+            PROCESSOR,
+            project.as_str(),
+            snapshot.as_str(),
+            Stage::Document,
+        )
+        .await?;
+    let result: Result<()> = async {
+        let topics = GeneratedTopics::begin(
+            &mut stream,
+            project.as_str(),
+            PROCESSOR,
+            project.as_str(),
+            &snapshot,
+        )
+        .await?;
+        for (home, summary, readiness) in &decided {
+            let href = home.specification_href();
+            let specification = match readiness {
+                Readiness::Ready(_) => Ok(href.as_str()),
+                Readiness::Gap(gap) => {
+                    tracing::warn!(
+                        code = gap.code(),
+                        source = home.relative,
+                        "{}",
+                        gap.reason()
+                    );
+                    stream
+                        .write(Quad::new(
+                            home.page.clone(),
+                            term("specificationGap"),
+                            Literal::new_simple_literal(gap.code()),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
+                    Err(gap.reason())
+                },
+            };
+            topics
+                .add(
+                    &mut stream,
+                    &home.page,
+                    "ontology-summary",
+                    &summary.markdown(&home.relative, specification)?,
+                    0,
+                )
+                .await?;
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(error) = result {
+        stream.abort().await?;
+        return Err(error);
+    }
+    stream.complete().await?;
+    for (home, _, readiness) in &decided {
+        if let Readiness::Ready(metadata) = readiness {
+            DiscoveredSpecification { home, metadata, site_title }
+                .publish(project.as_str(), writer)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+/// The date Git last changed `path`, as the collected page revision records.
+async fn committed(view: &RevisionView, path: &str) -> Result<Option<String>> {
+    let mut rows = view
+        .dataset()
+        .select(format!(
+            "SELECT ?modified WHERE {{ {} }} ORDER BY DESC(?modified) LIMIT 1",
+            view.pattern(
+                &format!(
+                    "?revision a {} ; {} {} ; \
+                     <http://purl.org/dc/terms/modified> ?modified",
+                    term("PageRevision"),
+                    term("sourcePath"),
+                    Literal::new_simple_literal(path)
+                ),
+                0
+            )
+        ))
+        .await?;
+    Ok(match rows.next().await? {
+        Some(row) => {
+            match &row["modified"] {
+                Term::Literal(value) => date(value.value()),
+                _ => None,
+            }
+        },
+        None => None,
+    })
+}
+
+/// One ontology's specification, built in its own graph.
+struct DiscoveredSpecification<'a> {
+    home:       &'a OntologyHome,
+    metadata:   &'a SpecificationMetadata,
+    site_title: &'a str,
+}
+
+impl DiscoveredSpecification<'_> {
+    /// Build the specification and retain its files in the website's graph.
+    async fn publish(
+        &self,
+        site: &str,
+        site_writer: &GraphWriter,
+    ) -> Result<()> {
+        let project = identity("discovered-specification", &[
+            site,
+            &self.home.relative,
+        ]);
+        let target = identity("discovered-specification-target", &[
+            project.as_str()
+        ]);
+        let dataset = Dataset::memory()?;
+        let (writer, worker) =
+            GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let source = NamedNode::new(SOURCE)?;
+        let status = format!(
+            "GraphArch generated this document from `{}` for the {} website. \
+             It reproduces the ontology's own annotations, shows a missing \
+             label or definition as a gap, and has not been reviewed or \
+             approved.",
+            self.home.relative.replace('`', "'"),
+            self.site_title
+        );
+        let result = async {
+            let mut stream = writer
+                .begin(
+                    project.as_str(),
+                    DEFINITIONS,
+                    project.as_str(),
+                    &self.metadata.date,
+                )
+                .await?;
+            for quad in self.definitions(&project, &target)? {
+                stream.write(quad).await?;
+            }
+            stream.complete().await?;
+            RdfFile::new(project.as_str(), SOURCE, self.home.path.clone())?
+                .collect(&writer)
+                .await?;
+            SpecificationBuild {
+                dataset:   &dataset,
+                writer:    &writer,
+                project:   project.as_str(),
+                target:    &target,
+                collector: &source,
+                policy:    SourcePolicy::Discovered { status: &status },
+            }
+            .render()
+            .await
+        }
+        .await;
+        drop(writer);
+        worker.await??;
+        result?
+            .retain(
+                site,
+                &self.home.specification_route(),
+                site_writer,
+            )
+            .await
+    }
+
+    /// The specification target's definitions: the publication metadata the
+    /// ontology declares, with this website as the publishing authority.
+    fn definitions(
+        &self,
+        project: &NamedNode,
+        target: &NamedNode,
+    ) -> Result<Vec<Quad>> {
+        let scope = identity("discovered-specification-scope", &[
+            project.as_str()
+        ]);
+        let profile = identity("discovered-specification-profile", &[
+            project.as_str()
+        ]);
+        let authority = identity("discovered-specification-authority", &[
+            project.as_str(),
+        ]);
+        let text = |value: &str| Term::from(Literal::new_simple_literal(value));
+        let mut facts: Vec<(&NamedNode, NamedNode, Term)> = vec![
+            (project, rdf_type(), term("Project").into()),
+            (project, term("target"), target.clone().into()),
+            (project, term("scope"), scope.clone().into()),
+            (&scope, rdf_type(), term("Scope").into()),
+            (&profile, rdf_type(), term("Profile").into()),
+            (target, rdf_type(), term("Target").into()),
+            (
+                target,
+                NamedNode::new(DCT_TITLE)?,
+                text(&self.home.title),
+            ),
+            (target, term("scope"), scope.clone().into()),
+            (target, term("profile"), profile.clone().into()),
+            (
+                target,
+                term("renderer"),
+                term("SpecificationRenderer").into(),
+            ),
+            (
+                target,
+                term("documentType"),
+                term("SpecificationDocument").into(),
+            ),
+            (
+                target,
+                term("slug"),
+                text(self.home.slug()?.as_str()),
+            ),
+            (target, term("destination"), text("specification")),
+            (
+                target,
+                term("publisher"),
+                authority.clone().into(),
+            ),
+            (
+                target,
+                term("publicationStatus"),
+                text(PUBLICATION_STATUS),
+            ),
+            (
+                target,
+                term("publicationDate"),
+                Literal::new_typed_literal(
+                    &self.metadata.date,
+                    NamedNode::new("http://www.w3.org/2001/XMLSchema#date")?,
+                )
+                .into(),
+            ),
+            (
+                target,
+                term("thisVersion"),
+                self.metadata.this_version.clone().into(),
+            ),
+            (
+                target,
+                term("latestVersion"),
+                self.metadata.latest_version.clone().into(),
+            ),
+            (
+                &authority,
+                rdf_type(),
+                NamedNode::new(AUTHORITY)?.into(),
+            ),
+            (
+                &authority,
+                NamedNode::new(RDFS_LABEL)?,
+                text(self.site_title),
+            ),
+            (
+                &authority,
+                term("shortName"),
+                text(self.site_title),
+            ),
+            (
+                &authority,
+                term("slug"),
+                text(Slug::from_text(self.site_title)?.as_str()),
+            ),
+        ];
+        if let Some(license) = &self.metadata.license {
+            facts.push((target, term("license"), license.clone().into()));
+        }
+        Ok(facts
+            .into_iter()
+            .map(|(subject, predicate, object)| {
+                Quad::new(
+                    subject.clone(),
+                    predicate,
+                    object,
+                    GraphName::DefaultGraph,
+                )
+            })
+            .collect())
+    }
+}
+
+fn rdf_type() -> NamedNode { NamedNode::new_unchecked(RDF_TYPE) }

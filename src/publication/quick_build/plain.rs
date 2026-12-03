@@ -181,7 +181,7 @@ pub(super) async fn plain(
         )
         .await?;
         let has_code = crate::publication::document::code::available(&view).await?;
-        super::rdf_pages::rdf_pages(
+        let ontologies = super::rdf_pages::rdf_pages(
             &dataset,
             &writer,
             &project,
@@ -210,6 +210,14 @@ pub(super) async fn plain(
         )
         .await?;
         collect_all(revisions, &writer, 4).await?;
+        super::ontology_specs::publish(
+            &dataset,
+            &writer,
+            &project,
+            &title,
+            &ontologies,
+        )
+        .await?;
         crate::publication::website::bind(
             &dataset,
             &writer,

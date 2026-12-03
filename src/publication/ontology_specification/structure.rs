@@ -64,12 +64,18 @@ pub(super) fn prefixes(
     namespace: &str,
     prefix: &str,
 ) -> anyhow::Result<NamespaceBindings> {
-    let mut bindings = NamespaceBindings::well_known().with_default(
-        "https://ekgf.org/ontology/artifact-governance#",
-        "artgov",
-    );
+    let mut bindings = default_prefixes();
     bindings.declare(namespace, prefix)?;
     Ok(bindings)
+}
+
+/// The well-known vocabularies and the artifact-governance vocabulary, for an
+/// ontology that declares no preferred namespace of its own.
+pub(super) fn default_prefixes() -> NamespaceBindings {
+    NamespaceBindings::well_known().with_default(
+        "https://ekgf.org/ontology/artifact-governance#",
+        "artgov",
+    )
 }
 
 #[cfg(test)]
