@@ -126,9 +126,21 @@ impl DefinedPublication {
                 continue;
             }
             for version in declared {
+                // A version's own definitions declare the targets it builds.
+                let file = files
+                    .iter()
+                    .find(|file| file.relative == version.definitions)
+                    .expect("declared versions name discovered definitions");
+                let defined = DefinedProject::read(file)
+                    .await?
+                    .into_iter()
+                    .find(|candidate| candidate.iri == project.iri)
+                    .expect(
+                        "declared versions' definitions declare the project",
+                    );
                 if let Some(build) = SpecificationBuild::collect(
                     root,
-                    project.clone(),
+                    defined,
                     Some(version.clone()),
                     published.as_ref(),
                 )
