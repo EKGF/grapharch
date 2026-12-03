@@ -309,63 +309,64 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     let scripts: Vec<_> = document
         .select(&scraper::Selector::parse("script").unwrap())
         .collect();
-    assert_eq!(
-        scripts.len(),
-        6,
-        "only renderer color-scheme, sidebar-width, navigation, search, \
-         back-to-top and sidebar-resize controls may execute"
-    );
-    assert!(
-        scripts[0]
-            .value()
-            .attr("data-color-scheme-controller")
-            .is_some()
-    );
-    assert_eq!(scripts[0].value().attrs().count(), 1);
-    assert_eq!(
-        scripts[0].text().collect::<String>().trim(),
-        include_str!("../src/publication/render/website/color_scheme.js")
-            .replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .trim()
-    );
-    assert!(scripts[1].value().attr("data-sidebar-prepaint").is_some());
-    assert_eq!(scripts[1].value().attrs().count(), 1);
-    assert_eq!(scripts[3].value().attrs().count(), 0);
-    assert_eq!(
-        scripts[3].text().collect::<String>().trim(),
-        include_str!("../src/publication/render/website/nav.js")
-            .replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .trim()
-    );
-
-    assert!(scripts[4].value().attr("data-back-to-top").is_some());
-    assert_eq!(scripts[4].value().attrs().count(), 1);
-    assert_eq!(
-        scripts[4].text().collect::<String>().trim(),
-        include_str!("../src/publication/render/website/back_to_top.js")
-            .replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .trim()
-    );
-    assert_eq!(
-        scripts[2].value().attr("src"),
-        Some("../search.js")
-    );
-    assert!(scripts[2].value().attr("defer").is_some());
-    assert_eq!(scripts[2].value().attrs().count(), 2);
-    assert!(scripts[2].text().collect::<String>().trim().is_empty());
-    assert_eq!(
-        scripts[5].value().attr("src"),
-        Some("../sidebar-resize.js")
-    );
-    assert!(scripts[5].value().attr("defer").is_some());
-    assert_eq!(scripts[5].value().attrs().count(), 2);
-    assert!(scripts[5].text().collect::<String>().trim().is_empty());
+    // Verify the complete allowlist of renderer-owned scripts in execution
+    // order.
+    let script_signature: Vec<_> = scripts
+        .iter()
+        .map(|script| {
+            let mut attributes: Vec<_> = script.value().attrs().collect();
+            attributes.sort_unstable();
+            (attributes, script.text().collect::<String>())
+        })
+        .collect();
+    let expected_inline =
+        |source: &str| source.replace("\r\n", "\n").replace('\r', "\n");
+    let actual: Vec<_> = script_signature
+        .iter()
+        .map(|(attributes, body)| (attributes.as_slice(), body.trim()))
+        .collect();
+    assert_eq!(actual, [
+        (
+            &[("data-color-scheme-controller", "")][..],
+            expected_inline(include_str!(
+                "../src/publication/render/website/color_scheme.js"
+            ))
+            .trim(),
+        ),
+        (
+            &[("data-sidebar-prepaint", "")][..],
+            expected_inline(include_str!(
+                "../src/publication/render/website/sidebar-prepaint.js"
+            ))
+            .trim(),
+        ),
+        (&[("defer", ""), ("src", "../search.js")][..], ""),
+        (
+            &[][..],
+            expected_inline(include_str!(
+                "../src/publication/render/website/nav.js"
+            ))
+            .trim(),
+        ),
+        (
+            &[("data-back-to-top", "")][..],
+            expected_inline(include_str!(
+                "../src/publication/render/website/back_to_top.js"
+            ))
+            .trim(),
+        ),
+        (
+            &[("defer", ""), ("src", "../sidebar-resize.js")][..],
+            ""
+        ),
+    ],);
     assert_eq!(
         tokio::fs::read_to_string(site.join("search.js")).await?,
         include_str!("../src/publication/render/website/search.js")
+    );
+    assert_eq!(
+        tokio::fs::read_to_string(site.join("sidebar-resize.js")).await?,
+        include_str!("../src/publication/render/website/sidebar-resize.js")
     );
 
     let guide = tokio::fs::read_to_string(
