@@ -39,8 +39,10 @@ pub(super) struct Repository {
 /// title and profile of the project website it stands for.
 #[derive(Clone, Copy, Default)]
 pub(super) struct DefinedSite<'a> {
-    pub(super) title:   Option<&'a str>,
-    pub(super) profile: Option<&'a NamedNode>,
+    pub(super) title:     Option<&'a str>,
+    pub(super) profile:   Option<&'a NamedNode>,
+    /// Files the definitions' specifications collect.
+    pub(super) collected: &'a [String],
 }
 
 /// Collect an unconfigured tree of Markdown, RDF and images as one website.
@@ -239,6 +241,7 @@ pub(super) async fn plain(
             &project,
             &title,
             &ontologies,
+            defined.collected,
         )
         .await?;
         crate::publication::website::bind(

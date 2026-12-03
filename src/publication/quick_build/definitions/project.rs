@@ -53,6 +53,11 @@ pub(in crate::publication::quick_build) struct DefinedProject {
     /// (`ga:sourcePath`), whose home is the specification.
     // bounded: the definitions file's capped statements.
     pub(in crate::publication::quick_build) sources: Vec<String>,
+    /// The Markdown files the definitions collect as specification
+    /// fragments (`ga:MarkdownFileCollector`), whose home is the
+    /// specification rather than a website page.
+    // bounded: as above.
+    pub(in crate::publication::quick_build) fragments: Vec<String>,
     // bounded: MAX_TARGETS, in IRI order.
     pub(in crate::publication::quick_build) targets:     Vec<DefinedTarget>,
 }
@@ -134,16 +139,26 @@ impl DefinedProject {
         );
         targets.sort_by(|a, b| a.iri.cmp(&b.iri));
         let mut sources = Vec::new();
+        let mut fragments = Vec::new();
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT DISTINCT ?path WHERE {{ {} }} ORDER BY ?path",
+                "SELECT DISTINCT ?path ?fragment WHERE {{ {} OPTIONAL {{ {} \
+                 BIND(true AS ?fragment) }} }} ORDER BY ?path",
                 view.pattern(
                     &format!(
                         "?use {} ?path",
                         crate::publication::term("sourcePath")
                     ),
                     0
+                ),
+                view.pattern(
+                    &format!(
+                        "?use {} {}",
+                        crate::publication::term("collectorType"),
+                        crate::publication::term("MarkdownFileCollector")
+                    ),
+                    1
                 )
             ))
             .await?;
@@ -157,9 +172,13 @@ impl DefinedProject {
                 file.relative
             );
             sources.push(path.value().to_owned());
+            if row.get("fragment").is_some() {
+                fragments.push(path.value().to_owned());
+            }
         }
         Ok(Self {
             sources,
+            fragments,
             iri: iri.clone(),
             definitions: file.path.clone(),
             relative: file.relative.clone(),

@@ -20,9 +20,9 @@ use {
 /// Everything the selected definitions add to the website.
 pub(in crate::publication::quick_build) struct DefinedPublication {
     /// Every definitions file, which is configuration and never a page.
-    pub(in crate::publication::quick_build) files:   DefinitionFiles,
+    pub(in crate::publication::quick_build) files:     DefinitionFiles,
     /// The title of the project whose website the generated site stands for.
-    pub(in crate::publication::quick_build) title:   Option<String>,
+    pub(in crate::publication::quick_build) title:     Option<String>,
     /// The project website's profile, which refines the generated site, and
     /// the definitions file declaring it.
     pub(in crate::publication::quick_build) profile:
@@ -31,8 +31,12 @@ pub(in crate::publication::quick_build) struct DefinedPublication {
     /// specification rather than a website page.
     // bounded: the selected projects' capped source paths.
     pub(in crate::publication::quick_build) sources: Vec<String>,
+    /// Source-relative files the specifications collect; a generated
+    /// specification of one of them is superseded by the declared one.
+    // bounded: as above.
+    pub(in crate::publication::quick_build) collected: Vec<String>,
     // bounded: the selected projects.
-    pub(in crate::publication::quick_build) builds:  Vec<PlacedBuild>,
+    pub(in crate::publication::quick_build) builds:    Vec<PlacedBuild>,
 }
 
 impl DefinedPublication {
@@ -60,7 +64,7 @@ impl DefinedPublication {
         });
         let sources: Vec<String> = projects
             .iter()
-            .flat_map(|project| project.sources.iter().cloned())
+            .flat_map(|project| project.fragments.iter().cloned())
             .collect(); // bounded: as above.
         let mut builds: Vec<PlacedBuild> = Vec::new();
         for project in projects {
@@ -150,7 +154,11 @@ impl DefinedPublication {
                 }
             }
         }
-        Ok(Self { files, title, profile, sources, builds })
+        let collected: Vec<String> = builds
+            .iter()
+            .flat_map(|placed| placed.build.project.sources.iter().cloned())
+            .collect(); // bounded: the selected projects' capped source paths.
+        Ok(Self { files, title, profile, sources, collected, builds })
     }
 
     /// Whether `relative` is a definitions file or specification content,

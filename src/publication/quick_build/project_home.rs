@@ -178,6 +178,24 @@ impl ProjectHome {
                 page.clone(),
             ));
         }
+        // A profile that declares its own primary navigation keeps it.
+        let mut declared = dataset
+            .select(format!(
+                "SELECT ?navigation WHERE {{ {} {} }} LIMIT 1",
+                view.pattern(
+                    &format!("{profile} {} ?navigation", term("navigation")),
+                    2
+                ),
+                view.pattern(
+                    &format!(
+                        "?navigation {} \"primary\"",
+                        term("navigationRegion")
+                    ),
+                    3
+                ),
+            ))
+            .await?;
+        let authored = declared.next().await?.is_some();
         // The home page leads, then the other pages in navigation order.
         entries.sort_by(|a, b| (!a.1, a.0, &a.2).cmp(&(!b.1, b.0, &b.2)));
         let navigation =
@@ -193,27 +211,33 @@ impl ProjectHome {
                 Stage::Document,
             )
             .await?;
-        let mut facts = vec![
-            quad(profile, "navigation", navigation.clone()),
-            quad(&navigation, "type", term("Navigation")),
-            quad(
-                &navigation,
-                "navigationRegion",
-                Literal::new_simple_literal("primary"),
-            ),
-            super::quads::title_quad(&navigation, "Project pages"),
-        ];
+        let mut facts = Vec::new(); // bounded: MAX_PAGES entries.
+        if !authored {
+            facts.extend([
+                quad(profile, "navigation", navigation.clone()),
+                quad(&navigation, "type", term("Navigation")),
+                quad(
+                    &navigation,
+                    "navigationRegion",
+                    Literal::new_simple_literal("primary"),
+                ),
+                super::quads::title_quad(&navigation, "Project pages"),
+            ]);
+        }
         for (index, (_, _, title, page)) in entries.iter().enumerate() {
+            facts.push(quad(
+                page,
+                "siteSection",
+                SectionIri::project().as_named_node().clone(),
+            ));
+            if authored {
+                continue;
+            }
             let entry = crate::publication::dataset::identity(
                 "project-navigation-entry",
                 &[project.as_str(), page.as_str()],
             );
             facts.extend([
-                quad(
-                    page,
-                    "siteSection",
-                    SectionIri::project().as_named_node().clone(),
-                ),
                 quad(&navigation, "navigationEntry", entry.clone()),
                 quad(&entry, "type", term("NavigationEntry")),
                 super::quads::title_quad(&entry, title),

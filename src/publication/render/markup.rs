@@ -126,7 +126,7 @@ impl<'a> Markdown<'a> {
             );
             eprintln!(
                 "warning: unsupported-raw-html: {fragment}: raw HTML is \
-                 omitted from the {} output",
+                 omitted from the shared {} output, such as its PDF",
                 plan.renderer.as_str()
             );
             events.retain(|event| !raw_html(event));

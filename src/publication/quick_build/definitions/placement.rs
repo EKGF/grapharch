@@ -28,6 +28,9 @@ pub(in crate::publication::quick_build) struct PlacedTarget {
     pub(in crate::publication::quick_build) plan:   ResolvedPlan,
     pub(in crate::publication::quick_build) target: DefinedTarget,
     pub(in crate::publication::quick_build) route:  EditionRoute,
+    /// The target keeps its declared place beneath the project's website,
+    /// which the generated site stands for.
+    pub(in crate::publication::quick_build) kept:   bool,
 }
 
 impl PlacedBuild {
@@ -62,10 +65,12 @@ impl PlacedBuild {
                 .as_ref()
                 .map(|version| format!("{}/", version.slug()))
                 .unwrap_or_default();
+            let mut kept = false;
             let folder = match site.as_deref().and_then(|site| {
                 target.destination.strip_prefix(site)?.strip_prefix('/')
             }) {
                 Some(within) if build.version.is_none() => {
+                    kept = true;
                     format!("{}/", within.trim_end_matches('/'))
                 },
                 _ => {
@@ -84,6 +89,7 @@ impl PlacedBuild {
                     )
                 })?,
                 target,
+                kept,
             });
         }
         Ok(Self { build, slug, targets })

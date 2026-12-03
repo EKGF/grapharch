@@ -44,6 +44,7 @@ pub(super) async fn publish(
     project: &NamedNode,
     site_title: &str,
     ontologies: &[OntologyHome],
+    declared: &[String],
 ) -> Result<()> {
     if ontologies.is_empty() {
         return Ok(());
@@ -83,8 +84,12 @@ pub(super) async fn publish(
                 Readiness::Ready(_) => {
                     // The generated specification is also an edition of
                     // the Specs section.
-                    for quad in specs_listing(home)? {
-                        stream.write(quad).await?;
+                    // A specification that publication definitions declare
+                    // for this file is the one the Specs section lists.
+                    if !declared.contains(&home.relative) {
+                        for quad in specs_listing(home)? {
+                            stream.write(quad).await?;
+                        }
                     }
                     Ok(href.as_str())
                 },

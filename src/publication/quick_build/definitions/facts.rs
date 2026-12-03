@@ -37,6 +37,18 @@ impl SpecificationFacts {
         builds: &[PlacedBuild],
     ) -> Result<Self> {
         let mut quads = Vec::new();
+        // A target kept in its declared place beneath the site is one the
+        // site publishes, so links to it by IRI resolve.
+        for placed in builds {
+            for target in placed.targets.iter().filter(|target| target.kept) {
+                quads.push(Quad::new(
+                    project.clone(),
+                    term("target"),
+                    target.target.iri.clone(),
+                    GraphName::DefaultGraph,
+                ));
+            }
+        }
         let mut done: Vec<&str> = Vec::new(); // bounded: the placed builds.
         for (order, placed) in builds.iter().enumerate() {
             if done.contains(&placed.slug.as_str()) {

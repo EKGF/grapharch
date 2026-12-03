@@ -340,8 +340,9 @@ impl BuildRequest {
             &repository,
             overlay.as_ref(),
             super::plain::DefinedSite {
-                title:   defined.title.as_deref(),
-                profile: defined.profile.as_ref().map(|(profile, _)| profile),
+                title:     defined.title.as_deref(),
+                profile:   defined.profile.as_ref().map(|(profile, _)| profile),
+                collected: &defined.collected,
             },
         )
         .await?;
