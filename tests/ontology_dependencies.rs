@@ -87,8 +87,14 @@ async fn explicitly_selected_reused_terms_survive_restoration() -> Result<()> {
         assert!(html.contains(expected), "missing {expected}");
     }
     assert!(!html.contains("DO NOT PUBLISH THIS DEFINITION"));
+    // The site's Data sidebar lists every file; the specification itself
+    // credits only the sources of definitions.
+    let main = scraper::Html::parse_document(&html)
+        .select(&scraper::Selector::parse("main").unwrap())
+        .map(|main| main.html())
+        .collect::<String>();
     assert!(
-        !html.contains("typing-only.ttl"),
+        !main.contains("typing-only.ttl"),
         "a typing-only source must not receive definition credit"
     );
     let document = scraper::Html::parse_document(&html);

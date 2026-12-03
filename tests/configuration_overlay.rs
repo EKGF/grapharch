@@ -365,7 +365,7 @@ async fn a_root_overlay_file_is_not_a_dataset() -> Result<()> {
         }),
         "no page documents the overlay file"
     );
-    let overview = page(root.path(), "data/ontologies/ontologyharbourttl");
+    let overview = page(root.path(), "data/ontologies/ontology-harbour");
     assert!(
         !texts(&overview, ".repository-sidebar a")
             .iter()

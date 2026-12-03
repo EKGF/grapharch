@@ -62,9 +62,19 @@ impl SitePages<'_> {
         &self,
         view: &RevisionView,
         project: &str,
+        root: super::DataRoot,
     ) -> Result<DataSources> {
         let project = NamedNode::new(project)?;
-        let paths = discovery::discover(self.source, view, &project).await?;
+        let content =
+            discovery::content_root(self.source, view, &project).await?;
+        let paths = discovery::discover(self.source, view, &project)
+            .await?
+            .into_iter()
+            .filter(|path| {
+                root == super::DataRoot::SourceTree ||
+                    path.starts_with(&content)
+            })
+            .collect::<Vec<_>>();
         Ok(DataSources::configured(
             self.source,
             &paths,

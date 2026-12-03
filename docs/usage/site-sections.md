@@ -143,6 +143,13 @@ The home follows the most specific thing the file declares, in this order:
 | a schema file | Data → Schemas |
 | any other data file, RDF instance data included | Data → Datasets, `/data/datasets/<path>/` |
 
+The `<file>` segment of an ontology is its `vann:preferredNamespacePrefix`,
+such as `/data/ontologies/ga/`; any other ontology, shape or taxonomy file is
+named by its path, with separators as hyphens and without the extension,
+such as `/data/shapes/other-ontology-publication-shacl/` for
+`other/ontology/publication.shacl.ttl`. Two files with one route fail the
+build with `colliding-data-route`.
+
 Datasets is the DCAT catalogue, so its index lists every distribution, but
 a file homed in another subsection links to that home page instead of having
 a second page: the Datasets sidebar lists only the files homed in Datasets,
@@ -162,7 +169,13 @@ An RDF file's page documents the named subjects it contributes first, with
 the same term, SKOS and shape rendering in every subsection. Vocabulary
 terms, the subjects typed with an RDF, RDFS, OWL, SKOS or SHACL class, come
 first, each headed by its label, or else its compact IRI, with its IRI shown
-once above its predicate table. The other subjects, instances of the file's
+once above its predicate table. A heading's anchor is its words in lower
+case joined by hyphens, the colon of a compact IRI included: `ga:Project`
+is `#ga-project`. IRIs are compacted with each ontology's
+`vann:preferredNamespacePrefix`, then its `sh:declare` aliases, then the
+`@prefix` directives of the Turtle files, then the well-known vocabularies;
+one prefix bound to two namespaces at one level fails the build with
+`conflicting-namespace-prefix`. The other subjects, instances of the file's
 or other classes, follow under one **N instances** heading, so the page
 outline lists the terms and a single entry for the instances. A subject
 already documented by an earlier file is not repeated; a file whose subjects

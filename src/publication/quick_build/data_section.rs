@@ -19,7 +19,7 @@ use {
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::{
-        collections::BTreeMap,
+        collections::{BTreeMap, BTreeSet},
         path::{Path, PathBuf},
         sync::Arc,
     },
@@ -63,11 +63,17 @@ impl DataSources {
         self.inventory.files.iter().any(|file| file == path)
     }
 
-    /// The distribution and RDF collectors of every file.
-    pub(crate) fn collectors(
+    /// The distribution and RDF collectors of every file. A file a
+    /// configured collector use already reads keeps only its distribution:
+    /// collecting it twice would credit its statements to two sources.
+    pub(crate) async fn collectors(
         &self,
+        dataset: &Dataset,
+        view: &RevisionView,
         project: &NamedNode,
     ) -> Result<Vec<Arc<dyn Collector>>> {
+        let configured =
+            ConfiguredSpecifications::from_view(dataset, view, project).await?;
         // bounded: the discovery source budget, two collectors per file.
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
         for path in &self.inventory.files {
@@ -84,6 +90,9 @@ impl DataSources {
                 &self.inventory.root,
                 path,
             )?;
+            if configured.collected.contains(&relative) {
+                continue;
+            }
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             work.push(Arc::new(RdfFile::new(
@@ -150,7 +159,12 @@ impl Ontologies {
 /// `ga:ontologySource`, by source path relative to the content root, with
 /// the route each is published at.
 #[derive(Default)]
-pub(super) struct ConfiguredSpecifications(BTreeMap<String, String>);
+pub(crate) struct ConfiguredSpecifications {
+    routes:    BTreeMap<String, String>,
+    /// Files a configured collector use already reads with `ga:source`;
+    /// the configuration's own documentors document their subjects.
+    collected: BTreeSet<String>,
+}
 
 impl ConfiguredSpecifications {
     pub(super) async fn read(
@@ -161,6 +175,15 @@ impl ConfiguredSpecifications {
             dataset.clone(),
             dataset.snapshot_for(project.as_str()).await?,
         );
+        Self::from_view(dataset, &view, project).await
+    }
+
+    /// The configured specifications and collected files of `view`.
+    pub(crate) async fn from_view(
+        dataset: &Dataset,
+        view: &RevisionView,
+        project: &NamedNode,
+    ) -> Result<Self> {
         let mut rows = dataset
             .select(format!(
                 "SELECT ?source ?destination WHERE {{ {} }} ORDER BY ?source",
@@ -194,11 +217,41 @@ impl ConfiguredSpecifications {
                 source.value()
             );
         }
-        Ok(Self(found))
+        let mut rows = dataset
+            .select(format!(
+                "SELECT DISTINCT ?source WHERE {{ {} }} ORDER BY ?source",
+                view.pattern(
+                    &format!(
+                        "{project} {} ?use . ?use {} {} ; {} ?source",
+                        term("collector"),
+                        term("collectorType"),
+                        term("RdfFileCollector"),
+                        term("source")
+                    ),
+                    0
+                )
+            ))
+            .await?;
+        // bounded: one per configured collector use.
+        let mut collected = BTreeSet::new();
+        while let Some(row) = rows.next().await? {
+            if let Term::Literal(source) = &row["source"] {
+                collected
+                    .insert(source.value().trim_start_matches("./").to_owned());
+            }
+        }
+        Ok(Self { routes: found, collected })
     }
 
     /// The route of the configured specification of `relative`, if any.
     pub(super) fn route(&self, relative: &str) -> Option<&str> {
-        self.0.get(relative).map(String::as_str)
+        self.routes.get(relative).map(String::as_str)
+    }
+
+    /// Whether the configuration's own specification or documentors
+    /// document the subjects of `relative`, so its Data page lists only
+    /// the file.
+    pub(super) fn documented_elsewhere(&self, relative: &str) -> bool {
+        self.routes.contains_key(relative) || self.collected.contains(relative)
     }
 }
