@@ -138,7 +138,13 @@ impl DefinedPublication {
                     root,
                     defined,
                     Some(version.clone()),
-                    published.as_ref(),
+                    published
+                        .as_ref()
+                        .map(|address| {
+                            address.join(&format!("{}/", version.slug()))
+                        })
+                        .transpose()?
+                        .as_ref(),
                 )
                 .await?
                 {

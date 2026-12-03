@@ -47,6 +47,12 @@ impl SpecificationFacts {
                     target.target.iri.clone(),
                     GraphName::DefaultGraph,
                 ));
+                quads.push(Quad::new(
+                    identity("quick-target", &[project.as_str()]),
+                    term("containsTarget"),
+                    target.target.iri.clone(),
+                    GraphName::DefaultGraph,
+                ));
             }
         }
         let mut done: Vec<&str> = Vec::new(); // bounded: the placed builds.
