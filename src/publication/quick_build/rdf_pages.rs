@@ -5,6 +5,7 @@ use {
         data_section::ConfiguredSpecifications,
         discover::Inventory,
         document::{has_home, label},
+        model_slugs::ModelSlugs,
         ontology_home::OntologyHome,
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
@@ -18,6 +19,7 @@ use {
             file_homes::{FileHomes, Placement},
             file_labels::FileLabels,
             namespace_bindings::NamespaceBindings,
+            source_prefixes::SourcePrefixes,
         },
         term,
         view::RevisionView,
@@ -42,6 +44,8 @@ struct Context<'a> {
     vocabularies:   FileLabels,
     /// The files whose terms a configured specification documents.
     specified:      &'a ConfiguredSpecifications,
+    /// The route segment of each ontology, shape and taxonomy page.
+    slugs:          ModelSlugs,
 }
 
 /// The pages one build wrote for its RDF files.
@@ -64,12 +68,6 @@ pub(super) async fn rdf_pages(
         .snapshot_document_input_for(project.as_str())
         .await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let prefixes = Arc::new(
-        NamespaceBindings::well_known()
-            .read_declarations(dataset, &view)
-            .await?
-            .into_map(),
-    );
     let sources = RdfSource::read_all(
         dataset,
         project,
@@ -77,13 +75,27 @@ pub(super) async fn rdf_pages(
         has_home(dataset, &view).await?,
     )
     .await?;
+    let prefixes = Arc::new(
+        NamespaceBindings::well_known()
+            .read_preferred(dataset, &view)
+            .await?
+            .read_declarations(dataset, &view)
+            .await?
+            .with_source_prefixes(
+                &SourcePrefixes::read(sources.iter().map(|source| {
+                    (source.path.as_path(), source.relative.as_str())
+                }))
+                .await?,
+            )
+            .into_map(),
+    );
     // Links between reference pages lead only to subjects a page here
     // documents: not to terms other collectors contributed, nor to those of
     // a file a configured specification documents instead.
     let known = Arc::new(
         sources
             .iter()
-            .filter(|source| specified.route(&source.relative).is_none())
+            .filter(|source| !specified.documented_elsewhere(&source.relative))
             .flat_map(|source| source.terms.iter().chain(&source.instances))
             .cloned()
             .collect::<HashSet<_>>(),
@@ -110,6 +122,7 @@ pub(super) async fn rdf_pages(
         homes,
         snapshot,
         specified,
+        slugs: ModelSlugs::read(&sources).await?,
     };
     let mut models = ModelIndexes::default();
     // bounded: one per ontology page, within the model index budget.
@@ -172,13 +185,16 @@ impl Context<'_> {
             .clone();
         let page = source.page(self.project);
         let title = self.title(source, &placement).await?;
-        let slug = crate::publication::collect::page::slug(relative);
         let (route, mut facts) = match &placement {
             Placement::HomePage => (String::new(), Vec::new()),
             Placement::Model(_) => {
                 let (kind, _) = source.model.as_ref().expect("a model");
                 (
-                    format!("{}{slug}/", kind.route()),
+                    format!(
+                        "{}{}/",
+                        kind.route(),
+                        self.slugs.segment(relative)
+                    ),
                     models
                         .add(
                             self.project,
@@ -258,7 +274,8 @@ impl Context<'_> {
             }
             // A configured specification documents this file's terms in the
             // same build; its page is the Overview that links it.
-            if source.has_subjects() && self.specified.route(relative).is_none()
+            if source.has_subjects() &&
+                !self.specified.documented_elsewhere(relative)
             {
                 super::rdf_topics::Topics {
                     dataset:        self.dataset,

@@ -8,7 +8,7 @@ use {
 };
 
 const SPECIFICATION: &str =
-    "data/ontologies/ontologyharbourttl/specification/index.html";
+    "data/ontologies/ontology-harbour/specification/index.html";
 
 /// An ontology with an HTTP(S) IRI, a date and defined terms, so its
 /// specification is generated without Git.
@@ -44,8 +44,7 @@ async fn configured_data_section(site: &std::path::Path) -> Result<()> {
         "a Data tab: {:?}",
         texts(&home, "header a")
     );
-    let ontology =
-        read("data/ontologies/ontologyharbourttl/index.html").await?;
+    let ontology = read("data/ontologies/ontology-harbour/index.html").await?;
     assert!(
         texts(&ontology, ".site-navigation a")
             .iter()
@@ -61,7 +60,7 @@ async fn configured_data_section(site: &std::path::Path) -> Result<()> {
         .to_owned();
     assert_eq!(
         url::Url::parse(
-            "https://example.org/data/ontologies/ontologyharbourttl/"
+            "https://example.org/data/ontologies/ontology-harbour/"
         )?
         .join(&link)?
         .as_str(),
@@ -87,7 +86,7 @@ async fn configured_data_section(site: &std::path::Path) -> Result<()> {
         .collect::<Vec<_>>();
     assert!(
         back.iter()
-            .any(|href| href.ends_with("data/ontologies/ontologyharbourttl/")),
+            .any(|href| href.ends_with("data/ontologies/ontology-harbour/")),
         "a breadcrumb back to the ontology page: {back:?}"
     );
     // The trail names the ontology once, as the sidebar does, and ends at

@@ -78,6 +78,7 @@ pub async fn collect_with_asset_factory(
                 "urn:grapharch:website-definitions",
                 definitions.to_owned(),
             )?),
+            data_root:        DataRoot::SourceTree,
             mkdocs_metadata:  false,
             repository:       None,
             extra_collectors: Vec::new(),
@@ -86,8 +87,20 @@ pub async fn collect_with_asset_factory(
     .await
 }
 
+/// Where a configured website finds the files of its Data section.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DataRoot {
+    /// The whole source tree: a website defined by GraphArch configuration,
+    /// whose ontologies may sit beside its content source.
+    SourceTree,
+    /// Only the content root: an imported MkDocs or mdBook configuration,
+    /// whose `docs_dir` or `src` bounds what it publishes.
+    ContentRoot,
+}
+
 pub(crate) struct SourceConfiguration {
     pub collector:        Arc<dyn Collector>,
+    pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
     pub repository:       Option<Arc<super::collect::git::RepositoryScan>>,
     pub extra_collectors: Vec<Arc<dyn Collector>>,
@@ -124,7 +137,7 @@ pub(crate) async fn collect_with_configuration(
                     skip:            Some(&definitions),
                     data:            None,
                 }
-                .data_sources(&view, project)
+                .data_sources(&view, project, configuration.data_root)
                 .await?,
             )
         } else {
@@ -140,7 +153,7 @@ pub(crate) async fn collect_with_configuration(
         .collectors(&view, project)
         .await?;
         if let Some(data) = &data {
-            pages.extend(data.collectors(&project_id)?);
+            pages.extend(data.collectors(&dataset, &view, &project_id).await?);
         }
         let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: 256 discovered sources and two repository records.
         ensure!(

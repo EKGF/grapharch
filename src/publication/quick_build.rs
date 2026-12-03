@@ -10,6 +10,7 @@ mod discover;
 mod document;
 mod file_placement;
 mod folder_groups;
+mod model_slugs;
 mod ontology_home;
 mod ontology_specs;
 mod ontology_summary;
