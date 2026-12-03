@@ -28,6 +28,7 @@ pub(in crate::publication::render::website) struct TabSet {
 impl SiteSections {
     fn active(&self, active: ActiveSection<'_>) -> Option<SectionIri> {
         match active {
+            ActiveSection::Page(page) if self.project.contains(page) => None,
             ActiveSection::Page(page) => {
                 Some(
                     self.section(page)
@@ -47,8 +48,14 @@ impl SiteSections {
         tabs: TabSet,
     ) -> Vec<String> {
         self.links(prefix, active, |section| {
-            if *section == SectionIri::documentation() {
-                tabs.documentation && self.present.contains(section)
+            if *section == SectionIri::project() {
+                // The header lists the project pages by their own titles.
+                false
+            } else if *section == SectionIri::documentation() {
+                // Beside a project home page the Documentation tab leads to
+                // the README, even after authored primary navigation.
+                (tabs.documentation || self.shortcuts.route(section).is_some()) &&
+                    self.present.contains(section)
             } else if *section == SectionIri::repository() {
                 tabs.repository
             } else {
@@ -83,7 +90,10 @@ impl SiteSections {
             .map(|section| {
                 format!(
                     "<a href=\"{prefix}{}\"{}>{}</a>",
-                    esc(section.route.as_str()),
+                    esc(self
+                        .shortcuts
+                        .route(&section.iri)
+                        .unwrap_or(section.route.as_str())),
                     if active.as_ref() == Some(&section.iri) {
                         " aria-current=\"page\""
                     } else {

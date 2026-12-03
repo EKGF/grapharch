@@ -40,20 +40,6 @@ impl Builtin {
 
     pub(crate) fn iri(self) -> NamedNode { term(self.local()) }
 
-    /// Whether the theme is a bundled website skin, which owns its screen
-    /// values; Specification and Overview contribute screen token overrides.
-    /// Whether websites of this theme use the repository layout, with the
-    /// generated header, sidebar and footer.
-    pub(crate) fn repository_layout(self) -> bool {
-        matches!(
-            self,
-            Self::Repository |
-                Self::Reader |
-                Self::Specification |
-                Self::Overview
-        )
-    }
-
     pub(crate) fn website_skin(self) -> bool {
         matches!(
             self,

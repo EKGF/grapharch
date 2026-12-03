@@ -27,6 +27,9 @@ pub struct MarkdownFile(
     // The page is the website's home page; its own route stays an alias.
     bool,
     Option<RepositoryInput>,
+    // A route the build assigns in place of the conventional one, such as
+    // the README's when another page is the home page.
+    Option<String>,
 );
 /// A conventional input selected by the zero-configuration repository build.
 #[derive(Clone, Copy)]
@@ -103,6 +106,7 @@ impl MarkdownFile {
             false,
             false,
             None,
+            None,
         )
     }
 
@@ -118,6 +122,7 @@ impl MarkdownFile {
             None,
             false,
             false,
+            None,
             None,
         ))
     }
@@ -141,6 +146,7 @@ impl MarkdownFile {
             None,
             false,
             false,
+            None,
             None,
         ))
     }
@@ -174,6 +180,19 @@ impl MarkdownFile {
         );
         self.5 = roots;
         Ok(self)
+    }
+
+    /// Publish this page at `route`, a website route such as `readme/`,
+    /// instead of its conventional route, when `condition` holds.
+    pub(crate) fn with_route_if(
+        mut self,
+        condition: bool,
+        route: &str,
+    ) -> Self {
+        if condition {
+            self.10 = Some(route.to_owned());
+        }
+        self
     }
 
     pub(crate) fn with_default_title(mut self) -> Self {
@@ -332,6 +351,9 @@ impl Collector for MarkdownFile {
                 );
             }
             frontmatter.title = Some(title.clone());
+            frontmatter.page.permalink = Some(route.clone());
+        }
+        if let Some(route) = &self.10 {
             frontmatter.page.permalink = Some(route.clone());
         }
         if let (true, Some(root)) = (self.8, &self.1) {

@@ -13,7 +13,13 @@ pub(crate) fn id(code: &str) -> String {
     )
 }
 
-pub(crate) fn events<'a>(events: Vec<Event<'a>>) -> Result<Vec<Event<'a>>> {
+/// Replace each Mermaid fence whose diagram was `drawn` with its retained
+/// SVG; a fence without a drawing, which a lenient build kept with a
+/// warning, stays a code block.
+pub(crate) fn events<'a>(
+    events: Vec<Event<'a>>,
+    drawn: &dyn Fn(&str) -> bool,
+) -> Result<Vec<Event<'a>>> {
     // bounded: one Markdown fragment, capped by its parser's byte budget.
     let mut output = Vec::new();
     let mut events = events.into_iter();
@@ -31,6 +37,14 @@ pub(crate) fn events<'a>(events: Vec<Event<'a>>) -> Result<Vec<Event<'a>>> {
                     code.len() <= 32 * 1024,
                     "Mermaid diagram exceeds 32 KiB"
                 );
+            }
+            if !drawn(&id(&code)) {
+                output.extend([
+                    event,
+                    Event::Text(code.into()),
+                    Event::End(TagEnd::CodeBlock),
+                ]);
+                continue;
             }
             output.extend([
                 Event::Start(Tag::Paragraph),

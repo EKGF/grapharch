@@ -140,6 +140,57 @@ pub async fn local_repository(
     })
 }
 
+/// Pin a local clone's current commit, or the commit of `reference` (a
+/// branch, tag or `origin/` remote branch), reading content only from its
+/// object database: uncommitted working-tree changes are never included.
+pub async fn local_commit(
+    root: &Path,
+    project: &str,
+    reference: Option<&str>,
+) -> Result<RepositoryScan> {
+    let root = tokio::fs::canonicalize(root).await?;
+    let input = root.clone();
+    let project = project.to_owned();
+    let reference = reference.map(str::to_owned);
+    let revision = tokio::task::spawn_blocking(move || -> Result<Revision> {
+        let repo = gix::open(&input).context("open local Git clone")?;
+        ensure!(
+            repo.workdir() == Some(input.as_path()),
+            "local repository must name the checkout root"
+        );
+        let origin = origin_url(&repo, &input)?;
+        let commit = match &reference {
+            None => repo.head_commit()?,
+            Some(reference) => {
+                let found = repo
+                    .rev_parse_single(reference.as_str())
+                    .or_else(|_| {
+                        repo.rev_parse_single(
+                            format!("origin/{reference}").as_str(),
+                        )
+                    })
+                    .with_context(|| {
+                        format!(
+                            "the Git reference {reference} does not exist in \
+                             {}; fetch it first",
+                            input.display()
+                        )
+                    })?;
+                found.object()?.peel_to_commit()?
+            },
+        };
+        Revision::read(&project, origin, &repo, &commit, false)
+    })
+    .await??;
+    Ok(RepositoryScan {
+        root,
+        commit: revision.commit.clone(),
+        files: Vec::new(),
+        provenance: Arc::new(revision.clone()),
+        revision: Arc::new(revision),
+    })
+}
+
 fn checkout_location(root: &Path) -> Result<String> {
     Ok(url::Url::from_directory_path(root)
         .map_err(|_| anyhow::anyhow!("invalid checkout URL"))?

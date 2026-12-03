@@ -1,0 +1,10 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix trd: <https://example.org/trade/> .
+
+<https://example.org/trade/> a owl:Ontology ;
+    rdfs:label "Trade ontology"@en .
+trd:Order a owl:Class ;
+    rdfs:label "Order"@en ;
+    skos:definition "A request to buy or sell."@en .

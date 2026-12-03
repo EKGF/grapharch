@@ -39,6 +39,8 @@ pub(super) struct Plan {
     pub pdf_file:         Option<String>,
     /// Whether a website compiles its companion PDF (`ga:pairedPdf`).
     pub companion_pdf:    bool,
+    /// The website bar atop an embedded specification edition.
+    pub site_bar:         Option<super::site_bar::SiteBar>,
 }
 
 /// Per-book result carried with its parent's atomic publication manifest.
@@ -206,6 +208,7 @@ impl Plan {
             targets: Default::default(),
             pdf_file: None,
             companion_pdf: true,
+            site_bar: None,
         };
         plan.abbreviations = std::sync::Arc::new(
             super::abbreviations::Abbreviations::read(&plan).await?,

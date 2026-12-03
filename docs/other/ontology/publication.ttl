@@ -809,7 +809,7 @@ ga:gitRef a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Selects the branch, tag, commit, or HEAD reference read by a configured Git collector; the concrete observed commit remains recorded in the collected source provenance."@en ;
     dct:description "Selects the branch, tag, commit, or HEAD reference read by a configured Git collector; the concrete observed commit remains recorded in the collected source provenance."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CollectorUse ga:Showcase ga:RegisteredSite ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CollectorUse ga:Showcase ga:RegisteredSite ga:SpecificationVersion ) ] ;
     rdfs:range xsd:string ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:governance-source> a ga:CollectorUse ;\n    ga:collectorType ga:GitRdfFileCollector ;\n    ga:source \"https://github.com/EKGF/ekg-ontologies.git\" ;\n    ga:sourcePath \"ekgf-artifact-governance.ttl\" ;\n    ga:gitRef \"HEAD\" ."@en .
 

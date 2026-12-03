@@ -38,12 +38,14 @@ pub(in crate::publication::render) struct SearchEntry {
     pub(in crate::publication::render) identifier: String,
 }
 pub(in crate::publication::render) struct Page {
-    pub(in crate::publication::render) title:  String,
-    pub(in crate::publication::render) route:  PageRoute,
-    pub(in crate::publication::render) kind:   String,
-    pub(in crate::publication::render) parent: Option<usize>,
-    toc:                                       Toc,
-    contents:                                  String,
+    pub(in crate::publication::render) title:    String,
+    pub(in crate::publication::render) route:    PageRoute,
+    pub(in crate::publication::render) kind:     String,
+    pub(in crate::publication::render) parent:   Option<usize>,
+    /// The subjects the page's first entry documents.
+    pub(in crate::publication::render) subjects: Vec<oxrdf::NamedNode>,
+    toc:                                         Toc,
+    contents:                                    String,
 }
 pub(in crate::publication::render) struct Catalog {
     pub(in crate::publication::render) pages:      Vec<Page>,
@@ -105,7 +107,11 @@ impl Slugs {
     /// Claim the route of a new page: its placement's explicit
     /// `ga:pageSlug`, otherwise its title. Explicit slugs are never
     /// normalized; invalid values and collisions are errors.
-    async fn claim(&mut self, entry: &Entry, plan: &Plan) -> Result<PageRoute> {
+    async fn claim(
+        &mut self,
+        entry: &Entry,
+        plan: &Plan,
+    ) -> Result<(PageRoute, Vec<oxrdf::NamedNode>)> {
         let subjects = subjects(entry, plan).await?;
         let owner = match subjects.as_slice() {
             [subject] => format!("{} <{}>", entry.title, subject.as_str()),
@@ -143,7 +149,7 @@ impl Slugs {
             hash_map::Entry::Vacant(vacant) => {
                 let route = PageRoute::Page(vacant.key().clone());
                 vacant.insert(owner);
-                Ok(route)
+                Ok((route, subjects))
             },
         }
     }
@@ -186,6 +192,7 @@ pub(in crate::publication::render) async fn catalog(
             route:    PageRoute::Home,
             kind:     "section".into(),
             parent:   None,
+            subjects: Vec::new(),
             toc:      Toc::new(),
             contents: String::new(),
         }],
@@ -214,10 +221,11 @@ pub(in crate::publication::render) async fn catalog(
                     );
                     page = catalog.pages.len();
                     let kind = kind(&entry, plan).await?;
-                    let route = slugs.claim(&entry, plan).await?;
+                    let (route, subjects) = slugs.claim(&entry, plan).await?;
                     catalog.pages.push(Page {
                         title: entry.title.clone(),
                         route,
+                        subjects,
                         kind: kind.into(),
                         parent: match plan
                             .source
@@ -578,6 +586,11 @@ pub(in crate::publication::render) async fn write_catalog(
             } else {
                 String::new()
             };
+            let site_bar = plan
+                .site_bar
+                .as_ref()
+                .map(|bar| bar.html(root))
+                .unwrap_or_default();
             let sidebar_contents = if home {
                 include_str!("navigation.html").to_owned()
             } else {
@@ -594,7 +607,7 @@ pub(in crate::publication::render) async fn write_catalog(
                      href=\"data:,\"></head><body class=\"specification \
                      specification-pages{body_class}\" \
                      style=\"--authority-color:{}\"><a class=\"skip-link\" \
-                     href=\"#document\">Skip to document</a><main \
+                     href=\"#document\">Skip to document</a>{site_bar}<main \
                      id=\"document\"><p class=\"family-breadcrumb\"><a \
                      href=\"{root}index.html\">{}</a> / \
                      {book_breadcrumb}{}</p>{header_html}<nav id=\"toc\" \

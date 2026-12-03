@@ -278,19 +278,16 @@ async fn a_theme_without_an_overlay_or_project_names_the_overlay() -> Result<()>
 }
 
 #[tokio::test]
-async fn an_overlay_theme_must_keep_the_repository_layout() -> Result<()> {
+async fn an_overlay_theme_may_bring_its_own_layout() -> Result<()> {
+    // A theme with its own header and footer keeps its chrome; the
+    // generated sections take the standard sidebar body.
     let overlay = fixture_overlay().replace(
         "ga:baseTheme ga:RepositoryTheme",
         "ga:baseTheme ga:EkgfDocumentationTheme",
     );
     let root = project(Some(&overlay));
     let result = build(root.path()).await?;
-    assert!(!result.status.success());
-    let message = stderr(&result);
-    assert!(
-        message.contains("ga:baseTheme ga:RepositoryTheme"),
-        "{message}"
-    );
+    assert!(result.status.success(), "{}", stderr(&result));
     Ok(())
 }
 
