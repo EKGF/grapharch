@@ -1056,23 +1056,6 @@ ga:message a owl:DatatypeProperty ;
     rdfs:domain ga:Diagnostic ;
     rdfs:range xsd:string .
 
-ga:sourceFile a owl:DatatypeProperty ;
-    rdfs:label "Diagnostic source file"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the source file in which a diagnostic was observed, relative to the source root where known."@en ;
-    dct:description "Records the source file in which a diagnostic was observed, relative to the source root where known."@en ;
-    rdfs:domain ga:Diagnostic ;
-    rdfs:range xsd:string ;
-    skos:scopeNote "ga:sourceLine gives the one-based line within the file, when known."@en .
-
-ga:suggestedFix a owl:DatatypeProperty ;
-    rdfs:label "Suggested fix"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Describes how to change the source so that a diagnostic no longer occurs."@en ;
-    dct:description "Describes how to change the source so that a diagnostic no longer occurs."@en ;
-    rdfs:domain ga:Diagnostic ;
-    rdfs:range xsd:string .
-
 ga:unresolvedReference a owl:DatatypeProperty ;
     rdfs:label "Reported reference"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

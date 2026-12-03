@@ -177,9 +177,13 @@ async fn unsupported_markdown_does_not_replace_the_last_successful_output()
         &temp.path().join("bad.ttl"),
     )
     .await?;
+    // A run that stops never replaces the last successful output.
     assert!(
-        Publisher::new(dataset)
+        Publisher::new(dataset.clone())
             .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_policy(
+                grapharch::publication::build_policy::BuildPolicy::FailFast,
+            )
             .render(&bad, temp.path())
             .await
             .is_err()
@@ -188,6 +192,24 @@ async fn unsupported_markdown_does_not_replace_the_last_successful_output()
         old_page,
         tokio::fs::read(target.join("index.html")).await?
     );
+    // A lenient run publishes a complete generation: the HTML is dropped,
+    // never rendered, and reported.
+    let PublishOutcome::Published(publication) = Publisher::new(dataset)
+        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .render(&bad, temp.path())
+        .await?
+    else {
+        panic!("published")
+    };
+    assert!(
+        publication
+            .manifest
+            .diagnostics
+            .iter()
+            .any(|issue| issue.code == "raw-html-dropped")
+    );
+    let page = tokio::fs::read_to_string(target.join("index.html")).await?;
+    assert!(!page.contains("<script>throw"));
     Ok(())
 }
 

@@ -211,11 +211,14 @@ async fn malicious_rich_html_is_retained_as_source_and_rejected_at_rendering()
     let out = tempfile::tempdir()?;
     let error = Publisher::new(built.dataset.clone())
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_policy(
+            grapharch::publication::build_policy::BuildPolicy::FailFast,
+        )
         .render(&built.plan, out.path())
         .await
         .err()
-        .expect("source HTML must never execute");
-    assert!(format!("{error:#}").contains("raw HTML is not supported"));
+        .expect("a fail-fast build stops at raw HTML");
+    assert!(format!("{error:#}").contains("raw-html-dropped"));
     assert!(!out.path().join("specification/index.html").exists());
     let mut diagnostics = built
         .dataset
@@ -234,13 +237,50 @@ async fn malicious_rich_html_is_retained_as_source_and_rejected_at_rendering()
     assert!(
         diagnostic["message"]
             .to_string()
-            .contains("raw HTML is not supported")
+            .contains("raw-html-dropped")
     );
     assert!(matches!(
         diagnostic["revision"],
         oxrdf::Term::NamedNode(_)
     ));
+    Ok(())
+}
 
+#[tokio::test]
+async fn malicious_rich_html_is_dropped_with_an_issue_in_a_lenient_build()
+-> Result<()> {
+    use grapharch::publication::render::PublishOutcome;
+    let source = tempfile::tempdir()?;
+    sources(
+        source.path(),
+        "## Rich explanation\n\n<script>alert('unsafe')</script>\n\nKept \
+         prose.\n",
+        "",
+    )?;
+    let built = collect(source.path()).await?;
+    let out = tempfile::tempdir()?;
+    let PublishOutcome::Published(publication) =
+        Publisher::new(built.dataset.clone())
+            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .render(&built.plan, out.path())
+            .await?
+    else {
+        panic!("published")
+    };
+    assert!(
+        publication
+            .manifest
+            .diagnostics
+            .iter()
+            .any(|issue| issue.code == "raw-html-dropped")
+    );
+    let html =
+        std::fs::read_to_string(publication.directory.join("index.html"))?;
+    assert!(
+        !html.contains("<script>alert"),
+        "source HTML never executes"
+    );
+    assert!(html.contains("Kept prose."));
     Ok(())
 }
 

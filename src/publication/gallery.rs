@@ -329,13 +329,9 @@ async fn build_case(
         },
         ShowcaseRunner::W3cSpecification => showcases::w3c(&source).await?,
     };
-    // A showcase that expects diagnostics renders through them; any other
-    // stops at its first issue.
-    let policy = if case.expected.is_empty() {
-        BuildPolicy::FailFast
-    } else {
-        BuildPolicy::Lenient
-    };
+    // Every showcase renders through its issues; its error-severity issues
+    // must then be exactly its declared ga:expectedDiagnostic codes.
+    let policy = BuildPolicy::Lenient;
     let output = stage.join(&case.key);
     tokio::fs::create_dir_all(&output).await?;
     let output = tokio::fs::canonicalize(output).await?;

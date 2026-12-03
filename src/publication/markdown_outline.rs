@@ -79,9 +79,11 @@ impl MarkdownFindings {
     /// Inspect `body`; `reference` names the fragment's subject in the
     /// issues.
     pub(crate) fn inspect(body: &str, reference: &str) -> Result<Self> {
-        let mut events: Vec<Event<'_>> =
+        // Supported spellings (line breaks, comments) are not issues.
+        let mut events = crate::publication::markdown::semantic_events(
             Parser::new_ext(body, crate::publication::markdown::options())
-                .collect();
+                .collect(),
+        );
         let base_level = events
             .iter()
             .filter_map(|event| {
@@ -117,9 +119,7 @@ impl MarkdownFindings {
             .iter()
             .filter_map(|event| {
                 match event {
-                    Event::Html(html) | Event::InlineHtml(html)
-                        if !html.trim().starts_with("<!--") =>
-                    {
+                    Event::Html(html) | Event::InlineHtml(html) => {
                         Some(html.trim().to_owned())
                     },
                     _ => None,
@@ -205,9 +205,12 @@ mod tests {
             super::RAW_HTML_CODE
         ]);
         assert!(
-            MarkdownFindings::inspect("# A\n\n## B\n\n<!-- note -->\n", "x")?
-                .into_issues()
-                .is_empty()
+            MarkdownFindings::inspect(
+                "# A\n\n## B\n\na<br>b\n\n<!-- note -->\n",
+                "x"
+            )?
+            .into_issues()
+            .is_empty()
         );
         Ok(())
     }

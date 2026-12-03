@@ -497,18 +497,34 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
                 .with_edition(
                     grapharch::publication::pdf_name::Edition::Default
                 )
-                .with_edition(
-                    grapharch::publication::pdf_name::Edition::Default
+                .with_policy(
+                    grapharch::publication::build_policy::BuildPolicy::FailFast
                 )
                 .render(&broken.plan, output.path())
                 .await
-                .is_err()
+                .is_err(),
+            "a fail-fast build stops at {body}"
         );
         assert_eq!(
             std::fs::read(output.path().join("site/index.html"))?,
             original
         );
     }
+    // A lenient build of the same errors publishes a complete generation
+    // with the fallbacks applied and a quality report.
+    setup(
+        source.path(),
+        "[Missing](missing.md)\n\n<script>alert(1)</script>",
+    )?;
+    let lenient = collect_case(source.path()).await?;
+    Publisher::new(lenient.dataset)
+        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .render(&lenient.plan, output.path())
+        .await?;
+    let page = std::fs::read_to_string(output.path().join("site/index.html"))?;
+    assert!(page.contains("Missing") && !page.contains("<script>alert"));
+    assert!(output.path().join("site/quality-issues.html").is_file());
+    let original = std::fs::read(output.path().join("site/index.html"))?;
     setup(source.path(), "Valid again.")?;
     std::fs::write(
         source.path().join("other.md"),

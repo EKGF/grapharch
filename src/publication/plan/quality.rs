@@ -262,12 +262,14 @@ async fn markdown_issues(
             },
             _ => None,
         };
-        for mut issue in
+        for (index, mut issue) in
             crate::publication::markdown_outline::MarkdownFindings::inspect(
                 body.value(),
                 subject.as_str(),
             )?
             .into_issues()
+            .into_iter()
+            .enumerate()
         {
             count += 1;
             ensure!(
@@ -280,6 +282,7 @@ async fn markdown_issues(
                 revision.as_str(),
                 fragment.as_str(),
                 &issue.code,
+                &index.to_string(),
             ])
             .into_string();
             let context = Context {

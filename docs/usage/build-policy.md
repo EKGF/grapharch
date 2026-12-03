@@ -48,6 +48,19 @@ annotations, never stop a build.
 `grapharch build` and to the `publication` commands (`build-family`,
 `build-site` and `render`).
 
+## What happens to the previous output
+
+Every generation is staged and promoted atomically. A lenient or strict build
+always promotes a complete generation, with every fallback applied, so the
+newest site and its report are there to inspect. A strict build that fails
+therefore replaces the previous output in its output directory; gate any
+deployment of that directory on the exit status, or build into a separate
+directory. A run that stops, with `--fail-fast` or an always-fatal error, never
+replaces the previous complete output.
+
+Security checks are never relaxed: unsafe raw HTML and images that fail
+validation are dropped with an issue, never published.
+
 ## Severities
 
 | Severity | Meaning | Examples |

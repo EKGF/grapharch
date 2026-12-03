@@ -298,9 +298,6 @@ impl Publisher {
             return self.run_rdf(handle, root, job).await;
         }
         let mut plan = Plan::read(self.dataset.clone(), handle).await?;
-        // Collection, documentation and planning recorded their issues in
-        // the plan; a fail-fast build stops at the first before rendering.
-        self.policy.admit_all(&plan.quality)?;
         plan.policy = self.policy;
         let paired_pdf =
             paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
@@ -346,6 +343,10 @@ impl Publisher {
         )
         .await?;
         let result = async {
+            // Collection, documentation and planning recorded their issues in
+            // the plan; a fail-fast build stops at the first before rendering,
+            // and the failed job records it.
+            self.policy.admit_all(&plan.quality)?;
             plan.images = collected_images::Images::read(&plan).await?;
             if plan.renderer == crate::publication::Renderer::Typst {
                 self.publish_pdf_file(&plan, &root, destination, &job).await

@@ -65,9 +65,10 @@ pub(super) async fn prepare(
         );
         context.route = "assets/interactive.svg".into();
         let projection = projection::project(&bytes, |value| {
-            super::markdown::link(value, &context, catalog)?.ok_or_else(|| {
-                anyhow::anyhow!("unresolved interactive image link {value}")
-            })
+            // An unresolved link is a reported quality issue; the shape
+            // stays, without navigation.
+            Ok(super::markdown::link(value, &context, catalog)?
+                .unwrap_or_else(|| "#".to_owned()))
         })?;
         let digest = hex::encode(Sha256::digest(&projection.bytes));
         let route = format!("assets/interactive-{digest}.svg");
