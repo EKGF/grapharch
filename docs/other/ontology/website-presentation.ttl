@@ -357,6 +357,24 @@ ga:sectionOrder a owl:DatatypeProperty ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:integer .
 
+ga:specificationRoute a owl:DatatypeProperty ;
+    rdfs:label "Specification route"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the website-relative route, ending in a slash, of the specification published for the ontology a Data page documents."@en ;
+    dct:description "Gives the website-relative route, ending in a slash, of the specification published for the ontology a Data page documents."@en ;
+    skos:scopeNote "The website renders the specification at this route inside its own header, Data sidebar and footer, with a breadcrumb back to the page."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .
+
+ga:omitSiteSection a owl:ObjectProperty ;
+    rdfs:label "Omitted website section"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Omits a generated website section from a configured website whose profile declares it; every section is shown by default."@en ;
+    dct:description "Omits a generated website section from a configured website whose profile declares it; every section is shown by default."@en ;
+    skos:scopeNote "Only ga:DataSection can be omitted. Without it, a configured website collects the data and RDF files of its source tree into Data, with each ontology's Overview and specification."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range ga:SiteSection .
+
 ga:sectionRoute a owl:DatatypeProperty ;
     rdfs:label "Section route"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

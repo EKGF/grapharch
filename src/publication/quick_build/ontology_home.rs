@@ -34,13 +34,13 @@ impl OntologyHome {
         format!("{}specification", self.route)
     }
 
-    /// The specification's link from a topic of the ontology's page, whose
-    /// Markdown links resolve from the page's source path.
-    pub(super) fn specification_href(&self) -> String {
+    /// The link to the specification published at `route` from a topic of
+    /// the ontology's page, whose Markdown links resolve from the page's
+    /// source path.
+    pub(super) fn specification_href(&self, route: &str) -> String {
         format!(
-            "{}{}/index.html",
+            "{}{route}/index.html",
             "../".repeat(self.relative.matches('/').count()),
-            self.specification_route()
         )
     }
 
@@ -125,6 +125,8 @@ fn http(iri: &NamedNode) -> bool {
 /// Whether a discovered ontology's specification is generated.
 pub(super) enum Readiness {
     Ready(SpecificationMetadata),
+    /// A configured target publishes the specification at this route.
+    Configured(String),
     Gap(SpecificationGap),
 }
 

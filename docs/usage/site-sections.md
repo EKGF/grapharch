@@ -99,7 +99,9 @@ The repository is one `dcat:Catalog`, also its one `dcat:Dataset`, with a
 Code, documentation and configuration are not distributions. Hidden
 directories, `node_modules`, `target` and `vendor` are skipped, as are tool
 configuration files such as `package.json`, `tsconfig*.json`, `pom.xml`,
-`*.schema.json` and the GraphArch configuration itself.
+`*.schema.json` and the GraphArch configuration itself: a site overlay or
+a configured website's definitions file is neither a distribution nor a
+page.
 
 Each distribution records `dct:title`, `ga:distributionPath`,
 `dcat:mediaType` (an IANA media type IRI), `dct:format`, `dcat:byteSize`,
@@ -220,8 +222,40 @@ records the reason's code as `ga:specificationGap`:
 | `ontology-specification-no-defined-terms` | no class or property of the file is `rdfs:isDefinedBy` the ontology |
 | `ontology-specification-no-date` | neither the ontology nor Git dates the file |
 
-A configured publication keeps declaring its specification explicitly, with
-[`ga:ontologySource`](specification-renderer.md#document-reused-vocabulary).
+The specification is a page of the website, not a separate site. It has
+the site's header, with the umbrella strip and site bar where the profile
+configures them, its search and colour-scheme toggle, the Data sidebar with
+the ontology's page current, and the site footer. A breadcrumb and a
+**Back to** link lead to the ontology's page. The document's own table of
+contents becomes the page's **On this page** outline, listing its sections
+and their subsections; the standards-style content and the PDF edition are
+the [specification renderer's](specification-renderer.md) own.
+
+## Configured websites
+
+A website configured with a `ga:Project` and website `ga:Target`, with its
+own navigation, has the same Data section. The RDF files beneath its content
+root, apart from the definitions file, are collected as Data pages instead
+of downloads, each at its one home: an ontology under Data → Ontologies with
+its Overview and specification, other RDF data under Data → Datasets. A
+Markdown link to such a file leads to its page, whose **Distribution**
+section links the file itself.
+
+When a target of the project already builds a file's specification with
+[`ga:ontologySource`](specification-renderer.md#document-reused-vocabulary),
+that is the ontology's one specification: its Overview links the
+configured destination, such as `spec/develop/`, which shares the site's
+chrome in the same way, and no second specification is generated. The
+GraphArch documentation does this for its publication ontology.
+
+A profile that must not show the Data section omits it explicitly:
+
+```turtle
+doc:profile ga:omitSiteSection ga:DataSection .
+```
+
+Only `ga:DataSection` can be omitted. Without the statement the section is
+shown; there is no implicit fallback.
 
 ## Schemas
 

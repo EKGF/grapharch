@@ -7,6 +7,107 @@ use {
     },
 };
 
+const SPECIFICATION: &str =
+    "data/ontologies/ontologyharbourttl/specification/index.html";
+
+/// An ontology with an HTTP(S) IRI, a date and defined terms, so its
+/// specification is generated without Git.
+const HARBOUR: &str = r#"@prefix hb: <https://example.test/harbour/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+hb: a owl:Ontology ; rdfs:label "Harbour ontology"@en ;
+  dct:description "Berths, vessels and their moorings."@en ;
+  dct:modified "2026-05-04" .
+hb:Berth a owl:Class ; rdfs:label "berth"@en ;
+  rdfs:comment "A place where a vessel moors."@en ; rdfs:isDefinedBy hb: .
+hb:atBerth a owl:ObjectProperty ; rdfs:label "at berth"@en ;
+  rdfs:comment "Where a vessel is moored."@en ;
+  rdfs:range hb:Berth ; rdfs:isDefinedBy hb: .
+"#;
+
+/// The configured website lists the ontology under Data → Ontologies, its
+/// page links the specification, and the specification is a page of the
+/// site: header, Data sidebar, footer and a way back to the ontology page.
+async fn configured_data_section(site: &std::path::Path) -> Result<()> {
+    let read = |route: &str| {
+        let path = site.join(route);
+        async move {
+            Ok::<_, anyhow::Error>(scraper::Html::parse_document(
+                &tokio::fs::read_to_string(path).await?,
+            ))
+        }
+    };
+    let home = read("index.html").await?;
+    assert!(
+        texts(&home, "header a").iter().any(|tab| tab == "Data"),
+        "a Data tab: {:?}",
+        texts(&home, "header a")
+    );
+    let ontology =
+        read("data/ontologies/ontologyharbourttl/index.html").await?;
+    assert!(
+        texts(&ontology, ".site-navigation a")
+            .iter()
+            .any(|label| label == "Harbour ontology"),
+        "{:?}",
+        texts(&ontology, ".site-navigation a")
+    );
+    let link = ontology
+        .select(&selector("main a"))
+        .find(|a| a.text().collect::<String>() == "Read the specification")
+        .and_then(|a| a.value().attr("href"))
+        .expect("the ontology page links its specification")
+        .to_owned();
+    assert_eq!(
+        url::Url::parse(
+            "https://example.org/data/ontologies/ontologyharbourttl/"
+        )?
+        .join(&link)?
+        .as_str(),
+        format!("https://example.org/{SPECIFICATION}")
+    );
+    let specification = read(SPECIFICATION).await?;
+    for chrome in [
+        "header .site-bar .site-title",
+        ".site-navigation nav[aria-label=Ontologies] a[aria-current=page]",
+        ".site-footer",
+        ".page-outline a[href^='#']",
+        "main .integrated-specification .head h1",
+    ] {
+        assert!(
+            specification.select(&selector(chrome)).next().is_some(),
+            "the specification lacks {chrome}"
+        );
+    }
+    let back = specification
+        .select(&selector(".breadcrumbs a"))
+        .filter_map(|a| a.value().attr("href"))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    assert!(
+        back.iter()
+            .any(|href| href.ends_with("data/ontologies/ontologyharbourttl/")),
+        "a breadcrumb back to the ontology page: {back:?}"
+    );
+    let text =
+        texts(&specification, "main .integrated-specification").join(" ");
+    for expected in [
+        "Harbour ontology",
+        "Generated preview",
+        "https://example.test/harbour/Berth",
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
+    for own in ["nav#toc", "dialog#spec-search", "link[href='style.css']"] {
+        assert!(
+            specification.select(&selector(own)).next().is_none(),
+            "the specification keeps its standalone {own}"
+        );
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
 -> Result<()> {
@@ -33,6 +134,14 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
          Nested\n\nGuide.\n",
     )
     .await?;
+    // A configured website has the Data section too: the ontology module
+    // is a page under Data → Ontologies with its specification beneath it.
+    tokio::fs::create_dir_all(source.path().join("ontology")).await?;
+    tokio::fs::write(
+        source.path().join("ontology/harbour.ttl"),
+        HARBOUR,
+    )
+    .await?;
     let collected = website::collect(
         source.path(),
         &definitions,
@@ -57,7 +166,12 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
     else {
         panic!("publication expected")
     };
-    for route in ["index.html", "guide/nested/index.html", "provenance.html"] {
+    for route in [
+        "index.html",
+        "guide/nested/index.html",
+        "provenance.html",
+        SPECIFICATION,
+    ] {
         let html = tokio::fs::read_to_string(publication.directory.join(route))
             .await?;
         let document = scraper::Html::parse_document(&html);
@@ -137,6 +251,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
             );
         }
     }
+    configured_data_section(&publication.directory).await?;
     // A breadcrumb starts at the site, not at a generic documentation root.
     let nested = scraper::Html::parse_document(
         &tokio::fs::read_to_string(
