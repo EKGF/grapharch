@@ -115,7 +115,12 @@ impl Inventory {
                 Err(error) => return Err(error.into()),
             };
         let root = source.to_owned();
+        // The overlay configures the website; it is never a page or data.
+        let configuration = overlay.map(|overlay| overlay.file().to_owned());
         let files = SourceWalk::new(source, move |path| {
+            if configuration.as_deref() == Some(path) {
+                return false;
+            }
             quick_source(path) ||
                 path.strip_prefix(&root).ok().is_some_and(|relative| {
                     Document::at(relative).is_some() ||

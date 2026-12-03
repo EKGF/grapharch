@@ -333,3 +333,42 @@ async fn a_project_target_without_a_scope_explains_what_is_needed() -> Result<()
     );
     Ok(())
 }
+
+/// An overlay at the conventional root `grapharch.ttl` configures the
+/// website; it is not data, so Data → Datasets neither lists nor pages it.
+#[tokio::test]
+async fn a_root_overlay_file_is_not_a_dataset() -> Result<()> {
+    let root = project(None);
+    std::fs::rename(
+        root.path().join(".grapharch/project.ttl"),
+        root.path().join("grapharch.ttl"),
+    )?;
+    std::fs::remove_dir(root.path().join(".grapharch"))?;
+    let result = build(root.path()).await?;
+    assert!(result.status.success(), "{}", stderr(&result));
+    let site = root.path().join("output/grapharch/site");
+    assert!(
+        !site.join("data/datasets/grapharch-ttl/index.html").exists() &&
+            !site.join("grapharch-ttl/index.html").exists(),
+        "the overlay file has no page of its own"
+    );
+    let graph = std::fs::read_to_string(
+        root.path().join("output/grapharch/documentation.nq"),
+    )?;
+    assert!(
+        !graph.lines().any(|line| {
+            line.contains("<https://ekgf.org/ontology/grapharch#sourcePath>") &&
+                line.contains("\"grapharch.ttl\"")
+        }),
+        "no page documents the overlay file"
+    );
+    let overview = page(root.path(), "data/ontologies/ontologyharbourttl");
+    assert!(
+        !texts(&overview, ".repository-sidebar a")
+            .iter()
+            .any(|label| label.contains("grapharch")),
+        "the Data sidebar does not list the overlay: {:?}",
+        texts(&overview, ".repository-sidebar a")
+    );
+    Ok(())
+}
