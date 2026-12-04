@@ -90,3 +90,14 @@ fn fastapi_metadata_budget_applies_across_all_routers_in_a_source() {
     };
     assert!(error.to_string().contains("budget"), "{error}");
 }
+
+#[test]
+fn mounted_fastapi_router_dependency_declarations_are_retained() -> Result<()> {
+    let apis = fastapi::parse(
+        "from fastapi import FastAPI, APIRouter\napp = FastAPI()\nrouter = \
+         APIRouter(dependencies=[Depends(require_auth)])\n@router.get('/x')\\
+         ndef x(): pass\napp.include_router(router)\n",
+    )?;
+    assert!(apis[0].detail.contains("Depends(require_auth)"));
+    Ok(())
+}

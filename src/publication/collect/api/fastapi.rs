@@ -86,6 +86,17 @@ fn expand(
         stack.remove(key);
         return Ok(())
     }
+    if router.api.key != output.key {
+        ensure!(
+            output.detail.len() + router.api.detail.len() + key.len() + 32 <=
+                32 * 1024 * 1024,
+            "FastAPI router context exceeds metadata budget"
+        );
+        output.detail.push_str(&format!(
+            "\n\nRouter {key}:\n{}",
+            router.api.detail
+        ));
+    }
     let prefix = format!("{prefix}{}", router.prefix);
     for op in &router.api.operations {
         output.push(Operation {

@@ -109,6 +109,13 @@ async fn framework_routes_are_collected_without_executing_code() -> Result<()> {
         let source = tempfile::tempdir()?;
         fs::write(source.path().join("README.md"), "# Service\n").await?;
         fs::write(source.path().join(file), body).await?;
+        if file == "app.py" {
+            fs::write(
+                source.path().join("pyproject.toml"),
+                "[project]\nname='pet-service'\nversion='0.1.0'\n",
+            )
+            .await?;
+        }
         let output = tempfile::tempdir()?;
         let (dataset, plan) = BuildRequest {
             source:  source.path().into(),
@@ -136,6 +143,18 @@ async fn framework_routes_are_collected_without_executing_code() -> Result<()> {
             "missing composed route for {framework}"
         );
         assert!(api.contains(framework));
+        if file == "app.py" {
+            let operation = fs::read_to_string(site.directory.join(
+                "code/api/app.py/app/get/~2fv1~2fpets~2f~7bid~7d/index.html",
+            ))
+            .await?;
+            assert!(
+                operation.contains(
+                    "code/python/modules/app/async~20function/get_pet/"
+                ),
+                "observed handler must link to its Code page"
+            );
+        }
     }
     Ok(())
 }
