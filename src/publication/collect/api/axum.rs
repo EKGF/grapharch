@@ -10,6 +10,7 @@ use {
 type Routes = Vec<(String, String, String)>; // bounded: syntax nodes in a capped source file.
 #[derive(Default)]
 struct Scan {
+    exceeded:    bool,
     imports:     BTreeMap<String, String>,
     diagnostics: Vec<String>,
 }
@@ -55,7 +56,17 @@ impl Scan {
         Some(path)
     }
 
-    fn methods(&mut self, expr: &Expr, path: &str, out: &mut Routes) {
+    fn methods(
+        &mut self,
+        expr: &Expr,
+        path: &str,
+        out: &mut Routes,
+        depth: usize,
+    ) {
+        if depth > 64 {
+            self.exceeded = true;
+            return
+        }
         match expr {
             Expr::Call(call) => {
                 if let Some(name) = self.path(&call.func).and_then(|p| {
@@ -78,7 +89,7 @@ impl Scan {
             Expr::MethodCall(call)
                 if method(&call.method.to_string()) && call.args.len() == 1 =>
             {
-                self.methods(&call.receiver, path, out);
+                self.methods(&call.receiver, path, out, depth + 1);
                 out.push((
                     call.method.to_string().to_uppercase(),
                     path.into(),
@@ -101,11 +112,10 @@ impl Scan {
         depth: usize,
     ) -> Option<Routes> {
         if depth > 64 {
-            self.diagnostics
-                .push("Axum router nesting exceeds 64".into());
+            self.exceeded = true;
             return None
         }
-        match expr {
+        let result = match expr {
             Expr::Path(p) => env.get(&p.to_token_stream().to_string()).cloned(),
             Expr::Paren(p) => self.router(&p.expr, env, depth + 1),
             Expr::Call(c)
@@ -120,7 +130,7 @@ impl Scan {
                 match name.as_str() {
                     "route" if call.args.len() == 2 => {
                         if let Some(path) = literal(&call.args[0]) {
-                            self.methods(&call.args[1], &path, &mut routes);
+                            self.methods(&call.args[1], &path, &mut routes, 0);
                         } else {
                             self.diagnostics.push(format!(
                                 "Unresolved Axum route path: {}",
@@ -182,8 +192,22 @@ impl Scan {
                 Some(routes)
             },
             _ => None,
+        };
+        if let Some(routes) = &result &&
+            (routes.len() > super::model::MAX_OPERATIONS ||
+                routes_bytes(routes) > 32 * 1024 * 1024)
+        {
+            self.exceeded = true;
+            return None
         }
+        result
     }
+}
+fn routes_bytes(routes: &Routes) -> usize {
+    routes
+        .iter()
+        .map(|(m, p, h)| m.len() + p.len() + h.len())
+        .sum()
 }
 fn literal(expr: &Expr) -> Option<String> {
     if let Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(s), .. }) = expr {
@@ -222,6 +246,11 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     {
                         selected = Some(routes.clone());
                         env.insert(name.ident.to_string(), routes);
+                        anyhow::ensure!(
+                            env.values().map(routes_bytes).sum::<usize>() <=
+                                32 * 1024 * 1024,
+                            "Axum local router metadata exceeds budget"
+                        );
                     }
                 },
                 Stmt::Expr(expr, _) => {
@@ -232,6 +261,10 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                 _ => {},
             }
         }
+        anyhow::ensure!(
+            !scan.exceeded,
+            "Axum router expansion exceeds operation, depth or metadata budget"
+        );
         if let Some(routes) = selected {
             let mut api = Api::new(&function.sig.ident.to_string(), "Axum");
             api.diagnostics = std::mem::take(&mut scan.diagnostics);

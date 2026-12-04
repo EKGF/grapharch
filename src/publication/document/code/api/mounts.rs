@@ -4,57 +4,59 @@ use {
     std::collections::{BTreeMap, BTreeSet},
 };
 type Mounts = BTreeMap<String, Vec<(String, String)>>; // bounded: MAX_PAGES mount edges.
-fn expanded(
-    route: &str,
-    prefix: &str,
-    index: &Index,
-    mounts: &Mounts,
-    symbols: &BTreeMap<String, String>,
-    active: &mut BTreeSet<String>,
-    output: &mut Vec<Node>,
-    bytes: &mut usize,
-) -> Result<()> {
-    anyhow::ensure!(
-        active.len() < 64 && active.insert(route.into()),
-        "cyclic or excessively nested imported API router {route}"
-    );
-    for child in index.children.get(route).into_iter().flatten() {
-        let node = &index.nodes[child];
-        if node.kind != "operation" {
-            continue
-        }
+struct Expansion<'a> {
+    index:   &'a Index,
+    mounts:  &'a Mounts,
+    symbols: &'a BTreeMap<String, String>,
+}
+#[derive(Default)]
+struct ExpansionState {
+    active: BTreeSet<String>,
+    nodes:  Vec<Node>,
+    bytes:  usize,
+} // bounded: MAX_PAGES and MAX_BYTES.
+impl Expansion<'_> {
+    fn run(
+        &self,
+        route: &str,
+        prefix: &str,
+        state: &mut ExpansionState,
+    ) -> Result<()> {
         anyhow::ensure!(
-            output.len() < super::super::MAX_PAGES,
-            "mounted API operations exceed Code page budget"
+            state.active.len() < 64 && state.active.insert(route.into()),
+            "cyclic or excessively nested imported API router {route}"
         );
-        let (method, path) = node.name.split_once(' ').ok_or_else(|| {
-            anyhow::anyhow!("operation requires method and path")
-        })?;
-        *bytes += node.listing.len() + node.name.len() + node.route.len();
-        anyhow::ensure!(
-            *bytes <= super::super::MAX_BYTES,
-            "expanded API metadata exceeds Code budget"
-        );
-        let mut node = node.clone();
-        node.name = format!("{method} {prefix}{path}");
-        output.push(node);
-    }
-    for (symbol, mount) in mounts.get(route).into_iter().flatten() {
-        if let Some(target) = symbols.get(symbol) {
-            expanded(
-                target,
-                &format!("{prefix}{mount}"),
-                index,
-                mounts,
-                symbols,
-                active,
-                output,
-                bytes,
-            )?;
+        for child in self.index.children.get(route).into_iter().flatten() {
+            let node = &self.index.nodes[child];
+            if node.kind != "operation" {
+                continue
+            }
+            anyhow::ensure!(
+                state.nodes.len() < super::super::MAX_PAGES,
+                "mounted API operations exceed Code page budget"
+            );
+            state.bytes +=
+                node.listing.len() + node.name.len() + node.route.len();
+            anyhow::ensure!(
+                state.bytes <= super::super::MAX_BYTES,
+                "expanded API metadata exceeds Code budget"
+            );
+            let (method, path) =
+                node.name.split_once(' ').ok_or_else(|| {
+                    anyhow::anyhow!("operation requires method and path")
+                })?;
+            let mut node = node.clone();
+            node.name = format!("{method} {prefix}{path}");
+            state.nodes.push(node);
         }
+        for (symbol, mount) in self.mounts.get(route).into_iter().flatten() {
+            if let Some(target) = self.symbols.get(symbol) {
+                self.run(target, &format!("{prefix}{mount}"), state)?;
+            }
+        }
+        state.active.remove(route);
+        Ok(())
     }
-    active.remove(route);
-    Ok(())
 }
 pub(super) async fn apply(
     view: &RevisionView,
@@ -129,20 +131,11 @@ pub(super) async fn apply(
                 )?;
                 continue
             };
-            let mut operations = Vec::new(); // bounded: MAX_PAGES through expanded().
-            let mut active = BTreeSet::from([owner.clone()]);
-            let mut expanded_bytes = 0;
-            expanded(
-                target,
-                prefix,
-                index,
-                &mounts,
-                &symbols,
-                &mut active,
-                &mut operations,
-                &mut expanded_bytes,
-            )?;
-            for mut node in operations {
+            let mut state = ExpansionState::default();
+            state.active.insert(owner.clone());
+            Expansion { index, mounts: &mounts, symbols: &symbols }
+                .run(target, prefix, &mut state)?;
+            for mut node in state.nodes {
                 let (method, path) =
                     node.name.split_once(' ').ok_or_else(|| {
                         anyhow::anyhow!("operation requires method and path")

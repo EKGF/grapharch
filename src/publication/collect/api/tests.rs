@@ -54,3 +54,20 @@ fn dynamic_paths_are_diagnostics_not_guessed_operations() -> Result<()> {
     assert!(apis[0].diagnostics[0].contains("route path"));
     Ok(())
 }
+
+#[test]
+fn axum_expansion_fails_at_the_operation_budget() {
+    let mut source = String::from(
+        "use axum::{Router, routing::get};\nfn app() -> Router { let r = \
+         Router::new().route(\"/x\", get(x));\n",
+    );
+    for _ in 0..13 {
+        source.push_str("let r = r.merge(r);\n");
+    }
+    source.push_str("r }\n");
+    let error = match axum::parse(&source) {
+        Ok(_) => panic!("expected a budget error"),
+        Err(error) => error,
+    };
+    assert!(error.to_string().contains("budget"), "{error}");
+}
