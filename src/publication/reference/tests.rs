@@ -48,8 +48,7 @@ impl ReferenceLookup for Site {
             .strip_prefix("https://vocab.example/core/")
             .map(|local| {
                 format!(
-                    "https://core.example/data/ontologies/\
-                     vocab.example_core/#term:{local}"
+                    "https://core.example/iri/vocab.example_core/#term:{local}"
                 )
             })
     }
@@ -197,10 +196,7 @@ fn every_kind_is_decided_from_the_table() {
             "https://vocab.example/core/hasName",
             false,
             ReferenceKind::SiblingTerm,
-            Some(
-                "https://core.example/data/ontologies/vocab.example_core/\
-                 #term:hasName",
-            ),
+            Some("https://core.example/iri/vocab.example_core/#term:hasName"),
         ),
         (
             "https://pets.example/docs/guide/",

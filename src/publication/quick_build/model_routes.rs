@@ -12,10 +12,16 @@ use {
     },
     crate::publication::{
         pdf_name::Slug,
-        stable_route::{ONTOLOGIES, OntologySlug, SourcePath, TAXONOMIES},
+        stable_route::{
+            IriSlug,
+            ONTOLOGIES,
+            OntologySlug,
+            SourcePath,
+            TAXONOMIES,
+        },
         vendored::Registry,
     },
-    anyhow::Result,
+    anyhow::{Result, bail},
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -100,6 +106,8 @@ pub(super) struct ModelRoutes {
     pinned:    BTreeSet<String>,
     // bounded: one per collected model file.
     qualified: BTreeMap<String, QualifiedSlug>,
+    // bounded: one per collected model file.
+    resolvers: BTreeMap<String, String>,
 }
 
 impl ModelRoutes {
@@ -150,6 +158,23 @@ impl ModelRoutes {
             }
         }
         let qualified = Self::resolve(&mut named)?;
+        let mut resolvers = BTreeMap::new();
+        // Each resolver route without case, with its naming IRI.
+        let mut resolved: BTreeMap<String, &NamedNode> = BTreeMap::new();
+        for page in &named {
+            let route = IriSlug::new(page.root.as_str()).route();
+            if let Some(other) =
+                resolved.insert(route.to_lowercase(), &page.root)
+            {
+                bail!(
+                    "{}: <{other}> and <{}> share the IRI resolver route \
+                     {route}",
+                    RouteCollision::CODE,
+                    page.root
+                );
+            }
+            resolvers.insert(page.relative.clone(), route);
+        }
         for page in named {
             routes.insert(
                 page.relative,
@@ -170,7 +195,7 @@ impl ModelRoutes {
                 .into());
             }
         }
-        Ok(Self { routes, pinned, qualified })
+        Ok(Self { routes, pinned, qualified, resolvers })
     }
 
     /// Tell apart pages whose slugs collide without case, across Data
@@ -315,6 +340,12 @@ impl ModelRoutes {
     /// apart from another's.
     pub(super) fn qualified(&self, relative: &str) -> Option<&QualifiedSlug> {
         self.qualified.get(relative)
+    }
+
+    /// The IRI resolver route that redirects to the page of the file at
+    /// `relative`, when an ontology or concept scheme names the page.
+    pub(super) fn resolver(&self, relative: &str) -> Option<&str> {
+        self.resolvers.get(relative).map(String::as_str)
     }
 
     /// Whether the overlay pins the route of the file at `relative`.

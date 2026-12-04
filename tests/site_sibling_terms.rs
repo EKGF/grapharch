@@ -14,9 +14,16 @@ use {
 async fn sibling_terms_link_to_their_sites_and_other_terms_to_their_iris()
 -> Result<()> {
     let built = build("sibling-terms").await?;
-    let html = page(
-        &built.site(),
-        "data/ontologies/spec.example.org_be_Entities",
+    let html = page(&built.site(), "data/ontologies/be-entities");
+    // Other websites reach the page by the ontology's IRI alone.
+    let resolver = std::fs::read_to_string(
+        built
+            .site()
+            .join("iri/spec.example.org_be_Entities/index.html"),
+    )?;
+    assert!(
+        resolver.contains("../../data/ontologies/be-entities/"),
+        "{resolver}"
     );
     let hrefs: Vec<String> = html
         .select(&Selector::parse("main a[href]").unwrap())
@@ -25,7 +32,7 @@ async fn sibling_terms_link_to_their_sites_and_other_terms_to_their_iris()
     assert!(
         hrefs.iter().any(|href| {
             href ==
-            "https://example.github.io/fnd/data/ontologies/\
+            "https://example.github.io/fnd/iri/\
              spec.example.org_fnd_Relations_Relations/#term:hasName"
         }),
         "{hrefs:?}"

@@ -207,6 +207,16 @@ digits, so two paths never share a route. When two files still claim one
 route, compared without case as case-insensitive file systems do, the
 build fails with `colliding-data-route`; give one of them a permalink.
 
+Every ontology and concept scheme page can also be reached by its IRI
+alone, through a redirect at `/iri/<IRI>/` that keeps any fragment, so other
+websites can link a term without knowing the page's slug. `<IRI>` drops an
+`http://` or `https://` scheme and one trailing `/` or `#`, writes each `/`
+as `_` and every other byte than a letter, digit, `.` or `-` as `~` and two
+hex digits: `https://spec.example.org/fnd/Relations/` is reached at
+`/iri/spec.example.org_fnd_Relations/`. Two IRIs that differ only in that
+scheme or trailing separator, or in case, fail the build with
+`colliding-data-route`.
+
 A permalink pins the route of one RDF file's page in the
 [overlay](#overlays):
 

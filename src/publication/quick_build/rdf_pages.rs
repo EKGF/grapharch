@@ -364,6 +364,16 @@ impl Context<'_> {
             },
             Placement::Schema => unreachable!("RDF files are not schemas"),
         };
+        if matches!(placement, Placement::Model(_)) &&
+            let Some(resolver) = self.routes.resolver(relative)
+        {
+            // Other websites link the ontology by its IRI alone.
+            facts.push(quad(
+                &page,
+                "routeAlias",
+                Literal::new_simple_literal(resolver),
+            ));
+        }
         if !route.is_empty() {
             facts.push(quad(
                 &page,

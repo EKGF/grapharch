@@ -4,12 +4,7 @@
 //! vocabularies adds its own [`TermPage`] kind, such as a specification URL
 //! with a term-anchor pattern, to the same [`NamespaceTargets`].
 use {
-    crate::publication::stable_route::{
-        IriSlug,
-        ONTOLOGIES,
-        TermAnchor,
-        namespace,
-    },
+    crate::publication::stable_route::{IriSlug, TermAnchor, namespace},
     anyhow::{Result, ensure},
     url::Url,
 };
@@ -49,8 +44,8 @@ impl TermNamespace {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TermPage {
     /// A GraphArch website at this directory URL: each term is on the page
-    /// of the ontology named by its namespace, at its term anchor, as the
-    /// stable route scheme lays them out.
+    /// of the ontology named by its namespace, reached through the site's
+    /// IRI resolver route, at its term anchor.
     Site(Url),
 }
 
@@ -71,8 +66,8 @@ impl TermPage {
         match self {
             Self::Site(site) => {
                 format!(
-                    "{site}{ONTOLOGIES}{}/#{}",
-                    IriSlug::new(namespace(iri)).as_str(),
+                    "{site}{}#{}",
+                    IriSlug::new(namespace(iri)).route(),
                     TermAnchor::plain(iri).as_str()
                 )
             },
@@ -171,7 +166,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             targets().href(&url).unwrap(),
-            "https://example.github.io/fibo-fnd/data/ontologies/\
+            "https://example.github.io/fibo-fnd/iri/\
              spec.example.org_fibo_ontology_FND_Relations_Relations/\
              #term:hasName"
         );
@@ -182,8 +177,7 @@ mod tests {
         let url = Url::parse("http://www.w3.org/2002/07/owl#Class").unwrap();
         assert_eq!(
             targets().href(&url).unwrap(),
-            "https://owl.example/data/ontologies/www.w3.org_2002_07_owl/\
-             #term:Class"
+            "https://owl.example/iri/www.w3.org_2002_07_owl/#term:Class"
         );
         let other = Url::parse("https://example.org/x").unwrap();
         assert!(targets().href(&other).is_none());

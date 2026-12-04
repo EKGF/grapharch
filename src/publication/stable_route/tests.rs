@@ -1,5 +1,12 @@
 use {
-    super::{OntologySlug, SourcePath, TermAnchor, TermAnchors, namespace},
+    super::{
+        IriSlug,
+        OntologySlug,
+        SourcePath,
+        TermAnchor,
+        TermAnchors,
+        namespace,
+    },
     oxrdf::NamedNode,
 };
 
@@ -96,4 +103,25 @@ fn a_colliding_slug_takes_a_short_hash() {
     let qualified = slug.qualified("https://a.example/harbour/").unwrap();
     assert!(qualified.as_str().starts_with("harbour-"));
     assert_eq!(qualified.as_str().len(), "harbour-".len() + 6);
+}
+
+#[test]
+fn an_iri_resolver_route_is_computed_from_the_iri_alone() {
+    for iri in [
+        "https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/",
+        "http://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations#",
+    ] {
+        assert_eq!(
+            IriSlug::new(iri).route(),
+            "iri/spec.edmcouncil.org_fibo_ontology_FND_Relations_Relations/"
+        );
+    }
+    assert_eq!(
+        IriSlug::new("urn:example:x").route(),
+        "iri/urn~3aexample~3ax/"
+    );
+    assert_ne!(
+        IriSlug::new("https://example.org/a_b").route(),
+        IriSlug::new("https://example.org/a/b").route()
+    );
 }

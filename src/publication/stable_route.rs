@@ -41,6 +41,54 @@ fn segment(value: &str, route: &mut String) {
     }
 }
 
+/// The directory of the routes that resolve an ontology or concept scheme
+/// IRI to its page, for links from other websites.
+pub(crate) const IRI_RESOLVER: &str = "iri/";
+
+/// The IRI of an ontology or concept scheme as one route segment beneath
+/// [`IRI_RESOLVER`], which redirects to its page: an `http` or `https`
+/// scheme and one trailing `/` or `#` dropped (so `…/core#`, `…/core/` and
+/// `…/core` share it), each `/` as `_` and every other byte outside
+/// `[A-Za-z0-9.-]`, `_` included, as `~hh`. Another website can compute it
+/// from the IRI alone. `https://example.org/a/b#` becomes `example.org_a_b`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct IriSlug(String);
+
+impl IriSlug {
+    pub(crate) fn new(iri: &str) -> Self {
+        let body = iri
+            .strip_prefix("https://")
+            .or_else(|| iri.strip_prefix("http://"))
+            .unwrap_or(iri);
+        let body = body
+            .strip_suffix('/')
+            .or_else(|| body.strip_suffix('#'))
+            .unwrap_or(body);
+        let mut slug = String::new();
+        for byte in body.bytes() {
+            if byte == b'/' {
+                slug.push('_');
+            } else if byte.is_ascii_alphanumeric() ||
+                matches!(byte, b'-' | b'.')
+            {
+                slug.push(char::from(byte));
+            } else {
+                slug.push_str(&format!("~{byte:02x}"));
+            }
+        }
+        if slug.is_empty() || slug.bytes().all(|byte| byte == b'.') {
+            // `.`, `..` and the empty slug are not route segments.
+            slug.insert(0, '~');
+        }
+        Self(slug)
+    }
+
+    /// The resolver route of the IRI, such as `iri/example.org_a_b/`.
+    pub(crate) fn route(&self) -> String {
+        format!("{IRI_RESOLVER}{}/", self.0)
+    }
+}
+
 /// Path segments that name no particular ontology.
 const GENERIC_SEGMENTS: [&str; 14] = [
     "ontology",
