@@ -85,6 +85,7 @@ pub(crate) async fn collect(
         extra,
         &repository,
         None,
+        super::subject_bound::SubjectBound::default(),
         super::plain::DefinedSite::default(),
     )
     .await

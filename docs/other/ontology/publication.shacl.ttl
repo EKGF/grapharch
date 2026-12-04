@@ -131,7 +131,8 @@ ga:SiteOverlayShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:SiteOverlay."@en ;
     sh:name "Site overlay shape"@en ; sh:targetClass ga:SiteOverlay ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path ga:excludeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] ;
-    sh:property [ sh:path ga:excludeSourcePattern ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] .
+    sh:property [ sh:path ga:excludeSourcePattern ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:maxReferenceSubjects ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxCount 1 ] .
 
 ga:ProfileShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:Profile."@en ;

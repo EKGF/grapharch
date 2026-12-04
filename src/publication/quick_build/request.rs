@@ -45,10 +45,14 @@ pub struct BuildRequest {
 pub struct BuildOptions {
     /// Most sources discovery selects before failing (default 16384).
     #[arg(long, value_name = "COUNT")]
-    pub max_sources: Option<u64>,
+    pub max_sources:  Option<u64>,
+    /// Most named typed subjects the RDF reference documents; the rest are
+    /// reported as one quality issue (default: every subject).
+    #[arg(long, value_name = "COUNT")]
+    pub max_subjects: Option<u64>,
     /// Never ask the forge API; use Git and package manifests only.
     #[arg(long)]
-    pub offline:     bool,
+    pub offline:      bool,
 }
 
 impl BuildOptions {
@@ -336,12 +340,24 @@ impl BuildRequest {
                 file.clone(),
             )?));
         }
+        let subjects = overlay
+            .as_ref()
+            .map(overlay::SiteOverlay::subjects)
+            .unwrap_or_default()
+            .overridden_by(
+                self.options
+                    .max_subjects
+                    .map(super::subject_bound::SubjectBound::try_new)
+                    .transpose()?
+                    .unwrap_or_default(),
+            );
         let (dataset, plan) = Box::pin(plain(
             &inventory,
             project,
             extra,
             &repository,
             overlay.as_ref(),
+            subjects,
             super::plain::DefinedSite {
                 title:     defined.title.as_deref(),
                 profile:   defined.profile.as_ref().map(|(profile, _)| profile),

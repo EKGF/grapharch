@@ -124,6 +124,7 @@ impl DataSources {
             &self.inventory,
             ClassDiagrams::local(),
             &ConfiguredSpecifications::read(dataset, project).await?,
+            super::subject_bound::SubjectBound::default(),
         )
         .await?;
         Ok(Ontologies { homes: pages.ontologies, notes: pages.notes })
