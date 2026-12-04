@@ -402,13 +402,29 @@ fn diagnostic_quads(
         term("Diagnostic").into(),
     );
     put(&node, term("about"), software.clone().into());
-    put(&node, term("severity"), text("warning"));
+    // A quality issue retained with the source revision, so it reaches
+    // the quality-issues report.
+    put(
+        &node,
+        term("severity"),
+        text(diagnostic.code.severity().name()),
+    );
     put(
         &node,
         term("code"),
         text(diagnostic.code.as_str()),
     );
     put(&node, term("message"), text(&diagnostic.message));
+    put(
+        &node,
+        term("unresolvedReference"),
+        text(software.as_str()),
+    );
+    put(
+        &node,
+        term("suggestedFix"),
+        text(diagnostic.code.fix()),
+    );
 }
 
 #[async_trait]

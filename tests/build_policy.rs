@@ -34,7 +34,7 @@ struct Case {
     shows: &'static str,
 }
 
-const CASES: [Case; 8] = [
+const CASES: [Case; 9] = [
     Case {
         name:  "heading level skip",
         code:  "markdown-heading-level-skipped",
@@ -117,6 +117,16 @@ const CASES: [Case; 8] = [
             ),
         ],
         shows: "The records follow.",
+    },
+    Case {
+        name:  "invalid package manifest",
+        code:  "repository-manifest-invalid",
+        error: false,
+        files: &[
+            ("index.md", "# Home\n\nThe package follows.\n"),
+            ("package.json", "{ \"name\": "),
+        ],
+        shows: "The package follows.",
     },
     // DPROD: one prefix bound to three namespaces across files.
     Case {

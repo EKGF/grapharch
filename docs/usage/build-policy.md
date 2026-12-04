@@ -65,9 +65,9 @@ validation are dropped with an issue, never published.
 
 | Severity | Meaning | Examples |
 | --- | --- | --- |
-| `error` | Content was skipped or is wrong | Unresolved links and anchors, an image that failed validation, a disallowed remote image, an RDF file that could not be parsed |
-| `warning` | Content was published with a fallback | A heading that skips a level, raw HTML, an SVG style that references an external resource, a prefix declared for several namespaces |
-| `info` | A review finding | Competing source annotations, a missing label or description |
+| `error` | Content was skipped or is wrong | Unresolved links and anchors, an image that failed validation, a disallowed remote image, an RDF content file that could not be parsed (skipped) |
+| `warning` | Content was published with a fallback | A heading that skips a level, raw HTML, an SVG style that references an external resource, a prefix bound to several namespaces (shown in full), an undeclared GraphArch term in content, an unreadable package manifest or CI workflow |
+| `info` | A review finding | Competing source annotations, a missing label or description, an unreachable or offline forge |
 
 ## Declare the severity of an issue code
 

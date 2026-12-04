@@ -32,6 +32,36 @@ pub(crate) enum DiagnosticCode {
 }
 
 impl DiagnosticCode {
+    /// How serious the degradation is: forge access is informational, an
+    /// unreadable source a warning.
+    pub(crate) fn severity(self) -> crate::publication::diagnostics::Severity {
+        use crate::publication::diagnostics::Severity;
+        match self {
+            Self::ForgeUnavailable | Self::ForgeOffline => Severity::Info,
+            Self::ManifestInvalid |
+            Self::GitUnreadable |
+            Self::ReadmeUnreadable |
+            Self::DeliverableSourceInvalid => Severity::Warning,
+        }
+    }
+
+    /// How to remove the degradation.
+    pub(crate) fn fix(self) -> &'static str {
+        match self {
+            Self::ForgeUnavailable => {
+                "Check network access and the forge token, or build with \
+                 --offline"
+            },
+            Self::ForgeOffline => "Build without --offline to read the forge",
+            Self::ManifestInvalid => "Fix the package manifest's syntax",
+            Self::GitUnreadable => "Check that the Git repository is readable",
+            Self::ReadmeUnreadable => "Check that the README is readable UTF-8",
+            Self::DeliverableSourceInvalid => {
+                "Fix the CI workflow or POM so its deliverables can be read"
+            },
+        }
+    }
+
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::ForgeUnavailable => "repository-forge-unavailable",
