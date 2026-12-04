@@ -1,6 +1,8 @@
-//! Where the terms of an IRI namespace are documented: one model shared by
-//! every source of such knowledge, a registered sibling website's
-//! `ga:termNamespace` or an entry of a registry of known vocabularies.
+//! Where the terms of an IRI namespace are documented: one model for every
+//! source of such knowledge. A registered sibling website's
+//! `ga:termNamespace` adds a [`TermPage::Site`]; a registry of known
+//! vocabularies adds its own [`TermPage`] kind, such as a specification URL
+//! with a term-anchor pattern, to the same [`NamespaceTargets`].
 use {
     crate::publication::stable_route::{
         IriSlug,
@@ -14,8 +16,6 @@ use {
 
 /// Most namespaces one publication maps to term pages.
 pub(crate) const MAX_TARGETS: usize = 4096;
-/// The placeholder of a [`TermPage::Pattern`] that takes a term's local name.
-pub(crate) const LOCAL_NAME: &str = "{local}";
 
 /// An IRI prefix whose terms share one place of documentation: an absolute
 /// `http(s)` IRI ending in `/` or `#`.
@@ -52,9 +52,6 @@ pub(crate) enum TermPage {
     /// of the ontology named by its namespace, at its term anchor, as the
     /// stable route scheme lays them out.
     Site(Url),
-    /// A URL pattern in which [`LOCAL_NAME`] takes the term's local name,
-    /// such as `https://www.w3.org/TR/owl2-syntax/#{local}`.
-    Pattern(String),
 }
 
 impl TermPage {
@@ -70,19 +67,6 @@ impl TermPage {
         Ok(Self::Site(url))
     }
 
-    /// A URL pattern with exactly one [`LOCAL_NAME`] placeholder.
-    pub(crate) fn pattern(value: &str) -> Result<Self> {
-        ensure!(
-            value.matches(LOCAL_NAME).count() == 1 &&
-                Url::parse(&value.replace(LOCAL_NAME, "x")).is_ok_and(
-                    |url| matches!(url.scheme(), "http" | "https")
-                ),
-            "term page pattern {value} must be an HTTP(S) URL with one \
-             {LOCAL_NAME}"
-        );
-        Ok(Self::Pattern(value.to_owned()))
-    }
-
     fn href(&self, iri: &str) -> String {
         match self {
             Self::Site(site) => {
@@ -90,14 +74,6 @@ impl TermPage {
                     "{site}{ONTOLOGIES}{}/#{}",
                     IriSlug::new(namespace(iri)).as_str(),
                     TermAnchor::plain(iri).as_str()
-                )
-            },
-            Self::Pattern(pattern) => {
-                let local = &iri[namespace(iri).len()..];
-                pattern.replace(
-                    LOCAL_NAME,
-                    &url::form_urlencoded::byte_serialize(local.as_bytes())
-                        .collect::<String>(),
                 )
             },
         }
@@ -178,8 +154,8 @@ mod tests {
                     "http://www.w3.org/2002/07/owl#",
                 )
                 .unwrap(),
-                page:      TermPage::pattern(
-                    "https://www.w3.org/TR/owl2-syntax/#{local}",
+                page:      TermPage::site(
+                    Url::parse("https://owl.example/").unwrap(),
                 )
                 .unwrap(),
             })
@@ -202,11 +178,12 @@ mod tests {
     }
 
     #[test]
-    fn a_pattern_takes_the_local_name() {
+    fn a_hash_namespace_names_its_ontology_page() {
         let url = Url::parse("http://www.w3.org/2002/07/owl#Class").unwrap();
         assert_eq!(
             targets().href(&url).unwrap(),
-            "https://www.w3.org/TR/owl2-syntax/#Class"
+            "https://owl.example/data/ontologies/www.w3.org_2002_07_owl/\
+             #term:Class"
         );
         let other = Url::parse("https://example.org/x").unwrap();
         assert!(targets().href(&other).is_none());
@@ -215,7 +192,10 @@ mod tests {
     #[test]
     fn namespaces_must_end_in_a_separator_and_be_unique() {
         assert!(TermNamespace::try_new("https://example.org/core").is_err());
-        assert!(TermPage::pattern("https://example.org/").is_err());
+        assert!(
+            TermPage::site(Url::parse("https://example.org/x").unwrap())
+                .is_err()
+        );
         let mut targets = targets();
         assert!(
             targets
@@ -224,8 +204,10 @@ mod tests {
                         "http://www.w3.org/2002/07/owl#"
                     )
                     .unwrap(),
-                    page:      TermPage::pattern("https://x.example/{local}")
-                        .unwrap(),
+                    page:      TermPage::site(
+                        Url::parse("https://x.example/").unwrap(),
+                    )
+                    .unwrap(),
                 })
                 .is_err()
         );
