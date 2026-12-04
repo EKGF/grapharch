@@ -9,9 +9,15 @@ async (page) => {
     const bar = document.querySelector('.site-bar');
     const main = document.querySelector('main');
     const lineCount = element => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const tops = new Set([...range.getClientRects()].map(rect => Math.round(rect.top)));
+      // Lines of visible text: the distinct tops of every text fragment.
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const tops = new Set();
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!text.textContent.trim() || !text.parentElement.offsetParent) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const rect of range.getClientRects()) tops.add(Math.round(rect.top));
+      }
       return tops.size;
     };
     const items = [...bar.querySelectorAll('.site-bar-title, .site-bar-back, .site-bar-version')];

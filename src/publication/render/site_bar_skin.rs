@@ -29,8 +29,7 @@ impl SiteBarLogo {
 /// The website skin of a specification's site bar.
 #[derive(Clone, Debug)]
 pub struct SiteBarSkin {
-    /// Whether the website wears a community skin: Roboto, and a dark
-    /// colour scheme.
+    /// Whether the website wears a community skin, with its Roboto font.
     community: bool,
     logo:      Option<SiteBarLogo>,
     /// The site's theme tokens, scoped to the bar.
@@ -43,13 +42,11 @@ const REPOSITORY: &str = ".site-bar{--ink:#182b35;--muted:#526670;--line:#\
                           system-ui,-apple-system,BlinkMacSystemFont,\"Segoe \
                           UI\",sans-serif}";
 
-/// The community skins' light and dark header tokens.
-const COMMUNITY: &str =
-    ".site-bar{--ink:#333338;--muted:#62626d;--line:#e4e4e7;--accent:#4051b5;\
-     --paper:#fff;font-family:Roboto,Arial,Helvetica,sans-serif}@media \
-     (prefers-color-scheme:dark){html \
-     .site-bar{--ink:#e4e4e7;--muted:#b4b4bf;--line:#42424d;--accent:#a8b2ff;\
-     --paper:#141419;color-scheme:dark}}";
+/// The community skins' header tokens. A specification page is light only,
+/// so the bar wears the skin's light tokens.
+const COMMUNITY: &str = ".site-bar{--ink:#333338;--muted:#62626d;--line:#\
+                         e4e4e7;--accent:#4051b5;--paper:#fff;font-family:\
+                         Roboto,Arial,Helvetica,sans-serif}";
 
 impl SiteBarSkin {
     pub(super) fn new(

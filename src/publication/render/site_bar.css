@@ -1,7 +1,7 @@
 /* The website's bar atop an embedded specification edition: one row spanning
    the specification's content column, with the site's brand on its left edge
    and the version switcher on its right edge. The skin sets its tokens. */
-.site-bar{max-width:75rem;margin:0 0 1.75rem;border-bottom:1px solid var(--line);color:var(--ink);background:var(--paper)}
+.site-bar{max-width:75rem;margin:0 0 1.75rem;border-bottom:1px solid var(--line);color:var(--ink);background:transparent}
 .site-bar-row{display:flex;align-items:center;gap:24px;min-height:52px;white-space:nowrap}
 .site-bar a,.site-bar a:visited{color:inherit;text-decoration:none}
 .site-bar a:focus-visible{outline:3px solid #e9aa00;outline-offset:3px}
