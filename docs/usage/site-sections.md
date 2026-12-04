@@ -389,6 +389,22 @@ ending in `#` or `/`. Each decision is recorded in the knowledge graph as a
 version, the copy's canonical hash, the source repository or the overlay
 declaration.
 
+A vendored ontology is listed under **Data → Vendored ontologies** rather than
+Ontologies. The listing shows its publisher, version and licence, marks it
+**External** and links its official specification. Its own page keeps the
+same route and says which upstream version it copies. GraphArch generates no
+specification, PDF or Specs entry for it. A term of a known vocabulary that no
+page of the site documents, such as `skos:Concept` in a class's superclasses,
+links to its anchor in the official specification. A vendored copy's terms
+link there too, not to the copy, whose page lists no terms of its own. The
+registry adds these mappings to the same namespace → term page model as
+registered websites' `ga:termNamespace`; a registered website documenting a
+namespace takes precedence.
+
+A discovered ontology that has no English `dct:description` or `rdfs:comment`
+still gets a specification. Its Abstract states the gap, and the build logs an
+`ontology-without-description` warning.
+
 Maintainers refresh the hashes with `.scripts/refresh-known-vocabularies.sh`,
 which retrieves every listed distribution and regenerates
 `known-vocabulary-digests.ttl`. Builds never use the network for this.

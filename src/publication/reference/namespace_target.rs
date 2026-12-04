@@ -47,6 +47,10 @@ pub(crate) enum TermPage {
     /// of the ontology named by its namespace, reached through the site's
     /// IRI resolver route, at its term anchor.
     Site(Url),
+    /// The official specification of a known vocabulary: each term at the
+    /// URL its anchor template gives (`{localName}` standing for the term's
+    /// name in the namespace), else the specification itself.
+    Specification { specification: Url, anchor: Option<String> },
 }
 
 impl TermPage {
@@ -62,8 +66,16 @@ impl TermPage {
         Ok(Self::Site(url))
     }
 
-    fn href(&self, iri: &str) -> String {
+    fn href(&self, iri: &str, mapped: &TermNamespace) -> String {
         match self {
+            Self::Specification { specification, anchor } => {
+                match (anchor, iri.strip_prefix(mapped.as_str())) {
+                    (Some(template), Some(local)) => {
+                        template.replace("{localName}", local)
+                    },
+                    _ => specification.to_string(),
+                }
+            },
             Self::Site(site) => {
                 format!(
                     "{site}{}#{}",
@@ -109,6 +121,23 @@ impl NamespaceTargets {
         Ok(())
     }
 
+    /// Add a target unless its namespace is already mapped: a registered
+    /// website documenting a namespace takes precedence over a vocabulary
+    /// registry's official specification.
+    pub(crate) fn add_unmapped(
+        &mut self,
+        target: NamespaceTarget,
+    ) -> Result<()> {
+        if self
+            .0
+            .iter()
+            .any(|known| known.namespace == target.namespace)
+        {
+            return Ok(());
+        }
+        self.add(target)
+    }
+
     /// The page of the term `url` names, when a namespace covers it.
     pub(crate) fn href(&self, url: &Url) -> Option<String> {
         if url.query().is_some() {
@@ -118,7 +147,7 @@ impl NamespaceTargets {
         self.0
             .iter()
             .find(|target| target.namespace.contains(iri))
-            .map(|target| target.page.href(iri))
+            .map(|target| target.page.href(iri, &target.namespace))
     }
 }
 
@@ -181,6 +210,58 @@ mod tests {
         );
         let other = Url::parse("https://example.org/x").unwrap();
         assert!(targets().href(&other).is_none());
+    }
+
+    #[test]
+    fn a_known_vocabulary_term_leads_to_its_specification_anchor() {
+        let mut targets = targets();
+        let skos =
+            TermNamespace::try_new("http://www.w3.org/2004/02/skos/core#")
+                .unwrap();
+        let specification =
+            Url::parse("https://www.w3.org/TR/skos-reference/").unwrap();
+        for anchor in [
+            Some("https://www.w3.org/TR/skos-reference/#{localName}"),
+            None,
+        ] {
+            let mut targets = NamespaceTargets::default();
+            targets
+                .add(NamespaceTarget {
+                    namespace: skos.clone(),
+                    page:      TermPage::Specification {
+                        specification: specification.clone(),
+                        anchor:        anchor.map(str::to_owned),
+                    },
+                })
+                .unwrap();
+            let url =
+                Url::parse("http://www.w3.org/2004/02/skos/core#prefLabel")
+                    .unwrap();
+            assert_eq!(targets.href(&url).unwrap(), match anchor {
+                Some(_) => "https://www.w3.org/TR/skos-reference/#prefLabel",
+                None => "https://www.w3.org/TR/skos-reference/",
+            });
+        }
+        // A registered website documenting the namespace takes precedence.
+        targets
+            .add_unmapped(NamespaceTarget {
+                namespace: TermNamespace::try_new(
+                    "http://www.w3.org/2002/07/owl#",
+                )
+                .unwrap(),
+                page:      TermPage::Specification {
+                    specification: specification.clone(),
+                    anchor:        None,
+                },
+            })
+            .unwrap();
+        let class = Url::parse("http://www.w3.org/2002/07/owl#Class").unwrap();
+        assert!(
+            targets
+                .href(&class)
+                .unwrap()
+                .starts_with("https://owl.example/")
+        );
     }
 
     #[test]

@@ -73,6 +73,12 @@ ga:OntologiesSubsection a ga:SiteSubsection ;
     ga:subsectionOf ga:DataSection ;
     ga:sectionOrder 30 .
 
+ga:VendoredOntologiesSubsection a ga:SiteSubsection ;
+    rdfs:label "Vendored ontologies"@en ;
+    dct:description "Copies of external vocabularies, such as SKOS or DCAT, each linking its official specification."@en ;
+    ga:subsectionOf ga:DataSection ;
+    ga:sectionOrder 35 .
+
 ga:TaxonomiesSubsection a ga:SiteSubsection ;
     rdfs:label "Taxonomies"@en ;
     dct:description "RDF files that declare a skos:ConceptScheme, with their concepts."@en ;

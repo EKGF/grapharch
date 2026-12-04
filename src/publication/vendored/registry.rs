@@ -2,7 +2,15 @@
 //! describes them.
 use {
     super::{canonical::CanonicalHash, term_digest::TermDigests},
-    crate::publication::repository::forge::ForgeRepository,
+    crate::publication::{
+        reference::{
+            NamespaceTarget,
+            NamespaceTargets,
+            TermNamespace,
+            TermPage,
+        },
+        repository::forge::ForgeRepository,
+    },
     oxrdf::NamedNode,
 };
 
@@ -125,6 +133,62 @@ impl KnownVersion {
             .iter()
             .map(|distribution| &distribution.terms)
             .find(|terms| !terms.is_empty())
+    }
+}
+
+impl Registry {
+    /// The vocabulary whose namespace `iri` is in.
+    pub(crate) fn by_term(&self, iri: &str) -> Option<&KnownVocabulary> {
+        self.vocabularies.iter().find(|vocabulary| {
+            super::term_digest::local_name(iri, &vocabulary.namespaces)
+                .is_some()
+        })
+    }
+
+    /// The official specification URL of the term `iri`: its anchor when
+    /// the specification has one per term, else the specification.
+    pub(crate) fn term_href(&self, iri: &str) -> Option<String> {
+        self.by_term(iri)
+            .map(|vocabulary| vocabulary.term_href(iri))
+    }
+}
+
+impl Registry {
+    /// Map each known vocabulary's namespaces to its official specification,
+    /// where no registered website documents them.
+    pub(crate) fn add_term_targets(
+        &self,
+        targets: &mut NamespaceTargets,
+    ) -> anyhow::Result<()> {
+        for vocabulary in &self.vocabularies {
+            for namespace in &vocabulary.namespaces {
+                targets.add_unmapped(NamespaceTarget {
+                    namespace: TermNamespace::try_new(namespace)?,
+                    page:      TermPage::Specification {
+                        specification: url::Url::parse(
+                            vocabulary.specification.as_str(),
+                        )?,
+                        anchor:        vocabulary.anchor_template.clone(),
+                    },
+                })?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl KnownVocabulary {
+    /// The specification URL of the term `iri` of this vocabulary.
+    pub(crate) fn term_href(&self, iri: &str) -> String {
+        match (
+            &self.anchor_template,
+            super::term_digest::local_name(iri, &self.namespaces),
+        ) {
+            (Some(template), Some(local)) => {
+                template.replace("{localName}", local)
+            },
+            _ => self.specification.as_str().to_owned(),
+        }
     }
 }
 

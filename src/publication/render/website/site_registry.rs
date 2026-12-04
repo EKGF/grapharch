@@ -119,7 +119,14 @@ impl SiteRegistry {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let head =
             match plan.source.optional(&plan.profile, "siteRegistry").await? {
-                None => return Ok(Self::default()),
+                None => {
+                    let mut terms = NamespaceTargets::default();
+                    // Terms of known vocabularies link to their official
+                    // specifications, with or without registered websites.
+                    crate::publication::vendored::Registry::shipped()?
+                        .add_term_targets(&mut terms)?;
+                    return Ok(Self { terms, ..Self::default() });
+                },
                 Some(head) => head,
             };
         let members =
@@ -161,6 +168,10 @@ impl SiteRegistry {
                 })?;
             }
         }
+        // Terms of known vocabularies no registered website documents link
+        // to their official specifications.
+        crate::publication::vendored::Registry::shipped()?
+            .add_term_targets(&mut terms)?;
         Ok(Self { sites, own, terms })
     }
 
