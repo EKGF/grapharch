@@ -85,10 +85,7 @@ async fn an_overlay_that_disables_the_pdf_renderer_publishes_no_pdf()
         "no companion PDF download"
     );
     assert_eq!(
-        pdf_links(
-            &site,
-            "data/ontologies/ontology-harbour/specification"
-        ),
+        pdf_links(&site, "data/ontologies/harbour/specification"),
         0,
         "no specification PDF download"
     );
