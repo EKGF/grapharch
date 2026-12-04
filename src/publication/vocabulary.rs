@@ -74,7 +74,7 @@ impl TermRole {
     pub(crate) const ALL: [Self; 3] =
         [Self::Predicate, Self::Class, Self::Individual];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Predicate => "predicate",
             Self::Class => "class",
@@ -155,6 +155,27 @@ impl Vocabulary {
             bail!(UnknownTerm::new(iri, role, source))
         }
         Ok(())
+    }
+
+    /// The first undeclared GraphArch term `quad` uses as a predicate, class
+    /// or individual, if any.
+    pub(crate) fn unknown_in(quad: &oxrdf::Quad) -> Option<(String, TermRole)> {
+        let predicate = quad.predicate.as_str();
+        if Self::owns(predicate) && !Self::declares(predicate) {
+            return Some((predicate.to_owned(), TermRole::Predicate))
+        }
+        let Term::NamedNode(object) = &quad.object else {
+            return None
+        };
+        let role = if predicate == RDF_TYPE {
+            TermRole::Class
+        } else if Self::owns(predicate) {
+            TermRole::Individual
+        } else {
+            return None
+        };
+        (Self::owns(object.as_str()) && !Self::declares(object.as_str()))
+            .then(|| (object.as_str().to_owned(), role))
     }
 
     /// Reject every undeclared GraphArch term a definitions store uses;

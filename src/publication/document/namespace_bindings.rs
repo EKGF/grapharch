@@ -4,10 +4,11 @@
 //! Precedence, highest first: an ontology's `vann:preferredNamespacePrefix`,
 //! its `sh:declare` aliases, the Turtle `@prefix` directives of the source
 //! files (read from the files, since a parser keeps none in the graph), and
-//! the well-known vocabularies. Conflicts within one level are a typed
-//! [`PrefixConflict`].
+//! the well-known vocabularies. A conflict within one level withdraws the
+//! prefix, so its IRIs are shown in full, and is reported as a
+//! [`PrefixConflict`] quality issue ([`NamespaceBindings::conflicts`]).
 use {
-    super::source_prefixes::{PrefixConflict, SourcePrefixes},
+    super::source_prefixes::{PrefixConflicts, SourcePrefixes},
     crate::publication::{dataset::Dataset, view::RevisionView},
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
@@ -66,7 +67,7 @@ const DECLARATION_BUDGET: usize = 256;
 /// Namespace-to-prefix display bindings with deterministic precedence:
 /// source declarations outrank publication defaults, which outrank the
 /// well-known vocabularies. Two source declarations of one prefix for
-/// different namespaces are an error.
+/// different namespaces withdraw it.
 #[derive(Clone, Debug)]
 pub(crate) struct NamespaceBindings {
     // bounded: well-known entries plus the source declaration budget.
@@ -74,6 +75,8 @@ pub(crate) struct NamespaceBindings {
     declared:  BTreeSet<String>,
     /// Preferred prefixes to their namespace and declaring ontology.
     preferred: BTreeMap<String, (String, String)>,
+    /// Prefixes withdrawn by a conflict.
+    conflicts: PrefixConflicts,
 }
 
 impl NamespaceBindings {
@@ -88,6 +91,7 @@ impl NamespaceBindings {
                 .collect(),
             declared:  BTreeSet::new(),
             preferred: BTreeMap::new(),
+            conflicts: PrefixConflicts::default(),
         }
     }
 
@@ -118,19 +122,46 @@ impl NamespaceBindings {
         namespace: &str,
         prefix: &str,
     ) -> Result<()> {
+        self.declare_from(namespace, prefix, "a source declaration")
+    }
+
+    /// [`Self::declare`], naming where the declaration is made. A prefix
+    /// already declared for another namespace is withdrawn from both.
+    pub(crate) fn declare_from(
+        &mut self,
+        namespace: &str,
+        prefix: &str,
+        origin: &str,
+    ) -> Result<()> {
         NamedNode::new(namespace)?;
         ensure!(
             !prefix.is_empty(),
             "source namespace prefix cannot be empty"
         );
-        ensure!(
-            !self.bindings.iter().any(|(existing, bound)| {
-                bound == prefix &&
-                    existing != namespace &&
-                    self.declared.contains(existing)
-            }),
-            "namespace prefix {prefix} is declared for several namespaces"
-        );
+        let other = self
+            .bindings
+            .iter()
+            .find(|(existing, bound)| {
+                *bound == prefix &&
+                    *existing != namespace &&
+                    self.declared.contains(*existing)
+            })
+            .map(|(existing, _)| existing.clone());
+        if let Some(other) = &other {
+            let first = self
+                .preferred
+                .get(prefix)
+                .map_or("a source declaration", |(_, owner)| {
+                    owner.as_str()
+                })
+                .to_owned();
+            self.conflicts.record(prefix, other, &first);
+        }
+        if other.is_some() || self.conflicts.withdraws(prefix) {
+            self.conflicts.record(prefix, namespace, origin);
+            self.bindings.retain(|_, bound| bound != prefix);
+            return Ok(())
+        }
         ensure!(
             self.declared.len() < DECLARATION_BUDGET ||
                 self.declared.contains(namespace),
@@ -150,10 +181,20 @@ impl NamespaceBindings {
         namespace: &str,
         prefix: &str,
     ) -> Result<()> {
+        self.declare_alias_from(namespace, prefix, "a source declaration")
+    }
+
+    /// [`Self::declare_alias`], naming where the alias is declared.
+    pub(crate) fn declare_alias_from(
+        &mut self,
+        namespace: &str,
+        prefix: &str,
+        origin: &str,
+    ) -> Result<()> {
         if self.declared.contains(namespace) {
             return Ok(())
         }
-        self.declare(namespace, prefix)
+        self.declare_from(namespace, prefix, origin)
     }
 
     /// Apply every `sh:declare` binding of the ontologies in a view.
@@ -171,8 +212,8 @@ impl NamespaceBindings {
         );
         let mut rows = dataset
             .select(format!(
-                "SELECT DISTINCT ?namespace ?prefix WHERE {{ {pattern} }} \
-                 ORDER BY ?namespace ?prefix LIMIT {}",
+                "SELECT DISTINCT ?ontology ?namespace ?prefix WHERE {{ \
+                 {pattern} }} ORDER BY ?namespace ?prefix ?ontology LIMIT {}",
                 DECLARATION_BUDGET + 1
             ))
             .await?;
@@ -192,7 +233,11 @@ impl NamespaceBindings {
             };
             // Several local aliases for one namespace are legal. The rows are
             // ordered, so the first lexical alias wins deterministically.
-            self.declare_alias(namespace.value(), prefix.value())?;
+            self.declare_alias_from(
+                namespace.value(),
+                prefix.value(),
+                &row["ontology"].to_string(),
+            )?;
         }
         Ok(self)
     }
@@ -206,31 +251,29 @@ impl NamespaceBindings {
         prefix: &str,
         ontology: &str,
     ) -> Result<()> {
-        let conflict = |first: (String, String)| {
-            PrefixConflict {
-                prefix: prefix.to_owned(),
-                first,
-                second: (namespace.to_owned(), ontology.to_owned()),
-            }
-        };
-        if let Some((bound, owner)) = self.preferred.get(prefix) &&
-            bound != namespace
-        {
-            return Err(conflict((bound.clone(), owner.clone())).into());
-        }
         if let Some((other, (_, owner))) = self
             .preferred
             .iter()
             .find(|(other, (bound, _))| bound == namespace && *other != prefix)
         {
-            return Err(PrefixConflict {
-                prefix: format!("{other}/{prefix}"),
-                first:  (namespace.to_owned(), owner.clone()),
-                second: (namespace.to_owned(), ontology.to_owned()),
-            }
-            .into());
+            // One namespace, two preferred prefixes: the first is kept.
+            let (other, owner) = (other.clone(), owner.clone());
+            self.conflicts.record(
+                &format!("{other}/{prefix}"),
+                namespace,
+                &owner,
+            );
+            self.conflicts.record(
+                &format!("{other}/{prefix}"),
+                namespace,
+                ontology,
+            );
+            return Ok(())
         }
-        self.declare(namespace, prefix)?;
+        self.declare_from(namespace, prefix, ontology)?;
+        if self.conflicts.withdraws(prefix) {
+            return Ok(())
+        }
         self.preferred.insert(
             prefix.to_owned(),
             (namespace.to_owned(), ontology.to_owned()),
@@ -281,7 +324,11 @@ impl NamespaceBindings {
         mut self,
         sources: &SourcePrefixes,
     ) -> Self {
+        self.conflicts.merge(sources.conflicts());
         for (prefix, namespace) in sources.iter() {
+            if self.conflicts.withdraws(prefix) {
+                continue;
+            }
             let claimed = self.declared.contains(namespace) ||
                 self.bindings.iter().any(|(existing, bound)| {
                     bound == prefix && self.declared.contains(existing)
@@ -294,6 +341,9 @@ impl NamespaceBindings {
         }
         self
     }
+
+    /// The prefixes withdrawn by conflicts, to report as quality issues.
+    pub(crate) fn conflicts(&self) -> &PrefixConflicts { &self.conflicts }
 
     /// The display map consumed by documentors: namespace to prefix.
     pub(crate) fn into_map(self) -> BTreeMap<String, String> { self.bindings }

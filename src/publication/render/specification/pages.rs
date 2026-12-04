@@ -358,10 +358,9 @@ pub(in crate::publication::render) async fn catalog(
 pub(in crate::publication::render) async fn write(
     plan: &Plan,
     stage: &Path,
-    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<(Vec<String>, Vec<Diagnostic>)> {
     let catalog = catalog(plan).await?;
-    write_catalog(plan, stage, policy, &catalog, None).await
+    write_catalog(plan, stage, &catalog, None).await
 }
 
 pub(in crate::publication::render) fn book_contents(
@@ -421,7 +420,6 @@ pub(in crate::publication::render) struct BookContext {
 pub(in crate::publication::render) async fn write_catalog(
     plan: &Plan,
     stage: &Path,
-    policy: crate::publication::build_policy::BuildPolicy,
     catalog: &Catalog,
     books: Option<&HashMap<usize, BookContext>>,
 ) -> Result<(Vec<String>, Vec<Diagnostic>)> {
@@ -673,7 +671,7 @@ pub(in crate::publication::render) async fn write_catalog(
             routed = home.render(&routed);
         }
         for (reference, message) in errors {
-            let issue = policy.admit(
+            let issue = plan.admit(
                 Diagnostic::new(
                     Severity::Error,
                     "unresolved-native-reference",

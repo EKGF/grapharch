@@ -818,6 +818,60 @@ ga:suggestedFix a owl:DatatypeProperty ;
     rdfs:domain ga:Diagnostic ;
     rdfs:range xsd:string .
 
+ga:Severity a owl:Class ;
+    rdfs:label "Issue severity"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "How serious a quality issue is: informational, a warning, or an error."@en ;
+    dct:description "How serious a quality issue is: informational, a warning, or an error."@en .
+
+ga:Info a owl:NamedIndividual , ga:Severity ;
+    rdfs:label "Info"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A review finding; it never fails a strict build or stops a fail-fast build."@en ;
+    dct:description "A review finding; it never fails a strict build or stops a fail-fast build."@en .
+
+ga:Warning a owl:NamedIndividual , ga:Severity ;
+    rdfs:label "Warning"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Content published with a fallback; it fails a build run with --strict=warning."@en ;
+    dct:description "Content published with a fallback; it fails a build run with --strict=warning."@en .
+
+ga:Error a owl:NamedIndividual , ga:Severity ;
+    rdfs:label "Error"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Content skipped or wrong; it fails a build run with --strict."@en ;
+    dct:description "Content skipped or wrong; it fails a build run with --strict."@en .
+
+ga:IssueSeverity a owl:Class ;
+    rdfs:label "Issue severity setting"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The severity a project gives every issue of one code, such as informational for the missing descriptions of an upstream vocabulary."@en ;
+    dct:description "The severity a project gives every issue of one code, such as informational for the missing descriptions of an upstream vocabulary."@en .
+
+ga:issueSeverity a owl:ObjectProperty ;
+    rdfs:label "Issue severity"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Sets the severity of every issue of one code in the publications of a project or profile; a site overlay is a profile."@en ;
+    dct:description "Sets the severity of every issue of one code in the publications of a project or profile; a site overlay is a profile."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:Profile ) ] ;
+    rdfs:range ga:IssueSeverity .
+
+ga:issueLevel a owl:ObjectProperty ;
+    rdfs:label "Issue level"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The severity an issue severity setting gives its code's issues."@en ;
+    dct:description "The severity an issue severity setting gives its code's issues."@en ;
+    rdfs:domain ga:IssueSeverity ;
+    rdfs:range ga:Severity .
+
+ga:issueCode a owl:DatatypeProperty ;
+    rdfs:label "Issue code"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The stable diagnostic code an issue severity setting applies to."@en ;
+    dct:description "The stable diagnostic code an issue severity setting applies to."@en ;
+    rdfs:domain ga:IssueSeverity ;
+    rdfs:range xsd:string .
+
 ga:sourceLine a owl:DatatypeProperty ;
     rdfs:label "Source line"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

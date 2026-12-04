@@ -155,9 +155,10 @@ impl Verdict {
 /// concurrent page renderers; bounded like every publication's diagnostics.
 #[derive(Debug, Default)]
 pub(crate) struct IssueLedger {
-    policy: BuildPolicy,
+    policy:     BuildPolicy,
+    severities: super::issue_severity::SeverityOverrides,
     // bounded: at most ISSUE_BUDGET issues.
-    issues: std::sync::Mutex<Vec<Diagnostic>>,
+    issues:     std::sync::Mutex<Vec<Diagnostic>>,
 }
 
 /// Most issues one publication reports.
@@ -165,14 +166,17 @@ const ISSUE_BUDGET: usize = 1024;
 
 impl IssueLedger {
     /// An empty ledger deciding under `policy`.
-    pub(crate) fn new(policy: BuildPolicy) -> Self {
-        Self { policy, issues: Default::default() }
+    pub(crate) fn new(
+        policy: BuildPolicy,
+        severities: super::issue_severity::SeverityOverrides,
+    ) -> Self {
+        Self { policy, severities, issues: Default::default() }
     }
 
     /// Report `issue`: a fail-fast build stops with it; otherwise it is kept
     /// once for the quality report.
     pub(crate) fn report(&self, issue: Diagnostic) -> Result<()> {
-        let issue = self.policy.admit(issue)?;
+        let issue = self.policy.admit(self.severities.apply(issue))?;
         let mut issues = self
             .issues
             .lock()

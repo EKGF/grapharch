@@ -2,7 +2,7 @@
 //! it: its `sh:message`, else its `sh:description`, else its `rdfs:comment`.
 use {
     super::annotated_term::escape,
-    anyhow::{Result, ensure},
+    anyhow::Result,
     oxrdf::{NamedNode, NamedNodeRef, Term},
 };
 
@@ -71,10 +71,7 @@ impl QueryCaption {
         let Term::Literal(literal) = value else {
             anyhow::bail!("SHACL query caption {predicate} must be a literal")
         };
-        ensure!(
-            !literal.value().trim().is_empty(),
-            "SHACL query caption {predicate} cannot be empty"
-        );
+        // An empty caption is absent; selection skips it.
         if super::description::selected(literal, language) {
             let values = &mut self.values[source.index()];
             if !values.iter().any(|known| known == literal.value()) {

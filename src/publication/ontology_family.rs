@@ -386,11 +386,9 @@ async fn file_collectors(
             .to_str()
             .ok_or_else(|| anyhow::anyhow!("family path must be UTF-8"))?;
         let processor = identity("family-source", &[project, relative]);
-        inputs.push(Arc::new(RdfFile::new(
-            project,
-            processor.as_str(),
-            path,
-        )?));
+        inputs.push(Arc::new(
+            RdfFile::new(project, processor.as_str(), path)?.as_content(),
+        ));
     }
     Ok(inputs)
 }
@@ -795,6 +793,8 @@ async fn build(
     for alias in aliases_declared {
         prefixes.declare_alias(&alias.namespace, &alias.prefix)?;
     }
+    // A conflicting prefix binds nothing; each conflict is a quality issue.
+    let prefix_issues = prefixes.conflicts().issues();
     let prefixes = Arc::new(prefixes.into_map());
     let known = Arc::new(known);
     // Each distinct family profile among the selected targets receives its
@@ -858,6 +858,33 @@ async fn build(
                 Literal::new_simple_literal(snapshot.as_str()),
             ),
         ];
+        if !prefix_issues.is_empty() {
+            let context = super::diagnostic_graph::Context {
+                graph:     NamedNode::new_unchecked("urn:grapharch:quality"),
+                id:        contribution.clone(),
+                project:   NamedNode::new(project)?,
+                about:     NamedNode::new(project)?,
+                revision:  snapshot.clone(),
+                processor: identity("family-bindings", &[
+                    project,
+                    target.as_str(),
+                ]),
+                source:    target.as_str().into(),
+            };
+            let job = identity("family-prefix-conflicts", &[
+                project,
+                target.as_str(),
+            ]);
+            data.extend(
+                super::diagnostic_graph::quads(
+                    &context,
+                    job.as_str(),
+                    &prefix_issues,
+                )?
+                .into_iter()
+                .filter(|quad| quad.predicate != term("diagnosticCount")),
+            );
+        }
         let arrangement =
             arrangement::FamilyArrangement::read(&view, &profile).await?;
         for (order, kind, title, property) in [

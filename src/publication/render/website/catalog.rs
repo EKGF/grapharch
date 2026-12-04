@@ -109,7 +109,10 @@ impl Catalog {
             siblings:           super::site_registry::SiteRegistry::read(plan)
                 .await?,
             issues:
-                crate::publication::build_policy::IssueLedger::new(plan.policy),
+                crate::publication::build_policy::IssueLedger::new(
+                    plan.policy,
+                    plan.issue_severities.clone(),
+                ),
             recorder:           Default::default(),
             repository_files:   HashMap::new(),
             decisions:          HashMap::new(),

@@ -29,6 +29,8 @@ pub(super) struct Plan {
     pub conformance:      super::normative::Conformance,
     /// What quality issues found while rendering do to the publication.
     pub policy:           crate::publication::build_policy::BuildPolicy,
+    /// The severities the project declares per issue code.
+    pub issue_severities: crate::publication::issue_severity::SeverityOverrides,
     pub images:           super::collected_images::Images,
     pub quality_evidence: super::quality::EvidenceIndex,
     pub quality:          Vec<crate::publication::diagnostics::Diagnostic>,
@@ -124,6 +126,17 @@ impl PublicationManifest {
 }
 
 impl Plan {
+    /// Decide what one issue found while rendering does, with the severity
+    /// the project declares for its code.
+    pub(super) fn admit(
+        &self,
+        issue: crate::publication::diagnostics::Diagnostic,
+    ) -> Result<crate::publication::diagnostics::Diagnostic> {
+        self.policy.admit(self.issue_severities.apply(issue))
+    }
+}
+
+impl Plan {
     pub async fn read(dataset: Dataset, handle: ResolvedPlan) -> Result<Self> {
         let view = RevisionView::new(dataset.clone(), handle.snapshot.clone());
         ensure!(
@@ -163,6 +176,16 @@ impl Plan {
             super::normative::Conformance::read(&source, &target).await?;
         let (quality, quality_evidence) =
             super::quality::read(&view, &handle.id, &dataset).await?;
+        let issue_severities =
+            crate::publication::issue_severity::SeverityOverrides::read(
+                &source, &project, &profile,
+            )
+            .await?;
+        // Issues carry the severity the project declares for their code.
+        let quality = quality
+            .into_iter()
+            .map(|issue| issue_severities.apply(issue))
+            .collect();
         let mut plan = Self {
             dataset,
             handle,
@@ -180,6 +203,7 @@ impl Plan {
             abbreviations: Default::default(),
             conformance,
             policy: Default::default(),
+            issue_severities,
             quality,
             quality_evidence,
             provenance: Default::default(),

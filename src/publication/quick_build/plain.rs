@@ -148,11 +148,14 @@ pub(super) async fn plain(
                     .await?,
                 ));
             } else {
-                inputs.push(Arc::new(RdfFile::new(
-                    project.as_str(),
-                    collector.as_str(),
-                    path.clone(),
-                )?));
+                inputs.push(Arc::new(
+                    RdfFile::new(
+                        project.as_str(),
+                        collector.as_str(),
+                        path.clone(),
+                    )?
+                    .as_content(),
+                ));
             }
         }
         inputs.extend(extra);

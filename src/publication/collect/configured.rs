@@ -111,7 +111,8 @@ pub(crate) async fn collect(
                 let retain = view.is_object_of("rdfSource", processor).await?;
                 Arc::new(
                     RdfFile::new(project, processor.as_str(), path)?
-                        .retaining_text(retain),
+                        .retaining_text(retain)
+                        .as_content(),
                 )
             },
             CollectorKind::RdfUrl => {

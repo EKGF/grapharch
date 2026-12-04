@@ -20,6 +20,7 @@ mod overlay;
 mod permalinks;
 pub(crate) mod pinned;
 mod plain;
+mod prefix_issues;
 mod project_home;
 mod quads;
 mod rdf_models;

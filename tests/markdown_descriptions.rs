@@ -454,15 +454,13 @@ async fn rich_term_revisions_reuse_persisted_contributions_when_unrelated_source
 }
 
 #[tokio::test]
-async fn unsafe_links_and_empty_rich_annotations_are_rejected() -> Result<()> {
+async fn unsafe_links_are_rejected_and_empty_rich_annotations_are_absent()
+-> Result<()> {
+    // An empty rich annotation is no text, like any empty literal: the
+    // source's plain description is used instead.
     let empty = tempfile::tempdir()?;
     sources(empty.path(), "", "")?;
-    let error = collect(empty.path()).await.err().expect(
-        "an explicit empty rich annotation must not select a plain fallback",
-    );
-    assert!(
-        format!("{error:#}").contains("markdownDescription cannot be empty")
-    );
+    collect(empty.path()).await?;
     let unsafe_link = tempfile::tempdir()?;
     sources(
         unsafe_link.path(),
