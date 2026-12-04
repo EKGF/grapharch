@@ -1,8 +1,14 @@
 //! A specification page or website attaches a PDF compiled from its own
 //! content unless its target sets `ga:pairedPdf false`, as a family does whose
-//! named PDF edition targets already publish that document.
+//! named PDF edition targets already publish that document, or its profile
+//! disables `ga:TypstRenderer`, which turns off every PDF the profile's
+//! targets would publish.
 use {
-    crate::publication::{Renderer, view::RevisionView},
+    crate::publication::{
+        Renderer,
+        disabled_renderers::DisabledRenderers,
+        view::RevisionView,
+    },
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
 };
@@ -27,6 +33,17 @@ impl PairedPdf {
         renderer: Renderer,
     ) -> Result<Self> {
         let declared = Self::declared(view, target).await?;
+        let profile = view.node(target, "profile").await?;
+        if DisabledRenderers::read(view, &profile).await?.pdf() {
+            return match renderer {
+                Renderer::Typst | Renderer::Bookshelf => {
+                    bail!(
+                        "{target} publishes PDFs, but its profile {profile}                          disables ga:TypstRenderer; remove the target or the                          ga:disableRenderer statement"
+                    )
+                },
+                _ => Ok(Self::Omitted),
+            };
+        }
         match renderer {
             Renderer::Typst => {
                 ensure!(

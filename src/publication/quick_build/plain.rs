@@ -243,7 +243,18 @@ pub(super) async fn plain(
                 homes: pages.ontologies,
                 notes: pages.notes,
             }
-            .publish(&dataset, &writer, &project, &title, defined.collected),
+            .publish(
+                &dataset,
+                &writer,
+                &project,
+                super::ontology_specs::HostSite {
+                    title:    &title,
+                    disabled: overlay
+                        .map(overlay::SiteOverlay::disabled)
+                        .unwrap_or_default(),
+                },
+                defined.collected,
+            ),
         )
         .await?;
         crate::publication::website::bind(

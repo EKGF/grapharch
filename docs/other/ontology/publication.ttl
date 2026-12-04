@@ -3499,10 +3499,10 @@ ga:classDiagrams a owl:DatatypeProperty ;
 ga:disableRenderer a owl:ObjectProperty ;
     rdfs:label "Disabled renderer"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Turns off a fragment renderer for the documentation built with a profile. ga:OwlClassDiagramRenderer is the one supported value: no class diagram is generated, and the build needs neither PlantUML nor Java. Unlike ga:classDiagrams false, which omits generated diagrams from a PDF only, it applies to every output."@en ;
-    dct:description "Turns off a fragment renderer for the documentation built with a profile. ga:OwlClassDiagramRenderer is the one supported value: no class diagram is generated, and the build needs neither PlantUML nor Java. Unlike ga:classDiagrams false, which omits generated diagrams from a PDF only, it applies to every output."@en ;
+    skos:definition "Turns off a renderer for the documentation built with a profile. With ga:OwlClassDiagramRenderer no class diagram is generated, and the build needs neither PlantUML nor Java; unlike ga:classDiagrams false, which omits generated diagrams from a PDF only, it applies to every output. With ga:TypstRenderer no PDF is published: website and specification targets publish no companion or paired PDF whatever their ga:pairedPdf, and a Typst or bookshelf target with the profile is an error. On a ga:SiteOverlay both also apply to the specifications the build generates for discovered ontologies."@en ;
+    dct:description "Turns off a renderer for the documentation built with a profile. With ga:OwlClassDiagramRenderer no class diagram is generated, and the build needs neither PlantUML nor Java; unlike ga:classDiagrams false, which omits generated diagrams from a PDF only, it applies to every output. With ga:TypstRenderer no PDF is published: website and specification targets publish no companion or paired PDF whatever their ga:pairedPdf, and a Typst or bookshelf target with the profile is an error. On a ga:SiteOverlay both also apply to the specifications the build generates for discovered ontologies."@en ;
     rdfs:domain ga:Profile ;
-    rdfs:range ga:FragmentRenderer .
+    rdfs:range ga:Renderer .
 
 ga:Figure a owl:Class ;
     rdfs:label "Authored figure"@en ;

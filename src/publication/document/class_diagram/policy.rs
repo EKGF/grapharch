@@ -1,12 +1,12 @@
 //! Whether documentation draws OWL class diagrams, as declared in RDF.
 use {
     crate::publication::{
+        disabled_renderers::DisabledRenderers,
         document::plantuml::LocalRenderer,
-        term,
         view::RevisionView,
     },
-    anyhow::{Result, bail},
-    oxrdf::{NamedNode, Term},
+    anyhow::Result,
+    oxrdf::NamedNode,
     std::{ffi::OsStr, sync::Arc},
 };
 
@@ -28,32 +28,21 @@ impl ClassDiagrams {
         ))))
     }
 
-    /// Read `ga:disableRenderer` of a publication profile. Only a fragment
-    /// renderer identity, `ga:OwlClassDiagramRenderer`, is accepted.
+    /// Read `ga:disableRenderer` of a publication profile.
     pub(crate) async fn for_profile(
         view: &RevisionView,
         profile: &NamedNode,
     ) -> Result<Self> {
-        let renderer = term("OwlClassDiagramRenderer");
-        let mut rows = view.objects(profile, "disableRenderer").await?;
-        let mut disabled = false;
-        while let Some(row) = rows.next().await? {
-            match &row["value"] {
-                Term::NamedNode(value) if *value == renderer => disabled = true,
-                other => {
-                    bail!(
-                        "ga:disableRenderer of profile {profile} must \
-                         identify the fragment renderer {renderer}, not \
-                         {other}"
-                    )
-                },
-            }
-        }
-        Ok(if disabled {
-            Self::Disabled
-        } else {
-            Self::local()
-        })
+        Ok(
+            if DisabledRenderers::read(view, profile)
+                .await?
+                .class_diagrams()
+            {
+                Self::Disabled
+            } else {
+                Self::local()
+            },
+        )
     }
 
     /// The renderer to draw with, absent when diagrams are disabled.
