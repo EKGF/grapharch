@@ -47,3 +47,5 @@ Collection accepts at most one MiB per API source and 4,096 operations per API.
 The existing Code chapter page and metadata budgets also apply. Exceeding a
 budget fails explicitly. Exported graphs retain the evidence needed to render
 these pages after the original source files have been removed.
+
+FastAPI discovery requires imported framework constructors and unambiguous, single-assignment router bindings. Rebound or shadowed constructor and router names fail explicitly. Annotation-only globals do not create bindings.

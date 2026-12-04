@@ -125,3 +125,50 @@ fn openapi_root_metadata_extensions_are_retained() -> Result<()> {
     assert!(apis[0].detail.contains("Pet operations"));
     Ok(())
 }
+
+#[test]
+fn type_only_python_globals_are_not_api_constructors() -> Result<()> {
+    assert!(fastapi::parse("value: int\n")?.is_empty());
+    let apis = fastapi::parse(
+        r#"from fastapi import FastAPI
+app: FastAPI
+app = FastAPI()
+@app.get('/x')
+def find(): pass
+"#,
+    )?;
+    assert_eq!(apis[0].operations[0].path, "/x");
+    Ok(())
+}
+
+#[test]
+fn shadowed_or_rebound_fastapi_symbols_are_not_guessed() {
+    for source in [
+        r#"from fastapi import FastAPI
+FastAPI = OtherFactory
+app = FastAPI()
+@app.get('/not-http')
+def find(): pass
+"#,
+        r#"from fastapi import FastAPI
+app = FastAPI()
+app = OtherFactory()
+@app.get('/not-http')
+def find(): pass
+"#,
+        r#"from fastapi import FastAPI
+def FastAPI(): pass
+app = FastAPI()
+@app.get('/not-http')
+def find(): pass
+"#,
+    ] {
+        let error = match fastapi::parse(source) {
+            Ok(_) => {
+                panic!("ambiguous binding must not create HTTP operations")
+            },
+            Err(error) => error,
+        };
+        assert!(error.to_string().contains("ambiguous"), "{error}");
+    }
+}

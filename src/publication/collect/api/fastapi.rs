@@ -170,13 +170,40 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
             }
         } else if node.kind() == "import_statement" {
             for child in children(*node) {
-                if child.kind() == "aliased_import" {
+                if child.kind() == "dotted_name" {
+                    let name = text(child, source).split('.').next().unwrap();
+                    imports.insert(name.into(), name.into());
+                } else if child.kind() == "aliased_import" {
                     imports.insert(
                         text(field(child, "alias")?, source).into(),
                         text(field(child, "name")?, source).into(),
                     );
                 }
             }
+        }
+    }
+    // bounded: bindings in one source capped at one MiB by the collector.
+    let mut assignments = BTreeMap::<&str, usize>::new();
+    let mut definitions = BTreeSet::new();
+    for node in &nodes {
+        let statement = if node.kind() == "expression_statement" {
+            node.named_child(0).unwrap_or(*node)
+        } else if node.kind() == "decorated_definition" {
+            field(*node, "definition")?
+        } else {
+            *node
+        };
+        if statement.kind() == "assignment" &&
+            statement.child_by_field_name("right").is_some()
+        {
+            *assignments
+                .entry(text(field(statement, "left")?, source))
+                .or_default() += 1;
+        } else if matches!(
+            statement.kind(),
+            "function_definition" | "class_definition"
+        ) {
+            definitions.insert(text(field(statement, "name")?, source));
         }
     }
     let mut routers = BTreeMap::new(); // bounded: assignments in one capped source.
@@ -194,19 +221,38 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         if statement.kind() != "assignment" {
             continue
         }
-        let right = field(statement, "right")?;
+        let Some(right) = statement.child_by_field_name("right") else {
+            continue
+        };
         if right.kind() != "call" {
             continue
         }
-        let constructor =
-            canonical(text(field(right, "function")?, source), &imports);
+        let callable = text(field(right, "function")?, source);
+        let root = callable.split('.').next().unwrap();
+        if !imports.contains_key(root) {
+            continue
+        }
+        let constructor = canonical(callable, &imports);
         if !matches!(
             constructor.as_str(),
             "fastapi.FastAPI" | "fastapi.APIRouter"
         ) {
             continue
         }
-        let key = text(field(statement, "left")?, source);
+        let left = field(statement, "left")?;
+        let key = text(left, source);
+        ensure!(
+            left.kind() == "identifier",
+            "ambiguous FastAPI router binding {key}"
+        );
+        ensure!(
+            assignments.get(key) == Some(&1) &&
+                !definitions.contains(key) &&
+                !assignments.contains_key(root) &&
+                !definitions.contains(root),
+            "ambiguous FastAPI binding: router {key} or constructor {root} is \
+             rebound or shadowed"
+        );
         let (_, kwargs) = arguments(right, source)?;
         let mut api = Api::new(key, "FastAPI");
         if let Some(title) =
