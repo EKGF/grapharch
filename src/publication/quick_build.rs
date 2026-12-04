@@ -27,6 +27,7 @@ mod rdf_pages;
 mod rdf_sources;
 mod rdf_topics;
 mod request;
+mod subject_bound;
 
 pub(crate) use {data_section::DataSources, ontology_specs::HostSite};
 pub use {

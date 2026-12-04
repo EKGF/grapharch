@@ -11,7 +11,8 @@ use {
         permalinks::Permalinks,
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
-        rdf_sources::RdfSource,
+        rdf_sources::{RdfSource, RdfSources},
+        subject_bound::SubjectBound,
     },
     crate::publication::{
         dataset::{Dataset, Stage, identity},
@@ -32,6 +33,9 @@ use {
     oxrdf::{Literal, NamedNode},
     std::{collections::HashSet, sync::Arc},
 };
+
+/// Who selects the reference's subjects and reports those it omits.
+const REFERENCE_PROCESSOR: &str = "urn:grapharch:quick-reference-subjects";
 
 /// Everything shared by the pages of one build.
 struct Context<'a> {
@@ -70,18 +74,23 @@ pub(super) async fn rdf_pages(
     inventory: &Inventory,
     class_diagrams: ClassDiagrams,
     specified: &ConfiguredSpecifications,
+    bound: SubjectBound,
 ) -> Result<RdfPages> {
     let snapshot = dataset
         .snapshot_document_input_for(project.as_str())
         .await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let sources = RdfSource::read_all(
+    let RdfSources { sources, omitted } = RdfSource::read_all(
         dataset,
         project,
         inventory,
         has_home(dataset, &view).await?,
+        bound,
     )
     .await?;
+    if let Some(issue) = bound.omission(omitted, project) {
+        report(writer, project, &snapshot, issue).await?;
+    }
     let prefixes = Arc::new(
         NamespaceBindings::well_known()
             .read_preferred(dataset, &view)
@@ -164,6 +173,34 @@ pub(super) async fn rdf_pages(
         documented: sources.iter().any(RdfSource::has_subjects),
         notes,
     })
+}
+
+/// Retain `issue`, observed while selecting the reference's subjects.
+async fn report(
+    writer: &GraphWriter,
+    project: &NamedNode,
+    snapshot: &NamedNode,
+    issue: crate::publication::diagnostics::Diagnostic,
+) -> Result<()> {
+    let mut stream = writer
+        .begin_stage(
+            project.as_str(),
+            REFERENCE_PROCESSOR,
+            project.as_str(),
+            snapshot.as_str(),
+            Stage::Document,
+        )
+        .await?;
+    let observer = crate::publication::diagnostic_graph::Observer {
+        project:   project.as_str(),
+        processor: REFERENCE_PROCESSOR,
+        source:    project.as_str(),
+    };
+    if let Err(error) = observer.contribute(&mut stream, project, issue).await {
+        stream.abort().await?;
+        return Err(error);
+    }
+    stream.complete().await
 }
 
 impl Context<'_> {

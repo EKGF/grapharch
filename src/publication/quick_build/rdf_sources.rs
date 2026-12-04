@@ -2,21 +2,22 @@
 //! instances, the files that already document its other subjects, and the
 //! model it declares.
 use {
-    super::{discover::Inventory, rdf_models::ModelKind},
+    super::{
+        discover::Inventory,
+        rdf_models::ModelKind,
+        subject_bound::SubjectBound,
+    },
     crate::publication::{
         dataset::{Dataset, identity},
         view::RevisionView,
     },
-    anyhow::{Result, ensure},
+    anyhow::Result,
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
         path::PathBuf,
     },
 };
-
-/// Most named subjects all quick reference pages document together.
-const MAX_SUBJECTS: usize = 20_000;
 
 /// Namespaces whose classes make a subject a vocabulary term, not an
 /// instance.
@@ -46,17 +47,29 @@ pub(super) struct RdfSource {
     pub(super) home_page: bool,
 }
 
+/// The RDF files of a build, and how many subjects the subject bound left
+/// undocumented.
+pub(super) struct RdfSources {
+    pub(super) sources: Vec<RdfSource>,
+    pub(super) omitted: usize,
+}
+
 impl RdfSource {
     /// Every RDF file of the inventory, in path order; the first one with
-    /// subjects of its own is the home page when no other page is.
+    /// subjects of its own is the home page when no other page is. Subjects
+    /// beyond `bound` are counted, not documented.
     pub(super) async fn read_all(
         dataset: &Dataset,
         project: &NamedNode,
         inventory: &Inventory,
         mut has_home: bool,
-    ) -> Result<Vec<Self>> {
+        bound: SubjectBound,
+    ) -> Result<RdfSources> {
         let mut sources = Vec::new(); // bounded: the discovery source budget.
-        // bounded: MAX_SUBJECTS named subjects, shared by all files.
+        let mut omitted = 0_usize;
+        // One IRI per documented subject, with the file documenting it: the
+        // index the pages link through. Bounded by the subject bound when
+        // one is set; otherwise by the collected vocabulary's subjects.
         let mut documented: BTreeMap<NamedNode, String> = BTreeMap::new();
         for path in inventory
             .files
@@ -93,11 +106,10 @@ impl RdfSource {
                     source.aliases.insert(owner.clone());
                     continue;
                 }
-                ensure!(
-                    documented.len() < MAX_SUBJECTS,
-                    "quick reference exceeds {MAX_SUBJECTS} subjects; \
-                     configure a scoped publication"
-                );
+                if !bound.admits(documented.len()) {
+                    omitted += 1;
+                    continue;
+                }
                 documented.insert(subject.clone(), relative.clone());
                 if term {
                     source.terms.push(subject);
@@ -115,7 +127,7 @@ impl RdfSource {
             }
             sources.push(source);
         }
-        Ok(sources)
+        Ok(RdfSources { sources, omitted })
     }
 
     /// The file's named typed subjects, each marked a vocabulary term or an
@@ -130,7 +142,8 @@ impl RdfSource {
                 self.view.pattern("?s a ?kind", 0)
             ))
             .await?;
-        let mut subjects: Vec<(NamedNode, bool)> = Vec::new(); // bounded: MAX_SUBJECTS, checked by the caller.
+        // One entry per named typed subject of this file.
+        let mut subjects: Vec<(NamedNode, bool)> = Vec::new();
         while let Some(row) = rows.next().await? {
             let Term::NamedNode(subject) = &row["s"] else {
                 continue
@@ -144,14 +157,7 @@ impl RdfSource {
             );
             match subjects.last_mut() {
                 Some((last, known)) if last == subject => *known |= term,
-                _ => {
-                    ensure!(
-                        subjects.len() < MAX_SUBJECTS,
-                        "{} exceeds {MAX_SUBJECTS} subjects",
-                        self.relative
-                    );
-                    subjects.push((subject.clone(), term));
-                },
+                _ => subjects.push((subject.clone(), term)),
             }
         }
         Ok(subjects)

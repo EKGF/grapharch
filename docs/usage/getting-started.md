@@ -203,8 +203,10 @@ that bound, and exceeding it fails the build with an error that names it.
 Hidden directories, underscore-prefixed entries, `node_modules`, `target`,
 `dist`, `build`, `output`, `vendor`, `venv`, and the selected output directory
 are excluded. Symlinks are rejected. Large repositories should select
-a content subdirectory or configure a scoped publication; the quick RDF reference
-is limited to 20,000 named typed subjects.
+a content subdirectory or configure a scoped publication. The quick RDF reference
+documents every named typed subject; to bound it, set `--max-subjects` or
+`ga:maxReferenceSubjects` on a [site overlay](site-overlays.md), and the
+subjects beyond the bound are reported as one quality issue that counts them.
 
 When the selected directory is an unconfigured Cargo package or workspace
 root, a quick build also publishes **Rust source** under `reference/rust-source/`. It

@@ -7,7 +7,8 @@
 //! `ga:disableRenderer`, `ga:footerGroup`, `ga:filePermalink` and
 //! `ga:navigation`, which replaces
 //! only the region it declares. `ga:excludeSourcePath` and
-//! `ga:excludeSourcePattern` narrow discovery.
+//! `ga:excludeSourcePattern` narrow discovery; `ga:maxReferenceSubjects`
+//! bounds the RDF reference.
 use {
     super::configuration::ConfigurationFile,
     crate::publication::{
@@ -32,6 +33,8 @@ pub(super) struct SiteOverlay {
     exclusions:     SourceExclusions,
     class_diagrams: ClassDiagrams,
     disabled:       DisabledRenderers,
+    /// The `ga:maxReferenceSubjects` bound, when the overlay sets one.
+    subjects:       super::subject_bound::SubjectBound,
     /// The overlay's `dct:title`, replacing the discovered site title.
     title:          Option<String>,
     brand:          BrandDiscovery,
@@ -140,6 +143,8 @@ impl SiteOverlay {
             exclusions: SourceExclusions::read(root, view, node).await?,
             class_diagrams: ClassDiagrams::for_profile(view, node).await?,
             disabled: DisabledRenderers::read(view, node).await?,
+            subjects: super::subject_bound::SubjectBound::read(view, node)
+                .await?,
         })
     }
 
@@ -172,6 +177,10 @@ impl SiteOverlay {
     /// The renderers the overlay turns off, for the generated website and
     /// every specification it generates.
     pub(super) fn disabled(&self) -> DisabledRenderers { self.disabled }
+
+    pub(super) fn subjects(&self) -> super::subject_bound::SubjectBound {
+        self.subjects
+    }
 
     pub(super) fn class_diagrams(&self) -> ClassDiagrams {
         self.class_diagrams.clone()

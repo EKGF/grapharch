@@ -207,8 +207,17 @@ ga:SiteOverlay a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
     dct:description "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
-    skos:scopeNote "Declare exactly one overlay in grapharch.ttl, project.ttl or .grapharch/project.ttl, without a ga:Project, ga:Target or ga:Scope. It serves as the generated target's profile, so profile statements on it apply: ga:theme (any catalogue lineage; a theme with its own layout keeps its chrome and gives the generated sections the standard sidebar body), ga:siteRegistry with ga:relatedSitesTitle, ga:disableRenderer (ga:OwlClassDiagramRenderer, and ga:TypstRenderer for no PDF), ga:footerGroup, and ga:navigation, which replaces only the region it declares. ga:excludeSourcePath and ga:excludeSourcePattern on the overlay narrow source discovery; ga:definitions selects publication definitions files and ga:specificationVersion configures specification versions. A configuration that declares a ga:Project replaces the generated website instead."@en ;
+    skos:scopeNote "Declare exactly one overlay in grapharch.ttl, project.ttl or .grapharch/project.ttl, without a ga:Project, ga:Target or ga:Scope. It serves as the generated target's profile, so profile statements on it apply: ga:theme (any catalogue lineage; a theme with its own layout keeps its chrome and gives the generated sections the standard sidebar body), ga:siteRegistry with ga:relatedSitesTitle, ga:disableRenderer (ga:OwlClassDiagramRenderer, and ga:TypstRenderer for no PDF), ga:footerGroup, and ga:navigation, which replaces only the region it declares. ga:excludeSourcePath and ga:excludeSourcePattern on the overlay narrow source discovery, and ga:maxReferenceSubjects bounds the RDF reference; ga:definitions selects publication definitions files and ga:specificationVersion configures specification versions. A configuration that declares a ga:Project replaces the generated website instead."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:overlay> a ga:SiteOverlay ; ga:theme <urn:example:brand> ; ga:excludeSourcePath \"drafts\" ; ga:disableRenderer ga:OwlClassDiagramRenderer . <urn:example:brand> a ga:Theme ; ga:baseTheme ga:RepositoryTheme ; ga:accent \"#0b6e4f\" ; ga:linkColor \"accent\" ."@en .
+
+ga:maxReferenceSubjects a owl:DatatypeProperty ;
+    rdfs:label "Maximum reference subjects"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Bounds how many named typed subjects the RDF reference of a zero-configuration website documents."@en ;
+    dct:description "Bounds how many named typed subjects the RDF reference of a zero-configuration website documents."@en ;
+    skos:scopeNote "Optional; without it every subject is documented. Subjects are taken in source path order up to the bound; the rest are omitted and reported as one reference-subjects-omitted quality issue that counts them. The --max-subjects option of grapharch build sets the same bound and takes precedence."@en ;
+    rdfs:domain ga:SiteOverlay ;
+    rdfs:range xsd:positiveInteger .
 
 ga:relatedSitesTitle a owl:DatatypeProperty ;
     rdfs:label "Related sites title"@en ;
