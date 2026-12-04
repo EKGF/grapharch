@@ -55,6 +55,8 @@ async fn data_routes_are_stable_and_collision_free() -> Result<()> {
         &site,
         "data/ontologies/fibo-fnd-relations"
     ));
+    // A known vocabulary takes the prefix the shipped registry gives it.
+    assert!(exists(&site, "data/ontologies/skos"));
     // A second ontology reading `harbour` takes a short hash.
     let others: Vec<String> = std::fs::read_dir(site.join("data/ontologies"))?
         .filter_map(|entry| entry.ok())

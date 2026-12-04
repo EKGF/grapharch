@@ -181,7 +181,9 @@ ASCII words joined by hyphens, at most 64 bytes, chosen in this order:
 
 1. a `ga:slug` the [overlay](#overlays) states on its IRI, such as
    `<https://example.org/cargo-types/> ga:slug "freight" .`;
-2. its `vann:preferredNamespacePrefix`, such as `ga` or `skos`;
+2. its `vann:preferredNamespacePrefix`, such as `ga`, else the prefix the
+   shipped [known-vocabulary registry](#vendored-ontologies) gives a
+   copy of a known vocabulary, such as `skos` or `dprod`;
 3. the meaningful words of its IRI path: without the host, generic segments
    (`ontology`, `spec`, `vocab`, `ns`, `def`, `schema` and the like), dates
    and versions, a repeated last segment and a `.ttl`, `.owl` or `.rdf`

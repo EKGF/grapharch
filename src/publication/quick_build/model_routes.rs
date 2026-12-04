@@ -13,6 +13,7 @@ use {
     crate::publication::{
         pdf_name::Slug,
         stable_route::{ONTOLOGIES, OntologySlug, SourcePath, TAXONOMIES},
+        vendored::Registry,
     },
     anyhow::Result,
     oxrdf::{NamedNode, Term},
@@ -111,6 +112,7 @@ impl ModelRoutes {
         let mut pinned = BTreeSet::new();
         // bounded: one per collected model file.
         let mut named: Vec<Named> = Vec::new();
+        let registry = Registry::shipped()?;
         for source in sources {
             match (permalinks.get(&source.relative), &source.model) {
                 (Some(route), _) => {
@@ -120,8 +122,10 @@ impl ModelRoutes {
                 (None, Some((kind, root))) => {
                     match Self::naming(source, *kind, root.as_ref()).await? {
                         Some((index, root)) => {
-                            let (slug, declared) =
-                                Self::slug(source, &root, permalinks).await?;
+                            let (slug, declared) = Self::slug(
+                                source, &root, permalinks, &registry,
+                            )
+                            .await?;
                             named.push(Named {
                                 relative: source.relative.clone(),
                                 index,
@@ -240,12 +244,14 @@ impl ModelRoutes {
     }
 
     /// The slug of `root` and whether the overlay declares it: the
-    /// overlay's `ga:slug`, else the preferred namespace prefix, else the
+    /// overlay's `ga:slug`, else its preferred namespace prefix, else the
+    /// prefix the shipped known-vocabulary registry gives it, else the
     /// readable IRI path, else the IRI's host.
     async fn slug(
         source: &RdfSource,
         root: &NamedNode,
         permalinks: &Permalinks,
+        registry: &Registry,
     ) -> Result<(OntologySlug, bool)> {
         if let Some(slug) = permalinks.slug(root) {
             return Ok((OntologySlug::new(slug.clone()), true));
@@ -255,6 +261,11 @@ impl ModelRoutes {
             .optional_by(root, &NamedNode::new(PREFERRED_PREFIX)?)
             .await? &&
             let Ok(slug) = Slug::from_text(prefix.value())
+        {
+            return Ok((OntologySlug::new(slug), false));
+        }
+        if let Some(known) = registry.by_ontology(root) &&
+            let Ok(slug) = Slug::from_text(&known.prefix)
         {
             return Ok((OntologySlug::new(slug), false));
         }
