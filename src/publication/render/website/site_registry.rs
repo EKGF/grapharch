@@ -9,15 +9,29 @@
 //! its published reference (`ga:gitRef`, when declared) leads to that page.
 //! For this website's own repository a page must also exist in this build.
 //! Every other repository path, such as source code, stays on the host.
+//! A site's `ga:termNamespace` maps term IRIs to its term pages.
 use {
     super::repository_path::RepositoryPath,
-    crate::publication::render::model::Plan,
+    crate::publication::{
+        reference::{
+            NamespaceTarget,
+            NamespaceTargets,
+            TermNamespace,
+            TermPage,
+        },
+        render::model::Plan,
+    },
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     url::Url,
 };
 
-const MAX_SITES: usize = 64;
+/// Most websites one registry lists.
+const MAX_SITES: usize = 4096;
+/// Most websites the footer's related-sites column lists.
+pub(super) const FOOTER_SITES: usize = 64;
+/// Most term namespaces one registered website declares.
+const MAX_NAMESPACES: usize = 256;
 
 /// Where a repository link leads.
 #[derive(Debug, PartialEq, Eq)]
@@ -36,6 +50,8 @@ struct RegisteredSite {
     site:       Url,
     content:    String,
     reference:  Option<String>,
+    // bounded: MAX_NAMESPACES per site.
+    namespaces: Vec<TermNamespace>,
 }
 
 /// A repository web URL, compared without a trailing slash or `.git`.
@@ -96,13 +112,21 @@ pub(super) struct SiteRegistry {
     // bounded: at most MAX_SITES registered websites.
     sites: Vec<RegisteredSite>,
     own:   Option<RepositoryUrl>,
+    terms: NamespaceTargets,
 }
 
 impl SiteRegistry {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let head =
             match plan.source.optional(&plan.profile, "siteRegistry").await? {
-                None => return Ok(Self::default()),
+                None => {
+                    let mut terms = NamespaceTargets::default();
+                    // Terms of known vocabularies link to their official
+                    // specifications, with or without registered websites.
+                    crate::publication::vendored::Registry::shipped()?
+                        .add_term_targets(&mut terms)?;
+                    return Ok(Self { terms, ..Self::default() });
+                },
                 Some(head) => head,
             };
         let members =
@@ -135,8 +159,25 @@ impl SiteRegistry {
                 },
                 _ => None,
             };
-        Ok(Self { sites, own })
+        let mut terms = NamespaceTargets::default();
+        for site in &sites {
+            for namespace in &site.namespaces {
+                terms.add(NamespaceTarget {
+                    namespace: namespace.clone(),
+                    page:      TermPage::site(site.site.clone())?,
+                })?;
+            }
+        }
+        // Terms of known vocabularies no registered website documents link
+        // to their official specifications.
+        crate::publication::vendored::Registry::shipped()?
+            .add_term_targets(&mut terms)?;
+        Ok(Self { sites, own, terms })
     }
+
+    /// Where the terms of each registered website's namespaces are
+    /// documented.
+    pub fn terms(&self) -> &NamespaceTargets { &self.terms }
 
     /// The registered websites other than this one, in registry order, as
     /// (label, website URL): the `dct:title`, else the repository path.
@@ -235,7 +276,31 @@ impl RegisteredSite {
                 )
             },
         };
-        Ok(Self { repository, title, site, content, reference })
+        let mut namespaces = Vec::new();
+        let mut rows = plan.source.objects(entry, "termNamespace").await?;
+        while let Some(row) = rows.next().await? {
+            let Term::Literal(value) = &row["value"] else {
+                bail!(
+                    "registered site {entry} ga:termNamespace must be a \
+                     literal"
+                )
+            };
+            ensure!(
+                namespaces.len() < MAX_NAMESPACES,
+                "registered site {entry} declares more than {MAX_NAMESPACES} \
+                 term namespaces"
+            );
+            namespaces.push(TermNamespace::try_new(value.value())?);
+        }
+        namespaces.sort();
+        Ok(Self {
+            repository,
+            title,
+            site,
+            content,
+            reference,
+            namespaces,
+        })
     }
 
     fn destination(

@@ -140,3 +140,116 @@ async fn the_overlay_overrides_both_ways() -> Result<()> {
     )));
     Ok(())
 }
+
+#[tokio::test]
+async fn vendored_copies_are_listed_apart_and_link_their_official_specification()
+-> Result<()> {
+    let (root, source) = prepare("vendored")?;
+    commit(&source, "https://github.com/example/harbour.git")?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    let skos = site_fixture::page(&site, &route_of(&site, "SKOS Vocabulary"));
+    let vendored =
+        site_fixture::texts(&skos, "nav[aria-label='Vendored ontologies']")
+            .join(" ");
+    let own =
+        site_fixture::texts(&skos, "nav[aria-label=Ontologies]").join(" ");
+    assert!(vendored.contains("SKOS"), "{vendored}");
+    assert!(!own.contains("SKOS"), "{own}");
+    assert!(own.contains("Harbour ontology"), "{own}");
+    let main = site_fixture::texts(&skos, "main").join(" ");
+    assert!(main.contains("External"), "{main}");
+    assert!(
+        main.contains("Identical to SKOS 2009-08-18"),
+        "{main}"
+    );
+    let links: Vec<String> = skos
+        .select(&scraper::Selector::parse("main a").unwrap())
+        .filter_map(|a| a.value().attr("href").map(str::to_owned))
+        .collect();
+    assert!(
+        links
+            .iter()
+            .any(|href| href == "https://www.w3.org/TR/skos-reference/"),
+        "{links:?}"
+    );
+    // No generated specification, PDF or Specs entry for the copy.
+    assert!(
+        !site
+            .join(route_of(&site, "SKOS Vocabulary"))
+            .join("specification")
+            .exists()
+    );
+    let specs = std::fs::read_to_string(site.join("specs/index.html"))
+        .unwrap_or_default();
+    assert!(
+        !specs.contains("SKOS"),
+        "Specs lists the vendored copy"
+    );
+    // The index lists publisher, version and licence.
+    let index = site_fixture::texts(
+        &site_fixture::page(&site, "data/vendored-ontologies"),
+        "main",
+    )
+    .join(" ");
+    for expected in
+        ["World Wide Web Consortium (W3C)", "2009-08-18", "External"]
+    {
+        assert!(index.contains(expected), "{expected}: {index}");
+    }
+    // The modified copy is the project's own, with its specification.
+    assert!(
+        site.join(route_of(&site, "Core organization ontology"))
+            .join("specification/index.html")
+            .exists()
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn terms_of_a_vendored_vocabulary_link_to_its_official_anchors()
+-> Result<()> {
+    let (root, source) = prepare("vendored")?;
+    std::fs::write(
+        source.join("ontology/glossary.ttl"),
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\
+         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+         @prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n\
+         <https://example.test/glossary/> a owl:Ontology ; rdfs:label \"Glossary\"@en .\n\
+         <https://example.test/glossary/Term> a owl:Class ; rdfs:label \"term\"@en ;\n\
+         \x20   rdfs:subClassOf skos:Concept ;\n\
+         \x20   rdfs:isDefinedBy <https://example.test/glossary/> .\n",
+    )?;
+    commit(&source, "https://github.com/example/harbour.git")?;
+    let built = build_prepared(root, source).await?;
+    let page = site_fixture::page(
+        &built.site(),
+        &route_of(&built.site(), "Glossary"),
+    );
+    let links: Vec<String> = page
+        .select(&scraper::Selector::parse("main a").unwrap())
+        .filter_map(|a| a.value().attr("href").map(str::to_owned))
+        .collect();
+    assert!(
+        links.iter().any(|href| {
+            href == "https://www.w3.org/TR/skos-reference/#Concept"
+        }),
+        "{links:?}"
+    );
+    Ok(())
+}
+
+/// The route of the Data page the sidebar labels `title`, as the stable route
+/// scheme chose it.
+fn route_of(site: &Path, title: &str) -> String {
+    let index = site_fixture::page(site, "data");
+    let href = index
+        .select(&scraper::Selector::parse("a").unwrap())
+        .find(|a| a.text().collect::<String>().trim() == title)
+        .and_then(|a| a.value().attr("href"))
+        .unwrap_or_else(|| panic!("no sidebar entry {title}"))
+        .to_owned();
+    href.trim_start_matches("../")
+        .trim_end_matches('/')
+        .to_owned()
+}

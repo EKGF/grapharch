@@ -135,6 +135,10 @@ impl ReferenceLookup for PageLookup<'_> {
         self.catalog.bases.localize(url)
     }
 
+    fn term(&self, url: &Url) -> Option<String> {
+        self.catalog.siblings.terms().href(url)
+    }
+
     fn sibling(&self, url: &Url) -> Option<Result<String>> {
         let catalog = self.catalog;
         Some(Ok(match catalog.siblings.destination(url)? {

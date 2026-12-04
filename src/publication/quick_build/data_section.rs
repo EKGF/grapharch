@@ -175,13 +175,6 @@ impl Ontologies {
         let configured = ConfiguredSpecifications::read(dataset, project)
             .await?
             .declaring(declared);
-        super::ontology_provenance::ProvenanceDecisions::decide(
-            dataset,
-            writer,
-            project,
-            &self.homes,
-        )
-        .await?;
         super::ontology_specs::publish(
             dataset,
             writer,

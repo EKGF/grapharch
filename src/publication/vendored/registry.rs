@@ -2,7 +2,15 @@
 //! describes them.
 use {
     super::{canonical::CanonicalHash, term_digest::TermDigests},
-    crate::publication::repository::forge::ForgeRepository,
+    crate::publication::{
+        reference::{
+            NamespaceTarget,
+            NamespaceTargets,
+            TermNamespace,
+            TermPage,
+        },
+        repository::forge::ForgeRepository,
+    },
     oxrdf::NamedNode,
 };
 
@@ -125,6 +133,30 @@ impl KnownVersion {
             .iter()
             .map(|distribution| &distribution.terms)
             .find(|terms| !terms.is_empty())
+    }
+}
+
+impl Registry {
+    /// Map each known vocabulary's namespaces to its official specification,
+    /// where no registered website documents them.
+    pub(crate) fn add_term_targets(
+        &self,
+        targets: &mut NamespaceTargets,
+    ) -> anyhow::Result<()> {
+        for vocabulary in &self.vocabularies {
+            for namespace in &vocabulary.namespaces {
+                targets.add_unmapped(NamespaceTarget {
+                    namespace: TermNamespace::try_new(namespace)?,
+                    page:      TermPage::Specification {
+                        specification: url::Url::parse(
+                            vocabulary.specification.as_str(),
+                        )?,
+                        anchor:        vocabulary.anchor_template.clone(),
+                    },
+                })?;
+            }
+        }
+        Ok(())
     }
 }
 

@@ -8,6 +8,7 @@ use {
         model_routes::{ModelRoutes, QualifiedSlug},
         ontology_home::{OntologyHome, WrittenPage},
         ontology_membership::{OntologyMembership, PageNote},
+        ontology_provenance::ProvenanceDecisions,
         permalinks::Permalinks,
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
@@ -55,6 +56,8 @@ struct Context<'a> {
     routes:         ModelRoutes,
     /// Which ontology each file of Data → Ontologies belongs to.
     membership:     OntologyMembership,
+    /// Which ontologies are vendored copies of known vocabularies.
+    provenance:     ProvenanceDecisions,
 }
 
 /// The pages one build wrote for its RDF files.
@@ -105,14 +108,8 @@ pub(super) async fn rdf_pages(
             )
             .into_map(),
     );
-    let homes = super::file_placement::decide(&view, project, &sources).await?;
-    homes
-        .write(
-            writer,
-            project,
-            &format!("file-homes-v1:{snapshot}"),
-        )
-        .await?;
+    let mut homes =
+        super::file_placement::decide(&view, project, &sources).await?;
     let ontologies = term("OntologiesSubsection");
     let membership = OntologyMembership::read(
         dataset,
@@ -122,6 +119,27 @@ pub(super) async fn rdf_pages(
         &ontologies,
     )
     .await?;
+    let provenance = ProvenanceDecisions::decide(
+        dataset,
+        writer,
+        project,
+        &sources,
+        &membership,
+    )
+    .await?;
+    let vendored = provenance.vendored_files(&sources, &membership);
+    // A vendored ontology's files live under Vendored ontologies.
+    for relative in &vendored {
+        homes.rehome(relative, ModelKind::VendoredOntology.subsection())?;
+    }
+    homes
+        .write(
+            writer,
+            project,
+            &format!("file-homes-v1:{snapshot}"),
+        )
+        .await?;
+    // A vendored ontology's terms link to its official specification.
     // Links between reference pages lead only to subjects a page here
     // documents: not to terms other collectors contributed, nor to those of
     // a file (or a member of an ontology) a configured specification
@@ -130,7 +148,8 @@ pub(super) async fn rdf_pages(
         sources
             .iter()
             .filter(|source| {
-                !specified.documents(&source.relative, &membership)
+                !specified.documents(&source.relative, &membership) &&
+                    !vendored.contains(&source.relative.as_str())
             })
             .flat_map(|source| source.terms.iter().chain(&source.instances))
             .cloned()
@@ -155,6 +174,7 @@ pub(super) async fn rdf_pages(
         )
         .await?,
         membership,
+        provenance,
     };
     let mut models = ModelIndexes::default();
     // bounded: one per ontology page, within the model index budget.
@@ -204,6 +224,14 @@ async fn report(
 }
 
 impl Context<'_> {
+    /// Whether `relative` belongs to a vendored ontology.
+    fn vendored(&self, relative: &str) -> bool {
+        self.provenance.vendored(relative) ||
+            self.membership.parent(relative).is_some_and(|parent| {
+                self.provenance.vendored(&parent.relative)
+            })
+    }
+
     /// The page title of `source` at its placement.
     async fn title(
         &self,
@@ -328,15 +356,26 @@ impl Context<'_> {
                         .route(relative)
                         .expect("every model file has a route")
                         .to_owned(),
-                    models
-                        .add(
-                            self.project,
-                            *kind,
-                            &page,
-                            (&title, relative),
-                            source.terms.len() + source.instances.len(),
-                        )?
-                        .to_vec(),
+                    match self.provenance.of(relative) {
+                        Some(provenance) if provenance.is_vendored() => {
+                            models.add_vendored(
+                                self.project,
+                                &page,
+                                (&title, relative),
+                                provenance,
+                            )?
+                        },
+                        _ => {
+                            models.add(
+                                self.project,
+                                *kind,
+                                &page,
+                                (&title, relative),
+                                source.terms.len() + source.instances.len(),
+                            )?
+                        },
+                    }
+                    .to_vec(),
                 )
             },
             Placement::Dataset => {
@@ -364,6 +403,16 @@ impl Context<'_> {
             },
             Placement::Schema => unreachable!("RDF files are not schemas"),
         };
+        if matches!(placement, Placement::Model(_)) &&
+            let Some(resolver) = self.routes.resolver(relative)
+        {
+            // Other websites link the ontology by its IRI alone.
+            facts.push(quad(
+                &page,
+                "routeAlias",
+                Literal::new_simple_literal(resolver),
+            ));
+        }
         if !route.is_empty() {
             facts.push(quad(
                 &page,
@@ -423,8 +472,11 @@ impl Context<'_> {
             }
             // A configured specification documents this file's terms in the
             // same build; its page is the Overview that links it.
+            // A vendored copy's terms are documented by its official
+            // specification, which every link to them leads to.
             if source.has_subjects() &&
-                !self.specified.documents(relative, &self.membership)
+                !self.specified.documents(relative, &self.membership) &&
+                !self.vendored(relative)
             {
                 super::rdf_topics::Topics {
                     dataset:        self.dataset,
@@ -467,7 +519,9 @@ impl Context<'_> {
             (
                 Placement::Model(_),
                 Some((ModelKind::Ontology, Some(ontology))),
-            ) if source.has_subjects() => {
+            ) if source.has_subjects() &&
+                !self.provenance.vendored(relative) =>
+            {
                 Some(OntologyHome {
                     path: source.path.clone(),
                     relative: relative.to_owned(),

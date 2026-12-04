@@ -1,16 +1,24 @@
 //! Whether each ontology of the Data section is vendored or the project's
 //! own, decided against the shipped known-vocabulary registry, the forge
 //! repository the build documents and the site overlay's declarations, and
-//! recorded with its evidence in the website's graph.
+//! recorded with its evidence in the website's graph. It is decided before
+//! the Data pages are written: a vendored ontology is listed apart and has
+//! no generated specification.
 use {
-    super::ontology_home::OntologyHome,
+    super::{
+        ontology_membership::OntologyMembership,
+        rdf_models::ModelKind,
+        rdf_sources::RdfSource,
+    },
     crate::publication::{
         RDF_TYPE,
         dataset::{Dataset, Stage},
+        document::generated_topic::GeneratedTopics,
         repository::forge::ForgeRepository,
         term,
         vendored::{
             OntologyEvidence,
+            Provenance,
             ProvenanceInput,
             ProvenanceRecord,
             Registry,
@@ -27,17 +35,23 @@ use {
 const PROCESSOR: &str = "urn:grapharch:ontology-provenance";
 const DOAP_BROWSE: &str = "http://usefulinc.com/ns/doap#browse";
 
-/// The provenance decisions of a build's ontologies.
-pub(crate) struct ProvenanceDecisions;
+/// The provenance decision of each ontology, by its declaring file.
+#[derive(Default)]
+pub(super) struct ProvenanceDecisions {
+    // bounded: one per ontology file, within the model index budget.
+    decided: Vec<(String, Provenance)>,
+}
 
 impl ProvenanceDecisions {
-    /// Decide and record the provenance of every ontology in `homes`.
+    /// Decide and record the provenance of the ontology each file of
+    /// `sources` declares, reading its member files with it.
     pub(super) async fn decide(
         dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
-        homes: &[OntologyHome],
-    ) -> Result<()> {
+        sources: &[RdfSource],
+        membership: &OntologyMembership,
+    ) -> Result<Self> {
         let snapshot = dataset.snapshot_for(project.as_str()).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
         let overrides = match overlay(&view).await? {
@@ -46,6 +60,7 @@ impl ProvenanceDecisions {
         };
         let repository = repository(&view).await?;
         let registry = Registry::shipped()?;
+        let mut decided = Vec::new();
         let mut stream = writer
             .begin_stage(
                 project.as_str(),
@@ -56,22 +71,40 @@ impl ProvenanceDecisions {
             )
             .await?;
         let result: Result<()> = async {
-            for home in homes {
-                let evidence = match registry.by_ontology(&home.ontology) {
+            let topics = GeneratedTopics::begin(
+                &mut stream,
+                project.as_str(),
+                PROCESSOR,
+                project.as_str(),
+                &snapshot,
+            )
+            .await?;
+            for source in sources {
+                let Some((ModelKind::Ontology, Some(ontology))) = &source.model
+                else {
+                    continue;
+                };
+                if membership.parent(&source.relative).is_some() {
+                    continue;
+                }
+                let evidence = match registry.by_ontology(ontology) {
                     Some(vocabulary) => {
-                        let files: Vec<&Path> =
-                            std::iter::once(home.path.as_path())
-                                .chain(
-                                    home.members
-                                        .iter()
-                                        .map(|member| member.path.as_path()),
-                                )
-                                .collect();
+                        // bounded: the ontology's own files.
+                        let files: Vec<&Path> = sources
+                            .iter()
+                            .filter(|other| {
+                                other.relative == source.relative ||
+                                    membership
+                                        .parent(&other.relative)
+                                        .is_some_and(|parent| {
+                                            parent.relative == source.relative
+                                        })
+                            })
+                            .map(|other| other.path.as_path())
+                            .collect();
                         Some(
                             OntologyEvidence::read(
-                                &files,
-                                &home.ontology,
-                                vocabulary,
+                                &files, ontology, vocabulary,
                             )
                             .await?,
                         )
@@ -79,29 +112,40 @@ impl ProvenanceDecisions {
                     None => None,
                 };
                 let provenance = registry.decide(&ProvenanceInput {
-                    ontology:   &home.ontology,
-                    evidence:   evidence.as_ref(),
+                    ontology,
+                    evidence: evidence.as_ref(),
                     repository: repository.as_ref(),
-                    overrides:  &overrides,
+                    overrides: &overrides,
                 })?;
                 tracing::info!(
-                    ontology = %home.ontology,
-                    source = home.relative,
+                    ontology = %ontology,
+                    source = source.relative,
                     provenance = provenance.term(),
                     "{}",
                     provenance.note()
                 );
+                let page = source.page(project);
                 let record = ProvenanceRecord {
-                    page:       &home.page,
-                    ontology:   &home.ontology,
+                    page: &page,
+                    ontology,
                     provenance: &provenance,
-                    hash:       evidence
-                        .as_ref()
-                        .map(|evidence| &evidence.hash),
+                    hash: evidence.as_ref().map(|evidence| &evidence.hash),
                 };
                 for quad in record.quads() {
                     stream.write(quad).await?;
                 }
+                if let Some(listing) = provenance.listing() {
+                    topics
+                        .add(
+                            &mut stream,
+                            &page,
+                            "vendored-ontology",
+                            &listing.markdown(&provenance.note()),
+                            0,
+                        )
+                        .await?;
+                }
+                decided.push((source.relative.clone(), provenance));
             }
             Ok(())
         }
@@ -111,7 +155,39 @@ impl ProvenanceDecisions {
             return Err(error);
         }
         stream.complete().await?;
-        Ok(())
+        Ok(Self { decided })
+    }
+
+    /// The decision about the ontology `relative` declares, if any.
+    pub(super) fn of(&self, relative: &str) -> Option<&Provenance> {
+        self.decided
+            .iter()
+            .find(|(decided, _)| decided == relative)
+            .map(|(_, provenance)| provenance)
+    }
+
+    /// The files of the vendored ontologies: each declaring file and its
+    /// member files.
+    pub(super) fn vendored_files<'a>(
+        &self,
+        sources: &'a [RdfSource],
+        membership: &OntologyMembership,
+    ) -> Vec<&'a str> {
+        sources
+            .iter()
+            .filter(|source| {
+                self.vendored(&source.relative) ||
+                    membership.parent(&source.relative).is_some_and(
+                        |parent| self.vendored(&parent.relative),
+                    )
+            })
+            .map(|source| source.relative.as_str())
+            .collect()
+    }
+
+    /// Whether the ontology `relative` declares is vendored.
+    pub(super) fn vendored(&self, relative: &str) -> bool {
+        self.of(relative).is_some_and(Provenance::is_vendored)
     }
 }
 

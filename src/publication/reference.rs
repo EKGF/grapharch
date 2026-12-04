@@ -8,6 +8,7 @@
 mod classifier;
 mod form;
 mod kind;
+mod namespace_target;
 mod record;
 mod tables;
 
@@ -21,6 +22,12 @@ pub(crate) use {
         ReferenceKind,
         RemoteImageAccess,
         RemoteImageState,
+    },
+    namespace_target::{
+        NamespaceTarget,
+        NamespaceTargets,
+        TermNamespace,
+        TermPage,
     },
     record::{FILE as RECORD_FILE, ReferenceRecorder, graph},
     tables::badge as is_badge,

@@ -1,0 +1,10 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix be: <https://spec.example.org/be/Entities/> .
+<https://spec.example.org/be/Entities/> a owl:Ontology ; rdfs:label "Business entities" .
+be:hasLegalName a owl:ObjectProperty ; rdfs:label "has legal name" ;
+    rdfs:isDefinedBy <https://spec.example.org/be/Entities/> ;
+    rdfs:subPropertyOf <https://spec.example.org/fnd/Relations/Relations/hasName> .
+be:LegalEntity a owl:Class ; rdfs:label "legal entity" ;
+    rdfs:isDefinedBy <https://spec.example.org/be/Entities/> ;
+    rdfs:subClassOf <https://other.example.net/party/Party> , <urn:example:local:Thing> .

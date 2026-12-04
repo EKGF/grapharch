@@ -102,7 +102,26 @@ impl SourcePolicy<'_> {
                     english(source, ontology, DCT_DESCRIPTION).await?;
                 Ok(match kind {
                     "abstract" if descriptions.is_empty() => {
-                        joined(english(source, ontology, RDFS_COMMENT).await?)
+                        // The W3C front matter needs an Abstract; an
+                        // ontology that describes itself nowhere shows the
+                        // gap there, as the document does for terms.
+                        Some(
+                            joined(
+                                english(source, ontology, RDFS_COMMENT).await?,
+                            )
+                            .unwrap_or_else(|| {
+                                tracing::warn!(
+                                    code = "ontology-without-description",
+                                    %ontology,
+                                    "the ontology declares no English \
+                                     dct:description or rdfs:comment"
+                                );
+                                format!(
+                                    "*{ontology} declares no English \
+                                     `dct:description` or `rdfs:comment`.*"
+                                )
+                            }),
+                        )
                     },
                     "abstract" => joined(descriptions),
                     "status" => Some(status.to_owned()),

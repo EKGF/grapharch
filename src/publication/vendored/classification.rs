@@ -11,6 +11,41 @@ use {
     oxrdf::NamedNode,
 };
 
+/// What the Data section shows of a vendored ontology.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct VendoredListing {
+    pub(crate) publisher:     Option<String>,
+    pub(crate) version:       Option<String>,
+    pub(crate) license:       Option<NamedNode>,
+    pub(crate) specification: Option<NamedNode>,
+}
+
+impl VendoredListing {
+    /// The Markdown statement on the copy's own page.
+    pub(crate) fn markdown(&self, note: &str) -> String {
+        let mut text = format!("**External** · {note}");
+        if let Some(license) = &self.license {
+            text.push_str(&format!(" Licence: <{license}>."));
+        }
+        match &self.specification {
+            Some(spec) => {
+                text.push_str(&format!(
+                    "\n\nThis is a copy of an external vocabulary; read its \
+                     [official specification](<{spec}>). GraphArch publishes \
+                     no specification of its own for it."
+                ))
+            },
+            None => {
+                text.push_str(
+                    "\n\nThis is a copy of an external vocabulary; GraphArch \
+                     publishes no specification of its own for it.",
+                )
+            },
+        }
+        text
+    }
+}
+
 /// What a decision is taken from.
 pub(crate) struct ProvenanceInput<'a> {
     pub(crate) ontology:   &'a NamedNode,
@@ -56,12 +91,41 @@ pub(crate) enum Provenance {
 
 impl Provenance {
     /// Whether the ontology is presented as an external vocabulary.
-    #[cfg(test)]
     pub(crate) fn is_vendored(&self) -> bool {
         matches!(
             self,
             Self::Vendored { .. } | Self::DeclaredVendored { .. }
         )
+    }
+
+    /// How a vendored ontology is listed, linking its official
+    /// specification; `None` for the project's own.
+    pub(crate) fn listing(&self) -> Option<VendoredListing> {
+        match self {
+            Self::Vendored { vocabulary, version } => {
+                Some(VendoredListing {
+                    publisher:     Some(vocabulary.publisher.clone()),
+                    version:       Some(version.label.clone()),
+                    license:       Some(vocabulary.license.clone()),
+                    specification: Some(vocabulary.specification.clone()),
+                })
+            },
+            Self::DeclaredVendored { vocabulary, upstream_spec, .. } => {
+                Some(VendoredListing {
+                    publisher:     vocabulary
+                        .as_ref()
+                        .map(|v| v.publisher.clone()),
+                    version:       None,
+                    license:       vocabulary
+                        .as_ref()
+                        .map(|v| v.license.clone()),
+                    specification: upstream_spec.clone().or_else(|| {
+                        vocabulary.as_ref().map(|v| v.specification.clone())
+                    }),
+                })
+            },
+            _ => None,
+        }
     }
 
     /// The outcome's individual in the GraphArch vocabulary.

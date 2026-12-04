@@ -110,6 +110,25 @@ impl FileHomes {
         Ok(())
     }
 
+    /// Move a model file to another Data subsection, as when its ontology
+    /// turns out to be a vendored copy.
+    pub(crate) fn rehome(
+        &mut self,
+        path: &str,
+        subsection: NamedNode,
+    ) -> Result<()> {
+        let Some((placement, home)) = self.homes.get_mut(path) else {
+            anyhow::bail!("{path} has no home to move")
+        };
+        ensure!(
+            matches!(placement, Placement::Model(_)),
+            "{path} is not a model file and stays in its subsection"
+        );
+        *placement = Placement::Model(subsection.clone());
+        home.subsection = Some(subsection);
+        Ok(())
+    }
+
     pub(crate) fn get(&self, path: &str) -> Option<&FileHome> {
         self.homes.get(path).map(|(_, home)| home)
     }

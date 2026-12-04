@@ -17,9 +17,9 @@ mod term_digest;
 mod tests;
 
 #[cfg(test)]
-pub(crate) use {classification::Provenance, term_digest::TermDigests};
+pub(crate) use term_digest::TermDigests;
 pub(crate) use {
-    classification::ProvenanceInput,
+    classification::{Provenance, ProvenanceInput, VendoredListing},
     evidence::OntologyEvidence,
     overrides::VendoringOverrides,
     record::ProvenanceRecord,

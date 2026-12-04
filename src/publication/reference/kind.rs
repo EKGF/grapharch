@@ -52,6 +52,8 @@ pub(crate) enum ReferenceKind {
     ForgeObject(ForgeObject),
     /// A page of a registered sibling website.
     SiblingSite,
+    /// A term documented elsewhere, at the page its namespace maps to.
+    SiblingTerm,
     /// An absolute URL beneath this site's own location, made relative.
     OwnSiteAbsolute,
     /// A status badge image; fetched never, so it can never fail a build.
@@ -75,6 +77,7 @@ impl ReferenceKind {
             Self::RepoFile => "RepositoryFileLink",
             Self::ForgeObject(_) => "ForgeObjectLink",
             Self::SiblingSite => "SiblingSiteLink",
+            Self::SiblingTerm => "SiblingTermLink",
             Self::OwnSiteAbsolute => "OwnSiteLink",
             Self::Badge => "BadgeLink",
             Self::RemoteImage(RemoteImageState::Allowed) => "RemoteImageLink",

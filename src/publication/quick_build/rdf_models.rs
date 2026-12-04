@@ -7,6 +7,7 @@ use {
         dataset::{Stage, identity},
         document::plain_text::PlainText,
         term,
+        vendored::{Provenance, VendoredListing},
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -24,6 +25,9 @@ const MAX_ENTRIES: usize = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum ModelKind {
     Ontology,
+    /// An ontology that is a copy of an external vocabulary; never
+    /// detected from content, only decided by its provenance.
+    VendoredOntology,
     Shapes,
     Taxonomy,
 }
@@ -32,7 +36,9 @@ impl ModelKind {
     /// The classes whose instances make a file this kind of model.
     fn classes(self) -> &'static [&'static str] {
         match self {
-            Self::Ontology => &["http://www.w3.org/2002/07/owl#Ontology"],
+            Self::Ontology | Self::VendoredOntology => {
+                &["http://www.w3.org/2002/07/owl#Ontology"]
+            },
             Self::Shapes => {
                 &[
                     "http://www.w3.org/ns/shacl#NodeShape",
@@ -48,6 +54,7 @@ impl ModelKind {
     pub(super) fn subsection(self) -> NamedNode {
         term(match self {
             Self::Ontology => "OntologiesSubsection",
+            Self::VendoredOntology => "VendoredOntologiesSubsection",
             Self::Shapes => "ShapesSubsection",
             Self::Taxonomy => "TaxonomiesSubsection",
         })
@@ -56,6 +63,7 @@ impl ModelKind {
     fn title(self) -> &'static str {
         match self {
             Self::Ontology => "Ontologies",
+            Self::VendoredOntology => "Vendored ontologies",
             Self::Shapes => "Shapes",
             Self::Taxonomy => "Taxonomies",
         }
@@ -64,6 +72,7 @@ impl ModelKind {
     pub(super) fn route(self) -> &'static str {
         match self {
             Self::Ontology => "data/ontologies/",
+            Self::VendoredOntology => "data/vendored-ontologies/",
             Self::Shapes => "data/shapes/",
             Self::Taxonomy => "data/taxonomies/",
         }
@@ -182,9 +191,11 @@ async fn count(source: &RevisionView, classes: &[&str]) -> Result<u64> {
 
 /// One listed model page.
 struct Entry {
-    title:  String,
-    source: String,
-    terms:  usize,
+    title:    String,
+    source:   String,
+    terms:    usize,
+    /// A vendored ontology's publisher, version, licence and specification.
+    external: Option<VendoredListing>,
 }
 
 /// The model pages of one build, by kind.
@@ -214,11 +225,37 @@ impl ModelIndexes {
             title: title.into(),
             source: source.into(),
             terms,
+            external: None,
         });
         Ok([
             quad(page, "siteSubsection", kind.subsection()),
             quad(page, "parentTopic", kind.index(project)),
         ])
+    }
+
+    /// List a vendored ontology's page under Vendored ontologies.
+    pub(super) fn add_vendored(
+        &mut self,
+        project: &NamedNode,
+        page: &NamedNode,
+        (title, source): (&str, &str),
+        provenance: &Provenance,
+    ) -> Result<[oxrdf::Quad; 2]> {
+        let facts = self.add(
+            project,
+            ModelKind::VendoredOntology,
+            page,
+            (title, source),
+            0,
+        )?;
+        if let Some(entry) = self
+            .entries
+            .get_mut(&ModelKind::VendoredOntology)
+            .and_then(|entries| entries.last_mut())
+        {
+            entry.external = provenance.listing();
+        }
+        Ok(facts)
     }
 
     /// Write one index page per kind with pages, replacing earlier ones.
@@ -230,6 +267,13 @@ impl ModelIndexes {
         let mut bodies = Vec::new(); // bounded: three kinds.
         let mut hash = Sha256::new();
         for (kind, entries) in &self.entries {
+            if *kind == ModelKind::VendoredOntology {
+                let body = vendored_index(entries)?;
+                hash.update(kind.route().as_bytes());
+                hash.update(body.as_bytes());
+                bodies.push((*kind, body));
+                continue;
+            }
             let mut body = String::from(
                 "| Source file | Page | Documented terms |\n| --- | --- | \
                  ---: |\n",
@@ -297,4 +341,49 @@ impl ModelIndexes {
         }
         stream.complete().await
     }
+}
+
+/// The Vendored ontologies index: each copy with its publisher, version and
+/// licence, linking its official specification.
+fn vendored_index(entries: &[Entry]) -> Result<String> {
+    let mut body = String::from(
+        "These ontologies are copies of external vocabularies. Each links its \
+         official specification; GraphArch publishes none of its own.\n\n| \
+         Ontology | Publisher | Version | Licence | Specification | Source \
+         file |\n| --- | --- | --- | --- | --- | --- |\n",
+    );
+    let route = ModelKind::VendoredOntology.route();
+    for entry in entries {
+        let external = entry.external.clone().unwrap_or(VendoredListing {
+            publisher:     None,
+            version:       None,
+            license:       None,
+            specification: None,
+        });
+        let cell = |value: Option<String>| {
+            value.map_or_else(
+                || "—".to_owned(),
+                |value| PlainText::new(&value).cell(),
+            )
+        };
+        writeln!(
+            body,
+            "| [{}]({}{}) External | {} | {} | {} | {} | `{}` |",
+            PlainText::new(&entry.title).cell(),
+            "../".repeat(route.matches('/').count()),
+            entry.source,
+            cell(external.publisher),
+            cell(external.version),
+            external.license.map_or_else(
+                || "—".to_owned(),
+                |license| format!("<{license}>")
+            ),
+            external.specification.map_or_else(
+                || "—".to_owned(),
+                |spec| format!("[Official specification](<{spec}>)")
+            ),
+            entry.source.replace('`', "'"),
+        )?;
+    }
+    Ok(body)
 }
