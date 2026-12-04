@@ -192,15 +192,13 @@ impl Attempt {
                             "contribution cancelled before promotion",
                         ));
                     }
-                    // A cold version has no old quad set to compare. Resolve
-                    // this indexed pointer before constructing a set
-                    // difference; leaving it as a SPARQL join can scan
-                    // unrelated versions.
+                    // A cold version has no old quad set to compare. A warm
+                    // one is compared graph by graph with indexed lookups:
+                    // a SPARQL set difference rescans every staged graph
+                    // per triple, quadratic in the contribution.
                     if let Some(previous) =
                         attempt.previous_data(&transaction)? &&
-                        let QueryResults::Boolean(true) = transaction
-                            .query(&attempt.changed_query(&previous))
-                            .map_err(io::Error::other)?
+                        attempt.differs_from(&transaction, &previous)?
                     {
                         return Err(io::Error::other(
                             "same input revision produced different \
@@ -270,27 +268,6 @@ impl Attempt {
 
     // Both attempts are constants so the immutable-version comparison cannot
     // choose a join over every version or every physical graph in the store.
-    fn changed_query(&self, previous: &NamedNode) -> String {
-        format!(
-            "ASK {{ {{ GRAPH <{CONTROL}> {{ ?g {} {} ; {} ?original }} GRAPH \
-             ?g {{ ?s ?p ?o }} FILTER NOT EXISTS {{ GRAPH <{CONTROL}> {{ ?h \
-             {} {previous} ; {} ?original }} GRAPH ?h {{ ?s ?p ?o }} }} }} \
-             UNION {{ GRAPH <{CONTROL}> {{ ?h {} {previous} ; {} ?original }} \
-             GRAPH ?h {{ ?s ?p ?o }} FILTER NOT EXISTS {{ GRAPH <{CONTROL}> \
-             {{ ?g {} {} ; {} ?original }} GRAPH ?g {{ ?s ?p ?o }} }} }} }}",
-            term("attempt"),
-            self.id,
-            term("original"),
-            term("attempt"),
-            term("original"),
-            term("attempt"),
-            term("original"),
-            term("attempt"),
-            self.id,
-            term("original"),
-        )
-    }
-
     /// Abort without replacing the active contribution, retaining failure
     /// diagnostics.
     pub async fn abort(self) -> Result<()> {

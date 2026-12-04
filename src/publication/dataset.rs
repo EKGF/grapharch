@@ -21,6 +21,7 @@ pub use backend::SparqlStoreConfig;
 mod reader;
 mod reason_guard;
 pub mod reasoning;
+mod repeat_check;
 mod snapshot;
 pub use reader::Rows;
 mod transfer;
