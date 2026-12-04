@@ -240,8 +240,12 @@ pub(super) fn render(
     } else {
         ""
     };
-    let footer =
-        super::repository_footer::RepositoryFooter { header, prefix }.html()?;
+    let footer = super::repository_footer::RepositoryFooter {
+        header,
+        prefix,
+        home: page.home,
+    }
+    .html()?;
     let header_links = header.links.html(prefix);
     let organization = if header.identity.is_empty() && header_links.is_empty()
     {

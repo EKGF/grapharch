@@ -127,6 +127,7 @@ impl IntegratedSpecification<'_> {
             document.body
         );
         shell::render(plan, header, shell::Page {
+            home:             false,
             report:           false,
             panels:           &[],
             presentation:     &project::Presentation::default(),

@@ -11,11 +11,13 @@ use {
 pub(super) struct RepositoryFooter<'a> {
     pub(super) header: &'a Header,
     pub(super) prefix: &'a str,
+    /// The home page links no quality-issues report.
+    pub(super) home:   bool,
 }
 
 impl RepositoryFooter<'_> {
     pub(super) fn html(&self) -> Result<String> {
-        let Self { header, prefix } = *self;
+        let Self { header, prefix, home } = *self;
         if let Some(authored) = &header.footer {
             return authored.html(prefix, header.chrome.generator_credit());
         }
@@ -32,7 +34,7 @@ impl RepositoryFooter<'_> {
         } else {
             String::new()
         };
-        let repo_links = header.repository_links(prefix);
+        let repo_links = header.repository_links(prefix, !home);
         let docs_links = header.documentation_links(prefix);
         let repository_nav = if header.repository_area.is_some() {
             format!(
@@ -53,12 +55,14 @@ impl RepositoryFooter<'_> {
         };
         let extra = header.footer_additions.bottom_html(prefix)?;
         // The Repository links carry the report on a site that has them.
-        let quality =
-            if header.repository_area.is_none() && header.quality_issues > 0 {
-                format!(" · {}", header.quality_link(prefix))
-            } else {
-                String::new()
-            };
+        let quality = if header.repository_area.is_none() &&
+            header.quality_issues > 0 &&
+            !home
+        {
+            format!(" · {}", header.quality_link(prefix))
+        } else {
+            String::new()
+        };
         let credit = if header.chrome.generator_credit() {
             format!(
                 "<div><span class=\"site-footer-credit\">{credit}</span> <a \
