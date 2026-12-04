@@ -11,3 +11,13 @@
 .community-menu>nav{gap:4px}
 .community-header-row .site-links{gap:16px}
 .community-header-row .source-link svg{fill:none;stroke:currentColor}
+
+/* The project column, parent identity and footer share the same edges.
+   Keep the partner mark's declared divider on the right edge on wide screens;
+   its overhanging community label needs the surrounding desktop whitespace. */
+@media(min-width:1440px){
+html body.project-website:has(>.project-layout){--grid-max:calc(var(--content-width) + 2 * var(--content-gutter));--grid-gutter:var(--content-gutter);--rail-text-inset:0px}
+body.project-website .umbrella-header .identity-mark[data-edge-anchored]{transform:translateX(calc((1 - var(--edge-anchor)) * 100%))}
+body.project-website[data-content-edge-rule]>.project-layout>main{position:relative}
+body.project-website[data-content-edge-rule]>.project-layout>main::after{content:"";position:absolute;top:0;bottom:0;right:max(var(--content-gutter),calc((100% - var(--content-width)) / 2));width:0;border-right:1px solid var(--line);pointer-events:none}
+}

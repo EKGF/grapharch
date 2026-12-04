@@ -202,6 +202,7 @@ ga:OverviewTheme a ga:Theme ;
 ga:EkgfTheme a ga:Theme ;
     rdfs:label "EKGF"@en ;
     dct:description "EKGF community identity for companion websites; PDF tokens are those of the reader theme."@en ;
+    ga:contentEdgeRule "true"^^xsd:boolean ;
     ga:baseTheme ga:ReaderTheme .
 
 ga:EkgfDocumentationTheme a ga:Theme ;
