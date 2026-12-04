@@ -28,7 +28,7 @@ mod rdf_sources;
 mod rdf_topics;
 mod request;
 
-pub(crate) use data_section::DataSources;
+pub(crate) use {data_section::DataSources, ontology_specs::HostSite};
 pub use {
     definitions::CompetingDefinitions,
     request::{BuildOptions, BuildRequest},

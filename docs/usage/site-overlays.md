@@ -55,7 +55,8 @@ without the file, with these statements layered on top:
 | `ga:siteRegistry` | Links into a registered repository lead to its website, as described in [Link sibling websites](self-hosting.md#link-sibling-websites). The footer gains a **Related sites** column listing every registered website other than this one, by `dct:title` or repository path. `ga:relatedSitesTitle "…"` renames the column. |
 | `ga:filePermalink [ ga:sourcePath "…" ; ga:permalink "…" ]` | Pins the route of one RDF file's page; see [Stable routes](site-sections.md#stable-routes). |
 | `ga:excludeSourcePath`, `ga:excludeSourcePattern` | Discovery skips an exact file or directory subtree, or every match of a glob, relative to the repository root. |
-| `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams, so the build needs neither PlantUML nor Java. |
+| `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams, so the build needs neither PlantUML nor Java. The generated ontology specifications omit them too. |
+| `ga:disableRenderer ga:TypstRenderer` | No PDF is published: no companion PDF of the website, no PDF of a generated ontology specification, and no download link to either. It overrides `ga:pairedPdf` and every other PDF setting, and suits a large vocabulary whose PDF would dominate the site's size. |
 | `ga:footerGroup` | Adds a titled column, with a `dct:description` or `ga:footerLink` entries, after the generated footer columns. |
 
 Every theme token, brand mark, favicon, title, tagline and footer addition is

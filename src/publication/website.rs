@@ -258,21 +258,30 @@ pub(crate) async fn collect_with_configuration(
         // Only generated specifications name the site as their publisher.
         if let Some(ontologies) = ontologies.as_ref().filter(|o| !o.is_empty())
         {
+            let view = RevisionView::new(
+                dataset.clone(),
+                dataset.snapshot_for(project).await?,
+            );
             let title = if !ontologies.generates() {
                 String::new()
             } else {
-                DataSection::site_title(
-                    &RevisionView::new(
-                        dataset.clone(),
-                        dataset.snapshot_for(project).await?,
-                    ),
-                    &project_id,
-                    &target_id,
-                )
-                .await?
+                DataSection::site_title(&view, &project_id, &target_id).await?
             };
+            // The website's profile turns off the same renderers for the
+            // specifications generated beneath it.
+            let disabled = super::disabled_renderers::DisabledRenderers::read(
+                &view,
+                &view.node(&target_id, "profile").await?,
+            )
+            .await?;
             ontologies
-                .publish(&dataset, &writer, &project_id, &title, &[])
+                .publish(
+                    &dataset,
+                    &writer,
+                    &project_id,
+                    super::quick_build::HostSite { title: &title, disabled },
+                    &[],
+                )
                 .await?;
         }
         let source_view = RevisionView::new(

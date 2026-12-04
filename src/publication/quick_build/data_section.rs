@@ -168,7 +168,7 @@ impl Ontologies {
         dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
-        site_title: &str,
+        site: super::ontology_specs::HostSite<'_>,
         declared: &[String],
     ) -> Result<()> {
         let configured = ConfiguredSpecifications::read(dataset, project)
@@ -185,7 +185,7 @@ impl Ontologies {
             dataset,
             writer,
             project,
-            site_title,
+            site,
             &self.homes,
             &self.notes,
             &configured,

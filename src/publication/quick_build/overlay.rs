@@ -11,6 +11,7 @@
 use {
     super::configuration::ConfigurationFile,
     crate::publication::{
+        disabled_renderers::DisabledRenderers,
         document::class_diagram::ClassDiagrams,
         theme::{Builtin, Lineage},
         view::RevisionView,
@@ -30,6 +31,7 @@ pub(super) struct SiteOverlay {
     file:           PathBuf,
     exclusions:     SourceExclusions,
     class_diagrams: ClassDiagrams,
+    disabled:       DisabledRenderers,
     /// The overlay's `dct:title`, replacing the discovered site title.
     title:          Option<String>,
     brand:          BrandDiscovery,
@@ -137,6 +139,7 @@ impl SiteOverlay {
             file: file.path().to_owned(),
             exclusions: SourceExclusions::read(root, view, node).await?,
             class_diagrams: ClassDiagrams::for_profile(view, node).await?,
+            disabled: DisabledRenderers::read(view, node).await?,
         })
     }
 
@@ -165,6 +168,10 @@ impl SiteOverlay {
     }
 
     pub(super) fn brand(&self) -> BrandDiscovery { self.brand }
+
+    /// The renderers the overlay turns off, for the generated website and
+    /// every specification it generates.
+    pub(super) fn disabled(&self) -> DisabledRenderers { self.disabled }
 
     pub(super) fn class_diagrams(&self) -> ClassDiagrams {
         self.class_diagrams.clone()

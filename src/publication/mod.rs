@@ -13,6 +13,7 @@ pub mod dataset;
 mod definitions;
 mod diagnostic_graph;
 pub mod diagnostics;
+pub(crate) mod disabled_renderers;
 pub mod document;
 mod gallery;
 pub mod governance;

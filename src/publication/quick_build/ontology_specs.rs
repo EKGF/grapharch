@@ -19,6 +19,7 @@ use {
         RDF_TYPE,
         collect::{Collector, RdfFile},
         dataset::{Dataset, Stage, identity},
+        disabled_renderers::DisabledRenderers,
         document::generated_topic::GeneratedTopics,
         ontology_specification::{SourcePolicy, SpecificationBuild},
         pdf_name::Slug,
@@ -38,13 +39,23 @@ const DCT_TITLE: &str = "http://purl.org/dc/terms/title";
 const AUTHORITY: &str =
     "https://ekgf.org/ontology/artifact-governance#Authority";
 
+/// What a generated specification takes from the website it belongs to.
+#[derive(Clone, Copy)]
+pub(crate) struct HostSite<'a> {
+    /// The site title, which names the specification's publisher.
+    pub(crate) title:    &'a str,
+    /// The renderers the site's overlay turns off, which the specification
+    /// turns off too.
+    pub(crate) disabled: DisabledRenderers,
+}
+
 /// Summarise each discovered ontology on its page and publish the
 /// specification of each that can have one.
 pub(super) async fn publish(
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &NamedNode,
-    site_title: &str,
+    site: HostSite<'_>,
     ontologies: &[OntologyHome],
     notes: &[PageNote],
     configured: &ConfiguredSpecifications,
@@ -188,7 +199,7 @@ pub(super) async fn publish(
     stream.complete().await?;
     for (home, _, readiness) in &decided {
         if let Readiness::Ready(metadata) = readiness {
-            DiscoveredSpecification { home, metadata, site_title }
+            DiscoveredSpecification { home, metadata, site }
                 .publish(project.as_str(), writer)
                 .await?;
         }
@@ -286,9 +297,9 @@ async fn committed(view: &RevisionView, path: &str) -> Result<Option<String>> {
 
 /// One ontology's specification, built in its own graph.
 struct DiscoveredSpecification<'a> {
-    home:       &'a OntologyHome,
-    metadata:   &'a SpecificationMetadata,
-    site_title: &'a str,
+    home:     &'a OntologyHome,
+    metadata: &'a SpecificationMetadata,
+    site:     HostSite<'a>,
 }
 
 impl DiscoveredSpecification<'_> {
@@ -315,7 +326,7 @@ impl DiscoveredSpecification<'_> {
              label or definition as a gap, and has not been reviewed or \
              approved.",
             self.home.relative.replace('`', "'"),
-            self.site_title
+            self.site.title
         );
         let result = async {
             let mut stream = writer
@@ -452,21 +463,24 @@ impl DiscoveredSpecification<'_> {
             (
                 &authority,
                 NamedNode::new(RDFS_LABEL)?,
-                text(self.site_title),
+                text(self.site.title),
             ),
             (
                 &authority,
                 term("shortName"),
-                text(self.site_title),
+                text(self.site.title),
             ),
             (
                 &authority,
                 term("slug"),
-                text(Slug::from_text(self.site_title)?.as_str()),
+                text(Slug::from_text(self.site.title)?.as_str()),
             ),
         ];
         if let Some(license) = &self.metadata.license {
             facts.push((target, term("license"), license.clone().into()));
+        }
+        for renderer in self.site.disabled.renderers() {
+            facts.push((&profile, term("disableRenderer"), renderer.into()));
         }
         Ok(facts
             .into_iter()
