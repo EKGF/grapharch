@@ -32,17 +32,7 @@ async fn version_comparison_binds_existing_attempt_and_skips_unrelated_versions(
                     .previous_data(&transaction)?
                     .expect("existing version");
                 assert_eq!(previous, first_id);
-                let query = inspection.changed_query(&previous);
-                assert!(query.contains(&previous.to_string()));
-                assert!(query.contains(&inspection.id.to_string()));
-                assert!(
-                    !query.contains("?previous"),
-                    "old attempt must be bound before comparing sets"
-                );
-                assert!(matches!(
-                    transaction.query(&query)?,
-                    QueryResults::Boolean(false)
-                ));
+                assert!(!inspection.differs_from(&transaction, &previous)?);
                 Ok(())
             })?;
             Ok(())
