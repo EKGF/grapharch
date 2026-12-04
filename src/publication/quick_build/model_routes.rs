@@ -106,34 +106,31 @@ impl ModelRoutes {
                 routes.insert(source.relative.clone(), route.to_owned());
             }
             if let Some((kind, root)) = &source.model {
-                {
-                    match Self::naming(source, *kind, root.as_ref()).await? {
-                        Some((index, root)) => {
-                            let (slug, declared) = Self::slug(
-                                source, &root, permalinks, &registry,
-                            )
-                            .await?;
-                            named.push(Named {
-                                relative: source.relative.clone(),
-                                index,
-                                root,
-                                slug,
-                                declared,
-                                pinned: permalink.is_some(),
-                            });
-                        },
-                        None if permalink.is_some() => {},
-                        None => {
-                            routes.insert(
-                                source.relative.clone(),
-                                format!(
-                                    "{}{}",
-                                    kind.route(),
-                                    SourcePath::new(&source.relative)?.as_str()
-                                ),
-                            );
-                        },
-                    }
+                match Self::naming(source, *kind, root.as_ref()).await? {
+                    Some((index, root)) => {
+                        let (slug, declared) =
+                            Self::slug(source, &root, permalinks, &registry)
+                                .await?;
+                        named.push(Named {
+                            relative: source.relative.clone(),
+                            index,
+                            root,
+                            slug,
+                            declared,
+                            pinned: permalink.is_some(),
+                        });
+                    },
+                    None if permalink.is_some() => {},
+                    None => {
+                        routes.insert(
+                            source.relative.clone(),
+                            format!(
+                                "{}{}",
+                                kind.route(),
+                                SourcePath::new(&source.relative)?.as_str()
+                            ),
+                        );
+                    },
                 }
             }
         }
