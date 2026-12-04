@@ -36,7 +36,7 @@ pub(super) fn resolve<'a>(
                 let destination = match links.get(original) {
                     Some(value) => value.clone(),
                     None => {
-                        let value = link(original)?;
+                        let value = svg::page_relative(link(original)?);
                         links.insert(original.clone(), value.clone());
                         value
                     },

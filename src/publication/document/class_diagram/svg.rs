@@ -12,6 +12,25 @@ pub(crate) fn xml(value: &str) -> String {
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
 }
+/// A resolved page link in the form diagrams accept: a path relative to the
+/// page, such as one from the site's root page (`data/x/#a`), is spelled
+/// `./data/x/#a`; fragments, dot-relative paths and absolute URLs stay.
+pub(crate) fn page_relative(value: String) -> String {
+    let scheme = value
+        .split_once(':')
+        .is_some_and(|(scheme, _)| !scheme.contains(['/', '#', '?']));
+    if value.is_empty() ||
+        scheme ||
+        value.starts_with(['#', '/']) ||
+        value.starts_with("./") ||
+        value.starts_with("../")
+    {
+        value
+    } else {
+        format!("./{value}")
+    }
+}
+
 pub(crate) fn safe_link(value: &str) -> Result<()> {
     anyhow::ensure!(
         !value.chars().any(char::is_control) && !value.contains('\\'),
@@ -154,4 +173,19 @@ pub(crate) fn draw(projection: &Projection, links: bool) -> Result<String> {
 /// The retained plain-language description of the drawn UML elements.
 pub(crate) fn description(projection: &Projection) -> Result<String> {
     Ok(projection.description.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{page_relative, safe_link};
+
+    #[test]
+    fn links_from_the_root_page_are_accepted_as_dot_relative() {
+        let link = page_relative("data/ontologies/part002/#prop-286".into());
+        assert_eq!(link, "./data/ontologies/part002/#prop-286");
+        safe_link(&link).unwrap();
+        for kept in ["#a", "./a/", "../a/#b", "https://example.org/x#y"] {
+            assert_eq!(page_relative(kept.into()), kept);
+        }
+    }
 }
