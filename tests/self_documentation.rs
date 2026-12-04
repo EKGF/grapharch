@@ -907,7 +907,8 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
         "the Overview lists the module"
     );
     let module =
-        read("data/ontologies/ga/other-ontology-website-presentation").await?;
+        read("data/ontologies/ga/other/ontology/website-presentation.ttl")
+            .await?;
     let part_of = module
         .select(&selector("main"))
         .map(|main| main.text().collect::<String>())
