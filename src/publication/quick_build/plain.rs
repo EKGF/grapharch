@@ -69,6 +69,10 @@ pub(super) async fn plain(
         let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
         for path in &inventory.files {
             let mut data_only = false;
+            if crate::publication::collect::api::supported(path) {
+                inputs.push(Arc::new(crate::publication::collect::api::ApiFile::new(&project, &inventory.root, path)?));
+                data_only = true;
+            }
             if let Some(data) = crate::publication::collect::data_file::DataFile::new(
                 &project,
                 &inventory.root,

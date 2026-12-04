@@ -1,0 +1,56 @@
+use super::*;
+#[test]
+fn openapi_inheritance_and_local_parameter_references() -> Result<()> {
+    let apis = openapi::parse(
+        r##"openapi: 3.1.0
+info: {title: Test, version: '1'}
+security: [{bearer: []}]
+paths:
+  /pets:
+    parameters: [{$ref: '#/components/parameters/Limit'}]
+    get:
+      responses: {'200': {description: OK}}
+components:
+  parameters:
+    Limit: {name: limit, in: query, schema: {type: integer}}
+"##,
+    )?;
+    assert!(apis[0].operations[0].detail.contains("limit"));
+    assert!(apis[0].operations[0].detail.contains("bearer"));
+    assert!(openapi::parse("openapi: 3.1.0\ninfo: {title: Test}\npaths: {/x: {$ref: 'https://example.org/x'}}").is_err());
+    Ok(())
+}
+#[test]
+fn framework_names_are_not_matched_by_decorator_spelling_alone() -> Result<()> {
+    assert!(
+        fastapi::parse(
+            "from other import FastAPI\napp = FastAPI()\n@app.get('/x')\ndef \
+             x(): pass\n"
+        )?
+        .is_empty()
+    );
+    assert!(
+        axum::parse(
+            "use other::Router;\nfn app() { Router::new().route(\"/x\", \
+             get(x)); }"
+        )?
+        .is_empty()
+    );
+    Ok(())
+}
+#[test]
+fn dynamic_paths_are_diagnostics_not_guessed_operations() -> Result<()> {
+    let apis = fastapi::parse(
+        "from fastapi import FastAPI\napp=FastAPI()\n@app.get(PREFIX + \
+         '/x')\ndef x(): pass\n",
+    )?;
+    assert!(apis[0].operations.is_empty());
+    assert!(apis[0].diagnostics[0].contains("dynamic path"));
+    let apis = axum::parse(
+        "use axum::{Router, routing::get};\nfn app() -> Router { \
+         Router::new().route(PATH, get(x)) }",
+    )?;
+    assert!(apis[0].operations.is_empty());
+    assert!(apis[0].diagnostics[0].contains("route path"));
+    Ok(())
+}

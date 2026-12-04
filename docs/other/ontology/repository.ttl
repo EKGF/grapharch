@@ -961,3 +961,19 @@ ga:rustDocScope a owl:DatatypeProperty ;
     skos:definition "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
     dct:description "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
     rdfs:domain ga:RustDeclaration ; rdfs:range xsd:string .
+
+# Static HTTP API evidence, independent of generated Code pages or deployment.
+ga:Api a owl:Class ; rdfs:label "API declaration"@en .
+ga:ApiOperation a owl:Class ; rdfs:label "HTTP operation declaration"@en .
+ga:api a owl:ObjectProperty ; rdfs:range ga:Api .
+ga:apiOperation a owl:ObjectProperty ; rdfs:domain ga:Api ; rdfs:range ga:ApiOperation .
+ga:apiKey a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiTitle a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiFramework a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:httpMethod a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:httpPath a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiSummary a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiContract a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiHandler a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiDiagnostic a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "A static-resolution limitation attached to the source API declaration, retained and displayed without inventing missing details."@en .

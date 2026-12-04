@@ -4,6 +4,7 @@
 mod abbreviations;
 pub(crate) mod adr;
 mod anchors;
+pub(crate) mod api;
 mod authored;
 pub(crate) mod authored_use_cases;
 mod badge_images;

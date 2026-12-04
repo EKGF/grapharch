@@ -96,3 +96,10 @@ ga:SchemasSection a ga:Section ;
     dct:description "Database and data schemas: SQL DDL, JSON Schema, Avro, Protobuf, GraphQL, XSD, OpenAPI and ORM models, read without running them."@en ;
     ga:sectionOf ga:DataChapter ;
     ga:sectionOrder 60 .
+
+
+ga:ApiSubsection a ga:SiteSubsection ;
+    rdfs:label "API"@en ;
+    dct:description "HTTP APIs observed in specifications and framework declarations."@en ;
+    ga:subsectionOf ga:CodeChapter ;
+    ga:sectionOrder 30 .

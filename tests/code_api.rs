@@ -1,0 +1,136 @@
+//! API operations remain documentable without their original sources.
+use {
+    anyhow::Result,
+    grapharch::publication::{
+        dataset::Dataset,
+        quick_build::{BuildOptions, BuildRequest},
+        render::{PublishOutcome, Publisher},
+    },
+    tokio::fs,
+};
+
+#[tokio::test]
+async fn openapi_operations_survive_export_and_source_removal() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    fs::write(source.path().join("README.md"), "# Pet service\n").await?;
+    fs::write(
+        source.path().join("openapi.yaml"),
+        r##"openapi: 3.1.0
+info: {title: Pet service, version: '1'}
+paths:
+  /pets/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      operationId: getPet
+      summary: Find a pet
+      description: Returns the selected pet.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: A pet
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pet'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  schemas:
+    Pet: {type: object, properties: {name: {type: string}}}
+"##,
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let (dataset, plan) = BuildRequest {
+        source:  source.path().into(),
+        output:  output.path().join("build"),
+        options: BuildOptions::offline(),
+    }
+    .collect()
+    .await?;
+    let archive = output.path().join("archive.nq");
+    dataset.export(archive.clone()).await?;
+    source.close()?;
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    let PublishOutcome::Published(site) = Publisher::new(restored)
+        .render(&plan, output.path())
+        .await?
+    else {
+        panic!("expected site")
+    };
+    let api =
+        fs::read_to_string(site.directory.join("code/api/index.html")).await?;
+    assert!(api.contains("GET /pets/{id}"));
+    let operation = fs::read_to_string(site.directory.join(
+        "code/api/openapi.yaml/openapi/get/~2fpets~2f~7bid~7d/index.html",
+    ))
+    .await?;
+    assert!(operation.contains("bearerAuth"));
+    assert!(operation.contains("Returns the selected pet."));
+    assert!(operation.contains("integer"));
+    let graph = fs::read_to_string(output.path().join("archive.nq")).await?;
+    assert!(graph.contains("ApiOperation"));
+    assert!(graph.contains("bearerAuth"));
+    assert!(graph.contains("#/components/schemas/Pet"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn framework_routes_are_collected_without_executing_code() -> Result<()> {
+    for (file, body, path, framework) in [
+        (
+            "app.py",
+            "from fastapi import FastAPI, APIRouter\nfrom pydantic import \
+             BaseModel\napp = FastAPI()\nrouter = \
+             APIRouter(prefix='/pets')\nclass Pet(BaseModel):\n    name: \
+             str\n@router.get('/{id}', response_model=Pet)\nasync def \
+             get_pet(id: int) -> Pet:\n    return \
+             Pet(name='x')\napp.include_router(router, prefix='/v1')\nraise \
+             RuntimeError('must never execute')\n",
+            "/v1/pets/{id}",
+            "FastAPI",
+        ),
+        (
+            "api.rs",
+            "use axum::{Router, routing::get};\nfn app() -> Router { \
+             Router::new().nest(\"/v1\", Router::new().route(\"/pets/{id}\", \
+             get(get_pet))) }\nasync fn get_pet() -> String { \
+             unimplemented!() }\n",
+            "/v1/pets/{id}",
+            "Axum",
+        ),
+    ] {
+        let source = tempfile::tempdir()?;
+        fs::write(source.path().join("README.md"), "# Service\n").await?;
+        fs::write(source.path().join(file), body).await?;
+        let output = tempfile::tempdir()?;
+        let (dataset, plan) = BuildRequest {
+            source:  source.path().into(),
+            output:  output.path().join("build"),
+            options: BuildOptions::offline(),
+        }
+        .collect()
+        .await?;
+        let graph = output.path().join("archive.nq");
+        dataset.export(graph.clone()).await?;
+        source.close()?;
+        let restored = Dataset::memory()?;
+        restored.import(graph).await?;
+        let PublishOutcome::Published(site) = Publisher::new(restored)
+            .render(&plan, output.path())
+            .await?
+        else {
+            panic!("site expected")
+        };
+        let api =
+            fs::read_to_string(site.directory.join("code/api/index.html"))
+                .await?;
+        assert!(
+            api.contains(path),
+            "missing composed route for {framework}"
+        );
+        assert!(api.contains(framework));
+    }
+    Ok(())
+}

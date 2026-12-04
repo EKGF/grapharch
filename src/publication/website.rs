@@ -184,6 +184,21 @@ pub(crate) async fn collect_with_configuration(
                 work.push(scan.provenance);
             }
         }
+        for path in super::source_walk::SourceWalk::new(
+            &source,
+            super::collect::api::supported,
+        )
+        .configured(&view, &project_id)
+        .await?
+        .files()
+        .await?
+        {
+            work.push(Arc::new(super::collect::api::ApiFile::new(
+                &project_id,
+                &source,
+                &path,
+            )?));
+        }
         work.extend(pages);
         collect_all(work, &writer, concurrency).await?;
 

@@ -121,7 +121,7 @@ impl Inventory {
             if configuration.as_deref() == Some(path) {
                 return false;
             }
-            quick_source(path) ||
+            quick_source(path) || crate::publication::collect::api::supported(path) ||
                 path.strip_prefix(&root).ok().is_some_and(|relative| {
                     Document::at(relative).is_some() ||
                         crate::publication::collect::data_file::DataFormat::of(
