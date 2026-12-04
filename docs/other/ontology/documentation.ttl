@@ -8,24 +8,36 @@ doc:DocumentableEntity a owl:Class ;
     rdfs:comment "Any entity that can be documented" .
 
 doc:hasDescription a owl:DatatypeProperty ;
+    rdfs:label "Has description" ;
+    rdfs:comment "The prose description of a documentable entity." ;
     rdfs:domain doc:DocumentableEntity ;
     rdfs:range rdfs:Literal .
 
 doc:hasExample a owl:DatatypeProperty ;
+    rdfs:label "Has example" ;
+    rdfs:comment "An example that illustrates a documentable entity." ;
     rdfs:domain doc:DocumentableEntity ;
     rdfs:range rdfs:Literal .
 
 doc:relatedTo a owl:ObjectProperty ;
+    rdfs:label "Related to" ;
+    rdfs:comment "Another documentable entity this one relates to." ;
     rdfs:domain doc:DocumentableEntity ;
     rdfs:range doc:DocumentableEntity .
 
 doc:Class a owl:Class ;
+    rdfs:label "Class" ;
+    rdfs:comment "A documentable class." ;
     rdfs:subClassOf doc:DocumentableEntity .
 
 doc:Property a owl:Class ;
+    rdfs:label "Property" ;
+    rdfs:comment "A documentable property." ;
     rdfs:subClassOf doc:DocumentableEntity .
 
 doc:hasSourceLocation a owl:DatatypeProperty ;
+    rdfs:label "Has source location" ;
+    rdfs:comment "Where a documentable entity is defined in its source." ;
     rdfs:domain doc:DocumentableEntity ;
     rdfs:range rdfs:Literal .
 

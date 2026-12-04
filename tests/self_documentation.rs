@@ -178,7 +178,8 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         "Documentation",
         "Collectors",
         "Renderers",
-        "Gallery"
+        "Gallery",
+        "Data"
     ]);
 
     assert!(!home.contains("language-mermaid"));
@@ -376,9 +377,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     .await?;
     assert!(guide.contains("grapharch-revision"));
     assert!(!guide.contains("href=\"../other/ontology/publication.ttl\""));
-    assert!(site.join("other/ontology/publication.ttl").exists());
+    // The ontology's source file is documented by its Data page.
+    assert!(site.join("data/ontologies/ga/index.html").exists());
     assert!(publication.manifest.files.len() > 50);
-    assert!(publication.manifest.diagnostics.is_empty());
+    assert!(
+        publication.manifest.diagnostics.is_empty(),
+        "{:?}",
+        publication.manifest.diagnostics
+    );
     if std::env::var_os("GRAPHARCH_SELFDOC_PREVIEW").is_some() {
         copy_documentation(site, &root.join("output/homepage-review/site"))?;
     }
@@ -878,16 +884,40 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
     for ontology in [
         "GraphArch documentation and publication ontology",
         "GraphArch reasoning provenance",
-        "website-presentation.ttl",
     ] {
         assert!(
-            listed.iter().any(|label| {
-                label.contains(ontology) ||
-                    label.to_lowercase().contains(&ontology.to_lowercase())
-            }),
+            listed.iter().any(|label| label.contains(ontology)),
             "{ontology} under Data → Ontologies: {listed:?}"
         );
     }
+    // A module whose terms the publication ontology defines is one of its
+    // files, listed on its Overview rather than in the sidebar.
+    assert!(
+        !listed
+            .iter()
+            .any(|label| label.contains("website-presentation")),
+        "{listed:?}"
+    );
+    let overview = publication
+        .select(&selector("main"))
+        .map(|main| main.text().collect::<String>())
+        .collect::<String>();
+    assert!(
+        overview.contains("other/ontology/website-presentation.ttl"),
+        "the Overview lists the module"
+    );
+    let module =
+        read("data/ontologies/ga/other-ontology-website-presentation").await?;
+    let part_of = module
+        .select(&selector("main"))
+        .map(|main| main.text().collect::<String>())
+        .collect::<String>();
+    assert!(
+        part_of.contains(
+            "Part of GraphArch documentation and publication ontology"
+        ),
+        "the module page names its ontology"
+    );
     let href = publication
         .select(&selector("main a"))
         .find(|a| a.text().collect::<String>() == "Read the specification")
