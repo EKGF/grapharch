@@ -83,7 +83,7 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
         // fixture's crate is publishable), linking the overview; it is not
         // repeated inside its own tree.
         let tree = html
-            .split("data-section=\"https://ekgf.org/ontology/grapharch#CodeSection\">")
+            .split("data-section=\"https://ekgf.org/ontology/grapharch#CodeChapter\">")
             .nth(1)
             .unwrap()
             .split("<p class=\"repository-eyebrow\">")
@@ -341,7 +341,7 @@ async fn configured_themes_keep_code_outside_authored_sections() -> Result<()> {
             "{theme}: missing Code tab"
         );
         assert!(
-            html.contains("grapharch#CodeSection"),
+            html.contains("grapharch#CodeChapter"),
             "{theme}: missing code hierarchy"
         );
         assert!(

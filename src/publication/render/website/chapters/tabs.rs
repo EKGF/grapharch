@@ -1,16 +1,16 @@
-//! Header tabs: one per section with content, in catalogue order.
+//! Header tabs: one per chapter with content, in catalogue order.
 use {
-    super::SiteSections,
+    super::Chapters,
     crate::publication::{
+        chapter::ChapterIri,
         render::markup::html_escape as esc,
-        site_section::SectionIri,
     },
 };
 
-/// The page whose section is the current tab.
+/// The page whose chapter is the current tab.
 #[derive(Clone, Copy)]
-pub(in crate::publication::render::website) enum ActiveSection<'a> {
-    /// A selected page, in its placed section or Documentation.
+pub(in crate::publication::render::website) enum ActiveChapter<'a> {
+    /// A selected page, in its placed chapter or Documentation.
     Page(&'a str),
     /// A page of the repository area.
     Repository,
@@ -21,45 +21,45 @@ pub(in crate::publication::render::website) enum ActiveSection<'a> {
 pub(in crate::publication::render::website) struct TabSet {
     /// Authored primary navigation replaces the Documentation tab.
     pub(in crate::publication::render::website) documentation: bool,
-    /// The repository facts publish the Repository section.
+    /// The repository facts publish the Repository chapter.
     pub(in crate::publication::render::website) repository:    bool,
 }
 
-impl SiteSections {
-    fn active(&self, active: ActiveSection<'_>) -> Option<SectionIri> {
+impl Chapters {
+    fn active(&self, active: ActiveChapter<'_>) -> Option<ChapterIri> {
         match active {
-            ActiveSection::Page(page) if self.project.contains(page) => None,
-            ActiveSection::Page(page) => {
+            ActiveChapter::Page(page) if self.project.contains(page) => None,
+            ActiveChapter::Page(page) => {
                 Some(
-                    self.section(page)
+                    self.chapter(page)
                         .cloned()
-                        .unwrap_or_else(SectionIri::documentation),
+                        .unwrap_or_else(ChapterIri::documentation),
                 )
             },
-            ActiveSection::Repository => Some(SectionIri::repository()),
+            ActiveChapter::Repository => Some(ChapterIri::repository()),
         }
     }
 
-    /// The tab links, each an `<a>` element, in section order.
+    /// The tab links, each an `<a>` element, in chapter order.
     pub(in crate::publication::render::website) fn tab_links(
         &self,
         prefix: &str,
-        active: ActiveSection<'_>,
+        active: ActiveChapter<'_>,
         tabs: TabSet,
     ) -> Vec<String> {
-        self.links(prefix, active, |section| {
-            if *section == SectionIri::project() {
+        self.links(prefix, active, |chapter| {
+            if *chapter == ChapterIri::project() {
                 // The header lists the project pages by their own titles.
                 false
-            } else if *section == SectionIri::documentation() {
+            } else if *chapter == ChapterIri::documentation() {
                 // Beside a project home page the Documentation tab leads to
                 // the README, even after authored primary navigation.
-                (tabs.documentation || self.shortcuts.route(section).is_some()) &&
-                    self.present.contains(section)
-            } else if *section == SectionIri::repository() {
+                (tabs.documentation || self.shortcuts.route(chapter).is_some()) &&
+                    self.present.contains(chapter)
+            } else if *chapter == ChapterIri::repository() {
                 tabs.repository
             } else {
-                self.present.contains(section)
+                self.present.contains(chapter)
             }
         })
     }
@@ -68,10 +68,10 @@ impl SiteSections {
     pub(in crate::publication::render::website) fn repository_tab(
         &self,
         prefix: &str,
-        active: ActiveSection<'_>,
+        active: ActiveChapter<'_>,
     ) -> String {
-        self.links(prefix, active, |section| {
-            *section == SectionIri::repository()
+        self.links(prefix, active, |chapter| {
+            *chapter == ChapterIri::repository()
         })
         .concat()
     }
@@ -79,39 +79,39 @@ impl SiteSections {
     fn links(
         &self,
         prefix: &str,
-        active: ActiveSection<'_>,
-        include: impl Fn(&SectionIri) -> bool,
+        active: ActiveChapter<'_>,
+        include: impl Fn(&ChapterIri) -> bool,
     ) -> Vec<String> {
         let active = self.active(active);
         self.catalogue
-            .sections()
+            .chapters()
             .iter()
-            .filter(|section| include(&section.iri))
-            .map(|section| {
+            .filter(|chapter| include(&chapter.iri))
+            .map(|chapter| {
                 format!(
                     "<a href=\"{prefix}{}\"{}>{}</a>",
                     esc(self
                         .shortcuts
-                        .route(&section.iri)
-                        .unwrap_or(section.route.as_str())),
-                    if active.as_ref() == Some(&section.iri) {
+                        .route(&chapter.iri)
+                        .unwrap_or(chapter.route.as_str())),
+                    if active.as_ref() == Some(&chapter.iri) {
                         " aria-current=\"page\""
                     } else {
                         ""
                     },
-                    esc(&section.label)
+                    esc(&chapter.label)
                 )
             })
             .collect()
     }
 
-    /// The Repository section's label, which the repository area shows.
+    /// The Repository chapter's label, which the repository area shows.
     pub(in crate::publication::render::website) fn repository_label(
         &self,
     ) -> &str {
         self.catalogue
-            .section(&SectionIri::repository())
-            .expect("the section catalogue declares the Repository section")
+            .chapter(&ChapterIri::repository())
+            .expect("the chapter catalogue declares the Repository chapter")
             .label
             .as_str()
     }

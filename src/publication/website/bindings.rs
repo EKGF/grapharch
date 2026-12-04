@@ -59,10 +59,8 @@ pub(crate) async fn bind(
     .await?;
     crate::publication::document::specs::document(dataset, writer, project)
         .await?;
-    crate::publication::document::site_sections::document(
-        dataset, writer, project,
-    )
-    .await?;
+    crate::publication::document::chapters::document(dataset, writer, project)
+        .await?;
     super::navigation::bind(dataset, writer, project).await?;
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -92,7 +90,7 @@ pub(crate) async fn bind(
                 1
             ),
             sectioned = view.pattern(
-                &format!("?fragment {} ?section", term("siteSection")),
+                &format!("?fragment {} ?section", term("chapter")),
                 2
             ),
             licence = view.pattern(
@@ -144,8 +142,8 @@ pub(crate) async fn bind(
             stream
                 .write(Quad::new(
                     fragment.clone(),
-                    term("siteSection"),
-                    crate::publication::site_section::SectionIri::documentation()
+                    term("chapter"),
+                    crate::publication::chapter::ChapterIri::documentation()
                         .as_named_node()
                         .clone(),
                     GraphName::DefaultGraph,
@@ -157,7 +155,7 @@ pub(crate) async fn bind(
                 order <=
                     256 + crate::publication::document::code::MAX_PAGES
                         as u32,
-            "website exceeds authored or generated section page budget"
+            "website exceeds authored or generated chapter page budget"
         );
         let component = identity("website-component", &[
             target.as_str(),

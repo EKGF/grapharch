@@ -1,8 +1,8 @@
-//! A section's sidebar: each subsection with pages is a top-level branch,
+//! A chapter's sidebar: each subsection with pages is a top-level branch,
 //! headed by its index page, over the subsection's page tree. It renders
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
-    super::SiteSections,
+    super::Chapters,
     crate::publication::render::{
         markup::html_escape as esc,
         website::sidebar_tree::{SidebarLink, group},
@@ -14,7 +14,7 @@ use {
 /// Deepest page tree a subsection may nest.
 const MAX_DEPTH: usize = 64;
 
-impl SiteSections {
+impl Chapters {
     /// The sidebar of a page outside Documentation, or `None` for a
     /// Documentation page.
     pub(in crate::publication::render::website) fn sidebar(
@@ -22,7 +22,7 @@ impl SiteSections {
         active: &str,
         prefix: &str,
     ) -> Result<Option<String>> {
-        let Some(section) = self.section(active) else {
+        let Some(chapter) = self.chapter(active) else {
             return Ok(None)
         };
         let mut ancestors = BTreeSet::new(); // bounded: MAX_DEPTH + 2 pages.
@@ -30,12 +30,12 @@ impl SiteSections {
         while let Some(id) = cursor {
             ensure!(
                 ancestors.len() <= MAX_DEPTH + 1 && ancestors.insert(id),
-                "cycle or excessive section navigation depth at {id}"
+                "cycle or excessive chapter navigation depth at {id}"
             );
             cursor = self.pages.get(id).and_then(|p| p.parent.as_deref());
         }
         let mut groups = String::new();
-        for subsection in self.catalogue.subsections_of(section) {
+        for subsection in self.catalogue.subsections_of(chapter) {
             let Some((index, page)) = self.pages.iter().find(|(_, page)| {
                 page.membership.index &&
                     page.membership.subsection.as_ref() ==
@@ -65,7 +65,7 @@ impl SiteSections {
         }
         Ok(Some(format!(
             "<div class=\"section-sidebar\" data-section=\"{}\">{groups}</div>",
-            esc(section.as_str())
+            esc(chapter.as_str())
         )))
     }
 
@@ -79,7 +79,7 @@ impl SiteSections {
     ) -> Result<String> {
         ensure!(
             depth <= MAX_DEPTH,
-            "section navigation depth exceeded"
+            "chapter navigation depth exceeded"
         );
         let page = &self.pages[id];
         let link = SidebarLink {

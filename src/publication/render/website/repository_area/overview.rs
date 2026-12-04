@@ -1,4 +1,4 @@
-//! The Repository section's landing page: one row per repository topic.
+//! The Repository chapter's landing page: one row per repository topic.
 use {
     super::{Area, Topic},
     crate::publication::render::{
@@ -80,7 +80,7 @@ impl Area {
              th><th>Summary</th></tr></thead><tbody>{rows}</tbody></table>"
         );
         let id = Self::overview_id(plan);
-        let title = header.sections.repository_label();
+        let title = header.chapters.repository_label();
         let navigation = catalog.report_navigation(&id, prefix);
         let html = shell::render(plan, header, shell::Page {
             home: false,

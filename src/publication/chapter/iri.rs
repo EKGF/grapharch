@@ -1,36 +1,36 @@
-//! Distinct identities for sections and subsections, so neither can be passed
+//! Distinct identities for chapters and subsections, so neither can be passed
 //! where the other, or an arbitrary resource, is expected.
 use {crate::publication::term, oxrdf::NamedNode, std::fmt};
 
-/// The IRI of a `ga:SiteSection`.
+/// The IRI of a `ga:Chapter`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct SectionIri(NamedNode);
+pub(crate) struct ChapterIri(NamedNode);
 
-impl SectionIri {
+impl ChapterIri {
     pub(crate) fn new(iri: NamedNode) -> Self { Self(iri) }
 
-    /// `ga:DocumentationSection`, the section of authored pages, whose
+    /// `ga:DocumentationChapter`, the chapter of authored pages, whose
     /// landing page is the home page.
-    pub(crate) fn documentation() -> Self { Self(term("DocumentationSection")) }
+    pub(crate) fn documentation() -> Self { Self(term("DocumentationChapter")) }
 
-    /// `ga:ProjectSection`, the authored project pages a project home page
-    /// leads; the header lists them itself, so the section has no tab.
-    pub(crate) fn project() -> Self { Self(term("ProjectSection")) }
+    /// `ga:ProjectChapter`, the authored project pages a project home page
+    /// leads; the header lists them itself, so the chapter has no tab.
+    pub(crate) fn project() -> Self { Self(term("ProjectChapter")) }
 
-    /// `ga:SpecsSection`, the rendered specification editions a website
+    /// `ga:SpecsChapter`, the rendered specification editions a website
     /// publishes.
-    pub(crate) fn specs() -> Self { Self(term("SpecsSection")) }
+    pub(crate) fn specs() -> Self { Self(term("SpecsChapter")) }
 
-    /// `ga:RepositorySection`, whose pages the website renders from the
+    /// `ga:RepositoryChapter`, whose pages the website renders from the
     /// repository facts.
-    pub(crate) fn repository() -> Self { Self(term("RepositorySection")) }
+    pub(crate) fn repository() -> Self { Self(term("RepositoryChapter")) }
 
     pub(crate) fn as_named_node(&self) -> &NamedNode { &self.0 }
 
     pub(crate) fn as_str(&self) -> &str { self.0.as_str() }
 }
 
-impl fmt::Display for SectionIri {
+impl fmt::Display for ChapterIri {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { self.0.fmt(f) }
 }
 

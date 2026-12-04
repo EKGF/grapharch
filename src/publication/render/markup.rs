@@ -464,7 +464,7 @@ pub(super) fn heading_level(logical: usize) -> (usize, String) {
     (logical.min(6), attributes)
 }
 
-/// Emit the same escaped, linked heading for authored and generated sections.
+/// Emit the same escaped, linked heading for authored and generated chapters.
 pub(super) fn structural_heading(
     logical_level: usize,
     title: &str,

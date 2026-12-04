@@ -73,7 +73,7 @@ validation are dropped with an issue, never published.
 
 - The **quality-issues report** (`quality-issues.html`) lists every issue,
   grouped by code, with its location and suggested fix. On a repository site it
-  is part of the Repository section as *Quality issues (N)*.
+  is part of the Repository chapter as *Quality issues (N)*.
 - The **footer** of every page except the home page links the report, with its
   count, when there are issues. A clean build has no report and no link.
 - `documentation.nq` records each issue as RDF, so issues can be queried beside

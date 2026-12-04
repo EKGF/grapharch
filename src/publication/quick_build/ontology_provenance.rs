@@ -1,4 +1,4 @@
-//! Whether each ontology of the Data section is vendored or the project's
+//! Whether each ontology of the Data chapter is vendored or the project's
 //! own, decided against the shipped known-vocabulary registry, the forge
 //! repository the build documents and the site overlay's declarations, and
 //! recorded with its evidence in the website's graph. It is decided before

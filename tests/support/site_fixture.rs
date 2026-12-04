@@ -1,4 +1,4 @@
-//! Build a `tests/fixtures/site-sections` fixture with `grapharch build` and
+//! Build a `tests/fixtures/chapters` fixture with `grapharch build` and
 //! read the generated pages.
 // Several test crates include this module; each uses a subset of it.
 #![allow(dead_code)]
@@ -11,7 +11,7 @@ use {
 
 const FIXTURES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/site-sections"
+    "/tests/fixtures/chapters"
 );
 
 fn copy(from: &Path, to: &Path) {

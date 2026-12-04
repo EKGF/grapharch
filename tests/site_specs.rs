@@ -1,6 +1,6 @@
-//! The Specs section: a zero-configuration build reads publication
+//! The Specs chapter: a zero-configuration build reads publication
 //! definitions found by content, renders their specifications from the
-//! current sources in their own layout, and lists them in a Specs section
+//! current sources in their own layout, and lists them in a Specs chapter
 //! that skips any level with a single choice.
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
@@ -22,7 +22,7 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
     let built = build("specs-single").await?;
     let site = built.site();
     let home = page(&site, "");
-    // Specs leads the generated sections and opens the one edition directly.
+    // Specs leads the generated chapters and opens the one edition directly.
     assert_eq!(tabs(&home), [
         "Specs",
         "Documentation",
@@ -274,7 +274,7 @@ async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
         texts(&page(&site, ""), ".primary-navigation a"),
         ["Finance", "Why Finance?", "Documentation"]
     );
-    // Project pages use the project layout; generated sections the sidebar.
+    // Project pages use the project layout; generated chapters the sidebar.
     for project in ["index.html", "why/index.html"] {
         let page = html(&site, project);
         assert!(page.contains("project-hero"), "{project}");

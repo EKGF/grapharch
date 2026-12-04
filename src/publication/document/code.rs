@@ -22,7 +22,7 @@ pub(crate) const MAX_PAGES: usize = 8192;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 
 /// The Code subsections this documentor contributes, declared in
-/// `site-sections.ttl`.
+/// `chapters.ttl`.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Subsection {
     #[default]

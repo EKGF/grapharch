@@ -8,7 +8,7 @@ grapharch:
 
 When a repository build collects Rust or Python code, the website adds the
 **Code** section to its primary navigation (see
-[Website sections](site-sections.md)). Its landing page at `/code/` counts and
+[Chapters](chapters.md)). Its landing page at `/code/` counts and
 links each subsection: **Deliverables** (see below), then **Modules**.
 **Code → Modules** shows the complete module tree.
 The sidebar’s **Modules** heading links to the overview, with package and module
@@ -57,7 +57,7 @@ Deliverable URLs are `/code/deliverables/<kind>/<name>/`, with kind one of
 
 Rust routes include the Cargo package, target kind, qualified name and item kind:
 
-- `/code/` — the Code section landing page.
+- `/code/` — the Code chapter landing page.
 - `/code/deliverables/` — the deliverables overview.
 - `/code/modules/` — the module overview.
 - `/code/rust/catalog/library/modules/catalog/parser/` — a Rust module.

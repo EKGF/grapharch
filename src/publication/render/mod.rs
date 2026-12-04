@@ -229,7 +229,7 @@ impl Publisher {
     }
 
     /// Show `bar` atop every page of a specification edition, which a
-    /// website publishes in its Specs section.
+    /// website publishes in its Specs chapter.
     pub fn with_site_bar(mut self, bar: SiteBar) -> Self {
         self.site_bar = Some(bar);
         self

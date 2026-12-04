@@ -2,7 +2,7 @@
 //! Any discovered RDF file that declares GraphArch publication resources is
 //! configuration: it is never listed as data, and the specifications its
 //! selected projects declare are built from the current commit and listed
-//! in the Specs section.
+//! in the Specs chapter.
 mod build;
 mod detect;
 mod facts;

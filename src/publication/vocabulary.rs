@@ -35,7 +35,7 @@ const DECLARATIONS: [&str; 20] = [
     include_str!("../../docs/other/ontology/themes.ttl"),
     include_str!("../../docs/other/ontology/mkdocs-import.ttl"),
     include_str!("../../docs/other/ontology/website-presentation.ttl"),
-    include_str!("../../docs/other/ontology/site-sections.ttl"),
+    include_str!("../../docs/other/ontology/chapters.ttl"),
     include_str!("../../docs/other/ontology/data.ttl"),
     include_str!("../../docs/other/ontology/vendoring.ttl"),
 ];

@@ -1,4 +1,4 @@
-//! How the Specs section presents its specifications: a level with a single
+//! How the Specs chapter presents its specifications: a level with a single
 //! choice is skipped.
 use {
     super::{

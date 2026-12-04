@@ -34,7 +34,7 @@ fn ontology() -> Result<Store> {
         include_bytes!("../docs/other/ontology/mkdocs-import.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/website-presentation.ttl")
             .as_slice(),
-        include_bytes!("../docs/other/ontology/site-sections.ttl").as_slice(),
+        include_bytes!("../docs/other/ontology/chapters.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/data.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/vendoring.ttl").as_slice(),
     ] {
@@ -210,7 +210,7 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                  ga:RdfFormat ga:CoverElement ga:DateFormat ga:DocumentType \
                  ga:ConformanceLanguage ga:ReferenceKind ga:ReferenceForm \
                  ga:PackageEcosystem ga:Forge ga:ReferenceContext \
-                 ga:RepositoryVisibility ga:PageRegion ga:SiteSection \
+                 ga:RepositoryVisibility ga:PageRegion ga:Chapter \
                  ga:SiteSubsection ga:ModelingLevel }}"
             ),
         )? {

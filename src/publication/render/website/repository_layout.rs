@@ -1,10 +1,10 @@
 //! Shared responsive chrome for repository documentation and canonical facts.
 use {
     super::{
+        chapters::{ActiveChapter, TabSet},
         header::Header,
         repository_area::Area,
         shell,
-        site_sections::{ActiveSection, TabSet},
     },
     crate::publication::{
         render::{markup::html_escape as esc, model::Plan},
@@ -20,16 +20,16 @@ pub(super) fn render(
 ) -> Result<String> {
     let prefix = page.prefix;
     let topic = Area::topic(plan, page.id);
-    // The quality-issues report joins the Repository section of a site that
+    // The quality-issues report joins the Repository chapter of a site that
     // has one.
     let repository_page = Area::contains(plan, page.id) &&
         (header.repository_area.is_some() ||
             !Area::is_quality_report(plan, page.id));
-    let section_page = header.sections.contains(page.id);
-    let active_section = if repository_page {
-        ActiveSection::Repository
+    let chapter_page = header.chapters.contains(page.id);
+    let active_chapter = if repository_page {
+        ActiveChapter::Repository
     } else {
-        ActiveSection::Page(page.id)
+        ActiveChapter::Page(page.id)
     };
     let built_in_nav = if repository_page {
         let mut nav = String::from("<ul>");
@@ -65,8 +65,8 @@ pub(super) fn render(
     let active = page.navigation_owner.unwrap_or(page.id);
     let follows_tab = header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation();
-    let configured_sidebar = if section_page {
-        header.sections.sidebar(page.id, prefix)?
+    let configured_sidebar = if chapter_page {
+        header.chapters.sidebar(page.id, prefix)?
     } else if follows_tab {
         header.navigation.tab_sidebar(active, prefix)
     } else {
@@ -139,7 +139,7 @@ pub(super) fn render(
         page.heading
     };
     let body = presented.as_deref().unwrap_or(page.body);
-    let trail = if section_page &&
+    let trail = if chapter_page &&
         header.chrome.breadcrumbs() &&
         !page.breadcrumbs.is_empty()
     {
@@ -170,7 +170,7 @@ pub(super) fn render(
     };
     // A section sidebar titles each subsection itself; repeating the
     // section name, which the current tab shows, would be redundant.
-    let sidebar_title = if section_page {
+    let sidebar_title = if chapter_page {
         String::new()
     } else if repository_page {
         format!(
@@ -186,8 +186,8 @@ pub(super) fn render(
         // An authored primary tree replaces the Documentation tab; the
         // other sections' tabs follow it, the Repository tab last.
         let inline: String = header
-            .sections
-            .tab_links(prefix, active_section, TabSet {
+            .chapters
+            .tab_links(prefix, active_chapter, TabSet {
                 documentation: false,
                 repository:    false,
             })
@@ -195,7 +195,7 @@ pub(super) fn render(
             .map(|tab| format!("<li>{tab}</li>"))
             .collect();
         let repository_tab = if header.repository_area.is_some() {
-            header.sections.repository_tab(prefix, active_section)
+            header.chapters.repository_tab(prefix, active_chapter)
         } else {
             String::new()
         };
@@ -214,8 +214,8 @@ pub(super) fn render(
                     "<nav class=\"repository-tabs\" aria-label=\"Main \
                      sections\">{}</nav>",
                     header
-                        .sections
-                        .tab_links(prefix, active_section, TabSet {
+                        .chapters
+                        .tab_links(prefix, active_chapter, TabSet {
                             documentation: true,
                             repository:    header.repository_area.is_some(),
                         })

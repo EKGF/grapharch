@@ -87,7 +87,7 @@ impl Tree {
         Ok(Self { title, entries, children })
     }
 
-    // A primary section selects its first authored descendant when it has no
+    // A chapter selects its first authored descendant when it has no
     // overview page. The full tree remains available for current-section state.
     pub(super) fn destination(&self, id: &str) -> &Entry {
         let entry = &self.entries[id];

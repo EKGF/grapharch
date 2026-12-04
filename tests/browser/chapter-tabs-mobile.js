@@ -1,8 +1,8 @@
-// Run against a sectioned documentation website whose primary sections do not
+// Run against a documentation website whose chapters do not
 // fit at phone width (for example an imported MkDocs site with five or more
-// top-level sections). Pass the route of a page in the LAST section as
-// `lastSection`, e.g. `/terms/`.
-async (page, lastSection = '/terms/') => {
+// top-level chapters). Pass the route of a page in the LAST chapter as
+// `lastChapter`, e.g. `/terms/`.
+async (page, lastChapter = '/terms/') => {
   const base = await page.locator('.documentation-product-row a').first().evaluate(node => node.href);
   const route = path => new URL(path.replace(/^\//, ''), base).href;
   const navigator = page.locator('.documentation-product-row .primary-navigation');
@@ -22,17 +22,17 @@ async (page, lastSection = '/terms/') => {
       };
     });
     if (width === 390) {
-      if (!state.overflows) throw new Error('Fixture sections fit at 390px; choose a site with more sections');
-      if (!state.scrolls) throw new Error('Overflowing sections are not scrollable');
-      if (!state.snap.startsWith('x')) throw new Error('Section tabs do not snap horizontally');
-      if (!state.align.includes('start')) throw new Error('Section tabs lack a snap position');
-      if (state.hint !== 'more') throw new Error('No affordance shows that more sections follow');
+      if (!state.overflows) throw new Error('Fixture chapters fit at 390px; choose a site with more chapters');
+      if (!state.scrolls) throw new Error('Overflowing chapters are not scrollable');
+      if (!state.snap.startsWith('x')) throw new Error('Chapter tabs do not snap horizontally');
+      if (!state.align.includes('start')) throw new Error('Chapter tabs lack a snap position');
+      if (state.hint !== 'more') throw new Error('No affordance shows that more chapters follow');
     } else if (state.hint !== '') {
-      throw new Error('Desktop sections show an overflow affordance');
+      throw new Error('Desktop chapters show an overflow affordance');
     }
   }
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto(route(lastSection));
+  await page.goto(route(lastChapter));
   const visible = await navigator.evaluate(node => {
     const active = node.querySelector('.active-section');
     if (!active) return null;
@@ -40,11 +40,11 @@ async (page, lastSection = '/terms/') => {
     const inner = active.getBoundingClientRect();
     return inner.left >= outer.left - 1 && inner.right <= outer.right + 1;
   });
-  if (visible !== true) throw new Error('The current section tab is scrolled out of view');
+  if (visible !== true) throw new Error('The current chapter tab is scrolled out of view');
   const hint = await navigator.evaluate(node => node.dataset.overflow ?? '');
-  if (hint === 'more') throw new Error('Affordance remains at the end of the sections');
+  if (hint === 'more') throw new Error('Affordance remains at the end of the chapters');
   const last = page.locator('.documentation-product-row .primary-navigation > ul > li > a').last();
   await last.focus();
-  if (await last.evaluate(n => getComputedStyle(n).outlineStyle === 'none')) throw new Error('Section keyboard focus invisible');
+  if (await last.evaluate(n => getComputedStyle(n).outlineStyle === 'none')) throw new Error('Chapter keyboard focus invisible');
   return {snap: true, affordance: true, activeVisible: true, keyboard: true};
 }

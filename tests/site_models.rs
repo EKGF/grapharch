@@ -1,5 +1,5 @@
 //! RDF files that declare an ontology, a SKOS concept scheme or SHACL shapes
-//! are documented in the Data section's Ontologies, Taxonomies and Shapes
+//! are documented in the Data chapter's Ontologies, Taxonomies and Shapes
 //! subsections, each under its own index page, not among the guides.
 #[path = "support/site_fixture.rs"]
 mod site_fixture;

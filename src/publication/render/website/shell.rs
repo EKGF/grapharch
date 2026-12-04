@@ -65,15 +65,15 @@ pub(super) fn render(
         !page.presentation.landing &&
         !page.report;
     let project_page = (header
-        .sections
+        .chapters
         .project_layout(page.id)
         .unwrap_or(header.theme.project()) ||
         page.presentation.explicit_hero) &&
         !page.report &&
-        !header.sections.contains(page.id) &&
+        !header.chapters.contains(page.id) &&
         !hero_card;
-    let section_sidebar = if header.sections.contains(page.id) {
-        header.sections.sidebar(page.id, prefix)?
+    let chapter_sidebar = if header.chapters.contains(page.id) {
+        header.chapters.sidebar(page.id, prefix)?
     } else if header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation()
     {
@@ -86,7 +86,7 @@ pub(super) fn render(
     let tab_sidebar = header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation();
     let without_sidebar = (header.navigation.sectioned() || tab_sidebar) &&
-        section_sidebar.is_none();
+        chapter_sidebar.is_none();
     let layout = if without_sidebar && !gallery.is_empty() {
         "site-layout gallery-layout gallery-home"
     } else if without_sidebar {
@@ -205,7 +205,7 @@ pub(super) fn render(
              topics\">{previous_next}</nav>"
         )
     };
-    let explicit_sidebar = section_sidebar;
+    let explicit_sidebar = chapter_sidebar;
     let primary_navigation = header.primary_navigation(page.id, active, prefix);
     let primary_navigation =
         if header.theme.documentation_identity() || header.umbrella.is_some() {

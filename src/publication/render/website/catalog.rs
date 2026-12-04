@@ -40,7 +40,7 @@ pub(super) struct Page {
 }
 pub(in crate::publication::render) struct Catalog {
     pub(super) rustdoc:            super::rustdoc::Index,
-    pub(super) sections: std::sync::Arc<super::site_sections::SiteSections>,
+    pub(super) chapters:           std::sync::Arc<super::chapters::Chapters>,
     pub(super) abbreviations:
         std::sync::Arc<super::super::abbreviations::Abbreviations>,
     pub(super) conformance:        super::super::normative::Conformance,
@@ -85,7 +85,7 @@ impl Catalog {
         let started = Instant::now();
         let mut catalog = Self {
             rustdoc:            Default::default(),
-            sections:           Default::default(),
+            chapters:           Default::default(),
             abbreviations:      plan.abbreviations.clone(),
             conformance:        plan.conformance,
             pages:              BTreeMap::new(),
@@ -242,9 +242,8 @@ impl Catalog {
             elapsed_ms = started.elapsed().as_millis(),
             routes = catalog.pages.len()
         );
-        catalog.sections = std::sync::Arc::new(
-            super::site_sections::SiteSections::read(plan, &catalog.pages)
-                .await?,
+        catalog.chapters = std::sync::Arc::new(
+            super::chapters::Chapters::read(plan, &catalog.pages).await?,
         );
         references::read(plan, &mut catalog).await?;
         repository_sections::read(plan, &mut catalog).await?;
@@ -515,7 +514,7 @@ impl Catalog {
             .values()
             .filter(|page| {
                 page.listed() &&
-                    !self.sections.contains(page.id.as_str()) &&
+                    !self.chapters.contains(page.id.as_str()) &&
                     page.parent.as_ref() == parent
             })
             .collect();
@@ -530,7 +529,7 @@ impl Catalog {
         active: &NamedNode,
         prefix: &str,
     ) -> Result<String> {
-        if let Some(sidebar) = self.sections.sidebar(active.as_str(), prefix)? {
+        if let Some(sidebar) = self.chapters.sidebar(active.as_str(), prefix)? {
             return Ok(sidebar);
         }
         let ancestors: HashSet<_> = self

@@ -1,13 +1,13 @@
 //! A project home page: an authored Markdown page that claims the website
 //! root (`permalink: /`) takes the home page from the README. The Markdown
 //! pages in its folder are the project's pages: they become the first
-//! entries of the header, before the generated sections, and the README
-//! becomes the Documentation section's landing page.
+//! entries of the header, before the generated chapters, and the README
+//! becomes the Documentation chapter's landing page.
 use {
     super::quads::quad,
     crate::publication::{
+        chapter::ChapterIri,
         dataset::{Dataset, Stage},
-        site_section::SectionIri,
         term,
         view::RevisionView,
         writer::GraphWriter,
@@ -112,7 +112,7 @@ impl ProjectHome {
             .is_some_and(|permalink| permalink.trim_matches('/').is_empty()))
     }
 
-    /// Place the project pages in the Project section, list them in the
+    /// Place the project pages in the Project chapter, list them in the
     /// header in navigation order, and send the Documentation tab to the
     /// README.
     pub(super) async fn bind(
@@ -227,8 +227,8 @@ impl ProjectHome {
         for (index, (_, _, title, page)) in entries.iter().enumerate() {
             facts.push(quad(
                 page,
-                "siteSection",
-                SectionIri::project().as_named_node().clone(),
+                "chapter",
+                ChapterIri::project().as_named_node().clone(),
             ));
             if authored {
                 continue;
@@ -249,14 +249,14 @@ impl ProjectHome {
             let shortcut =
                 crate::publication::dataset::identity("section-shortcut", &[
                     project.as_str(),
-                    SectionIri::documentation().as_str(),
+                    ChapterIri::documentation().as_str(),
                 ]);
             facts.extend([
-                quad(&shortcut, "type", term("SectionShortcut")),
+                quad(&shortcut, "type", term("ChapterShortcut")),
                 quad(
                     &shortcut,
-                    "siteSection",
-                    SectionIri::documentation().as_named_node().clone(),
+                    "chapter",
+                    ChapterIri::documentation().as_named_node().clone(),
                 ),
                 quad(
                     &shortcut,

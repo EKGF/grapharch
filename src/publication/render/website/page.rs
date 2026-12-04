@@ -148,7 +148,7 @@ impl PageWriter<'_> {
                     esc(&ancestor.title)
                 ));
             }
-            let previous_next = if !catalog.sections.contains(id.as_str()) &&
+            let previous_next = if !catalog.chapters.contains(id.as_str()) &&
                 let Some((authored_breadcrumbs, neighbors)) =
                     header.navigation.context(id.as_str(), &prefix)
             {

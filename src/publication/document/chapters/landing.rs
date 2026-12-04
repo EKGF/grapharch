@@ -3,9 +3,9 @@ use {
     super::overview::Overview,
     crate::publication::{
         RDF_TYPE,
+        chapter::{ChapterCatalogue, ChapterInventory},
         collect::{Collector, GeneratedPage, MarkdownFile},
         dataset::{Dataset, Stage, identity},
-        site_section::{SectionCatalogue, SectionInventory},
         term,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -17,7 +17,7 @@ use {
 
 const PROCESSOR: &str = "urn:grapharch:site-section-landings";
 
-/// Write a landing page for every section whose subsections have pages,
+/// Write a landing page for every chapter whose subsections have pages,
 /// replacing the previous landing pages of `project`.
 pub(crate) async fn document(
     dataset: &Dataset,
@@ -26,14 +26,14 @@ pub(crate) async fn document(
 ) -> Result<()> {
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot);
-    let catalogue = SectionCatalogue::read(&view).await?;
-    let inventory = SectionInventory::read(&view, &catalogue).await?;
+    let catalogue = ChapterCatalogue::read(&view).await?;
+    let inventory = ChapterInventory::read(&view, &catalogue).await?;
     let overviews = Overview::read(&view, &catalogue, &inventory).await?;
-    let mut bodies = Vec::new(); // bounded: one body per declared section.
+    let mut bodies = Vec::new(); // bounded: one body per declared chapter.
     let mut hash = Sha256::new();
     for overview in &overviews {
         let body = overview.markdown()?;
-        hash.update(overview.section.iri.as_str().as_bytes());
+        hash.update(overview.chapter.iri.as_str().as_bytes());
         hash.update((body.len() as u64).to_le_bytes());
         hash.update(body.as_bytes());
         for index in overview.indexes() {
@@ -75,17 +75,17 @@ async fn write(
     overview: &Overview<'_>,
     body: String,
 ) -> Result<()> {
-    let section = overview.section;
+    let chapter = overview.chapter;
     let id = identity("section-landing", &[
         project,
-        section.iri.as_str(),
+        chapter.iri.as_str(),
     ]);
     MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
         source: id.as_str(),
         id: &id,
-        path: &section.route.index_path(),
-        title: &section.label,
-        route: section.route.as_str(),
+        path: &chapter.route.index_path(),
+        title: &chapter.label,
+        route: chapter.route.as_str(),
         body,
         revision: revision.to_owned(),
     })?
@@ -96,12 +96,12 @@ async fn write(
         quad(
             &id,
             NamedNode::new_unchecked(RDF_TYPE),
-            term("SectionLandingPage"),
+            term("ChapterLandingPage"),
         ),
         quad(
             &id,
-            term("siteSection"),
-            section.iri.as_named_node().clone(),
+            term("chapter"),
+            chapter.iri.as_named_node().clone(),
         ),
     ];
     for index in overview.indexes() {

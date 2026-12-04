@@ -1,7 +1,7 @@
-//! A zero-configuration website groups its pages into the primary sections
-//! Documentation, Code, Data and Repository, in that order. A section is
-//! classified by RDF facts on its pages, never by route; each section with
-//! content has a header tab, a landing page and its own sidebar, and a section
+//! A zero-configuration website groups its pages into the chapters
+//! Documentation, Code, Data and Repository, in that order. A chapter is
+//! classified by RDF facts on its pages, never by route; each chapter with
+//! content has a header tab, a landing page and its own sidebar, and a chapter
 //! without content is omitted.
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
@@ -22,7 +22,7 @@ use {
 };
 
 #[tokio::test]
-async fn code_and_data_show_all_four_sections_in_order() -> Result<()> {
+async fn code_and_data_show_all_four_chapters_in_order() -> Result<()> {
     let built = build("code-and-data").await?;
     let site = built.site();
     let home = page(&site, "");
@@ -122,13 +122,13 @@ async fn code_and_data_show_all_four_sections_in_order() -> Result<()> {
                     _ => href == "repository/",
                 }
             }),
-        "section tabs must lead to their landing pages"
+        "chapter tabs must lead to their landing pages"
     );
     Ok(())
 }
 
 #[tokio::test]
-async fn a_documentation_only_repository_omits_empty_sections() -> Result<()> {
+async fn a_documentation_only_repository_omits_empty_chapters() -> Result<()> {
     let built = build("docs-only").await?;
     let site = built.site();
     let home = page(&site, "");
@@ -136,16 +136,16 @@ async fn a_documentation_only_repository_omits_empty_sections() -> Result<()> {
     for empty in ["code", "data"] {
         assert!(
             !site.join(empty).exists(),
-            "an empty {empty} section was published"
+            "an empty {empty} chapter was published"
         );
     }
     Ok(())
 }
 
 /// The default command a user runs, inside the repository, takes the same
-/// section pipeline: landing pages exist and the tabs lead to them.
+/// chapter pipeline: landing pages exist and the tabs lead to them.
 #[tokio::test]
-async fn a_plain_build_of_the_current_directory_publishes_section_landings()
+async fn a_plain_build_of_the_current_directory_publishes_chapter_landings()
 -> Result<()> {
     let built = build_in_place("code-and-data").await?;
     let site = built.site();
@@ -165,7 +165,7 @@ async fn a_plain_build_of_the_current_directory_publishes_section_landings()
 }
 
 /// A sidebar heading names a real grouping: never a generic placeholder and
-/// never the current section, which the tab already shows.
+/// never the current chapter, which the tab already shows.
 #[tokio::test]
 async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
     let flat = build("docs-only").await?;
@@ -185,8 +185,8 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
     );
     let mooring = page(&folders.site(), "docs/operations/mooring");
     assert!(sidebar(&mooring).contains("Pilotage"));
-    let sections = build("code-and-data").await?;
-    let elements = page(&sections.site(), "data/elements");
+    let chapters = build("code-and-data").await?;
+    let elements = page(&chapters.site(), "data/elements");
     assert_eq!(
         texts(
             &elements,
@@ -194,7 +194,7 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
         ),
         ["Datasets", "Data Elements"]
     );
-    let modules = page(&sections.site(), "code/modules");
+    let modules = page(&chapters.site(), "code/modules");
     assert_eq!(
         texts(
             &modules,

@@ -1,11 +1,11 @@
-//! The website-relative route of a section landing page.
+//! The website-relative route of a chapter landing page.
 use anyhow::{Result, ensure};
 
 /// Empty for the home page, otherwise relative path segments ending in `/`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SectionRoute(String);
+pub(crate) struct ChapterRoute(String);
 
-impl SectionRoute {
+impl ChapterRoute {
     pub(crate) fn try_new(route: &str) -> Result<Self> {
         ensure!(
             route.is_empty() ||
@@ -20,7 +20,7 @@ impl SectionRoute {
                                     matches!(byte, b'-' | b'_' | b'.')
                             })
                     })),
-            "section route {route:?} must be empty or relative path segments \
+            "chapter route {route:?} must be empty or relative path segments \
              ending in /"
         );
         Ok(Self(route.to_owned()))

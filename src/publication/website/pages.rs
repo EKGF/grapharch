@@ -32,7 +32,7 @@ pub(crate) struct SitePages<'a> {
     pub(crate) mkdocs_metadata: bool,
     /// A discovered file that is configuration rather than content.
     pub(crate) skip:            Option<&'a Path>,
-    /// The RDF files the Data section collects instead of as downloads.
+    /// The RDF files the Data chapter collects instead of as downloads.
     pub(crate) data:            Option<&'a DataSources>,
 }
 
@@ -57,7 +57,7 @@ impl SitePages<'_> {
     }
 
     /// The data and RDF files of the whole source tree, not only of its
-    /// content root, which the Data section collects and pages.
+    /// content root, which the Data chapter collects and pages.
     pub(crate) async fn data_sources(
         &self,
         view: &RevisionView,

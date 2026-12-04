@@ -1,98 +1,98 @@
-# The primary website sections and the subsections documentors register.
+# The chapters and the subsections documentors register.
 # Header tabs, landing rows and sidebar groups follow ga:sectionOrder. A
 # documentor adds a subsection by declaring it here and placing its generated
-# pages in it with ga:siteSubsection; see docs/usage/site-sections.md.
+# pages in it with ga:siteSubsection; see docs/usage/chapters.md.
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 
-ga:ProjectSection a ga:SiteSection ;
+ga:ProjectChapter a ga:Chapter ;
     rdfs:label "Project"@en ;
     dct:description "The authored project pages of a project home page, listed first in the header, each by its own title."@en ;
     ga:sectionOrder 1 ;
-    ga:sectionRoute "" .
+    ga:chapterRoute "" .
 
-ga:SpecsSection a ga:SiteSection ;
+ga:SpecsChapter a ga:Chapter ;
     rdfs:label "Specs"@en ;
     dct:description "Specifications rendered from the repository's publication definitions, one edition per version."@en ;
     ga:sectionOrder 5 ;
-    ga:sectionRoute "specs/" .
+    ga:chapterRoute "specs/" .
 
-ga:DocumentationSection a ga:SiteSection ;
+ga:DocumentationChapter a ga:Chapter ;
     rdfs:label "Documentation"@en ;
     dct:description "Authored guides and other authored pages; the home page is its landing page."@en ;
     ga:sectionOrder 10 ;
-    ga:sectionRoute "" .
+    ga:chapterRoute "" .
 
-ga:CodeSection a ga:SiteSection ;
+ga:CodeChapter a ga:Chapter ;
     rdfs:label "Code"@en ;
     dct:description "What the repository's source code delivers and how it is organised."@en ;
     ga:sectionOrder 20 ;
-    ga:sectionRoute "code/" .
+    ga:chapterRoute "code/" .
 
-ga:DataSection a ga:SiteSection ;
+ga:DataChapter a ga:Chapter ;
     rdfs:label "Data"@en ;
     dct:description "The data and metadata the repository holds: datasets, data elements, ontologies, taxonomies, shapes and schemas."@en ;
     ga:sectionOrder 30 ;
-    ga:sectionRoute "data/" .
+    ga:chapterRoute "data/" .
 
-ga:RepositorySection a ga:SiteSection ;
+ga:RepositoryChapter a ga:Chapter ;
     rdfs:label "Repository"@en ;
     dct:description "Releases, packages, licensing and contribution facts of the repository."@en ;
     ga:sectionOrder 40 ;
-    ga:sectionRoute "repository/" .
+    ga:chapterRoute "repository/" .
 
 ga:DeliverablesSubsection a ga:SiteSubsection ;
     rdfs:label "Deliverables"@en ;
     dct:description "Everything the repository publishes: packages, binaries, container images and release assets."@en ;
-    ga:subsectionOf ga:CodeSection ;
+    ga:subsectionOf ga:CodeChapter ;
     ga:sectionOrder 10 .
 
 ga:ModulesSubsection a ga:SiteSubsection ;
     rdfs:label "Modules"@en ;
     dct:description "Packages and modules discovered in the source."@en ;
-    ga:subsectionOf ga:CodeSection ;
+    ga:subsectionOf ga:CodeChapter ;
     ga:sectionOrder 20 ;
     ga:subsectionPageClass ga:CodeModulePage .
 
 ga:DataElementsSubsection a ga:SiteSubsection ;
     rdfs:label "Data Elements"@en ;
     dct:description "Declared data element concepts with their manifestations and sightings."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 20 .
 
 ga:DatasetsSubsection a ga:SiteSubsection ;
     rdfs:label "Datasets"@en ;
     dct:description "Data files of the repository as DCAT distributions, with size, date and schema preview."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 10 .
 
 ga:OntologiesSubsection a ga:SiteSubsection ;
     rdfs:label "Ontologies"@en ;
     dct:description "RDF files that declare an owl:Ontology, documented term by term."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 30 .
 
 ga:VendoredOntologiesSubsection a ga:SiteSubsection ;
     rdfs:label "Vendored ontologies"@en ;
     dct:description "Copies of external vocabularies, such as SKOS or DCAT, each linking its official specification."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 35 .
 
 ga:TaxonomiesSubsection a ga:SiteSubsection ;
     rdfs:label "Taxonomies"@en ;
     dct:description "RDF files that declare a skos:ConceptScheme, with their concepts."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 40 .
 
 ga:ShapesSubsection a ga:SiteSubsection ;
     rdfs:label "Shapes"@en ;
     dct:description "SHACL shape sets: RDF files that declare node or property shapes."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 50 .
 
 ga:SchemasSubsection a ga:SiteSubsection ;
     rdfs:label "Schemas"@en ;
     dct:description "Database and data schemas: SQL DDL, JSON Schema, Avro, Protobuf, GraphQL, XSD, OpenAPI and ORM models, read without running them."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 60 .

@@ -280,7 +280,7 @@ async fn a_theme_without_an_overlay_or_project_names_the_overlay() -> Result<()>
 #[tokio::test]
 async fn an_overlay_theme_may_bring_its_own_layout() -> Result<()> {
     // A theme with its own header and footer keeps its chrome; the
-    // generated sections take the standard sidebar body.
+    // generated chapters take the standard sidebar body.
     let overlay = fixture_overlay().replace(
         "ga:baseTheme ga:RepositoryTheme",
         "ga:baseTheme ga:EkgfDocumentationTheme",

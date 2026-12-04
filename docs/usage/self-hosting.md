@@ -334,7 +334,7 @@ with `ga:termNamespace`, an absolute HTTP(S) IRI ending in `/` or `#`:
 A term IRI in such a namespace, such as
 `https://spec.example.org/fnd/Relations/Relations/hasName` shown as a
 superproperty, links to the term on that website through its
-[IRI resolver route](site-sections.md#stable-routes), which leads to the page
+[IRI resolver route](chapters.md#stable-routes), which leads to the page
 of the ontology named by the term's namespace and keeps the term anchor:
 `https://example-org.github.io/fnd/iri/spec.example.org_fnd_Relations_Relations/#term:hasName`.
 This holds when the ontology's IRI is the namespace of its terms, as in
@@ -478,7 +478,7 @@ each manifest package is a `ga:CodePackage` (see `repository.ttl`). The site
 takes its title from the package or repository name. Documentation contains
 the introduction and guides. A separate Repository tab opens an overview of
 four topic pages: Releases, Packages & downloads, Licensing & copyright, and
-Contributing. [Website sections](site-sections.md) describes every tab.
+Contributing. [Chapters](chapters.md) describes every tab.
 
 The Releases page shows the root package version, the shared workspace version,
 or the highest reachable release tag at or before the documented commit. A

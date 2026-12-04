@@ -281,7 +281,7 @@ Website footers end with a line naming the generating GraphArch build and linkin
 
 Links to absolute URLs beneath the website target's `ga:thisVersion` or `ga:latestVersion` render relative to the linking page; those locations are used only for canonical, Open Graph and sitemap URLs.
 
-## Separate website sections
+## Separate chapters
 
 Set `ga:layout "sectioned"` on a website profile and provide a primary
 `ga:Navigation` tree. Its root entries become the secondary navigator tabs.

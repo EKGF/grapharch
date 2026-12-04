@@ -1,12 +1,7 @@
-//! The subsections of one section that have pages, as landing page rows.
+//! The subsections of one chapter that have pages, as landing page rows.
 use {
     crate::publication::{
-        site_section::{
-            Section,
-            SectionCatalogue,
-            SectionInventory,
-            Subsection,
-        },
+        chapter::{Chapter, ChapterCatalogue, ChapterInventory, Subsection},
         view::RevisionView,
     },
     anyhow::{Result, ensure},
@@ -25,19 +20,19 @@ pub(super) struct Row<'a> {
     listed:     Option<u64>,
 }
 
-/// The rows of one section's landing page, in subsection order.
+/// The rows of one chapter's landing page, in subsection order.
 pub(super) struct Overview<'a> {
-    pub(super) section: &'a Section,
-    // bounded: the catalogue's subsections of one section.
+    pub(super) chapter: &'a Chapter,
+    // bounded: the catalogue's subsections of one chapter.
     rows:               Vec<Row<'a>>,
 }
 
 impl<'a> Overview<'a> {
-    /// Every section with at least one subsection that has pages.
+    /// Every chapter with at least one subsection that has pages.
     pub(super) async fn read(
         view: &RevisionView,
-        catalogue: &'a SectionCatalogue,
-        inventory: &SectionInventory,
+        catalogue: &'a ChapterCatalogue,
+        inventory: &ChapterInventory,
     ) -> Result<Vec<Self>> {
         // bounded: one entry per declared subsection.
         let mut indexes: BTreeMap<&NamedNode, NamedNode> = BTreeMap::new();
@@ -54,7 +49,7 @@ impl<'a> Overview<'a> {
             if membership.index {
                 ensure!(
                     indexes.insert(key, page.clone()).is_none(),
-                    "website subsection {subsection} has more than one \
+                    "subsection {subsection} has more than one \
                      ga:SubsectionIndexPage"
                 );
             }
@@ -62,16 +57,15 @@ impl<'a> Overview<'a> {
                 *counts.entry(key).or_default() += 1;
             }
         }
-        let mut overviews = Vec::new(); // bounded: declared sections.
-        for section in catalogue.sections() {
+        let mut overviews = Vec::new(); // bounded: declared chapters.
+        for chapter in catalogue.chapters() {
             let mut rows = Vec::new();
-            for subsection in catalogue.subsections_of(&section.iri) {
+            for subsection in catalogue.subsections_of(&chapter.iri) {
                 let key = subsection.iri.as_named_node();
                 let Some(index) = indexes.get(key) else {
                     ensure!(
                         !counts.contains_key(key),
-                        "website subsection {} has pages but no \
-                         ga:SubsectionIndexPage",
+                        "subsection {} has pages but no ga:SubsectionIndexPage",
                         subsection.iri
                     );
                     continue
@@ -95,7 +89,7 @@ impl<'a> Overview<'a> {
                 });
             }
             if !rows.is_empty() {
-                overviews.push(Self { section, rows });
+                overviews.push(Self { chapter, rows });
             }
         }
         Ok(overviews)
@@ -108,7 +102,7 @@ impl<'a> Overview<'a> {
 
     pub(super) fn markdown(&self) -> Result<String> {
         let mut body = String::new();
-        if let Some(description) = &self.section.description {
+        if let Some(description) = &self.chapter.description {
             writeln!(body, "{}\n", cell(description))?;
         }
         body.push_str(
@@ -119,7 +113,7 @@ impl<'a> Overview<'a> {
                 body,
                 "| [{}]({}) | {} | {} |",
                 cell(&row.subsection.label),
-                self.section.route.link_to(&row.route),
+                self.chapter.route.link_to(&row.route),
                 row.count(),
                 row.subsection
                     .description

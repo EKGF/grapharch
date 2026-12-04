@@ -180,7 +180,7 @@ impl Area {
     }
 
     /// Whether the page is the quality-issues report, which belongs to the
-    /// Repository section.
+    /// Repository chapter.
     pub(super) fn is_quality_report(plan: &Plan, id: &str) -> bool {
         crate::publication::dataset::identity("website-report", &[
             plan.target.as_str(),

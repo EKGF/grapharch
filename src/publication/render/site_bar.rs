@@ -24,7 +24,7 @@ pub struct SiteBar {
     pub site:      String,
     /// The website's root folder, such as `"../../"`.
     pub site_root: String,
-    /// The Specs section: its landing page, or the website home when the
+    /// The Specs chapter: its landing page, or the website home when the
     /// section has no landing page.
     pub specs:     String,
     /// The editions of this specification, in display order; empty when it
