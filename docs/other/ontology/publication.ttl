@@ -1971,6 +1971,7 @@ ga:permalink a owl:DatatypeProperty ;
     skos:definition "The website route a ga:filePermalink entry pins for its source file's page."@en ;
     dct:description "The website route a ga:filePermalink entry pins for its source file's page."@en ;
     skos:scopeNote "A route relative to the website root, such as /core/, of letters, digits, hyphens, underscores, dots and tildes; it cannot be the root."@en ;
+    rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string .
 
 ga:excludeSourcePath a owl:DatatypeProperty ;
