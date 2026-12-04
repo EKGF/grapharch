@@ -20,6 +20,10 @@ use {
 pub(crate) const ONTOLOGIES: &str = "data/ontologies/";
 /// The Data subsection that routes concept scheme pages.
 pub(crate) const TAXONOMIES: &str = "data/taxonomies/";
+/// The directory of every specification edition and of the Specs landing
+/// page: `spec/<slug>/`, or `spec/<slug>/<version>/` for one of several
+/// versions.
+pub(crate) const SPECIFICATIONS: &str = "spec/";
 
 /// Escape one segment: `[A-Za-z0-9._-]` kept, every other byte as `~hh`, a
 /// segment of only dots with its first dot escaped and an empty segment as
@@ -228,6 +232,9 @@ impl OntologySlug {
     }
 
     pub(crate) fn as_str(&self) -> &str { self.0.as_str() }
+
+    /// The slug as a file-name slug.
+    pub(crate) fn slug(&self) -> &Slug { &self.0 }
 }
 
 /// The route segments that mirror a source-relative file path, extension

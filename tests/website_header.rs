@@ -7,7 +7,7 @@ use {
     },
 };
 
-const SPECIFICATION: &str = "data/ontologies/harbour/specification/index.html";
+const SPECIFICATION: &str = "spec/harbour/index.html";
 
 /// An ontology with an HTTP(S) IRI, a date and defined terms, so its
 /// specification is generated without Git.

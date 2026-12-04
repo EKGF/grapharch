@@ -85,7 +85,7 @@ async fn an_overlay_that_disables_the_pdf_renderer_publishes_no_pdf()
         "no companion PDF download"
     );
     assert_eq!(
-        pdf_links(&site, "data/ontologies/harbour/specification"),
+        pdf_links(&site, "spec/harbour"),
         0,
         "no specification PDF download"
     );
@@ -107,7 +107,7 @@ async fn without_the_overlay_the_site_and_specifications_publish_pdfs()
     assert!(
         found.iter().any(|pdf| {
             pdf.strip_prefix(&site)
-                .is_ok_and(|path| path.starts_with("data/ontologies"))
+                .is_ok_and(|path| path.starts_with("spec"))
         }),
         "specification PDF: {found:?}"
     );

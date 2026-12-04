@@ -2,7 +2,7 @@
 use anyhow::{Result, ensure};
 
 /// A website-relative directory holding an edition's `index.html`, such as
-/// `specs/dprod/specification/`: nonempty relative segments ending in `/`.
+/// `spec/dprod/`: nonempty relative segments ending in `/`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct EditionRoute(String);
 
@@ -47,21 +47,17 @@ mod tests {
 
     #[test]
     fn links_relative_to_the_referring_page() {
-        let route =
-            EditionRoute::try_new("specs/dprod/specification/").unwrap();
+        let route = EditionRoute::try_new("spec/dprod/").unwrap();
         assert_eq!(
-            route.href_from("specs/"),
-            "../specs/dprod/specification/index.html"
+            route.href_from("spec/"),
+            "../spec/dprod/index.html"
         );
-        assert_eq!(
-            route.href_from(""),
-            "specs/dprod/specification/index.html"
-        );
+        assert_eq!(route.href_from(""), "spec/dprod/index.html");
     }
 
     #[test]
     fn rejects_unsafe_routes() {
-        for route in ["", "/specs/", "specs", "specs/../x/", "specs//x/"] {
+        for route in ["", "/spec/", "spec", "spec/../x/", "spec//x/"] {
             assert!(EditionRoute::try_new(route).is_err(), "{route}");
         }
     }

@@ -13,7 +13,7 @@ chapters, always in this order:
 
 | Chapter | Landing page | Contains |
 | --- | --- | --- |
-| **Specs** | `/specs/`, or the one edition itself | specifications rendered from the repository's [publication definitions](#specs) |
+| **Specs** | `/spec/`, or the one edition itself | specifications rendered from the repository's [publication definitions](#specs) |
 | **Documentation** | the home page | the README, guides and every other authored page |
 | **Code** | `/code/` | what the source code delivers, such as its module tree |
 | **Data** | `/data/` | data and metadata, such as declared data elements |
@@ -175,6 +175,9 @@ differently because its content changed.
 | any other ontology, shape or taxonomy file | `/data/ontologies/<path>/`, `/data/shapes/<path>/` or `/data/taxonomies/<path>/` |
 | a dataset | `/data/datasets/<path>/` |
 | a schema | `/data/schemas/<path>/` |
+| the specification generated from an ontology | `/spec/<slug>/` |
+| a specification of the publication definitions | `/spec/<slug>/`, or `/spec/<slug>/<version>/` |
+| the Specs landing page | `/spec/` |
 
 `<slug>` is the ontology's or concept scheme's readable slug, lowercase
 ASCII words joined by hyphens, at most 64 bytes, chosen in this order:
@@ -285,7 +288,7 @@ an annotation the ontology does not make is not shown.
 
 The same build generates the ontology's specification, the standards-style
 reference of the [specification renderer](specification-renderer.md) with
-its PDF edition, at `/data/ontologies/<slug>/specification/`, and the
+its PDF edition, at `/spec/<slug>/`, and the
 Overview links it as **Read the specification**. No header link or second
 build is needed. The specification is built in its own graph from the
 ontology's source files alone, then retained in the website, so its term
@@ -546,8 +549,11 @@ project without collectors is built from its family hints, as `publication
 build-family` would. Uncommitted edits are not part of such a specification.
 `publication build-site`, `build-family` and `build-revision` are unchanged.
 
-Every target renders in its own layout, the specification theme included,
-beneath `specs/<project>/<destination>/`; a target declared beneath the
+Every target renders in its own layout, the specification theme included.
+The specification edition is published at `/spec/<slug>/`, or
+`/spec/<slug>/<version>/` for one of several versions, where `<slug>` is the
+project's `ga:slug`; any other target of the project is published beneath it
+at its declared destination. A target declared beneath the
 project's own website destination keeps its declared place in the site. A
 website target that the definitions publish as its own site, other than the
 project's main website, is published there too. Specification pages carry a
@@ -566,7 +572,7 @@ The Specs landing page skips any level with a single choice:
 | one specification with one edition | the edition itself |
 
 A specification with several editions in a site with several specifications
-has its own page of version cards at `specs/<slug>/`. The cards reuse the
+has its own page of version cards at `/spec/<slug>/`. The cards reuse the
 resource-list presentation of [publication version pages](publication-versions.md).
 The facts behind them are RDF in the documentation graph: each
 `ga:PublishedSpecification` has a `ga:slug`, a `dct:title` and its
@@ -594,7 +600,7 @@ definitions, at the current commit, that control its build.
     ga:definitions "publication/definitions/develop.ttl" .
 ```
 
-Each version is one edition, published at `specs/<project>/<ref>/`. The
+Each version is one edition, published at `/spec/<slug>/<ref>/`. The
 reference is a branch, tag or `origin/` remote branch of the local clone; a
 missing reference fails the build. Versions need definitions that name their
 collectors.

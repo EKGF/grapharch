@@ -10,7 +10,8 @@ use {
 };
 
 /// The website route of the Specs landing page.
-pub(super) const LANDING: &str = "specs/";
+pub(super) const LANDING: &str =
+    crate::publication::stable_route::SPECIFICATIONS;
 
 /// The Specs pages of one website.
 pub(super) enum Layout {

@@ -31,15 +31,15 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
     ]);
     let header = html(&site, "index.html");
     assert!(
-        header.contains("href=\"specs/finance/specification/\">Specs</a>"),
+        header.contains("href=\"spec/finance/\">Specs</a>"),
         "the Specs tab opens the edition: {header}"
     );
     assert!(
-        !site.join("specs/index.html").exists(),
+        !site.join("spec/index.html").exists(),
         "a single edition has no Specs landing page"
     );
     // The specification keeps its own layout, under a thin site bar.
-    let specification = html(&site, "specs/finance/specification/index.html");
+    let specification = html(&site, "spec/finance/index.html");
     assert!(
         specification.contains("<body class=\"specification\""),
         "{specification}"
@@ -50,11 +50,11 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
     );
     assert!(
         specification
-            .contains("class=\"site-bar-title\" href=\"../../../index.html\">"),
+            .contains("class=\"site-bar-title\" href=\"../../index.html\">"),
         "the bar names the site and links its home: {specification}"
     );
     assert!(
-        specification.contains("href=\"../../../index.html\">← Specs</a>"),
+        specification.contains("href=\"../../index.html\">← Specs</a>"),
         "without a Specs landing page the back link leads home: \
          {specification}"
     );
@@ -73,7 +73,7 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
         "{ontology}"
     );
     assert!(
-        ontology.contains("specs/finance/specification/index.html"),
+        ontology.contains("spec/finance/index.html"),
         "the Data page links the specification edition: {ontology}"
     );
     Ok(())
@@ -83,15 +83,15 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
 async fn a_family_lists_one_card_per_ontology() -> Result<()> {
     let built = build("specs-family").await?;
     let site = built.site();
-    let landing = page(&site, "specs");
+    let landing = page(&site, "spec");
     assert_eq!(texts(&landing, "main h1"), ["Specs"]);
     assert_eq!(texts(&landing, "main h3"), [
         "Finance ontology",
         "Trade ontology"
     ]);
-    let body = html(&site, "specs/index.html");
+    let body = html(&site, "spec/index.html");
     assert!(
-        body.contains("href=\"../specs/finance/specification/fin/index.html\""),
+        body.contains("href=\"../spec/finance/fin/index.html\""),
         "a card opens its ontology's page of the edition: {body}"
     );
     assert!(
@@ -100,15 +100,12 @@ async fn a_family_lists_one_card_per_ontology() -> Result<()> {
     );
     let header = html(&site, "index.html");
     assert!(
-        header.contains("href=\"specs/\">Specs</a>"),
+        header.contains("href=\"spec/\">Specs</a>"),
         "{header}"
     );
-    let ontology = html(
-        &site,
-        "specs/finance/specification/fin/index.html",
-    );
+    let ontology = html(&site, "spec/finance/fin/index.html");
     assert!(
-        ontology.contains("href=\"../../../../specs/index.html\">← Specs</a>"),
+        ontology.contains("href=\"../../../spec/index.html\">← Specs</a>"),
         "the bar links back to the Specs landing page: {ontology}"
     );
     Ok(())
@@ -150,12 +147,7 @@ async fn an_overlay_selects_one_of_competing_definitions() -> Result<()> {
          \"two/publication.ttl\" .\n",
     )?;
     let built = site_fixture::build_prepared(root, source).await?;
-    assert!(
-        built
-            .site()
-            .join("specs/finance/specification/index.html")
-            .exists()
-    );
+    assert!(built.site().join("spec/finance/index.html").exists());
     Ok(())
 }
 
@@ -168,7 +160,7 @@ async fn a_repository_without_definitions_has_no_specs_tab() -> Result<()> {
         "{:?}",
         tabs(&home)
     );
-    assert!(!built.site().join("specs").exists());
+    assert!(!built.site().join("spec").exists());
     Ok(())
 }
 
@@ -211,28 +203,23 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
     git(&source, &["commit", "-q", "-am", "draft"]).await?;
     let built = site_fixture::build_prepared(root, source).await?;
     let site = built.site();
-    let landing = page(&site, "specs");
+    let landing = page(&site, "spec");
     assert_eq!(texts(&landing, "main h3"), ["1.0", "Draft"]);
-    let body = html(&site, "specs/index.html");
+    let body = html(&site, "spec/index.html");
     assert!(
-        body.contains("href=\"../specs/finance/v1/specification/index.html\""),
+        body.contains("href=\"../spec/finance/v1/index.html\""),
         "{body}"
     );
     assert!(
-        body.contains(
-            "href=\"../specs/finance/main/specification/index.html\""
-        ),
+        body.contains("href=\"../spec/finance/main/index.html\""),
         "{body}"
     );
     assert!(
         body.contains("Frozen"),
         "the version's status is its badge: {body}"
     );
-    let release = html(&site, "specs/finance/v1/specification/index.html");
-    let draft = html(
-        &site,
-        "specs/finance/main/specification/index.html",
-    );
+    let release = html(&site, "spec/finance/v1/index.html");
+    let draft = html(&site, "spec/finance/main/index.html");
     assert!(
         !release.contains("draft finance"),
         "the release is built from its tag"
@@ -243,8 +230,8 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
     );
     assert!(
         draft.contains(
-            "<option value=\"../../../../specs/finance/v1/specification/index.\
-             html\">1.0</option>"
+            "<option value=\"../../../spec/finance/v1/index.html\">1.0</\
+             option>"
         ),
         "{draft}"
     );
@@ -253,7 +240,7 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
         "{draft}"
     );
     assert!(
-        draft.contains("href=\"../../../../specs/index.html\">← Specs</a>"),
+        draft.contains("href=\"../../../spec/index.html\">← Specs</a>"),
         "{draft}"
     );
     Ok(())

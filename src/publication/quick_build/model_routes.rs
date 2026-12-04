@@ -66,6 +66,9 @@ struct Named {
     root:     NamedNode,
     slug:     OntologySlug,
     declared: bool,
+    /// The overlay pins the page's route; the slug still names its
+    /// specification and PDF.
+    pinned:   bool,
 }
 
 /// The routes of the RDF file pages that are not the home page.
@@ -81,6 +84,8 @@ pub(super) struct ModelRoutes {
     resolvers: BTreeMap<String, String>,
     // bounded: at most one per collected RDF file.
     issues:    Vec<SiteIssue>,
+    // bounded: one per collected model file.
+    slugs:     BTreeMap<String, OntologySlug>,
 }
 
 impl ModelRoutes {
@@ -95,12 +100,13 @@ impl ModelRoutes {
         let mut named: Vec<Named> = Vec::new();
         let registry = Registry::shipped()?;
         for source in sources {
-            match (permalinks.get(&source.relative), &source.model) {
-                (Some(route), _) => {
-                    pinned.insert(source.relative.clone());
-                    routes.insert(source.relative.clone(), route.to_owned());
-                },
-                (None, Some((kind, root))) => {
+            let permalink = permalinks.get(&source.relative);
+            if let Some(route) = permalink {
+                pinned.insert(source.relative.clone());
+                routes.insert(source.relative.clone(), route.to_owned());
+            }
+            match &source.model {
+                Some((kind, root)) => {
                     match Self::naming(source, *kind, root.as_ref()).await? {
                         Some((index, root)) => {
                             let (slug, declared) = Self::slug(
@@ -113,8 +119,10 @@ impl ModelRoutes {
                                 root,
                                 slug,
                                 declared,
+                                pinned: permalink.is_some(),
                             });
                         },
+                        None if permalink.is_some() => {},
                         None => {
                             routes.insert(
                                 source.relative.clone(),
@@ -127,7 +135,7 @@ impl ModelRoutes {
                         },
                     }
                 },
-                (None, None) => {},
+                None => {},
             }
         }
         let mut issues = Vec::new();
@@ -143,11 +151,15 @@ impl ModelRoutes {
                 resolvers.insert(page.relative.clone(), route);
             }
         }
+        let mut slugs = BTreeMap::new();
         for page in named {
-            routes.insert(
-                page.relative,
-                format!("{}{}/", page.index, page.slug.as_str()),
-            );
+            if !page.pinned {
+                routes.insert(
+                    page.relative.clone(),
+                    format!("{}{}/", page.index, page.slug.as_str()),
+                );
+            }
+            slugs.insert(page.relative, page.slug);
         }
         // Each route without case, with the file claiming it; a later file
         // whose route is taken is published at the first free numbered
@@ -169,7 +181,14 @@ impl ModelRoutes {
             claimed.insert(fallback.to_lowercase(), relative.clone());
             *route = fallback;
         }
-        Ok(Self { routes, pinned, qualified, resolvers, issues })
+        Ok(Self {
+            routes,
+            pinned,
+            qualified,
+            resolvers,
+            issues,
+            slugs,
+        })
     }
 
     /// The first of `route` numbered `-2`, `-3`, … that no file claims.
@@ -338,6 +357,15 @@ impl ModelRoutes {
     /// `relative`, when an ontology or concept scheme names the page.
     pub(super) fn resolver(&self, relative: &str) -> Option<&str> {
         self.resolvers.get(relative).map(String::as_str)
+    }
+
+    /// The slug of the ontology or concept scheme that names the page of
+    /// the file at `relative`.
+    pub(super) fn ontology_slug(
+        &self,
+        relative: &str,
+    ) -> Option<&OntologySlug> {
+        self.slugs.get(relative)
     }
 
     /// Whether the overlay pins the route of the file at `relative`.
