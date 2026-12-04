@@ -25,7 +25,7 @@ pub(super) enum Configuration {
     /// configured publication pipeline builds it.
     Publication,
     /// Statements that refine the zero-configuration website.
-    Overlay(SiteOverlay),
+    Overlay(Box<SiteOverlay>),
 }
 
 impl ConfigurationFile {
@@ -89,10 +89,10 @@ impl ConfigurationFile {
                                  ga:Project that replaces them"
                             )
                         }
-                        Ok(Configuration::Overlay(
+                        Ok(Configuration::Overlay(Box::new(
                             SiteOverlay::read(&view, overlay, self, root)
                                 .await?,
-                        ))
+                        )))
                     },
                     _ => {
                         bail!(

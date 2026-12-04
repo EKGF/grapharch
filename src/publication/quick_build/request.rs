@@ -170,7 +170,7 @@ impl BuildRequest {
                         return Ok((dataset, plan, None));
                     },
                     configuration::Configuration::Overlay(overlay) => {
-                        Some(overlay)
+                        Some(*overlay)
                     },
                 }
             },
