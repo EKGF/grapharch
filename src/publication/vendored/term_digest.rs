@@ -150,13 +150,12 @@ fn closure<'a>(
         for triple in by_subject.get(node).into_iter().flatten() {
             out.push(*triple);
             if let Term::BlankNode(blank) = &triple.object &&
-                seen.insert(blank.as_str())
+                seen.insert(blank.as_str()) &&
+                let Some((key, _)) = by_subject.get_key_value(
+                    &NamedOrBlankNode::BlankNode(blank.clone()),
+                )
             {
-                if let Some((key, _)) = by_subject
-                    .get_key_value(&NamedOrBlankNode::BlankNode(blank.clone()))
-                {
-                    pending.push(key);
-                }
+                pending.push(key);
             }
         }
     }
