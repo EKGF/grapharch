@@ -1,0 +1,4 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+<https://example.org/scheme> a skos:ConceptScheme ; skos:prefLabel "Example scheme a" .
+<https://example.org/scheme/a> a skos:Concept ; skos:prefLabel "Concept a" ;
+    skos:inScheme <https://example.org/scheme> .

@@ -1,0 +1,5 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<https://two.example/scheme/> a owl:Ontology ; rdfs:label "Scheme ontology two" .
+<https://two.example/scheme/Thingtwo> a owl:Class ; rdfs:label "Thing two" ;
+    rdfs:isDefinedBy <https://two.example/scheme/> .

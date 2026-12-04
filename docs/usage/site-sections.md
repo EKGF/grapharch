@@ -194,7 +194,9 @@ Slugs are compared without case across Data subsections. When two collide,
 a declared slug keeps it, else the IRI first in order does, and each other
 takes `-` and six hex digits of the SHA-256 of its IRI, such as
 `harbour-1a2b3c`, with a `qualified-ontology-slug` informational issue in
-the quality report. Two declared slugs that collide fail the build.
+the quality report. When that is taken too, as when two files declare the
+same IRI, the hash also covers the file's path, and then a counter, so the
+build never fails on a slug.
 
 `<path>` is the file's path from the repository root, extension included,
 such as `/data/shapes/other/ontology/publication.shacl.ttl/`, with every
