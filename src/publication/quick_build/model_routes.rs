@@ -14,7 +14,7 @@ use {
         pdf_name::Slug,
         stable_route::{ONTOLOGIES, OntologySlug, SourcePath, TAXONOMIES},
     },
-    anyhow::{Result, ensure},
+    anyhow::Result,
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -172,51 +172,48 @@ impl ModelRoutes {
     /// Tell apart pages whose slugs collide without case, across Data
     /// subsections, since a slug also names a specification and a PDF: a
     /// declared slug keeps it, else the first naming IRI in order; the
-    /// others take a hash. Two declared slugs that collide are an error.
+    /// others take a hash, qualified further while that is taken.
     fn resolve(named: &mut [Named]) -> Result<BTreeMap<String, QualifiedSlug>> {
         named.sort_by(|a, b| {
             b.declared
                 .cmp(&a.declared)
                 .then_with(|| a.root.cmp(&b.root))
+                .then_with(|| a.relative.cmp(&b.relative))
         });
-        let mut owners: BTreeMap<String, usize> = BTreeMap::new();
+        let mut taken: BTreeSet<String> = BTreeSet::new();
         let mut qualified = BTreeMap::new();
-        for index in 0..named.len() {
-            let key = named[index].slug.as_str().to_ascii_lowercase();
-            let Some(&owner) = owners.get(&key) else {
-                owners.insert(key, index);
+        for page in named.iter_mut() {
+            if taken.insert(page.slug.as_str().to_ascii_lowercase()) {
                 continue;
-            };
-            ensure!(
-                !named[index].declared,
-                "{}: {} and {} both declare the slug {}",
-                RouteCollision::CODE,
-                named[owner].root,
-                named[index].root,
-                named[index].slug.as_str()
-            );
-            let page = &named[index];
-            let slug = page
-                .slug
-                .qualified(page.root.as_str())
-                .expect("a qualified slug is a valid slug");
-            ensure!(
-                owners
-                    .insert(slug.as_str().to_ascii_lowercase(), index)
-                    .is_none(),
-                "{}: the qualified slug {} of {} is taken",
-                RouteCollision::CODE,
-                slug.as_str(),
-                page.root
-            );
+            }
+            let slug = Self::free(page, &taken);
+            taken.insert(slug.as_str().to_ascii_lowercase());
             qualified.insert(page.relative.clone(), QualifiedSlug {
                 root:  page.root.clone(),
                 plain: page.slug.as_str().to_owned(),
                 slug:  slug.as_str().to_owned(),
             });
-            named[index].slug = slug;
+            page.slug = slug;
         }
         Ok(qualified)
+    }
+
+    /// The first slug not yet taken among: the slug qualified by a hash of
+    /// the naming IRI, by a hash of the IRI and the file's path (one IRI
+    /// may name pages of several files), then by that hash and a counter.
+    fn free(page: &Named, taken: &BTreeSet<String>) -> OntologySlug {
+        let by_file = format!("{}\n{}", page.root.as_str(), page.relative);
+        let candidates = [page.root.as_str().to_owned(), by_file.clone()]
+            .into_iter()
+            .chain((2u32..).map(|counter| format!("{by_file}\n{counter}")));
+        candidates
+            .map(|key| {
+                page.slug
+                    .qualified(&key)
+                    .expect("a qualified slug is a valid slug")
+            })
+            .find(|slug| !taken.contains(&slug.as_str().to_ascii_lowercase()))
+            .expect("some counter yields a free slug")
     }
 
     /// The Data subsection and naming IRI of a page routed by a slug: an
