@@ -1,0 +1,4 @@
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+
+<urn:example:stable:overlay> a ga:SiteOverlay ;
+    ga:filePermalink [ ga:sourcePath "vocab/pinned.ttl" ; ga:permalink "/pinned/" ] .

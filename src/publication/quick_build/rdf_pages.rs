@@ -5,9 +5,10 @@ use {
         data_section::ConfiguredSpecifications,
         discover::Inventory,
         document::{has_home, label},
-        model_slugs::ModelSlugs,
+        model_routes::ModelRoutes,
         ontology_home::{OntologyHome, WrittenPage},
         ontology_membership::{OntologyMembership, PageNote},
+        permalinks::Permalinks,
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
         rdf_sources::RdfSource,
@@ -22,11 +23,12 @@ use {
             namespace_bindings::NamespaceBindings,
             source_prefixes::SourcePrefixes,
         },
+        stable_route::SourcePath,
         term,
         view::RevisionView,
         writer::GraphWriter,
     },
-    anyhow::Result,
+    anyhow::{Result, ensure},
     oxrdf::{Literal, NamedNode},
     std::{collections::HashSet, sync::Arc},
 };
@@ -45,8 +47,8 @@ struct Context<'a> {
     vocabularies:   FileLabels,
     /// The files whose terms a configured specification documents.
     specified:      &'a ConfiguredSpecifications,
-    /// The route segment of each ontology, shape and taxonomy page.
-    slugs:          ModelSlugs,
+    /// The route of each ontology, shape, taxonomy and permalinked page.
+    routes:         ModelRoutes,
     /// Which ontology each file of Data → Ontologies belongs to.
     membership:     OntologyMembership,
 }
@@ -138,7 +140,11 @@ pub(super) async fn rdf_pages(
         homes,
         snapshot,
         specified,
-        slugs: ModelSlugs::read(&sources).await?,
+        routes: ModelRoutes::read(
+            &sources,
+            &Permalinks::read(dataset, &view, &sources).await?,
+        )
+        .await?,
         membership,
     };
     let mut models = ModelIndexes::default();
@@ -209,18 +215,31 @@ impl Context<'_> {
         let page = source.page(self.project);
         let title = self.title(source, &placement).await?;
         let (route, mut facts) = match &placement {
-            Placement::HomePage => (String::new(), Vec::new()),
+            Placement::HomePage => {
+                ensure!(
+                    !self.routes.pinned(relative),
+                    "{relative} is the home page and cannot take a \
+                     ga:permalink"
+                );
+                (String::new(), Vec::new())
+            },
             Placement::Model(subsection)
                 if let Some(parent) = self.membership.parent(relative) =>
             {
                 // A member file sits beneath its ontology's page.
                 (
-                    format!(
-                        "{}{}/{}/",
-                        ModelKind::Ontology.route(),
-                        self.slugs.segment(&parent.relative),
-                        self.slugs.segment(relative)
-                    ),
+                    match self.routes.pinned_route(relative) {
+                        Some(pinned) => pinned.to_owned(),
+                        None => {
+                            format!(
+                                "{}{}",
+                                self.routes
+                                    .route(&parent.relative)
+                                    .expect("every ontology has a route"),
+                                SourcePath::new(relative)?.as_str()
+                            )
+                        },
+                    },
                     vec![
                         quad(&page, "siteSubsection", subsection.clone()),
                         quad(&page, "parentTopic", parent.page.clone()),
@@ -230,11 +249,10 @@ impl Context<'_> {
             Placement::Model(_) => {
                 let (kind, _) = source.model.as_ref().expect("a model");
                 (
-                    format!(
-                        "{}{}/",
-                        kind.route(),
-                        self.slugs.segment(relative)
-                    ),
+                    self.routes
+                        .route(relative)
+                        .expect("every model file has a route")
+                        .to_owned(),
                     models
                         .add(
                             self.project,
@@ -247,19 +265,27 @@ impl Context<'_> {
                 )
             },
             Placement::Dataset => {
-                (route::of(relative)?, vec![
-                    quad(
-                        &page,
-                        "siteSubsection",
-                        term("DatasetsSubsection"),
-                    ),
-                    quad(
-                        &page,
-                        "parentTopic",
-                        identity("datasets-index", &[self.project.as_str()]),
-                    ),
-                    quad(&page, "type", term("DatasetPage")),
-                ])
+                (
+                    match self.routes.route(relative) {
+                        Some(pinned) => pinned.to_owned(),
+                        None => route::of(relative)?,
+                    },
+                    vec![
+                        quad(
+                            &page,
+                            "siteSubsection",
+                            term("DatasetsSubsection"),
+                        ),
+                        quad(
+                            &page,
+                            "parentTopic",
+                            identity("datasets-index", &[self
+                                .project
+                                .as_str()]),
+                        ),
+                        quad(&page, "type", term("DatasetPage")),
+                    ],
+                )
             },
             Placement::Schema => unreachable!("RDF files are not schemas"),
         };

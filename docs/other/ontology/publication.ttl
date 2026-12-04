@@ -1955,6 +1955,24 @@ ga:navigationProfile a owl:ObjectProperty ;
     rdfs:range ga:Profile .
 
 
+ga:filePermalink a owl:ObjectProperty ;
+    rdfs:label "File permalink"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Pins the website route of the page of one source file: an entry with a ga:sourcePath and a ga:permalink."@en ;
+    dct:description "Pins the website route of the page of one source file: an entry with a ga:sourcePath and a ga:permalink."@en ;
+    skos:scopeNote "A site overlay states it. The source path names a collected RDF file with a page, relative to the source root; the route outlasts any change to the file's content or to the generated route scheme."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:overlay> a ga:SiteOverlay ; ga:filePermalink [ ga:sourcePath \"vocab/core.ttl\" ; ga:permalink \"/core/\" ] ."@en ;
+    rdfs:domain ga:SiteOverlay ;
+    rdfs:range rdfs:Resource .
+
+ga:permalink a owl:DatatypeProperty ;
+    rdfs:label "Permalink"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The website route a ga:filePermalink entry pins for its source file's page."@en ;
+    dct:description "The website route a ga:filePermalink entry pins for its source file's page."@en ;
+    skos:scopeNote "A route relative to the website root, such as /core/, of letters, digits, hyphens, underscores, dots and tildes; it cannot be the root."@en ;
+    rdfs:range xsd:string .
+
 ga:excludeSourcePath a owl:DatatypeProperty ;
     rdfs:label "Excluded source path"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

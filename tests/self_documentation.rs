@@ -868,7 +868,8 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
         }
     };
     let selector = |text: &str| scraper::Selector::parse(text).unwrap();
-    let publication = read("data/ontologies/ga").await?;
+    let publication =
+        read("data/ontologies/ekgf.org_ontology_grapharch").await?;
     let listed: Vec<String> = publication
         .select(&selector(
             ".site-navigation nav[aria-label=Ontologies] a",
@@ -896,7 +897,9 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
         .to_owned();
     assert_eq!(href, "../../../spec/develop/index.html");
     assert!(
-        !site.join("data/ontologies/ga/specification").exists(),
+        !site
+            .join("data/ontologies/ekgf.org_ontology_grapharch/specification")
+            .exists(),
         "the configured specification is not built twice"
     );
     let specification = read("spec/develop").await?;

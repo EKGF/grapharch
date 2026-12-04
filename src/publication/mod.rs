@@ -48,6 +48,7 @@ mod showcases_semantic;
 pub(crate) mod site_section;
 pub(crate) mod source_link;
 pub(crate) mod source_walk;
+pub(crate) mod stable_route;
 mod table_subject;
 mod target_links;
 mod temporal;

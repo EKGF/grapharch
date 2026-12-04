@@ -12,6 +12,7 @@ use {
             generated_topic::GeneratedTopics,
             skos::Decoration,
         },
+        stable_route::TermAnchors,
         term,
         writer::{ContributionStream, GraphWriter},
     },
@@ -46,8 +47,12 @@ impl Topics<'_> {
     ) -> Result<()> {
         // Order 0 is the ontology summary's, on an ontology's page.
         let mut order = 1u32;
+        let anchors = TermAnchors::new(
+            source.model.as_ref().and_then(|(_, root)| root.as_ref()),
+            source.terms.iter().chain(&source.instances),
+        );
         for subject in &source.terms {
-            self.subject(stream, subject, None, order).await?;
+            self.subject(stream, subject, None, order, &anchors).await?;
             order += 1;
         }
         if source.instances.is_empty() {
@@ -84,6 +89,7 @@ impl Topics<'_> {
                     ..Decoration::default()
                 }),
                 order,
+                &anchors,
             )
             .await?;
         }
@@ -96,6 +102,7 @@ impl Topics<'_> {
         subject: &NamedNode,
         arrangement: Option<Decoration>,
         order: u32,
+        anchors: &TermAnchors,
     ) -> Result<()> {
         let mut documentor = AnnotatedTermDocumentor::new(
             self.dataset.clone(),
@@ -108,7 +115,13 @@ impl Topics<'_> {
         )?
         .with_class_diagrams(self.class_diagrams.clone())
         .with_source_annotations()
-        .with_label_heading();
+        .with_label_heading()
+        .with_term_anchor(
+            anchors
+                .get(subject)
+                .expect("every documented subject is anchored")
+                .as_str(),
+        );
         if let Some(arrangement) = arrangement {
             documentor = documentor.with_arrangement(arrangement);
         }

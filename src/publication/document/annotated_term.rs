@@ -38,6 +38,8 @@ pub struct AnnotatedTermDocumentor {
     source_annotations: bool,
     family_reference:   bool,
     label_heading:      bool,
+    /// An explicit anchor placed under the heading.
+    term_anchor:        Option<String>,
     arrangement:        super::skos::Decoration,
     ontology_context:   Option<NamedNode>,
     class_diagrams:     super::class_diagram::ClassDiagrams,
@@ -72,6 +74,7 @@ impl AnnotatedTermDocumentor {
             source_annotations: false,
             family_reference: false,
             label_heading: false,
+            term_anchor: None,
             arrangement: super::skos::Decoration::default(),
             ontology_context: None,
             class_diagrams: super::class_diagram::ClassDiagrams::local(),
@@ -103,6 +106,12 @@ impl AnnotatedTermDocumentor {
 
     /// Head the term with its label, else its compact IRI, and show its IRI
     /// once beside the predicate table.
+    /// Place an explicit anchor, such as `term:Berth`, under the heading.
+    pub(crate) fn with_term_anchor(mut self, anchor: &str) -> Self {
+        self.term_anchor = Some(anchor.to_owned());
+        self
+    }
+
     pub(crate) fn with_label_heading(mut self) -> Self {
         self.label_heading = true;
         self
@@ -784,8 +793,8 @@ impl Documentor for AnnotatedTermDocumentor {
             }
         }
         let body = format!(
-            "{} {}\n\n{individual_summary}\n\n{}{}\n\n{}\n\n{}| RDF predicate \
-             | Value |\n| --- | --- |\n{}\n",
+            "{} {}\n\n{}{individual_summary}\n\n{}{}\n\n{}\n\n{}| RDF \
+             predicate | Value |\n| --- | --- |\n{}\n",
             "#".repeat(
                 self.arrangement
                     .depth
@@ -794,6 +803,15 @@ impl Documentor for AnnotatedTermDocumentor {
                     1
             ),
             escape(&heading),
+            self.term_anchor
+                .as_ref()
+                .map(|anchor| {
+                    format!(
+                        "[]({}{anchor})\n\n",
+                        crate::publication::anchor::PREFIX
+                    )
+                })
+                .unwrap_or_default(),
             definition_text,
             gaps,
             notes

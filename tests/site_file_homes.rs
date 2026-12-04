@@ -84,7 +84,7 @@ async fn each_file_has_one_home_in_one_section() -> Result<()> {
     let homes: BTreeMap<&str, &str> = [
         (
             "src/api/profile.ttl",
-            "data/ontologies/src-api-profile",
+            "data/ontologies/src/api/profile.ttl",
         ),
         (
             "src/rules/tariffs.ttl",
@@ -92,7 +92,7 @@ async fn each_file_has_one_home_in_one_section() -> Result<()> {
         ),
         (
             "src/vocab/terms.ttl",
-            "data/ontologies/src-vocab-terms",
+            "data/ontologies/src/vocab/terms.ttl",
         ),
         (
             "docs/tables/codes.csv",
@@ -186,7 +186,7 @@ async fn reference_subjects_render_once_and_instances_collapse() -> Result<()> {
         "heading and one chip"
     );
     // A class-only vocabulary is an ontology, titled after its file.
-    let profile = page(&site, "data/ontologies/src-api-profile");
+    let profile = page(&site, "data/ontologies/src/api/profile.ttl");
     assert_eq!(texts(&profile, "main h1"), ["profile.ttl"]);
     assert_eq!(outline(&profile)[..4], [
         "Bollard",

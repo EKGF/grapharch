@@ -1,0 +1,6 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<https://example.org/harbour/> a owl:Ontology ; rdfs:label "Harbour ontology" .
+<https://example.org/harbour/Berth> a owl:Class ; rdfs:label "Berth" ;
+    rdfs:isDefinedBy <https://example.org/harbour/> .
+<https://example.net/legacy#Berth> a owl:Class ; rdfs:label "Legacy berth" .

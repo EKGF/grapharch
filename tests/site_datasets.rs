@@ -134,7 +134,7 @@ async fn csv_parquet_and_turtle_are_the_only_distributions() -> Result<()> {
     assert!(texts(&parquet, "main li").join(" ").contains("Rows 3"));
 
     // Its distribution metadata is a section of its Ontologies page.
-    let turtle = page(&site, "data/ontologies/ontology-harbour");
+    let turtle = page(&site, "data/ontologies/ontology/harbour.ttl");
     let body = texts(&turtle, "main").join(" ");
     assert!(body.contains("6 statements"), "{body}");
     let classes: Vec<_> = table(&turtle)
