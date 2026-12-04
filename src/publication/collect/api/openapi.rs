@@ -57,6 +57,10 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
     );
     let mut metadata = Mapping::new();
     for key in [
+        "info",
+        "definitions",
+        "consumes",
+        "produces",
         "servers",
         "host",
         "basePath",
@@ -124,6 +128,14 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     let Some(security) = get(&root, "security")
                 {
                     contract.insert(Value::from("security"), security.clone());
+                }
+                for key in ["servers", "consumes", "produces"] {
+                    if !contract.contains_key(Value::from(key)) &&
+                        let Some(value) =
+                            get(entry, key).or_else(|| get(&root, key))
+                    {
+                        contract.insert(Value::from(key), value.clone());
+                    }
                 }
                 let summary = text(operation, "summary");
                 api.push(Operation {

@@ -88,7 +88,8 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
         let pattern = view.pattern(
             &format!(
                 "{id} {} ?operation . ?operation {} ?method ; {} ?path ; {} \
-                 ?summary ; {} ?detail ; {} ?handler ; {} ?line",
+                 ?summary ; {} ?detail ; {} ?handler . OPTIONAL {{ ?operation \
+                 {} ?observedLine }} BIND(COALESCE(?observedLine, 0) AS ?line)",
                 term("apiOperation"),
                 term("httpMethod"),
                 term("httpPath"),

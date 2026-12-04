@@ -71,3 +71,22 @@ fn axum_expansion_fails_at_the_operation_budget() {
     };
     assert!(error.to_string().contains("budget"), "{error}");
 }
+
+#[test]
+fn fastapi_metadata_budget_applies_across_all_routers_in_a_source() {
+    let mut source = String::from(
+        "from fastapi import APIRouter\nclass Model:\n    text = '",
+    );
+    source.push_str(&"x".repeat(512 * 1024));
+    source.push_str("'\n");
+    for i in 0..70 {
+        source.push_str(&format!(
+            "r{i} = APIRouter()\n@r{i}.get('/x')\ndef f{i}(): pass\n"
+        ));
+    }
+    let error = match fastapi::parse(&source) {
+        Ok(_) => panic!("expected a source metadata budget error"),
+        Err(error) => error,
+    };
+    assert!(error.to_string().contains("budget"), "{error}");
+}

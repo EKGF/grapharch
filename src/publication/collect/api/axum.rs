@@ -232,6 +232,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
     {
         return Ok(Vec::new())
     }
+    let mut api_bytes = 0usize;
     let mut apis = Vec::new(); // bounded: functions in the capped source.
     for item in &file.items {
         let Item::Fn(function) = item else { continue };
@@ -292,6 +293,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     ..Operation::default()
                 })?;
             }
+            super::model::charge(&api, &mut api_bytes)?;
             apis.push(api);
         }
     }

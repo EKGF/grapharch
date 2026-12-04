@@ -23,6 +23,10 @@ impl Expansion<'_> {
         state: &mut ExpansionState,
     ) -> Result<()> {
         anyhow::ensure!(
+            prefix.len() <= 8192,
+            "API mount path exceeds 8192 byte budget"
+        );
+        anyhow::ensure!(
             state.active.len() < 64 && state.active.insert(route.into()),
             "cyclic or excessively nested imported API router {route}"
         );
@@ -88,6 +92,7 @@ pub(super) async fn apply(
     let mut symbols = BTreeMap::new(); // bounded: MAX_PAGES API declarations and mount edges.
     let mut mounts = Mounts::new();
     let mut count = 0;
+    let mut index_bytes = 0usize;
     while let Some(row) = rows.next().await? {
         count += 1;
         anyhow::ensure!(
@@ -98,6 +103,15 @@ pub(super) async fn apply(
             "code/api/{}/{}/",
             segment(value(&row, "source")?)?,
             segment(value(&row, "key")?)?
+        );
+        index_bytes += value(&row, "symbol")?.len() + route.len();
+        if row.get("target").is_some() {
+            index_bytes +=
+                value(&row, "target")?.len() + value(&row, "prefix")?.len();
+        }
+        anyhow::ensure!(
+            index_bytes <= super::super::MAX_BYTES,
+            "API mount index exceeds metadata budget"
         );
         let symbol = value(&row, "symbol")?.to_owned();
         if let Some(previous) = symbols.insert(symbol.clone(), route.clone()) {

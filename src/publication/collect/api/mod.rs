@@ -139,6 +139,7 @@ impl Collector for ApiFile {
                     .await?;
             }
             for op in api.operations {
+                let line = op.line;
                 let operation = identity("api-operation", &[
                     id.as_str(),
                     &op.method,
@@ -150,13 +151,21 @@ impl Collector for ApiFile {
                         input.quad(&operation, "type", term("ApiOperation")),
                     ])
                     .await?;
+                if line > 0 {
+                    stream
+                        .write(input.quad(
+                            &operation,
+                            "sourceLine",
+                            Literal::from(line as u64),
+                        ))
+                        .await?;
+                }
                 for (key, value) in [
                     ("httpMethod", op.method),
                     ("httpPath", op.path),
                     ("apiSummary", op.summary),
                     ("apiContract", op.detail),
                     ("apiHandler", op.handler),
-                    ("sourceLine", op.line.to_string()),
                 ] {
                     stream
                         .write(input.quad(

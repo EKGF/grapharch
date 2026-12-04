@@ -232,6 +232,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
     if routers.is_empty() {
         return Ok(Vec::new())
     }
+    let mut observed_bytes = 0usize;
     let mut mounted = BTreeSet::new(); // bounded: local include_router calls.
     for node in &nodes {
         if node.kind() == "decorated_definition" {
@@ -296,6 +297,11 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     .get("summary")
                     .and_then(|n| literal(*n, source))
                     .unwrap_or_default();
+                observed_bytes += detail.len() + path.len() + summary.len();
+                ensure!(
+                    observed_bytes <= 32 * 1024 * 1024,
+                    "FastAPI source metadata exceeds budget"
+                );
                 router.api.push(Operation {
                     method: verb.into(),
                     path,
@@ -347,6 +353,8 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         mounted.insert(child.to_owned());
         router.mounts.push((child.into(), prefix));
     }
+    let mut result_bytes = 0usize;
+    let mut mount_bytes = 0usize;
     let mut result = Vec::new(); // bounded: local routers.
     for (key, router) in &routers {
         if mounted.contains(key) {
@@ -358,7 +366,13 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         expand(key, "", &routers, &mut BTreeSet::new(), &mut api)?;
         for (symbol, _) in &mut api.mounts {
             *symbol = canonical(symbol, &imports);
+            mount_bytes += symbol.len();
+            ensure!(
+                mount_bytes <= 32 * 1024 * 1024,
+                "FastAPI mount metadata exceeds budget"
+            );
         }
+        super::model::charge(&api, &mut result_bytes)?;
         result.push(api);
     }
     ensure!(

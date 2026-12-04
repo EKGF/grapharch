@@ -16,7 +16,7 @@ async fn openapi_operations_survive_export_and_source_removal() -> Result<()> {
     fs::write(
         source.path().join("openapi.yaml"),
         r##"openapi: 3.1.0
-info: {title: Pet service, version: '1'}
+info: {title: Pet service, version: '1', description: 'Public pet service contract'}
 paths:
   /pets/{id}:
     parameters:
@@ -71,6 +71,11 @@ components:
     assert!(operation.contains("integer"));
     let graph = fs::read_to_string(output.path().join("archive.nq")).await?;
     assert!(graph.contains("ApiOperation"));
+    assert!(
+        !graph.contains("#sourceLine> \"0\""),
+        "unknown source lines must be absent, not invented as zero"
+    );
+    assert!(graph.contains("Public pet service contract"));
     assert!(graph.contains("bearerAuth"));
     assert!(graph.contains("#/components/schemas/Pet"));
     Ok(())

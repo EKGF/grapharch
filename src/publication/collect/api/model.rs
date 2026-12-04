@@ -44,6 +44,10 @@ impl Api {
             "API exceeds {MAX_OPERATIONS} operations"
         );
         ensure!(
+            operation.path.len() <= 8192,
+            "API route path exceeds 8192 byte budget"
+        );
+        ensure!(
             operation.path.starts_with('/'),
             "API path must start with /: {}",
             operation.path
@@ -82,4 +86,22 @@ pub(super) fn method(name: &str) -> bool {
             "patch" |
             "trace"
     )
+}
+
+// The parser admits each completed API before retaining the next one.
+pub(super) fn charge(api: &Api, bytes: &mut usize) -> Result<()> {
+    *bytes += api.bytes +
+        api.key.len() +
+        api.name.len() +
+        api.detail.len() +
+        api.mounts
+            .iter()
+            .map(|(target, prefix)| target.len() + prefix.len())
+            .sum::<usize>() +
+        api.diagnostics.iter().map(String::len).sum::<usize>();
+    ensure!(
+        *bytes <= 32 * 1024 * 1024,
+        "API source metadata exceeds 32 MiB budget"
+    );
+    Ok(())
 }
