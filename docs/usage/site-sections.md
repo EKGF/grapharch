@@ -280,6 +280,47 @@ build log, by code:
 | `ambiguous-ontology-membership` | a file declaring no ontology has terms defined by more than one declared ontology; it sits beneath the first |
 | `duplicate-ontology-declaration` | two files declare the same `owl:Ontology`; the build fails |
 
+### Vendored ontologies
+
+Repositories often copy well-known vocabularies such as SKOS, DCAT or PROV.
+GraphArch ships a registry of known vocabularies as RDF data
+([known-vocabularies.ttl](../other/ontology/known-vocabularies.ttl)): the W3C,
+DCMI and other common vocabularies, schema.org, EKGF's DPROD and EKG ontologies,
+and the OMG Commons modules. Each entry gives the ontology IRIs, namespaces,
+prefix, specification and term anchor pattern, publisher, licence, the
+authoritative source repository where known, and the known versions. Each
+version's official distributions carry a hash of their RDFC-1.0 canonical
+N-Triples, so a copy matches whatever its format, prefixes or statement order.
+
+Every ontology of Data → Ontologies is classified:
+
+| Ontology | Provenance |
+| --- | --- |
+| Known IRI, content matches a known version | `ga:VendoredCopy` |
+| Known IRI, content differs | `ga:ModifiedCopy`: the project's own derivative, with the terms it adds, removes or changes |
+| Known IRI, and the repository is the vocabulary's authoritative source | `ga:AuthoritativeOntology`: the project's own |
+| Not a known vocabulary | `ga:OwnOntology` |
+
+A build of EKGF/dprod therefore treats DPROD as its own without configuration.
+A site overlay overrides the registry:
+
+```turtle
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:authoritativeFor <http://www.w3.org/2004/02/skos/core> ;   # own
+    ga:vendored <https://example.org/copied/> ;                   # vendored
+    ga:upstreamSpec <https://example.org/copied-spec/> .
+```
+
+`ga:authoritativeFor` and `ga:vendored` take an ontology IRI, or a namespace
+ending in `#` or `/`. Each decision is recorded in the knowledge graph as a
+`ga:OntologyProvenanceDecision` with its evidence: the matched vocabulary and
+version, the copy's canonical hash, the source repository or the overlay
+declaration.
+
+Maintainers refresh the hashes with `.scripts/refresh-known-vocabularies.sh`,
+which retrieves every listed distribution and regenerates
+`known-vocabulary-digests.ttl`. Builds never use the network for this.
+
 ## Configured websites
 
 A website configured with a `ga:Project` and website `ga:Target`, with its

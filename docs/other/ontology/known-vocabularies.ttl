@@ -1,0 +1,1087 @@
+# The known vocabularies GraphArch recognises when a repository contains a
+# copy of one. Maintained by hand; the canonical hashes and term digests of
+# each distribution are generated into known-vocabulary-digests.ttl by
+# `.scripts/refresh-known-vocabularies.sh`, never at build time.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix kv: <https://ekgf.org/ontology/grapharch/known-vocabulary/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+kv:w3c rdfs:label "World Wide Web Consortium (W3C)" .
+kv:dcmi rdfs:label "Dublin Core Metadata Initiative (DCMI)" .
+kv:schema-org rdfs:label "Schema.org" .
+kv:foaf-project rdfs:label "FOAF project" .
+kv:ogc rdfs:label "Open Geospatial Consortium (OGC)" .
+kv:ekgf rdfs:label "Enterprise Knowledge Graph Forum (EKGF), an OMG department" .
+kv:omg rdfs:label "Object Management Group (OMG)" .
+kv:ekg-ontologies rdfs:label "EKGF ontologies" .
+kv:omg-commons rdfs:label "OMG Commons Ontology Library" .
+
+kv:rdf a ga:KnownVocabulary ;
+    rdfs:label "RDF" ;
+    ga:knownOntology <http://www.w3.org/1999/02/22-rdf-syntax-ns#> ;
+    vann:preferredNamespaceUri "http://www.w3.org/1999/02/22-rdf-syntax-ns#" ;
+    vann:preferredNamespacePrefix "rdf" ;
+    ga:specificationDocument <https://www.w3.org/TR/rdf-schema/> ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/rdf-schema/#ch_{localName}" ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:rdf-1.1 .
+kv:rdf-1.1 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "1.1" ;
+    dct:issued "2014-02-25" ;
+    ga:distribution kv:rdf-1.1-ttl .
+kv:rdf-1.1-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <http://www.w3.org/1999/02/22-rdf-syntax-ns> .
+
+kv:rdfs a ga:KnownVocabulary ;
+    rdfs:label "RDF Schema" ;
+    ga:knownOntology <http://www.w3.org/2000/01/rdf-schema#> ;
+    vann:preferredNamespaceUri "http://www.w3.org/2000/01/rdf-schema#" ;
+    vann:preferredNamespacePrefix "rdfs" ;
+    ga:specificationDocument <https://www.w3.org/TR/rdf-schema/> ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/rdf-schema/#ch_{localName}" ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:rdfs-1.1 .
+kv:rdfs-1.1 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "1.1" ;
+    dct:issued "2014-02-25" ;
+    ga:distribution kv:rdfs-1.1-ttl .
+kv:rdfs-1.1-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <http://www.w3.org/2000/01/rdf-schema> .
+
+kv:owl a ga:KnownVocabulary ;
+    rdfs:label "OWL 2" ;
+    ga:knownOntology <http://www.w3.org/2002/07/owl> ;
+    vann:preferredNamespaceUri "http://www.w3.org/2002/07/owl#" ;
+    vann:preferredNamespacePrefix "owl" ;
+    ga:specificationDocument <https://www.w3.org/TR/owl2-syntax/> ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:owl-2 .
+kv:owl-2 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2009-11-15" ;
+    owl:versionIRI <http://www.w3.org/2002/07/owl> ;
+    dct:issued "2009-11-15" ;
+    ga:distribution kv:owl-2-ttl .
+kv:owl-2-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <http://www.w3.org/2002/07/owl> .
+
+kv:skos a ga:KnownVocabulary ;
+    rdfs:label "SKOS" ;
+    ga:knownOntology <http://www.w3.org/2004/02/skos/core> ;
+    vann:preferredNamespaceUri "http://www.w3.org/2004/02/skos/core#" ;
+    vann:preferredNamespacePrefix "skos" ;
+    ga:specificationDocument <https://www.w3.org/TR/skos-reference/> ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/skos-reference/#{localName}" ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:skos-2009 .
+kv:skos-2009 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2009-08-18" ;
+    dct:issued "2009-08-18" ;
+    ga:distribution kv:skos-2009-rdf .
+kv:skos-2009-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <http://www.w3.org/2004/02/skos/core.rdf> .
+
+kv:dcat a ga:KnownVocabulary ;
+    rdfs:label "DCAT" ;
+    ga:knownOntology <http://www.w3.org/ns/dcat> ;
+    vann:preferredNamespaceUri "http://www.w3.org/ns/dcat#" ;
+    vann:preferredNamespacePrefix "dcat" ;
+    ga:specificationDocument <https://www.w3.org/TR/vocab-dcat-3/> ;
+    dct:publisher kv:w3c ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    ga:knownVersion kv:dcat-3 , kv:dcat-2 .
+kv:dcat-3 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "3" ;
+    owl:versionIRI <http://www.w3.org/ns/dcat3> ;
+    dct:issued "2024-08-22" ;
+    ga:distribution kv:dcat-3-ttl .
+kv:dcat-3-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/ns/dcat3.ttl> .
+kv:dcat-2 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2" ;
+    owl:versionIRI <http://www.w3.org/ns/dcat2> ;
+    dct:issued "2020-02-04" ;
+    ga:distribution kv:dcat-2-ttl .
+kv:dcat-2-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/ns/dcat2.ttl> .
+
+kv:odrl a ga:KnownVocabulary ;
+    rdfs:label "ODRL" ;
+    ga:knownOntology <http://www.w3.org/ns/odrl/2/> ;
+    vann:preferredNamespaceUri "http://www.w3.org/ns/odrl/2/" ;
+    vann:preferredNamespacePrefix "odrl" ;
+    ga:specificationDocument <https://www.w3.org/TR/odrl-vocab/> ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/odrl-vocab/#term-{localName}" ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:odrl-2.2 .
+kv:odrl-2.2 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2.2" ;
+    dct:issued "2018-02-15" ;
+    ga:distribution kv:odrl-2.2-ttl .
+kv:odrl-2.2-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/ns/odrl/2/ODRL22.ttl> .
+
+kv:prov a ga:KnownVocabulary ;
+    rdfs:label "PROV-O" ;
+    ga:knownOntology <http://www.w3.org/ns/prov-o#> , <http://www.w3.org/ns/prov#> ;
+    vann:preferredNamespaceUri "http://www.w3.org/ns/prov#" ;
+    vann:preferredNamespacePrefix "prov" ;
+    ga:specificationDocument <https://www.w3.org/TR/prov-o/> ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/prov-o/#{localName}" ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:prov-2013 .
+kv:prov-2013 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2013-04-30" ;
+    owl:versionIRI <http://www.w3.org/ns/prov-o-20130430> ;
+    dct:issued "2013-04-30" ;
+    ga:distribution kv:prov-2013-ttl .
+kv:prov-2013-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/ns/prov-o.ttl> .
+
+kv:dcterms a ga:KnownVocabulary ;
+    rdfs:label "DCMI Metadata Terms" ;
+    ga:knownOntology <http://purl.org/dc/terms/> ;
+    vann:preferredNamespaceUri "http://purl.org/dc/terms/" ;
+    vann:preferredNamespacePrefix "dcterms" ;
+    ga:specificationDocument <https://www.dublincore.org/specifications/dublin-core/dcmi-terms/> ;
+    ga:termAnchorTemplate "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/#{localName}" ;
+    dct:publisher kv:dcmi ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    ga:knownVersion kv:dcterms-2020 .
+kv:dcterms-2020 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2020-01-20" ;
+    dct:issued "2020-01-20" ;
+    ga:distribution kv:dcterms-2020-ttl .
+kv:dcterms-2020-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_terms.ttl> .
+
+kv:dc a ga:KnownVocabulary ;
+    rdfs:label "Dublin Core Elements 1.1" ;
+    ga:knownOntology <http://purl.org/dc/elements/1.1/> ;
+    vann:preferredNamespaceUri "http://purl.org/dc/elements/1.1/" ;
+    vann:preferredNamespacePrefix "dc" ;
+    ga:specificationDocument <https://www.dublincore.org/specifications/dublin-core/dcmi-terms/> ;
+    ga:termAnchorTemplate "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/#elements11-{localName}" ;
+    dct:publisher kv:dcmi ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    ga:knownVersion kv:dc-2020 .
+kv:dc-2020 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2020-01-20" ;
+    dct:issued "2020-01-20" ;
+    ga:distribution kv:dc-2020-ttl .
+kv:dc-2020-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_elements.ttl> .
+
+kv:schema a ga:KnownVocabulary ;
+    rdfs:label "Schema.org" ;
+    ga:knownOntology <https://schema.org/> , <http://schema.org/> ;
+    vann:preferredNamespaceUri "https://schema.org/" , "http://schema.org/" ;
+    vann:preferredNamespacePrefix "schema" ;
+    ga:specificationDocument <https://schema.org/docs/schemas.html> ;
+    ga:termAnchorTemplate "https://schema.org/{localName}" ;
+    dct:publisher kv:schema-org ;
+    dct:license <https://creativecommons.org/licenses/by-sa/3.0/> ;
+    ga:knownVersion kv:schema-latest .
+kv:schema-latest a ga:KnownVocabularyVersion ;
+    owl:versionInfo "latest" ;
+    ga:distribution kv:schema-latest-ttl .
+kv:schema-latest-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://schema.org/version/latest/schemaorg-current-https.ttl> .
+
+kv:shacl a ga:KnownVocabulary ;
+    rdfs:label "SHACL" ;
+    ga:knownOntology <http://www.w3.org/ns/shacl#> ;
+    vann:preferredNamespaceUri "http://www.w3.org/ns/shacl#" ;
+    vann:preferredNamespacePrefix "sh" ;
+    ga:specificationDocument <https://www.w3.org/TR/shacl/> ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:shacl-2017 .
+kv:shacl-2017 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2017-07-20" ;
+    dct:issued "2017-07-20" ;
+    ga:distribution kv:shacl-2017-ttl .
+kv:shacl-2017-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/ns/shacl.ttl> .
+
+kv:foaf a ga:KnownVocabulary ;
+    rdfs:label "FOAF" ;
+    ga:knownOntology <http://xmlns.com/foaf/0.1/> ;
+    vann:preferredNamespaceUri "http://xmlns.com/foaf/0.1/" ;
+    vann:preferredNamespacePrefix "foaf" ;
+    ga:specificationDocument <http://xmlns.com/foaf/spec/> ;
+    ga:termAnchorTemplate "http://xmlns.com/foaf/spec/#term_{localName}" ;
+    dct:publisher kv:foaf-project ;
+    dct:license <https://creativecommons.org/licenses/by/1.0/> ;
+    ga:knownVersion kv:foaf-0.99 .
+kv:foaf-0.99 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "0.99" ;
+    dct:issued "2014-01-14" ;
+    ga:distribution kv:foaf-0.99-rdf .
+kv:foaf-0.99-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <http://xmlns.com/foaf/spec/index.rdf> .
+
+kv:org a ga:KnownVocabulary ;
+    rdfs:label "Organization Ontology" ;
+    ga:knownOntology <http://www.w3.org/ns/org#> ;
+    vann:preferredNamespaceUri "http://www.w3.org/ns/org#" ;
+    vann:preferredNamespacePrefix "org" ;
+    ga:specificationDocument <https://www.w3.org/TR/vocab-org/> ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/vocab-org/#org:{localName}" ;
+    dct:publisher kv:w3c ;
+    dct:license <http://www.opendatacommons.org/licenses/pddl/1.0/> ;
+    ga:knownVersion kv:org-0.8 .
+kv:org-0.8 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "0.8" ;
+    dct:issued "2014-01-16" ;
+    ga:distribution kv:org-0.8-ttl .
+kv:org-0.8-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/ns/org.ttl> .
+
+kv:vcard a ga:KnownVocabulary ;
+    rdfs:label "vCard Ontology" ;
+    ga:knownOntology <http://www.w3.org/2006/vcard/ns> ;
+    vann:preferredNamespaceUri "http://www.w3.org/2006/vcard/ns#" ;
+    vann:preferredNamespacePrefix "vcard" ;
+    ga:specificationDocument <https://www.w3.org/TR/vcard-rdf/> ;
+    dct:publisher kv:w3c ;
+    dct:license <https://www.w3.org/copyright/software-license-2023/> ;
+    ga:knownVersion kv:vcard-2014 .
+kv:vcard-2014 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2014-05-22" ;
+    dct:issued "2014-05-22" ;
+    ga:distribution kv:vcard-2014-ttl .
+kv:vcard-2014-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/2006/vcard/ns.ttl> .
+
+kv:time a ga:KnownVocabulary ;
+    rdfs:label "OWL-Time" ;
+    ga:knownOntology <http://www.w3.org/2006/time> ;
+    vann:preferredNamespaceUri "http://www.w3.org/2006/time#" ;
+    vann:preferredNamespacePrefix "time" ;
+    ga:specificationDocument <https://www.w3.org/TR/owl-time/> ;
+    ga:termAnchorTemplate "https://www.w3.org/TR/owl-time/#time:{localName}" ;
+    dct:publisher kv:w3c ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    ga:knownVersion kv:time-2016 .
+kv:time-2016 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2016" ;
+    owl:versionIRI <http://www.w3.org/2006/time#2016> ;
+    dct:issued "2017-04-06" ;
+    ga:distribution kv:time-2016-ttl .
+kv:time-2016-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.w3.org/2006/time.ttl> .
+
+kv:geosparql a ga:KnownVocabulary ;
+    rdfs:label "GeoSPARQL" ;
+    ga:knownOntology <http://www.opengis.net/ont/geosparql> ;
+    vann:preferredNamespaceUri "http://www.opengis.net/ont/geosparql#" ;
+    vann:preferredNamespacePrefix "geo" ;
+    ga:specificationDocument <https://docs.ogc.org/is/22-047r1/22-047r1.html> ;
+    dct:publisher kv:ogc ;
+    dct:license <https://www.ogc.org/license> ;
+    ga:knownVersion kv:geosparql-1.1 .
+kv:geosparql-1.1 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "1.1" ;
+    owl:versionIRI <http://www.opengis.net/ont/geosparql#1.1> ;
+    dct:issued "2024-01-29" ;
+    ga:distribution kv:geosparql-1.1-ttl .
+kv:geosparql-1.1-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <http://www.opengis.net/ont/geosparql> .
+
+kv:dprod a ga:KnownVocabulary ;
+    rdfs:label "DPROD" ;
+    ga:knownOntology <https://www.omg.org/spec/DPROD/dprod/> , <https://ekgf.org/dprod/spec/develop/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/DPROD/dprod/" , "https://ekgf.org/dprod/spec/develop/" ;
+    vann:preferredNamespacePrefix "dprod" ;
+    ga:specificationDocument <https://ekgf.github.io/dprod/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    ga:authoritativeSource <https://github.com/EKGF/dprod> ;
+    ga:knownVersion kv:dprod-errata-2 .
+kv:dprod-errata-2 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "OMG Request For Comments Errata 2" ;
+    dct:issued "2024-08-31" ;
+    ga:distribution kv:dprod-errata-2-ttl .
+kv:dprod-errata-2-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/dprod/main/ontology/dprod/dprod-ontology.ttl> .
+
+kv:ekgf-annotation a ga:KnownVocabulary ;
+    rdfs:label "EKGF Annotation ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/annotation#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/annotation#" ;
+    vann:preferredNamespacePrefix "ekgf-annotation" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-annotation-main .
+kv:ekgf-annotation-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-annotation-main-ttl .
+kv:ekgf-annotation-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-annotation.ttl> .
+
+kv:ekgf-artifact-dependency a ga:KnownVocabulary ;
+    rdfs:label "EKGF Artifact Dependency ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/artifact-dependency#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/artifact-dependency#" ;
+    vann:preferredNamespacePrefix "ekgf-artifact-dependency" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-artifact-dependency-main .
+kv:ekgf-artifact-dependency-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-artifact-dependency-main-ttl .
+kv:ekgf-artifact-dependency-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-dependency.ttl> .
+
+kv:ekgf-artifact-governance a ga:KnownVocabulary ;
+    rdfs:label "EKGF Artifact Governance ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/artifact-governance#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/artifact-governance#" ;
+    vann:preferredNamespacePrefix "ekgf-artifact-governance" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-artifact-governance-main .
+kv:ekgf-artifact-governance-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-artifact-governance-main-ttl .
+kv:ekgf-artifact-governance-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-governance.ttl> .
+
+kv:ekgf-artifact-publication a ga:KnownVocabulary ;
+    rdfs:label "EKGF Artifact Publication ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/artifact-publication#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/artifact-publication#" ;
+    vann:preferredNamespacePrefix "ekgf-artifact-publication" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-artifact-publication-main .
+kv:ekgf-artifact-publication-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-artifact-publication-main-ttl .
+kv:ekgf-artifact-publication-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-publication.ttl> .
+
+kv:ekgf-authorization a ga:KnownVocabulary ;
+    rdfs:label "EKGF Authorization ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/authorization#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/authorization#" ;
+    vann:preferredNamespacePrefix "ekgf-authorization" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-authorization-main .
+kv:ekgf-authorization-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-authorization-main-ttl .
+kv:ekgf-authorization-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-authorization.ttl> .
+
+kv:ekgf-capability a ga:KnownVocabulary ;
+    rdfs:label "EKGF Capability ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/capability#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/capability#" ;
+    vann:preferredNamespacePrefix "ekgf-capability" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-capability-main .
+kv:ekgf-capability-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-capability-main-ttl .
+kv:ekgf-capability-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-capability.ttl> .
+
+kv:ekgf-communication a ga:KnownVocabulary ;
+    rdfs:label "EKGF Communication ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/communication#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/communication#" ;
+    vann:preferredNamespacePrefix "ekgf-communication" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-communication-main .
+kv:ekgf-communication-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-communication-main-ttl .
+kv:ekgf-communication-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-communication.ttl> .
+
+kv:ekgf-concept a ga:KnownVocabulary ;
+    rdfs:label "EKGF Concept ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/concept#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/concept#" ;
+    vann:preferredNamespacePrefix "ekgf-concept" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-concept-main .
+kv:ekgf-concept-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-concept-main-ttl .
+kv:ekgf-concept-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-concept.ttl> .
+
+kv:ekgf-dataops a ga:KnownVocabulary ;
+    rdfs:label "EKGF Dataops ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/dataops#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/dataops#" ;
+    vann:preferredNamespacePrefix "ekgf-dataops" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-dataops-main .
+kv:ekgf-dataops-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-dataops-main-ttl .
+kv:ekgf-dataops-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-dataops.ttl> .
+
+kv:ekgf-file-system a ga:KnownVocabulary ;
+    rdfs:label "EKGF File System ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/file-system#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/file-system#" ;
+    vann:preferredNamespacePrefix "ekgf-file-system" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-file-system-main .
+kv:ekgf-file-system-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-file-system-main-ttl .
+kv:ekgf-file-system-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-file-system.ttl> .
+
+kv:ekgf-lifecycle a ga:KnownVocabulary ;
+    rdfs:label "EKGF Lifecycle ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/lifecycle#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/lifecycle#" ;
+    vann:preferredNamespacePrefix "ekgf-lifecycle" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-lifecycle-main .
+kv:ekgf-lifecycle-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-lifecycle-main-ttl .
+kv:ekgf-lifecycle-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-lifecycle.ttl> .
+
+kv:ekgf-maturity-model a ga:KnownVocabulary ;
+    rdfs:label "EKGF Maturity Model ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/ekgf-maturity-model> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/ekgf-maturity-model#" ;
+    vann:preferredNamespacePrefix "ekgf-maturity-model" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-maturity-model-main .
+kv:ekgf-maturity-model-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-maturity-model-main-ttl .
+kv:ekgf-maturity-model-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-maturity-model.ttl> .
+
+kv:ekgf-metering a ga:KnownVocabulary ;
+    rdfs:label "EKGF Metering ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/metering#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/metering#" ;
+    vann:preferredNamespacePrefix "ekgf-metering" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-metering-main .
+kv:ekgf-metering-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-metering-main-ttl .
+kv:ekgf-metering-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-metering.ttl> .
+
+kv:ekgf-outcome a ga:KnownVocabulary ;
+    rdfs:label "EKGF Outcome ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/outcome#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/outcome#" ;
+    vann:preferredNamespacePrefix "ekgf-outcome" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-outcome-main .
+kv:ekgf-outcome-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-outcome-main-ttl .
+kv:ekgf-outcome-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-outcome.ttl> .
+
+kv:ekgf-persona a ga:KnownVocabulary ;
+    rdfs:label "EKGF Persona ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/persona#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/persona#" ;
+    vann:preferredNamespacePrefix "ekgf-persona" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-persona-main .
+kv:ekgf-persona-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-persona-main-ttl .
+kv:ekgf-persona-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-persona.ttl> .
+
+kv:ekgf-raw a ga:KnownVocabulary ;
+    rdfs:label "EKGF Raw ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/raw#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/raw#" ;
+    vann:preferredNamespacePrefix "ekgf-raw" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-raw-main .
+kv:ekgf-raw-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-raw-main-ttl .
+kv:ekgf-raw-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-raw.ttl> .
+
+kv:ekgf-specification-by-example a ga:KnownVocabulary ;
+    rdfs:label "EKGF Specification By Example ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/specification-by-example#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/specification-by-example#" ;
+    vann:preferredNamespacePrefix "ekgf-specification-by-example" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-specification-by-example-main .
+kv:ekgf-specification-by-example-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-specification-by-example-main-ttl .
+kv:ekgf-specification-by-example-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-specification-by-example.ttl> .
+
+kv:ekgf-story-impl-sparql a ga:KnownVocabulary ;
+    rdfs:label "EKGF Story Impl SPARQL ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/story-impl-sparql#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/story-impl-sparql#" ;
+    vann:preferredNamespacePrefix "ekgf-story-impl-sparql" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-story-impl-sparql-main .
+kv:ekgf-story-impl-sparql-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-story-impl-sparql-main-ttl .
+kv:ekgf-story-impl-sparql-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-impl-sparql.ttl> .
+
+kv:ekgf-story-service a ga:KnownVocabulary ;
+    rdfs:label "EKGF Story Service ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/story-service#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/story-service#" ;
+    vann:preferredNamespacePrefix "ekgf-story-service" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-story-service-main .
+kv:ekgf-story-service-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-story-service-main-ttl .
+kv:ekgf-story-service-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-service.ttl> .
+
+kv:ekgf-story a ga:KnownVocabulary ;
+    rdfs:label "EKGF Story ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/story#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/story#" ;
+    vann:preferredNamespacePrefix "ekgf-story" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-story-main .
+kv:ekgf-story-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-story-main-ttl .
+kv:ekgf-story-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story.ttl> .
+
+kv:ekgf-use-case a ga:KnownVocabulary ;
+    rdfs:label "EKGF Use Case ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/use-case#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/use-case#" ;
+    vann:preferredNamespacePrefix "ekgf-use-case" ;
+    ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
+    dct:publisher kv:ekgf ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
+    ga:vocabularyFamily kv:ekg-ontologies ;
+    ga:knownVersion kv:ekgf-use-case-main .
+kv:ekgf-use-case-main a ga:KnownVocabularyVersion ;
+    owl:versionInfo "main" ;
+    ga:distribution kv:ekgf-use-case-main-ttl .
+kv:ekgf-use-case-main-ttl a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-use-case.ttl> .
+
+kv:cmns-annotationvocabulary a ga:KnownVocabulary ;
+    rdfs:label "Commons Annotation Vocabulary" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/AnnotationVocabulary/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/AnnotationVocabulary/" ;
+    vann:preferredNamespacePrefix "cmns-av" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-annotationvocabulary-20250801 .
+kv:cmns-annotationvocabulary-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/AnnotationVocabulary/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-annotationvocabulary-20250801-rdf .
+kv:cmns-annotationvocabulary-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
+
+kv:cmns-businessauthorizations a ga:KnownVocabulary ;
+    rdfs:label "Commons Business Authorizations" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/BusinessAuthorizations/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/BusinessAuthorizations/" ;
+    vann:preferredNamespacePrefix "cmns-bauth" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-businessauthorizations-20250801 .
+kv:cmns-businessauthorizations-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/BusinessAuthorizations/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-businessauthorizations-20250801-rdf .
+kv:cmns-businessauthorizations-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/BusinessAuthorizations/> .
+
+kv:cmns-classifiers a ga:KnownVocabulary ;
+    rdfs:label "Commons Classifiers" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Classifiers/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Classifiers/" ;
+    vann:preferredNamespacePrefix "cmns-cls" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-classifiers-20240801 .
+kv:cmns-classifiers-20240801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2024-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20240801/Classifiers/> ;
+    dct:issued "2024-08-01" ;
+    ga:distribution kv:cmns-classifiers-20240801-rdf .
+kv:cmns-classifiers-20240801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Classifiers/> .
+
+kv:cmns-codesandcodesets a ga:KnownVocabulary ;
+    rdfs:label "Commons Codes And Code Sets" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/CodesAndCodeSets/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/CodesAndCodeSets/" ;
+    vann:preferredNamespacePrefix "cmns-cds" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-codesandcodesets-20221101 .
+kv:cmns-codesandcodesets-20221101 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2022-11-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20221101/CodesAndCodeSets/> ;
+    dct:issued "2022-11-01" ;
+    ga:distribution kv:cmns-codesandcodesets-20221101-rdf .
+kv:cmns-codesandcodesets-20221101-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/CodesAndCodeSets/> .
+
+kv:cmns-collections a ga:KnownVocabulary ;
+    rdfs:label "Commons Collections" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Collections/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Collections/" ;
+    vann:preferredNamespacePrefix "cmns-col" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-collections-20221101 .
+kv:cmns-collections-20221101 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2022-11-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20221101/Collections/> ;
+    dct:issued "2022-11-01" ;
+    ga:distribution kv:cmns-collections-20221101-rdf .
+kv:cmns-collections-20221101-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Collections/> .
+
+kv:cmns-contextualdesignators a ga:KnownVocabulary ;
+    rdfs:label "Commons Contextual Designators" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/ContextualDesignators/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/ContextualDesignators/" ;
+    vann:preferredNamespacePrefix "cmns-cxtdsg" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-contextualdesignators-20250801 .
+kv:cmns-contextualdesignators-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/ContextualDesignators/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-contextualdesignators-20250801-rdf .
+kv:cmns-contextualdesignators-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/ContextualDesignators/> .
+
+kv:cmns-contextualidentifiers a ga:KnownVocabulary ;
+    rdfs:label "Commons Contextual Identifiers" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/ContextualIdentifiers/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/ContextualIdentifiers/" ;
+    vann:preferredNamespacePrefix "cmns-cxtid" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-contextualidentifiers-20221101 .
+kv:cmns-contextualidentifiers-20221101 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2022-11-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20221101/ContextualIdentifiers/> ;
+    dct:issued "2022-11-01" ;
+    ga:distribution kv:cmns-contextualidentifiers-20221101-rdf .
+kv:cmns-contextualidentifiers-20221101-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/ContextualIdentifiers/> .
+
+kv:cmns-datesandtimes a ga:KnownVocabulary ;
+    rdfs:label "Commons Dates And Times" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/DatesAndTimes/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/DatesAndTimes/" ;
+    vann:preferredNamespacePrefix "cmns-dt" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-datesandtimes-20250801 .
+kv:cmns-datesandtimes-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/DatesAndTimes/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-datesandtimes-20250801-rdf .
+kv:cmns-datesandtimes-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/DatesAndTimes/> .
+
+kv:cmns-designators a ga:KnownVocabulary ;
+    rdfs:label "Commons Designators" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Designators/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Designators/" ;
+    vann:preferredNamespacePrefix "cmns-dsg" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-designators-20250801 .
+kv:cmns-designators-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Designators/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-designators-20250801-rdf .
+kv:cmns-designators-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Designators/> .
+
+kv:cmns-documents a ga:KnownVocabulary ;
+    rdfs:label "Commons Documents" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Documents/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Documents/" ;
+    vann:preferredNamespacePrefix "cmns-doc" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-documents-20250801 .
+kv:cmns-documents-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Documents/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-documents-20250801-rdf .
+kv:cmns-documents-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Documents/> .
+
+kv:cmns-identifiers a ga:KnownVocabulary ;
+    rdfs:label "Commons Identifiers" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Identifiers/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Identifiers/" ;
+    vann:preferredNamespacePrefix "cmns-id" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-identifiers-20221101 .
+kv:cmns-identifiers-20221101 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2022-11-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20221101/Identifiers/> ;
+    dct:issued "2022-11-01" ;
+    ga:distribution kv:cmns-identifiers-20221101-rdf .
+kv:cmns-identifiers-20221101-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Identifiers/> .
+
+kv:cmns-languages a ga:KnownVocabulary ;
+    rdfs:label "Commons Languages" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Languages/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Languages/" ;
+    vann:preferredNamespacePrefix "cmns-lang" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-languages-20250801 .
+kv:cmns-languages-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Languages/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-languages-20250801-rdf .
+kv:cmns-languages-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Languages/> .
+
+kv:cmns-locations a ga:KnownVocabulary ;
+    rdfs:label "Commons Locations" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Locations/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Locations/" ;
+    vann:preferredNamespacePrefix "cmns-loc" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-locations-20250801 .
+kv:cmns-locations-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Locations/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-locations-20250801-rdf .
+kv:cmns-locations-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Locations/> .
+
+kv:cmns-mappingdatesandtimestoowltime a ga:KnownVocabulary ;
+    rdfs:label "Commons Mapping Dates And Times To OWL Time" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/MappingDatesAndTimesToOWLTime/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/MappingDatesAndTimesToOWLTime/" ;
+    vann:preferredNamespacePrefix "cmns-mdt" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-mappingdatesandtimestoowltime-20220501 .
+kv:cmns-mappingdatesandtimestoowltime-20220501 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2022-05-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20220501/MappingDatesAndTimesToOWLTime/> ;
+    dct:issued "2022-05-01" ;
+    ga:distribution kv:cmns-mappingdatesandtimestoowltime-20220501-rdf .
+kv:cmns-mappingdatesandtimestoowltime-20220501-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/MappingDatesAndTimesToOWLTime/> .
+
+kv:cmns-organizations a ga:KnownVocabulary ;
+    rdfs:label "Commons Organizations" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/Organizations/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Organizations/" ;
+    vann:preferredNamespacePrefix "cmns-org" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-organizations-20250801 .
+kv:cmns-organizations-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Organizations/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-organizations-20250801-rdf .
+kv:cmns-organizations-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/Organizations/> .
+
+kv:cmns-partiesandsituations a ga:KnownVocabulary ;
+    rdfs:label "Commons Parties And Situations" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/PartiesAndSituations/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/PartiesAndSituations/" ;
+    vann:preferredNamespacePrefix "cmns-pts" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-partiesandsituations-20250801 .
+kv:cmns-partiesandsituations-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/PartiesAndSituations/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-partiesandsituations-20250801-rdf .
+kv:cmns-partiesandsituations-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/PartiesAndSituations/> .
+
+kv:cmns-quantitiesandunits a ga:KnownVocabulary ;
+    rdfs:label "Commons Quantities And Units" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/QuantitiesAndUnits/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/QuantitiesAndUnits/" ;
+    vann:preferredNamespacePrefix "cmns-qtu" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-quantitiesandunits-20240801 .
+kv:cmns-quantitiesandunits-20240801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2024-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20240801/QuantitiesAndUnits/> ;
+    dct:issued "2024-08-01" ;
+    ga:distribution kv:cmns-quantitiesandunits-20240801-rdf .
+kv:cmns-quantitiesandunits-20240801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/QuantitiesAndUnits/> .
+
+kv:cmns-registrationauthorities a ga:KnownVocabulary ;
+    rdfs:label "Commons Registration Authorities" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/RegistrationAuthorities/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/RegistrationAuthorities/" ;
+    vann:preferredNamespacePrefix "cmns-ra" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-registrationauthorities-20250801 .
+kv:cmns-registrationauthorities-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/RegistrationAuthorities/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-registrationauthorities-20250801-rdf .
+kv:cmns-registrationauthorities-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/RegistrationAuthorities/> .
+
+kv:cmns-regulatoryagencies a ga:KnownVocabulary ;
+    rdfs:label "Commons Regulatory Agencies" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/RegulatoryAgencies/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/RegulatoryAgencies/" ;
+    vann:preferredNamespacePrefix "cmns-rga" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-regulatoryagencies-20250801 .
+kv:cmns-regulatoryagencies-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/RegulatoryAgencies/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-regulatoryagencies-20250801-rdf .
+kv:cmns-regulatoryagencies-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/RegulatoryAgencies/> .
+
+kv:cmns-rolesandcompositions a ga:KnownVocabulary ;
+    rdfs:label "Commons Roles And Compositions" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/RolesAndCompositions/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/RolesAndCompositions/" ;
+    vann:preferredNamespacePrefix "cmns-rlcmp" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-rolesandcompositions-20230801 .
+kv:cmns-rolesandcompositions-20230801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2023-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20230801/RolesAndCompositions/> ;
+    dct:issued "2023-08-01" ;
+    ga:distribution kv:cmns-rolesandcompositions-20230801-rdf .
+kv:cmns-rolesandcompositions-20230801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/RolesAndCompositions/> .
+
+kv:cmns-sitesandfacilities a ga:KnownVocabulary ;
+    rdfs:label "Commons Sites And Facilities" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/SitesAndFacilities/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/SitesAndFacilities/" ;
+    vann:preferredNamespacePrefix "cmns-sfc" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-sitesandfacilities-20250801 .
+kv:cmns-sitesandfacilities-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Facilities/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-sitesandfacilities-20250801-rdf .
+kv:cmns-sitesandfacilities-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/SitesAndFacilities/> .
+
+kv:cmns-structuredcollections a ga:KnownVocabulary ;
+    rdfs:label "Commons Structured Collections" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/StructuredCollections/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/StructuredCollections/" ;
+    vann:preferredNamespacePrefix "cmns-strcol" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-structuredcollections-20250801 .
+kv:cmns-structuredcollections-20250801 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2025-08-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20250801/StructuredCollections/> ;
+    dct:issued "2025-08-01" ;
+    ga:distribution kv:cmns-structuredcollections-20250801-rdf .
+kv:cmns-structuredcollections-20250801-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/StructuredCollections/> .
+
+kv:cmns-textdatatype a ga:KnownVocabulary ;
+    rdfs:label "Commons Text Datatype" ;
+    ga:knownOntology <https://www.omg.org/spec/Commons/TextDatatype/> ;
+    vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/TextDatatype/" ;
+    vann:preferredNamespacePrefix "cmns-txt" ;
+    ga:specificationDocument <https://www.omg.org/spec/Commons/> ;
+    dct:publisher kv:omg ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    ga:vocabularyFamily kv:omg-commons ;
+    ga:knownVersion kv:cmns-textdatatype-20221101 .
+kv:cmns-textdatatype-20221101 a ga:KnownVocabularyVersion ;
+    owl:versionInfo "2022-11-01" ;
+    owl:versionIRI <https://www.omg.org/spec/Commons/20221101/TextDatatype/> ;
+    dct:issued "2022-11-01" ;
+    ga:distribution kv:cmns-textdatatype-20221101-rdf .
+kv:cmns-textdatatype-20221101-rdf a ga:VocabularyDistribution ;
+    ga:retrievedFrom <https://www.omg.org/spec/Commons/TextDatatype/> .

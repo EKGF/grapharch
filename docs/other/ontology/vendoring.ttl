@@ -1,0 +1,260 @@
+# Vendored ontologies: the known vocabularies GraphArch recognises in a
+# repository, and the recorded decision whether each ontology found there is
+# the project's own or a vendored copy.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+ga:KnownVocabulary a owl:Class ;
+    rdfs:label "Known vocabulary"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A well-known published vocabulary GraphArch recognises when a repository contains a copy of it, with its ontology IRI, namespace, specification, publisher, licence and known versions."@en ;
+    dct:description "A well-known published vocabulary GraphArch recognises when a repository contains a copy of it, with its ontology IRI, namespace, specification, publisher, licence and known versions."@en .
+
+ga:KnownVocabularyVersion a owl:Class ;
+    rdfs:label "Known vocabulary version"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "One published version of a known vocabulary, identified by its version IRI or label and date, with the canonical content hash of each official distribution."@en ;
+    dct:description "One published version of a known vocabulary, identified by its version IRI or label and date, with the canonical content hash of each official distribution."@en .
+
+ga:VocabularyDistribution a owl:Class ;
+    rdfs:label "Vocabulary distribution"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "One official serialization of a known vocabulary version: the URL it was retrieved from, its canonical RDF hash and the digests of its terms."@en ;
+    dct:description "One official serialization of a known vocabulary version: the URL it was retrieved from, its canonical RDF hash and the digests of its terms."@en .
+
+ga:OntologyProvenance a owl:Class ;
+    rdfs:label "Ontology provenance"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Whether an ontology found in a repository is the project's own or a vendored copy of a known vocabulary."@en ;
+    dct:description "Whether an ontology found in a repository is the project's own or a vendored copy of a known vocabulary."@en .
+
+ga:OntologyProvenanceDecision a owl:Class ;
+    rdfs:label "Ontology provenance decision"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The recorded decision whether an ontology found in a repository is vendored or the project's own, with its evidence: the matched vocabulary and version, the canonical hash, the source repository match or the overlay declaration."@en ;
+    dct:description "The recorded decision whether an ontology found in a repository is vendored or the project's own, with its evidence: the matched vocabulary and version, the canonical hash, the source repository match or the overlay declaration."@en .
+
+ga:OwnOntology a owl:NamedIndividual , ga:OntologyProvenance ;
+    rdfs:label "Own ontology"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The ontology is the project's own: it is not a known vocabulary."@en ;
+    dct:description "The ontology is the project's own: it is not a known vocabulary."@en .
+
+ga:AuthoritativeOntology a owl:NamedIndividual , ga:OntologyProvenance ;
+    rdfs:label "Authoritative ontology"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The ontology is a known vocabulary and this repository is its authoritative source, so it is the project's own."@en ;
+    dct:description "The ontology is a known vocabulary and this repository is its authoritative source, so it is the project's own."@en .
+
+ga:VendoredCopy a owl:NamedIndividual , ga:OntologyProvenance ;
+    rdfs:label "Vendored copy"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The ontology is an identical copy of a known vocabulary version: its canonical RDF hash matches an official distribution."@en ;
+    dct:description "The ontology is an identical copy of a known vocabulary version: its canonical RDF hash matches an official distribution."@en .
+
+ga:ModifiedCopy a owl:NamedIndividual , ga:OntologyProvenance ;
+    rdfs:label "Modified copy"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The ontology has the IRI of a known vocabulary but its content differs from every known version, so it is the project's own derivative."@en ;
+    dct:description "The ontology has the IRI of a known vocabulary but its content differs from every known version, so it is the project's own derivative."@en .
+
+ga:DeclaredOwn a owl:NamedIndividual , ga:OntologyProvenance ;
+    rdfs:label "Declared own"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A site overlay declares the repository authoritative for the ontology, so it is the project's own."@en ;
+    dct:description "A site overlay declares the repository authoritative for the ontology, so it is the project's own."@en .
+
+ga:DeclaredVendored a owl:NamedIndividual , ga:OntologyProvenance ;
+    rdfs:label "Declared vendored"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A site overlay declares the ontology vendored, so it is treated as an external vocabulary."@en ;
+    dct:description "A site overlay declares the ontology vendored, so it is treated as an external vocabulary."@en .
+
+ga:knownOntology a owl:ObjectProperty ;
+    rdfs:label "Known ontology"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the ontology IRI a known vocabulary declares with owl:Ontology; a copy found in a repository is recognised by it."@en ;
+    dct:description "Gives the ontology IRI a known vocabulary declares with owl:Ontology; a copy found in a repository is recognised by it."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range owl:Ontology .
+
+ga:knownVersion a owl:ObjectProperty ;
+    rdfs:label "Known version"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a known vocabulary to one of its published versions."@en ;
+    dct:description "Links a known vocabulary to one of its published versions."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range ga:KnownVocabularyVersion .
+
+ga:vocabularyFamily a owl:ObjectProperty ;
+    rdfs:label "Vocabulary family"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Groups a known vocabulary with the other modules of the family it is published in, such as the OMG Commons ontology library."@en ;
+    dct:description "Groups a known vocabulary with the other modules of the family it is published in, such as the OMG Commons ontology library."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range rdfs:Resource .
+
+ga:specificationDocument a owl:ObjectProperty ;
+    rdfs:label "Specification document"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the official specification document of a known vocabulary."@en ;
+    dct:description "Gives the official specification document of a known vocabulary."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range rdfs:Resource .
+
+ga:termAnchorTemplate a owl:DatatypeProperty ;
+    rdfs:label "Term anchor template"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the URL of a term in a known vocabulary's specification, with {localName} standing for the term's local name."@en ;
+    dct:description "Gives the URL of a term in a known vocabulary's specification, with {localName} standing for the term's local name."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range xsd:string .
+
+ga:authoritativeSource a owl:ObjectProperty ;
+    rdfs:label "Authoritative source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the forge repository where a known vocabulary is maintained; a build of that repository treats the vocabulary as its own."@en ;
+    dct:description "Gives the forge repository where a known vocabulary is maintained; a build of that repository treats the vocabulary as its own."@en ;
+    rdfs:domain ga:KnownVocabulary ;
+    rdfs:range rdfs:Resource .
+
+ga:distribution a owl:ObjectProperty ;
+    rdfs:label "Distribution"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a known vocabulary version to one of its official serializations."@en ;
+    dct:description "Links a known vocabulary version to one of its official serializations."@en ;
+    rdfs:domain ga:KnownVocabularyVersion ;
+    rdfs:range ga:VocabularyDistribution .
+
+ga:retrievedFrom a owl:ObjectProperty ;
+    rdfs:label "Retrieved from"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the URL the maintainer refresh retrieves an official distribution from."@en ;
+    dct:description "Gives the URL the maintainer refresh retrieves an official distribution from."@en ;
+    rdfs:domain ga:VocabularyDistribution ;
+    rdfs:range rdfs:Resource .
+
+ga:canonicalHash a owl:DatatypeProperty ;
+    rdfs:label "Canonical hash"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the SHA-256 hash of RDF content in its RDFC-1.0 canonical N-Triples form, as sha256:<hex>, so formatting and serialization do not change it."@en ;
+    dct:description "Gives the SHA-256 hash of RDF content in its RDFC-1.0 canonical N-Triples form, as sha256:<hex>, so formatting and serialization do not change it."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:termDigests a owl:DatatypeProperty ;
+    rdfs:label "Term digests"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Lists the digest of each term of a distribution as space-separated <local name>=<hash> entries, to summarise how a modified copy differs."@en ;
+    dct:description "Lists the digest of each term of a distribution as space-separated <local name>=<hash> entries, to summarise how a modified copy differs."@en ;
+    rdfs:domain ga:VocabularyDistribution ;
+    rdfs:range xsd:string .
+
+ga:authoritativeFor a owl:ObjectProperty ;
+    rdfs:label "Authoritative for"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Declares the repository authoritative for an ontology IRI or namespace: an ontology it identifies is the project's own, never vendored."@en ;
+    dct:description "Declares the repository authoritative for an ontology IRI or namespace: an ontology it identifies is the project's own, never vendored."@en ;
+    rdfs:domain ga:SiteOverlay ;
+    rdfs:range rdfs:Resource .
+
+ga:vendored a owl:ObjectProperty ;
+    rdfs:label "Vendored"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Declares an ontology IRI or namespace vendored: an ontology it identifies is an external vocabulary, even when GraphArch does not recognise it."@en ;
+    dct:description "Declares an ontology IRI or namespace vendored: an ontology it identifies is an external vocabulary, even when GraphArch does not recognise it."@en ;
+    rdfs:domain ga:SiteOverlay ;
+    rdfs:range rdfs:Resource .
+
+ga:upstreamSpec a owl:ObjectProperty ;
+    rdfs:label "Upstream specification"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the official specification of the ontologies the same overlay declares ga:vendored."@en ;
+    dct:description "Gives the official specification of the ontologies the same overlay declares ga:vendored."@en ;
+    rdfs:domain ga:SiteOverlay ;
+    rdfs:range rdfs:Resource .
+
+ga:provenanceOf a owl:ObjectProperty ;
+    rdfs:label "Provenance of"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the ontology a provenance decision is about."@en ;
+    dct:description "Gives the ontology a provenance decision is about."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range rdfs:Resource .
+
+ga:ontologyProvenance a owl:ObjectProperty ;
+    rdfs:label "Ontology provenance"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the outcome of a provenance decision."@en ;
+    dct:description "Gives the outcome of a provenance decision."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range ga:OntologyProvenance .
+
+ga:decidedPage a owl:ObjectProperty ;
+    rdfs:label "Decided page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the Data page of the ontology a provenance decision is about."@en ;
+    dct:description "Gives the Data page of the ontology a provenance decision is about."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range rdfs:Resource .
+
+ga:matchedVocabulary a owl:ObjectProperty ;
+    rdfs:label "Matched vocabulary"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the known vocabulary whose ontology IRI the decided ontology has."@en ;
+    dct:description "Gives the known vocabulary whose ontology IRI the decided ontology has."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range ga:KnownVocabulary .
+
+ga:matchedVersion a owl:ObjectProperty ;
+    rdfs:label "Matched version"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the known version an identical copy matches, or the version a modified copy is compared with."@en ;
+    dct:description "Gives the known version an identical copy matches, or the version a modified copy is compared with."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range ga:KnownVocabularyVersion .
+
+ga:sourceRepository a owl:ObjectProperty ;
+    rdfs:label "Source repository"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the repository the build documents, when it is the matched vocabulary's authoritative source."@en ;
+    dct:description "Gives the repository the build documents, when it is the matched vocabulary's authoritative source."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range rdfs:Resource .
+
+ga:addedTerm a owl:ObjectProperty ;
+    rdfs:label "Added term"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives a term a modified copy defines that the compared upstream version does not."@en ;
+    dct:description "Gives a term a modified copy defines that the compared upstream version does not."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range rdfs:Resource .
+
+ga:removedTerm a owl:ObjectProperty ;
+    rdfs:label "Removed term"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives a term of the compared upstream version a modified copy does not define."@en ;
+    dct:description "Gives a term of the compared upstream version a modified copy does not define."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range rdfs:Resource .
+
+ga:changedTerm a owl:ObjectProperty ;
+    rdfs:label "Changed term"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives a term whose statements in a modified copy differ from the compared upstream version."@en ;
+    dct:description "Gives a term whose statements in a modified copy differ from the compared upstream version."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range rdfs:Resource .
+
+ga:provenanceNote a owl:DatatypeProperty ;
+    rdfs:label "Provenance note"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States a provenance decision in a sentence, such as which upstream version a modified copy differs from."@en ;
+    dct:description "States a provenance decision in a sentence, such as which upstream version a modified copy differs from."@en ;
+    rdfs:domain ga:OntologyProvenanceDecision ;
+    rdfs:range xsd:string .
+
