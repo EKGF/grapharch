@@ -93,6 +93,9 @@ impl BuildRequest {
         // bounded: each specification publication's issue budget.
         let mut extra_issues = Vec::new();
         if let Some(specifications) = &specifications {
+            let skin =
+                Box::pin(Publisher::new(dataset.clone()).site_bar_skin(&plan))
+                    .await?;
             let project = crate::publication::view::RevisionView::new(
                 dataset.clone(),
                 plan.snapshot.clone(),
@@ -108,6 +111,7 @@ impl BuildRequest {
             extra_issues = Box::pin(specifications.render(
                 &publication.directory,
                 &title,
+                &skin,
                 &project,
                 policy,
             ))

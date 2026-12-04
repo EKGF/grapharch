@@ -97,6 +97,16 @@ impl SiteIdentity {
         self.brand.as_ref().map(BrandMark::title)
     }
 
+    /// The brand logo's `src` from the website root, and whether it is
+    /// relative to that root.
+    pub fn brand_image(&self) -> Option<(String, bool)> {
+        self.brand.as_ref().map(|brand| {
+            let src = brand.image().src("");
+            let site_relative = src != brand.image().src("../");
+            (src, site_relative)
+        })
+    }
+
     pub fn brand_html(&self, prefix: &str) -> String {
         self.brand
             .as_ref()

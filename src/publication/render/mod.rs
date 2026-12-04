@@ -50,6 +50,7 @@ mod quality;
 mod rdf_tables;
 mod record;
 mod site_bar;
+mod site_bar_skin;
 mod software_cover;
 mod specification;
 pub(crate) use specification::edition_pages::edition_outline;
@@ -69,6 +70,7 @@ pub(crate) async fn compile_book(root: &Path, main: &str) -> Result<()> {
 pub use {
     model::{BookPublication, PublicationManifest},
     site_bar::{SiteBar, SiteBarVersion},
+    site_bar_skin::SiteBarSkin,
 };
 pub(crate) fn book_compiler_fingerprint() -> String {
     bookshelf::compiler_digest()
@@ -231,6 +233,16 @@ impl Publisher {
     pub fn with_site_bar(mut self, bar: SiteBar) -> Self {
         self.site_bar = Some(bar);
         self
+    }
+
+    /// The skin of the website `handle` publishes, for the site bar of the
+    /// specifications it embeds.
+    pub async fn site_bar_skin(
+        &self,
+        handle: &ResolvedPlan,
+    ) -> Result<SiteBarSkin> {
+        let plan = Plan::read(self.dataset.clone(), handle.clone()).await?;
+        SiteBarSkin::read(&plan).await
     }
 
     /// Apply an optional command-line edition input; PDFs still require one.

@@ -178,12 +178,13 @@ impl DefinedPublication {
     }
 
     /// Render every specification into the website directory `site`, whose
-    /// title the specification pages' site bar shows, under `policy`. Returns
-    /// every specification's quality issues.
+    /// title and `skin` the specification pages' site bar shows, under
+    /// `policy`. Returns every specification's quality issues.
     pub(in crate::publication::quick_build) async fn render(
         &self,
         site: &Path,
         title: &str,
+        skin: &crate::publication::render::SiteBarSkin,
         project: &NamedNode,
         policy: crate::publication::build_policy::BuildPolicy,
     ) -> Result<Vec<crate::publication::diagnostics::Diagnostic>> {
@@ -207,7 +208,7 @@ impl DefinedPublication {
                 .collect(); // bounded: the placed builds.
             issues.extend(
                 placed
-                    .render(site, title, landing, &editions, policy)
+                    .render(site, title, landing, skin, &editions, policy)
                     .await?,
             );
         }
