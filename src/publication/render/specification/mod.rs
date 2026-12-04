@@ -36,7 +36,6 @@ pub(super) const STYLE: &str = include_str!("style.css");
 pub(super) async fn write(
     plan: &Plan,
     stage: &Path,
-    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<Vec<Diagnostic>> {
     // Validate publication identity before emitting any visible generation.
     let header = metadata::header(plan).await?;
@@ -83,7 +82,7 @@ pub(super) async fn write(
             if !navigation &&
                 !matches!(entry.kind.as_str(), "abstract" | "status")
             {
-                diagnostics = toc(&mut file, plan, policy).await?;
+                diagnostics = toc(&mut file, plan).await?;
                 navigation = true;
             }
             let id = plan.anchor(&entry.placement, None);
@@ -135,7 +134,7 @@ pub(super) async fn write(
         file.write_all(b"</section>\n").await?;
     }
     if !navigation {
-        diagnostics = toc(&mut file, plan, policy).await?;
+        diagnostics = toc(&mut file, plan).await?;
     }
     if !plan.quality.is_empty() {
         let title = outline.component("appendix", "Quality issues", 1)?;
@@ -189,7 +188,6 @@ pub(super) async fn write(
 async fn toc(
     file: &mut BufWriter<File>,
     plan: &Plan,
-    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<Vec<Diagnostic>> {
     file.write_all(b"<nav id=\"toc\" class=\"toc\" role=\"doc-toc\" aria-labelledby=\"toc-title\"><h2 id=\"toc-title\">Table of Contents</h2>").await?;
     file.write_all(include_str!("navigation.html").as_bytes())
@@ -329,7 +327,7 @@ async fn toc(
                 "diagnostic budget exceeded"
             );
             diagnostics.push(
-                policy.admit(
+                plan.admit(
                     Diagnostic::new(
                         Severity::Error,
                         "unresolved-native-reference",

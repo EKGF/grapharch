@@ -429,10 +429,7 @@ impl Publisher {
             let page_files = if plan.renderer ==
                 crate::publication::Renderer::SpecificationPages
             {
-                Some(
-                    specification::pages::write(plan, &stage.path, self.policy)
-                        .await?,
-                )
+                Some(specification::pages::write(plan, &stage.path).await?)
             } else {
                 None
             };
@@ -462,14 +459,18 @@ impl Publisher {
             } else if let Some((_, catalog)) = &website_files {
                 diagnostics.extend(catalog.issues()?);
             } else {
-                let rendered =
-                    content::write(plan, &stage.path, self.policy).await?;
+                let rendered = content::write(plan, &stage.path).await?;
                 diagnostics.extend(
                     rendered
                         .into_iter()
                         .filter(|issue| !plan.quality.contains(issue)),
                 );
             }
+            // Every issue carries the severity its code is declared with.
+            let diagnostics: Vec<_> = diagnostics
+                .into_iter()
+                .map(|issue| plan.issue_severities.apply(issue))
+                .collect();
             if plan.is_html() {
                 let style = if matches!(
                     plan.renderer.as_str(),

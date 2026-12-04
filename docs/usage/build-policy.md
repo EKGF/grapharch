@@ -69,6 +69,28 @@ validation are dropped with an issue, never published.
 | `warning` | Content was published with a fallback | A heading that skips a level, raw HTML, an SVG style that references an external resource, a prefix declared for several namespaces |
 | `info` | A review finding | Competing source annotations, a missing label or description |
 
+## Declare the severity of an issue code
+
+An upstream vocabulary can produce many issues of one code, such as terms
+without an English description. A project, or the site overlay (or profile) of
+its publication, declares the severity every issue of a code gets:
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:issueSeverity [
+        ga:issueCode "missing-source-definition" ;
+        ga:issueLevel ga:Info ] .
+```
+
+`ga:issueLevel` is `ga:Info`, `ga:Warning` or `ga:Error`; the profile's setting
+wins over the project's. The declared severity applies to every issue of the
+code: in the report, the KG, `--strict` and `--fail-fast`.
+
+An empty or whitespace-only literal, such as `rdfs:comment ""@en`, is no text:
+GraphArch reads it as absent, so it counts as a missing label or description.
+
 ## Where issues appear
 
 - The **quality-issues report** (`quality-issues.html`) lists every issue,

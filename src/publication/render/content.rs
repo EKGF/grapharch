@@ -195,14 +195,13 @@ impl Entries {
 pub(super) async fn write(
     plan: &Plan,
     stage: &Path,
-    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<Vec<crate::publication::diagnostics::Diagnostic>> {
     if plan.renderer == crate::publication::Renderer::Typst {
         write_typst(plan, stage, &plan.quality, None).await?;
         return Ok(plan.quality.clone());
     }
     if plan.renderer == crate::publication::Renderer::Specification {
-        return super::specification::write(plan, stage, policy).await;
+        return super::specification::write(plan, stage).await;
     }
     let mut file = BufWriter::new(
         File::create(stage.join(

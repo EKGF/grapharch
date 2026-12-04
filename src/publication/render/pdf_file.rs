@@ -47,8 +47,7 @@ impl Publisher {
             let mut files = plan.images.write(plan, &stage).await?;
             let theme = super::typst::theme(plan).await?;
             files.extend(super::cover::write_logo(plan, &theme, &stage).await?);
-            let diagnostics =
-                super::content::write(plan, &stage, self.policy).await?;
+            let diagnostics = super::content::write(plan, &stage).await?;
             let pdf = self.compile(&stage).await?;
             tokio::fs::write(stage.join(&name), pdf).await?;
             files.push(crate::publication::icon::write_licenses(&stage).await?);

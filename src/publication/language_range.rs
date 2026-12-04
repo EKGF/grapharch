@@ -73,8 +73,12 @@ impl LanguageRange {
 
     /// Whether a source literal is selected: language-neutral text, or text
     /// whose language tag this range matches.
+    /// Whether `literal` is text in this range. An empty or whitespace-only
+    /// literal, such as W3C's `rdfs:comment ""@en`, is no text at all and
+    /// is never selected: it reads as absent.
     pub(crate) fn selects(&self, literal: &Literal) -> bool {
-        literal.language().is_none_or(|tag| self.matches_tag(tag))
+        !literal.value().trim().is_empty() &&
+            literal.language().is_none_or(|tag| self.matches_tag(tag))
     }
 }
 

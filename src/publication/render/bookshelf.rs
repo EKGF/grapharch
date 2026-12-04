@@ -575,8 +575,7 @@ pub(super) async fn write(
         }
     }
     let (page_files, mut page_diagnostics) =
-        pages::write_catalog(plan, stage, policy, &catalog, Some(&contexts))
-            .await?;
+        pages::write_catalog(plan, stage, &catalog, Some(&contexts)).await?;
     files.extend(page_files);
     diagnostics.append(&mut page_diagnostics);
     catalogue(plan, stage, &catalog, &books, &diagnostics).await?;

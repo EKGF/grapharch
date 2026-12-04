@@ -69,7 +69,11 @@ pub(super) fn select(
     subject: &NamedNode,
     language: &str,
 ) -> Result<Option<String>> {
-    let values: BTreeSet<_> = values.into_iter().collect();
+    // An empty or whitespace-only value is absent.
+    let values: BTreeSet<_> = values
+        .into_iter()
+        .filter(|value| !value.trim().is_empty())
+        .collect();
     ensure!(
         values.len() <= 64,
         "{subject} exceeds rich annotation count budget for {language}"
@@ -79,10 +83,6 @@ pub(super) fn select(
     }
     let mut bytes = 0;
     for value in &values {
-        ensure!(
-            !value.trim().is_empty(),
-            "{subject} markdownDescription cannot be empty"
-        );
         bytes += value.len();
         ensure!(
             bytes <= 256 * 1024,

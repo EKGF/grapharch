@@ -21,6 +21,7 @@ pub mod governance;
 mod graph_placement;
 pub mod hosting;
 mod href;
+pub(crate) mod issue_severity;
 mod language_range;
 mod limits;
 mod markdown;
