@@ -39,6 +39,13 @@ pub(crate) async fn count(
             },
             Err(error) => return Err(error.into()),
         };
+        // A statement with an undeclared GraphArch term is left out of the
+        // content, and reported, by the RDF collector of the same file.
+        if crate::publication::vocabulary::Vocabulary::unknown_in(&quad)
+            .is_some()
+        {
+            continue;
+        }
         statements += 1;
         truncated |= !tally(&mut predicates, &quad.predicate);
         if quad.predicate.as_str() == RDF_TYPE &&

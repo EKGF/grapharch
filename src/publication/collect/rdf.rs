@@ -25,6 +25,9 @@ use {
 /// Imports one RDF document, preserving its named graphs and assertions.
 pub struct RdfFile(FileInput, bool, bool);
 
+/// Stable diagnostic code of an undeclared GraphArch term in content.
+pub(crate) const UNKNOWN_TERM: &str = "unknown-grapharch-term";
+
 /// Stable diagnostic code of a content RDF file that could not be parsed.
 pub(crate) const INVALID_RDF: &str = "invalid-rdf-file-skipped";
 
@@ -52,6 +55,40 @@ impl RdfFile {
     pub fn as_content(mut self) -> Self {
         self.2 = true;
         self
+    }
+
+    async fn report_unknown(
+        &self,
+        stream: &mut ContributionStream,
+        term: &str,
+        role: crate::publication::vocabulary::TermRole,
+    ) -> Result<()> {
+        let source = self.0.source()?;
+        Observer {
+            project: self.0.project.as_str(),
+            processor: self.0.collector.as_str(),
+            source,
+        }
+        .contribute(
+            stream,
+            &oxrdf::NamedNode::new(self.0.project.as_str())?,
+            Diagnostic::new(
+                Severity::Warning,
+                UNKNOWN_TERM,
+                format!(
+                    "{term} is not a GraphArch term this release declares; \
+                     its statements used as a {} are left out",
+                    role.name()
+                ),
+                term,
+            )
+            .at(SourceLocation::file(source))
+            .suggest(
+                "Correct the term, or build with a newer GraphArch that \
+                 declares it",
+            ),
+        )
+        .await
     }
 
     /// The first syntax error of the file, with its line, when it has one.
@@ -190,6 +227,8 @@ impl Collector for RdfFile {
             .with_base_iri(base.as_str())?
             .for_tokio_async_reader(&mut observed);
         let mut modules = super::module_hints::ModuleHints::default();
+        // bounded: one entry per distinct undeclared GraphArch term.
+        let mut unknown = std::collections::BTreeSet::new();
         while let Some(quad) = parser.next().await {
             let quad = match quad {
                 Ok(quad) => quad,
@@ -198,6 +237,19 @@ impl Collector for RdfFile {
                 },
             };
             let quad = blanks.normalize(quad);
+            // In content, a statement with an undeclared GraphArch term is
+            // left out with one issue per term; in definitions it is fatal.
+            if self.2 &&
+                let Some((term, role)) =
+                    crate::publication::vocabulary::Vocabulary::unknown_in(
+                        &quad,
+                    )
+            {
+                if unknown.len() < 256 && unknown.insert(term.clone()) {
+                    self.report_unknown(stream, &term, role).await?;
+                }
+                continue;
+            }
             modules.observe(&quad)?;
             if quad.predicate.as_str() ==
                 crate::publication::document::description::MARKDOWN &&

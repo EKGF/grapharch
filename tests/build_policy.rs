@@ -34,7 +34,7 @@ struct Case {
     shows: &'static str,
 }
 
-const CASES: [Case; 7] = [
+const CASES: [Case; 8] = [
     Case {
         name:  "heading level skip",
         code:  "markdown-heading-level-skipped",
@@ -103,6 +103,20 @@ const CASES: [Case; 7] = [
             ("model.ttl", "@prefix ex: <https://example.org/> .\nex:a ex:b .\n"),
         ],
         shows: "The model follows.",
+    },
+    Case {
+        name:  "unknown GraphArch term in content",
+        code:  "unknown-grapharch-term",
+        error: false,
+        files: &[
+            ("index.md", "# Home\n\nThe records follow.\n"),
+            (
+                "records.ttl",
+                "<https://example.org/r> \
+                 <https://ekgf.org/ontology/grapharch#noSuchTerm> \"v\" .\n",
+            ),
+        ],
+        shows: "The records follow.",
     },
     // DPROD: one prefix bound to three namespaces across files.
     Case {
