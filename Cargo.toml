@@ -11,7 +11,7 @@ repository = "https://github.com/ekgf/grapharch"
 homepage = "https://ekgf.github.io/grapharch/"
 
 [dependencies]
-inference-engine = { version = "=0.1.0-alpha.16", default-features = false }
+inference-engine = { version = "=0.1.0-alpha.17", default-features = false }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
 oxrdfio = { version = "0.2.2", features = ["async-tokio"] }
