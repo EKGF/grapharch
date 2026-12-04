@@ -79,7 +79,13 @@ impl Header {
             .unwrap_or_default()
     }
 
-    pub(super) fn repository_links(&self, prefix: &str) -> String {
+    /// The Repository topic links, and the quality-issues report when
+    /// `quality` and there are issues.
+    pub(super) fn repository_links(
+        &self,
+        prefix: &str,
+        quality: bool,
+    ) -> String {
         if self.repository_area.is_none() {
             return String::new()
         }
@@ -94,7 +100,9 @@ impl Header {
                     )
                 })
                 .collect();
-        links.push_str(&self.quality_link(prefix));
+        if quality {
+            links.push_str(&self.quality_link(prefix));
+        }
         links
     }
 

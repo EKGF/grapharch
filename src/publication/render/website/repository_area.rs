@@ -247,6 +247,7 @@ impl Area {
             let navigation = catalog.report_navigation(&id, prefix);
             let body = self.body(topic, software)?;
             let html = shell::render(plan, header, shell::Page {
+                home: false,
                 report: true,
                 hero_background: None,
                 panels: &[],

@@ -7,6 +7,8 @@ use super::{
 
 pub(super) struct Page<'a> {
     pub report:           bool,
+    /// The site's home page, which links no quality-issues report.
+    pub home:             bool,
     pub panels:           &'a [String],
     pub presentation:     &'a super::project::Presentation,
     pub extra_head:       &'a str,
@@ -98,13 +100,9 @@ pub(super) fn render(
     } else {
         "site-layout gallery-layout"
     };
-    let quality_link = if header.quality_issues == 0 {
-        String::new()
-    } else {
-        format!("<p>{}</p>", header.quality_link(prefix))
-    };
     let generator_credit = if header.chrome.generator_credit() {
-        let quality = if header.quality_issues == 0 {
+        // The footer links the report; the home page does not.
+        let quality = if header.quality_issues == 0 || page.home {
             String::new()
         } else {
             format!("{} · ", header.quality_link(prefix))
@@ -237,7 +235,7 @@ pub(super) fn render(
         format!(
             "{footer_navigation}<nav class=\"repository-topic-links\" \
              aria-label=\"Repository\"><strong>Repository</strong>{}</nav>",
-            header.repository_links(prefix)
+            header.repository_links(prefix, !page.home)
         )
     } else {
         footer_navigation
@@ -391,7 +389,7 @@ pub(super) fn render(
 <body{body_attribute}{layout_attribute}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
 <header class="site-header{header_class}" id="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
-<main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{quality_link}{article_footer}</main>
+<main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{article_footer}</main>
 {page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<script>{navigation_script}</script>{back_to_top}{rail_script}</body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),

@@ -37,6 +37,7 @@ impl Report<'_> {
         let navigation = catalog.report_navigation(&id, "./");
         let content = std::str::from_utf8(body)?;
         let html = shell::render(plan, header, shell::Page {
+            home: false,
             report: true,
             hidden: super::page_regions::PageRegions::default(),
             hero_background: None,
