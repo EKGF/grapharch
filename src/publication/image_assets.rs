@@ -186,6 +186,9 @@ pub(crate) fn validate_with(
                     {
                         continue; // a passive hyperlink, never loaded
                     }
+                    if name.starts_with("aria-") {
+                        continue; // accessible text, never fetched
+                    }
                     if name == "requiredfeatures" &&
                         super::svg_foreign_object::ForeignObject::feature_strings(
                             attribute.value(),
@@ -414,6 +417,15 @@ mod tests {
     }
 
     use super::validate;
+    /// Accessible names are text: a class diagram's label may quote the
+    /// IRI of the term it shows, which is never fetched.
+    #[test]
+    fn svg_accessible_text_may_quote_an_iri() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UML class diagram of Facility [https://example.org/Facility]"><rect width="1" height="1"/></svg>"##;
+        validate(svg, "image/svg+xml").unwrap();
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" aria-label="x"><rect fill="url(https://example.org/p)"/></svg>"##;
+        assert!(validate(svg, "image/svg+xml").is_err());
+    }
     #[test]
     fn svg_namespace_is_not_an_external_resource() {
         assert!(validate(br##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="#fff"/></svg>"##,"image/svg+xml").is_ok());
