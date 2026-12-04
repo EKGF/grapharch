@@ -1,4 +1,4 @@
-//! Which chapter and subsection each selected page belongs to.
+//! Which chapter and section each selected page belongs to.
 use {
     super::super::catalog::Page,
     crate::publication::{
@@ -82,8 +82,8 @@ impl Chapters {
                 continue
             };
             if page.membership.listed &&
-                page.membership.subsection.is_some() &&
-                owner.membership.subsection == page.membership.subsection
+                page.membership.section.is_some() &&
+                owner.membership.section == page.membership.section
             {
                 children.entry(parent.clone()).or_default().push(id.clone());
             }

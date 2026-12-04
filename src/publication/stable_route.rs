@@ -16,9 +16,9 @@ use {
     std::collections::{BTreeMap, BTreeSet},
 };
 
-/// The Data subsection that routes ontology pages.
+/// The Data section that routes ontology pages.
 pub(crate) const ONTOLOGIES: &str = "data/ontologies/";
-/// The Data subsection that routes concept scheme pages.
+/// The Data section that routes concept scheme pages.
 pub(crate) const TAXONOMIES: &str = "data/taxonomies/";
 
 /// Escape one segment: `[A-Za-z0-9._-]` kept, every other byte as `~hh`, a

@@ -168,8 +168,8 @@ pub(super) fn render(
     } else {
         page.outline
     };
-    // A section sidebar titles each subsection itself; repeating the
-    // section name, which the current tab shows, would be redundant.
+    // A chapter sidebar titles each section itself; repeating the
+    // chapter name, which the current tab shows, would be redundant.
     let sidebar_title = if chapter_page {
         String::new()
     } else if repository_page {

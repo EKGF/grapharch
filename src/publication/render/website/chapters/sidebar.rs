@@ -1,5 +1,5 @@
-//! A chapter's sidebar: each subsection with pages is a top-level branch,
-//! headed by its index page, over the subsection's page tree. It renders
+//! A chapter's sidebar: each section with pages is a top-level branch,
+//! headed by its index page, over the section's page tree. It renders
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
     super::Chapters,
@@ -11,7 +11,7 @@ use {
     std::collections::BTreeSet,
 };
 
-/// Deepest page tree a subsection may nest.
+/// Deepest page tree a section may nest.
 const MAX_DEPTH: usize = 64;
 
 impl Chapters {
@@ -35,11 +35,10 @@ impl Chapters {
             cursor = self.pages.get(id).and_then(|p| p.parent.as_deref());
         }
         let mut groups = String::new();
-        for subsection in self.catalogue.subsections_of(chapter) {
+        for section in self.catalogue.sections_of(chapter) {
             let Some((index, page)) = self.pages.iter().find(|(_, page)| {
                 page.membership.index &&
-                    page.membership.subsection.as_ref() ==
-                        Some(&subsection.iri)
+                    page.membership.section.as_ref() == Some(&section.iri)
             }) else {
                 continue
             };
@@ -49,7 +48,7 @@ impl Chapters {
                     &self.item(child, active, prefix, &ancestors, 0)?,
                 );
             }
-            // The subsection is the heading, linked to its index page; its
+            // The section is the heading, linked to its index page; its
             // pages are the first level beneath it.
             let heading = format!(
                 "<a href=\"{prefix}{}\"{}>{}</a>",
@@ -59,9 +58,9 @@ impl Chapters {
                 } else {
                     ""
                 },
-                esc(&subsection.label)
+                esc(&section.label)
             );
-            groups.push_str(&group(&heading, &subsection.label, &items));
+            groups.push_str(&group(&heading, &section.label, &items));
         }
         Ok(Some(format!(
             "<div class=\"section-sidebar\" data-section=\"{}\">{groups}</div>",

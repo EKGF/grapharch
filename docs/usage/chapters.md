@@ -26,10 +26,10 @@ license, manifest or contribution facts shows no Repository tab, and a
 repository without publication definitions, such as a plain Rust crate,
 shows no Specs tab.
 
-The landing page of Code and Data is a table with one row per subsection that
-has pages: its name links the subsection's first page, and the count says how
+The landing page of Code and Data is a table with one row per section that
+has pages: its name links the section's first page, and the count says how
 many entries it lists. The sidebar of a Code or Data page lists every such
-subsection under its name, with that subsection's pages as a tree. The
+section under its name, with that section's pages as a tree. The
 Documentation sidebar lists only Documentation pages. The Repository landing
 page lists its four topics with a short summary of each.
 
@@ -39,7 +39,7 @@ Every sidebar renders through one shared component. A heading names a real
 grouping, never a placeholder and never the current chapter, which its tab
 already shows:
 
-- In Code and Data, each subsection with pages is a heading, such as
+- In Code and Data, each section with pages is a heading, such as
   **Modules**, **Datasets** or **Shapes**, linked to its index page, with its
   pages directly beneath.
 - In Documentation, a page with children is a heading over them: a folder
@@ -61,20 +61,20 @@ humanised folder name. The full path is the link's tooltip
 A page belongs to a chapter by an RDF fact in the documentation knowledge
 graph, never by its route or file location:
 
-- a generated page names its subsection with `ga:siteSubsection`, and the
-  subsection names its chapter with `ga:subsectionOf`;
+- a generated page names its section with `ga:section`, and the
+  section names its chapter with `ga:sectionOf`;
 - a chapter landing page is a `ga:ChapterLandingPage` with `ga:chapter`;
 - website binding places every other selected page in
   `ga:DocumentationChapter`.
 
-The chapters and subsections are declared in the engine catalogue
+The chapters and sections are declared in the engine catalogue
 [`chapters.ttl`](../other/ontology/chapters.ttl), which every build
 retains in its graph. `ga:sectionOrder` orders the tabs, and within a chapter
 the landing rows and sidebar groups; `ga:chapterRoute` places a landing page.
 The pages, their chapter facts and the landing pages are part of the pinned
 graph, so a site rendered from an exported graph has the same chapters.
 
-| Chapter | Subsection | Order | Pages |
+| Chapter | Section | Order | Pages |
 | --- | --- | --- | --- |
 | Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
@@ -124,15 +124,15 @@ stopped at its budget. The vocabulary is in
 ## One home per file
 
 Every data, schema and RDF file has exactly one home: one page, in one
-chapter and at most one subsection, wherever the file sits in the
+chapter and at most one section, wherever the file sits in the
 repository. A file in `src/` or `docs/` is placed by what it contains, not
 by its folder. Authored Markdown is Documentation, source code is Code, and
 data and RDF artefacts are Data. A zero-configuration build decides each
 file's home once, before any of its pages is written, and records it as a
 `ga:SourceFile` with `ga:filePath`, `ga:homePage`, `ga:homeChapter` and,
-in Data, `ga:homeSubsection`. Website binding fails the build when a file
+in Data, `ga:homeSection`. Website binding fails the build when a file
 has a page besides its home page, or when that page is in another
-subsection.
+section.
 
 The home follows the most specific thing the file declares, in this order:
 
@@ -149,14 +149,14 @@ The home follows the most specific thing the file declares, in this order:
 Each page's route follows the [stable route scheme](#stable-routes).
 
 Datasets is the DCAT catalogue, so its index lists every distribution, but
-a file homed in another subsection links to that home page instead of having
+a file homed in another section links to that home page instead of having
 a second page: the Datasets sidebar lists only the files homed in Datasets,
 and the landing page counts every listed file, with how many have their
 own page there, such as `8 (2 with their own page)`. The distribution metadata, such as
 format, size, download link and preview, is a **Distribution** section at
 the end of the file's home page, wherever that is. Folding the metadata
 into the one page keeps a file to one sidebar entry and one URL; a separate
-"RDF reference" subsection would have listed each RDF file twice again.
+"RDF reference" section would have listed each RDF file twice again.
 
 A Python file in a repository with a `pyproject.toml` is collected code;
 its home is Code, and it is not also read as a schema.
@@ -170,7 +170,7 @@ differently because its content changed.
 | Page | Route |
 | --- | --- |
 | a file with a `ga:permalink` in the site overlay | that permalink |
-| a file that declares an `owl:Ontology`, whatever subsection is its home | `/data/ontologies/<slug>/` |
+| a file that declares an `owl:Ontology`, whatever section is its home | `/data/ontologies/<slug>/` |
 | a file that declares a `skos:ConceptScheme` and no ontology | `/data/taxonomies/<slug>/` |
 | any other ontology, shape or taxonomy file | `/data/ontologies/<path>/`, `/data/shapes/<path>/` or `/data/taxonomies/<path>/` |
 | a dataset | `/data/datasets/<path>/` |
@@ -192,7 +192,7 @@ ASCII words joined by hyphens, at most 64 bytes, chosen in this order:
    `fibo-fnd-relations`, and `urn:example:notes` reads `example-notes`;
 4. the IRI's host, when no word remains.
 
-Slugs are compared without case across Data subsections. When two collide,
+Slugs are compared without case across Data sections. When two collide,
 a declared slug keeps it, else the IRI first in order does, and each other
 takes `-` and six hex digits of the SHA-256 of its IRI, such as
 `harbour-1a2b3c`, with a `qualified-ontology-slug` informational issue in
@@ -244,7 +244,7 @@ hex digits of the SHA-256 of their IRI.
 ## RDF pages
 
 An RDF file's page documents the named subjects it contributes first, with
-the same term, SKOS and shape rendering in every subsection. Vocabulary
+the same term, SKOS and shape rendering in every section. Vocabulary
 terms, the subjects typed with an RDF, RDFS, OWL, SKOS or SHACL class, come
 first, each headed by its label, or else its compact IRI, with its IRI shown
 once above its predicate table. A heading's anchor is its words in lower
@@ -269,7 +269,7 @@ and the specification's breadcrumb. A file that declares no titled root,
 such as a module that only adds terms to another ontology, keeps its file
 name; to give it a title, declare an `owl:Ontology` with a `dct:title` in
 it. Each
-model subsection's index page lists its files with the number of subjects
+model section's index page lists its files with the number of subjects
 they document.
 
 ## Ontology pages and specifications
@@ -322,7 +322,7 @@ configures them, its search and colour-scheme toggle, the Data sidebar with
 the ontology's page current, and the site footer. Its breadcrumb ends in
 `<ontology> / Specification` and leads back to the ontology's page. The document's own table of
 contents becomes the page's **On this page** outline, listing its sections
-and their subsections; the standards-style content and the PDF edition are
+and their sections; the standards-style content and the PDF edition are
 the [specification renderer's](specification-renderer.md) own.
 
 ### One entry per ontology
@@ -479,39 +479,39 @@ Each schema is a `ga:DataSchema` with `ga:schemaPath`, `ga:schemaLanguage`,
 `ga:entityName` and `ga:schemaField` fields. A `*.schema.json` file is a
 schema, not a data distribution.
 
-## Add a subsection
+## Add a section
 
-A documentor contributes a subsection in three steps; no renderer change is
+A documentor contributes a section in three steps; no renderer change is
 needed.
 
-1. Declare the subsection in `chapters.ttl`:
+1. Declare the section in `chapters.ttl`:
 
    ```turtle
-   ga:DeliverablesSubsection a ga:SiteSubsection ;
+   ga:DeliverablesSection a ga:Section ;
        rdfs:label "Deliverables"@en ;
        dct:description "Libraries, binaries and packages the source builds."@en ;
-       ga:subsectionOf ga:CodeChapter ;
+       ga:sectionOf ga:CodeChapter ;
        ga:sectionOrder 10 .
    ```
 
-   Leave gaps in `ga:sectionOrder` so later subsections can fit between.
-   `ga:subsectionPageClass` restricts the sidebar tree and the landing count
+   Leave gaps in `ga:sectionOrder` so later sections can fit between.
+   `ga:sectionPageClass` restricts the sidebar tree and the landing count
    to pages of one class, as Modules does with `ga:CodeModulePage`.
 
-2. In the document stage, give every generated page of the subsection
-   `ga:siteSubsection ga:DeliverablesSubsection`, and exactly one of them, the
-   page that heads the subsection, `a ga:SubsectionIndexPage`. Other pages
+2. In the document stage, give every generated page of the section
+   `ga:section ga:DeliverablesSection`, and exactly one of them, the
+   page that heads the section, `a ga:SectionIndexPage`. Other pages
    name their parent page with `ga:parentTopic`, which forms the sidebar
-   tree. A subsection with pages but no index page fails the build.
+   tree. A section with pages but no index page fails the build.
 
 3. Run the documentor in `website::bind` before
    `document::chapters::document`, which writes the landing pages from
-   the subsections that have pages. Website binding counts subsection pages as
+   the sections that have pages. Website binding counts section pages as
    generated, not authored, pages.
 
-The landing page then gains a row for the subsection, the sidebar a group, and
+The landing page then gains a row for the section, the sidebar a group, and
 the chapter a tab if it had no content before. A page placed in an undeclared
-subsection, or in two chapters, fails the build.
+section, or in two chapters, fails the build.
 
 ## Specs
 

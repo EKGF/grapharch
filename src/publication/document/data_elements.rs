@@ -73,7 +73,7 @@ async fn write(
         .write(Quad::new(
             overview.clone(),
             NamedNode::new_unchecked(crate::publication::RDF_TYPE),
-            term("SubsectionIndexPage"),
+            term("SectionIndexPage"),
             GraphName::DefaultGraph,
         ))
         .await?;
@@ -141,8 +141,8 @@ impl Page<'_> {
         stream
             .write(Quad::new(
                 self.id.clone(),
-                term("siteSubsection"),
-                term("DataElementsSubsection"),
+                term("section"),
+                term("DataElementsSection"),
                 GraphName::DefaultGraph,
             ))
             .await?;

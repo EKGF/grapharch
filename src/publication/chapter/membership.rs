@@ -1,6 +1,6 @@
 //! The chapter facts of the pages in a pinned revision.
 use {
-    super::{ChapterCatalogue, ChapterIri, SubsectionIri},
+    super::{ChapterCatalogue, ChapterIri, ChapterSectionIri},
     crate::publication::{term, view::RevisionView},
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
@@ -13,21 +13,21 @@ const MAX_PAGES: usize = 65_536;
 /// Where one page belongs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Membership {
-    pub(crate) chapter:    ChapterIri,
-    pub(crate) subsection: Option<SubsectionIri>,
-    /// The page heads its subsection (`ga:SubsectionIndexPage`).
-    pub(crate) index:      bool,
+    pub(crate) chapter: ChapterIri,
+    pub(crate) section: Option<ChapterSectionIri>,
+    /// The page heads its section (`ga:SectionIndexPage`).
+    pub(crate) index:   bool,
     /// The page is its chapter's landing page (`ga:ChapterLandingPage`).
-    pub(crate) landing:    bool,
-    /// The page is of its subsection's page class, or the subsection lists
+    pub(crate) landing: bool,
+    /// The page is of its section's page class, or the section lists
     /// every page.
-    pub(crate) listed:     bool,
+    pub(crate) listed:  bool,
 }
 
 impl Membership {
     /// Whether the chapter's landing page counts this page as an entry.
     pub(crate) fn counted(&self) -> bool {
-        self.subsection.is_some() && self.listed && !self.index
+        self.section.is_some() && self.listed && !self.index
     }
 }
 
@@ -46,26 +46,20 @@ impl ChapterInventory {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT DISTINCT ?page ?chapter ?subsection ?index ?landing \
+                "SELECT DISTINCT ?page ?chapter ?section ?index ?landing \
                  ?listed WHERE {{ {{ {} }} UNION {{ {} OPTIONAL {{ {} {} \
                  BIND(true AS ?listed) }} }} OPTIONAL {{ {} BIND(true AS \
                  ?index) }} OPTIONAL {{ {} BIND(true AS ?landing) }} }} ORDER \
                  BY ?page",
                 view.pattern(&format!("?page {} ?chapter", term("chapter")), 0),
+                view.pattern(&format!("?page {} ?section", term("section")), 1),
                 view.pattern(
-                    &format!("?page {} ?subsection", term("siteSubsection")),
-                    1
-                ),
-                view.pattern(
-                    &format!(
-                        "?subsection {} ?class",
-                        term("subsectionPageClass")
-                    ),
+                    &format!("?section {} ?class", term("sectionPageClass")),
                     2
                 ),
                 view.pattern("?page a ?class", 3),
                 view.pattern(
-                    &format!("?page a {}", term("SubsectionIndexPage")),
+                    &format!("?page a {}", term("SectionIndexPage")),
                     4
                 ),
                 view.pattern(
@@ -78,20 +72,20 @@ impl ChapterInventory {
         while let Some(row) = rows.next().await? {
             let page = named(&row["page"])?;
             let flag = |name: &str| row.get(name).is_some();
-            let membership = if let Some(subsection) = row.get("subsection") {
-                let iri = SubsectionIri::new(named(subsection)?);
-                let declared = catalogue.subsection(&iri).ok_or_else(|| {
+            let membership = if let Some(section) = row.get("section") {
+                let iri = ChapterSectionIri::new(named(section)?);
+                let declared = catalogue.section(&iri).ok_or_else(|| {
                     anyhow::anyhow!(
-                        "page {page} is placed in undeclared website \
-                         subsection {iri}"
+                        "page {page} is placed in undeclared website section \
+                         {iri}"
                     )
                 })?;
                 Membership {
-                    chapter:    declared.chapter.clone(),
-                    listed:     declared.page_class.is_none() || flag("listed"),
-                    subsection: Some(iri),
-                    index:      flag("index"),
-                    landing:    flag("landing"),
+                    chapter: declared.chapter.clone(),
+                    listed:  declared.page_class.is_none() || flag("listed"),
+                    section: Some(iri),
+                    index:   flag("index"),
+                    landing: flag("landing"),
                 }
             } else {
                 let iri = ChapterIri::new(named(&row["chapter"])?);
@@ -100,11 +94,11 @@ impl ChapterInventory {
                     "page {page} is placed in undeclared chapter {iri}"
                 );
                 Membership {
-                    chapter:    iri,
-                    subsection: None,
-                    index:      flag("index"),
-                    landing:    flag("landing"),
-                    listed:     true,
+                    chapter: iri,
+                    section: None,
+                    index:   flag("index"),
+                    landing: flag("landing"),
+                    listed:  true,
                 }
             };
             inventory.insert(page, membership)?;
@@ -124,11 +118,11 @@ impl ChapterInventory {
                 prior.chapter,
                 membership.chapter
             );
-            match (&prior.subsection, &membership.subsection) {
+            match (&prior.section, &membership.section) {
                 (Some(left), Some(right)) if left != right => {
                     bail!("page {page} is placed in both {left} and {right}")
                 },
-                (None, Some(_)) => prior.subsection = membership.subsection,
+                (None, Some(_)) => prior.section = membership.section,
                 _ => {},
             }
             prior.listed &= membership.listed;

@@ -40,7 +40,7 @@ struct Explanation {
 
 /// A dataset with one contribution per page, as a zero-configuration build
 /// collects one per source file. Every other page has a parent topic and
-/// every fourth page is placed in a site subsection.
+/// every fourth page is placed in a site section.
 async fn pages(count: usize) -> anyhow::Result<(Dataset, NamedNode)> {
     let dataset = Dataset::memory()?;
     for index in 0..count {
@@ -73,8 +73,8 @@ async fn pages(count: usize) -> anyhow::Result<(Dataset, NamedNode)> {
         if index % 4 == 0 {
             quads.push(Quad::new(
                 page.clone(),
-                term("siteSubsection"),
-                NamedNode::new("urn:logical-pattern-test:subsection")?,
+                term("section"),
+                NamedNode::new("urn:logical-pattern-test:section")?,
                 GraphName::DefaultGraph,
             ));
         }
@@ -112,7 +112,7 @@ fn site_tree_query(snapshot: &NamedNode) -> String {
     );
     let placed = Dataset::logical_pattern(
         snapshot,
-        &format!("?page {} ?subsection", term("siteSubsection")),
+        &format!("?page {} ?section", term("section")),
         2,
     );
     format!(

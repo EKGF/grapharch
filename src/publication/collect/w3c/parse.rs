@@ -110,19 +110,19 @@ pub(super) fn parse(source: &str, base: &Url) -> Result<Parsed> {
         let mut things = vec![Thing {
             id:    id.to_owned(),
             title: title.clone(),
-            class: "Section",
+            class: "SpecificationSection",
         }];
         for thing in element.select(&selector(
             "section[id], dfn[id], div.example, aside.example, \
              figure.example, dt[id]",
         )?) {
             let class = match thing.value().name() {
-                "section" => "Section",
+                "section" => "SpecificationSection",
                 "dfn" => "DefinedTerm",
                 "dt" => "BibliographicEntry",
                 _ => "Example",
             };
-            let title = if class == "Section" {
+            let title = if class == "SpecificationSection" {
                 let header =
                     thing.select(&selector("h3,h4,h5,h6")?).next().ok_or_else(
                         || anyhow::anyhow!("nested section requires a heading"),

@@ -86,7 +86,7 @@ pub(crate) async fn bind(
             term("TextAsset"),
             term("BinaryAsset"),
             generated = view.pattern(
-                &format!("?fragment {} ?subsection", term("siteSubsection")),
+                &format!("?fragment {} ?section", term("section")),
                 1
             ),
             sectioned = view.pattern(
@@ -133,7 +133,7 @@ pub(crate) async fn bind(
         if row.get("generated").is_none() {
             authored += 1;
         }
-        // A page no documentor placed in a subsection, other than a section
+        // A page no documentor placed in a section, other than a section
         // landing page, is documentation.
         if row.get("generated").is_none() &&
             row.get("sectioned").is_none() &&

@@ -9,7 +9,7 @@
 //   sideways-scrolling list starts on that line;
 // - the current-page pill extends left of the text;
 // - chapter sidebars have no heading repeating the chapter name; their
-//   subsections are the headings.
+//   sections are the headings.
 async (page) => {
   const base = 'http://127.0.0.1:8834/';
   const routes = {Documentation: 'docs/guide/', Code: 'code/rust/harbour/library/modules/harbour/', Data: 'data/datasets/data/elements.ttl/'};

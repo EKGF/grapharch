@@ -1,4 +1,4 @@
-//! The Code chapter's Deliverables subsection: what each fixture repository
+//! The Code chapter's Deliverables section: what each fixture repository
 //! publishes is recorded as RDF and rendered as a landing page with one
 //! page per deliverable.
 use {
@@ -222,7 +222,7 @@ async fn npm_package_and_bin_command_without_code_modules() -> Result<()> {
         fs::read_to_string(output.path().join("site/code/index.html")).await?;
     assert!(
         !section.contains(">Modules<"),
-        "no Modules subsection without code modules"
+        "no Modules section without code modules"
     );
     Ok(())
 }

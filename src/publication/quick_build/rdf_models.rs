@@ -1,5 +1,5 @@
 //! Ontologies, shape sets and taxonomies among the quick RDF reference pages:
-//! each such file's page joins its Data subsection, under one index page.
+//! each such file's page joins its Data section, under one index page.
 use {
     super::quads::quad,
     crate::publication::{
@@ -51,12 +51,12 @@ impl ModelKind {
         }
     }
 
-    pub(super) fn subsection(self) -> NamedNode {
+    pub(super) fn section(self) -> NamedNode {
         term(match self {
-            Self::Ontology => "OntologiesSubsection",
-            Self::VendoredOntology => "VendoredOntologiesSubsection",
-            Self::Shapes => "ShapesSubsection",
-            Self::Taxonomy => "TaxonomiesSubsection",
+            Self::Ontology => "OntologiesSection",
+            Self::VendoredOntology => "VendoredOntologiesSection",
+            Self::Shapes => "ShapesSection",
+            Self::Taxonomy => "TaxonomiesSection",
         })
     }
 
@@ -206,7 +206,7 @@ pub(super) struct ModelIndexes {
 }
 
 impl ModelIndexes {
-    /// Place a model page in its subsection; returns the page's facts.
+    /// Place a model page in its section; returns the page's facts.
     pub(super) fn add(
         &mut self,
         project: &NamedNode,
@@ -228,7 +228,7 @@ impl ModelIndexes {
             external: None,
         });
         Ok([
-            quad(page, "siteSubsection", kind.subsection()),
+            quad(page, "section", kind.section()),
             quad(page, "parentTopic", kind.index(project)),
         ])
     }
@@ -326,8 +326,8 @@ impl ModelIndexes {
                 .produce(&mut stream)
                 .await?;
                 for fact in [
-                    quad(&id, "siteSubsection", kind.subsection()),
-                    quad(&id, "type", term("SubsectionIndexPage")),
+                    quad(&id, "section", kind.section()),
+                    quad(&id, "type", term("SectionIndexPage")),
                 ] {
                     stream.write(fact).await?;
                 }

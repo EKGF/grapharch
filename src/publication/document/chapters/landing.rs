@@ -17,7 +17,7 @@ use {
 
 const PROCESSOR: &str = "urn:grapharch:site-section-landings";
 
-/// Write a landing page for every chapter whose subsections have pages,
+/// Write a landing page for every chapter whose sections have pages,
 /// replacing the previous landing pages of `project`.
 pub(crate) async fn document(
     dataset: &Dataset,
@@ -92,7 +92,7 @@ async fn write(
     .produce(stream)
     .await?;
     let mut quads = vec![
-        // bounded: three facts and one per subsection.
+        // bounded: three facts and one per section.
         quad(
             &id,
             NamedNode::new_unchecked(RDF_TYPE),
