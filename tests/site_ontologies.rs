@@ -62,6 +62,32 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         );
     }
     assert!(!ontologies.contains("berths"), "{ontologies}");
+    // A file that declares no ontology is part of the one defining its
+    // terms: no sidebar entry of its own, a page beneath the ontology's.
+    assert!(
+        !ontologies.contains("harbour-tides"),
+        "{ontologies}"
+    );
+    let tides = page(
+        &site,
+        "data/ontologies/ontology-harbour/ontology-harbour-tides",
+    );
+    let tides_text = texts(&tides, "main").join(" ");
+    assert!(
+        tides_text.contains("Part of Harbour ontology"),
+        "{tides_text}"
+    );
+    // Terms defined by an ontology no file declares are a diagnostic.
+    let canal = std::fs::read_dir(site.join("data/ontologies"))?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("index.html"))
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .find(|html| html.contains("https://example.test/canal/Lock"))
+        .expect("canal page");
+    assert!(
+        canal.contains("which no collected file declares as an owl:Ontology"),
+        "canal page lacks the undeclared-ontology warning"
+    );
 
     // The general page: what the ontology declares, and its counts.
     let rows: Vec<_> = table(&harbour)
@@ -75,12 +101,21 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         "Publisher = https://example.test/port-authority",
         "License = https://creativecommons.org/licenses/by/4.0/",
         "Imports = https://example.test/vessel/",
-        "Classes = 2",
-        "Properties = 2",
-        "Source file = ontology/harbour.ttl (distribution)",
+        "Classes = 3",
+        "Properties = 3",
     ] {
         assert!(rows.iter().any(|r| r == row), "{row}: {rows:?}");
     }
+    // The ontology groups its files: one Overview lists them all.
+    let files = rows
+        .iter()
+        .find(|row| row.starts_with("Source files = "))
+        .expect("source files row");
+    assert!(
+        files.contains("ontology/harbour.ttl") &&
+            files.contains("ontology/harbour-tides.ttl"),
+        "{files}"
+    );
     let main = texts(&harbour, "main").join(" ");
     assert!(
         main.contains("Berths, vessels and their moorings."),
@@ -117,6 +152,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         "https://example.test/harbour/1.0/",
         "https://example.test/harbour/Berth",
         "https://example.test/harbour/atBerth",
+        "https://example.test/harbour/Tide",
     ] {
         assert!(text.contains(expected), "{expected}");
     }

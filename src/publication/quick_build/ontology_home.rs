@@ -26,6 +26,24 @@ pub(super) struct OntologyHome {
     /// The page's route, ending in `/`.
     pub(super) route:    String,
     pub(super) title:    String,
+    /// The other files whose terms belong to the ontology, in path order.
+    pub(super) members:  Vec<WrittenPage>,
+}
+
+/// One file page of Data, as written.
+#[derive(Clone)]
+pub(super) struct WrittenPage {
+    /// The source file, absolute.
+    pub(super) path:     PathBuf,
+    /// The source file, relative to the repository root.
+    pub(super) relative: String,
+    /// The file's collector, whose snapshot `view` reads.
+    pub(super) view:     RevisionView,
+    pub(super) page:     NamedNode,
+    pub(super) title:    String,
+    /// Whether the file declares an `owl:Ontology` of its own; a
+    /// specification, which documents one ontology, cannot take it in.
+    pub(super) declares: bool,
 }
 
 impl OntologyHome {
@@ -38,10 +56,7 @@ impl OntologyHome {
     /// the ontology's page, whose Markdown links resolve from the page's
     /// source path.
     pub(super) fn specification_href(&self, route: &str) -> String {
-        format!(
-            "{}{route}/index.html",
-            "../".repeat(self.relative.matches('/').count()),
-        )
+        href(&self.relative, &format!("{route}/"))
     }
 
     /// The slug that names the specification's files.
@@ -178,4 +193,19 @@ impl SpecificationGap {
             },
         }
     }
+}
+
+/// The link from a topic of the page of the file at `from` to the page of
+/// the file at `to`; Markdown links resolve by source path.
+pub(super) fn source_href(from: &str, to: &str) -> String {
+    format!("{}{to}", "../".repeat(from.matches('/').count()))
+}
+
+/// The link from a topic of the page of the file at `relative`, whose
+/// Markdown links resolve from that source path, to the page at `route`.
+pub(super) fn href(relative: &str, route: &str) -> String {
+    format!(
+        "{}{route}index.html",
+        "../".repeat(relative.matches('/').count())
+    )
 }

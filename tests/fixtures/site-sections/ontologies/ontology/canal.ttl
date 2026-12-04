@@ -1,0 +1,4 @@
+@prefix cn: <https://example.test/canal/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+cn:Lock a owl:Class ; rdfs:label "lock"@en ; rdfs:comment "A gate that raises or lowers a vessel."@en ; rdfs:isDefinedBy cn: .

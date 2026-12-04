@@ -245,21 +245,32 @@ pub(crate) async fn collect_with_configuration(
         )
         .await?;
         super::ontology_specification::collect(
-            &source, &dataset, &writer, project,
+            &source,
+            &dataset,
+            &writer,
+            project,
+            &ontologies
+                .as_ref()
+                .map(|ontologies| ontologies.member_paths())
+                .unwrap_or_default(),
         )
         .await?;
         // Only generated specifications name the site as their publisher.
         if let Some(ontologies) = ontologies.as_ref().filter(|o| !o.is_empty())
         {
-            let title = DataSection::site_title(
-                &RevisionView::new(
-                    dataset.clone(),
-                    dataset.snapshot_for(project).await?,
-                ),
-                &project_id,
-                &target_id,
-            )
-            .await?;
+            let title = if !ontologies.generates() {
+                String::new()
+            } else {
+                DataSection::site_title(
+                    &RevisionView::new(
+                        dataset.clone(),
+                        dataset.snapshot_for(project).await?,
+                    ),
+                    &project_id,
+                    &target_id,
+                )
+                .await?
+            };
             ontologies
                 .publish(&dataset, &writer, &project_id, &title, &[])
                 .await?;

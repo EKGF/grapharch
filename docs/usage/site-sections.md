@@ -204,16 +204,16 @@ ontology, listed in the sidebar's **Ontologies** group apart from the
 **Datasets**. Its page begins with an **Overview** of what the ontology
 declares about itself: its `dct:description` (or else `rdfs:comment`), IRI,
 `owl:versionIRI`, `dct:publisher`, `dct:license` and `owl:imports`, the
-number of classes and properties the file declares, and the source file
-with a link to its **Distribution** section. Nothing is inferred or fetched;
+number of classes and properties it defines, and its source files with a
+link to the **Distribution** section. Nothing is inferred or fetched;
 an annotation the ontology does not make is not shown.
 
 The same build generates the ontology's specification, the standards-style
 reference of the [specification renderer](specification-renderer.md) with
-its PDF edition, at `/data/ontologies/<file>/specification/`, and the
+its PDF edition, at `/data/ontologies/<ontology>/specification/`, and the
 Overview links it as **Read the specification**. No header link or second
 build is needed. The specification is built in its own graph from the
-ontology's source file alone, then retained in the website, so its term
+ontology's source files alone, then retained in the website, so its term
 fragments never replace the website's own. It documents the classes and
 properties that are `rdfs:isDefinedBy` the ontology and takes its metadata
 from the ontology:
@@ -244,11 +244,41 @@ records the reason's code as `ga:specificationGap`:
 The specification is a page of the website, not a separate site. It has
 the site's header, with the umbrella strip and site bar where the profile
 configures them, its search and colour-scheme toggle, the Data sidebar with
-the ontology's page current, and the site footer. A breadcrumb and a
-**Back to** link lead to the ontology's page. The document's own table of
+the ontology's page current, and the site footer. Its breadcrumb ends in
+`<ontology> / Specification` and leads back to the ontology's page. The document's own table of
 contents becomes the page's **On this page** outline, listing its sections
 and their subsections; the standards-style content and the PDF edition are
 the [specification renderer's](specification-renderer.md) own.
+
+### One entry per ontology
+
+Data → Ontologies groups files by ontology IRI, not by file. A file belongs
+to an ontology when it declares that `owl:Ontology`, or when it declares
+none and its terms are `rdfs:isDefinedBy` that ontology. Each ontology has
+one sidebar entry, labelled with its `dct:title`, one Overview and one
+specification, at the route of the file that declares it.
+
+- The Overview lists every member file with a link to its page and counts
+  the classes and properties of all of them that are `rdfs:isDefinedBy`
+  the ontology.
+- The specification documents the terms of all member files.
+- A member file keeps its own page, beneath the ontology's at
+  `/data/ontologies/<ontology>/<file>/`, which starts with
+  **Part of** followed by the ontology's title and is not a separate sidebar entry. Its terms are
+  documented in the specification, not on that page, when a configured
+  target builds the specification.
+- A file that declares its own ontology stays that ontology's entry; terms
+  it marks `rdfs:isDefinedBy` another declared ontology list it on that
+  ontology's Overview as well.
+
+Membership problems are reported as warnings on the file's page and in the
+build log, by code:
+
+| Code | Meaning |
+| --- | --- |
+| `undeclared-ontology` | the file's terms are `rdfs:isDefinedBy` an ontology no collected file declares |
+| `ambiguous-ontology-membership` | a file declaring no ontology has terms defined by more than one declared ontology; it sits beneath the first |
+| `duplicate-ontology-declaration` | two files declare the same `owl:Ontology`; the build fails |
 
 ## Configured websites
 

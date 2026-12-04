@@ -18,7 +18,11 @@ use {
     },
     anyhow::{Result, ensure},
     oxrdf::{Literal, NamedNode, Term},
-    std::{collections::HashSet, path::Path, sync::Arc},
+    std::{
+        collections::{BTreeMap, HashSet},
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 mod artifacts;
@@ -28,11 +32,15 @@ mod structure;
 use structure::{placement, q};
 pub(crate) use {artifacts::RenderedSpecification, policy::SourcePolicy};
 
+/// Build every configured specification. `members` gives, for an
+/// `ga:ontologySource` path, the other files whose terms belong to its
+/// ontology; the specification covers them too.
 pub(crate) async fn collect(
     root: &Path,
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
+    members: &BTreeMap<String, Vec<PathBuf>>,
 ) -> Result<()> {
     let view = RevisionView::new(
         dataset.clone(),
@@ -56,7 +64,14 @@ pub(crate) async fn collect(
         }
     }
     for (target, source) in configured {
-        build(root, dataset, writer, project, &target, &source).await?;
+        let others = members
+            .get(source.trim_start_matches("./"))
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        build(
+            root, dataset, writer, project, &target, &source, others,
+        )
+        .await?;
     }
     Ok(())
 }
@@ -68,6 +83,7 @@ async fn build(
     project: &str,
     target: &NamedNode,
     source: &str,
+    members: &[PathBuf],
 ) -> Result<()> {
     let path = tokio::fs::canonicalize(root.join(source)).await?;
     ensure!(
@@ -75,9 +91,11 @@ async fn build(
         "ontologySource escapes documentation root"
     );
     let collector = identity("ontology-source", &[project, target.as_str()]);
-    RdfFile::new(project, collector.as_str(), path)?
-        .collect(writer)
-        .await?;
+    for path in std::iter::once(&path).chain(members) {
+        RdfFile::new(project, collector.as_str(), path.clone())?
+            .collect(writer)
+            .await?;
+    }
     let rendered = SpecificationBuild {
         dataset,
         writer,
