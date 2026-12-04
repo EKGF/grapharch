@@ -15,13 +15,13 @@ Read the [style guide](theme-style-guide.md) for the visual contract and
 
 | Theme | HTML specimens | PDF edition |
 | --- | --- | --- |
-| `ga:RepositoryTheme` | [Home](../../theme-gallery/repository/site/index.html) · [Reading page](../../theme-gallery/repository/site/guide/index.html) | [PDF](../../theme-gallery/repository/site/example-theme-guide.pdf) |
-| `ga:ReaderTheme` | [Home](../../theme-gallery/reader/site/index.html) · [Reading page](../../theme-gallery/reader/site/guide/index.html) | [PDF](../../theme-gallery/reader/site/example-theme-guide.pdf) |
-| `ga:SpecificationTheme` | [Home](../../theme-gallery/specification/site/index.html) · [Reading page](../../theme-gallery/specification/site/guide/index.html) | [PDF](../../theme-gallery/specification/site/example-theme-guide.pdf) |
-| `ga:OverviewTheme` | [Home](../../theme-gallery/overview/site/index.html) · [Reading page](../../theme-gallery/overview/site/guide/index.html) | [PDF](../../theme-gallery/overview/site/example-theme-guide.pdf) |
-| `ga:EkgfTheme` | [Home](../../theme-gallery/ekgf/site/index.html) · [Reading page](../../theme-gallery/ekgf/site/guide/index.html) | [PDF](../../theme-gallery/ekgf/site/example-theme-guide.pdf) |
-| `ga:EkgfDocumentationTheme` | [Home](../../theme-gallery/ekgf-documentation/site/index.html) · [Reading page](../../theme-gallery/ekgf-documentation/site/guide/index.html) | [PDF](../../theme-gallery/ekgf-documentation/site/example-theme-guide.pdf) |
-| `ga:EkgfProjectTheme` | [Home](../../theme-gallery/ekgf-project/site/index.html) · [Reading page](../../theme-gallery/ekgf-project/site/guide/index.html) | [PDF](../../theme-gallery/ekgf-project/site/example-theme-guide.pdf) |
+| `ga:RepositoryTheme` | [Home](https://ekgf.github.io/grapharch/theme-gallery/repository/site/index.html) · [Reading page](https://ekgf.github.io/grapharch/theme-gallery/repository/site/guide/index.html) | [PDF](https://ekgf.github.io/grapharch/theme-gallery/repository/site/example-theme-guide.pdf) |
+| `ga:ReaderTheme` | [Home](https://ekgf.github.io/grapharch/theme-gallery/reader/site/index.html) · [Reading page](https://ekgf.github.io/grapharch/theme-gallery/reader/site/guide/index.html) | [PDF](https://ekgf.github.io/grapharch/theme-gallery/reader/site/example-theme-guide.pdf) |
+| `ga:SpecificationTheme` | [Home](https://ekgf.github.io/grapharch/theme-gallery/specification/site/index.html) · [Reading page](https://ekgf.github.io/grapharch/theme-gallery/specification/site/guide/index.html) | [PDF](https://ekgf.github.io/grapharch/theme-gallery/specification/site/example-theme-guide.pdf) |
+| `ga:OverviewTheme` | [Home](https://ekgf.github.io/grapharch/theme-gallery/overview/site/index.html) · [Reading page](https://ekgf.github.io/grapharch/theme-gallery/overview/site/guide/index.html) | [PDF](https://ekgf.github.io/grapharch/theme-gallery/overview/site/example-theme-guide.pdf) |
+| `ga:EkgfTheme` | [Home](https://ekgf.github.io/grapharch/theme-gallery/ekgf/site/index.html) · [Reading page](https://ekgf.github.io/grapharch/theme-gallery/ekgf/site/guide/index.html) | [PDF](https://ekgf.github.io/grapharch/theme-gallery/ekgf/site/example-theme-guide.pdf) |
+| `ga:EkgfDocumentationTheme` | [Home](https://ekgf.github.io/grapharch/theme-gallery/ekgf-documentation/site/index.html) · [Reading page](https://ekgf.github.io/grapharch/theme-gallery/ekgf-documentation/site/guide/index.html) | [PDF](https://ekgf.github.io/grapharch/theme-gallery/ekgf-documentation/site/example-theme-guide.pdf) |
+| `ga:EkgfProjectTheme` | [Home](https://ekgf.github.io/grapharch/theme-gallery/ekgf-project/site/index.html) · [Reading page](https://ekgf.github.io/grapharch/theme-gallery/ekgf-project/site/guide/index.html) | [PDF](https://ekgf.github.io/grapharch/theme-gallery/ekgf-project/site/example-theme-guide.pdf) |
 
 The documentation build generates these specimens with the same candidate
 engine as the main website. They are actual GraphArch HTML and PDFs, not mockups.
