@@ -16,7 +16,7 @@ ga:SpecsChapter a ga:Chapter ;
     rdfs:label "Specs"@en ;
     dct:description "Specifications rendered from the repository's publication definitions, one edition per version."@en ;
     ga:sectionOrder 5 ;
-    ga:chapterRoute "specs/" .
+    ga:chapterRoute "spec/" .
 
 ga:DocumentationChapter a ga:Chapter ;
     rdfs:label "Documentation"@en ;

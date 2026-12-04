@@ -927,7 +927,7 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
         .to_owned();
     assert_eq!(href, "../../../spec/develop/index.html");
     assert!(
-        !site.join("data/ontologies/ga/specification").exists(),
+        !site.join("spec/ga").exists(),
         "the configured specification is not built twice"
     );
     let specification = read("spec/develop").await?;

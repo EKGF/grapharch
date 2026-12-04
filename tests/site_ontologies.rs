@@ -133,13 +133,13 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         .and_then(|link| link.value().attr("href").map(str::to_owned))
         .expect("specification link");
     let linked = site.join("data/ontologies/harbour").join(&href);
-    let specification = site.join("data/ontologies/harbour/specification");
+    let specification = site.join("spec/harbour");
     assert_eq!(
         std::fs::canonicalize(&linked)?,
         std::fs::canonicalize(specification.join("index.html"))?,
         "{href}"
     );
-    let rendered = page(&site, "data/ontologies/harbour/specification");
+    let rendered = page(&site, "spec/harbour");
     let text = texts(&rendered, "body").join(" ");
     for expected in [
         "Harbour ontology",
@@ -155,7 +155,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
     }
 
     // Without a declared date, the specification is dated by Git.
-    let vessel = page(&site, "data/ontologies/vessel/specification");
+    let vessel = page(&site, "spec/vessel");
     assert!(
         texts(&vessel, "time").join(" ").contains("4 May 2026"),
         "{:?}",
@@ -173,11 +173,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         ),
         "{body}"
     );
-    assert!(
-        !site
-            .join("data/ontologies/example-notes/specification")
-            .exists()
-    );
+    assert!(!site.join("spec/example-notes").exists());
     let graph = std::fs::read_to_string(built.output.join("documentation.nq"))?;
     assert!(graph.contains(
         "<https://ekgf.org/ontology/grapharch#specificationGap> \

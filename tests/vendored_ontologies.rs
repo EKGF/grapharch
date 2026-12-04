@@ -180,7 +180,7 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
             .join("specification")
             .exists()
     );
-    let specs = std::fs::read_to_string(site.join("specs/index.html"))
+    let specs = std::fs::read_to_string(site.join("spec/index.html"))
         .unwrap_or_default();
     assert!(
         !specs.contains("SKOS"),
@@ -199,9 +199,15 @@ async fn vendored_copies_are_listed_apart_and_link_their_official_specification(
     }
     // The modified copy is the project's own, with its specification.
     assert!(
-        site.join(route_of(&site, "Core organization ontology"))
-            .join("specification/index.html")
-            .exists()
+        site.join(
+            route_of(&site, "Core organization ontology").replacen(
+                "data/ontologies/",
+                "spec/",
+                1
+            )
+        )
+        .join("index.html")
+        .exists()
     );
     Ok(())
 }

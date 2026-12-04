@@ -218,7 +218,7 @@ fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
     let route = crate::publication::document::specs::EditionRoute::try_new(
         &format!("{}/", home.specification_route()),
     )?;
-    let slug = crate::publication::collect::page::slug(&home.relative);
+    let slug = home.slug.as_str().to_owned();
     Ok([
         (
             specification.clone(),
@@ -423,7 +423,7 @@ impl DiscoveredSpecification<'_> {
             (
                 target,
                 term("slug"),
-                text(self.home.slug()?.as_str()),
+                text(self.home.file_slug().as_str()),
             ),
             (target, term("destination"), text("specification")),
             (

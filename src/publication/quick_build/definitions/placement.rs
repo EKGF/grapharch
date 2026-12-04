@@ -13,7 +13,8 @@ use {
 };
 
 /// The website folder of the Specs chapter's published editions.
-pub(in crate::publication::quick_build) const SPECS_FOLDER: &str = "specs/";
+pub(in crate::publication::quick_build) const SPECS_FOLDER: &str =
+    crate::publication::stable_route::SPECIFICATIONS;
 
 /// A collected specification build and the website folder of each target.
 pub(in crate::publication::quick_build) struct PlacedBuild {
@@ -34,15 +35,18 @@ pub(in crate::publication::quick_build) struct PlacedTarget {
 }
 
 impl PlacedBuild {
-    /// Place every target beneath `specs/<slug>/`, except that a target
-    /// declared beneath the project's own website keeps its declared place
-    /// relative to that website.
+    /// Place the specification edition at `spec/<slug>/`, or
+    /// `spec/<slug>/<version>/` for a version build, and every other target
+    /// beneath it at its declared destination, except that a target declared
+    /// beneath the project's own website keeps its declared place relative
+    /// to that website.
     pub(in crate::publication::quick_build) async fn place(
         build: SpecificationBuild,
         slug: String,
     ) -> Result<Self> {
         let site = build.project.site().map(|site| site.destination.clone());
         let mut targets = Vec::new();
+        let mut edition_placed = false;
         for plan in &build.plans {
             let view =
                 RevisionView::new(build.dataset.clone(), plan.snapshot.clone());
@@ -72,6 +76,15 @@ impl PlacedBuild {
                 Some(within) if build.version.is_none() => {
                     kept = true;
                     format!("{}/", within.trim_end_matches('/'))
+                },
+                _ if !edition_placed &&
+                    matches!(
+                        target.renderer,
+                        Renderer::Specification | Renderer::SpecificationPages
+                    ) =>
+                {
+                    edition_placed = true;
+                    format!("{SPECS_FOLDER}{slug}/{version}")
                 },
                 _ => {
                     format!(

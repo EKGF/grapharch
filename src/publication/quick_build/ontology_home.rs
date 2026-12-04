@@ -3,7 +3,10 @@
 //! its specification can be generated.
 use {
     super::ontology_summary::OntologySummary,
-    crate::publication::view::RevisionView,
+    crate::publication::{
+        stable_route::{OntologySlug, SPECIFICATIONS},
+        view::RevisionView,
+    },
     anyhow::Result,
     oxrdf::{NamedNode, Term},
     std::path::PathBuf,
@@ -23,9 +26,9 @@ pub(super) struct OntologyHome {
     pub(super) view:     RevisionView,
     pub(super) ontology: NamedNode,
     pub(super) page:     NamedNode,
-    /// The page's route, ending in `/`.
-    pub(super) route:    String,
     pub(super) title:    String,
+    /// The ontology's slug, which also names its specification and PDF.
+    pub(super) slug:     OntologySlug,
     /// The other files whose terms belong to the ontology, in path order.
     pub(super) members:  Vec<WrittenPage>,
 }
@@ -47,9 +50,10 @@ pub(super) struct WrittenPage {
 }
 
 impl OntologyHome {
-    /// The route of the ontology's specification, without a trailing `/`.
+    /// The route of the ontology's specification, `spec/<slug>`, without a
+    /// trailing `/`.
     pub(super) fn specification_route(&self) -> String {
-        format!("{}specification", self.route)
+        format!("{SPECIFICATIONS}{}", self.slug.as_str())
     }
 
     /// The link to the specification published at `route` from a topic of
@@ -60,8 +64,8 @@ impl OntologyHome {
     }
 
     /// The slug that names the specification's files.
-    pub(super) fn slug(&self) -> Result<crate::publication::pdf_name::Slug> {
-        crate::publication::pdf_name::Slug::from_text(&self.relative)
+    pub(super) fn file_slug(&self) -> crate::publication::pdf_name::Slug {
+        self.slug.slug().clone()
     }
 
     /// Decide whether the specification can be generated, from the summary

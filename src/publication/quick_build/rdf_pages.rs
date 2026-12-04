@@ -553,7 +553,11 @@ impl Context<'_> {
                     view: source.view.clone(),
                     ontology: ontology.clone(),
                     page,
-                    route,
+                    slug: self
+                        .routes
+                        .ontology_slug(relative)
+                        .expect("an ontology page has a slug")
+                        .clone(),
                     title,
                     members: Vec::new(),
                 })
