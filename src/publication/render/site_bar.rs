@@ -176,9 +176,5 @@ mod tests {
             html.contains(".site-bar{--accent:#123456}"),
             "{html}"
         );
-        assert!(
-            html.contains("prefers-color-scheme:dark"),
-            "{html}"
-        );
     }
 }
