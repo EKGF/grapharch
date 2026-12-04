@@ -1,5 +1,6 @@
 ---
 title: Reading and interaction
+nav_order: 2
 permalink: /guide/
 grapharch:
   subject: urn:grapharch:theme-guide:reading

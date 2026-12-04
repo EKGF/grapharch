@@ -1,5 +1,6 @@
 ---
 title: Theme specimen
+nav_order: 1
 permalink: /
 grapharch:
   subject: urn:grapharch:theme-guide:home
