@@ -54,6 +54,7 @@ mod target_links;
 mod temporal;
 mod theme;
 mod validation;
+mod vendored;
 pub mod view;
 mod vocabulary;
 pub mod website;

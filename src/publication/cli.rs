@@ -97,6 +97,18 @@ pub enum PublicationCommand {
         #[command(flatten)]
         request: Box<super::revision_build::BuildRequest>,
     },
+    /// Regenerate the known-vocabulary registry's canonical hashes and term
+    /// digests from the official distributions it lists. A maintainer tool:
+    /// it needs the network, and no build runs it.
+    #[command(hide = true)]
+    RefreshKnownVocabularies {
+        /// The hand-maintained `known-vocabularies.ttl`.
+        #[arg(long)]
+        registry: PathBuf,
+        /// The generated `known-vocabulary-digests.ttl` to write.
+        #[arg(long)]
+        output:   PathBuf,
+    },
     /// Pin a worker executable in an isolated process without opening a KG.
     #[command(hide = true)]
     PrepareBookWorker {
@@ -275,6 +287,9 @@ pub async fn run(
     policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<()> {
     match command {
+        PublicationCommand::RefreshKnownVocabularies { registry, output } => {
+            super::vendored::refresh(registry, output).await?
+        },
         PublicationCommand::PrepareBookWorker {
             root,
             expected_engine,

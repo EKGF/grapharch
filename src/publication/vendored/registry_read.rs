@@ -1,0 +1,244 @@
+//! Reading the shipped registry's RDF into typed vocabularies.
+use {
+    super::{
+        canonical::CanonicalHash,
+        registry::{Distribution, KnownVersion, KnownVocabulary, Registry},
+        term_digest::TermDigests,
+    },
+    crate::publication::{RDF_TYPE, repository::forge::ForgeRepository, term},
+    anyhow::{Context, Result, bail},
+    oxrdf::{Graph, NamedNode, NamedOrBlankNodeRef, Term, TermRef},
+    oxrdfio::{RdfFormat, RdfParser},
+};
+
+const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+const DCT: &str = "http://purl.org/dc/terms/";
+const OWL: &str = "http://www.w3.org/2002/07/owl#";
+const VANN: &str = "http://purl.org/vocab/vann/";
+
+impl Registry {
+    /// The registry the Turtle `descriptions` and generated `digests` state.
+    pub(crate) fn parse(descriptions: &str, digests: &str) -> Result<Self> {
+        // bounded: the registry's own statements.
+        let mut graph = Graph::new();
+        for source in [descriptions, digests] {
+            for quad in RdfParser::from_format(RdfFormat::Turtle)
+                .for_slice(source.as_bytes())
+            {
+                graph
+                    .insert(&quad.context("known vocabulary registry")?.into());
+            }
+        }
+        let reader = Reader { graph: &graph };
+        let mut vocabularies = Vec::new();
+        for node in reader.typed(&term("KnownVocabulary")) {
+            vocabularies.push(
+                reader
+                    .vocabulary(&node)
+                    .with_context(|| format!("known vocabulary {node}"))?,
+            );
+        }
+        vocabularies.sort_by(|a, b| a.node.cmp(&b.node));
+        Ok(Self { vocabularies })
+    }
+}
+
+struct Reader<'a> {
+    graph: &'a Graph,
+}
+
+fn iri(value: &str) -> NamedNode { NamedNode::new_unchecked(value) }
+
+impl Reader<'_> {
+    fn typed(&self, class: &NamedNode) -> Vec<NamedNode> {
+        self.graph
+            .subjects_for_predicate_object(&iri(RDF_TYPE), class)
+            .filter_map(|subject| {
+                match subject {
+                    NamedOrBlankNodeRef::NamedNode(node) => {
+                        Some(node.into_owned())
+                    },
+                    NamedOrBlankNodeRef::BlankNode(_) => None,
+                }
+            })
+            .collect()
+    }
+
+    fn all(&self, subject: &NamedNode, predicate: &NamedNode) -> Vec<Term> {
+        let mut values: Vec<Term> = self
+            .graph
+            .objects_for_subject_predicate(subject, predicate)
+            .map(TermRef::into_owned)
+            .collect();
+        values.sort_by_cached_key(ToString::to_string);
+        values
+    }
+
+    fn one(
+        &self,
+        subject: &NamedNode,
+        predicate: &NamedNode,
+    ) -> Result<Option<Term>> {
+        let mut values = self.all(subject, predicate);
+        match values.len() {
+            0 | 1 => Ok(values.pop()),
+            _ => bail!("{subject} has more than one {predicate}"),
+        }
+    }
+
+    fn text(
+        &self,
+        subject: &NamedNode,
+        predicate: &NamedNode,
+    ) -> Result<Option<String>> {
+        match self.one(subject, predicate)? {
+            None => Ok(None),
+            Some(Term::Literal(value)) => Ok(Some(value.value().to_owned())),
+            Some(other) => {
+                bail!("{subject} {predicate} must be a literal, not {other}")
+            },
+        }
+    }
+
+    fn node(
+        &self,
+        subject: &NamedNode,
+        predicate: &NamedNode,
+    ) -> Result<Option<NamedNode>> {
+        match self.one(subject, predicate)? {
+            None => Ok(None),
+            Some(Term::NamedNode(value)) => Ok(Some(value)),
+            Some(other) => {
+                bail!("{subject} {predicate} must be an IRI, not {other}")
+            },
+        }
+    }
+
+    fn required_text(
+        &self,
+        subject: &NamedNode,
+        predicate: &NamedNode,
+    ) -> Result<String> {
+        self.text(subject, predicate)?
+            .with_context(|| format!("{subject} has no {predicate}"))
+    }
+
+    fn required_node(
+        &self,
+        subject: &NamedNode,
+        predicate: &NamedNode,
+    ) -> Result<NamedNode> {
+        self.node(subject, predicate)?
+            .with_context(|| format!("{subject} has no {predicate}"))
+    }
+
+    fn nodes(
+        &self,
+        subject: &NamedNode,
+        predicate: &NamedNode,
+    ) -> Result<Vec<NamedNode>> {
+        let mut nodes = Vec::new();
+        for value in self.all(subject, predicate) {
+            let Term::NamedNode(value) = value else {
+                bail!("{subject} {predicate} must be an IRI")
+            };
+            nodes.push(value);
+        }
+        if nodes.is_empty() {
+            bail!("{subject} has no {predicate}");
+        }
+        Ok(nodes)
+    }
+
+    fn vocabulary(&self, node: &NamedNode) -> Result<KnownVocabulary> {
+        let publisher =
+            self.required_node(node, &iri(&format!("{DCT}publisher")))?;
+        let mut namespaces = Vec::new();
+        for value in self.all(
+            node,
+            &iri(&format!("{VANN}preferredNamespaceUri")),
+        ) {
+            let Term::Literal(value) = value else {
+                bail!("vann:preferredNamespaceUri must be a literal")
+            };
+            namespaces.push(value.value().to_owned());
+        }
+        if namespaces.is_empty() {
+            bail!("no vann:preferredNamespaceUri");
+        }
+        let authoritative = match self
+            .node(node, &term("authoritativeSource"))?
+        {
+            None => None,
+            Some(url) => {
+                Some(
+                    ForgeRepository::from_remote(url.as_str())?.with_context(
+                        || format!("{url} is not a forge repository"),
+                    )?,
+                )
+            },
+        };
+        let mut versions = Vec::new();
+        for version in self.all(node, &term("knownVersion")) {
+            let Term::NamedNode(version) = version else {
+                bail!("ga:knownVersion must be an IRI")
+            };
+            versions.push(self.version(&version)?);
+        }
+        if versions.is_empty() {
+            bail!("no ga:knownVersion");
+        }
+        versions
+            .sort_by(|a, b| b.issued.cmp(&a.issued).then(a.node.cmp(&b.node)));
+        Ok(KnownVocabulary {
+            label: self.required_text(node, &iri(RDFS_LABEL))?,
+            ontologies: self.nodes(node, &term("knownOntology"))?,
+            prefix: self.required_text(
+                node,
+                &iri(&format!("{VANN}preferredNamespacePrefix")),
+            )?,
+            specification: self
+                .required_node(node, &term("specificationDocument"))?,
+            anchor_template: self.text(node, &term("termAnchorTemplate"))?,
+            publisher: self.required_text(&publisher, &iri(RDFS_LABEL))?,
+            license: self
+                .required_node(node, &iri(&format!("{DCT}license")))?,
+            family: self.node(node, &term("vocabularyFamily"))?,
+            node: node.clone(),
+            namespaces,
+            authoritative,
+            versions,
+        })
+    }
+
+    fn version(&self, node: &NamedNode) -> Result<KnownVersion> {
+        let mut distributions = Vec::new();
+        for distribution in self.all(node, &term("distribution")) {
+            let Term::NamedNode(distribution) = distribution else {
+                bail!("ga:distribution must be an IRI")
+            };
+            distributions.push(Distribution {
+                retrieved: self
+                    .required_node(&distribution, &term("retrievedFrom"))?,
+                hash:      self
+                    .text(&distribution, &term("canonicalHash"))?
+                    .map(|hash| CanonicalHash::try_new(&hash))
+                    .transpose()?,
+                terms:     TermDigests::parse(
+                    &self
+                        .text(&distribution, &term("termDigests"))?
+                        .unwrap_or_default(),
+                )?,
+                node:      distribution,
+            });
+        }
+        Ok(KnownVersion {
+            label: self
+                .required_text(node, &iri(&format!("{OWL}versionInfo")))?,
+            version_iri: self.node(node, &iri(&format!("{OWL}versionIRI")))?,
+            issued: self.text(node, &iri(&format!("{DCT}issued")))?,
+            node: node.clone(),
+            distributions,
+        })
+    }
+}

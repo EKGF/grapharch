@@ -36,6 +36,7 @@ fn ontology() -> Result<Store> {
             .as_slice(),
         include_bytes!("../docs/other/ontology/site-sections.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/data.ttl").as_slice(),
+        include_bytes!("../docs/other/ontology/vendoring.ttl").as_slice(),
     ] {
         store.load_from_reader(RdfFormat::Turtle, catalogue)?;
     }
