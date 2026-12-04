@@ -105,8 +105,8 @@ impl ModelRoutes {
                 pinned.insert(source.relative.clone());
                 routes.insert(source.relative.clone(), route.to_owned());
             }
-            match &source.model {
-                Some((kind, root)) => {
+            if let Some((kind, root)) = &source.model {
+                {
                     match Self::naming(source, *kind, root.as_ref()).await? {
                         Some((index, root)) => {
                             let (slug, declared) = Self::slug(
@@ -134,8 +134,7 @@ impl ModelRoutes {
                             );
                         },
                     }
-                },
-                None => {},
+                }
             }
         }
         let mut issues = Vec::new();
