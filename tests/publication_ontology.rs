@@ -209,7 +209,7 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                  ga:Documentor ga:ShowcaseRunner ga:PdfStandard ga:Theme \
                  ga:RdfFormat ga:CoverElement ga:DateFormat ga:DocumentType \
                  ga:ConformanceLanguage ga:ReferenceKind ga:ReferenceForm \
-                 ga:PackageEcosystem ga:Forge ga:ReferenceContext \
+                 ga:PackageEcosystem ga:Forge ga:Severity ga:ReferenceContext \
                  ga:RepositoryVisibility ga:PageRegion ga:Chapter \
                  ga:SiteSubsection ga:ModelingLevel }}"
             ),
