@@ -76,7 +76,7 @@ ga:OntologiesSubsection a ga:SiteSubsection ;
 ga:VendoredOntologiesSubsection a ga:SiteSubsection ;
     rdfs:label "Vendored ontologies"@en ;
     dct:description "Copies of external vocabularies, such as SKOS or DCAT, each linking its official specification."@en ;
-    ga:subsectionOf ga:DataSection ;
+    ga:subsectionOf ga:DataChapter ;
     ga:sectionOrder 35 .
 
 ga:TaxonomiesSubsection a ga:SiteSubsection ;
