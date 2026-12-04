@@ -21,7 +21,7 @@ use {
         },
         vendored::Registry,
     },
-    anyhow::{Result, bail},
+    anyhow::Result,
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -159,21 +159,14 @@ impl ModelRoutes {
         }
         let qualified = Self::resolve(&mut named)?;
         let mut resolvers = BTreeMap::new();
-        // Each resolver route without case, with its naming IRI.
-        let mut resolved: BTreeMap<String, &NamedNode> = BTreeMap::new();
+        // Each resolver route without case. One IRI may name pages of
+        // several files; its resolver leads to the first in order.
+        let mut resolved: BTreeSet<String> = BTreeSet::new();
         for page in &named {
             let route = IriSlug::new(page.root.as_str()).route();
-            if let Some(other) =
-                resolved.insert(route.to_lowercase(), &page.root)
-            {
-                bail!(
-                    "{}: <{other}> and <{}> share the IRI resolver route \
-                     {route}",
-                    RouteCollision::CODE,
-                    page.root
-                );
+            if resolved.insert(route.to_lowercase()) {
+                resolvers.insert(page.relative.clone(), route);
             }
-            resolvers.insert(page.relative.clone(), route);
         }
         for page in named {
             routes.insert(

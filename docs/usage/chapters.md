@@ -213,9 +213,10 @@ websites can link a term without knowing the page's slug. `<IRI>` drops an
 `http://` or `https://` scheme and one trailing `/` or `#`, writes each `/`
 as `_` and every other byte than a letter, digit, `.` or `-` as `~` and two
 hex digits: `https://spec.example.org/fnd/Relations/` is reached at
-`/iri/spec.example.org_fnd_Relations/`. Two IRIs that differ only in that
-scheme or trailing separator, or in case, fail the build with
-`colliding-data-route`.
+`/iri/spec.example.org_fnd_Relations/`. When several pages share that
+route, because one IRI names pages of several files or two IRIs differ only
+in that scheme, trailing separator or case, it leads to the first page in
+IRI and path order.
 
 A permalink pins the route of one RDF file's page in the
 [overlay](#overlays):
