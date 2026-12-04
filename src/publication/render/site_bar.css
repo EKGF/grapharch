@@ -14,5 +14,5 @@
 .site-bar-version{flex:none;display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:14px;color:var(--muted)}
 .site-bar-version select{max-width:12rem;padding:4px 8px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px}
 .library-home .site-bar{margin-inline:auto}
-@media(max-width:600px){.site-bar-row{gap:14px;min-height:48px}.site-bar-title{font-size:17px}.site-bar-title img{height:20px}.site-bar .site-bar-back{font-size:14px}.site-bar-version>span{display:none}.site-bar-version select{max-width:7.5rem}}
+@media(max-width:600px){.site-bar-row{gap:14px;min-height:48px}.site-bar-title{font-size:17px}.site-bar-title img{height:20px}.site-bar .site-bar-back{font-size:14px}.site-bar-version>span{display:none}.site-bar-version select{max-width:min(10rem,42vw)}}
 @media print{.site-bar{display:none}}

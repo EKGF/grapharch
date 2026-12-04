@@ -45,7 +45,7 @@ async (page) => {
       `${width}: the bar must span the content column: ${JSON.stringify([m.bar, m.main])}`);
     check(m.row.height <= 56, `${width}: the bar must be one row: ${m.row.height}px`);
     for (const item of m.items) {
-      check(item.lines === 1, `${width}: ${item.name} wraps onto ${item.lines} lines`);
+      check(item.lines <= 1 && item.box.height <= 40, `${width}: ${item.name} wraps onto ${item.lines} lines (${item.box.height}px)`);
       check(item.box.left >= m.bar.left - 0.5 && item.box.right <= m.bar.right + 0.5,
         `${width}: ${item.name} leaves the bar`);
       check(Math.abs((item.box.top + item.box.bottom) / 2 - (m.row.top + m.row.bottom) / 2) < 2,
