@@ -61,6 +61,7 @@ struct Node {
     section:     CodeSection,
     /// Pre-rendered Markdown placed after the documentation comment.
     listing:     String,
+    issues:      Vec<crate::publication::diagnostics::Diagnostic>, /* bounded: Code metadata budget. */
 }
 impl Node {
     fn id(&self, project: &NamedNode) -> NamedNode {
@@ -226,6 +227,7 @@ pub(crate) async fn document(
             index:       true,
             section:     CodeSection::Modules,
             listing:     String::new(),
+            issues:      Vec::new(),
         })?;
     }
     deliverables::read(&view, project, &mut index).await?;
@@ -268,6 +270,20 @@ pub(crate) async fn document(
             .await?;
         let result: Result<()> = async {
             page.produce(&mut stream).await?;
+            for issue in &node.issues {
+                crate::publication::diagnostic_graph::Observer {
+                    project:   project.as_str(),
+                    processor: PROCESSOR,
+                    source:    issue
+                        .location
+                        .as_ref()
+                        .map_or(node.route.as_str(), |location| {
+                            location.file.as_str()
+                        }),
+                }
+                .contribute(&mut stream, &id, issue.clone())
+                .await?;
+            }
             if let Some(subject) = &node.observation {
                 stream
                     .write(Quad::new(

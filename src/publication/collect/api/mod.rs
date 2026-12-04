@@ -130,6 +130,31 @@ impl Collector for ApiFile {
                 }
             }
             for diagnostic in api.diagnostics {
+                crate::publication::diagnostic_graph::Observer {
+                    project:   input.project.as_str(),
+                    processor: input.collector.as_str(),
+                    source:    input.source()?,
+                }
+                .contribute(
+                    stream,
+                    &id,
+                    crate::publication::diagnostics::Diagnostic::new(
+                        crate::publication::diagnostics::Severity::Warning,
+                        "api-static-resolution",
+                        diagnostic.clone(),
+                        id.as_str(),
+                    )
+                    .at(
+                        crate::publication::diagnostics::SourceLocation::file(
+                            &self.relative,
+                        ),
+                    )
+                    .suggest(
+                        "Use a statically resolvable declaration or provide \
+                         an OpenAPI specification",
+                    ),
+                )
+                .await?;
                 stream
                     .write(input.quad(
                         &id,

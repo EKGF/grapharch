@@ -201,3 +201,40 @@ async fn fastapi_imported_routers_preserve_mount_prefixes() -> Result<()> {
     assert!(api.contains("GET /v1/pets/{id}"));
     Ok(())
 }
+
+#[tokio::test]
+async fn unresolved_api_declarations_reach_the_quality_report() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    fs::write(source.path().join("README.md"), "# Service\n").await?;
+    fs::write(
+        source.path().join("app.py"),
+        "from fastapi import FastAPI\napp = FastAPI()\n@app.get(PATH)\ndef \
+         find(): pass\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let (dataset, plan) = BuildRequest {
+        source:  source.path().into(),
+        output:  output.path().join("build"),
+        options: BuildOptions::offline(),
+    }
+    .collect()
+    .await?;
+    let archive = output.path().join("archive.nq");
+    dataset.export(archive.clone()).await?;
+    source.close()?;
+    let graph = fs::read_to_string(&archive).await?;
+    assert!(graph.contains("api-static-resolution"));
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    let PublishOutcome::Published(site) = Publisher::new(restored)
+        .render(&plan, output.path())
+        .await?
+    else {
+        panic!("site expected")
+    };
+    let report =
+        fs::read_to_string(site.directory.join("quality-issues.html")).await?;
+    assert!(report.contains("Unresolved dynamic path"));
+    Ok(())
+}

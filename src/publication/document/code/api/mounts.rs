@@ -91,6 +91,7 @@ pub(super) async fn apply(
         .await?;
     let mut symbols = BTreeMap::new(); // bounded: MAX_PAGES API declarations and mount edges.
     let mut mounts = Mounts::new();
+    let mut sources = BTreeMap::new(); // bounded: MAX_PAGES and index_bytes.
     let mut count = 0;
     let mut index_bytes = 0usize;
     while let Some(row) = rows.next().await? {
@@ -104,7 +105,9 @@ pub(super) async fn apply(
             segment(value(&row, "source")?)?,
             segment(value(&row, "key")?)?
         );
-        index_bytes += value(&row, "symbol")?.len() + route.len();
+        index_bytes += value(&row, "symbol")?.len() +
+            route.len() +
+            value(&row, "source")?.len();
         if row.get("target").is_some() {
             index_bytes +=
                 value(&row, "target")?.len() + value(&row, "prefix")?.len();
@@ -113,6 +116,7 @@ pub(super) async fn apply(
             index_bytes <= super::super::MAX_BYTES,
             "API mount index exceeds metadata budget"
         );
+        sources.insert(route.clone(), value(&row, "source")?.to_owned());
         let symbol = value(&row, "symbol")?.to_owned();
         if let Some(previous) = symbols.insert(symbol.clone(), route.clone()) {
             anyhow::ensure!(
@@ -142,6 +146,28 @@ pub(super) async fn apply(
                         "No collected API declaration matches {symbol}. Mount \
                          prefix {prefix}; no operation paths were guessed."
                     ))
+                )?;
+                index.issue(
+                    owner,
+                    crate::publication::diagnostics::Diagnostic::new(
+                        crate::publication::diagnostics::Severity::Warning,
+                        "api-unresolved-router",
+                        format!(
+                            "No collected API declaration matches {symbol}. \
+                             Mount prefix {prefix}; no operation paths were \
+                             guessed."
+                        ),
+                        symbol,
+                    )
+                    .at(
+                        crate::publication::diagnostics::SourceLocation::file(
+                            &sources[owner],
+                        ),
+                    )
+                    .suggest(
+                        "Collect the referenced router module or provide an \
+                         OpenAPI specification",
+                    ),
                 )?;
                 continue
             };

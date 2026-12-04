@@ -211,3 +211,30 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
     }
     Ok(())
 }
+
+impl Index {
+    fn issue(
+        &mut self,
+        route: &str,
+        issue: crate::publication::diagnostics::Diagnostic,
+    ) -> Result<()> {
+        self.bytes += issue.message.len() +
+            issue.code.len() +
+            issue.reference.len() +
+            issue
+                .location
+                .as_ref()
+                .map_or(0, |location| location.file.len()) +
+            issue.suggestion.as_ref().map_or(0, String::len);
+        anyhow::ensure!(
+            self.bytes <= super::MAX_BYTES,
+            "API issue metadata exceeds Code budget"
+        );
+        self.nodes
+            .get_mut(route)
+            .ok_or_else(|| anyhow::anyhow!("API issue has no page"))?
+            .issues
+            .push(issue);
+        Ok(())
+    }
+}
