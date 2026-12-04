@@ -16,9 +16,9 @@ use {
     std::collections::{BTreeMap, BTreeSet},
 };
 
-/// The Data subsection that routes ontology pages.
+/// The Data section that routes ontology pages.
 pub(crate) const ONTOLOGIES: &str = "data/ontologies/";
-/// The Data subsection that routes concept scheme pages.
+/// The Data section that routes concept scheme pages.
 pub(crate) const TAXONOMIES: &str = "data/taxonomies/";
 /// The directory of every specification edition and of the Specs landing
 /// page: `spec/<slug>/`, or `spec/<slug>/<version>/` for one of several

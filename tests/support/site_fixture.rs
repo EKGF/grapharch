@@ -135,7 +135,7 @@ pub fn table(html: &Html) -> Vec<(Vec<String>, String)> {
         .collect()
 }
 
-/// A landing page's overview rows: subsection, count and link.
+/// A landing page's overview rows: section, count and link.
 pub fn overview(html: &Html) -> Vec<(String, String, String)> {
     table(html)
         .into_iter()

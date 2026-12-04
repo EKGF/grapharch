@@ -154,7 +154,7 @@ async fn write(
         stream,
         &index,
         NamedNode::new_unchecked(RDF_TYPE),
-        term("SubsectionIndexPage").into(),
+        term("SectionIndexPage").into(),
     )
     .await?;
     for (schema, body) in schemas.schemas.values().zip(bodies) {
@@ -225,8 +225,8 @@ async fn page(
     fact(
         stream,
         id,
-        term("siteSubsection"),
-        term("SchemasSubsection").into(),
+        term("section"),
+        term("SchemasSection").into(),
     )
     .await
 }

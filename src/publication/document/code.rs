@@ -21,20 +21,20 @@ const PROCESSOR: &str = "urn:grapharch:code-reference";
 pub(crate) const MAX_PAGES: usize = 8192;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 
-/// The Code subsections this documentor contributes, declared in
+/// The Code sections this documentor contributes, declared in
 /// `chapters.ttl`.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum Subsection {
+enum CodeSection {
     #[default]
     Modules,
     Deliverables,
 }
 
-impl Subsection {
+impl CodeSection {
     fn term(self) -> &'static str {
         match self {
-            Self::Modules => "ModulesSubsection",
-            Self::Deliverables => "DeliverablesSubsection",
+            Self::Modules => "ModulesSection",
+            Self::Deliverables => "DeliverablesSection",
         }
     }
 }
@@ -52,10 +52,10 @@ struct Node {
     signature:   String,
     doc:         String,
     module:      bool,
-    /// The page that heads its Code subsection.
-    section:     bool,
-    /// The Code subsection the page belongs to.
-    subsection:  Subsection,
+    /// The page that heads its Code section.
+    index:       bool,
+    /// The Code section the page belongs to.
+    section:     CodeSection,
     /// Pre-rendered Markdown placed after the documentation comment.
     listing:     String,
 }
@@ -219,8 +219,8 @@ pub(crate) async fn document(
             signature:   String::new(),
             doc:         index.overview(),
             module:      true,
-            section:     true,
-            subsection:  Subsection::Modules,
+            index:       true,
+            section:     CodeSection::Modules,
             listing:     String::new(),
         })?;
     }
@@ -284,17 +284,17 @@ pub(crate) async fn document(
             stream
                 .write(Quad::new(
                     id.clone(),
-                    term("siteSubsection"),
-                    term(node.subsection.term()),
+                    term("section"),
+                    term(node.section.term()),
                     GraphName::DefaultGraph,
                 ))
                 .await?;
-            if node.section {
+            if node.index {
                 stream
                     .write(Quad::new(
                         id.clone(),
                         NamedNode::new_unchecked(RDF_TYPE),
-                        term("SubsectionIndexPage"),
+                        term("SectionIndexPage"),
                         GraphName::DefaultGraph,
                     ))
                     .await?;

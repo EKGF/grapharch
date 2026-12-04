@@ -302,7 +302,7 @@ ga:discoverBrandAssets a owl:DatatypeProperty ;
 
 # Chapters. A page belongs to one chapter by an RDF fact,
 # never by its route; chapters.ttl names the chapters and the
-# subsections documentors register.
+# sections documentors register.
 
 ga:Chapter a owl:Class ;
     rdfs:label "Chapter"@en ;
@@ -311,25 +311,25 @@ ga:Chapter a owl:Class ;
     dct:description "A chapter of a website, such as Documentation, Code, Data or Repository, with its own header tab, landing page and sidebar."@en ;
     skos:scopeNote "The engine catalogue in chapters.ttl declares the chapters. A website shows a chapter only when at least one selected page belongs to it."@en .
 
-ga:SiteSubsection a owl:Class ;
-    rdfs:label "Subsection"@en ;
+ga:Section a owl:Class ;
+    rdfs:label "Section"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A kind of content within a chapter, listed as one group of the chapter's sidebar and one row of its landing page."@en ;
     dct:description "A kind of content within a chapter, listed as one group of the chapter's sidebar and one row of its landing page."@en ;
-    skos:scopeNote "A documentor registers a subsection by placing its generated pages in it with ga:siteSubsection; the subsection names its section with ga:subsectionOf."@en .
+    skos:scopeNote "A documentor registers a section by placing its generated pages in it with ga:section; the section names its chapter with ga:sectionOf."@en .
 
 ga:ChapterLandingPage a owl:Class ;
     rdfs:label "Chapter landing page"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A generated page that introduces a chapter, counting and linking the entries of each of its subsections."@en ;
-    dct:description "A generated page that introduces a chapter, counting and linking the entries of each of its subsections."@en ;
+    skos:definition "A generated page that introduces a chapter, counting and linking the entries of each of its sections."@en ;
+    dct:description "A generated page that introduces a chapter, counting and linking the entries of each of its sections."@en ;
     rdfs:subClassOf ga:Page .
 
-ga:SubsectionIndexPage a owl:Class ;
-    rdfs:label "Subsection index page"@en ;
+ga:SectionIndexPage a owl:Class ;
+    rdfs:label "Section index page"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The page that heads a subsection: its sidebar group links to it and the chapter landing page counts the subsection's other pages."@en ;
-    dct:description "The page that heads a subsection: its sidebar group links to it and the chapter landing page counts the subsection's other pages."@en ;
+    skos:definition "The page that heads a section: its sidebar group links to it and the chapter landing page counts the section's other pages."@en ;
+    dct:description "The page that heads a section: its sidebar group links to it and the chapter landing page counts the section's other pages."@en ;
     rdfs:subClassOf ga:Page .
 
 ga:chapter a owl:ObjectProperty ;
@@ -337,32 +337,32 @@ ga:chapter a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Places a page in one of the chapters of a website."@en ;
     dct:description "Places a page in one of the chapters of a website."@en ;
-    skos:scopeNote "A page in a subsection belongs to that subsection's chapter and needs no ga:chapter. Website binding places every other selected page in ga:DocumentationChapter."@en ;
+    skos:scopeNote "A page in a section belongs to that section's chapter and needs no ga:chapter. Website binding places every other selected page in ga:DocumentationChapter."@en ;
     rdfs:domain ga:Page ;
     rdfs:range ga:Chapter .
 
-ga:siteSubsection a owl:ObjectProperty ;
-    rdfs:label "Subsection"@en ;
+ga:section a owl:ObjectProperty ;
+    rdfs:label "Section"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Places a generated page in a subsection of a chapter."@en ;
-    dct:description "Places a generated page in a subsection of a chapter."@en ;
+    skos:definition "Places a generated page in a section of a chapter."@en ;
+    dct:description "Places a generated page in a section of a chapter."@en ;
     rdfs:domain ga:Page ;
-    rdfs:range ga:SiteSubsection .
+    rdfs:range ga:Section .
 
-ga:subsectionOf a owl:ObjectProperty ;
-    rdfs:label "Subsection of"@en ;
+ga:sectionOf a owl:ObjectProperty ;
+    rdfs:label "Section of"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Names the chapter a subsection belongs to."@en ;
-    dct:description "Names the chapter a subsection belongs to."@en ;
-    rdfs:domain ga:SiteSubsection ;
+    skos:definition "Names the chapter that a section belongs to."@en ;
+    dct:description "Names the chapter that a section belongs to."@en ;
+    rdfs:domain ga:Section ;
     rdfs:range ga:Chapter .
 
 ga:sectionOrder a owl:DatatypeProperty ;
     rdfs:label "Section order"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Orders the header tabs of chapters, or the sidebar groups and landing rows of a chapter's subsections; lower values come first."@en ;
-    dct:description "Orders the header tabs of chapters, or the sidebar groups and landing rows of a chapter's subsections; lower values come first."@en ;
-    skos:scopeNote "Applies to a ga:Chapter or a ga:SiteSubsection."@en ;
+    skos:definition "Orders the header tabs of chapters, or the sidebar groups and landing rows of a chapter's sections; lower values come first."@en ;
+    dct:description "Orders the header tabs of chapters, or the sidebar groups and landing rows of a chapter's sections; lower values come first."@en ;
+    skos:scopeNote "Applies to a ga:Chapter or a ga:Section."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:integer .
 
@@ -393,13 +393,13 @@ ga:chapterRoute a owl:DatatypeProperty ;
     rdfs:domain ga:Chapter ;
     rdfs:range xsd:string .
 
-ga:subsectionPageClass a owl:ObjectProperty ;
-    rdfs:label "Subsection page class"@en ;
+ga:sectionPageClass a owl:ObjectProperty ;
+    rdfs:label "Section page class"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Restricts the sidebar tree and landing count of a subsection to its pages of this class."@en ;
-    dct:description "Restricts the sidebar tree and landing count of a subsection to its pages of this class."@en ;
-    skos:scopeNote "Without it, every page of the subsection is listed and counted. The Modules subsection lists only module pages; its symbol pages are reached from them."@en ;
-    rdfs:domain ga:SiteSubsection ;
+    skos:definition "Restricts the sidebar tree and landing count of a section to its pages of this class."@en ;
+    dct:description "Restricts the sidebar tree and landing count of a section to its pages of this class."@en ;
+    skos:scopeNote "Without it, every page of the section is listed and counted. The Modules section lists only module pages; its symbol pages are reached from them."@en ;
+    rdfs:domain ga:Section ;
     rdfs:range owl:Class .
 
 ga:navigationHint a owl:DatatypeProperty ;
@@ -413,9 +413,9 @@ ga:navigationHint a owl:DatatypeProperty ;
 ga:SourceFile a owl:Class ;
     rdfs:label "Source file"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A repository file that a website documents on exactly one home page, in one section and at most one subsection."@en ;
-    dct:description "A repository file that a website documents on exactly one home page, in one section and at most one subsection."@en ;
-    skos:scopeNote "A zero-configuration build decides each data, schema and RDF file's home once, by content; documentors place the file's page, and any other subsection that lists the file links to that page."@en .
+    skos:definition "A repository file that a website documents on exactly one home page, in one chapter and at most one section."@en ;
+    dct:description "A repository file that a website documents on exactly one home page, in one chapter and at most one section."@en ;
+    skos:scopeNote "A zero-configuration build decides each data, schema and RDF file's home once, by content; documentors place the file's page, and any other section that lists the file links to that page."@en .
 
 ga:filePath a owl:DatatypeProperty ;
     rdfs:label "File path"@en ;
@@ -441,19 +441,19 @@ ga:homeChapter a owl:ObjectProperty ;
     rdfs:domain ga:SourceFile ;
     rdfs:range ga:Chapter .
 
-ga:homeSubsection a owl:ObjectProperty ;
-    rdfs:label "Home subsection"@en ;
+ga:homeSection a owl:ObjectProperty ;
+    rdfs:label "Home section"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Names the one subsection whose sidebar group lists a source file."@en ;
-    dct:description "Names the one subsection whose sidebar group lists a source file."@en ;
+    skos:definition "Names the one section whose sidebar group lists a source file."@en ;
+    dct:description "Names the one section whose sidebar group lists a source file."@en ;
     rdfs:domain ga:SourceFile ;
-    rdfs:range ga:SiteSubsection .
+    rdfs:range ga:Section .
 
 ga:listedEntries a owl:DatatypeProperty ;
     rdfs:label "Listed entries"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Gives how many entries a subsection index page lists, when that includes entries whose page is in another subsection, such as files that Datasets catalogues but whose home is Ontologies."@en ;
-    dct:description "Gives how many entries a subsection index page lists, when that includes entries whose page is in another subsection, such as files that Datasets catalogues but whose home is Ontologies."@en ;
+    skos:definition "Gives how many entries a section index page lists, when that includes entries whose page is in another section, such as files that Datasets catalogues but whose home is Ontologies."@en ;
+    dct:description "Gives how many entries a section index page lists, when that includes entries whose page is in another section, such as files that Datasets catalogues but whose home is Ontologies."@en ;
     rdfs:domain ga:Page ;
     rdfs:range xsd:integer .
 

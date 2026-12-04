@@ -176,7 +176,7 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
         assert!(html.contains(expected), "missing {expected}");
     }
     specification_assertions::assert_specification_scripts(&html);
-    let mut constructs = restored.select("SELECT DISTINCT ?type WHERE { VALUES ?type { <https://ekgf.org/ontology/grapharch#Section> <https://ekgf.org/ontology/grapharch#DefinedTerm> <https://ekgf.org/ontology/grapharch#Example> <https://ekgf.org/ontology/grapharch#BibliographicEntry> } GRAPH ?graph { ?thing a ?type } }".into()).await?;
+    let mut constructs = restored.select("SELECT DISTINCT ?type WHERE { VALUES ?type { <https://ekgf.org/ontology/grapharch#SpecificationSection> <https://ekgf.org/ontology/grapharch#DefinedTerm> <https://ekgf.org/ontology/grapharch#Example> <https://ekgf.org/ontology/grapharch#BibliographicEntry> } GRAPH ?graph { ?thing a ?type } }".into()).await?;
     let mut kinds = 0;
     while constructs.next().await?.is_some() {
         kinds += 1;

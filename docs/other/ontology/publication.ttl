@@ -186,7 +186,7 @@ ga:Entry a owl:Class ;
     skos:definition "A resolved occurrence of one fragment within a component placement in a publication plan, preserving placement and fragment order."@en ;
     dct:description "A resolved occurrence of one fragment within a component placement in a publication plan, preserving placement and fragment order."@en .
 
-ga:Section a owl:Class ;
+ga:SpecificationSection a owl:Class ;
     rdfs:label "Specification section"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "An identified section discovered in a source specification, retaining its source-document relationship and native anchors."@en ;

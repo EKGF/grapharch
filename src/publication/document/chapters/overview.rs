@@ -1,7 +1,12 @@
-//! The subsections of one chapter that have pages, as landing page rows.
+//! The sections of one chapter that have pages, as landing page rows.
 use {
     crate::publication::{
-        chapter::{Chapter, ChapterCatalogue, ChapterInventory, Subsection},
+        chapter::{
+            Chapter,
+            ChapterCatalogue,
+            ChapterInventory,
+            ChapterSection,
+        },
         view::RevisionView,
     },
     anyhow::{Result, ensure},
@@ -9,48 +14,47 @@ use {
     std::{collections::BTreeMap, fmt::Write},
 };
 
-/// One subsection with pages: its index page and how many entries it lists.
+/// One section with pages: its index page and how many entries it lists.
 pub(super) struct Row<'a> {
-    subsection: &'a Subsection,
-    index:      NamedNode,
-    route:      String,
-    entries:    usize,
+    section: &'a ChapterSection,
+    index:   NamedNode,
+    route:   String,
+    entries: usize,
     /// The entries its index lists, when that differs from its pages: a
     /// catalogue that also links files whose page is elsewhere.
-    listed:     Option<u64>,
+    listed:  Option<u64>,
 }
 
-/// The rows of one chapter's landing page, in subsection order.
+/// The rows of one chapter's landing page, in section order.
 pub(super) struct Overview<'a> {
     pub(super) chapter: &'a Chapter,
-    // bounded: the catalogue's subsections of one chapter.
+    // bounded: the catalogue's sections of one chapter.
     rows:               Vec<Row<'a>>,
 }
 
 impl<'a> Overview<'a> {
-    /// Every chapter with at least one subsection that has pages.
+    /// Every chapter with at least one section that has pages.
     pub(super) async fn read(
         view: &RevisionView,
         catalogue: &'a ChapterCatalogue,
         inventory: &ChapterInventory,
     ) -> Result<Vec<Self>> {
-        // bounded: one entry per declared subsection.
+        // bounded: one entry per declared section.
         let mut indexes: BTreeMap<&NamedNode, NamedNode> = BTreeMap::new();
         let mut counts: BTreeMap<&NamedNode, usize> = BTreeMap::new();
         for (page, membership) in inventory.iter() {
-            let Some(subsection) = &membership.subsection else {
+            let Some(section) = &membership.section else {
                 continue
             };
             let key = catalogue
-                .subsection(subsection)
-                .expect("inventory subsections are declared")
+                .section(section)
+                .expect("inventory sections are declared")
                 .iri
                 .as_named_node();
             if membership.index {
                 ensure!(
                     indexes.insert(key, page.clone()).is_none(),
-                    "subsection {subsection} has more than one \
-                     ga:SubsectionIndexPage"
+                    "section {section} has more than one ga:SectionIndexPage"
                 );
             }
             if membership.counted() {
@@ -60,13 +64,13 @@ impl<'a> Overview<'a> {
         let mut overviews = Vec::new(); // bounded: declared chapters.
         for chapter in catalogue.chapters() {
             let mut rows = Vec::new();
-            for subsection in catalogue.subsections_of(&chapter.iri) {
-                let key = subsection.iri.as_named_node();
+            for section in catalogue.sections_of(&chapter.iri) {
+                let key = section.iri.as_named_node();
                 let Some(index) = indexes.get(key) else {
                     ensure!(
                         !counts.contains_key(key),
-                        "subsection {} has pages but no ga:SubsectionIndexPage",
-                        subsection.iri
+                        "section {} has pages but no ga:SectionIndexPage",
+                        section.iri
                     );
                     continue
                 };
@@ -81,7 +85,7 @@ impl<'a> Overview<'a> {
                     },
                 };
                 rows.push(Row {
-                    subsection,
+                    section,
                     route: view.text(index, "route").await?,
                     index: index.clone(),
                     entries: counts.get(key).copied().unwrap_or_default(),
@@ -106,16 +110,16 @@ impl<'a> Overview<'a> {
             writeln!(body, "{}\n", cell(description))?;
         }
         body.push_str(
-            "| Subsection | Entries | About |\n| --- | ---: | --- |\n",
+            "| ChapterSection | Entries | About |\n| --- | ---: | --- |\n",
         );
         for row in &self.rows {
             writeln!(
                 body,
                 "| [{}]({}) | {} | {} |",
-                cell(&row.subsection.label),
+                cell(&row.section.label),
                 self.chapter.route.link_to(&row.route),
                 row.count(),
-                row.subsection
+                row.section
                     .description
                     .as_deref()
                     .map(cell)
@@ -128,7 +132,7 @@ impl<'a> Overview<'a> {
 
 impl Row<'_> {
     /// The entries column: the pages, or every listed entry and how many of
-    /// them have a page in this subsection.
+    /// them have a page in this section.
     fn count(&self) -> String {
         match self.listed {
             Some(listed) if listed != self.entries as u64 => {

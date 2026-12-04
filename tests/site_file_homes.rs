@@ -1,5 +1,5 @@
-//! Every data, schema and RDF file has exactly one home page, in one section
-//! and subsection, wherever it sits in the repository: the sidebars list it
+//! Every data, schema and RDF file has exactly one home page, in one chapter
+//! and section, wherever it sits in the repository: the sidebars list it
 //! once, and every other listing links to that page.
 #[path = "support/site_fixture.rs"]
 mod site_fixture;

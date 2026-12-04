@@ -3,7 +3,7 @@
 //! the file; else, for an ontology or concept scheme, its readable slug
 //! beneath `data/ontologies/` or `data/taxonomies/`, whatever kind of model the
 //! file's content makes it; else the file's whole path beneath its Data
-//! subsection. When two files would share one route, or declare one slug,
+//! section. When two files would share one route, or declare one slug,
 //! the later one is told apart and the collision is a quality issue.
 use {
     super::{
@@ -206,7 +206,7 @@ impl ModelRoutes {
     }
 
     /// Tell apart pages whose slugs collide without case, across Data
-    /// subsections, since a slug also names a specification and a PDF: a
+    /// sections, since a slug also names a specification and a PDF: a
     /// declared slug keeps it, else the first naming IRI in order; the
     /// others take a hash, qualified further while that is taken.
     fn resolve(named: &mut [Named]) -> Result<BTreeMap<String, QualifiedSlug>> {
@@ -252,7 +252,7 @@ impl ModelRoutes {
             .expect("some counter yields a free slug")
     }
 
-    /// The Data subsection and naming IRI of a page routed by a slug: an
+    /// The Data section and naming IRI of a page routed by a slug: an
     /// ontology, whatever kind of model its file is, or a concept scheme.
     async fn naming(
         source: &RdfSource,

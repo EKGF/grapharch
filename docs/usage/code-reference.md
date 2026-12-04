@@ -9,7 +9,7 @@ grapharch:
 When a repository build collects Rust or Python code, the website adds the
 **Code** section to its primary navigation (see
 [Chapters](chapters.md)). Its landing page at `/code/` counts and
-links each subsection: **Deliverables** (see below), then **Modules**.
+links each section: **Deliverables** (see below), then **Modules**.
 **Code → Modules** shows the complete module tree.
 The sidebar’s **Modules** heading links to the overview, with package and module
 roots directly beneath it in a collapsible tree; module pages list their child

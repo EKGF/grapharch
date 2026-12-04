@@ -55,7 +55,7 @@ pub(super) async fn decide(
             &source.relative,
             Placement::decide(
                 source.home_page,
-                source.model.as_ref().map(|(kind, _)| kind.subsection()),
+                source.model.as_ref().map(|(kind, _)| kind.section()),
                 false,
             ),
             source.page(project),

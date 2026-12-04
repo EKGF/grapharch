@@ -164,7 +164,7 @@ async fn write(
         stream,
         &index,
         NamedNode::new_unchecked(RDF_TYPE),
-        term("SubsectionIndexPage").into(),
+        term("SectionIndexPage").into(),
     )
     .await?;
     // The landing page counts every listed distribution, not only those
@@ -261,8 +261,8 @@ async fn page(
     fact(
         stream,
         id,
-        term("siteSubsection"),
-        term("DatasetsSubsection").into(),
+        term("section"),
+        term("DatasetsSection").into(),
     )
     .await
 }

@@ -1,4 +1,4 @@
-//! Distinct identities for chapters and subsections, so neither can be passed
+//! Distinct identities for chapters and sections, so neither can be passed
 //! where the other, or an arbitrary resource, is expected.
 use {crate::publication::term, oxrdf::NamedNode, std::fmt};
 
@@ -34,16 +34,16 @@ impl fmt::Display for ChapterIri {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { self.0.fmt(f) }
 }
 
-/// The IRI of a `ga:SiteSubsection`.
+/// The IRI of a `ga:Section`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct SubsectionIri(NamedNode);
+pub(crate) struct ChapterSectionIri(NamedNode);
 
-impl SubsectionIri {
+impl ChapterSectionIri {
     pub(crate) fn new(iri: NamedNode) -> Self { Self(iri) }
 
     pub(crate) fn as_named_node(&self) -> &NamedNode { &self.0 }
 }
 
-impl fmt::Display for SubsectionIri {
+impl fmt::Display for ChapterSectionIri {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { self.0.fmt(f) }
 }

@@ -55,10 +55,7 @@ pub(super) async fn bind(
                 &format!("?page {} ?parent", term("parentTopic")),
                 1
             ),
-            view.pattern(
-                &format!("?page {} ?subsection", term("siteSubsection")),
-                2
-            ),
+            view.pattern(&format!("?page {} ?section", term("section")), 2),
         ))
         .await?;
     // bounded: MAX_PAGES pages.

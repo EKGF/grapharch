@@ -26,7 +26,7 @@ pub(crate) enum Placement {
     /// The RDF file that serves as the site's home page, in Documentation.
     HomePage,
     /// An ontology, vocabulary, taxonomy or shape set, in its Data
-    /// subsection.
+    /// section.
     Model(NamedNode),
     /// A database or data schema, in Schemas.
     Schema,
@@ -43,25 +43,25 @@ impl Placement {
     ) -> Self {
         match (home_page, model, schema) {
             (true, ..) => Self::HomePage,
-            (_, Some(subsection), _) => Self::Model(subsection),
+            (_, Some(section), _) => Self::Model(section),
             (_, None, true) => Self::Schema,
             (_, None, false) => Self::Dataset,
         }
     }
 
-    pub(crate) fn section(&self) -> NamedNode {
+    pub(crate) fn chapter(&self) -> NamedNode {
         term(match self {
             Self::HomePage => "DocumentationChapter",
             _ => "DataChapter",
         })
     }
 
-    pub(crate) fn subsection(&self) -> Option<NamedNode> {
+    pub(crate) fn section(&self) -> Option<NamedNode> {
         match self {
             Self::HomePage => None,
-            Self::Model(subsection) => Some(subsection.clone()),
-            Self::Schema => Some(term("SchemasSubsection")),
-            Self::Dataset => Some(term("DatasetsSubsection")),
+            Self::Model(section) => Some(section.clone()),
+            Self::Schema => Some(term("SchemasSection")),
+            Self::Dataset => Some(term("DatasetsSection")),
         }
     }
 }
@@ -69,15 +69,15 @@ impl Placement {
 /// One file's home: the page that documents it and where that page lives.
 #[derive(Clone, Debug)]
 pub(crate) struct FileHome {
-    pub(crate) page:       NamedNode,
-    pub(crate) subsection: Option<NamedNode>,
+    pub(crate) page:    NamedNode,
+    pub(crate) section: Option<NamedNode>,
 }
 
 impl FileHome {
     pub(crate) fn is_datasets(&self) -> bool {
-        self.subsection
+        self.section
             .as_ref()
-            .is_some_and(|subsection| *subsection == term("DatasetsSubsection"))
+            .is_some_and(|section| *section == term("DatasetsSection"))
     }
 }
 
@@ -100,7 +100,7 @@ impl FileHomes {
             self.homes.len() < MAX_FILES,
             "more than {MAX_FILES} data, schema and RDF files"
         );
-        let home = FileHome { page, subsection: placement.subsection() };
+        let home = FileHome { page, section: placement.section() };
         ensure!(
             self.homes
                 .insert(path.to_owned(), (placement, home))
@@ -110,22 +110,22 @@ impl FileHomes {
         Ok(())
     }
 
-    /// Move a model file to another Data subsection, as when its ontology
+    /// Move a model file to another Data section, as when its ontology
     /// turns out to be a vendored copy.
     pub(crate) fn rehome(
         &mut self,
         path: &str,
-        subsection: NamedNode,
+        section: NamedNode,
     ) -> Result<()> {
         let Some((placement, home)) = self.homes.get_mut(path) else {
             anyhow::bail!("{path} has no home to move")
         };
         ensure!(
             matches!(placement, Placement::Model(_)),
-            "{path} is not a model file and stays in its subsection"
+            "{path} is not a model file and stays in its section"
         );
-        *placement = Placement::Model(subsection.clone());
-        home.subsection = Some(subsection);
+        *placement = Placement::Model(section.clone());
+        home.section = Some(section);
         Ok(())
     }
 
@@ -145,15 +145,15 @@ impl FileHomes {
             .map(|(path, _)| path.as_str())
     }
 
-    /// The paths homed in one subsection.
-    pub(crate) fn in_subsection<'a>(
+    /// The paths homed in one section.
+    pub(crate) fn in_section<'a>(
         &'a self,
-        subsection: &'a NamedNode,
+        section: &'a NamedNode,
     ) -> impl Iterator<Item = &'a str> {
         self.homes
             .iter()
             .filter(move |(_, (_, home))| {
-                home.subsection.as_ref() == Some(subsection)
+                home.section.as_ref() == Some(section)
             })
             .map(|(path, _)| path.as_str())
     }
@@ -198,13 +198,13 @@ impl FileHomes {
                 q(
                     &file,
                     term("homeChapter"),
-                    placement.section().into(),
+                    placement.chapter().into(),
                 ),
             ];
             for fact in facts.into_iter().chain(
-                home.subsection
+                home.section
                     .clone()
-                    .map(|sub| q(&file, term("homeSubsection"), sub.into())),
+                    .map(|sub| q(&file, term("homeSection"), sub.into())),
             ) {
                 if let Err(error) = stream.write(fact).await {
                     stream.abort().await?;
@@ -220,8 +220,8 @@ impl FileHomes {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?path ?page ?subsection WHERE {{ {} OPTIONAL {{ {} }} \
-                 }} ORDER BY ?path LIMIT {}",
+                "SELECT ?path ?page ?section WHERE {{ {} OPTIONAL {{ {} }} }} \
+                 ORDER BY ?path LIMIT {}",
                 view.pattern(
                     &format!(
                         "?file a {} ; {} ?path ; {} ?page",
@@ -232,7 +232,7 @@ impl FileHomes {
                     0
                 ),
                 view.pattern(
-                    &format!("?file {} ?subsection", term("homeSubsection")),
+                    &format!("?file {} ?section", term("homeSection")),
                     1
                 ),
                 MAX_FILES + 1
@@ -249,19 +249,17 @@ impl FileHomes {
             else {
                 bail!("a source file home needs a path and a page")
             };
-            let subsection = match row.get("subsection") {
-                Some(Term::NamedNode(subsection)) => Some(subsection.clone()),
+            let section = match row.get("section") {
+                Some(Term::NamedNode(section)) => Some(section.clone()),
                 _ => None,
             };
-            let placement = match &subsection {
+            let placement = match &section {
                 None => Placement::HomePage,
-                Some(s) if *s == term("SchemasSubsection") => Placement::Schema,
-                Some(s) if *s == term("DatasetsSubsection") => {
-                    Placement::Dataset
-                },
+                Some(s) if *s == term("SchemasSection") => Placement::Schema,
+                Some(s) if *s == term("DatasetsSection") => Placement::Dataset,
                 Some(s) => Placement::Model(s.clone()),
             };
-            let home = FileHome { page: page.clone(), subsection };
+            let home = FileHome { page: page.clone(), section };
             ensure!(
                 homes
                     .insert(path.value().to_owned(), (placement, home))
@@ -274,7 +272,7 @@ impl FileHomes {
     }
 
     /// Fail unless every recorded file is documented by its home page only,
-    /// and that page is in the recorded section and subsection.
+    /// and that page is in the recorded chapter and section.
     pub(crate) async fn verify(view: &RevisionView) -> Result<()> {
         let dct_subject = "<http://purl.org/dc/terms/subject>";
         let home = view.pattern(
@@ -323,18 +321,15 @@ impl FileHomes {
                  || (BOUND(?expected) && ?expected != ?actual)) }} LIMIT 1",
                 view.pattern(&format!("?home a {}", term("Page")), 1),
                 view.pattern(
-                    &format!("?file {} ?expected", term("homeSubsection")),
+                    &format!("?file {} ?expected", term("homeSection")),
                     2
                 ),
-                view.pattern(
-                    &format!("?home {} ?actual", term("siteSubsection")),
-                    3
-                ),
+                view.pattern(&format!("?home {} ?actual", term("section")), 3),
             ))
             .await?;
         if let Some(row) = rows.next().await? {
             bail!(
-                "{} is not documented on its home page {} in its subsection",
+                "{} is not documented on its home page {} in its section",
                 row["path"],
                 row["home"]
             );
@@ -349,7 +344,7 @@ mod tests {
 
     #[test]
     fn placement_follows_content_precedence() {
-        let ontologies = term("OntologiesSubsection");
+        let ontologies = term("OntologiesSection");
         assert_eq!(
             Placement::decide(true, Some(ontologies.clone()), true),
             Placement::HomePage
@@ -366,7 +361,7 @@ mod tests {
             Placement::decide(false, None, false),
             Placement::Dataset
         );
-        assert_eq!(Placement::HomePage.subsection(), None);
-        assert_eq!(Placement::Dataset.section(), term("DataChapter"));
+        assert_eq!(Placement::HomePage.section(), None);
+        assert_eq!(Placement::Dataset.chapter(), term("DataChapter"));
     }
 }

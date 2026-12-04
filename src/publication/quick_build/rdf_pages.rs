@@ -117,7 +117,7 @@ pub(super) async fn rdf_pages(
     let prefixes = Arc::new(bindings.into_map());
     let mut homes =
         super::file_placement::decide(&view, project, &sources).await?;
-    let ontologies = term("OntologiesSubsection");
+    let ontologies = term("OntologiesSection");
     let membership = OntologyMembership::read(
         dataset,
         project,
@@ -137,7 +137,7 @@ pub(super) async fn rdf_pages(
     let vendored = provenance.vendored_files(&sources, &membership);
     // A vendored ontology's files live under Vendored ontologies.
     for relative in &vendored {
-        homes.rehome(relative, ModelKind::VendoredOntology.subsection())?;
+        homes.rehome(relative, ModelKind::VendoredOntology.section())?;
     }
     homes
         .write(
@@ -170,7 +170,7 @@ pub(super) async fn rdf_pages(
         prefixes,
         class_diagrams,
         datasets: FileLabels::read(&view, homes.datasets()).await?,
-        vocabularies: FileLabels::read(&view, homes.in_subsection(&ontologies))
+        vocabularies: FileLabels::read(&view, homes.in_section(&ontologies))
             .await?,
         homes,
         snapshot,
@@ -351,7 +351,7 @@ impl Context<'_> {
                 );
                 (String::new(), Vec::new())
             },
-            Placement::Model(subsection)
+            Placement::Model(section)
                 if let Some(parent) = self.membership.parent(relative) =>
             {
                 // A member file sits beneath its ontology's page.
@@ -369,7 +369,7 @@ impl Context<'_> {
                         },
                     },
                     vec![
-                        quad(&page, "siteSubsection", subsection.clone()),
+                        quad(&page, "section", section.clone()),
                         quad(&page, "parentTopic", parent.page.clone()),
                     ],
                 )
@@ -410,11 +410,7 @@ impl Context<'_> {
                         None => route::of(relative)?,
                     },
                     vec![
-                        quad(
-                            &page,
-                            "siteSubsection",
-                            term("DatasetsSubsection"),
-                        ),
+                        quad(&page, "section", term("DatasetsSection")),
                         quad(
                             &page,
                             "parentTopic",

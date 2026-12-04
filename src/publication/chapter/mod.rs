@@ -1,4 +1,4 @@
-//! The primary chapters and their subsections, read from the engine
+//! The primary chapters and their sections, read from the engine
 //! catalogue in `chapters.ttl`, and the RDF facts that place pages in
 //! them. Documentors and the website renderer share this model so a page's
 //! chapter is decided once, by RDF, never by its route.
@@ -10,8 +10,8 @@ mod route;
 mod tests;
 
 pub(crate) use {
-    catalogue::{Chapter, ChapterCatalogue, Subsection},
-    iri::{ChapterIri, SubsectionIri},
+    catalogue::{Chapter, ChapterCatalogue, ChapterSection},
+    iri::{ChapterIri, ChapterSectionIri},
     membership::{ChapterInventory, Membership},
     route::ChapterRoute,
 };

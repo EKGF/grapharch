@@ -1,6 +1,6 @@
 //! RDF files that declare an ontology, a SKOS concept scheme or SHACL shapes
 //! are documented in the Data chapter's Ontologies, Taxonomies and Shapes
-//! subsections, each under its own index page, not among the guides.
+//! sections, each under its own index page, not among the guides.
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
 
@@ -10,7 +10,7 @@ use {
 };
 
 #[tokio::test]
-async fn ontologies_taxonomies_and_shapes_are_data_subsections() -> Result<()> {
+async fn ontologies_taxonomies_and_shapes_are_data_sections() -> Result<()> {
     let built = build("models").await?;
     let site = built.site();
     let data = page(&site, "data");

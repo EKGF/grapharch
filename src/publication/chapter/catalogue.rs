@@ -1,6 +1,6 @@
-//! Chapters and subsections declared in the pinned revision.
+//! Chapters and sections declared in the pinned revision.
 use {
-    super::{ChapterIri, ChapterRoute, SubsectionIri},
+    super::{ChapterIri, ChapterRoute, ChapterSectionIri},
     crate::publication::{term, view::RevisionView},
     anyhow::{Context, Result, bail, ensure},
     oxrdf::{NamedNode, Term},
@@ -10,8 +10,8 @@ const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 const DCT_DESCRIPTION: &str = "http://purl.org/dc/terms/description";
 /// Most chapters a website may declare.
 const MAX_CHAPTERS: usize = 16;
-/// Most subsections a website may declare.
-const MAX_SUBSECTIONS: usize = 128;
+/// Most sections a website may declare.
+const MAX_SECTIONS: usize = 128;
 
 /// One primary chapter.
 #[derive(Clone, Debug)]
@@ -24,8 +24,8 @@ pub(crate) struct Chapter {
 
 /// One kind of content within a chapter.
 #[derive(Clone, Debug)]
-pub(crate) struct Subsection {
-    pub(crate) iri:         SubsectionIri,
+pub(crate) struct ChapterSection {
+    pub(crate) iri:         ChapterSectionIri,
     pub(crate) label:       String,
     pub(crate) description: Option<String>,
     pub(crate) chapter:     ChapterIri,
@@ -33,13 +33,13 @@ pub(crate) struct Subsection {
     pub(crate) page_class:  Option<NamedNode>,
 }
 
-/// Every declared chapter and subsection, each list in display order; empty
+/// Every declared chapter and section, each list in display order; empty
 /// until read.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ChapterCatalogue {
-    // bounded: MAX_CHAPTERS and MAX_SUBSECTIONS declarations.
-    chapters:    Vec<Chapter>,
-    subsections: Vec<Subsection>,
+    // bounded: MAX_CHAPTERS and MAX_SECTIONS declarations.
+    chapters: Vec<Chapter>,
+    sections: Vec<ChapterSection>,
 }
 
 impl ChapterCatalogue {
@@ -88,30 +88,27 @@ impl ChapterCatalogue {
                 "the chapter catalogue lacks {required}"
             );
         }
-        let subsections = Self::subsections(view, &chapters).await?;
-        Ok(Self { chapters, subsections })
+        let sections = Self::sections(view, &chapters).await?;
+        Ok(Self { chapters, sections })
     }
 
-    async fn subsections(
+    async fn sections(
         view: &RevisionView,
         chapters: &[Chapter],
-    ) -> Result<Vec<Subsection>> {
-        let mut subsections: Vec<Subsection> = Vec::new();
+    ) -> Result<Vec<ChapterSection>> {
+        let mut sections: Vec<ChapterSection> = Vec::new();
         let mut rows = view
             .dataset()
             .select(format!(
                 "SELECT DISTINCT ?s ?label ?order ?chapter ?class \
                  ?description WHERE {{ {} {} {} {} OPTIONAL {{ {} }} OPTIONAL \
                  {{ {} }} }} ORDER BY ?order ?s",
-                view.pattern(&format!("?s a {}", term("SiteSubsection")), 0),
+                view.pattern(&format!("?s a {}", term("Section")), 0),
                 view.pattern(&format!("?s <{RDFS_LABEL}> ?label"), 1),
                 view.pattern(&format!("?s {} ?order", term("sectionOrder")), 2),
+                view.pattern(&format!("?s {} ?chapter", term("sectionOf")), 3),
                 view.pattern(
-                    &format!("?s {} ?chapter", term("subsectionOf")),
-                    3
-                ),
-                view.pattern(
-                    &format!("?s {} ?class", term("subsectionPageClass")),
+                    &format!("?s {} ?class", term("sectionPageClass")),
                     4
                 ),
                 view.pattern(
@@ -121,23 +118,23 @@ impl ChapterCatalogue {
             ))
             .await?;
         while let Some(row) = rows.next().await? {
-            let iri = SubsectionIri::new(named(&row["s"])?);
+            let iri = ChapterSectionIri::new(named(&row["s"])?);
             ensure!(
-                !subsections.iter().any(|subsection| subsection.iri == iri),
-                "subsection {iri} declares more than one label, order, \
-                 chapter, page class or description"
+                !sections.iter().any(|section| section.iri == iri),
+                "section {iri} declares more than one label, order, chapter, \
+                 page class or description"
             );
             ensure!(
-                subsections.len() < MAX_SUBSECTIONS,
-                "website declares more than {MAX_SUBSECTIONS} subsections"
+                sections.len() < MAX_SECTIONS,
+                "website declares more than {MAX_SECTIONS} sections"
             );
             let chapter = ChapterIri::new(named(&row["chapter"])?);
             ensure!(
                 chapters.iter().any(|candidate| candidate.iri == chapter),
-                "subsection {iri} belongs to undeclared chapter {chapter}"
+                "section {iri} belongs to undeclared chapter {chapter}"
             );
             integer(&row["order"])?;
-            subsections.push(Subsection {
+            sections.push(ChapterSection {
                 label: text(&row["label"])?,
                 description: row.get("description").map(text).transpose()?,
                 page_class: row.get("class").map(named).transpose()?,
@@ -145,7 +142,7 @@ impl ChapterCatalogue {
                 iri,
             });
         }
-        Ok(subsections)
+        Ok(sections)
     }
 
     /// Chapters in header tab order.
@@ -155,23 +152,21 @@ impl ChapterCatalogue {
         self.chapters.iter().find(|chapter| &chapter.iri == iri)
     }
 
-    pub(crate) fn subsection(
+    pub(crate) fn section(
         &self,
-        iri: &SubsectionIri,
-    ) -> Option<&Subsection> {
-        self.subsections
-            .iter()
-            .find(|subsection| &subsection.iri == iri)
+        iri: &ChapterSectionIri,
+    ) -> Option<&ChapterSection> {
+        self.sections.iter().find(|section| &section.iri == iri)
     }
 
-    /// The subsections of one chapter, in sidebar order.
-    pub(crate) fn subsections_of<'a>(
+    /// The sections of one chapter, in sidebar order.
+    pub(crate) fn sections_of<'a>(
         &'a self,
         chapter: &'a ChapterIri,
-    ) -> impl Iterator<Item = &'a Subsection> {
-        self.subsections
+    ) -> impl Iterator<Item = &'a ChapterSection> {
+        self.sections
             .iter()
-            .filter(move |subsection| &subsection.chapter == chapter)
+            .filter(move |section| &section.chapter == chapter)
     }
 }
 

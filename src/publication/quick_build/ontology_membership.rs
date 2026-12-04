@@ -102,8 +102,8 @@ impl OntologyMembership {
             let homed = matches!(
                 homes.placement(&source.relative),
                 Some(crate::publication::document::file_homes::Placement::Model(
-                    subsection
-                )) if subsection == ontologies
+                    section
+                )) if section == ontologies
             );
             if !homed {
                 continue;

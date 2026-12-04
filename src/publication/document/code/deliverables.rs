@@ -1,7 +1,7 @@
-//! The Deliverables subsection: a landing page and one page per collected
+//! The Deliverables section: a landing page and one page per collected
 //! `ga:Deliverable`, read from the selected snapshot only.
 use {
-    super::{Index, Node, Subsection, render::code, segment},
+    super::{CodeSection, Index, Node, render::code, segment},
     crate::publication::{
         document::plain_text::PlainText,
         term,
@@ -259,8 +259,8 @@ pub(super) async fn read(
               steps. Nothing was built or run; each entry lists the files it \
               was found in."
             .into(),
-        section: true,
-        subsection: Subsection::Deliverables,
+        index: true,
+        section: CodeSection::Deliverables,
         ..Node::default()
     })?;
     for (id, facts) in found {
@@ -307,7 +307,7 @@ impl Facts {
             name: self.title,
             kind: self.plural,
             parent: Some(ROUTE.into()),
-            subsection: Subsection::Deliverables,
+            section: CodeSection::Deliverables,
             listing,
             ..Node::default()
         })
