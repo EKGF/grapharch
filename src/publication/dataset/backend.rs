@@ -78,16 +78,7 @@ impl BackendStore {
             Self::Embedded(s) => s.contains(quad).map_err(error),
             Self::Remote(s) => {
                 let session = s.session()?;
-                let found = session
-                    .quads_for_pattern(
-                        Some(quad.subject),
-                        Some(quad.predicate),
-                        Some(quad.object),
-                        Some(quad.graph_name),
-                    )
-                    .next()
-                    .transpose()?
-                    .is_some();
+                let found = session.contains(quad)?;
                 session.rollback()?;
                 Ok(found)
             },
@@ -243,17 +234,7 @@ impl Transaction<'_, '_> {
     pub fn contains(&self, quad: QuadRef<'_>) -> io::Result<bool> {
         match self {
             Self::Embedded(s) => s.contains(quad).map_err(error),
-            Self::Remote(s) => {
-                Ok(s.quads_for_pattern(
-                    Some(quad.subject),
-                    Some(quad.predicate),
-                    Some(quad.object),
-                    Some(quad.graph_name),
-                )
-                .next()
-                .transpose()?
-                .is_some())
-            },
+            Self::Remote(s) => s.contains(quad),
         }
     }
 
