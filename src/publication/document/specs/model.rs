@@ -3,7 +3,7 @@
 //! pinned revision.
 use {
     super::route::EditionRoute,
-    crate::publication::{term, view::RevisionView},
+    crate::publication::{site_issue::SiteIssue, term, view::RevisionView},
     anyhow::{Context, Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
@@ -58,6 +58,9 @@ impl Specification {
 pub(crate) struct Specifications(
     // bounded: MAX_SPECIFICATIONS.
     Vec<Specification>,
+    /// Specifications skipped because an earlier one has their slug.
+    // bounded: MAX_SPECIFICATIONS.
+    Vec<SiteIssue>,
 );
 
 impl Specifications {
@@ -142,15 +145,30 @@ impl Specifications {
                     .as_ref()
                     .is_none_or(|subject| !declared.contains(subject))
         });
-        let mut slugs = std::collections::BTreeSet::new(); // bounded: MAX_SPECIFICATIONS.
-        for specification in &list {
-            ensure!(
-                slugs.insert(specification.slug.as_str()),
-                "two published specifications share the slug {:?}",
-                specification.slug
-            );
-        }
-        Ok(Self(list))
+        // The first specification in display order keeps a shared slug and
+        // its route; a later one is skipped.
+        let mut slugs = BTreeMap::new(); // bounded: MAX_SPECIFICATIONS.
+        let mut issues = Vec::new(); // bounded: MAX_SPECIFICATIONS.
+        list.retain(|specification| {
+            match slugs.get(&specification.slug) {
+                Some(kept) => {
+                    issues.push(SiteIssue::DuplicateSpecificationRoute {
+                        slug:    specification.slug.clone(),
+                        kept:    NamedNode::clone(kept),
+                        dropped: specification.id.clone(),
+                    });
+                    false
+                },
+                None => {
+                    slugs.insert(
+                        specification.slug.clone(),
+                        specification.id.clone(),
+                    );
+                    true
+                },
+            }
+        });
+        Ok(Self(list, issues))
     }
 
     async fn editions(
@@ -234,6 +252,9 @@ impl Specifications {
     pub(crate) fn as_slice(&self) -> &[Specification] { &self.0 }
 
     pub(crate) fn is_empty(&self) -> bool { self.0.is_empty() }
+
+    /// The specifications skipped for a shared slug.
+    pub(crate) fn issues(&self) -> &[SiteIssue] { &self.1 }
 }
 
 fn named(term: &Term) -> Result<NamedNode> {

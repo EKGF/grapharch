@@ -25,6 +25,7 @@ use {
             namespace_bindings::NamespaceBindings,
             source_prefixes::SourcePrefixes,
         },
+        site_issue::SiteIssue,
         stable_route::SourcePath,
         term,
         view::RevisionView,
@@ -193,6 +194,24 @@ pub(super) async fn rdf_pages(
         written.push(page);
     }
     models.write(writer, project).await?;
+    // Each issue is reported against the page of the file it is about.
+    let issues = context
+        .routes
+        .issues()
+        .iter()
+        .chain(context.membership.issues())
+        .chain(specified.issues())
+        .map(|issue| {
+            let page = issue
+                .file()
+                .and_then(|file| {
+                    sources.iter().find(|source| source.relative == file)
+                })
+                .map_or_else(|| project.clone(), |source| source.page(project));
+            (issue.clone(), page)
+        })
+        .collect::<Vec<_>>(); // bounded: a few per collected RDF file.
+    SiteIssue::record(&issues, dataset, writer, project.as_str()).await?;
     let notes = context.membership.attach(&mut ontologies, &written);
     Ok(RdfPages {
         ontologies,

@@ -204,8 +204,10 @@ build never fails on a slug.
 such as `/data/shapes/other/ontology/publication.shacl.ttl/`, with every
 byte other than a letter, digit, `.`, `_` or `-` written as `~` and two hex
 digits, so two paths never share a route. When two files still claim one
-route, compared without case as case-insensitive file systems do, the
-build fails with `colliding-data-route`; give one of them a permalink.
+route, compared without case as case-insensitive file systems do, such as
+two equal permalinks, the later file in path order is published at the
+first free route numbered `-2`, `-3`, … beside it and the build reports
+`colliding-data-route`; give one of them another permalink.
 
 Every ontology and concept scheme page can also be reached by its IRI
 alone, through a redirect at `/iri/<IRI>/` that keeps any fragment, so other
@@ -344,14 +346,16 @@ specification, at the route of the file that declares it.
   it marks `rdfs:isDefinedBy` another declared ontology list it on that
   ontology's Overview as well.
 
-Membership problems are reported as warnings on the file's page and in the
-build log, by code:
+Membership problems are quality issues: they appear on the file's page, in
+the build log and in the quality-issues report, and `--strict` fails the
+build after the site is written. By code:
 
 | Code | Meaning |
 | --- | --- |
 | `undeclared-ontology` | the file's terms are `rdfs:isDefinedBy` an ontology no collected file declares |
 | `ambiguous-ontology-membership` | a file declaring no ontology has terms defined by more than one declared ontology; it sits beneath the first |
-| `duplicate-ontology-declaration` | two files declare the same `owl:Ontology`; the build fails |
+| `duplicate-ontology-declaration` | two files declare the same `owl:Ontology`; the first declares it and the second is read as a file declaring none (an error) |
+| `too-many-defining-ontologies` | the file's terms name more than 64 defining ontologies; the first 64 are used |
 
 ### Vendored ontologies
 
@@ -433,8 +437,17 @@ A profile that must not show the Data chapter omits it explicitly:
 doc:profile ga:omitChapter ga:DataChapter .
 ```
 
-Only `ga:DataChapter` can be omitted. Without the statement the chapter is
-shown; there is no implicit fallback.
+Only `ga:DataChapter` can be omitted; any other `ga:omitChapter` value is
+ignored and reported as `invalid-omitted-chapter`. Without the statement
+the chapter is shown.
+
+The project's `dct:title`, else the target's, names the publisher of
+generated specifications; without either, "Untitled website" is used and
+the build reports `missing-site-title`. Two targets whose `ga:ontologySource`
+is the same file keep the first, by destination, and report
+`duplicate-specification-target`; two published specifications sharing a
+slug keep the first in display order and report
+`duplicate-specification-route`. Both are errors under `--strict`.
 
 ## Schemas
 

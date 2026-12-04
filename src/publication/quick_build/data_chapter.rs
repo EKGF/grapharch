@@ -13,11 +13,12 @@ use {
         collect::{Collector, RdfFile},
         dataset::{Dataset, identity},
         document::class_diagram::ClassDiagrams,
+        site_issue::SiteIssue,
         term,
         view::RevisionView,
         writer::GraphWriter,
     },
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, bail},
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -200,6 +201,8 @@ pub(crate) struct ConfiguredSpecifications {
     /// Files whose specification publication definitions declare; the
     /// Specs chapter lists that one instead of the generated edition.
     declared:  BTreeSet<String>,
+    /// Second specification targets of one file, skipped.
+    issues:    Vec<SiteIssue>,
 }
 
 impl ConfiguredSpecifications {
@@ -222,7 +225,8 @@ impl ConfiguredSpecifications {
     ) -> Result<Self> {
         let mut rows = dataset
             .select(format!(
-                "SELECT ?source ?destination WHERE {{ {} }} ORDER BY ?source",
+                "SELECT ?source ?destination WHERE {{ {} }} ORDER BY ?source \
+                 ?destination",
                 view.pattern(
                     &format!(
                         "{project} {} ?target . ?target {} ?source ; {} \
@@ -236,22 +240,30 @@ impl ConfiguredSpecifications {
             ))
             .await?;
         let mut found = BTreeMap::new(); // bounded: four specification targets.
+        let mut issues = Vec::new(); // bounded: four specification targets.
         while let Some(row) = rows.next().await? {
             let (Term::Literal(source), Term::Literal(destination)) =
                 (&row["source"], &row["destination"])
             else {
                 bail!("ontologySource and destination must be literals")
             };
-            ensure!(
-                found
-                    .insert(
-                        source.value().trim_start_matches("./").to_owned(),
-                        destination.value().trim_matches('/').to_owned(),
-                    )
-                    .is_none(),
-                "two specification targets document {}",
-                source.value()
-            );
+            let source = source.value().trim_start_matches("./").to_owned();
+            let destination = destination.value().trim_matches('/').to_owned();
+            match found.get(&source) {
+                // The first target documents the file; a second one is
+                // skipped.
+                Some(kept) if kept != &destination => {
+                    issues.push(SiteIssue::DuplicateSpecificationTarget {
+                        source,
+                        kept: format!("{kept}/"),
+                        dropped: format!("{destination}/"),
+                    });
+                },
+                Some(_) => {},
+                None => {
+                    found.insert(source, destination);
+                },
+            }
         }
         let mut rows = dataset
             .select(format!(
@@ -280,6 +292,7 @@ impl ConfiguredSpecifications {
             routes: found,
             collected,
             declared: BTreeSet::new(),
+            issues,
         })
     }
 
@@ -295,6 +308,10 @@ impl ConfiguredSpecifications {
     pub(super) fn declares(&self, relative: &str) -> bool {
         self.declared.contains(relative)
     }
+
+    /// The specification targets skipped because an earlier one documents
+    /// the same file.
+    pub(crate) fn issues(&self) -> &[SiteIssue] { &self.issues }
 
     /// The route of the configured specification of `relative`, if any.
     pub(super) fn route(&self, relative: &str) -> Option<&str> {
@@ -319,5 +336,88 @@ impl ConfiguredSpecifications {
             membership.parent(relative).is_some_and(|parent| {
                 self.documented_elsewhere(&parent.relative)
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::ConfiguredSpecifications,
+        crate::publication::{
+            dataset::Dataset,
+            site_issue::SiteIssue,
+            term,
+            writer::GraphWriter,
+        },
+        anyhow::Result,
+        oxrdf::{GraphName, Literal, NamedNode, Quad},
+    };
+
+    /// Two targets documenting one file keep the first, by destination,
+    /// and report the second.
+    #[tokio::test]
+    async fn a_second_specification_target_is_an_issue() -> Result<()> {
+        let dataset = Dataset::memory()?;
+        let (writer, worker) =
+            GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
+        let project = NamedNode::new("urn:example:project")?;
+        let mut stream = writer
+            .begin(
+                project.as_str(),
+                "urn:example:definitions",
+                project.as_str(),
+                "1",
+            )
+            .await?;
+        for (target, destination) in
+            [("urn:example:b", "spec/b"), ("urn:example:a", "spec/a")]
+        {
+            let target = NamedNode::new(target)?;
+            let facts: [(NamedNode, NamedNode, oxrdf::Term); 3] = [
+                (
+                    project.clone(),
+                    term("target"),
+                    target.clone().into(),
+                ),
+                (
+                    target.clone(),
+                    term("ontologySource"),
+                    Literal::new_simple_literal("./ontology/harbour.ttl")
+                        .into(),
+                ),
+                (
+                    target.clone(),
+                    term("destination"),
+                    Literal::new_simple_literal(destination).into(),
+                ),
+            ];
+            for (subject, predicate, object) in facts {
+                stream
+                    .write(Quad::new(
+                        subject,
+                        predicate,
+                        object,
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+            }
+        }
+        stream.complete().await?;
+        let specifications =
+            ConfiguredSpecifications::read(&dataset, &project).await?;
+        drop(writer);
+        worker.await??;
+        assert_eq!(
+            specifications.route("ontology/harbour.ttl"),
+            Some("spec/a")
+        );
+        assert_eq!(specifications.issues(), [
+            SiteIssue::DuplicateSpecificationTarget {
+                source:  "ontology/harbour.ttl".to_owned(),
+                kept:    "spec/a/".to_owned(),
+                dropped: "spec/b/".to_owned(),
+            }
+        ]);
+        Ok(())
     }
 }

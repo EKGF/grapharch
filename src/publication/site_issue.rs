@@ -1,0 +1,338 @@
+//! Source problems a website's Data section and site chrome resolve with a
+//! fallback. Each is a typed quality issue under the build policy: the site
+//! is still produced, the quality-issues report lists the issue, and
+//! `--strict` or `--fail-fast` decide what it does to the run.
+use {
+    super::{
+        RDF_TYPE,
+        dataset::{Stage, identity},
+        diagnostics::{Diagnostic, Severity},
+        term,
+        writer::GraphWriter,
+    },
+    anyhow::Result,
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    std::fmt,
+};
+
+const PROCESSOR: &str = "urn:grapharch:site-issues";
+
+/// One source problem and the fallback that was applied.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SiteIssue {
+    /// Two files would share one Data route or declared slug; the later
+    /// one is published at a numbered or hashed alternative.
+    CollidingDataRoute {
+        route:    String,
+        first:    String,
+        second:   String,
+        fallback: String,
+    },
+    /// Two files declare the same `owl:Ontology`; the first declares it.
+    DuplicateOntologyDeclaration {
+        ontology: NamedNode,
+        first:    String,
+        second:   String,
+    },
+    /// Two specification targets document one file; the first is kept.
+    DuplicateSpecificationTarget {
+        source:  String,
+        kept:    String,
+        dropped: String,
+    },
+    /// Two published specifications share a slug, and so a route; the
+    /// first in display order keeps it and the other is skipped.
+    DuplicateSpecificationRoute {
+        slug:    String,
+        kept:    NamedNode,
+        dropped: NamedNode,
+    },
+    /// A `ga:omitChapter` value names no omittable chapter; ignored.
+    InvalidOmittedChapter { value: String },
+    /// Neither project nor target has a `dct:title`.
+    MissingSiteTitle { fallback: String },
+    /// A file's terms name more defining ontologies than are read.
+    TooManyDefiningOntologies { file: String, kept: usize },
+    /// A file's terms are defined by ontologies no collected file
+    /// declares.
+    UndeclaredOntology { file: String, ontologies: Vec<NamedNode> },
+    /// A member file's terms belong to several declared ontologies.
+    AmbiguousOntologyMembership {
+        file:       String,
+        ontologies: Vec<NamedNode>,
+    },
+}
+
+impl SiteIssue {
+    /// The stable diagnostic code.
+    pub(crate) fn code(&self) -> &'static str {
+        match self {
+            Self::CollidingDataRoute { .. } => "colliding-data-route",
+            Self::DuplicateOntologyDeclaration { .. } => {
+                "duplicate-ontology-declaration"
+            },
+            Self::DuplicateSpecificationTarget { .. } => {
+                "duplicate-specification-target"
+            },
+            Self::DuplicateSpecificationRoute { .. } => {
+                "duplicate-specification-route"
+            },
+            Self::InvalidOmittedChapter { .. } => "invalid-omitted-chapter",
+            Self::MissingSiteTitle { .. } => "missing-site-title",
+            Self::TooManyDefiningOntologies { .. } => {
+                "too-many-defining-ontologies"
+            },
+            Self::UndeclaredOntology { .. } => "undeclared-ontology",
+            Self::AmbiguousOntologyMembership { .. } => {
+                "ambiguous-ontology-membership"
+            },
+        }
+    }
+
+    /// An issue that drops content is an error; one rendered with a
+    /// fallback is a warning.
+    fn severity(&self) -> Severity {
+        match self {
+            Self::DuplicateOntologyDeclaration { .. } |
+            Self::DuplicateSpecificationTarget { .. } |
+            Self::DuplicateSpecificationRoute { .. } => Severity::Error,
+            _ => Severity::Warning,
+        }
+    }
+
+    /// The source file the issue is about, when there is one.
+    pub(crate) fn file(&self) -> Option<&str> {
+        match self {
+            Self::CollidingDataRoute { second: file, .. } |
+            Self::DuplicateOntologyDeclaration { second: file, .. } |
+            Self::DuplicateSpecificationTarget { source: file, .. } |
+            Self::TooManyDefiningOntologies { file, .. } |
+            Self::UndeclaredOntology { file, .. } |
+            Self::AmbiguousOntologyMembership { file, .. } => Some(file),
+            Self::DuplicateSpecificationRoute { .. } |
+            Self::InvalidOmittedChapter { .. } |
+            Self::MissingSiteTitle { .. } => None,
+        }
+    }
+
+    fn suggestion(&self) -> &'static str {
+        match self {
+            Self::CollidingDataRoute { .. } => {
+                "Give one file a ga:permalink, or its ontology a ga:slug, in \
+                 the site overlay"
+            },
+            Self::DuplicateOntologyDeclaration { .. } => {
+                "Declare each owl:Ontology in one file; let the other files' \
+                 terms name it with rdfs:isDefinedBy"
+            },
+            Self::DuplicateSpecificationTarget { .. } => {
+                "Remove one of the specification targets"
+            },
+            Self::DuplicateSpecificationRoute { .. } => {
+                "Give each published specification its own ga:slug"
+            },
+            Self::InvalidOmittedChapter { .. } => {
+                "ga:omitChapter supports only ga:DataChapter"
+            },
+            Self::MissingSiteTitle { .. } => {
+                "Give the project or its target a dct:title"
+            },
+            Self::TooManyDefiningOntologies { .. } => {
+                "Split the file so its terms name fewer defining ontologies"
+            },
+            Self::UndeclaredOntology { .. } => {
+                "Collect the file that declares the ontology, or correct the \
+                 rdfs:isDefinedBy links"
+            },
+            Self::AmbiguousOntologyMembership { .. } => {
+                "Let the file's terms name one defining ontology, or declare \
+                 the file's own owl:Ontology"
+            },
+        }
+    }
+
+    /// The quality issue, reported against `reference`.
+    pub(crate) fn diagnostic(&self, reference: &NamedNode) -> Diagnostic {
+        let mut diagnostic = Diagnostic::new(
+            self.severity(),
+            self.code(),
+            self.to_string(),
+            reference.as_str(),
+        )
+        .suggest(self.suggestion());
+        if let Some(file) = self.file() {
+            diagnostic = diagnostic.at(
+                crate::publication::diagnostics::SourceLocation::file(file),
+            );
+        }
+        diagnostic
+    }
+
+    /// Log the issue and keep its facts for the quality report.
+    fn quads(&self, reference: &NamedNode) -> Vec<Quad> {
+        let diagnostic = self.diagnostic(reference);
+        tracing::warn!(code = self.code(), "{self}");
+        let id = identity("site-issue", &[
+            reference.as_str(),
+            self.code(),
+            &diagnostic.message,
+        ]);
+        let literal =
+            |value: &str| Term::from(Literal::new_simple_literal(value));
+        let mut facts = vec![
+            (
+                NamedNode::new_unchecked(RDF_TYPE),
+                Term::from(term("Diagnostic")),
+            ),
+            (
+                term("severity"),
+                literal(diagnostic.severity.name()),
+            ),
+            (term("code"), literal(&diagnostic.code)),
+            (term("message"), literal(&diagnostic.message)),
+            (
+                term("unresolvedReference"),
+                literal(&diagnostic.reference),
+            ),
+        ];
+        if let Some(fix) = &diagnostic.suggestion {
+            facts.push((term("suggestedFix"), literal(fix)));
+        }
+        if let Some(location) = &diagnostic.location {
+            facts.push((term("sourceFile"), literal(&location.file)));
+        }
+        facts
+            .into_iter()
+            .map(|(predicate, object)| {
+                Quad::new(
+                    id.clone(),
+                    predicate,
+                    object,
+                    GraphName::DefaultGraph,
+                )
+            })
+            .collect()
+    }
+
+    /// Record `issues`, each about its reference, as quality issues of
+    /// `project`'s next revision.
+    pub(crate) async fn record(
+        issues: &[(Self, NamedNode)],
+        dataset: &crate::publication::dataset::Dataset,
+        writer: &GraphWriter,
+        project: &str,
+    ) -> Result<()> {
+        if issues.is_empty() {
+            return Ok(());
+        }
+        let snapshot = dataset.snapshot_for(project).await?;
+        let mut stream = writer
+            .begin_stage(
+                project,
+                PROCESSOR,
+                project,
+                snapshot.as_str(),
+                Stage::Document,
+            )
+            .await?;
+        let result: Result<()> = async {
+            for (issue, reference) in issues {
+                for quad in issue.quads(reference) {
+                    stream.write(quad).await?;
+                }
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(error) = result {
+            stream.abort().await?;
+            return Err(error);
+        }
+        stream.complete().await
+    }
+}
+
+impl fmt::Display for SiteIssue {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let list = |ontologies: &[NamedNode]| {
+            ontologies
+                .iter()
+                .map(|ontology| format!("<{}>", ontology.as_str()))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        match self {
+            Self::CollidingDataRoute { route, first, second, fallback } => {
+                write!(
+                    formatter,
+                    "{first} and {second} would both be published at {route}; \
+                     {second} is published at {fallback}"
+                )
+            },
+            Self::DuplicateOntologyDeclaration { ontology, first, second } => {
+                write!(
+                    formatter,
+                    "<{}> is declared by {first} and {second}; {first} \
+                     declares it",
+                    ontology.as_str()
+                )
+            },
+            Self::DuplicateSpecificationTarget { source, kept, dropped } => {
+                write!(
+                    formatter,
+                    "two specification targets document {source}; the one at \
+                     {kept} is kept and the one at {dropped} is skipped"
+                )
+            },
+            Self::DuplicateSpecificationRoute { slug, kept, dropped } => {
+                write!(
+                    formatter,
+                    "published specifications <{}> and <{}> share the slug \
+                     {slug:?}; <{}> is listed and <{}> is skipped",
+                    kept.as_str(),
+                    dropped.as_str(),
+                    kept.as_str(),
+                    dropped.as_str()
+                )
+            },
+            Self::InvalidOmittedChapter { value } => {
+                write!(
+                    formatter,
+                    "ga:omitChapter {value} names no omittable chapter; it is \
+                     ignored"
+                )
+            },
+            Self::MissingSiteTitle { fallback } => {
+                write!(
+                    formatter,
+                    "the project and target declare no dct:title to name the \
+                     publisher of generated specifications; \"{fallback}\" is \
+                     used"
+                )
+            },
+            Self::TooManyDefiningOntologies { file, kept } => {
+                write!(
+                    formatter,
+                    "{file} names more than {kept} defining ontologies; the \
+                     first {kept} are used"
+                )
+            },
+            Self::UndeclaredOntology { ontologies, .. } => {
+                write!(
+                    formatter,
+                    "terms of this file are rdfs:isDefinedBy {}, which no \
+                     collected file declares as an owl:Ontology",
+                    list(ontologies)
+                )
+            },
+            Self::AmbiguousOntologyMembership { ontologies, .. } => {
+                write!(
+                    formatter,
+                    "terms of this file belong to several ontologies, {}; its \
+                     page is placed beneath the first",
+                    list(ontologies)
+                )
+            },
+        }
+    }
+}
