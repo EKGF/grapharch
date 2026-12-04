@@ -4,7 +4,8 @@
 //! scope, title, repository facts, header, sidebar and footer stay. Profile
 //! statements it makes refine them: `ga:theme` (whose lineage must reach
 //! `ga:RepositoryTheme`, the generated layout), `ga:siteRegistry`,
-//! `ga:disableRenderer`, `ga:footerGroup` and `ga:navigation`, which replaces
+//! `ga:disableRenderer`, `ga:footerGroup`, `ga:filePermalink` and
+//! `ga:navigation`, which replaces
 //! only the region it declares. `ga:excludeSourcePath` and
 //! `ga:excludeSourcePattern` narrow discovery.
 use {

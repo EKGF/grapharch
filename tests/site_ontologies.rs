@@ -48,7 +48,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
 
     // Classification: the sidebar groups the ontologies apart from the
     // datasets.
-    let harbour = page(&site, "data/ontologies/ontology-harbour");
+    let harbour = page(&site, "data/ontologies/harbour");
     let datasets = texts(&harbour, "nav[aria-label=Datasets]").join(" ");
     let ontologies = texts(&harbour, "nav[aria-label=Ontologies]").join(" ");
     assert!(
@@ -70,7 +70,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
     );
     let tides = page(
         &site,
-        "data/ontologies/ontology-harbour/ontology-harbour-tides",
+        "data/ontologies/harbour/ontology/harbour-tides.ttl",
     );
     let tides_text = texts(&tides, "main").join(" ");
     assert!(
@@ -78,12 +78,13 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         "{tides_text}"
     );
     // Terms defined by an ontology no file declares are a diagnostic.
-    let canal = std::fs::read_dir(site.join("data/ontologies"))?
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path().join("index.html"))
-        .filter_map(|path| std::fs::read_to_string(path).ok())
-        .find(|html| html.contains("https://example.test/canal/Lock"))
-        .expect("canal page");
+    let canal = std::fs::read_to_string(
+        site.join("data/ontologies/ontology/canal.ttl/index.html"),
+    )?;
+    assert!(
+        canal.contains("https://example.test/canal/Lock"),
+        "canal page"
+    );
     assert!(
         canal.contains("which no collected file declares as an owl:Ontology"),
         "canal page lacks the undeclared-ontology warning"
@@ -131,18 +132,14 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         })
         .and_then(|link| link.value().attr("href").map(str::to_owned))
         .expect("specification link");
-    let linked = site.join("data/ontologies/ontology-harbour").join(&href);
-    let specification =
-        site.join("data/ontologies/ontology-harbour/specification");
+    let linked = site.join("data/ontologies/harbour").join(&href);
+    let specification = site.join("data/ontologies/harbour/specification");
     assert_eq!(
         std::fs::canonicalize(&linked)?,
         std::fs::canonicalize(specification.join("index.html"))?,
         "{href}"
     );
-    let rendered = page(
-        &site,
-        "data/ontologies/ontology-harbour/specification",
-    );
+    let rendered = page(&site, "data/ontologies/harbour/specification");
     let text = texts(&rendered, "body").join(" ");
     for expected in [
         "Harbour ontology",
@@ -158,10 +155,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
     }
 
     // Without a declared date, the specification is dated by Git.
-    let vessel = page(
-        &site,
-        "data/ontologies/ontology-vessel/specification",
-    );
+    let vessel = page(&site, "data/ontologies/vessel/specification");
     assert!(
         texts(&vessel, "time").join(" ").contains("4 May 2026"),
         "{:?}",
@@ -170,7 +164,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
 
     // An ontology without an HTTP(S) IRI states why it has no
     // specification, and the graph records the gap's code.
-    let notes = page(&site, "data/ontologies/ontology-notes");
+    let notes = page(&site, "data/ontologies/example-notes");
     let body = texts(&notes, "main").join(" ");
     assert!(
         body.contains(
@@ -181,7 +175,7 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
     );
     assert!(
         !site
-            .join("data/ontologies/ontology-notes/specification")
+            .join("data/ontologies/example-notes/specification")
             .exists()
     );
     let graph = std::fs::read_to_string(built.output.join("documentation.nq"))?;

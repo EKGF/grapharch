@@ -539,6 +539,11 @@ ga:SourceExclusionsShape a sh:NodeShape ;
     sh:name "Source exclusions shape"@en ; sh:targetSubjectsOf ga:excludeSourcePath ;
     sh:property [ sh:path ga:excludeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] .
 
+ga:FilePermalinkShape a sh:NodeShape ;
+    sh:name "File permalink shape"@en ; sh:targetObjectsOf ga:filePermalink ;
+    sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:permalink ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
 ga:HomeSourcePathShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:homeSourcePath."@en ;
     sh:name "Home source path shape"@en ; sh:targetSubjectsOf ga:homeSourcePath ;

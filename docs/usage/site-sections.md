@@ -139,19 +139,14 @@ The home follows the most specific thing the file declares, in this order:
 | The file | Home |
 | --- | --- |
 | the RDF file that serves as the home page, when there is no README | Documentation, the home page |
-| an RDF file whose SHACL node and property shapes outnumber its OWL classes and properties | Data → Shapes, `/data/shapes/<file>/` |
-| an RDF file that declares an `owl:Ontology` | Data → Ontologies, `/data/ontologies/<file>/` |
-| an RDF file that declares a `skos:ConceptScheme` | Data → Taxonomies, `/data/taxonomies/<file>/` |
+| an RDF file whose SHACL node and property shapes outnumber its OWL classes and properties | Data → Shapes |
+| an RDF file that declares an `owl:Ontology` | Data → Ontologies |
+| an RDF file that declares a `skos:ConceptScheme` | Data → Taxonomies |
 | an RDF file that declares classes or properties (`owl:Class`, `rdfs:Class`, `rdf:Property` and the OWL property kinds) without an `owl:Ontology`: a vocabulary | Data → Ontologies |
 | a schema file | Data → Schemas |
-| any other data file, RDF instance data included | Data → Datasets, `/data/datasets/<path>/` |
+| any other data file, RDF instance data included | Data → Datasets |
 
-The `<file>` segment of an ontology is its `vann:preferredNamespacePrefix`,
-such as `/data/ontologies/ga/`; any other ontology, shape or taxonomy file is
-named by its path, with separators as hyphens and without the extension,
-such as `/data/shapes/other-ontology-publication-shacl/` for
-`other/ontology/publication.shacl.ttl`. Two files with one route fail the
-build with `colliding-data-route`.
+Each page's route follows the [stable route scheme](#stable-routes).
 
 Datasets is the DCAT catalogue, so its index lists every distribution, but
 a file homed in another subsection links to that home page instead of having
@@ -165,6 +160,69 @@ into the one page keeps a file to one sidebar entry and one URL; a separate
 
 A Python file in a repository with a `pyproject.toml` is collected code;
 its home is Code, and it is not also read as a schema.
+
+## Stable routes
+
+The routes of Data pages and the anchors of terms are derived from IRIs and
+paths only, so a page does not move when its file is regrouped or classified
+differently because its content changed.
+
+| Page | Route |
+| --- | --- |
+| a file with a `ga:permalink` in the site overlay | that permalink |
+| a file that declares an `owl:Ontology`, whatever subsection is its home | `/data/ontologies/<slug>/` |
+| a file that declares a `skos:ConceptScheme` and no ontology | `/data/taxonomies/<slug>/` |
+| any other ontology, shape or taxonomy file | `/data/ontologies/<path>/`, `/data/shapes/<path>/` or `/data/taxonomies/<path>/` |
+| a dataset | `/data/datasets/<path>/` |
+| a schema | `/data/schemas/<path>/` |
+
+`<slug>` is the ontology's or concept scheme's readable slug, lowercase
+ASCII words joined by hyphens, at most 64 bytes, chosen in this order:
+
+1. a `ga:slug` the [overlay](#overlays) states on its IRI, such as
+   `<https://example.org/cargo-types/> ga:slug "freight" .`;
+2. its `vann:preferredNamespacePrefix`, such as `ga` or `skos`;
+3. the meaningful words of its IRI path: without the host, generic segments
+   (`ontology`, `spec`, `vocab`, `ns`, `def`, `schema` and the like), dates
+   and versions, a repeated last segment and a `.ttl`, `.owl` or `.rdf`
+   extension, camel case split, keeping the last words within 64 bytes.
+   `https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/` reads
+   `fibo-fnd-relations`, and `urn:example:notes` reads `example-notes`;
+4. the IRI's host, when no word remains.
+
+Slugs are compared without case across Data subsections. When two collide,
+a declared slug keeps it, else the IRI first in order does, and each other
+takes `-` and six hex digits of the SHA-256 of its IRI, such as
+`harbour-1a2b3c`, with a `qualified-ontology-slug` informational issue in
+the quality report. Two declared slugs that collide fail the build.
+
+`<path>` is the file's path from the repository root, extension included,
+such as `/data/shapes/other/ontology/publication.shacl.ttl/`, with every
+byte other than a letter, digit, `.`, `_` or `-` written as `~` and two hex
+digits, so two paths never share a route. When two files still claim one
+route, compared without case as case-insensitive file systems do, the
+build fails with `colliding-data-route`; give one of them a permalink.
+
+A permalink pins the route of one RDF file's page in the
+[overlay](#overlays):
+
+```turtle
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:filePermalink [ ga:sourcePath "vocab/core.ttl" ; ga:permalink "/core/" ] .
+```
+
+The path must name a collected RDF file with a page, other than the home
+page; a permalink cannot claim the site root.
+
+Each term and instance on a page is anchored by its IRI's local name, the
+part after the last `#`, `/` or (for an IRI with neither) `:`, as
+`#term:<local name>`, with bytes other than letters, digits, `_` and `-`
+written as `.` and two hex digits: `…/Relations/hasName` is
+`#term:hasName`. The `term:` prefix keeps term anchors apart from heading
+anchors. When two terms of one page share a local name, the one in the
+namespace of the page's naming IRI keeps the plain anchor, or else the first
+in IRI order; the others are `#term:<local name>-` followed by the first 16
+hex digits of the SHA-256 of their IRI.
 
 ## RDF pages
 
@@ -210,7 +268,7 @@ an annotation the ontology does not make is not shown.
 
 The same build generates the ontology's specification, the standards-style
 reference of the [specification renderer](specification-renderer.md) with
-its PDF edition, at `/data/ontologies/<ontology>/specification/`, and the
+its PDF edition, at `/data/ontologies/<slug>/specification/`, and the
 Overview links it as **Read the specification**. No header link or second
 build is needed. The specification is built in its own graph from the
 ontology's source files alone, then retained in the website, so its term

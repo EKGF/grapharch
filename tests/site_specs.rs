@@ -65,15 +65,13 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
     // The definitions are configuration, not data; the ontology stays data.
     let data = html(&site, "data/index.html");
     assert!(!data.contains("publication.ttl"), "{data}");
-    let ontologies = std::fs::read_dir(site.join("data/ontologies"))?
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path().join("index.html"))
-        .find(|page| {
-            std::fs::read_to_string(page)
-                .is_ok_and(|text| text.contains("Finance ontology"))
-        })
-        .expect("the ontology keeps its Data page");
-    let ontology = std::fs::read_to_string(ontologies)?;
+    let ontology = std::fs::read_to_string(
+        site.join("data/ontologies/finance/index.html"),
+    )?;
+    assert!(
+        ontology.contains("Finance ontology"),
+        "{ontology}"
+    );
     assert!(
         ontology.contains("specs/finance/specification/index.html"),
         "the Data page links the specification edition: {ontology}"

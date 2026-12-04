@@ -1,0 +1,316 @@
+//! The route of each RDF file page, by the stable route scheme of
+//! [`crate::publication::stable_route`]: a `ga:permalink` the overlay gives
+//! the file; else, for an ontology or concept scheme, its readable slug
+//! beneath `data/ontologies/` or `data/taxonomies/`, whatever kind of model the
+//! file's content makes it; else the file's whole path beneath its Data
+//! subsection. Two files with one route are a [`RouteCollision`].
+use {
+    super::{
+        permalinks::Permalinks,
+        rdf_models::ModelKind,
+        rdf_sources::RdfSource,
+    },
+    crate::publication::{
+        pdf_name::Slug,
+        stable_route::{ONTOLOGIES, OntologySlug, SourcePath, TAXONOMIES},
+    },
+    anyhow::{Result, ensure},
+    oxrdf::{NamedNode, Term},
+    std::{
+        collections::{BTreeMap, BTreeSet},
+        fmt,
+    },
+};
+
+const OWL_ONTOLOGY: &str = "http://www.w3.org/2002/07/owl#Ontology";
+const PREFERRED_PREFIX: &str =
+    "http://purl.org/vocab/vann/preferredNamespacePrefix";
+
+/// Two Data files claiming one route.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct RouteCollision {
+    pub(super) route:  String,
+    pub(super) first:  String,
+    pub(super) second: String,
+}
+
+impl RouteCollision {
+    /// The stable diagnostic code of a route collision.
+    pub(super) const CODE: &'static str = "colliding-data-route";
+}
+
+impl fmt::Display for RouteCollision {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{}: {} and {} would both be published at {} (routes are compared \
+             without case, as case-insensitive file systems do); give one \
+             file a ga:permalink in the site overlay",
+            Self::CODE,
+            self.first,
+            self.second,
+            self.route
+        )
+    }
+}
+
+impl std::error::Error for RouteCollision {}
+
+/// An ontology or concept scheme page whose slug was told apart from
+/// another's with a hash, reported as an informational issue.
+#[derive(Clone, Debug)]
+pub(super) struct QualifiedSlug {
+    pub(super) root:  NamedNode,
+    pub(super) plain: String,
+    pub(super) slug:  String,
+}
+
+impl QualifiedSlug {
+    /// The stable diagnostic code.
+    pub(super) const CODE: &'static str = "qualified-ontology-slug";
+
+    pub(super) fn message(&self) -> String {
+        format!(
+            "another ontology or concept scheme also reads `{}`, so <{}> is \
+             published as `{}`; declare a ga:slug or \
+             vann:preferredNamespacePrefix to choose another",
+            self.plain,
+            self.root.as_str(),
+            self.slug
+        )
+    }
+}
+
+/// A model page routed by the slug of its naming IRI.
+struct Named {
+    relative: String,
+    index:    &'static str,
+    root:     NamedNode,
+    slug:     OntologySlug,
+    declared: bool,
+}
+
+/// The routes of the RDF file pages that are not the home page.
+#[derive(Default)]
+pub(super) struct ModelRoutes {
+    // bounded: one per collected RDF file.
+    routes:    BTreeMap<String, String>,
+    // bounded: the overlay's permalinks.
+    pinned:    BTreeSet<String>,
+    // bounded: one per collected model file.
+    qualified: BTreeMap<String, QualifiedSlug>,
+}
+
+impl ModelRoutes {
+    /// The route of every model file and of every permalinked file.
+    pub(super) async fn read(
+        sources: &[RdfSource],
+        permalinks: &Permalinks,
+    ) -> Result<Self> {
+        let mut routes = BTreeMap::new();
+        let mut pinned = BTreeSet::new();
+        // bounded: one per collected model file.
+        let mut named: Vec<Named> = Vec::new();
+        for source in sources {
+            match (permalinks.get(&source.relative), &source.model) {
+                (Some(route), _) => {
+                    pinned.insert(source.relative.clone());
+                    routes.insert(source.relative.clone(), route.to_owned());
+                },
+                (None, Some((kind, root))) => {
+                    match Self::naming(source, *kind, root.as_ref()).await? {
+                        Some((index, root)) => {
+                            let (slug, declared) =
+                                Self::slug(source, &root, permalinks).await?;
+                            named.push(Named {
+                                relative: source.relative.clone(),
+                                index,
+                                root,
+                                slug,
+                                declared,
+                            });
+                        },
+                        None => {
+                            routes.insert(
+                                source.relative.clone(),
+                                format!(
+                                    "{}{}",
+                                    kind.route(),
+                                    SourcePath::new(&source.relative)?.as_str()
+                                ),
+                            );
+                        },
+                    }
+                },
+                (None, None) => {},
+            }
+        }
+        let qualified = Self::resolve(&mut named)?;
+        for page in named {
+            routes.insert(
+                page.relative,
+                format!("{}{}/", page.index, page.slug.as_str()),
+            );
+        }
+        // Each route without case, with the file claiming it.
+        let mut claimed: BTreeMap<String, String> = BTreeMap::new();
+        for (relative, route) in &routes {
+            if let Some(first) =
+                claimed.insert(route.to_lowercase(), relative.clone())
+            {
+                return Err(RouteCollision {
+                    route: route.clone(),
+                    first,
+                    second: relative.clone(),
+                }
+                .into());
+            }
+        }
+        Ok(Self { routes, pinned, qualified })
+    }
+
+    /// Tell apart pages whose slugs collide without case, across Data
+    /// subsections, since a slug also names a specification and a PDF: a
+    /// declared slug keeps it, else the first naming IRI in order; the
+    /// others take a hash. Two declared slugs that collide are an error.
+    fn resolve(named: &mut [Named]) -> Result<BTreeMap<String, QualifiedSlug>> {
+        named.sort_by(|a, b| {
+            b.declared
+                .cmp(&a.declared)
+                .then_with(|| a.root.cmp(&b.root))
+        });
+        let mut owners: BTreeMap<String, usize> = BTreeMap::new();
+        let mut qualified = BTreeMap::new();
+        for index in 0..named.len() {
+            let key = named[index].slug.as_str().to_ascii_lowercase();
+            let Some(&owner) = owners.get(&key) else {
+                owners.insert(key, index);
+                continue;
+            };
+            ensure!(
+                !named[index].declared,
+                "{}: {} and {} both declare the slug {}",
+                RouteCollision::CODE,
+                named[owner].root,
+                named[index].root,
+                named[index].slug.as_str()
+            );
+            let page = &named[index];
+            let slug = page
+                .slug
+                .qualified(page.root.as_str())
+                .expect("a qualified slug is a valid slug");
+            ensure!(
+                owners
+                    .insert(slug.as_str().to_ascii_lowercase(), index)
+                    .is_none(),
+                "{}: the qualified slug {} of {} is taken",
+                RouteCollision::CODE,
+                slug.as_str(),
+                page.root
+            );
+            qualified.insert(page.relative.clone(), QualifiedSlug {
+                root:  page.root.clone(),
+                plain: page.slug.as_str().to_owned(),
+                slug:  slug.as_str().to_owned(),
+            });
+            named[index].slug = slug;
+        }
+        Ok(qualified)
+    }
+
+    /// The Data subsection and naming IRI of a page routed by a slug: an
+    /// ontology, whatever kind of model its file is, or a concept scheme.
+    async fn naming(
+        source: &RdfSource,
+        kind: ModelKind,
+        root: Option<&NamedNode>,
+    ) -> Result<Option<(&'static str, NamedNode)>> {
+        Ok(match (kind, root) {
+            (ModelKind::Ontology, Some(root)) => {
+                Some((ONTOLOGIES, root.clone()))
+            },
+            (ModelKind::Taxonomy, Some(root)) => {
+                Some((TAXONOMIES, root.clone()))
+            },
+            (ModelKind::Shapes, Some(root))
+                if Self::is_ontology(source, root).await? =>
+            {
+                Some((ONTOLOGIES, root.clone()))
+            },
+            _ => None,
+        })
+    }
+
+    /// The slug of `root` and whether the overlay declares it: the
+    /// overlay's `ga:slug`, else the preferred namespace prefix, else the
+    /// readable IRI path, else the IRI's host.
+    async fn slug(
+        source: &RdfSource,
+        root: &NamedNode,
+        permalinks: &Permalinks,
+    ) -> Result<(OntologySlug, bool)> {
+        if let Some(slug) = permalinks.slug(root) {
+            return Ok((OntologySlug::new(slug.clone()), true));
+        }
+        if let Some(Term::Literal(prefix)) = source
+            .view
+            .optional_by(root, &NamedNode::new(PREFERRED_PREFIX)?)
+            .await? &&
+            let Ok(slug) = Slug::from_text(prefix.value())
+        {
+            return Ok((OntologySlug::new(slug), false));
+        }
+        if let Some(slug) = OntologySlug::readable(root.as_str()) {
+            return Ok((slug, false));
+        }
+        let host = root
+            .as_str()
+            .split_once("://")
+            .map_or(root.as_str(), |(_, rest)| rest)
+            .split('/')
+            .next()
+            .unwrap_or_default()
+            .trim_start_matches("www.");
+        Ok((OntologySlug::new(Slug::from_text(host)?), false))
+    }
+
+    async fn is_ontology(source: &RdfSource, root: &NamedNode) -> Result<bool> {
+        let mut rows = source
+            .view
+            .dataset()
+            .select(format!(
+                "SELECT ?s WHERE {{ {} }} LIMIT 1",
+                source
+                    .view
+                    .pattern(&format!("{root} a <{OWL_ONTOLOGY}>"), 0)
+            ))
+            .await?;
+        Ok(rows.next().await?.is_some())
+    }
+
+    /// The route of the file at `relative`, if it is a model file or has a
+    /// permalink.
+    pub(super) fn route(&self, relative: &str) -> Option<&str> {
+        self.routes.get(relative).map(String::as_str)
+    }
+
+    /// The route the overlay pins for the file at `relative`.
+    pub(super) fn pinned_route(&self, relative: &str) -> Option<&str> {
+        self.pinned
+            .contains(relative)
+            .then(|| self.route(relative))
+            .flatten()
+    }
+
+    /// The slug of the page of the file at `relative`, when it was told
+    /// apart from another's.
+    pub(super) fn qualified(&self, relative: &str) -> Option<&QualifiedSlug> {
+        self.qualified.get(relative)
+    }
+
+    /// Whether the overlay pins the route of the file at `relative`.
+    pub(super) fn pinned(&self, relative: &str) -> bool {
+        self.pinned.contains(relative)
+    }
+}
