@@ -8,6 +8,9 @@ grapharch:
 ---
 # Customising the standard theme
 
+For theme selection, visual rules and HTML/PDF examples, start with the
+[theme style guide](theme-style-guide.md) and [reference gallery](theme-gallery.md).
+
 `grapharch build` gives every repository the same standard website: the
 Documentation, Code, Data and Repository header tabs, each section's
 generated sidebar and the
