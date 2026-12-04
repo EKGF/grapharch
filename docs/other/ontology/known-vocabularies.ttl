@@ -21,6 +21,7 @@ kv:ekg-ontologies rdfs:label "EKGF ontologies" .
 kv:omg-commons rdfs:label "OMG Commons Ontology Library" .
 
 kv:rdf a ga:KnownVocabulary ;
+    dct:description "RDF, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "RDF" ;
     ga:knownOntology <http://www.w3.org/1999/02/22-rdf-syntax-ns#> ;
     vann:preferredNamespaceUri "http://www.w3.org/1999/02/22-rdf-syntax-ns#" ;
@@ -31,13 +32,18 @@ kv:rdf a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:rdf-1.1 .
 kv:rdf-1.1 a ga:KnownVocabularyVersion ;
+    rdfs:label "RDF 1.1"@en ;
+    dct:description "Version 1.1 of RDF, issued 2014-02-25."@en ;
     owl:versionInfo "1.1" ;
     dct:issued "2014-02-25" ;
     ga:distribution kv:rdf-1.1-ttl .
 kv:rdf-1.1-ttl a ga:VocabularyDistribution ;
+    rdfs:label "RDF 1.1 distribution"@en ;
+    dct:description "The copy of RDF 1.1 retrieved from http://www.w3.org/1999/02/22-rdf-syntax-ns."@en ;
     ga:retrievedFrom <http://www.w3.org/1999/02/22-rdf-syntax-ns> .
 
 kv:rdfs a ga:KnownVocabulary ;
+    dct:description "RDF Schema, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "RDF Schema" ;
     ga:knownOntology <http://www.w3.org/2000/01/rdf-schema#> ;
     vann:preferredNamespaceUri "http://www.w3.org/2000/01/rdf-schema#" ;
@@ -48,13 +54,18 @@ kv:rdfs a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:rdfs-1.1 .
 kv:rdfs-1.1 a ga:KnownVocabularyVersion ;
+    rdfs:label "RDF Schema 1.1"@en ;
+    dct:description "Version 1.1 of RDF Schema, issued 2014-02-25."@en ;
     owl:versionInfo "1.1" ;
     dct:issued "2014-02-25" ;
     ga:distribution kv:rdfs-1.1-ttl .
 kv:rdfs-1.1-ttl a ga:VocabularyDistribution ;
+    rdfs:label "RDF Schema 1.1 distribution"@en ;
+    dct:description "The copy of RDF Schema 1.1 retrieved from http://www.w3.org/2000/01/rdf-schema."@en ;
     ga:retrievedFrom <http://www.w3.org/2000/01/rdf-schema> .
 
 kv:owl a ga:KnownVocabulary ;
+    dct:description "OWL 2, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "OWL 2" ;
     ga:knownOntology <http://www.w3.org/2002/07/owl> ;
     vann:preferredNamespaceUri "http://www.w3.org/2002/07/owl#" ;
@@ -64,14 +75,19 @@ kv:owl a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:owl-2 .
 kv:owl-2 a ga:KnownVocabularyVersion ;
+    rdfs:label "OWL 2 2009-11-15"@en ;
+    dct:description "Version 2009-11-15 of OWL 2, issued 2009-11-15."@en ;
     owl:versionInfo "2009-11-15" ;
     owl:versionIRI <http://www.w3.org/2002/07/owl> ;
     dct:issued "2009-11-15" ;
     ga:distribution kv:owl-2-ttl .
 kv:owl-2-ttl a ga:VocabularyDistribution ;
+    rdfs:label "OWL 2 2009-11-15 distribution"@en ;
+    dct:description "The copy of OWL 2 2009-11-15 retrieved from http://www.w3.org/2002/07/owl."@en ;
     ga:retrievedFrom <http://www.w3.org/2002/07/owl> .
 
 kv:skos a ga:KnownVocabulary ;
+    dct:description "SKOS, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "SKOS" ;
     ga:knownOntology <http://www.w3.org/2004/02/skos/core> ;
     vann:preferredNamespaceUri "http://www.w3.org/2004/02/skos/core#" ;
@@ -82,13 +98,18 @@ kv:skos a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:skos-2009 .
 kv:skos-2009 a ga:KnownVocabularyVersion ;
+    rdfs:label "SKOS 2009-08-18"@en ;
+    dct:description "Version 2009-08-18 of SKOS, issued 2009-08-18."@en ;
     owl:versionInfo "2009-08-18" ;
     dct:issued "2009-08-18" ;
     ga:distribution kv:skos-2009-rdf .
 kv:skos-2009-rdf a ga:VocabularyDistribution ;
+    rdfs:label "SKOS 2009-08-18 distribution"@en ;
+    dct:description "The copy of SKOS 2009-08-18 retrieved from http://www.w3.org/2004/02/skos/core.rdf."@en ;
     ga:retrievedFrom <http://www.w3.org/2004/02/skos/core.rdf> .
 
 kv:dcat a ga:KnownVocabulary ;
+    dct:description "DCAT, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "DCAT" ;
     ga:knownOntology <http://www.w3.org/ns/dcat> ;
     vann:preferredNamespaceUri "http://www.w3.org/ns/dcat#" ;
@@ -98,21 +119,30 @@ kv:dcat a ga:KnownVocabulary ;
     dct:license <https://creativecommons.org/licenses/by/4.0/> ;
     ga:knownVersion kv:dcat-3 , kv:dcat-2 .
 kv:dcat-3 a ga:KnownVocabularyVersion ;
+    rdfs:label "DCAT 3"@en ;
+    dct:description "Version 3 of DCAT, issued 2024-08-22."@en ;
     owl:versionInfo "3" ;
     owl:versionIRI <http://www.w3.org/ns/dcat3> ;
     dct:issued "2024-08-22" ;
     ga:distribution kv:dcat-3-ttl .
 kv:dcat-3-ttl a ga:VocabularyDistribution ;
+    rdfs:label "DCAT 3 distribution"@en ;
+    dct:description "The copy of DCAT 3 retrieved from https://www.w3.org/ns/dcat3.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/ns/dcat3.ttl> .
 kv:dcat-2 a ga:KnownVocabularyVersion ;
+    rdfs:label "DCAT 2"@en ;
+    dct:description "Version 2 of DCAT, issued 2020-02-04."@en ;
     owl:versionInfo "2" ;
     owl:versionIRI <http://www.w3.org/ns/dcat2> ;
     dct:issued "2020-02-04" ;
     ga:distribution kv:dcat-2-ttl .
 kv:dcat-2-ttl a ga:VocabularyDistribution ;
+    rdfs:label "DCAT 2 distribution"@en ;
+    dct:description "The copy of DCAT 2 retrieved from https://www.w3.org/ns/dcat2.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/ns/dcat2.ttl> .
 
 kv:odrl a ga:KnownVocabulary ;
+    dct:description "ODRL, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "ODRL" ;
     ga:knownOntology <http://www.w3.org/ns/odrl/2/> ;
     vann:preferredNamespaceUri "http://www.w3.org/ns/odrl/2/" ;
@@ -123,13 +153,18 @@ kv:odrl a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:odrl-2.2 .
 kv:odrl-2.2 a ga:KnownVocabularyVersion ;
+    rdfs:label "ODRL 2.2"@en ;
+    dct:description "Version 2.2 of ODRL, issued 2018-02-15."@en ;
     owl:versionInfo "2.2" ;
     dct:issued "2018-02-15" ;
     ga:distribution kv:odrl-2.2-ttl .
 kv:odrl-2.2-ttl a ga:VocabularyDistribution ;
+    rdfs:label "ODRL 2.2 distribution"@en ;
+    dct:description "The copy of ODRL 2.2 retrieved from https://www.w3.org/ns/odrl/2/ODRL22.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/ns/odrl/2/ODRL22.ttl> .
 
 kv:prov a ga:KnownVocabulary ;
+    dct:description "PROV-O, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "PROV-O" ;
     ga:knownOntology <http://www.w3.org/ns/prov-o#> , <http://www.w3.org/ns/prov#> ;
     vann:preferredNamespaceUri "http://www.w3.org/ns/prov#" ;
@@ -140,14 +175,19 @@ kv:prov a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:prov-2013 .
 kv:prov-2013 a ga:KnownVocabularyVersion ;
+    rdfs:label "PROV-O 2013-04-30"@en ;
+    dct:description "Version 2013-04-30 of PROV-O, issued 2013-04-30."@en ;
     owl:versionInfo "2013-04-30" ;
     owl:versionIRI <http://www.w3.org/ns/prov-o-20130430> ;
     dct:issued "2013-04-30" ;
     ga:distribution kv:prov-2013-ttl .
 kv:prov-2013-ttl a ga:VocabularyDistribution ;
+    rdfs:label "PROV-O 2013-04-30 distribution"@en ;
+    dct:description "The copy of PROV-O 2013-04-30 retrieved from https://www.w3.org/ns/prov-o.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/ns/prov-o.ttl> .
 
 kv:dcterms a ga:KnownVocabulary ;
+    dct:description "DCMI Metadata Terms, a vocabulary published by Dublin Core Metadata Initiative (DCMI), recognised when a repository contains a copy of it."@en ;
     rdfs:label "DCMI Metadata Terms" ;
     ga:knownOntology <http://purl.org/dc/terms/> ;
     vann:preferredNamespaceUri "http://purl.org/dc/terms/" ;
@@ -158,13 +198,18 @@ kv:dcterms a ga:KnownVocabulary ;
     dct:license <https://creativecommons.org/licenses/by/4.0/> ;
     ga:knownVersion kv:dcterms-2020 .
 kv:dcterms-2020 a ga:KnownVocabularyVersion ;
+    rdfs:label "DCMI Metadata Terms 2020-01-20"@en ;
+    dct:description "Version 2020-01-20 of DCMI Metadata Terms, issued 2020-01-20."@en ;
     owl:versionInfo "2020-01-20" ;
     dct:issued "2020-01-20" ;
     ga:distribution kv:dcterms-2020-ttl .
 kv:dcterms-2020-ttl a ga:VocabularyDistribution ;
+    rdfs:label "DCMI Metadata Terms 2020-01-20 distribution"@en ;
+    dct:description "The copy of DCMI Metadata Terms 2020-01-20 retrieved from https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_terms.ttl."@en ;
     ga:retrievedFrom <https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_terms.ttl> .
 
 kv:dc a ga:KnownVocabulary ;
+    dct:description "Dublin Core Elements 1.1, a vocabulary published by Dublin Core Metadata Initiative (DCMI), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Dublin Core Elements 1.1" ;
     ga:knownOntology <http://purl.org/dc/elements/1.1/> ;
     vann:preferredNamespaceUri "http://purl.org/dc/elements/1.1/" ;
@@ -175,13 +220,18 @@ kv:dc a ga:KnownVocabulary ;
     dct:license <https://creativecommons.org/licenses/by/4.0/> ;
     ga:knownVersion kv:dc-2020 .
 kv:dc-2020 a ga:KnownVocabularyVersion ;
+    rdfs:label "Dublin Core Elements 1.1 2020-01-20"@en ;
+    dct:description "Version 2020-01-20 of Dublin Core Elements 1.1, issued 2020-01-20."@en ;
     owl:versionInfo "2020-01-20" ;
     dct:issued "2020-01-20" ;
     ga:distribution kv:dc-2020-ttl .
 kv:dc-2020-ttl a ga:VocabularyDistribution ;
+    rdfs:label "Dublin Core Elements 1.1 2020-01-20 distribution"@en ;
+    dct:description "The copy of Dublin Core Elements 1.1 2020-01-20 retrieved from https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_elements.ttl."@en ;
     ga:retrievedFrom <https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_elements.ttl> .
 
 kv:schema a ga:KnownVocabulary ;
+    dct:description "Schema.org, a vocabulary published by Schema.org, recognised when a repository contains a copy of it."@en ;
     rdfs:label "Schema.org" ;
     ga:knownOntology <https://schema.org/> , <http://schema.org/> ;
     vann:preferredNamespaceUri "https://schema.org/" , "http://schema.org/" ;
@@ -192,12 +242,17 @@ kv:schema a ga:KnownVocabulary ;
     dct:license <https://creativecommons.org/licenses/by-sa/3.0/> ;
     ga:knownVersion kv:schema-latest .
 kv:schema-latest a ga:KnownVocabularyVersion ;
+    rdfs:label "Schema.org latest"@en ;
+    dct:description "Version latest of Schema.org."@en ;
     owl:versionInfo "latest" ;
     ga:distribution kv:schema-latest-ttl .
 kv:schema-latest-ttl a ga:VocabularyDistribution ;
+    rdfs:label "Schema.org latest distribution"@en ;
+    dct:description "The copy of Schema.org latest retrieved from https://schema.org/version/latest/schemaorg-current-https.ttl."@en ;
     ga:retrievedFrom <https://schema.org/version/latest/schemaorg-current-https.ttl> .
 
 kv:shacl a ga:KnownVocabulary ;
+    dct:description "SHACL, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "SHACL" ;
     ga:knownOntology <http://www.w3.org/ns/shacl#> ;
     vann:preferredNamespaceUri "http://www.w3.org/ns/shacl#" ;
@@ -207,13 +262,18 @@ kv:shacl a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:shacl-2017 .
 kv:shacl-2017 a ga:KnownVocabularyVersion ;
+    rdfs:label "SHACL 2017-07-20"@en ;
+    dct:description "Version 2017-07-20 of SHACL, issued 2017-07-20."@en ;
     owl:versionInfo "2017-07-20" ;
     dct:issued "2017-07-20" ;
     ga:distribution kv:shacl-2017-ttl .
 kv:shacl-2017-ttl a ga:VocabularyDistribution ;
+    rdfs:label "SHACL 2017-07-20 distribution"@en ;
+    dct:description "The copy of SHACL 2017-07-20 retrieved from https://www.w3.org/ns/shacl.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/ns/shacl.ttl> .
 
 kv:foaf a ga:KnownVocabulary ;
+    dct:description "FOAF, a vocabulary published by FOAF project, recognised when a repository contains a copy of it."@en ;
     rdfs:label "FOAF" ;
     ga:knownOntology <http://xmlns.com/foaf/0.1/> ;
     vann:preferredNamespaceUri "http://xmlns.com/foaf/0.1/" ;
@@ -224,13 +284,18 @@ kv:foaf a ga:KnownVocabulary ;
     dct:license <https://creativecommons.org/licenses/by/1.0/> ;
     ga:knownVersion kv:foaf-0.99 .
 kv:foaf-0.99 a ga:KnownVocabularyVersion ;
+    rdfs:label "FOAF 0.99"@en ;
+    dct:description "Version 0.99 of FOAF, issued 2014-01-14."@en ;
     owl:versionInfo "0.99" ;
     dct:issued "2014-01-14" ;
     ga:distribution kv:foaf-0.99-rdf .
 kv:foaf-0.99-rdf a ga:VocabularyDistribution ;
+    rdfs:label "FOAF 0.99 distribution"@en ;
+    dct:description "The copy of FOAF 0.99 retrieved from http://xmlns.com/foaf/spec/index.rdf."@en ;
     ga:retrievedFrom <http://xmlns.com/foaf/spec/index.rdf> .
 
 kv:org a ga:KnownVocabulary ;
+    dct:description "Organization Ontology, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Organization Ontology" ;
     ga:knownOntology <http://www.w3.org/ns/org#> ;
     vann:preferredNamespaceUri "http://www.w3.org/ns/org#" ;
@@ -241,13 +306,18 @@ kv:org a ga:KnownVocabulary ;
     dct:license <http://www.opendatacommons.org/licenses/pddl/1.0/> ;
     ga:knownVersion kv:org-0.8 .
 kv:org-0.8 a ga:KnownVocabularyVersion ;
+    rdfs:label "Organization Ontology 0.8"@en ;
+    dct:description "Version 0.8 of Organization Ontology, issued 2014-01-16."@en ;
     owl:versionInfo "0.8" ;
     dct:issued "2014-01-16" ;
     ga:distribution kv:org-0.8-ttl .
 kv:org-0.8-ttl a ga:VocabularyDistribution ;
+    rdfs:label "Organization Ontology 0.8 distribution"@en ;
+    dct:description "The copy of Organization Ontology 0.8 retrieved from https://www.w3.org/ns/org.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/ns/org.ttl> .
 
 kv:vcard a ga:KnownVocabulary ;
+    dct:description "vCard Ontology, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "vCard Ontology" ;
     ga:knownOntology <http://www.w3.org/2006/vcard/ns> ;
     vann:preferredNamespaceUri "http://www.w3.org/2006/vcard/ns#" ;
@@ -257,13 +327,18 @@ kv:vcard a ga:KnownVocabulary ;
     dct:license <https://www.w3.org/copyright/software-license-2023/> ;
     ga:knownVersion kv:vcard-2014 .
 kv:vcard-2014 a ga:KnownVocabularyVersion ;
+    rdfs:label "vCard Ontology 2014-05-22"@en ;
+    dct:description "Version 2014-05-22 of vCard Ontology, issued 2014-05-22."@en ;
     owl:versionInfo "2014-05-22" ;
     dct:issued "2014-05-22" ;
     ga:distribution kv:vcard-2014-ttl .
 kv:vcard-2014-ttl a ga:VocabularyDistribution ;
+    rdfs:label "vCard Ontology 2014-05-22 distribution"@en ;
+    dct:description "The copy of vCard Ontology 2014-05-22 retrieved from https://www.w3.org/2006/vcard/ns.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/2006/vcard/ns.ttl> .
 
 kv:time a ga:KnownVocabulary ;
+    dct:description "OWL-Time, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;
     rdfs:label "OWL-Time" ;
     ga:knownOntology <http://www.w3.org/2006/time> ;
     vann:preferredNamespaceUri "http://www.w3.org/2006/time#" ;
@@ -274,14 +349,19 @@ kv:time a ga:KnownVocabulary ;
     dct:license <https://creativecommons.org/licenses/by/4.0/> ;
     ga:knownVersion kv:time-2016 .
 kv:time-2016 a ga:KnownVocabularyVersion ;
+    rdfs:label "OWL-Time 2016"@en ;
+    dct:description "Version 2016 of OWL-Time, issued 2017-04-06."@en ;
     owl:versionInfo "2016" ;
     owl:versionIRI <http://www.w3.org/2006/time#2016> ;
     dct:issued "2017-04-06" ;
     ga:distribution kv:time-2016-ttl .
 kv:time-2016-ttl a ga:VocabularyDistribution ;
+    rdfs:label "OWL-Time 2016 distribution"@en ;
+    dct:description "The copy of OWL-Time 2016 retrieved from https://www.w3.org/2006/time.ttl."@en ;
     ga:retrievedFrom <https://www.w3.org/2006/time.ttl> .
 
 kv:geosparql a ga:KnownVocabulary ;
+    dct:description "GeoSPARQL, a vocabulary published by Open Geospatial Consortium (OGC), recognised when a repository contains a copy of it."@en ;
     rdfs:label "GeoSPARQL" ;
     ga:knownOntology <http://www.opengis.net/ont/geosparql> ;
     vann:preferredNamespaceUri "http://www.opengis.net/ont/geosparql#" ;
@@ -291,14 +371,19 @@ kv:geosparql a ga:KnownVocabulary ;
     dct:license <https://www.ogc.org/license> ;
     ga:knownVersion kv:geosparql-1.1 .
 kv:geosparql-1.1 a ga:KnownVocabularyVersion ;
+    rdfs:label "GeoSPARQL 1.1"@en ;
+    dct:description "Version 1.1 of GeoSPARQL, issued 2024-01-29."@en ;
     owl:versionInfo "1.1" ;
     owl:versionIRI <http://www.opengis.net/ont/geosparql#1.1> ;
     dct:issued "2024-01-29" ;
     ga:distribution kv:geosparql-1.1-ttl .
 kv:geosparql-1.1-ttl a ga:VocabularyDistribution ;
+    rdfs:label "GeoSPARQL 1.1 distribution"@en ;
+    dct:description "The copy of GeoSPARQL 1.1 retrieved from http://www.opengis.net/ont/geosparql."@en ;
     ga:retrievedFrom <http://www.opengis.net/ont/geosparql> .
 
 kv:dprod a ga:KnownVocabulary ;
+    dct:description "DPROD, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "DPROD" ;
     ga:knownOntology <https://www.omg.org/spec/DPROD/dprod/> , <https://ekgf.org/dprod/spec/develop/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/DPROD/dprod/" , "https://ekgf.org/dprod/spec/develop/" ;
@@ -309,13 +394,18 @@ kv:dprod a ga:KnownVocabulary ;
     ga:authoritativeSource <https://github.com/EKGF/dprod> ;
     ga:knownVersion kv:dprod-errata-2 .
 kv:dprod-errata-2 a ga:KnownVocabularyVersion ;
+    rdfs:label "DPROD OMG Request For Comments Errata 2"@en ;
+    dct:description "Version OMG Request For Comments Errata 2 of DPROD, issued 2024-08-31."@en ;
     owl:versionInfo "OMG Request For Comments Errata 2" ;
     dct:issued "2024-08-31" ;
     ga:distribution kv:dprod-errata-2-ttl .
 kv:dprod-errata-2-ttl a ga:VocabularyDistribution ;
+    rdfs:label "DPROD OMG Request For Comments Errata 2 distribution"@en ;
+    dct:description "The copy of DPROD OMG Request For Comments Errata 2 retrieved from https://raw.githubusercontent.com/EKGF/dprod/main/ontology/dprod/dprod-ontology.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/dprod/main/ontology/dprod/dprod-ontology.ttl> .
 
 kv:ekgf-annotation a ga:KnownVocabulary ;
+    dct:description "EKGF Annotation ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Annotation ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/annotation#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/annotation#" ;
@@ -327,12 +417,17 @@ kv:ekgf-annotation a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-annotation-main .
 kv:ekgf-annotation-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Annotation ontology main"@en ;
+    dct:description "Version main of EKGF Annotation ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-annotation-main-ttl .
 kv:ekgf-annotation-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Annotation ontology main distribution"@en ;
+    dct:description "The copy of EKGF Annotation ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-annotation.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-annotation.ttl> .
 
 kv:ekgf-artifact-dependency a ga:KnownVocabulary ;
+    dct:description "EKGF Artifact Dependency ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Artifact Dependency ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/artifact-dependency#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/artifact-dependency#" ;
@@ -344,12 +439,17 @@ kv:ekgf-artifact-dependency a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-artifact-dependency-main .
 kv:ekgf-artifact-dependency-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Artifact Dependency ontology main"@en ;
+    dct:description "Version main of EKGF Artifact Dependency ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-artifact-dependency-main-ttl .
 kv:ekgf-artifact-dependency-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Artifact Dependency ontology main distribution"@en ;
+    dct:description "The copy of EKGF Artifact Dependency ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-dependency.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-dependency.ttl> .
 
 kv:ekgf-artifact-governance a ga:KnownVocabulary ;
+    dct:description "EKGF Artifact Governance ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Artifact Governance ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/artifact-governance#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/artifact-governance#" ;
@@ -361,12 +461,17 @@ kv:ekgf-artifact-governance a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-artifact-governance-main .
 kv:ekgf-artifact-governance-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Artifact Governance ontology main"@en ;
+    dct:description "Version main of EKGF Artifact Governance ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-artifact-governance-main-ttl .
 kv:ekgf-artifact-governance-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Artifact Governance ontology main distribution"@en ;
+    dct:description "The copy of EKGF Artifact Governance ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-governance.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-governance.ttl> .
 
 kv:ekgf-artifact-publication a ga:KnownVocabulary ;
+    dct:description "EKGF Artifact Publication ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Artifact Publication ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/artifact-publication#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/artifact-publication#" ;
@@ -378,12 +483,17 @@ kv:ekgf-artifact-publication a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-artifact-publication-main .
 kv:ekgf-artifact-publication-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Artifact Publication ontology main"@en ;
+    dct:description "Version main of EKGF Artifact Publication ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-artifact-publication-main-ttl .
 kv:ekgf-artifact-publication-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Artifact Publication ontology main distribution"@en ;
+    dct:description "The copy of EKGF Artifact Publication ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-publication.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-artifact-publication.ttl> .
 
 kv:ekgf-authorization a ga:KnownVocabulary ;
+    dct:description "EKGF Authorization ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Authorization ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/authorization#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/authorization#" ;
@@ -395,12 +505,17 @@ kv:ekgf-authorization a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-authorization-main .
 kv:ekgf-authorization-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Authorization ontology main"@en ;
+    dct:description "Version main of EKGF Authorization ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-authorization-main-ttl .
 kv:ekgf-authorization-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Authorization ontology main distribution"@en ;
+    dct:description "The copy of EKGF Authorization ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-authorization.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-authorization.ttl> .
 
 kv:ekgf-capability a ga:KnownVocabulary ;
+    dct:description "EKGF Capability ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Capability ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/capability#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/capability#" ;
@@ -412,12 +527,17 @@ kv:ekgf-capability a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-capability-main .
 kv:ekgf-capability-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Capability ontology main"@en ;
+    dct:description "Version main of EKGF Capability ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-capability-main-ttl .
 kv:ekgf-capability-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Capability ontology main distribution"@en ;
+    dct:description "The copy of EKGF Capability ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-capability.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-capability.ttl> .
 
 kv:ekgf-communication a ga:KnownVocabulary ;
+    dct:description "EKGF Communication ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Communication ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/communication#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/communication#" ;
@@ -429,12 +549,17 @@ kv:ekgf-communication a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-communication-main .
 kv:ekgf-communication-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Communication ontology main"@en ;
+    dct:description "Version main of EKGF Communication ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-communication-main-ttl .
 kv:ekgf-communication-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Communication ontology main distribution"@en ;
+    dct:description "The copy of EKGF Communication ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-communication.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-communication.ttl> .
 
 kv:ekgf-concept a ga:KnownVocabulary ;
+    dct:description "EKGF Concept ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Concept ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/concept#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/concept#" ;
@@ -446,12 +571,17 @@ kv:ekgf-concept a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-concept-main .
 kv:ekgf-concept-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Concept ontology main"@en ;
+    dct:description "Version main of EKGF Concept ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-concept-main-ttl .
 kv:ekgf-concept-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Concept ontology main distribution"@en ;
+    dct:description "The copy of EKGF Concept ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-concept.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-concept.ttl> .
 
 kv:ekgf-dataops a ga:KnownVocabulary ;
+    dct:description "EKGF Dataops ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Dataops ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/dataops#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/dataops#" ;
@@ -463,12 +593,17 @@ kv:ekgf-dataops a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-dataops-main .
 kv:ekgf-dataops-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Dataops ontology main"@en ;
+    dct:description "Version main of EKGF Dataops ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-dataops-main-ttl .
 kv:ekgf-dataops-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Dataops ontology main distribution"@en ;
+    dct:description "The copy of EKGF Dataops ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-dataops.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-dataops.ttl> .
 
 kv:ekgf-file-system a ga:KnownVocabulary ;
+    dct:description "EKGF File System ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF File System ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/file-system#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/file-system#" ;
@@ -480,12 +615,17 @@ kv:ekgf-file-system a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-file-system-main .
 kv:ekgf-file-system-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF File System ontology main"@en ;
+    dct:description "Version main of EKGF File System ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-file-system-main-ttl .
 kv:ekgf-file-system-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF File System ontology main distribution"@en ;
+    dct:description "The copy of EKGF File System ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-file-system.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-file-system.ttl> .
 
 kv:ekgf-lifecycle a ga:KnownVocabulary ;
+    dct:description "EKGF Lifecycle ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Lifecycle ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/lifecycle#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/lifecycle#" ;
@@ -497,12 +637,17 @@ kv:ekgf-lifecycle a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-lifecycle-main .
 kv:ekgf-lifecycle-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Lifecycle ontology main"@en ;
+    dct:description "Version main of EKGF Lifecycle ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-lifecycle-main-ttl .
 kv:ekgf-lifecycle-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Lifecycle ontology main distribution"@en ;
+    dct:description "The copy of EKGF Lifecycle ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-lifecycle.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-lifecycle.ttl> .
 
 kv:ekgf-maturity-model a ga:KnownVocabulary ;
+    dct:description "EKGF Maturity Model ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Maturity Model ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/ekgf-maturity-model> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/ekgf-maturity-model#" ;
@@ -514,12 +659,17 @@ kv:ekgf-maturity-model a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-maturity-model-main .
 kv:ekgf-maturity-model-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Maturity Model ontology main"@en ;
+    dct:description "Version main of EKGF Maturity Model ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-maturity-model-main-ttl .
 kv:ekgf-maturity-model-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Maturity Model ontology main distribution"@en ;
+    dct:description "The copy of EKGF Maturity Model ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-maturity-model.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-maturity-model.ttl> .
 
 kv:ekgf-metering a ga:KnownVocabulary ;
+    dct:description "EKGF Metering ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Metering ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/metering#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/metering#" ;
@@ -531,12 +681,17 @@ kv:ekgf-metering a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-metering-main .
 kv:ekgf-metering-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Metering ontology main"@en ;
+    dct:description "Version main of EKGF Metering ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-metering-main-ttl .
 kv:ekgf-metering-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Metering ontology main distribution"@en ;
+    dct:description "The copy of EKGF Metering ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-metering.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-metering.ttl> .
 
 kv:ekgf-outcome a ga:KnownVocabulary ;
+    dct:description "EKGF Outcome ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Outcome ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/outcome#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/outcome#" ;
@@ -548,12 +703,17 @@ kv:ekgf-outcome a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-outcome-main .
 kv:ekgf-outcome-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Outcome ontology main"@en ;
+    dct:description "Version main of EKGF Outcome ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-outcome-main-ttl .
 kv:ekgf-outcome-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Outcome ontology main distribution"@en ;
+    dct:description "The copy of EKGF Outcome ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-outcome.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-outcome.ttl> .
 
 kv:ekgf-persona a ga:KnownVocabulary ;
+    dct:description "EKGF Persona ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Persona ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/persona#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/persona#" ;
@@ -565,12 +725,17 @@ kv:ekgf-persona a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-persona-main .
 kv:ekgf-persona-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Persona ontology main"@en ;
+    dct:description "Version main of EKGF Persona ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-persona-main-ttl .
 kv:ekgf-persona-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Persona ontology main distribution"@en ;
+    dct:description "The copy of EKGF Persona ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-persona.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-persona.ttl> .
 
 kv:ekgf-raw a ga:KnownVocabulary ;
+    dct:description "EKGF Raw ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Raw ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/raw#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/raw#" ;
@@ -582,12 +747,17 @@ kv:ekgf-raw a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-raw-main .
 kv:ekgf-raw-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Raw ontology main"@en ;
+    dct:description "Version main of EKGF Raw ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-raw-main-ttl .
 kv:ekgf-raw-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Raw ontology main distribution"@en ;
+    dct:description "The copy of EKGF Raw ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-raw.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-raw.ttl> .
 
 kv:ekgf-specification-by-example a ga:KnownVocabulary ;
+    dct:description "EKGF Specification By Example ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Specification By Example ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/specification-by-example#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/specification-by-example#" ;
@@ -599,12 +769,17 @@ kv:ekgf-specification-by-example a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-specification-by-example-main .
 kv:ekgf-specification-by-example-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Specification By Example ontology main"@en ;
+    dct:description "Version main of EKGF Specification By Example ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-specification-by-example-main-ttl .
 kv:ekgf-specification-by-example-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Specification By Example ontology main distribution"@en ;
+    dct:description "The copy of EKGF Specification By Example ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-specification-by-example.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-specification-by-example.ttl> .
 
 kv:ekgf-story-impl-sparql a ga:KnownVocabulary ;
+    dct:description "EKGF Story Impl SPARQL ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Story Impl SPARQL ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/story-impl-sparql#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/story-impl-sparql#" ;
@@ -616,12 +791,17 @@ kv:ekgf-story-impl-sparql a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-story-impl-sparql-main .
 kv:ekgf-story-impl-sparql-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Story Impl SPARQL ontology main"@en ;
+    dct:description "Version main of EKGF Story Impl SPARQL ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-story-impl-sparql-main-ttl .
 kv:ekgf-story-impl-sparql-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Story Impl SPARQL ontology main distribution"@en ;
+    dct:description "The copy of EKGF Story Impl SPARQL ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-impl-sparql.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-impl-sparql.ttl> .
 
 kv:ekgf-story-service a ga:KnownVocabulary ;
+    dct:description "EKGF Story Service ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Story Service ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/story-service#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/story-service#" ;
@@ -633,12 +813,17 @@ kv:ekgf-story-service a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-story-service-main .
 kv:ekgf-story-service-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Story Service ontology main"@en ;
+    dct:description "Version main of EKGF Story Service ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-story-service-main-ttl .
 kv:ekgf-story-service-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Story Service ontology main distribution"@en ;
+    dct:description "The copy of EKGF Story Service ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-service.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story-service.ttl> .
 
 kv:ekgf-story a ga:KnownVocabulary ;
+    dct:description "EKGF Story ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Story ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/story#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/story#" ;
@@ -650,12 +835,17 @@ kv:ekgf-story a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-story-main .
 kv:ekgf-story-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Story ontology main"@en ;
+    dct:description "Version main of EKGF Story ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-story-main-ttl .
 kv:ekgf-story-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Story ontology main distribution"@en ;
+    dct:description "The copy of EKGF Story ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-story.ttl> .
 
 kv:ekgf-use-case a ga:KnownVocabulary ;
+    dct:description "EKGF Use Case ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Use Case ontology" ;
     ga:knownOntology <https://ekgf.org/ontology/use-case#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/use-case#" ;
@@ -667,12 +857,17 @@ kv:ekgf-use-case a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:ekg-ontologies ;
     ga:knownVersion kv:ekgf-use-case-main .
 kv:ekgf-use-case-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Use Case ontology main"@en ;
+    dct:description "Version main of EKGF Use Case ontology."@en ;
     owl:versionInfo "main" ;
     ga:distribution kv:ekgf-use-case-main-ttl .
 kv:ekgf-use-case-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Use Case ontology main distribution"@en ;
+    dct:description "The copy of EKGF Use Case ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-use-case.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-use-case.ttl> .
 
 kv:cmns-annotationvocabulary a ga:KnownVocabulary ;
+    dct:description "Commons Annotation Vocabulary, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Annotation Vocabulary" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/AnnotationVocabulary/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/AnnotationVocabulary/" ;
@@ -683,14 +878,19 @@ kv:cmns-annotationvocabulary a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-annotationvocabulary-20250801 .
 kv:cmns-annotationvocabulary-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Annotation Vocabulary 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Annotation Vocabulary, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/AnnotationVocabulary/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-annotationvocabulary-20250801-rdf .
 kv:cmns-annotationvocabulary-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Annotation Vocabulary 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Annotation Vocabulary 2025-08-01 retrieved from https://www.omg.org/spec/Commons/AnnotationVocabulary/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/AnnotationVocabulary/> .
 
 kv:cmns-businessauthorizations a ga:KnownVocabulary ;
+    dct:description "Commons Business Authorizations, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Business Authorizations" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/BusinessAuthorizations/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/BusinessAuthorizations/" ;
@@ -701,14 +901,19 @@ kv:cmns-businessauthorizations a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-businessauthorizations-20250801 .
 kv:cmns-businessauthorizations-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Business Authorizations 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Business Authorizations, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/BusinessAuthorizations/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-businessauthorizations-20250801-rdf .
 kv:cmns-businessauthorizations-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Business Authorizations 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Business Authorizations 2025-08-01 retrieved from https://www.omg.org/spec/Commons/BusinessAuthorizations/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/BusinessAuthorizations/> .
 
 kv:cmns-classifiers a ga:KnownVocabulary ;
+    dct:description "Commons Classifiers, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Classifiers" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Classifiers/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Classifiers/" ;
@@ -719,14 +924,19 @@ kv:cmns-classifiers a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-classifiers-20240801 .
 kv:cmns-classifiers-20240801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Classifiers 2024-08-01"@en ;
+    dct:description "Version 2024-08-01 of Commons Classifiers, issued 2024-08-01."@en ;
     owl:versionInfo "2024-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20240801/Classifiers/> ;
     dct:issued "2024-08-01" ;
     ga:distribution kv:cmns-classifiers-20240801-rdf .
 kv:cmns-classifiers-20240801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Classifiers 2024-08-01 distribution"@en ;
+    dct:description "The copy of Commons Classifiers 2024-08-01 retrieved from https://www.omg.org/spec/Commons/Classifiers/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Classifiers/> .
 
 kv:cmns-codesandcodesets a ga:KnownVocabulary ;
+    dct:description "Commons Codes And Code Sets, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Codes And Code Sets" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/CodesAndCodeSets/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/CodesAndCodeSets/" ;
@@ -737,14 +947,19 @@ kv:cmns-codesandcodesets a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-codesandcodesets-20221101 .
 kv:cmns-codesandcodesets-20221101 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Codes And Code Sets 2022-11-01"@en ;
+    dct:description "Version 2022-11-01 of Commons Codes And Code Sets, issued 2022-11-01."@en ;
     owl:versionInfo "2022-11-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20221101/CodesAndCodeSets/> ;
     dct:issued "2022-11-01" ;
     ga:distribution kv:cmns-codesandcodesets-20221101-rdf .
 kv:cmns-codesandcodesets-20221101-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Codes And Code Sets 2022-11-01 distribution"@en ;
+    dct:description "The copy of Commons Codes And Code Sets 2022-11-01 retrieved from https://www.omg.org/spec/Commons/CodesAndCodeSets/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/CodesAndCodeSets/> .
 
 kv:cmns-collections a ga:KnownVocabulary ;
+    dct:description "Commons Collections, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Collections" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Collections/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Collections/" ;
@@ -755,14 +970,19 @@ kv:cmns-collections a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-collections-20221101 .
 kv:cmns-collections-20221101 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Collections 2022-11-01"@en ;
+    dct:description "Version 2022-11-01 of Commons Collections, issued 2022-11-01."@en ;
     owl:versionInfo "2022-11-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20221101/Collections/> ;
     dct:issued "2022-11-01" ;
     ga:distribution kv:cmns-collections-20221101-rdf .
 kv:cmns-collections-20221101-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Collections 2022-11-01 distribution"@en ;
+    dct:description "The copy of Commons Collections 2022-11-01 retrieved from https://www.omg.org/spec/Commons/Collections/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Collections/> .
 
 kv:cmns-contextualdesignators a ga:KnownVocabulary ;
+    dct:description "Commons Contextual Designators, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Contextual Designators" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/ContextualDesignators/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/ContextualDesignators/" ;
@@ -773,14 +993,19 @@ kv:cmns-contextualdesignators a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-contextualdesignators-20250801 .
 kv:cmns-contextualdesignators-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Contextual Designators 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Contextual Designators, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/ContextualDesignators/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-contextualdesignators-20250801-rdf .
 kv:cmns-contextualdesignators-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Contextual Designators 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Contextual Designators 2025-08-01 retrieved from https://www.omg.org/spec/Commons/ContextualDesignators/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/ContextualDesignators/> .
 
 kv:cmns-contextualidentifiers a ga:KnownVocabulary ;
+    dct:description "Commons Contextual Identifiers, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Contextual Identifiers" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/ContextualIdentifiers/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/ContextualIdentifiers/" ;
@@ -791,14 +1016,19 @@ kv:cmns-contextualidentifiers a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-contextualidentifiers-20221101 .
 kv:cmns-contextualidentifiers-20221101 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Contextual Identifiers 2022-11-01"@en ;
+    dct:description "Version 2022-11-01 of Commons Contextual Identifiers, issued 2022-11-01."@en ;
     owl:versionInfo "2022-11-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20221101/ContextualIdentifiers/> ;
     dct:issued "2022-11-01" ;
     ga:distribution kv:cmns-contextualidentifiers-20221101-rdf .
 kv:cmns-contextualidentifiers-20221101-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Contextual Identifiers 2022-11-01 distribution"@en ;
+    dct:description "The copy of Commons Contextual Identifiers 2022-11-01 retrieved from https://www.omg.org/spec/Commons/ContextualIdentifiers/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/ContextualIdentifiers/> .
 
 kv:cmns-datesandtimes a ga:KnownVocabulary ;
+    dct:description "Commons Dates And Times, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Dates And Times" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/DatesAndTimes/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/DatesAndTimes/" ;
@@ -809,14 +1039,19 @@ kv:cmns-datesandtimes a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-datesandtimes-20250801 .
 kv:cmns-datesandtimes-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Dates And Times 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Dates And Times, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/DatesAndTimes/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-datesandtimes-20250801-rdf .
 kv:cmns-datesandtimes-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Dates And Times 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Dates And Times 2025-08-01 retrieved from https://www.omg.org/spec/Commons/DatesAndTimes/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/DatesAndTimes/> .
 
 kv:cmns-designators a ga:KnownVocabulary ;
+    dct:description "Commons Designators, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Designators" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Designators/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Designators/" ;
@@ -827,14 +1062,19 @@ kv:cmns-designators a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-designators-20250801 .
 kv:cmns-designators-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Designators 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Designators, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Designators/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-designators-20250801-rdf .
 kv:cmns-designators-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Designators 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Designators 2025-08-01 retrieved from https://www.omg.org/spec/Commons/Designators/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Designators/> .
 
 kv:cmns-documents a ga:KnownVocabulary ;
+    dct:description "Commons Documents, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Documents" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Documents/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Documents/" ;
@@ -845,14 +1085,19 @@ kv:cmns-documents a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-documents-20250801 .
 kv:cmns-documents-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Documents 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Documents, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Documents/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-documents-20250801-rdf .
 kv:cmns-documents-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Documents 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Documents 2025-08-01 retrieved from https://www.omg.org/spec/Commons/Documents/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Documents/> .
 
 kv:cmns-identifiers a ga:KnownVocabulary ;
+    dct:description "Commons Identifiers, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Identifiers" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Identifiers/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Identifiers/" ;
@@ -863,14 +1108,19 @@ kv:cmns-identifiers a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-identifiers-20221101 .
 kv:cmns-identifiers-20221101 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Identifiers 2022-11-01"@en ;
+    dct:description "Version 2022-11-01 of Commons Identifiers, issued 2022-11-01."@en ;
     owl:versionInfo "2022-11-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20221101/Identifiers/> ;
     dct:issued "2022-11-01" ;
     ga:distribution kv:cmns-identifiers-20221101-rdf .
 kv:cmns-identifiers-20221101-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Identifiers 2022-11-01 distribution"@en ;
+    dct:description "The copy of Commons Identifiers 2022-11-01 retrieved from https://www.omg.org/spec/Commons/Identifiers/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Identifiers/> .
 
 kv:cmns-languages a ga:KnownVocabulary ;
+    dct:description "Commons Languages, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Languages" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Languages/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Languages/" ;
@@ -881,14 +1131,19 @@ kv:cmns-languages a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-languages-20250801 .
 kv:cmns-languages-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Languages 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Languages, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Languages/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-languages-20250801-rdf .
 kv:cmns-languages-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Languages 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Languages 2025-08-01 retrieved from https://www.omg.org/spec/Commons/Languages/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Languages/> .
 
 kv:cmns-locations a ga:KnownVocabulary ;
+    dct:description "Commons Locations, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Locations" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Locations/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Locations/" ;
@@ -899,14 +1154,19 @@ kv:cmns-locations a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-locations-20250801 .
 kv:cmns-locations-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Locations 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Locations, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Locations/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-locations-20250801-rdf .
 kv:cmns-locations-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Locations 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Locations 2025-08-01 retrieved from https://www.omg.org/spec/Commons/Locations/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Locations/> .
 
 kv:cmns-mappingdatesandtimestoowltime a ga:KnownVocabulary ;
+    dct:description "Commons Mapping Dates And Times To OWL Time, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Mapping Dates And Times To OWL Time" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/MappingDatesAndTimesToOWLTime/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/MappingDatesAndTimesToOWLTime/" ;
@@ -917,14 +1177,19 @@ kv:cmns-mappingdatesandtimestoowltime a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-mappingdatesandtimestoowltime-20220501 .
 kv:cmns-mappingdatesandtimestoowltime-20220501 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Mapping Dates And Times To OWL Time 2022-05-01"@en ;
+    dct:description "Version 2022-05-01 of Commons Mapping Dates And Times To OWL Time, issued 2022-05-01."@en ;
     owl:versionInfo "2022-05-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20220501/MappingDatesAndTimesToOWLTime/> ;
     dct:issued "2022-05-01" ;
     ga:distribution kv:cmns-mappingdatesandtimestoowltime-20220501-rdf .
 kv:cmns-mappingdatesandtimestoowltime-20220501-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Mapping Dates And Times To OWL Time 2022-05-01 distribution"@en ;
+    dct:description "The copy of Commons Mapping Dates And Times To OWL Time 2022-05-01 retrieved from https://www.omg.org/spec/Commons/MappingDatesAndTimesToOWLTime/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/MappingDatesAndTimesToOWLTime/> .
 
 kv:cmns-organizations a ga:KnownVocabulary ;
+    dct:description "Commons Organizations, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Organizations" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/Organizations/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/Organizations/" ;
@@ -935,14 +1200,19 @@ kv:cmns-organizations a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-organizations-20250801 .
 kv:cmns-organizations-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Organizations 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Organizations, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Organizations/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-organizations-20250801-rdf .
 kv:cmns-organizations-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Organizations 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Organizations 2025-08-01 retrieved from https://www.omg.org/spec/Commons/Organizations/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/Organizations/> .
 
 kv:cmns-partiesandsituations a ga:KnownVocabulary ;
+    dct:description "Commons Parties And Situations, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Parties And Situations" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/PartiesAndSituations/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/PartiesAndSituations/" ;
@@ -953,14 +1223,19 @@ kv:cmns-partiesandsituations a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-partiesandsituations-20250801 .
 kv:cmns-partiesandsituations-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Parties And Situations 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Parties And Situations, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/PartiesAndSituations/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-partiesandsituations-20250801-rdf .
 kv:cmns-partiesandsituations-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Parties And Situations 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Parties And Situations 2025-08-01 retrieved from https://www.omg.org/spec/Commons/PartiesAndSituations/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/PartiesAndSituations/> .
 
 kv:cmns-quantitiesandunits a ga:KnownVocabulary ;
+    dct:description "Commons Quantities And Units, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Quantities And Units" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/QuantitiesAndUnits/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/QuantitiesAndUnits/" ;
@@ -971,14 +1246,19 @@ kv:cmns-quantitiesandunits a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-quantitiesandunits-20240801 .
 kv:cmns-quantitiesandunits-20240801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Quantities And Units 2024-08-01"@en ;
+    dct:description "Version 2024-08-01 of Commons Quantities And Units, issued 2024-08-01."@en ;
     owl:versionInfo "2024-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20240801/QuantitiesAndUnits/> ;
     dct:issued "2024-08-01" ;
     ga:distribution kv:cmns-quantitiesandunits-20240801-rdf .
 kv:cmns-quantitiesandunits-20240801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Quantities And Units 2024-08-01 distribution"@en ;
+    dct:description "The copy of Commons Quantities And Units 2024-08-01 retrieved from https://www.omg.org/spec/Commons/QuantitiesAndUnits/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/QuantitiesAndUnits/> .
 
 kv:cmns-registrationauthorities a ga:KnownVocabulary ;
+    dct:description "Commons Registration Authorities, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Registration Authorities" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/RegistrationAuthorities/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/RegistrationAuthorities/" ;
@@ -989,14 +1269,19 @@ kv:cmns-registrationauthorities a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-registrationauthorities-20250801 .
 kv:cmns-registrationauthorities-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Registration Authorities 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Registration Authorities, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/RegistrationAuthorities/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-registrationauthorities-20250801-rdf .
 kv:cmns-registrationauthorities-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Registration Authorities 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Registration Authorities 2025-08-01 retrieved from https://www.omg.org/spec/Commons/RegistrationAuthorities/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/RegistrationAuthorities/> .
 
 kv:cmns-regulatoryagencies a ga:KnownVocabulary ;
+    dct:description "Commons Regulatory Agencies, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Regulatory Agencies" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/RegulatoryAgencies/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/RegulatoryAgencies/" ;
@@ -1007,14 +1292,19 @@ kv:cmns-regulatoryagencies a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-regulatoryagencies-20250801 .
 kv:cmns-regulatoryagencies-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Regulatory Agencies 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Regulatory Agencies, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/RegulatoryAgencies/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-regulatoryagencies-20250801-rdf .
 kv:cmns-regulatoryagencies-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Regulatory Agencies 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Regulatory Agencies 2025-08-01 retrieved from https://www.omg.org/spec/Commons/RegulatoryAgencies/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/RegulatoryAgencies/> .
 
 kv:cmns-rolesandcompositions a ga:KnownVocabulary ;
+    dct:description "Commons Roles And Compositions, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Roles And Compositions" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/RolesAndCompositions/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/RolesAndCompositions/" ;
@@ -1025,14 +1315,19 @@ kv:cmns-rolesandcompositions a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-rolesandcompositions-20230801 .
 kv:cmns-rolesandcompositions-20230801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Roles And Compositions 2023-08-01"@en ;
+    dct:description "Version 2023-08-01 of Commons Roles And Compositions, issued 2023-08-01."@en ;
     owl:versionInfo "2023-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20230801/RolesAndCompositions/> ;
     dct:issued "2023-08-01" ;
     ga:distribution kv:cmns-rolesandcompositions-20230801-rdf .
 kv:cmns-rolesandcompositions-20230801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Roles And Compositions 2023-08-01 distribution"@en ;
+    dct:description "The copy of Commons Roles And Compositions 2023-08-01 retrieved from https://www.omg.org/spec/Commons/RolesAndCompositions/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/RolesAndCompositions/> .
 
 kv:cmns-sitesandfacilities a ga:KnownVocabulary ;
+    dct:description "Commons Sites And Facilities, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Sites And Facilities" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/SitesAndFacilities/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/SitesAndFacilities/" ;
@@ -1043,14 +1338,19 @@ kv:cmns-sitesandfacilities a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-sitesandfacilities-20250801 .
 kv:cmns-sitesandfacilities-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Sites And Facilities 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Sites And Facilities, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/Facilities/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-sitesandfacilities-20250801-rdf .
 kv:cmns-sitesandfacilities-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Sites And Facilities 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Sites And Facilities 2025-08-01 retrieved from https://www.omg.org/spec/Commons/SitesAndFacilities/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/SitesAndFacilities/> .
 
 kv:cmns-structuredcollections a ga:KnownVocabulary ;
+    dct:description "Commons Structured Collections, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Structured Collections" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/StructuredCollections/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/StructuredCollections/" ;
@@ -1061,14 +1361,19 @@ kv:cmns-structuredcollections a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-structuredcollections-20250801 .
 kv:cmns-structuredcollections-20250801 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Structured Collections 2025-08-01"@en ;
+    dct:description "Version 2025-08-01 of Commons Structured Collections, issued 2025-08-01."@en ;
     owl:versionInfo "2025-08-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20250801/StructuredCollections/> ;
     dct:issued "2025-08-01" ;
     ga:distribution kv:cmns-structuredcollections-20250801-rdf .
 kv:cmns-structuredcollections-20250801-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Structured Collections 2025-08-01 distribution"@en ;
+    dct:description "The copy of Commons Structured Collections 2025-08-01 retrieved from https://www.omg.org/spec/Commons/StructuredCollections/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/StructuredCollections/> .
 
 kv:cmns-textdatatype a ga:KnownVocabulary ;
+    dct:description "Commons Text Datatype, a vocabulary published by Object Management Group (OMG), recognised when a repository contains a copy of it."@en ;
     rdfs:label "Commons Text Datatype" ;
     ga:knownOntology <https://www.omg.org/spec/Commons/TextDatatype/> ;
     vann:preferredNamespaceUri "https://www.omg.org/spec/Commons/TextDatatype/" ;
@@ -1079,9 +1384,13 @@ kv:cmns-textdatatype a ga:KnownVocabulary ;
     ga:vocabularyFamily kv:omg-commons ;
     ga:knownVersion kv:cmns-textdatatype-20221101 .
 kv:cmns-textdatatype-20221101 a ga:KnownVocabularyVersion ;
+    rdfs:label "Commons Text Datatype 2022-11-01"@en ;
+    dct:description "Version 2022-11-01 of Commons Text Datatype, issued 2022-11-01."@en ;
     owl:versionInfo "2022-11-01" ;
     owl:versionIRI <https://www.omg.org/spec/Commons/20221101/TextDatatype/> ;
     dct:issued "2022-11-01" ;
     ga:distribution kv:cmns-textdatatype-20221101-rdf .
 kv:cmns-textdatatype-20221101-rdf a ga:VocabularyDistribution ;
+    rdfs:label "Commons Text Datatype 2022-11-01 distribution"@en ;
+    dct:description "The copy of Commons Text Datatype 2022-11-01 retrieved from https://www.omg.org/spec/Commons/TextDatatype/."@en ;
     ga:retrievedFrom <https://www.omg.org/spec/Commons/TextDatatype/> .
