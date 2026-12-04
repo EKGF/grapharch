@@ -47,16 +47,30 @@ async fn repeat(contribution: &[Quad]) -> anyhow::Result<Duration> {
     Ok(elapsed)
 }
 
+/// The fastest of `SAMPLES` repeated completions of `contribution`. Load on
+/// the machine only ever adds time, so the minimum approximates the cost of
+/// the work itself.
+async fn fastest_repeat(contribution: &[Quad]) -> anyhow::Result<Duration> {
+    const SAMPLES: usize = 5;
+    let mut fastest = Duration::MAX;
+    for _ in 0..SAMPLES {
+        fastest = fastest.min(repeat(contribution).await?);
+    }
+    Ok(fastest)
+}
+
 #[tokio::test]
 async fn repeat_completion_cost_grows_linearly() -> anyhow::Result<()> {
-    let small = repeat(&quads(2_000, "urn:original-graph")?).await?;
-    let large = repeat(&quads(16_000, "urn:original-graph")?).await?;
-    // Eight times the content: linear growth costs about eight times as
-    // much, quadratic growth sixty-four times.
+    let small = fastest_repeat(&quads(1_000, "urn:original-graph")?).await?;
+    let large = fastest_repeat(&quads(16_000, "urn:original-graph")?).await?;
+    // Sixteen times the content: linear growth costs about sixteen times as
+    // much, quadratic growth 256 times. The bound sits between the two with
+    // a fourfold margin on either side, so a busy machine cannot fail a
+    // linear comparison and a quadratic one cannot pass.
     let ratio = large.as_secs_f64() / small.as_secs_f64().max(1e-4);
     assert!(
-        ratio < 24.0,
-        "2,000 quads: {small:?}; 16,000 quads: {large:?} ({ratio:.1}x)"
+        ratio < 64.0,
+        "1,000 quads: {small:?}; 16,000 quads: {large:?} ({ratio:.1}x)"
     );
     Ok(())
 }
