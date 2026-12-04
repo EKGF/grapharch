@@ -1,34 +1,7 @@
 use {
-    super::{IriSlug, SourcePath, TermAnchor, TermAnchors, namespace},
+    super::{OntologySlug, SourcePath, TermAnchor, TermAnchors, namespace},
     oxrdf::NamedNode,
 };
-
-#[test]
-fn an_iri_slug_drops_the_scheme_and_trailing_separator() {
-    for iri in [
-        "https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/",
-        "https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations",
-        "http://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations#",
-    ] {
-        assert_eq!(
-            IriSlug::new(iri).as_str(),
-            "spec.edmcouncil.org_fibo_ontology_FND_Relations_Relations"
-        );
-    }
-    assert_eq!(
-        IriSlug::new("urn:example:x").as_str(),
-        "urn~3aexample~3ax"
-    );
-    assert_eq!(
-        IriSlug::new("https://example.org/a_b/c d?e").as_str(),
-        "example.org_a~5fb_c~20d~3fe"
-    );
-    assert_ne!(
-        IriSlug::new("https://example.org/a_b").as_str(),
-        IriSlug::new("https://example.org/a/b").as_str()
-    );
-    assert_eq!(IriSlug::new("https://..").as_str(), "~..");
-}
 
 #[test]
 fn source_paths_that_hyphen_joining_conflated_stay_apart() {
@@ -89,4 +62,38 @@ fn terms_sharing_a_local_name_keep_one_plain_anchor() {
     // Without a naming IRI the first in IRI order keeps the plain anchor.
     let anchors = TermAnchors::new(None, [&own, &other]);
     assert_eq!(anchors.get(&other).unwrap().as_str(), "term:Name");
+}
+
+#[test]
+fn a_readable_slug_keeps_the_meaningful_path_words() {
+    for (iri, slug) in [
+        (
+            "https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/",
+            "fibo-fnd-relations",
+        ),
+        (
+            "https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/",
+            "fibo-be-legal-entities-legal-persons",
+        ),
+        ("http://www.w3.org/2004/02/skos/core#", "skos-core"),
+        ("https://ekgf.org/ontology/dprod/", "dprod"),
+        ("https://example.org/harbour/", "harbour"),
+        ("urn:example:notes", "example-notes"),
+        ("https://w3id.org/x/v1.2/Core.ttl", "x-core"),
+    ] {
+        assert_eq!(
+            OntologySlug::readable(iri).map(|slug| slug.as_str().to_owned()),
+            Some(slug.to_owned()),
+            "{iri}"
+        );
+    }
+    assert!(OntologySlug::readable("https://example.org/ontology/").is_none());
+}
+
+#[test]
+fn a_colliding_slug_takes_a_short_hash() {
+    let slug = OntologySlug::readable("https://a.example/harbour/").unwrap();
+    let qualified = slug.qualified("https://a.example/harbour/").unwrap();
+    assert!(qualified.as_str().starts_with("harbour-"));
+    assert_eq!(qualified.as_str().len(), "harbour-".len() + 6);
 }

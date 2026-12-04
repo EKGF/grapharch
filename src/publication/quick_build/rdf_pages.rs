@@ -5,7 +5,7 @@ use {
         data_section::ConfiguredSpecifications,
         discover::Inventory,
         document::{has_home, label},
-        model_routes::ModelRoutes,
+        model_routes::{ModelRoutes, QualifiedSlug},
         ontology_home::{OntologyHome, WrittenPage},
         ontology_membership::{OntologyMembership, PageNote},
         permalinks::Permalinks,
@@ -199,6 +199,44 @@ impl Context<'_> {
         }))
     }
 
+    /// The informational issue of a page whose slug took a hash.
+    fn slug_issue(
+        &self,
+        page: &NamedNode,
+        relative: &str,
+        qualified: &QualifiedSlug,
+    ) -> Result<Vec<oxrdf::Quad>> {
+        let context = crate::publication::diagnostic_graph::Context {
+            graph:     NamedNode::new_unchecked("urn:grapharch:quality"),
+            id:        page.clone(),
+            project:   self.project.clone(),
+            about:     qualified.root.clone(),
+            revision:  self.snapshot.clone(),
+            processor: NamedNode::new_unchecked(
+                "urn:grapharch:quick-rdf-pages",
+            ),
+            source:    relative.to_owned(),
+        };
+        let diagnostic = crate::publication::diagnostics::Diagnostic::new(
+            crate::publication::diagnostics::Severity::Info,
+            QualifiedSlug::CODE.to_owned(),
+            qualified.message(),
+            relative,
+        );
+        let job = identity("ontology-slug-quality", &[
+            page.as_str(),
+            self.snapshot.as_str(),
+        ]);
+        Ok(crate::publication::diagnostic_graph::quads(
+            &context,
+            job.as_str(),
+            &[diagnostic],
+        )?
+        .into_iter()
+        .filter(|quad| quad.predicate != term("diagnosticCount"))
+        .collect())
+    }
+
     /// Write the file's page; an ontology's page is returned for its
     /// summary and specification.
     async fn write(
@@ -366,6 +404,11 @@ impl Context<'_> {
             }
             for fact in facts {
                 stream.write(fact).await?;
+            }
+            if let Some(qualified) = self.routes.qualified(relative) {
+                for quad in self.slug_issue(&page, relative, qualified)? {
+                    stream.write(quad).await?;
+                }
             }
             Ok(())
         }

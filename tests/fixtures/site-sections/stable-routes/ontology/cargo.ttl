@@ -1,0 +1,5 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<https://example.org/cargo-types/> a owl:Ontology ; rdfs:label "Cargo types" .
+<https://example.org/cargo-types/Container> a owl:Class ; rdfs:label "Container" ;
+    rdfs:isDefinedBy <https://example.org/cargo-types/> .

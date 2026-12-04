@@ -1,0 +1,6 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<https://spec.example.org/fibo/ontology/FND/Relations/Relations/> a owl:Ontology ; rdfs:label "Relations" .
+<https://spec.example.org/fibo/ontology/FND/Relations/Relations/hasName> a owl:ObjectProperty ;
+    rdfs:label "has name" ;
+    rdfs:isDefinedBy <https://spec.example.org/fibo/ontology/FND/Relations/Relations/> .

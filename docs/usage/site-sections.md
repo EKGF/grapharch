@@ -176,20 +176,32 @@ differently because its content changed.
 | a dataset | `/data/datasets/<path>/` |
 | a schema | `/data/schemas/<path>/` |
 
-`<slug>` is the slug of the naming IRI, a single route segment: the IRI
-without an `http://` or `https://` scheme and without one trailing `/` or
-`#`, each `/` written as `_` and every other byte than a letter, digit, `.`
-or `-` (an `_` included) as `~` and two hex digits.
-`https://spec.example.org/fnd/Relations/` has the slug
-`spec.example.org_fnd_Relations`; an IRI with another scheme keeps it, so
-`urn:example:notes` has the slug `urn~3aexample~3anotes`. `<path>` is the
-file's path from the repository root, extension included, such as
-`/data/shapes/other/ontology/publication.shacl.ttl/`, with every byte other
-than a letter, digit, `.`, `_` or `-` escaped the same way. Two different
-IRIs or paths therefore never share a route. When two files still claim
-one, compared without case as case-insensitive file systems do (two files
-declaring one ontology, or the `http://` and `https://` forms of one IRI),
-the build fails with `colliding-data-route`; give one of them a permalink.
+`<slug>` is the ontology's or concept scheme's readable slug, lowercase
+ASCII words joined by hyphens, at most 64 bytes, chosen in this order:
+
+1. a `ga:slug` the [overlay](#overlays) states on its IRI, such as
+   `<https://example.org/cargo-types/> ga:slug "freight" .`;
+2. its `vann:preferredNamespacePrefix`, such as `ga` or `skos`;
+3. the meaningful words of its IRI path: without the host, generic segments
+   (`ontology`, `spec`, `vocab`, `ns`, `def`, `schema` and the like), dates
+   and versions, a repeated last segment and a `.ttl`, `.owl` or `.rdf`
+   extension, camel case split, keeping the last words within 64 bytes.
+   `https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/` reads
+   `fibo-fnd-relations`, and `urn:example:notes` reads `example-notes`;
+4. the IRI's host, when no word remains.
+
+Slugs are compared without case across Data subsections. When two collide,
+a declared slug keeps it, else the IRI first in order does, and each other
+takes `-` and six hex digits of the SHA-256 of its IRI, such as
+`harbour-1a2b3c`, with a `qualified-ontology-slug` informational issue in
+the quality report. Two declared slugs that collide fail the build.
+
+`<path>` is the file's path from the repository root, extension included,
+such as `/data/shapes/other/ontology/publication.shacl.ttl/`, with every
+byte other than a letter, digit, `.`, `_` or `-` written as `~` and two hex
+digits, so two paths never share a route. When two files still claim one
+route, compared without case as case-insensitive file systems do, the
+build fails with `colliding-data-route`; give one of them a permalink.
 
 A permalink pins the route of one RDF file's page in the
 [overlay](#overlays):
@@ -210,9 +222,7 @@ written as `.` and two hex digits: `…/Relations/hasName` is
 anchors. When two terms of one page share a local name, the one in the
 namespace of the page's naming IRI keeps the plain anchor, or else the first
 in IRI order; the others are `#term:<local name>-` followed by the first 16
-hex digits of the SHA-256 of their IRI. So a page in another site can link
-`<site>/data/ontologies/<slug>/#term:<local name>` for a term whose namespace
-is the ontology's IRI.
+hex digits of the SHA-256 of their IRI.
 
 ## RDF pages
 

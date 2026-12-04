@@ -1,14 +1,15 @@
-//! The stable route scheme of Data pages and term anchors, a compatibility
-//! promise documented in `docs/usage/site-sections.md#stable-routes`.
+//! The stable route scheme of Data pages and term anchors, documented in
+//! `docs/usage/site-sections.md#stable-routes`.
 //!
 //! - A page named by an IRI, an ontology or a SKOS concept scheme, is routed by
-//!   that IRI's slug, [`IriSlug`].
+//!   its readable slug, [`OntologySlug`].
 //! - Any other file page mirrors the file's path: [`SourcePath`].
 //! - A term is anchored on its page by its IRI's local name: [`TermAnchor`].
 //!
 //! Every encoding is injective, escaping other bytes as `~hh`, so two
 //! distinct inputs never share a route.
 use {
+    crate::publication::pdf_name::Slug,
     anyhow::{Result, ensure},
     oxrdf::NamedNode,
     sha2::{Digest, Sha256},
@@ -40,47 +41,145 @@ fn segment(value: &str, route: &mut String) {
     }
 }
 
-/// The slug of an ontology or concept scheme: one route segment, and one
-/// file name stem, derived from its IRI alone. `https://example.org/a/b#`
-/// becomes `example.org_a_b`: an `http` or `https` scheme is dropped, one
-/// trailing `/` or `#` is ignored (so `…/core#`, `…/core/` and `…/core`
-/// share a slug), each `/` becomes `_`, and every other byte outside
-/// `[A-Za-z0-9.-]`, `_` included, is escaped as `~hh`, so distinct IRIs
-/// keep distinct slugs. Any other scheme stays, its `:` escaped.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct IriSlug(String);
+/// Path segments that name no particular ontology.
+const GENERIC_SEGMENTS: [&str; 14] = [
+    "ontology",
+    "ontologies",
+    "onto",
+    "spec",
+    "specs",
+    "specification",
+    "ns",
+    "def",
+    "vocab",
+    "vocabulary",
+    "vocabularies",
+    "schema",
+    "schemas",
+    "resource",
+];
+/// Most bytes of a slug, as for PDF file names.
+const MAX_SLUG: usize = 64;
 
-impl IriSlug {
-    pub(crate) fn new(iri: &str) -> Self {
-        let body = iri
-            .strip_prefix("https://")
-            .or_else(|| iri.strip_prefix("http://"))
-            .unwrap_or(iri);
-        let body = body
-            .strip_suffix('/')
-            .or_else(|| body.strip_suffix('#'))
-            .unwrap_or(body);
-        let mut slug = String::new();
-        for byte in body.bytes() {
-            if byte == b'/' {
-                slug.push('_');
-            } else if byte.is_ascii_alphanumeric() ||
-                matches!(byte, b'-' | b'.')
+/// The human-readable slug of an ontology or concept scheme, shared by its
+/// Data page, specification and PDF: lowercase ASCII words joined by
+/// hyphens, a valid [`Slug`]. It is an overlay's `ga:slug`, else the
+/// ontology's preferred namespace prefix, else [`Self::readable`] from the
+/// IRI path. Slugs that collide are told apart by [`Self::qualified`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct OntologySlug(Slug);
+
+impl OntologySlug {
+    pub(crate) fn new(slug: Slug) -> Self { Self(slug) }
+
+    /// The IRI path without its host, generic segments (`ontology`, `spec`,
+    /// …), numeric and version segments and a repeated last segment, each
+    /// camel-case word split, lowercased and joined by hyphens; the last
+    /// words are kept when that exceeds 64 bytes. FIBO's
+    /// `…/fibo/ontology/FND/Relations/Relations/` reads `fibo-fnd-relations`.
+    /// `None` when no word remains.
+    pub(crate) fn readable(iri: &str) -> Option<Self> {
+        let body = iri.split_once("://").map_or(iri, |(_, rest)| rest);
+        let path = if iri.contains("://") {
+            body.split_once('/').map_or("", |(_, path)| path)
+        } else {
+            // `urn:example:notes`: every part after the scheme.
+            body.split_once(':').map_or("", |(_, rest)| rest)
+        };
+        let mut segments: Vec<String> = Vec::new();
+        for segment in path.split(['/', '#', ':']) {
+            let segment = [".owl", ".ttl", ".rdf"]
+                .iter()
+                .find_map(|extension| {
+                    segment
+                        .len()
+                        .checked_sub(extension.len())
+                        .filter(|&at| {
+                            segment.is_char_boundary(at) &&
+                                segment[at..].eq_ignore_ascii_case(extension)
+                        })
+                        .map(|at| &segment[..at])
+                })
+                .unwrap_or(segment);
+            let lower = segment.to_ascii_lowercase();
+            let words = Self::words(segment).join("-");
+            if words.is_empty() ||
+                GENERIC_SEGMENTS.contains(&lower.as_str()) ||
+                Self::versionish(&lower) ||
+                segments.last() == Some(&words)
             {
-                slug.push(char::from(byte));
-            } else {
-                slug.push_str(&format!("~{byte:02x}"));
+                continue;
             }
+            segments.push(words);
         }
-        if slug.is_empty() || slug.bytes().all(|byte| byte == b'.') {
-            // `.`, `..` and the empty slug are not route segments.
-            slug.insert(0, '~');
+        let words: Vec<&str> = segments
+            .iter()
+            .flat_map(|segment| segment.split('-'))
+            .filter(|word| !word.is_empty())
+            .collect();
+        let mut kept: Vec<&str> = Vec::new();
+        let mut length = 0;
+        for word in words.iter().rev() {
+            let extra = word.len() + usize::from(!kept.is_empty());
+            if length + extra > MAX_SLUG {
+                break;
+            }
+            length += extra;
+            kept.push(word);
         }
-        Self(slug)
+        kept.reverse();
+        Slug::try_new(&kept.join("-")).ok().map(Self)
     }
 
-    /// The slug, a single route segment.
-    pub(crate) fn as_str(&self) -> &str { &self.0 }
+    /// A segment of digits, dots and hyphens, or `v` and a number, such as
+    /// a date or a version.
+    fn versionish(segment: &str) -> bool {
+        let digits = segment.strip_prefix('v').unwrap_or(segment);
+        !digits.is_empty() &&
+            digits.bytes().all(|byte| {
+                byte.is_ascii_digit() || matches!(byte, b'.' | b'-')
+            })
+    }
+
+    /// The lowercase ASCII words of a segment, camel case split:
+    /// `LegalEntities` reads `legal`, `entities`.
+    fn words(segment: &str) -> Vec<String> {
+        let mut words = Vec::new();
+        let mut word = String::new();
+        let mut previous: Option<char> = None;
+        for character in segment.chars() {
+            if !character.is_ascii_alphanumeric() {
+                if !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+                previous = None;
+                continue;
+            }
+            if character.is_ascii_uppercase() &&
+                previous.is_some_and(|before| before.is_ascii_lowercase())
+            {
+                words.push(std::mem::take(&mut word));
+            }
+            word.push(character.to_ascii_lowercase());
+            previous = Some(character);
+        }
+        if !word.is_empty() {
+            words.push(word);
+        }
+        words
+    }
+
+    /// The slug followed by `-` and six hex digits of the SHA-256 of the
+    /// IRI, telling apart ontologies whose slugs collide.
+    pub(crate) fn qualified(&self, iri: &str) -> Option<Self> {
+        let digest = hex::encode(&Sha256::digest(iri.as_bytes())[..3]);
+        let base = self.0.as_str();
+        let keep = base.len().min(MAX_SLUG - 7);
+        let base = base[..keep].trim_end_matches('-');
+        Slug::try_new(&format!("{base}-{digest}")).ok().map(Self)
+    }
+
+    pub(crate) fn as_str(&self) -> &str { self.0.as_str() }
 }
 
 /// The route segments that mirror a source-relative file path, extension
@@ -169,7 +268,7 @@ impl TermAnchors {
         naming: Option<&NamedNode>,
         terms: impl IntoIterator<Item = &'a NamedNode>,
     ) -> Self {
-        let home = naming.map(|naming| IriSlug::new(naming.as_str()));
+        let home = naming.map(NamedNode::as_str);
         // bounded: the page's own terms.
         let mut by_anchor: BTreeMap<TermAnchor, BTreeSet<&NamedNode>> =
             BTreeMap::new();
@@ -187,8 +286,8 @@ impl TermAnchors {
             let owner = terms
                 .iter()
                 .find(|term| {
-                    home.as_ref().is_some_and(|home| {
-                        IriSlug::new(namespace(term.as_str())) == *home
+                    home.is_some_and(|home| {
+                        Self::same_namespace(namespace(term.as_str()), home)
                     })
                 })
                 .or_else(|| terms.first())
@@ -213,6 +312,18 @@ impl TermAnchors {
             }
         }
         Self(anchors)
+    }
+
+    /// Whether a namespace is the naming IRI, ignoring one trailing `/` or
+    /// `#`.
+    fn same_namespace(namespace: &str, naming: &str) -> bool {
+        let trim = |iri: &str| {
+            iri.strip_suffix('/')
+                .or_else(|| iri.strip_suffix('#'))
+                .unwrap_or(iri)
+                .to_owned()
+        };
+        trim(namespace) == trim(naming)
     }
 
     /// The anchor of a term of the page.

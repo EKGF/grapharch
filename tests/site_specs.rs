@@ -66,7 +66,7 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
     let data = html(&site, "data/index.html");
     assert!(!data.contains("publication.ttl"), "{data}");
     let ontology = std::fs::read_to_string(
-        site.join("data/ontologies/example.org_finance/index.html"),
+        site.join("data/ontologies/finance/index.html"),
     )?;
     assert!(
         ontology.contains("Finance ontology"),

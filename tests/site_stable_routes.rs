@@ -42,20 +42,31 @@ async fn data_routes_are_stable_and_collision_free() -> Result<()> {
     }
     // Ontology and concept scheme pages are routed by their IRIs, whatever
     // kind of model the file is classified as.
-    let harbour = page(&site, "data/ontologies/example.org_harbour");
+    let harbour = page(&site, "data/ontologies/harbour");
     assert!(sidebar(&harbour).contains("Harbour ontology"));
+    assert!(exists(&site, "data/ontologies/harbour-shapes"));
+    assert!(!exists(&site, "data/shapes/harbour-shapes"));
+    assert!(exists(&site, "data/taxonomies/vessels"));
+    // The slug is readable: a declared ga:slug, else the preferred prefix,
+    // else the meaningful words of the IRI path.
+    assert!(exists(&site, "data/ontologies/freight"));
+    assert!(exists(&site, "data/ontologies/ports"));
     assert!(exists(
         &site,
-        "data/ontologies/example.org_harbour-shapes"
+        "data/ontologies/fibo-fnd-relations"
     ));
-    assert!(!exists(
-        &site,
-        "data/shapes/example.org_harbour-shapes"
-    ));
-    assert!(exists(
-        &site,
-        "data/taxonomies/example.org_vessels"
-    ));
+    // A second ontology reading `harbour` takes a short hash.
+    let others: Vec<String> = std::fs::read_dir(site.join("data/ontologies"))?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("harbour-") && name != "harbour-shapes")
+        .collect();
+    assert_eq!(others.len(), 1, "{others:?}");
+    assert_eq!(
+        others[0].len(),
+        "harbour-".len() + 6,
+        "{others:?}"
+    );
     // Terms are anchored by local name; the one outside the page's own
     // namespace that shares it is qualified.
     let anchors = ids(&harbour);
