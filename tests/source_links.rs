@@ -61,6 +61,17 @@ async fn repository(root: &Path, setting: &str, page: &str) -> Result<String> {
 }
 
 async fn build(root: &Path) -> Result<PathBuf> {
+    build_with(
+        root,
+        grapharch::publication::build_policy::BuildPolicy::Lenient,
+    )
+    .await
+}
+
+async fn build_with(
+    root: &Path,
+    policy: grapharch::publication::build_policy::BuildPolicy,
+) -> Result<PathBuf> {
     let built = website::collect(
         &root.join("docs"),
         &root.join("project.ttl"),
@@ -76,6 +87,7 @@ async fn build(root: &Path) -> Result<PathBuf> {
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_policy(policy)
         .render(&built.plan, &output)
         .await?
     else {
@@ -115,7 +127,12 @@ async fn uncollected_repository_files_link_to_the_source_commit() -> Result<()>
 async fn uncollected_links_without_the_setting_name_it() -> Result<()> {
     let source = tempfile::tempdir()?;
     repository(source.path(), "", LINKING_PAGE).await?;
-    let error = build(source.path()).await.expect_err("unresolved link");
+    let error = build_with(
+        source.path(),
+        grapharch::publication::build_policy::BuildPolicy::FailFast,
+    )
+    .await
+    .expect_err("unresolved link");
     let message = format!("{error:#}");
     assert!(
         message.contains("unresolved documentation link"),
@@ -134,11 +151,42 @@ async fn source_links_stay_inside_the_repository() -> Result<()> {
         "# Usage\n\nSee [outside](../../../outside.txt).\n",
     )
     .await?;
-    let error = build(source.path()).await.expect_err("traversal rejected");
+    let error = build_with(
+        source.path(),
+        grapharch::publication::build_policy::BuildPolicy::FailFast,
+    )
+    .await
+    .expect_err("traversal rejected");
     let message = format!("{error:#}");
     assert!(
         message.contains("outside the repository"),
         "{message}"
     );
+    // Lenient: never linked outside the repository; text plus an issue.
+    let site = build(source.path()).await?;
+    let report = std::fs::read_to_string(site.join("quality-issues.html"))?;
+    assert!(
+        report.contains("unresolved-reference"),
+        "{report}"
+    );
+    assert!(!walk_contains(&site, "outside.txt\""));
     Ok(())
+}
+
+/// Whether any published HTML page links `needle`.
+fn walk_contains(dir: &Path, needle: &str) -> bool {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            let path = entry.path();
+            if path.is_dir() {
+                walk_contains(&path, needle)
+            } else {
+                path.extension().is_some_and(|ext| ext == "html") &&
+                    std::fs::read_to_string(&path)
+                        .is_ok_and(|html| html.contains(needle))
+            }
+        })
 }

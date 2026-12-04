@@ -156,13 +156,12 @@ pub(super) async fn failure(
                 stage:          "plan",
                 input_revision: Some(revision),
             },
-            Diagnostic {
-                severity:        Severity::Error,
-                code:            "publication-requirement-failed".into(),
-                message:         format!("{error:#}"),
-                reference:       target.as_str().into(),
-                source_fragment: None,
-            },
+            Diagnostic::new(
+                Severity::Error,
+                "publication-requirement-failed",
+                format!("{error:#}"),
+                target.as_str(),
+            ),
         )
         .await?;
     Ok(error)

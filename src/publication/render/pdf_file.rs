@@ -48,7 +48,7 @@ impl Publisher {
             let theme = super::typst::theme(plan).await?;
             files.extend(super::cover::write_logo(plan, &theme, &stage).await?);
             let diagnostics =
-                super::content::write(plan, &stage, self.failure_mode).await?;
+                super::content::write(plan, &stage, self.policy).await?;
             let pdf = self.compile(&stage).await?;
             tokio::fs::write(stage.join(&name), pdf).await?;
             files.push(crate::publication::icon::write_licenses(&stage).await?);
@@ -57,7 +57,7 @@ impl Publisher {
             manifest.files = vec![name.clone()];
             manifest.pdf = Some(name.clone());
             manifest.diagnostics = diagnostics;
-            manifest.failure_mode = self.failure_mode;
+            manifest.policy = self.policy;
             tokio::fs::write(
                 stage.join("manifest.yaml"),
                 serde_yaml::to_string(&manifest)?,

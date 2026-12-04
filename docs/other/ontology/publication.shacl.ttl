@@ -223,7 +223,10 @@ ga:DiagnosticShape a sh:NodeShape ;
     sh:property [ sh:path ga:fragment ; sh:class ga:Fragment ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:about ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:inputRevision ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:sourceFragment ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .
+    sh:property [ sh:path ga:sourceFragment ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourceFile ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourceLine ; sh:datatype xsd:positiveInteger ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:suggestedFix ; sh:datatype xsd:string ; sh:maxCount 1 ] .
 
 ga:PageShape a sh:NodeShape ;
     sh:name "Page shape"@en ; sh:targetClass ga:Page ; sh:nodeKind sh:IRI ;

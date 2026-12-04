@@ -178,16 +178,19 @@ impl DefinedPublication {
     }
 
     /// Render every specification into the website directory `site`, whose
-    /// title the specification pages' site bar shows.
+    /// title the specification pages' site bar shows, under `policy`. Returns
+    /// every specification's quality issues.
     pub(in crate::publication::quick_build) async fn render(
         &self,
         site: &Path,
         title: &str,
         project: &NamedNode,
-    ) -> Result<()> {
+        policy: crate::publication::build_policy::BuildPolicy,
+    ) -> Result<Vec<crate::publication::diagnostics::Diagnostic>> {
         let landing = SpecificationFacts::of(project, &self.builds)
             .await?
             .has_landing();
+        let mut issues = Vec::new(); // bounded: each publication's 1024-issue budget.
         for placed in &self.builds {
             let editions: Vec<(String, EditionRoute)> = self
                 .builds
@@ -202,8 +205,12 @@ impl DefinedPublication {
                     Some((title, other.edition()?.route.clone()))
                 })
                 .collect(); // bounded: the placed builds.
-            placed.render(site, title, landing, &editions).await?;
+            issues.extend(
+                placed
+                    .render(site, title, landing, &editions, policy)
+                    .await?,
+            );
         }
-        Ok(())
+        Ok(issues)
     }
 }

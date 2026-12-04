@@ -3,10 +3,9 @@
 //! URL, served from the website's own copy, or not loaded at all.
 use {
     super::catalog::{Catalog, Page},
-    crate::publication::reference::{
-        ReferenceClassifier,
-        ReferenceKind,
-        RemoteImageState,
+    crate::publication::{
+        diagnostics::{Diagnostic, Severity, SourceLocation},
+        reference::{ReferenceClassifier, ReferenceKind, RemoteImageState},
     },
     anyhow::Result,
 };
@@ -36,11 +35,15 @@ impl RemoteImageUse {
             return Ok(Self::Collected);
         }
         let lookup = super::reference_lookup::PageLookup { page, catalog };
-        let classification = ReferenceClassifier::new(
-            &lookup,
-            catalog.link_policy,
-        )
-        .classify(value, &page.source, &page.route, true)?;
+        let classification = ReferenceClassifier::new(&lookup).classify(
+            value,
+            &page.source,
+            &page.route,
+            true,
+        )?;
+        if let Some(issue) = classification.issue(value, &page.source) {
+            catalog.issues.report(issue)?;
+        }
         catalog
             .recorder
             .record(&page.source, value, &classification)?;
@@ -50,22 +53,24 @@ impl RemoteImageUse {
                     classification.href.unwrap_or_else(|| value.to_owned()),
                 )
             },
+            // Reported as a quality issue when it was classified.
             ReferenceKind::RemoteImage(RemoteImageState::Disallowed) => {
-                tracing::warn!(
-                    code = "remote-image-disallowed",
-                    "{}: remote image {value} is not loaded; its host is not \
-                     on the ga:remoteImageSource allowlist",
-                    page.source
-                );
                 Self::Omitted
             },
             ReferenceKind::Asset if !Self::collected(value, page, catalog) => {
-                tracing::warn!(
-                    code = "remote-image-unavailable",
-                    "{}: remote image {value} is not loaded; it was not \
-                     fetched or cached",
-                    page.source
-                );
+                catalog.issues.report(
+                    Diagnostic::new(
+                        Severity::Warning,
+                        "remote-image-unavailable",
+                        format!(
+                            "remote image {value} was not fetched or cached; \
+                             its alternative text is shown instead"
+                        ),
+                        value,
+                    )
+                    .at(SourceLocation::file(&page.source))
+                    .suggest("Build once with network access to cache it"),
+                )?;
                 Self::Omitted
             },
             _ => Self::Collected,

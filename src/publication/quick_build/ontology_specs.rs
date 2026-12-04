@@ -118,9 +118,7 @@ pub(super) async fn publish(
                     }
                     Ok(href.as_str())
                 },
-                Readiness::Configured(_) => {
-                    Ok(href.as_str())
-                },
+                Readiness::Configured(_) => Ok(href.as_str()),
                 Readiness::Gap(gap) => {
                     tracing::warn!(
                         code = gap.code(),

@@ -5,6 +5,8 @@ use {
     crate::publication::{
         RDF_TYPE,
         dataset::identity,
+        diagnostic_graph::Observer,
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         image_assets::{self, MAX_IMAGE_BYTES},
         remote_image::{CacheMode, RemoteImageCache},
         term,
@@ -57,6 +59,15 @@ impl HttpImage {
 
     pub fn id(&self) -> NamedNode { self.id.clone() }
 
+    fn asset(&self) -> ImageAsset<'_> {
+        ImageAsset {
+            project:   &self.project,
+            processor: &self.processor,
+            source:    &self.url,
+            id:        &self.id,
+        }
+    }
+
     async fn fetch(&self) -> Result<(Vec<u8>, String)> {
         self.fetch_bytes().await
     }
@@ -77,43 +88,53 @@ impl Collector for HttpImage {
                 match cache.lookup(&self.url).await? {
                     Some(cached) => cached,
                     None => {
-                        // Offline: an uncached image is absent; rendering
-                        // reports it, and links it where delivery allows.
-                        tracing::warn!(
-                            code = "remote-image-not-cached",
-                            "remote image {} is not cached; an offline build \
-                             does not fetch it",
-                            self.url
-                        );
+                        // Offline: an uncached image is absent, and linked
+                        // where delivery allows.
+                        self.asset()
+                            .observer()
+                            .contribute(
+                                stream,
+                                &self.id,
+                                Diagnostic::new(
+                                    Severity::Warning,
+                                    "remote-image-not-cached",
+                                    format!(
+                                        "remote image {} is not cached and an \
+                                         offline build does not fetch it; it \
+                                         is linked instead of embedded",
+                                        self.url
+                                    ),
+                                    self.url.as_str(),
+                                )
+                                .suggest(
+                                    "Build once without --offline to cache \
+                                     the image",
+                                ),
+                            )
+                            .await?;
                         return Ok("remote-image-not-cached-v1".into());
                     },
                 }
             },
             Some((cache, CacheMode::Network)) => {
                 let (bytes, mime) = self.fetch().await?;
-                image_assets::validate(&bytes, &mime)?;
+                if image_assets::validate(&bytes, &mime).is_err() {
+                    return self
+                        .asset()
+                        .write_checked(&bytes, &mime, stream)
+                        .await;
+                }
                 cache.store(&self.url, &bytes, &mime).await?
             },
             None => {
                 let (bytes, mime) = self.fetch().await?;
-                return ImageAsset {
-                    project:   &self.project,
-                    processor: &self.processor,
-                    source:    &self.url,
-                    id:        &self.id,
-                }
-                .write(&bytes, &mime, stream)
-                .await;
+                return self.asset().write_checked(&bytes, &mime, stream).await;
             },
         };
-        let revision = ImageAsset {
-            project:   &self.project,
-            processor: &self.processor,
-            source:    &self.url,
-            id:        &self.id,
-        }
-        .write(&cached.bytes, &cached.mime, stream)
-        .await?;
+        let revision = self
+            .asset()
+            .write_checked(&cached.bytes, &cached.mime, stream)
+            .await?;
         stream
             .write(Quad::new(
                 self.id.clone(),
@@ -193,7 +214,58 @@ pub(crate) struct ImageAsset<'a> {
     pub source:    &'a str,
     pub id:        &'a NamedNode,
 }
+/// Stable diagnostic code of an image that failed validation and was skipped.
+pub(crate) const INVALID_IMAGE: &str = "invalid-image-skipped";
+
 impl ImageAsset<'_> {
+    /// Who reports this image's quality issues.
+    pub(crate) fn observer(&self) -> Observer<'_> {
+        Observer {
+            project:   self.project,
+            processor: self.processor,
+            source:    self.source,
+        }
+    }
+
+    /// Retain the image, or, when it fails validation, skip it with an
+    /// `invalid-image-skipped` issue: its references then show their
+    /// alternative text.
+    pub async fn write_checked(
+        &self,
+        bytes: &[u8],
+        mime: &str,
+        stream: &mut ContributionStream,
+    ) -> Result<String> {
+        if let Err(error) = image_assets::validate_with(
+            bytes,
+            mime,
+            image_assets::SvgRemoteImages::Https,
+        ) {
+            self.observer()
+                .contribute(
+                    stream,
+                    self.id,
+                    Diagnostic::new(
+                        Severity::Error,
+                        INVALID_IMAGE,
+                        format!(
+                            "{error:#}; the image is not published and its \
+                             references show their alternative text"
+                        ),
+                        self.id.as_str(),
+                    )
+                    .at(SourceLocation::file(self.source))
+                    .suggest(
+                        "Re-export the image as a self-contained SVG, PNG or \
+                         JPEG without scripts or external resources",
+                    ),
+                )
+                .await?;
+            return Ok(format!("skipped-image-v1:{}", self.source));
+        }
+        self.write(bytes, mime, stream).await
+    }
+
     fn quad(
         &self,
         subject: &NamedNode,

@@ -553,7 +553,7 @@ mod recovery_tests {
             renderer:       "html".into(),
             job:            Uuid::new_v4().to_string(),
             diagnostics:    Vec::new(),
-            failure_mode:   Default::default(),
+            policy:         Default::default(),
             books:          Vec::new(),
             pdf:            None,
             rdf:            None,
@@ -653,7 +653,7 @@ mod recovery_tests {
                 books: Vec::new(),
                 pdf: None,
                 rdf: None,
-                failure_mode: Default::default(),
+                policy: Default::default(),
                 diagnostics: Vec::new(),
             };
             fs::write(

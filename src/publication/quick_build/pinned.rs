@@ -62,13 +62,11 @@ pub(crate) async fn collect(
         .await;
     let project = identity("quick-project", &[source]);
     let repository = super::plain::Repository {
-        name:     facts.name(),
-        package:  facts.has_package(),
-        web:      facts.forge.as_ref().map(|forge| forge.web_url()),
-        policy:   crate::publication::reference::LinkPolicy::Lenient,
-        headings: crate::publication::heading_policy::HeadingPolicy::Lenient,
+        name:    facts.name(),
+        package: facts.has_package(),
+        web:     facts.forge.as_ref().map(|forge| forge.web_url()),
         // A pinned build reads remote images only from the cache.
-        images:   crate::publication::remote_image::CacheMode::CacheOnly,
+        images:  crate::publication::remote_image::CacheMode::CacheOnly,
     };
     let mut extra = extra;
     if let Some(rust) =

@@ -3,6 +3,7 @@
 use {
     super::{
         RDF_TYPE,
+        build_policy::BuildPolicy,
         collect::{
             Collector,
             RdfFile,
@@ -11,7 +12,6 @@ use {
         },
         dataset::Dataset,
         definitions::{objects, text},
-        diagnostics::FailureMode,
         render::Publisher,
         revision_build::PublicationUrl,
         showcase_configuration::ShowcaseConfiguration,
@@ -217,13 +217,12 @@ async fn collect_at(
                     stage: "showcase-verification",
                     input_revision: Some(&observed),
                 },
-                super::diagnostics::Diagnostic {
-                    severity:        super::diagnostics::Severity::Error,
-                    code:            "showcase-build-failed".into(),
-                    message:         error.clone(),
-                    reference:       report.id.clone(),
-                    source_fragment: None,
-                },
+                super::diagnostics::Diagnostic::new(
+                    super::diagnostics::Severity::Error,
+                    "showcase-build-failed",
+                    error.clone(),
+                    report.id.clone(),
+                ),
             )
             .await?;
         }
@@ -330,18 +329,16 @@ async fn build_case(
         },
         ShowcaseRunner::W3cSpecification => showcases::w3c(&source).await?,
     };
-    let mode = if case.expected.is_empty() {
-        FailureMode::FailFast
-    } else {
-        FailureMode::KeepGoing
-    };
+    // Every showcase renders through its issues; its error-severity issues
+    // must then be exactly its declared ga:expectedDiagnostic codes.
+    let policy = BuildPolicy::Lenient;
     let output = stage.join(&case.key);
     tokio::fs::create_dir_all(&output).await?;
     let output = tokio::fs::canonicalize(output).await?;
     let publications = showcases::publish(
         &Publisher::new(child.clone())
             .with_edition(crate::publication::pdf_name::Edition::Default)
-            .with_failure_mode(mode),
+            .with_policy(policy),
         &plans,
         &output,
     )

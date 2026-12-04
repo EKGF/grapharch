@@ -103,15 +103,6 @@ impl Collector for MkDocs {
             q(&self.project, "type", term("Project")),
             title(&self.project, &config.title),
             q(&self.project, "contentSource", lit(&config.docs)),
-            // MkDocs renders headings that skip a level as authored.
-            q(
-                &self.project,
-                crate::publication::heading_policy::POLICY_SETTING,
-                term(
-                    crate::publication::heading_policy::HeadingPolicy::Lenient
-                        .term(),
-                ),
-            ),
             q(&self.project, "target", self.target.clone()),
             q(&self.target, "type", term("Target")),
             q(&self.target, "scope", scope.clone()),

@@ -29,14 +29,12 @@ impl Decoration {
                 code,
                 context.revision.as_str(),
             ]);
-            let diagnostic = crate::publication::diagnostics::Diagnostic {
-                severity:
-                    crate::publication::diagnostics::Severity::Warning,
-                code:            code.clone(),
-                message:         message.clone(),
-                reference:       context.about.as_str().into(),
-                source_fragment: None,
-            };
+            let diagnostic = crate::publication::diagnostics::Diagnostic::new(
+                crate::publication::diagnostics::Severity::Info,
+                code.clone(),
+                message.clone(),
+                context.about.as_str(),
+            );
             quads.extend(
                 crate::publication::diagnostic_graph::quads(
                     context,

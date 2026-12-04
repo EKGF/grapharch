@@ -22,7 +22,9 @@ impl PlacedBuild {
         title: &str,
         landing: bool,
         editions: &[(String, EditionRoute)],
-    ) -> Result<()> {
+        policy: crate::publication::build_policy::BuildPolicy,
+    ) -> Result<Vec<crate::publication::diagnostics::Diagnostic>> {
+        let mut issues = Vec::new(); // bounded: each target's 1024-issue budget.
         let own = self.edition().map(|edition| edition.route.clone());
         let parent = site
             .parent()
@@ -34,6 +36,7 @@ impl PlacedBuild {
             let up = "../".repeat(placed.route.as_str().matches('/').count());
             let publisher = Publisher::new(self.dataset().clone())
                 .with_edition(Edition::Default)
+                .with_policy(policy)
                 .with_site_bar(SiteBar {
                     site:     title.to_owned(),
                     home:     format!("{up}index.html"),
@@ -61,7 +64,7 @@ impl PlacedBuild {
             else {
                 bail!("specification publication was superseded")
             };
-            publication.manifest.ensure_publishable()?;
+            issues.extend(publication.manifest.diagnostics.iter().cloned());
             let output = staging.path().join(&placed.target.destination);
             let destination =
                 site.join(placed.route.as_str().trim_end_matches('/'));
@@ -93,6 +96,6 @@ impl PlacedBuild {
                     })?;
             }
         }
-        Ok(())
+        Ok(issues)
     }
 }

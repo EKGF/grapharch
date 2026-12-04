@@ -177,9 +177,13 @@ async fn unsupported_markdown_does_not_replace_the_last_successful_output()
         &temp.path().join("bad.ttl"),
     )
     .await?;
+    // A run that stops never replaces the last successful output.
     assert!(
-        Publisher::new(dataset)
+        Publisher::new(dataset.clone())
             .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_policy(
+                grapharch::publication::build_policy::BuildPolicy::FailFast,
+            )
             .render(&bad, temp.path())
             .await
             .is_err()
@@ -188,6 +192,24 @@ async fn unsupported_markdown_does_not_replace_the_last_successful_output()
         old_page,
         tokio::fs::read(target.join("index.html")).await?
     );
+    // A lenient run publishes a complete generation: the HTML is dropped,
+    // never rendered, and reported.
+    let PublishOutcome::Published(publication) = Publisher::new(dataset)
+        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .render(&bad, temp.path())
+        .await?
+    else {
+        panic!("published")
+    };
+    assert!(
+        publication
+            .manifest
+            .diagnostics
+            .iter()
+            .any(|issue| issue.code == "raw-html-dropped")
+    );
+    let page = tokio::fs::read_to_string(target.join("index.html")).await?;
+    assert!(!page.contains("<script>throw"));
     Ok(())
 }
 
@@ -325,7 +347,7 @@ async fn markdown_heading_depth_is_relative_to_its_component_without_numbering_g
 }
 
 #[tokio::test]
-async fn skipped_heading_levels_are_rejected_instead_of_publishing_zero_numbered_sections()
+async fn skipped_heading_levels_stop_a_fail_fast_build_instead_of_publishing_zero_numbered_sections()
 -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let (dataset, plan, _) = plans(
@@ -333,27 +355,31 @@ async fn skipped_heading_levels_are_rejected_instead_of_publishing_zero_numbered
         &temp.path().join("project.ttl"),
     )
     .await?;
+    let error = Publisher::new(dataset)
+        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_policy(
+            grapharch::publication::build_policy::BuildPolicy::FailFast,
+        )
+        .render(&plan, temp.path())
+        .await
+        .err()
+        .expect("fail-fast stops at the skipped level");
     assert!(
-        Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
-            .render(&plan, temp.path())
-            .await
-            .is_err()
+        format!("{error:#}").contains("markdown-heading-level-skipped"),
+        "{error:#}"
     );
     Ok(())
 }
 
 #[tokio::test]
-async fn lenient_heading_policy_publishes_skipped_levels_with_a_well_formed_outline()
+async fn skipped_heading_levels_publish_with_a_well_formed_outline_and_an_issue()
 -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let (dataset, _, plan) = plans_declaring(
         Dataset::memory()?,
         "### Lead\n\nProse.\n\n## Parent\n\n#### Skipped level\n\nProse.",
         &temp.path().join("project.ttl"),
-        "\nex:ontology-project \
-         <https://ekgf.org/ontology/grapharch#headingPolicy> \
-         <https://ekgf.org/ontology/grapharch#LenientHeadings> .",
+        "",
     )
     .await?;
     let target = directory(
@@ -383,6 +409,10 @@ async fn lenient_heading_policy_publishes_skipped_levels_with_a_well_formed_outl
     };
     assert_eq!(level(lead), level(parent), "{source}");
     assert_eq!(level(skipped), level(parent) + 1, "{source}");
+    assert!(
+        source.contains("markdown-heading-level-skipped"),
+        "the PDF's quality appendix reports the skipped level"
+    );
     Ok(())
 }
 

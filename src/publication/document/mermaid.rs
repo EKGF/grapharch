@@ -15,8 +15,9 @@ use {
     std::collections::BTreeSet,
 };
 
-/// A Mermaid diagram of a kind the native layout does not draw. A lenient
-/// build keeps its fenced source as a code block and records a warning.
+/// A Mermaid diagram of a kind the native layout does not draw. It is kept as
+/// its fenced source with an `unsupported-mermaid-diagram` quality issue; the
+/// build policy decides what the issue does.
 #[derive(Debug)]
 pub(crate) struct UnsupportedMermaid(String);
 
@@ -177,7 +178,6 @@ impl MermaidDocumentor {
         body: &str,
         writer: &GraphWriter,
         assets: &mut BTreeSet<NamedNode>,
-        lenient: bool,
     ) -> Result<bool> {
         ensure!(
             body.len() <= 1024 * 1024,
@@ -215,10 +215,9 @@ impl MermaidDocumentor {
                 let asset = NamedNode::new(crate::publication::mermaid::id(&code))?;
                 if !assets.contains(&asset) {
                     ensure!(assets.len() < 256, "Mermaid publication exceeds 256 assets");
-                    // A lenient build keeps an undrawable diagram as its
-                    // source before any drawing is attempted.
-                    if lenient && let Some(unsupported) = UnsupportedMermaid::of(&code) {
-                        eprintln!("warning: {fragment}: {unsupported}; the diagram is shown as its source");
+                    // An undrawable diagram stays as its source, with an
+                    // issue, before any drawing is attempted.
+                    if let Some(unsupported) = UnsupportedMermaid::of(&code) {
                         self.warn(&mut stream, fragment, &asset, &unsupported).await?;
                         continue;
                     }
@@ -273,15 +272,19 @@ impl MermaidDocumentor {
             processor: identity("mermaid-documentor", &[&self.project]),
             source:    fragment.as_str().into(),
         };
-        let diagnostic = crate::publication::diagnostics::Diagnostic {
-            severity:        crate::publication::diagnostics::Severity::Warning,
-            code:            "unsupported-mermaid-diagram".into(),
-            message:         format!(
-                "{unsupported}; the diagram is shown as its source"
+        let diagnostic = crate::publication::diagnostics::Diagnostic::new(
+            crate::publication::diagnostics::Severity::Warning,
+            "unsupported-mermaid-diagram",
+            format!(
+                "{unsupported}; the diagram ({asset}) is shown as its source"
             ),
-            reference:       format!("{asset} in {fragment}"),
-            source_fragment: Some(fragment.as_str().into()),
-        };
+            fragment.as_str(),
+        )
+        .in_fragment(fragment.as_str())
+        .suggest(
+            "Draw the diagram as a Mermaid flowchart, or include it as an SVG \
+             image",
+        );
         for quad in crate::publication::diagnostic_graph::quads(
             &context,
             id.as_str(),
@@ -328,17 +331,6 @@ impl Documentor for MermaidDocumentor {
                  FILTER(CONTAINS(?body, \"mermaid\")) }} LIMIT 8193"
             ))
             .await?;
-        // The policy is a build default, not collected content.
-        let settings = RevisionView::new(
-            self.dataset.clone(),
-            self.dataset.snapshot_for(&self.project).await?,
-        );
-        let lenient = crate::publication::reference::LinkPolicy::read(
-            &settings,
-            &NamedNode::new(&self.project)?,
-        )
-        .await? ==
-            crate::publication::reference::LinkPolicy::Lenient;
         // bounded: at most 8192 fragment identities and 256 retained assets.
         let mut fragments = BTreeSet::new();
         let mut assets = BTreeSet::new();
@@ -356,13 +348,7 @@ impl Documentor for MermaidDocumentor {
                 anyhow::bail!("Markdown body must be a literal")
             };
             if self
-                .fragment(
-                    fragment,
-                    body.value(),
-                    writer,
-                    &mut assets,
-                    lenient,
-                )
+                .fragment(fragment, body.value(), writer, &mut assets)
                 .await?
             {
                 fragments.insert(fragment.clone());

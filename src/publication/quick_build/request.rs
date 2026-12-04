@@ -9,10 +9,10 @@ use {
         plain::{Repository, plain},
     },
     crate::publication::{
+        build_policy::BuildPolicy,
         collect::{Collector, RdfFile, source_checkout::SourceCheckout},
         dataset::{Dataset, identity},
         plan::ResolvedPlan,
-        reference::LinkPolicy,
         render::{PublishOutcome, Publisher},
         repository::{
             ForgeAccess,
@@ -49,14 +49,10 @@ pub struct BuildOptions {
     /// Never ask the forge API; use Git and package manifests only.
     #[arg(long)]
     pub offline:     bool,
-    /// Fail on the first broken link instead of rendering it as text, and on
-    /// a Markdown heading that skips a level.
-    #[arg(long)]
-    pub strict:      bool,
 }
 
 impl BuildOptions {
-    /// Git and manifests only, lenient links: reproducible and network-free.
+    /// Git and manifests only: reproducible and network-free.
     pub fn offline() -> Self { Self { offline: true, ..Self::default() } }
 
     /// An offline build reads remote images only from the cache.
@@ -73,18 +69,22 @@ impl BuildOptions {
 
 impl BuildRequest {
     /// Collect, plan, and publish; invalid explicit configuration is never
-    /// ignored.
-    pub async fn build(&self) -> Result<()> {
+    /// ignored. Content and source errors become quality issues; `policy`
+    /// decides, after all output is written, whether they fail the build.
+    pub async fn build(&self, policy: BuildPolicy) -> Result<()> {
         let (dataset, plan, specifications) =
             self.collect_publication().await?;
         let PublishOutcome::Published(publication) =
             Publisher::new(dataset.clone())
                 .with_edition(crate::publication::pdf_name::Edition::Default)
+                .with_policy(policy)
                 .render(&plan, &self.output)
                 .await?
         else {
             anyhow::bail!("publication was superseded")
         };
+        // bounded: each specification publication's issue budget.
+        let mut extra_issues = Vec::new();
         if let Some(specifications) = &specifications {
             let project = crate::publication::view::RevisionView::new(
                 dataset.clone(),
@@ -98,8 +98,8 @@ impl BuildRequest {
             );
             let title =
                 crate::publication::render::page_title(&view, &project).await?;
-            specifications
-                .render(&publication.directory, &title, &project)
+            extra_issues = specifications
+                .render(&publication.directory, &title, &project, policy)
                 .await?;
         }
         let graph = self.output.join("documentation.nq");
@@ -127,7 +127,7 @@ impl BuildRequest {
                 .await?
                 .display()
         );
-        Ok(())
+        publication.conclude_with(&extra_issues)
     }
 
     /// Retain the complete plan so it can be rendered after source removal.
@@ -286,20 +286,10 @@ impl BuildRequest {
             extra.push(Arc::new(specifications));
         }
         let repository = Repository {
-            name:     facts.name(),
-            package:  facts.has_package(),
-            web:      facts.forge.as_ref().map(|forge| forge.web_url()),
-            policy:   if self.options.strict {
-                LinkPolicy::Strict
-            } else {
-                LinkPolicy::Lenient
-            },
-            headings: if self.options.strict {
-                crate::publication::heading_policy::HeadingPolicy::Strict
-            } else {
-                crate::publication::heading_policy::HeadingPolicy::Lenient
-            },
-            images:   self.options.image_cache_mode(),
+            name:    facts.name(),
+            package: facts.has_package(),
+            web:     facts.forge.as_ref().map(|forge| forge.web_url()),
+            images:  self.options.image_cache_mode(),
         };
         if source == inventory.root &&
             let Some(rust) = RustSource::new(

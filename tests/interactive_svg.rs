@@ -134,8 +134,11 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
     )
     .await?;
     let output = tempfile::tempdir()?;
-    let error = match Publisher::new(collected.dataset)
+    let error = match Publisher::new(collected.dataset.clone())
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_policy(
+            grapharch::publication::build_policy::BuildPolicy::FailFast,
+        )
         .render(&collected.plan, output.path())
         .await
     {
@@ -145,6 +148,24 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
     assert!(format!("{error:#}").contains("unresolved documentation link"));
     assert!(
         !tokio::fs::try_exists(output.path().join("site/index.html")).await?
+    );
+    // A lenient build publishes the complete site and reports the link.
+    let grapharch::publication::render::PublishOutcome::Published(site) =
+        Publisher::new(collected.dataset)
+            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .render(&collected.plan, output.path())
+            .await?
+    else {
+        panic!("published")
+    };
+    assert!(
+        site.manifest
+            .diagnostics
+            .iter()
+            .any(|issue| issue.code == "unresolved-reference")
+    );
+    assert!(
+        tokio::fs::try_exists(output.path().join("site/index.html")).await?
     );
     Ok(())
 }

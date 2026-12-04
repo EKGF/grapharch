@@ -30,6 +30,9 @@ pub(super) struct Header {
     pub(super) software:             Option<super::software::Software>,
     /// The project family whose strip tops the two-level header.
     pub(super) umbrella:             Option<site_chrome::Umbrella>,
+    /// Quality issues known before any page renders; the Repository section
+    /// and the footer link the quality-issues report when there are any.
+    pub(super) quality_issues:       usize,
 }
 
 impl Header {
@@ -80,16 +83,37 @@ impl Header {
         if self.repository_area.is_none() {
             return String::new()
         }
-        crate::publication::repository::topic::Topic::ALL
-            .into_iter()
-            .map(|topic| {
-                format!(
-                    "<a href=\"{prefix}{}\">{}</a>",
-                    topic.route(),
-                    super::super::markup::html_escape(topic.title())
-                )
-            })
-            .collect()
+        let mut links: String =
+            crate::publication::repository::topic::Topic::ALL
+                .into_iter()
+                .map(|topic| {
+                    format!(
+                        "<a href=\"{prefix}{}\">{}</a>",
+                        topic.route(),
+                        super::super::markup::html_escape(topic.title())
+                    )
+                })
+                .collect();
+        links.push_str(&self.quality_link(prefix));
+        links
+    }
+
+    /// A link to the quality-issues report with its count, or nothing when
+    /// the publication has no issues.
+    pub(super) fn quality_link(&self, prefix: &str) -> String {
+        if self.quality_issues == 0 {
+            return String::new()
+        }
+        format!(
+            "<a href=\"{prefix}{}\">{}</a>",
+            crate::publication::render::QUALITY_REPORT,
+            self.quality_title()
+        )
+    }
+
+    /// The report's navigation title, with its issue count.
+    pub(super) fn quality_title(&self) -> String {
+        format!("Quality issues ({})", self.quality_issues)
     }
 
     pub(super) fn documentation_links(&self, prefix: &str) -> String {

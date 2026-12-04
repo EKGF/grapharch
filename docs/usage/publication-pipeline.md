@@ -253,10 +253,10 @@ No command above deploys a website or claims OMG template compliance.
 
 ### Execution policy and diagnostic fragments
 
-`--fail-fast` is the default; `--keep-going` explicitly requests continued
-independent work. The flags are global and mutually exclusive. Collector batches
-expose the same policy through `collect_all_with_mode`, returning completed-input
-and error counts. A failed source still blocks assembly of a clean revision.
+The [build policy](build-policy.md) is lenient by default: content and source
+errors become quality issues and the output is published. `--strict[=SEVERITY]`
+and `--fail-fast` are global and mutually exclusive. A collector that cannot
+produce its source at all still fails and blocks assembly of a clean revision.
 
 Collection and publication failures are retained as `ga:Diagnostic` resources,
 with severity, stable code, message, reference, affected fragment when known,
@@ -267,10 +267,10 @@ live in `urn:grapharch:publications`. These derived graphs do not advance source
 contribution heads or change the source revision being diagnosed.
 
 The specification renderer includes an errors addendum in HTML and PDF when
-explicit keep-going rendering encounters supported reference errors. Its manifest
-records diagnostics and execution policy; the job becomes `published-with-errors`.
-The CLI exits unsuccessfully even when a diagnostic preview was produced. Fatal
-parsing, storage, or compilation failures remain hard errors.
+rendering encounters unresolved references. Its manifest records the issues and
+the build policy; the job becomes `published-with-errors`. A `--strict` build
+exits unsuccessfully after producing the preview. Fatal parsing, storage, or
+compilation failures remain hard errors.
 
 The dedicated specification renderer produces `index.html`, `style.css`,
 `main.typ`, and `document.pdf` from the same pinned plan. The HTML PDF icon links

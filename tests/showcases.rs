@@ -359,8 +359,8 @@ async fn w3c_showcase_includes_its_collected_authority_assets()
     support::publish(
         &Publisher::new(dataset)
             .with_edition(grapharch::publication::pdf_name::Edition::Default)
-            .with_failure_mode(
-                grapharch::publication::diagnostics::FailureMode::KeepGoing,
+            .with_policy(
+                grapharch::publication::build_policy::BuildPolicy::Lenient,
             ),
         &plans,
         temp.path(),

@@ -95,11 +95,9 @@ const DEFINITIONS: &str = r#"
 "#;
 
 #[tokio::test]
-async fn unsupported_or_malformed_mermaid_fails_collection()
--> anyhow::Result<()> {
+async fn malformed_or_unsafe_mermaid_fails_collection() -> anyhow::Result<()> {
     for code in [
         "flowchart LR\n A[unclosed",
-        "sequenceDiagram\n Alice->>Bob: Hello",
         "flowchart LR\n A --> B\n click A \"https://example.org\"",
     ] {
         let source = tempfile::tempdir()?;
@@ -124,9 +122,45 @@ async fn unsupported_or_malformed_mermaid_fails_collection()
             )
             .await
             .is_err(),
-            "unsupported or unsafe Mermaid must fail: {code}"
+            "malformed or unsafe Mermaid must fail: {code}"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn unsupported_mermaid_kinds_are_kept_as_source_with_an_issue()
+-> anyhow::Result<()> {
+    let source = tempfile::tempdir()?;
+    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
+    tokio::fs::write(
+        source.path().join("index.md"),
+        "---\ntitle: Diagram\ngrapharch:\n  subject: \
+         urn:diagram:architecture\n---\n# \
+         Diagram\n\n```mermaid\nsequenceDiagram\n Alice->>Bob: Hello\n```\n",
+    )
+    .await?;
+    let built = website::collect(
+        source.path(),
+        &source.path().join("project.ttl"),
+        "urn:diagram:project",
+        "urn:diagram:site",
+        2,
+    )
+    .await?;
+    let mut rows = built
+        .dataset
+        .select(
+            "SELECT ?d WHERE { GRAPH ?g { ?d \
+             <https://ekgf.org/ontology/grapharch#code> \
+             \"unsupported-mermaid-diagram\" } } LIMIT 1"
+                .into(),
+        )
+        .await?;
+    assert!(
+        rows.next().await?.is_some(),
+        "the issue is recorded"
+    );
     Ok(())
 }
 

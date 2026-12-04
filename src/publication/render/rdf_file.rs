@@ -64,13 +64,7 @@ impl Publisher {
         let plan = RdfPlan::read(self.dataset.clone(), handle).await?;
         let destination =
             files::prepare(&root, &plan.destination, &plan.targets).await?;
-        record::begin(
-            &plan.subject,
-            &destination,
-            &job,
-            self.failure_mode,
-        )
-        .await?;
+        record::begin(&plan.subject, &destination, &job, self.policy).await?;
         let result = self.publish_rdf(&plan, &root, destination, &job).await;
         record::conclude(&plan.subject, &job, result).await
     }
@@ -116,7 +110,7 @@ impl Publisher {
                     .map(|file| file.name.as_str().to_owned())
                     .collect(),
                 books:          Vec::new(),
-                failure_mode:   self.failure_mode,
+                policy:         self.policy,
                 diagnostics:    Vec::new(),
                 pdf:            None,
                 rdf:            Some(RdfPublication {

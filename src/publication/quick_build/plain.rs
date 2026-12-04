@@ -13,7 +13,6 @@ use {
         },
         dataset::{Dataset, identity},
         plan::{ResolvedPlan, TargetPlanner},
-        reference::LinkPolicy,
         repository::resources::Document,
         view::RevisionView,
         writer::GraphWriter,
@@ -25,14 +24,11 @@ use {
 
 /// What the zero-configuration defaults take from the repository facts.
 pub(super) struct Repository {
-    pub(super) name:     Option<String>,
-    pub(super) package:  bool,
-    pub(super) web:      Option<url::Url>,
-    pub(super) policy:   LinkPolicy,
-    /// Whether a Markdown heading may skip a level.
-    pub(super) headings: crate::publication::heading_policy::HeadingPolicy,
+    pub(super) name:    Option<String>,
+    pub(super) package: bool,
+    pub(super) web:     Option<url::Url>,
     /// Whether remote images are fetched or read only from the cache.
-    pub(super) images:   crate::publication::remote_image::CacheMode,
+    pub(super) images:  crate::publication::remote_image::CacheMode,
 }
 
 /// What the selected publication definitions contribute to the site: the
@@ -148,11 +144,7 @@ pub(super) async fn plain(
                         &inventory.root,
                         path,
                     )
-                    .await?
-                    .with_lenient_svg_styles(matches!(
-                        repository.policy,
-                        LinkPolicy::Lenient
-                    )),
+                    .await?,
                 ));
             } else {
                 inputs.push(Arc::new(RdfFile::new(

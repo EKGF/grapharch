@@ -20,7 +20,11 @@ pub(super) fn render(
 ) -> Result<String> {
     let prefix = page.prefix;
     let topic = Area::topic(plan, page.id);
-    let repository_page = Area::contains(plan, page.id);
+    // The quality-issues report joins the Repository section of a site that
+    // has one.
+    let repository_page = Area::contains(plan, page.id) &&
+        (header.repository_area.is_some() ||
+            !Area::is_quality_report(plan, page.id));
     let section_page = header.sections.contains(page.id);
     let active_section = if repository_page {
         ActiveSection::Repository
@@ -39,6 +43,18 @@ pub(super) fn render(
                     ""
                 },
                 esc(item.title())
+            ));
+        }
+        if header.quality_issues > 0 {
+            nav.push_str(&format!(
+                "<li><a href=\"{prefix}{}\"{}>{}</a></li>",
+                crate::publication::render::QUALITY_REPORT,
+                if Area::is_quality_report(plan, page.id) {
+                    " aria-current=\"page\""
+                } else {
+                    ""
+                },
+                esc(&header.quality_title())
             ));
         }
         nav.push_str("</ul>");

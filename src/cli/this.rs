@@ -20,19 +20,38 @@ pub struct Cli {
     #[arg(short, long, value_name = "FILE")]
     pub config: Option<PathBuf>,
 
-    /// Stop on the first error (the default).
-    #[arg(long, global = true, conflicts_with = "keep_going")]
-    pub fail_fast: bool,
+    /// Build everything, then exit nonzero when a quality issue is at or
+    /// above SEVERITY (error, or warning with `--strict=warning`).
+    #[arg(
+        long,
+        global = true,
+        value_name = "SEVERITY",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "error",
+        conflicts_with = "fail_fast"
+    )]
+    pub strict: Option<crate::publication::diagnostics::Severity>,
 
-    /// Continue supported work, report errors, and exit nonzero if any occur.
-    #[arg(long, global = true, conflicts_with = "fail_fast")]
-    pub keep_going: bool,
+    /// Stop at the first content or source error instead of reporting it as
+    /// a quality issue.
+    #[arg(long, global = true, conflicts_with = "strict")]
+    pub fail_fast: bool,
 
     #[command(subcommand)]
     pub command: Option<Commands>,
 }
 
 impl Cli {
+    /// What content and source errors do to this run. Without `--strict` or
+    /// `--fail-fast` they become quality issues and the run succeeds.
+    pub fn policy(&self) -> crate::publication::build_policy::BuildPolicy {
+        crate::publication::build_policy::BuildPolicy::from_flags(
+            self.strict,
+            self.fail_fast,
+        )
+    }
+
     pub fn log_info(&self) {
         if self.verbose.is_present() {
             debug!("The user specified the verbose or silent flag");

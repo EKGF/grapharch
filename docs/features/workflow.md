@@ -41,9 +41,11 @@ complete publication, and files that GraphArch does not own are preserved.
 
 ## Keep failure policy explicit
 
-The default is to stop on an execution error. `--keep-going` enables supported
-diagnostic previews; it does not turn an incomplete release into an approved
-standard. Quality warnings remain visible in the output and manifest.
+A content or source error becomes a quality issue: the build publishes with a
+fallback and reports it. `--strict` fails the build after publishing when issues
+remain, and `--fail-fast` stops at the first one; see the
+[build policy](../usage/build-policy.md). A preview with issues is not an
+approved standard. Issues remain visible in the output, manifest and KG.
 
 Rebuild time depends on source size, queries, and PDF complexity. Large books
 can take materially longer than an HTML-only reference. Continuous file

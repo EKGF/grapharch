@@ -43,19 +43,15 @@ impl TermTableDocumentor {
                 if !missing {
                     continue;
                 }
-                let diagnostic = Diagnostic {
-                    severity:        Severity::Warning,
-                    code:            code.into(),
-                    message:         missing_annotations(
-                        label, definition, "en",
-                    )
-                    .expect("a missing annotation has a message"),
-                    reference:       row.subject.as_str().into(),
-                    source_fragment: self
-                        .fragments()
-                        .details
-                        .map(NamedNode::into_string),
-                };
+                let mut diagnostic = Diagnostic::new(
+                    Severity::Info,
+                    code,
+                    missing_annotations(label, definition, "en")
+                        .expect("a missing annotation has a message"),
+                    row.subject.as_str(),
+                );
+                diagnostic.source_fragment =
+                    self.fragments().details.map(NamedNode::into_string);
                 let job = identity("source-quality", &[
                     row.subject.as_str(),
                     code,

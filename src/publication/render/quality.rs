@@ -4,7 +4,7 @@ mod presentation;
 pub(super) use evidence::EvidenceIndex;
 use {
     crate::publication::{
-        diagnostics::{Diagnostic, Severity},
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         view::RevisionView,
     },
     anyhow::{Result, ensure},
@@ -29,28 +29,50 @@ pub(super) async fn read(
         let Term::NamedNode(id) = &row["value"] else {
             anyhow::bail!("quality diagnostic must be an IRI")
         };
-        ensure!(
-            view.text(id, "severity").await? == "warning",
-            "quality diagnostics must be warnings"
-        );
+        let severity: Severity = view.text(id, "severity").await?.parse()?;
         let source_fragment = match view.optional(id, "sourceFragment").await? {
             Some(Term::NamedNode(fragment)) => Some(fragment.into_string()),
             None => None,
             _ => anyhow::bail!("quality source fragment must be an IRI"),
         };
-        let issue = Diagnostic {
-            severity: Severity::Warning,
-            code: view.text(id, "code").await?,
-            message: view.text(id, "message").await?,
-            reference: view.text(id, "unresolvedReference").await?,
-            source_fragment,
+        let mut issue = Diagnostic::new(
+            severity,
+            view.text(id, "code").await?,
+            view.text(id, "message").await?,
+            view.text(id, "unresolvedReference").await?,
+        );
+        issue.source_fragment = source_fragment;
+        let literal = |term: Option<Term>, name: &str| {
+            match term {
+                None => Ok(None),
+                Some(Term::Literal(value)) => {
+                    Ok(Some(value.value().to_owned()))
+                },
+                Some(_) => {
+                    Err(anyhow::anyhow!(
+                        "quality {name} must be a literal"
+                    ))
+                },
+            }
         };
+        let file = literal(view.optional(id, "sourceFile").await?, "file")?;
+        let line = literal(view.optional(id, "sourceLine").await?, "line")?;
+        issue.location = match (file, line) {
+            (Some(file), Some(line)) => {
+                Some(SourceLocation::line(file, line.parse()?))
+            },
+            (Some(file), None) => Some(SourceLocation::file(file)),
+            (None, _) => None,
+        };
+        issue.suggestion =
+            literal(view.optional(id, "suggestedFix").await?, "fix")?;
         identities.insert(id.clone(), evidence::key(&issue));
         result.push(issue);
     }
     result.sort_by(|a, b| {
-        a.reference
-            .cmp(&b.reference)
+        b.severity
+            .cmp(&a.severity)
+            .then(a.reference.cmp(&b.reference))
             .then(a.message.cmp(&b.message))
     });
     let evidence =
@@ -177,9 +199,10 @@ pub(super) async fn html_heading(
     }
     file.write_all(
         format!(
-            "<section id=\"quality-issues\">{}<p>Review findings preserve \
-             competing source statements; they are not automatically RDF \
-             errors.</p>",
+            "<section id=\"quality-issues\">{}<p>Each issue names what was \
+             found, where, the fallback the publication used, and how to fix \
+             the source. Review findings preserve competing source \
+             statements; they are not automatically RDF errors.</p>",
             super::markup::structural_heading(level, title, "quality-issues")
         )
         .as_bytes(),
@@ -211,12 +234,24 @@ pub(super) async fn html_heading(
         for issue in &group.issues {
             file.write_all(
                 format!(
-                    "<li><strong>{}</strong>",
+                    "<li class=\"quality-issue \
+                     quality-{}\"><strong>{}</strong>",
+                    issue.severity,
                     super::markup::html_escape(&issue.reference)
                 )
                 .as_bytes(),
             )
             .await?;
+            if let Some(location) = &issue.location {
+                file.write_all(
+                    format!(
+                        " <code class=\"quality-location\">{}</code>",
+                        super::markup::html_escape(&location.to_string())
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+            }
             let entries = evidence.get(issue);
             if !entries.is_empty() {
                 file.write_all(presentation::html(entries).as_bytes())
@@ -226,6 +261,16 @@ pub(super) async fn html_heading(
                     format!(
                         "<p>{}</p>",
                         super::markup::html_escape(&issue.message)
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+            }
+            if let Some(fix) = &issue.suggestion {
+                file.write_all(
+                    format!(
+                        "<p class=\"quality-fix\">Suggested fix: {}</p>",
+                        super::markup::html_escape(fix)
                     )
                     .as_bytes(),
                 )
@@ -314,14 +359,12 @@ mod tests {
         let message = "No English or language-neutral description found in \
                        the collected sources.";
         let issues = ["urn:subject:one", "urn:subject:two"].map(|reference| {
-            crate::publication::diagnostics::Diagnostic {
-                severity:
-                    crate::publication::diagnostics::Severity::Warning,
-                code:            "missing-source-definition".into(),
-                message:         message.into(),
-                reference:       reference.into(),
-                source_fragment: None,
-            }
+            crate::publication::diagnostics::Diagnostic::new(
+                crate::publication::diagnostics::Severity::Info,
+                "missing-source-definition",
+                message,
+                reference,
+            )
         });
         let mut html = Vec::new();
         super::html(
@@ -358,13 +401,13 @@ mod tests {
     fn source_documentor_callouts_are_not_repeated_by_rendering() {
         let subject = oxrdf::NamedNode::new_unchecked("urn:quality:subject");
         let body = "> [!WARNING]\n> Missing source definition.\n";
-        let issue = crate::publication::diagnostics::Diagnostic {
-            severity:        crate::publication::diagnostics::Severity::Warning,
-            code:            "missing-source-definition".into(),
-            message:         "Missing source definition.".into(),
-            reference:       subject.as_str().into(),
-            source_fragment: Some("urn:quality:fragment".into()),
-        };
+        let issue = crate::publication::diagnostics::Diagnostic::new(
+            crate::publication::diagnostics::Severity::Info,
+            "missing-source-definition",
+            "Missing source definition.",
+            subject.as_str(),
+        )
+        .in_fragment("urn:quality:fragment");
         assert_eq!(
             super::inline(
                 body,

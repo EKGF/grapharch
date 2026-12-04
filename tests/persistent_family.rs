@@ -1237,7 +1237,7 @@ async fn bookshelf_books_are_pinned_and_publish_with_child_workers_after_source_
 async fn bookshelf_worker_errors_obey_failure_policy_and_do_not_advertise_missing_pdfs()
 -> Result<()> {
     use grapharch::publication::{
-        diagnostics::FailureMode,
+        build_policy::BuildPolicy,
         render::{PublishOutcome, Publisher},
     };
     let f = bookshelf_fixture()?;
@@ -1246,10 +1246,17 @@ async fn bookshelf_worker_errors_obey_failure_policy_and_do_not_advertise_missin
     let publisher = Publisher::new(built.dataset.clone())
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
         .with_book_workers(std::env::current_exe()?, 2)?;
-    assert!(publisher.render(&built.plan, output.path()).await.is_err());
+    assert!(
+        publisher
+            .clone()
+            .with_policy(BuildPolicy::FailFast)
+            .render(&built.plan, output.path())
+            .await
+            .is_err()
+    );
     assert!(!output.path().join("specification").exists());
     let PublishOutcome::Published(p) = publisher
-        .with_failure_mode(FailureMode::KeepGoing)
+        .with_policy(BuildPolicy::Lenient)
         .render(&built.plan, output.path())
         .await?
     else {

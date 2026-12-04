@@ -3,6 +3,7 @@ use {
     super::{Collector, ImageAsset, SourceIdentity},
     crate::publication::{
         dataset::identity,
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         image_assets::MAX_IMAGE_BYTES,
         svg_css::LenientStyles,
         writer::ContributionStream,
@@ -14,20 +15,17 @@ use {
     tokio::io::AsyncReadExt,
 };
 
-/// Stable diagnostic code of an SVG style rule removed by a lenient build.
+/// Stable diagnostic code of an SVG style rule removed from an image.
 pub(crate) const EXTERNAL_STYLE_DROPPED: &str = "svg-external-style-dropped";
 
 /// One SVG, PNG, or JPEG image beneath an explicitly selected source root.
 pub struct LocalImageFile {
-    project:        String,
-    processor:      String,
-    source:         String,
-    root:           PathBuf,
-    path:           PathBuf,
-    id:             NamedNode,
-    /// Whether SVG style rules with external references are removed with a
-    /// warning instead of failing the build.
-    lenient_styles: bool,
+    project:   String,
+    processor: String,
+    source:    String,
+    root:      PathBuf,
+    path:      PathBuf,
+    id:        NamedNode,
 }
 
 impl LocalImageFile {
@@ -56,15 +54,7 @@ impl LocalImageFile {
             source,
             root,
             path,
-            lenient_styles: false,
         })
-    }
-
-    /// Remove SVG style rules that reference external resources, with a
-    /// typed warning, instead of failing (lenient zero-configuration builds).
-    pub fn with_lenient_svg_styles(mut self, lenient: bool) -> Self {
-        self.lenient_styles = lenient;
-        self
     }
 
     pub(super) async fn reference(
@@ -178,28 +168,49 @@ impl Collector for LocalImageFile {
                 .read_to_end(&mut bytes)
                 .await?;
             let mime = Self::mime(&path)?;
-            if self.lenient_styles && mime == "image/svg+xml" {
-                let styles = LenientStyles::apply(&bytes)?;
-                if styles.dropped() > 0 {
-                    tracing::warn!(
-                        code = EXTERNAL_STYLE_DROPPED,
-                        "{}: removed {} SVG style rule(s) that reference \
-                         external resources; build with --strict to fail \
-                         instead",
-                        self.source,
-                        styles.dropped()
-                    );
-                }
-                bytes = styles.into_bytes();
-            }
-            ImageAsset {
+            let asset = ImageAsset {
                 project:   &self.project,
                 processor: &self.processor,
                 source:    &self.source,
                 id:        &self.id,
+            };
+            let (bytes, dropped) = if mime == "image/svg+xml" {
+                match LenientStyles::apply(&bytes) {
+                    Ok(styles) => {
+                        let dropped = styles.dropped();
+                        (styles.into_bytes(), dropped)
+                    },
+                    // Malformed markup fails validation below.
+                    Err(_) => (bytes, 0),
+                }
+            } else {
+                (bytes, 0)
+            };
+            if dropped > 0 {
+                asset
+                    .observer()
+                    .contribute(
+                        stream,
+                        &self.id,
+                        Diagnostic::new(
+                            Severity::Warning,
+                            EXTERNAL_STYLE_DROPPED,
+                            format!(
+                                "Removed {dropped} SVG style rule(s) that \
+                                 reference external resources; the image is \
+                                 published without them"
+                            ),
+                            self.id.as_str(),
+                        )
+                        .at(SourceLocation::file(&self.source))
+                        .suggest(
+                            "Embed fonts and images as data: URLs, or remove \
+                             the external style references",
+                        ),
+                    )
+                    .await?;
             }
-            .write(&bytes, mime, stream)
-            .await
+            asset.write_checked(&bytes, mime, stream).await
         }
         .await;
         result.with_context(|| format!("local image {}", self.source))

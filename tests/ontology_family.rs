@@ -208,13 +208,12 @@ async fn missing_annotation_warning_is_not_a_failed_operation() -> Result<()> {
             "urn:family:processor",
             "urn:family:term",
             "document",
-            Diagnostic {
-                severity:        Severity::Warning,
-                code:            "missing-source-definition".into(),
-                message:         "No source definition".into(),
-                reference:       "urn:family:term".into(),
-                source_fragment: None,
-            },
+            Diagnostic::new(
+                Severity::Warning,
+                "missing-source-definition",
+                "No source definition",
+                "urn:family:term",
+            ),
         )
         .await?;
     drop(writer);
@@ -326,13 +325,12 @@ async fn source_diagnostic_retains_the_observed_revision_when_project_heads_adva
                 stage:          "document",
                 input_revision: Some(&observed),
             },
-            Diagnostic {
-                severity:        Severity::Warning,
-                code:            "missing-source-definition".into(),
-                message:         "No definition in observed source".into(),
-                reference:       "urn:family:term".into(),
-                source_fragment: None,
-            },
+            Diagnostic::new(
+                Severity::Warning,
+                "missing-source-definition",
+                "No definition in observed source",
+                "urn:family:term",
+            ),
         )
         .await?;
     drop(writer);

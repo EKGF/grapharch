@@ -136,14 +136,33 @@ async fn rejected_authored_svg_names_the_concrete_source_asset() -> Result<()> {
     )
     .await?;
     let dataset = Dataset::memory()?;
-    let (writer, worker) = GraphWriter::spawn(dataset, 2, 1024 * 1024)?;
-    let error = LocalImageFile::new("urn:photo:project", source.path(), &path)
+    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
+    // An unsafe SVG is never published: the collector skips it and records
+    // an invalid-image-skipped issue naming the concrete source file.
+    LocalImageFile::new("urn:photo:project", source.path(), &path)
         .await?
         .collect(&writer)
-        .await
-        .expect_err("unsafe SVG must fail");
-    assert!(format!("{error:#}").contains("authored-export.svg"));
+        .await?;
     drop(writer);
     worker.await??;
+    let ga = "https://ekgf.org/ontology/grapharch#";
+    let mut issues = dataset
+        .select(format!(
+            "SELECT ?file WHERE {{ GRAPH ?g {{ ?issue <{ga}code> \
+             \"invalid-image-skipped\" ; <{ga}sourceFile> ?file }} }}"
+        ))
+        .await?;
+    let row = issues.next().await?.expect("issue recorded");
+    assert!(row["file"].to_string().contains("authored-export.svg"));
+    let mut assets = dataset
+        .select(format!(
+            "SELECT ?a WHERE {{ GRAPH ?g {{ ?a a <{ga}BinaryAsset> }} }} \
+             LIMIT 1"
+        ))
+        .await?;
+    assert!(
+        assets.next().await?.is_none(),
+        "the SVG is not retained"
+    );
     Ok(())
 }

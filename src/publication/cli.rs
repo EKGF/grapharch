@@ -13,7 +13,6 @@ use {
             W3cSpecificationFile,
         },
         dataset::Dataset,
-        diagnostics::FailureMode,
         pdf_name::Edition,
         plan::{ResolvedPlan, TargetPlanner},
         render::{PublishOutcome, Publisher},
@@ -273,7 +272,7 @@ pub enum SourceKind {
 /// snapshot/query/resolve/export.
 pub async fn run(
     command: &PublicationCommand,
-    mode: FailureMode,
+    policy: crate::publication::build_policy::BuildPolicy,
 ) -> Result<()> {
     match command {
         PublicationCommand::PrepareBookWorker {
@@ -476,7 +475,7 @@ pub async fn run(
             };
             let outcome = Publisher::new(built.dataset.clone())
                 .with_book_workers(std::env::current_exe()?, 2)?
-                .with_failure_mode(mode)
+                .with_policy(policy)
                 .with_edition_input(edition.clone())
                 .render(&built.plan, output_root)
                 .await?;
@@ -493,7 +492,6 @@ pub async fn run(
                 &output_root.join("documentation.nq"),
             )
             .await?;
-            publication.manifest.ensure_publishable()?;
             if *json {
                 print_build_json(
                     &publication,
@@ -512,6 +510,7 @@ pub async fn run(
                     built.plan.snapshot
                 );
             }
+            publication.conclude()?;
         },
         PublicationCommand::BuildSite(BuildSiteArgs {
             json,
@@ -533,7 +532,7 @@ pub async fn run(
             .await?;
             let outcome = Publisher::new(built.dataset.clone())
                 .with_book_workers(std::env::current_exe()?, 2)?
-                .with_failure_mode(mode)
+                .with_policy(policy)
                 .with_edition_input(edition.clone())
                 .render(&built.plan, output_root)
                 .await?;
@@ -550,7 +549,6 @@ pub async fn run(
                 &output_root.join("documentation.nq"),
             )
             .await?;
-            publication.manifest.ensure_publishable()?;
             if *json {
                 print_build_json(&publication, output_root, &built.plan, None)
                     .await?;
@@ -561,6 +559,7 @@ pub async fn run(
                     built.plan.id, built.plan.snapshot
                 );
             }
+            publication.conclude()?;
         },
         PublicationCommand::Render {
             store,
@@ -576,14 +575,14 @@ pub async fn run(
             };
             match Publisher::new(dataset)
                 .with_book_workers(std::env::current_exe()?, 2)?
-                .with_failure_mode(mode)
+                .with_policy(policy)
                 .with_edition_input(edition.clone())
                 .render(&plan, output_root)
                 .await?
             {
                 PublishOutcome::Published(publication) => {
                     println!("{}", publication.directory.display());
-                    publication.manifest.ensure_publishable()?;
+                    publication.conclude()?;
                 },
                 PublishOutcome::Superseded => println!("superseded"),
             }

@@ -10,62 +10,9 @@ use {
         },
         tables,
     },
-    anyhow::{Result, bail},
+    anyhow::Result,
     url::Url,
 };
-
-/// Whether an unresolved reference fails the build.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum LinkPolicy {
-    /// Fail on the first broken reference (configured publications).
-    #[default]
-    Strict,
-    /// Render broken references as text with a diagnostic (zero
-    /// configuration, unless `--strict`).
-    Lenient,
-}
-
-/// Project property selecting the link policy.
-pub(crate) const POLICY_SETTING: &str = "linkPolicy";
-
-impl LinkPolicy {
-    /// The policy `project` declares: `ga:LenientLinks` or the default
-    /// `ga:StrictLinks`.
-    pub(crate) async fn read(
-        view: &crate::publication::view::RevisionView,
-        project: &oxrdf::NamedNode,
-    ) -> Result<Self> {
-        match view.optional(project, POLICY_SETTING).await? {
-            None => Ok(Self::Strict),
-            Some(oxrdf::Term::NamedNode(node))
-                if node == crate::publication::term("LenientLinks") =>
-            {
-                Ok(Self::Lenient)
-            },
-            Some(oxrdf::Term::NamedNode(node))
-                if node == crate::publication::term("StrictLinks") =>
-            {
-                Ok(Self::Strict)
-            },
-            Some(other) => {
-                bail!(
-                    "ga:{POLICY_SETTING} must be ga:StrictLinks or \
-                     ga:LenientLinks, not {other}"
-                )
-            },
-        }
-    }
-}
-
-impl LinkPolicy {
-    /// The policy's individual in the GraphArch vocabulary.
-    pub(crate) fn term(self) -> &'static str {
-        match self {
-            Self::Strict => "StrictLinks",
-            Self::Lenient => "LenientLinks",
-        }
-    }
-}
 
 /// A page of the publication, as the lookup reports it.
 pub(crate) struct LookupPage {
@@ -102,20 +49,18 @@ pub(crate) trait ReferenceLookup {
     fn remote_image(&self, url: &Url) -> RemoteImageAccess;
 }
 
-/// Decides the kind of each reference; never performs I/O.
+/// Decides the kind of each reference; never performs I/O. A broken
+/// reference is a classification, not an error: the build policy decides
+/// what its quality issue does.
 pub(crate) struct ReferenceClassifier<'a, L: ReferenceLookup> {
     lookup: &'a L,
-    policy: LinkPolicy,
 }
 
 impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
-    pub(crate) fn new(lookup: &'a L, policy: LinkPolicy) -> Self {
-        Self { lookup, policy }
-    }
+    pub(crate) fn new(lookup: &'a L) -> Self { Self { lookup } }
 
     /// Classify `value`, written in the page with source `source` and route
-    /// `route`. An error is returned only for a broken reference under
-    /// [`LinkPolicy::Strict`].
+    /// `route`. An error is returned only when the lookup itself fails.
     pub(crate) fn classify(
         &self,
         value: &str,
@@ -172,20 +117,6 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
                 )?
             },
         };
-        if let ReferenceKind::Broken(reason) = &classification.kind &&
-            self.policy == LinkPolicy::Strict
-        {
-            bail!("{source}: {reason}")
-        }
-        if classification.kind ==
-            ReferenceKind::RemoteImage(RemoteImageState::Disallowed) &&
-            self.policy == LinkPolicy::Strict
-        {
-            bail!(
-                "{source}: remote image {value} is from a host not on the \
-                 ga:remoteImageSource allowlist"
-            )
-        }
         Ok(classification)
     }
 

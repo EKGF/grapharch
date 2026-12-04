@@ -66,7 +66,8 @@ pub(in crate::publication::render) struct Catalog {
     /// Registered sibling websites that repository links lead to.
     pub(super) siblings:           super::site_registry::SiteRegistry,
     /// Whether broken references fail the build.
-    pub(super) link_policy:        crate::publication::reference::LinkPolicy,
+    /// Issues found while deciding and rendering this website.
+    pub(super) issues: crate::publication::build_policy::IssueLedger,
     /// Every decided reference, published as RDF.
     pub(super) recorder: crate::publication::reference::ReferenceRecorder,
     /// Whether each recorded relative reference names a repository file.
@@ -107,12 +108,8 @@ impl Catalog {
                 .await?,
             siblings:           super::site_registry::SiteRegistry::read(plan)
                 .await?,
-            link_policy:
-                crate::publication::reference::LinkPolicy::read(
-                    &plan.source,
-                    &plan.project,
-                )
-                .await?,
+            issues:
+                crate::publication::build_policy::IssueLedger::new(plan.policy),
             recorder:           Default::default(),
             repository_files:   HashMap::new(),
             decisions:          HashMap::new(),
@@ -472,6 +469,13 @@ impl Catalog {
             return Ok(anchor.to_owned());
         }
         self.bases.pdf_link(&root, &resolved)
+    }
+
+    /// The issues found while deciding and rendering this website.
+    pub(in crate::publication::render) fn issues(
+        &self,
+    ) -> Result<Vec<crate::publication::diagnostics::Diagnostic>> {
+        self.issues.issues()
     }
 
     pub(super) fn owner(&self, fragment: &NamedNode) -> Result<NamedNode> {

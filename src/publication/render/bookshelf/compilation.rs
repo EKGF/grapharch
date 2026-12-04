@@ -1,19 +1,19 @@
 //! Recording of one book worker outcome against its book.
 use {
     super::{Book, file_hash},
-    crate::publication::diagnostics::{Diagnostic, FailureMode, Severity},
+    crate::publication::diagnostics::{Diagnostic, Severity},
     anyhow::{Result, ensure},
     std::path::Path,
 };
 
 impl Book {
-    /// Record one worker outcome for this book. Fail-fast mode turns a failed
-    /// compilation into an error; otherwise it becomes a diagnostic.
+    /// Record one worker outcome for this book. The build policy decides
+    /// whether a failed compilation stops the build or becomes an issue.
     pub(super) async fn record_compilation(
         &mut self,
         stage: &Path,
         result: Result<()>,
-        mode: FailureMode,
+        policy: crate::publication::build_policy::BuildPolicy,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<()> {
         let error = match result {
@@ -33,12 +33,19 @@ impl Book {
             },
             Err(error) => error,
         };
-        if mode == FailureMode::FailFast {
-            return Err(error.context(format!(
-                "PDF generation failed for book {} ({})",
-                self.title, self.id
-            )));
-        }
+        let issue = policy.admit(
+            Diagnostic::new(
+                Severity::Error,
+                "book-render-failed",
+                format!(
+                    "PDF generation failed for book {} ({}): {error:#}; the \
+                     book is published without its PDF",
+                    self.title, self.id
+                ),
+                self.id.clone(),
+            )
+            .suggest("Fix the content the PDF compiler reports"),
+        )?;
         ensure!(
             diagnostics.len() < 1024,
             "book diagnostic budget exceeded"
@@ -56,13 +63,7 @@ impl Book {
             Err(e) => return Err(e.into()),
         }
         self.status = "failed".into();
-        diagnostics.push(Diagnostic {
-            severity:        Severity::Error,
-            code:            "book-render-failed".into(),
-            message:         error.to_string(),
-            reference:       self.id.clone(),
-            source_fragment: None,
-        });
+        diagnostics.push(issue);
         Ok(())
     }
 }

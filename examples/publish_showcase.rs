@@ -25,11 +25,19 @@ struct Arguments {
     /// Publish actual EKGF RDF use-case instances and their diagrams.
     #[arg(long, conflicts_with_all = ["mixed", "specification", "w3c"])]
     use_cases:     bool,
-    /// Continue with explicit diagnostic previews; exit nonzero on errors.
-    #[arg(long, conflicts_with = "fail_fast")]
-    keep_going:    bool,
-    /// Reject the first error (default).
-    #[arg(long, conflicts_with = "keep_going")]
+    /// Publish everything, then exit nonzero when an issue is at or above
+    /// SEVERITY (error by default).
+    #[arg(
+        long,
+        value_name = "SEVERITY",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "error",
+        conflicts_with = "fail_fast"
+    )]
+    strict:        Option<grapharch::publication::diagnostics::Severity>,
+    /// Stop at the first error instead of reporting it as a quality issue.
+    #[arg(long, conflicts_with = "strict")]
     fail_fast:     bool,
     /// Artifact root; each target owns a separate subdirectory.
     output:        Option<PathBuf>,
@@ -52,33 +60,20 @@ async fn main() -> anyhow::Result<()> {
     } else {
         support::authored(Path::new("examples/showcase/project.ttl")).await?
     };
-    let mode = if arguments.keep_going {
-        grapharch::publication::diagnostics::FailureMode::KeepGoing
-    } else {
-        grapharch::publication::diagnostics::FailureMode::FailFast
-    };
+    let policy = grapharch::publication::build_policy::BuildPolicy::from_flags(
+        arguments.strict,
+        arguments.fail_fast,
+    );
     let root = arguments.output_root();
     let publisher = Publisher::new(dataset.clone())
         .with_edition(grapharch::publication::pdf_name::Edition::Default)
-        .with_failure_mode(mode);
-    let mut errors = 0;
-    for publication in support::publish(&publisher, &plans, &root).await? {
-        println!("{}", publication.directory.display());
-        for diagnostic in &publication.manifest.diagnostics {
-            eprintln!("{}: {}", diagnostic.code, diagnostic.message);
-            if matches!(
-                diagnostic.severity,
-                grapharch::publication::diagnostics::Severity::Error
-            ) {
-                errors += 1;
-            }
-        }
-    }
+        .with_policy(policy);
+    let publications = support::publish(&publisher, &plans, &root).await?;
     dataset.export(root.join("documentation.nq")).await?;
-    anyhow::ensure!(
-        errors == 0,
-        "showcase generated with {errors} error(s)"
-    );
+    for publication in &publications {
+        println!("{}", publication.directory.display());
+        publication.conclude()?;
+    }
     Ok(())
 }
 

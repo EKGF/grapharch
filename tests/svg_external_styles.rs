@@ -1,5 +1,6 @@
 //! A zero-configuration build removes SVG style rules that load external
-//! resources, with a typed warning; `--strict` fails on them instead.
+//! resources, with a typed warning issue; `--strict=warning` publishes the
+//! same site and then fails on it.
 use {anyhow::Result, std::process::Command};
 
 const SVG: &str = "<svg xmlns='http://www.w3.org/2000/svg' width='10' \
@@ -19,7 +20,7 @@ fn build(strict: bool) -> Result<(std::process::Output, tempfile::TempDir)> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_grapharch"));
     command.env("RUST_LOG", "warn").args(["build", "--offline"]);
     if strict {
-        command.arg("--strict");
+        command.arg("--strict=warning");
     }
     let output = command
         .arg(&source)
@@ -53,8 +54,9 @@ fn lenient_builds_drop_external_style_rules_and_strict_builds_fail()
             "{svg}"
         );
     }
-    let (output, _root) = build(true)?;
+    let (output, root) = build(true)?;
     assert!(!output.status.success());
+    assert!(root.path().join("output/site/index.html").is_file());
     Ok(())
 }
 

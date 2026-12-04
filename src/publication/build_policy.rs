@@ -1,0 +1,354 @@
+//! What a content or source error does to a build.
+//!
+//! GraphArch mostly runs in CI, where a site to look at is wanted with or
+//! without problems. Every content or source error is therefore a typed
+//! quality issue: the affected item is skipped or rendered with a fallback,
+//! and the website, PDFs and quality-issues report are always produced. The
+//! policy decides only what an issue does to the run:
+//!
+//! - [`BuildPolicy::Lenient`] (the default) reports it and exits successfully;
+//! - [`BuildPolicy::Strict`] runs the full build, then fails when an issue is
+//!   at or above its severity threshold;
+//! - [`BuildPolicy::FailFast`] stops at the first issue that is at least a
+//!   warning. Informational review findings never stop a build.
+//!
+//! Failures where no meaningful output is possible (an unwritable output, an
+//! unparseable top-level configuration, a missing external tool for a
+//! requested output, internal invariant violations) are ordinary errors in
+//! every mode; they never become issues.
+use {
+    super::diagnostics::{Diagnostic, Severity},
+    anyhow::{Result, bail},
+    serde::{Deserialize, Deserializer, Serialize, Serializer},
+    std::{fmt, str::FromStr},
+};
+
+/// What a content or source error does to a build.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BuildPolicy {
+    /// Report every issue and exit successfully.
+    #[default]
+    Lenient,
+    /// Complete the build, then fail when an issue reaches `threshold`.
+    Strict {
+        /// The least severe issue that fails the build.
+        threshold: Severity,
+    },
+    /// Stop at the first issue that is at least a warning.
+    FailFast,
+}
+
+/// The outcome a completed build's issues give under a policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// No issue was reported.
+    Clean,
+    /// Issues were reported; none fails the build.
+    Reported {
+        /// Number of reported issues.
+        issues: usize,
+    },
+    /// Issues at or above the strict threshold fail the build.
+    Failed {
+        /// Number of reported issues.
+        issues:    usize,
+        /// Number of issues at or above `threshold`.
+        failing:   usize,
+        /// The strict threshold.
+        threshold: Severity,
+    },
+}
+
+impl BuildPolicy {
+    /// The policy that `--strict[=SEVERITY]` and `--fail-fast` select.
+    pub fn from_flags(strict: Option<Severity>, fail_fast: bool) -> Self {
+        match (strict, fail_fast) {
+            (_, true) => Self::FailFast,
+            (Some(threshold), false) => Self::Strict { threshold },
+            (None, false) => Self::Lenient,
+        }
+    }
+
+    /// Decide what one issue does now: under fail-fast a warning or error is
+    /// the build's error; otherwise the issue is kept for the report.
+    pub fn admit(self, issue: Diagnostic) -> Result<Diagnostic> {
+        if self.stops_at(&issue) {
+            bail!(issue.failure())
+        }
+        Ok(issue)
+    }
+
+    fn stops_at(self, issue: &Diagnostic) -> bool {
+        self == Self::FailFast && issue.severity >= Severity::Warning
+    }
+
+    /// Decide whether issues already found before an operation stop it; under
+    /// fail-fast the first one does.
+    pub fn admit_all<'a>(
+        self,
+        issues: impl IntoIterator<Item = &'a Diagnostic>,
+    ) -> Result<()> {
+        match issues.into_iter().find(|issue| self.stops_at(issue)) {
+            Some(first) => bail!(first.failure()),
+            None => Ok(()),
+        }
+    }
+
+    /// The outcome of a completed build that reported `issues`.
+    pub fn verdict<'a>(
+        self,
+        issues: impl IntoIterator<Item = &'a Diagnostic>,
+    ) -> Verdict {
+        let mut count = 0;
+        let mut failing = 0;
+        for issue in issues {
+            count += 1;
+            if let Self::Strict { threshold } = self &&
+                issue.severity >= threshold
+            {
+                failing += 1;
+            }
+        }
+        match self {
+            Self::Strict { threshold } if failing > 0 => {
+                Verdict::Failed { issues: count, failing, threshold }
+            },
+            _ if count == 0 => Verdict::Clean,
+            _ => Verdict::Reported { issues: count },
+        }
+    }
+}
+
+impl Verdict {
+    /// The one-line summary printed after a build.
+    pub fn summary(self, report: Option<&std::path::Path>) -> String {
+        let place = report.map_or_else(String::new, |path| {
+            format!("; see {}", path.display())
+        });
+        match self {
+            Self::Clean => "No quality issues".to_owned(),
+            Self::Reported { issues } => {
+                format!("{issues} quality issue(s){place}")
+            },
+            Self::Failed { issues, failing, threshold } => {
+                format!(
+                    "{issues} quality issue(s), {failing} at or above \
+                     {threshold}{place}"
+                )
+            },
+        }
+    }
+
+    /// Fail a build whose issues reach the strict threshold.
+    pub fn ensure_passed(self) -> Result<()> {
+        if let Self::Failed { failing, threshold, .. } = self {
+            bail!(
+                "strict build failed: {failing} quality issue(s) at or above \
+                 {threshold}"
+            )
+        }
+        Ok(())
+    }
+}
+
+/// The issues a renderer finds, reported under one build policy. Shared by
+/// concurrent page renderers; bounded like every publication's diagnostics.
+#[derive(Debug, Default)]
+pub(crate) struct IssueLedger {
+    policy: BuildPolicy,
+    // bounded: at most ISSUE_BUDGET issues.
+    issues: std::sync::Mutex<Vec<Diagnostic>>,
+}
+
+/// Most issues one publication reports.
+const ISSUE_BUDGET: usize = 1024;
+
+impl IssueLedger {
+    /// An empty ledger deciding under `policy`.
+    pub(crate) fn new(policy: BuildPolicy) -> Self {
+        Self { policy, issues: Default::default() }
+    }
+
+    /// Report `issue`: a fail-fast build stops with it; otherwise it is kept
+    /// once for the quality report.
+    pub(crate) fn report(&self, issue: Diagnostic) -> Result<()> {
+        let issue = self.policy.admit(issue)?;
+        let mut issues = self
+            .issues
+            .lock()
+            .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?;
+        if issues.contains(&issue) {
+            return Ok(())
+        }
+        anyhow::ensure!(
+            issues.len() < ISSUE_BUDGET,
+            "publication exceeds {ISSUE_BUDGET} quality issues"
+        );
+        issues.push(issue);
+        Ok(())
+    }
+
+    /// The issues reported so far, in report order.
+    pub(crate) fn issues(&self) -> Result<Vec<Diagnostic>> {
+        let mut issues = self
+            .issues
+            .lock()
+            .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?
+            .clone();
+        issues.sort_by(|a, b| {
+            b.severity
+                .cmp(&a.severity)
+                .then(a.code.cmp(&b.code))
+                .then(a.reference.cmp(&b.reference))
+        });
+        Ok(issues)
+    }
+}
+
+impl fmt::Display for BuildPolicy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Lenient => f.write_str("lenient"),
+            Self::Strict { threshold } => write!(f, "strict={threshold}"),
+            Self::FailFast => f.write_str("fail-fast"),
+        }
+    }
+}
+
+impl FromStr for BuildPolicy {
+    type Err = anyhow::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        match value {
+            "lenient" => Ok(Self::Lenient),
+            "strict" => Ok(Self::Strict { threshold: Severity::Error }),
+            "fail-fast" => Ok(Self::FailFast),
+            other => {
+                match other.strip_prefix("strict=") {
+                    Some(threshold) => {
+                        Ok(Self::Strict { threshold: threshold.parse()? })
+                    },
+                    None => {
+                        bail!(
+                            "build policy must be lenient, strict, \
+                             strict=SEVERITY or fail-fast, not {other}"
+                        )
+                    },
+                }
+            },
+        }
+    }
+}
+
+impl Serialize for BuildPolicy {
+    fn serialize<S: Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for BuildPolicy {
+    fn deserialize<D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        value.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::{BuildPolicy, Verdict},
+        crate::publication::diagnostics::{Diagnostic, Severity},
+    };
+
+    fn issue(severity: Severity) -> Diagnostic {
+        Diagnostic::new(
+            severity,
+            "test-issue",
+            "A test issue.",
+            "urn:test",
+        )
+    }
+
+    #[test]
+    fn flags_select_one_policy() {
+        assert_eq!(
+            BuildPolicy::from_flags(None, false),
+            BuildPolicy::Lenient
+        );
+        assert_eq!(
+            BuildPolicy::from_flags(Some(Severity::Warning), false),
+            BuildPolicy::Strict { threshold: Severity::Warning }
+        );
+        assert_eq!(
+            BuildPolicy::from_flags(None, true),
+            BuildPolicy::FailFast
+        );
+    }
+
+    #[test]
+    fn only_fail_fast_stops_at_an_issue() {
+        assert!(BuildPolicy::Lenient.admit(issue(Severity::Error)).is_ok());
+        assert!(
+            BuildPolicy::Strict { threshold: Severity::Warning }
+                .admit(issue(Severity::Error))
+                .is_ok()
+        );
+        let error = BuildPolicy::FailFast
+            .admit(issue(Severity::Warning))
+            .expect_err("fail-fast stops");
+        assert!(format!("{error:#}").contains("test-issue"));
+        assert!(
+            BuildPolicy::FailFast.admit(issue(Severity::Info)).is_ok(),
+            "review findings never stop a build"
+        );
+    }
+
+    #[test]
+    fn strict_fails_only_at_or_above_its_threshold() {
+        let issues = [issue(Severity::Warning)];
+        assert_eq!(
+            BuildPolicy::Lenient.verdict(&issues),
+            Verdict::Reported { issues: 1 }
+        );
+        assert_eq!(
+            BuildPolicy::Strict { threshold: Severity::Error }.verdict(&issues),
+            Verdict::Reported { issues: 1 }
+        );
+        assert_eq!(
+            BuildPolicy::Strict { threshold: Severity::Warning }
+                .verdict(&issues),
+            Verdict::Failed {
+                issues:    1,
+                failing:   1,
+                threshold: Severity::Warning,
+            }
+        );
+        assert_eq!(
+            BuildPolicy::Strict { threshold: Severity::Error }.verdict(&[]),
+            Verdict::Clean
+        );
+    }
+
+    #[test]
+    fn policies_round_trip_through_text() -> anyhow::Result<()> {
+        for policy in [
+            BuildPolicy::Lenient,
+            BuildPolicy::Strict { threshold: Severity::Error },
+            BuildPolicy::Strict { threshold: Severity::Warning },
+            BuildPolicy::FailFast,
+        ] {
+            assert_eq!(policy.to_string().parse::<BuildPolicy>()?, policy);
+        }
+        assert_eq!(
+            "strict".parse::<BuildPolicy>()?,
+            BuildPolicy::Strict { threshold: Severity::Error }
+        );
+        assert!("keep-going".parse::<BuildPolicy>().is_err());
+        Ok(())
+    }
+}
