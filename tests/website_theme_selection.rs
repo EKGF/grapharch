@@ -98,6 +98,27 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
 }
 
 #[tokio::test]
+async fn every_ekgf_website_theme_enables_the_content_edge_rule() -> Result<()>
+{
+    for theme in ["EkgfTheme", "EkgfDocumentationTheme", "EkgfProjectTheme"] {
+        let html = render("EKGF", Some(theme)).await?;
+        let document = Html::parse_document(&html);
+        assert!(
+            document
+                .select(
+                    &Selector::parse("body[data-content-edge-rule]").unwrap()
+                )
+                .next()
+                .is_some(),
+            "{theme} must preserve the EKGF content edge rule"
+        );
+    }
+    let html = render("another-org", Some("RepositoryTheme")).await?;
+    assert!(!html.contains(" data-content-edge-rule"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn configured_repository_theme_uses_the_modern_shell_without_software_facts()
 -> Result<()> {
     let html = render("EKGF", Some("RepositoryTheme")).await?;
