@@ -83,6 +83,8 @@ the source repositories. If several perspectives are intentional, the report
 keeps them visible. Consumers that enforce stricter editorial rules can inspect
 the manifest's diagnostic codes and severities in their own CI policy.
 
-Reports are bounded to 1,024 findings per target and 128 value/source records
-per competing-annotation finding. Exceeding a budget fails explicitly instead
-of publishing an incomplete report.
+A report lists the first 1,023 findings of a target. Any further findings are
+counted, by severity, in one `quality-issues-not-listed` finding as severe as
+the worst of them, so a strict build still fails on an error it does not list.
+A competing-annotation finding records at most 128 value/source records;
+exceeding that fails explicitly.

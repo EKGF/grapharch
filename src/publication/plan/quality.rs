@@ -1,5 +1,6 @@
 //! Review competing source annotations without imposing RDF cardinalities.
 use {
+    super::issue_budget::IssueBudget,
     crate::publication::{
         dataset::{CONTROL, Dataset, identity},
         diagnostic_graph::{self, Context},
@@ -51,16 +52,14 @@ pub(super) async fn append(
              BIND(LCASE(LANG(?value)) AS ?language) BIND(DATATYPE(?value) AS \
              ?datatype) }} GROUP BY ?subject ?predicate ?language ?datatype \
              HAVING(COUNT(DISTINCT ?value) > 1) ORDER BY ?subject ?predicate \
-             ?language LIMIT 1025"
+             ?language"
         ))
         .await?;
-    let mut count = 0;
+    let mut budget = IssueBudget::default();
     while let Some(row) = groups.next().await? {
-        count += 1;
-        ensure!(
-            count <= 1024,
-            "publication exceeds 1024 quality issues"
-        );
+        if !budget.admit(Severity::Info) {
+            continue;
+        }
         let Term::NamedNode(subject) = &row["subject"] else {
             anyhow::bail!("quality subject must be an IRI")
         };
@@ -193,14 +192,55 @@ pub(super) async fn append(
                 .await?;
         }
     }
-    let count = markdown_issues(
-        dataset, view, revision, project, plan, selected, stream, count,
+    markdown_issues(
+        dataset,
+        view,
+        revision,
+        project,
+        plan,
+        selected,
+        stream,
+        &mut budget,
     )
     .await?;
     retain_source_issues(
-        dataset, revision, project, plan, selected, stream, count,
+        dataset,
+        revision,
+        project,
+        plan,
+        selected,
+        stream,
+        &mut budget,
     )
-    .await
+    .await?;
+    match budget.summary(project.as_str()) {
+        None => Ok(()),
+        Some(summary) => {
+            let job = identity("quality-issues-not-listed", &[
+                revision.as_str(),
+                plan.as_str(),
+            ])
+            .into_string();
+            let context = Context {
+                graph:     plan.clone(),
+                id:        plan.clone(),
+                project:   project.clone(),
+                about:     project.clone(),
+                revision:  revision.clone(),
+                processor: NamedNode::new_unchecked(
+                    "urn:grapharch:quality-inspector",
+                ),
+                source:    project.as_str().into(),
+            };
+            for quad in diagnostic_graph::quads(&context, &job, &[summary])?
+                .into_iter()
+                .filter(|q| q.predicate != term("diagnosticCount"))
+            {
+                stream.write(quad).await?;
+            }
+            Ok(())
+        },
+    }
 }
 
 /// Report Markdown the outline-based outputs cannot represent as authored:
@@ -217,8 +257,8 @@ async fn markdown_issues(
     plan: &NamedNode,
     selected: Option<(&NamedNode, &NamedNode)>,
     stream: &mut ContributionStream,
-    mut count: usize,
-) -> Result<usize> {
+    budget: &mut IssueBudget,
+) -> Result<()> {
     let fragments = view.pattern(
         &format!(
             "?fragment {} \"text/markdown\" ; {} ?body ; {} ?subject",
@@ -238,16 +278,12 @@ async fn markdown_issues(
             "SELECT DISTINCT ?fragment ?subject ?body ?path WHERE {{ \
              {fragments} {selection} OPTIONAL {{ {path} }} \
              FILTER(isIRI(?subject) && (CONTAINS(?body, \"#\") || \
-             CONTAINS(?body, \"<\"))) }} ORDER BY ?fragment LIMIT 8193"
+             CONTAINS(?body, \"<\"))) }}"
         ))
         .await?;
-    let mut seen = 0;
+    // Each fragment is inspected as it streams; issue identities derive from
+    // the fragment, so the order the store returns them in does not matter.
     while let Some(row) = rows.next().await? {
-        seen += 1;
-        ensure!(
-            seen <= 8192,
-            "publication exceeds 8192 Markdown fragments"
-        );
         let (
             Term::NamedNode(fragment),
             Term::NamedNode(subject),
@@ -271,11 +307,9 @@ async fn markdown_issues(
             .into_iter()
             .enumerate()
         {
-            count += 1;
-            ensure!(
-                count <= 1024,
-                "publication exceeds 1024 quality issues"
-            );
+            if !budget.admit(issue.severity) {
+                continue;
+            }
             issue.source_fragment = Some(fragment.as_str().into());
             issue.location = location.clone();
             let job = identity("markdown-quality-issue", &[
@@ -304,7 +338,7 @@ async fn markdown_issues(
             }
         }
     }
-    Ok(count)
+    Ok(())
 }
 
 async fn retain_source_issues(
@@ -314,7 +348,7 @@ async fn retain_source_issues(
     plan: &NamedNode,
     selected: Option<(&NamedNode, &NamedNode)>,
     stream: &mut ContributionStream,
-    mut count: usize,
+    budget: &mut IssueBudget,
 ) -> Result<()> {
     let ga = "https://ekgf.org/ontology/grapharch#";
     let view = RevisionView::new(dataset.clone(), revision.clone());
@@ -345,21 +379,20 @@ async fn retain_source_issues(
             "SELECT DISTINCT ?severity ?code ?message ?reference ?fragment \
              ?file ?line ?fix WHERE {{ {findings} BIND(IRI(?reference) AS \
              ?selectedSubject) {selection} {fragment} {file} {line} {fix} }} \
-             ORDER BY ?reference ?code ?message LIMIT 1025"
+             ORDER BY ?reference ?code ?message"
         ))
         .await?;
     while let Some(row) = rows.next().await? {
-        count += 1;
-        ensure!(
-            count <= 1024,
-            "publication exceeds 1024 quality issues"
-        );
         let text = |name: &str| -> Result<String> {
             match &row[name] {
                 Term::Literal(v) => Ok(v.value().into()),
                 _ => anyhow::bail!("diagnostic {name} must be a literal"),
             }
         };
+        let severity: Severity = text("severity")?.parse()?;
+        if !budget.admit(severity) {
+            continue;
+        }
         let reference = text("reference")?;
         let code = text("code")?;
         let message = text("message")?;
@@ -395,12 +428,8 @@ async fn retain_source_issues(
                 Some(_) => anyhow::bail!("diagnostic {name} must be a literal"),
             }
         };
-        let mut diagnostic = Diagnostic::new(
-            text("severity")?.parse()?,
-            code,
-            message,
-            reference,
-        );
+        let mut diagnostic =
+            Diagnostic::new(severity, code, message, reference);
         diagnostic.source_fragment = source_fragment;
         diagnostic.location =
             match (optional_text("file")?, optional_text("line")?) {
