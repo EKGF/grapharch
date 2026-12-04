@@ -23,7 +23,7 @@ use {
         },
         vendored::Registry,
     },
-    anyhow::Result,
+    anyhow::{Result, bail},
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
 };
