@@ -3,7 +3,8 @@
 //! the file; else, for an ontology or concept scheme, its readable slug
 //! beneath `data/ontologies/` or `data/taxonomies/`, whatever kind of model the
 //! file's content makes it; else the file's whole path beneath its Data
-//! subsection. Two files with one route are a [`RouteCollision`].
+//! subsection. When two files would share one route, or declare one slug,
+//! the later one is told apart and the collision is a quality issue.
 use {
     super::{
         permalinks::Permalinks,
@@ -12,6 +13,7 @@ use {
     },
     crate::publication::{
         pdf_name::Slug,
+        site_issue::SiteIssue,
         stable_route::{
             IriSlug,
             ONTOLOGIES,
@@ -21,47 +23,16 @@ use {
         },
         vendored::Registry,
     },
-    anyhow::Result,
+    anyhow::{Result, bail},
     oxrdf::{NamedNode, Term},
-    std::{
-        collections::{BTreeMap, BTreeSet},
-        fmt,
-    },
+    std::collections::{BTreeMap, BTreeSet},
 };
 
+/// Most numbered alternatives tried for one taken route.
+const MAX_ALTERNATIVES: usize = 1024;
 const OWL_ONTOLOGY: &str = "http://www.w3.org/2002/07/owl#Ontology";
 const PREFERRED_PREFIX: &str =
     "http://purl.org/vocab/vann/preferredNamespacePrefix";
-
-/// Two Data files claiming one route.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct RouteCollision {
-    pub(super) route:  String,
-    pub(super) first:  String,
-    pub(super) second: String,
-}
-
-impl RouteCollision {
-    /// The stable diagnostic code of a route collision.
-    pub(super) const CODE: &'static str = "colliding-data-route";
-}
-
-impl fmt::Display for RouteCollision {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}: {} and {} would both be published at {} (routes are compared \
-             without case, as case-insensitive file systems do); give one \
-             file a ga:permalink in the site overlay",
-            Self::CODE,
-            self.first,
-            self.second,
-            self.route
-        )
-    }
-}
-
-impl std::error::Error for RouteCollision {}
 
 /// An ontology or concept scheme page whose slug was told apart from
 /// another's with a hash, reported as an informational issue.
@@ -108,6 +79,8 @@ pub(super) struct ModelRoutes {
     qualified: BTreeMap<String, QualifiedSlug>,
     // bounded: one per collected model file.
     resolvers: BTreeMap<String, String>,
+    // bounded: at most one per collected RDF file.
+    issues:    Vec<SiteIssue>,
 }
 
 impl ModelRoutes {
@@ -157,10 +130,12 @@ impl ModelRoutes {
                 (None, None) => {},
             }
         }
+        let mut issues = Vec::new();
         let qualified = Self::resolve(&mut named)?;
         let mut resolvers = BTreeMap::new();
         // Each resolver route without case. One IRI may name pages of
-        // several files; its resolver leads to the first in order.
+        // several files, and two IRIs may differ only in scheme, trailing
+        // separator or case; the resolver leads to the first in order.
         let mut resolved: BTreeSet<String> = BTreeSet::new();
         for page in &named {
             let route = IriSlug::new(page.root.as_str()).route();
@@ -174,21 +149,45 @@ impl ModelRoutes {
                 format!("{}{}/", page.index, page.slug.as_str()),
             );
         }
-        // Each route without case, with the file claiming it.
+        // Each route without case, with the file claiming it; a later file
+        // whose route is taken is published at the first free numbered
+        // route beside it.
         let mut claimed: BTreeMap<String, String> = BTreeMap::new();
-        for (relative, route) in &routes {
-            if let Some(first) =
-                claimed.insert(route.to_lowercase(), relative.clone())
-            {
-                return Err(RouteCollision {
-                    route: route.clone(),
-                    first,
-                    second: relative.clone(),
-                }
-                .into());
+        for (relative, route) in &mut routes {
+            let Some(first) = claimed.get(&route.to_lowercase()).cloned()
+            else {
+                claimed.insert(route.to_lowercase(), relative.clone());
+                continue;
+            };
+            let fallback = Self::free_route(&claimed, route)?;
+            issues.push(SiteIssue::CollidingDataRoute {
+                route: route.clone(),
+                first,
+                second: relative.clone(),
+                fallback: fallback.clone(),
+            });
+            claimed.insert(fallback.to_lowercase(), relative.clone());
+            *route = fallback;
+        }
+        Ok(Self { routes, pinned, qualified, resolvers, issues })
+    }
+
+    /// The first of `route` numbered `-2`, `-3`, … that no file claims.
+    fn free_route(
+        claimed: &BTreeMap<String, String>,
+        route: &str,
+    ) -> Result<String> {
+        let (stem, slash) = match route.strip_suffix('/') {
+            Some(stem) => (stem, "/"),
+            None => (route, ""),
+        };
+        for number in 2..=MAX_ALTERNATIVES {
+            let candidate = format!("{stem}-{number}{slash}");
+            if !claimed.contains_key(&candidate.to_lowercase()) {
+                return Ok(candidate);
             }
         }
-        Ok(Self { routes, pinned, qualified, resolvers })
+        bail!("no free Data route beside {route}")
     }
 
     /// Tell apart pages whose slugs collide without case, across Data
@@ -345,4 +344,7 @@ impl ModelRoutes {
     pub(super) fn pinned(&self, relative: &str) -> bool {
         self.pinned.contains(relative)
     }
+
+    /// The route and slug collisions resolved by telling a page apart.
+    pub(super) fn issues(&self) -> &[SiteIssue] { &self.issues }
 }

@@ -48,6 +48,7 @@ mod showcases_mkdocs;
 mod showcases_repository;
 mod showcases_revision;
 mod showcases_semantic;
+pub(crate) mod site_issue;
 pub(crate) mod source_link;
 pub(crate) mod source_walk;
 pub(crate) mod stable_route;

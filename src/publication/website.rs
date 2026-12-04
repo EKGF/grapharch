@@ -15,6 +15,7 @@ use {
         collect::{Collector, RdfFile, collect_all},
         dataset::Dataset,
         plan::{ResolvedPlan, TargetPlanner},
+        site_issue::SiteIssue,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -128,7 +129,10 @@ pub(crate) async fn collect_with_configuration(
         );
         let project_id = NamedNode::new(project)?;
         let target_id = NamedNode::new(target)?;
-        let data = if DataChapter::shown(&view, &target_id).await? {
+        // bounded: one per omitted chapter value, and one title.
+        let mut issues = Vec::new();
+        let data = if DataChapter::shown(&view, &target_id, &mut issues).await?
+        {
             Some(
                 pages::SitePages {
                     source:          &source,
@@ -265,7 +269,13 @@ pub(crate) async fn collect_with_configuration(
             let title = if !ontologies.generates() {
                 String::new()
             } else {
-                DataChapter::site_title(&view, &project_id, &target_id).await?
+                DataChapter::site_title(
+                    &view,
+                    &project_id,
+                    &target_id,
+                    &mut issues,
+                )
+                .await?
             };
             // The website's profile turns off the same renderers for the
             // specifications generated beneath it.
@@ -284,6 +294,11 @@ pub(crate) async fn collect_with_configuration(
                 )
                 .await?;
         }
+        let issues = issues
+            .into_iter()
+            .map(|issue| (issue, target_id.clone()))
+            .collect::<Vec<_>>(); // bounded: as above.
+        SiteIssue::record(&issues, &dataset, &writer, project).await?;
         let source_view = RevisionView::new(
             dataset.clone(),
             dataset.snapshot_for(project).await?,

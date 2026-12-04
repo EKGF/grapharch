@@ -5,84 +5,29 @@
 //! homed in Data → Ontologies that declares no ontology of its own and
 //! whose terms belong to a declared one is a member file: its page sits
 //! beneath the ontology's page instead of being a sidebar entry. A term
-//! defined by an ontology no collected file declares, and a member file
-//! whose terms belong to several ontologies, are [`MembershipDiagnostic`]s.
+//! defined by an ontology no collected file declares, a member file whose
+//! terms belong to several ontologies, a second declaration of one ontology
+//! (the first file declares it) and a file naming more than
+//! [`MAX_DEFINERS`] defining ontologies (the first are used) are quality
+//! issues.
 use {
     super::{
         ontology_home::{OntologyHome, WrittenPage, source_href},
         rdf_sources::RdfSource,
     },
-    crate::publication::{dataset::Dataset, document::file_homes::FileHomes},
-    anyhow::{Result, ensure},
-    oxrdf::{NamedNode, Term},
-    std::{
-        collections::{BTreeMap, BTreeSet},
-        fmt,
+    crate::publication::{
+        dataset::Dataset,
+        document::file_homes::FileHomes,
+        site_issue::SiteIssue,
     },
+    anyhow::Result,
+    oxrdf::{NamedNode, Term},
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 const IS_DEFINED_BY: &str = "http://www.w3.org/2000/01/rdf-schema#isDefinedBy";
 /// Most distinct defining ontologies one file's terms name.
 const MAX_DEFINERS: usize = 64;
-
-/// A file whose ontology links cannot be resolved to one declared ontology.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum MembershipDiagnostic {
-    /// The file's terms are defined by ontologies no collected file
-    /// declares.
-    UndeclaredOntology { file: String, ontologies: Vec<NamedNode> },
-    /// A member file's terms belong to several declared ontologies; its page
-    /// sits beneath the first, and every one lists it.
-    AmbiguousMembership { file: String, ontologies: Vec<NamedNode> },
-}
-
-impl MembershipDiagnostic {
-    /// The stable diagnostic code.
-    pub(super) fn code(&self) -> &'static str {
-        match self {
-            Self::UndeclaredOntology { .. } => "undeclared-ontology",
-            Self::AmbiguousMembership { .. } => "ambiguous-ontology-membership",
-        }
-    }
-
-    /// The file the diagnostic is about.
-    pub(super) fn file(&self) -> &str {
-        match self {
-            Self::UndeclaredOntology { file, .. } |
-            Self::AmbiguousMembership { file, .. } => file,
-        }
-    }
-}
-
-impl fmt::Display for MembershipDiagnostic {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let list = |ontologies: &[NamedNode]| {
-            ontologies
-                .iter()
-                .map(|ontology| format!("<{}>", ontology.as_str()))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        match self {
-            Self::UndeclaredOntology { ontologies, .. } => {
-                write!(
-                    formatter,
-                    "terms of this file are rdfs:isDefinedBy {}, which no \
-                     collected file declares as an owl:Ontology",
-                    list(ontologies)
-                )
-            },
-            Self::AmbiguousMembership { ontologies, .. } => {
-                write!(
-                    formatter,
-                    "terms of this file belong to several ontologies, {}; its \
-                     page is placed beneath the first",
-                    list(ontologies)
-                )
-            },
-        }
-    }
-}
 
 /// What one file page says about the ontologies it belongs to: a link to
 /// each, and its membership diagnostics.
@@ -90,7 +35,7 @@ pub(super) struct PageNote {
     pub(super) page:        NamedNode,
     /// The ontologies' titles and links from the page.
     pub(super) part_of:     Vec<(String, String)>,
-    pub(super) diagnostics: Vec<MembershipDiagnostic>,
+    pub(super) diagnostics: Vec<SiteIssue>,
 }
 
 impl PageNote {
@@ -138,7 +83,8 @@ pub(super) struct OntologyMembership {
     parents:     BTreeMap<String, Vec<NamedNode>>,
     /// Each file's own declared ontology.
     own:         BTreeMap<String, NamedNode>,
-    diagnostics: Vec<MembershipDiagnostic>,
+    // bounded: a few per collected RDF file.
+    diagnostics: Vec<SiteIssue>,
 }
 
 impl OntologyMembership {
@@ -163,14 +109,22 @@ impl OntologyMembership {
                 continue;
             }
             if let Some((_, Some(root))) = &source.model {
-                ensure!(
-                    !membership.declared.contains_key(root),
-                    "duplicate-ontology-declaration: <{}> is declared by {} \
-                     and {}",
-                    root.as_str(),
-                    membership.declared[root].relative,
-                    source.relative
-                );
+                if let Some(first) = membership.declared.get(root) {
+                    // The first file declares the ontology; this one is
+                    // read like a file that declares none.
+                    membership.diagnostics.push(
+                        SiteIssue::DuplicateOntologyDeclaration {
+                            ontology: root.clone(),
+                            first:    first.relative.clone(),
+                            second:   source.relative.clone(),
+                        },
+                    );
+                    definers.insert(
+                        source.relative.clone(),
+                        membership.definers(dataset, source).await?,
+                    );
+                    continue;
+                }
                 membership.declared.insert(root.clone(), Declaration {
                     relative: source.relative.clone(),
                     page:     source.page(project),
@@ -179,7 +133,7 @@ impl OntologyMembership {
             }
             definers.insert(
                 source.relative.clone(),
-                Self::definers(dataset, source).await?,
+                membership.definers(dataset, source).await?,
             );
         }
         for (file, targets) in definers {
@@ -189,16 +143,14 @@ impl OntologyMembership {
                 .filter(|target| Some(target) != own)
                 .partition(|target| membership.declared.contains_key(target));
             if !undeclared.is_empty() {
-                membership.diagnostics.push(
-                    MembershipDiagnostic::UndeclaredOntology {
-                        file:       file.clone(),
-                        ontologies: undeclared,
-                    },
-                );
+                membership.diagnostics.push(SiteIssue::UndeclaredOntology {
+                    file:       file.clone(),
+                    ontologies: undeclared,
+                });
             }
             if own.is_none() && declared.len() > 1 {
                 membership.diagnostics.push(
-                    MembershipDiagnostic::AmbiguousMembership {
+                    SiteIssue::AmbiguousOntologyMembership {
                         file:       file.clone(),
                         ontologies: declared.clone(),
                     },
@@ -208,18 +160,12 @@ impl OntologyMembership {
                 membership.parents.insert(file, declared);
             }
         }
-        for diagnostic in &membership.diagnostics {
-            tracing::warn!(
-                code = diagnostic.code(),
-                source = diagnostic.file(),
-                "{diagnostic}"
-            );
-        }
         Ok(membership)
     }
 
     /// The distinct ontologies the file's terms are `rdfs:isDefinedBy`.
     async fn definers(
+        &mut self,
         dataset: &Dataset,
         source: &RdfSource,
     ) -> Result<BTreeSet<NamedNode>> {
@@ -235,14 +181,17 @@ impl OntologyMembership {
             .await?;
         let mut found = BTreeSet::new();
         while let Some(row) = rows.next().await? {
-            if let Term::NamedNode(ontology) = &row["ontology"] {
-                found.insert(ontology.clone());
+            let Term::NamedNode(ontology) = &row["ontology"] else {
+                continue;
+            };
+            if found.len() == MAX_DEFINERS {
+                self.diagnostics.push(SiteIssue::TooManyDefiningOntologies {
+                    file: source.relative.clone(),
+                    kept: MAX_DEFINERS,
+                });
+                break;
             }
-            ensure!(
-                found.len() <= MAX_DEFINERS,
-                "{} names more than {MAX_DEFINERS} defining ontologies",
-                source.relative
-            );
+            found.insert(ontology.clone());
         }
         Ok(found)
     }
@@ -307,9 +256,12 @@ impl OntologyMembership {
     pub(super) fn diagnostics(
         &self,
         relative: &str,
-    ) -> impl Iterator<Item = &MembershipDiagnostic> {
+    ) -> impl Iterator<Item = &SiteIssue> {
         self.diagnostics
             .iter()
-            .filter(move |diagnostic| diagnostic.file() == relative)
+            .filter(move |diagnostic| diagnostic.file() == Some(relative))
     }
+
+    /// Every membership issue, for the quality report.
+    pub(super) fn issues(&self) -> &[SiteIssue] { &self.diagnostics }
 }

@@ -7,6 +7,7 @@ use {
         chapter::{ChapterCatalogue, ChapterIri},
         collect::{Collector, GeneratedPage, MarkdownFile},
         dataset::{Dataset, Stage, identity},
+        site_issue::SiteIssue,
         term,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -27,6 +28,12 @@ pub(crate) async fn document(
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let specifications = Specifications::read(&view).await?;
+    let issues = specifications
+        .issues()
+        .iter()
+        .map(|issue| (issue.clone(), NamedNode::new_unchecked(project)))
+        .collect::<Vec<_>>(); // bounded: MAX_SPECIFICATIONS.
+    SiteIssue::record(&issues, dataset, writer, project).await?;
     if specifications.is_empty() {
         return Ok(());
     }
