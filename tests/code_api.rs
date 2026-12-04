@@ -84,6 +84,10 @@ components:
     let graph = fs::read_to_string(output.path().join("archive.nq")).await?;
     assert!(graph.contains("ApiOperation"));
     assert!(
+        graph.contains("#ApiSection>"),
+        "API pages use the chapter section vocabulary"
+    );
+    assert!(
         !graph.contains("#sourceLine> \"0\""),
         "unknown source lines must be absent, not invented as zero"
     );

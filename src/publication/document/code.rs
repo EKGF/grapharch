@@ -37,7 +37,7 @@ impl CodeSection {
         match self {
             Self::Modules => "ModulesSection",
             Self::Deliverables => "DeliverablesSection",
-            Self::Api => "ApiSubsection",
+            Self::Api => "ApiSection",
         }
     }
 }

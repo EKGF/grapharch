@@ -98,8 +98,8 @@ ga:SchemasSection a ga:Section ;
     ga:sectionOrder 60 .
 
 
-ga:ApiSubsection a ga:SiteSubsection ;
+ga:ApiSection a ga:Section ;
     rdfs:label "API"@en ;
     dct:description "HTTP APIs observed in specifications and framework declarations."@en ;
-    ga:subsectionOf ga:CodeChapter ;
+    ga:sectionOf ga:CodeChapter ;
     ga:sectionOrder 30 .

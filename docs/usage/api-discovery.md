@@ -4,7 +4,7 @@ parent: Usage
 ---
 # API discovery
 
-The **Code → API** subsection documents HTTP API declarations. Automatic
+The **Code → API** section documents HTTP API declarations. Automatic
 repository builds and configured website builds collect conventional
 `openapi*.json`, `openapi*.yaml`, `swagger*.json` and YAML specifications,
 Python source files and Rust source files, respecting source exclusions.

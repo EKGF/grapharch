@@ -1,7 +1,7 @@
 //! API pages read only retained observations, never source files.
 mod mounts;
 use {
-    super::{Index, Node, Subsection, render::code, segment},
+    super::{CodeSection, Index, Node, render::code, segment},
     crate::publication::{
         document::plain_text::PlainText,
         term,
@@ -176,7 +176,7 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
                 name,
                 kind: "operation".into(),
                 parent: Some(route.clone()),
-                subsection: Subsection::Api,
+                section: CodeSection::Api,
                 listing: body,
                 ..Node::default()
             })?;
@@ -187,7 +187,7 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
             name: title.into(),
             kind: "API".into(),
             parent: Some("code/api/".into()),
-            subsection: Subsection::Api,
+            section: CodeSection::Api,
             listing,
             ..Node::default()
         })?;
@@ -203,8 +203,8 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
             route: "code/api/".into(),
             name: "API".into(),
             kind: "API index".into(),
-            section: true,
-            subsection: Subsection::Api,
+            index: true,
+            section: CodeSection::Api,
             listing: overview,
             ..Node::default()
         })?;
