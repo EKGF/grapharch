@@ -281,3 +281,7 @@ fn text(term: &Term) -> Result<String> {
 fn order(term: &Term) -> Result<u32> {
     crate::publication::validation::unsigned(term, "specification order")
 }
+
+#[cfg(test)]
+#[path = "model_tests.rs"]
+mod tests;
