@@ -7,6 +7,7 @@ use {
             collect_all,
             published_artifact::PublishedArtifactFile,
         },
+        stable_route::PdfRoute,
         writer::GraphWriter,
     },
     anyhow::Result,
@@ -24,11 +25,13 @@ pub(crate) struct RenderedSpecification {
 
 impl RenderedSpecification {
     /// Collect every rendered file, and the specification's graph, as
-    /// artifacts of `project` beneath `destination`.
+    /// artifacts of `project` beneath `destination`; the PDF edition goes to
+    /// `pdf` instead, when the website routes it there.
     pub(crate) async fn retain(
         self,
         project: &str,
         destination: &str,
+        pdf: Option<&PdfRoute>,
         writer: &GraphWriter,
     ) -> Result<()> {
         // bounded: the files of one rendered specification.
@@ -37,7 +40,12 @@ impl RenderedSpecification {
             work.push(Arc::new(PublishedArtifactFile::new(
                 project,
                 self.directory.join(file),
-                format!("{destination}/{file}"),
+                match pdf {
+                    Some(route) if file.ends_with(".pdf") => {
+                        route.as_str().to_owned()
+                    },
+                    _ => format!("{destination}/{file}"),
+                },
             )?));
         }
         work.push(Arc::new(PublishedArtifactFile::new(

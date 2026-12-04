@@ -39,6 +39,9 @@ pub(super) struct Plan {
     pub targets:          crate::publication::target_links::TargetLinks,
     /// Named PDF edition of a PDF-producing renderer.
     pub pdf_file:         Option<String>,
+    /// Where pages link the PDF edition when the website that embeds them
+    /// moves it elsewhere; else they link `pdf_file`.
+    pub pdf_link:         Option<String>,
     /// Whether a website compiles its companion PDF (`ga:pairedPdf`).
     pub companion_pdf:    bool,
     /// The website bar atop an embedded specification edition.
@@ -209,6 +212,7 @@ impl Plan {
             provenance: Default::default(),
             targets: Default::default(),
             pdf_file: None,
+            pdf_link: None,
             companion_pdf: true,
             site_bar: None,
         };

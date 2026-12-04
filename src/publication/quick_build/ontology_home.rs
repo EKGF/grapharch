@@ -4,7 +4,7 @@
 use {
     super::ontology_summary::OntologySummary,
     crate::publication::{
-        stable_route::{OntologySlug, SPECIFICATIONS},
+        stable_route::{OntologySlug, PdfRoute, SPECIFICATIONS},
         view::RevisionView,
     },
     anyhow::Result,
@@ -61,6 +61,17 @@ impl OntologyHome {
     /// source path.
     pub(super) fn specification_href(&self, route: &str) -> String {
         href(&self.relative, &format!("{route}/"))
+    }
+
+    /// The site route of the specification's PDF edition, `pdf/<slug>.pdf`.
+    pub(super) fn pdf_route(&self) -> PdfRoute {
+        PdfRoute::new(self.slug.as_str(), None)
+    }
+
+    /// The link to the PDF edition from the specification's pages.
+    pub(super) fn pdf_href(&self) -> String {
+        let depth = self.specification_route().matches('/').count() + 1;
+        self.pdf_route().href(&"../".repeat(depth))
     }
 
     /// The slug that names the specification's files.

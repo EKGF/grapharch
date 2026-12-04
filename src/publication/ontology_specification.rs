@@ -103,6 +103,7 @@ async fn build(
         target,
         collector: &collector,
         policy: SourcePolicy::Configured,
+        pdf_link: None,
     }
     .render()
     .await?;
@@ -112,7 +113,7 @@ async fn build(
     )
     .text(target, "destination")
     .await?;
-    rendered.retain(project, &destination, writer).await
+    rendered.retain(project, &destination, None, writer).await
 }
 
 /// One ontology specification documented and rendered from an already
@@ -125,9 +126,23 @@ pub(crate) struct SpecificationBuild<'a> {
     /// The processor that collected the ontology source file.
     pub(crate) collector: &'a NamedNode,
     pub(crate) policy:    SourcePolicy<'a>,
+    /// Where the embedding website moves the PDF edition, linked from the
+    /// edition's pages.
+    pub(crate) pdf_link:  Option<String>,
 }
 
 impl SpecificationBuild<'_> {
+    /// The publisher of the default edition, linking the PDF edition where
+    /// the embedding website moves it.
+    fn publisher(&self) -> Publisher {
+        let publisher = Publisher::new(self.dataset.clone())
+            .with_edition(crate::publication::pdf_name::Edition::Default);
+        match &self.pdf_link {
+            Some(href) => publisher.with_pdf_link(href.clone()),
+            None => publisher,
+        }
+    }
+
     /// Document the ontology's terms for the target, then render the target
     /// into a staging directory.
     pub(crate) async fn render(&self) -> Result<RenderedSpecification> {
@@ -138,6 +153,7 @@ impl SpecificationBuild<'_> {
             target,
             collector,
             policy,
+            pdf_link: _,
         } = *self;
         let snapshot = dataset.snapshot_for(project).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -397,12 +413,8 @@ impl SpecificationBuild<'_> {
             .resolve(project, target, writer)
             .await?;
         let stage = tempfile::tempdir()?;
-        let PublishOutcome::Published(publication) = Box::pin(
-            Publisher::new(dataset.clone())
-                .with_edition(crate::publication::pdf_name::Edition::Default)
-                .render(&plan, stage.path()),
-        )
-        .await?
+        let PublishOutcome::Published(publication) =
+            Box::pin(self.publisher().render(&plan, stage.path())).await?
         else {
             anyhow::bail!("ontology specification publication was superseded")
         };

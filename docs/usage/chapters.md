@@ -178,6 +178,7 @@ differently because its content changed.
 | the specification generated from an ontology | `/spec/<slug>/` |
 | a specification of the publication definitions | `/spec/<slug>/`, or `/spec/<slug>/<version>/` |
 | the Specs landing page | `/spec/` |
+| the PDF edition of a specification | `/pdf/<slug>.pdf`, or `/pdf/<slug>-<version>.pdf` |
 
 `<slug>` is the ontology's or concept scheme's readable slug, lowercase
 ASCII words joined by hyphens, at most 64 bytes, chosen in this order:
@@ -287,8 +288,8 @@ link to the **Distribution** section. Nothing is inferred or fetched;
 an annotation the ontology does not make is not shown.
 
 The same build generates the ontology's specification, the standards-style
-reference of the [specification renderer](specification-renderer.md) with
-its PDF edition, at `/spec/<slug>/`, and the
+reference of the [specification renderer](specification-renderer.md), at
+`/spec/<slug>/`, with its PDF edition at `/pdf/<slug>.pdf`, and the
 Overview links it as **Read the specification**. No header link or second
 build is needed. The specification is built in its own graph from the
 ontology's source files alone, then retained in the website, so its term

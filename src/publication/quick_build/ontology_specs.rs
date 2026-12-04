@@ -362,6 +362,7 @@ impl DiscoveredSpecification<'_> {
                     target:    &target,
                     collector: &source,
                     policy:    SourcePolicy::Discovered { status: &status },
+                    pdf_link:  Some(self.home.pdf_href()),
                 }
                 .render(),
             )
@@ -374,6 +375,7 @@ impl DiscoveredSpecification<'_> {
             .retain(
                 site,
                 &self.home.specification_route(),
+                Some(&self.home.pdf_route()),
                 site_writer,
             )
             .await

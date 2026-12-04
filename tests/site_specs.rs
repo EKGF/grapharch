@@ -38,6 +38,13 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
         !site.join("spec/index.html").exists(),
         "a single edition has no Specs landing page"
     );
+    // The edition's PDF is published at pdf/<slug>.pdf and linked there.
+    assert!(site.join("pdf/finance.pdf").is_file());
+    assert!(
+        html(&site, "spec/finance/index.html")
+            .contains("href=\"../../pdf/finance.pdf\""),
+        "the edition links its PDF"
+    );
     // The specification keeps its own layout, under a thin site bar.
     let specification = html(&site, "spec/finance/index.html");
     assert!(
@@ -203,6 +210,23 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
     git(&source, &["commit", "-q", "-am", "draft"]).await?;
     let built = site_fixture::build_prepared(root, source).await?;
     let site = built.site();
+    // Each version's PDF is published at pdf/<slug>-<version>.pdf.
+    for version in ["v1", "main"] {
+        assert!(
+            site.join(format!("pdf/finance-{version}.pdf")).is_file(),
+            "{version}"
+        );
+        assert!(
+            html(
+                &site,
+                &format!("spec/finance/{version}/index.html")
+            )
+            .contains(&format!(
+                "href=\"../../../pdf/finance-{version}.pdf\""
+            )),
+            "{version} links its PDF"
+        );
+    }
     let landing = page(&site, "spec");
     assert_eq!(texts(&landing, "main h3"), ["1.0", "Draft"]);
     let body = html(&site, "spec/index.html");

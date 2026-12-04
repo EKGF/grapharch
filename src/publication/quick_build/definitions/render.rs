@@ -12,6 +12,7 @@ use {
             SiteBarSkin,
             SiteBarVersion,
         },
+        stable_route::PdfRoute,
     },
     anyhow::{Context, Result, bail, ensure},
     std::path::Path,
@@ -39,8 +40,10 @@ impl PlacedBuild {
         let staging = tempfile::Builder::new()
             .prefix(".grapharch-specs-")
             .tempdir_in(parent)?;
+        let pdf = self.pdf_route();
         for placed in &self.targets {
             let up = "../".repeat(placed.route.as_str().matches('/').count());
+            let edition = Some(&placed.route) == own.as_ref();
             let publisher = Publisher::new(self.dataset().clone())
                 .with_edition(Edition::Default)
                 .with_policy(policy)
@@ -67,12 +70,28 @@ impl PlacedBuild {
                         })
                         .collect(), // bounded: the specification's editions.
                 });
+            // The edition's PDF goes to pdf/<slug>[-<version>].pdf.
+            let publisher = if edition {
+                publisher.with_pdf_link(pdf.href(&up))
+            } else {
+                publisher
+            };
             let PublishOutcome::Published(publication) =
                 publisher.render(&placed.plan, staging.path()).await?
             else {
                 bail!("specification publication was superseded")
             };
             issues.extend(publication.manifest.diagnostics.iter().cloned());
+            let companion = edition
+                .then(|| {
+                    publication
+                        .manifest
+                        .files
+                        .iter()
+                        .find(|file| file.ends_with(".pdf"))
+                        .cloned()
+                })
+                .flatten();
             let output = staging.path().join(&placed.target.destination);
             let destination =
                 site.join(placed.route.as_str().trim_end_matches('/'));
@@ -103,7 +122,30 @@ impl PlacedBuild {
                         )
                     })?;
             }
+            if let Some(file) = companion {
+                let target = site.join(pdf.as_str());
+                if let Some(folder) = target.parent() {
+                    tokio::fs::create_dir_all(folder).await?;
+                }
+                ensure!(
+                    !tokio::fs::try_exists(&target).await?,
+                    "{} would replace {} in the website",
+                    placed.target.iri,
+                    target.display()
+                );
+                tokio::fs::rename(destination.join(&file), &target)
+                    .await
+                    .with_context(|| {
+                        format!("move {file} to {}", target.display())
+                    })?;
+            }
         }
         Ok(issues)
+    }
+
+    /// The site route of the specification's PDF edition.
+    fn pdf_route(&self) -> PdfRoute {
+        let version = self.build.version.as_ref().map(|version| version.slug());
+        PdfRoute::new(&self.slug, version.as_deref())
     }
 }

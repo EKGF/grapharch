@@ -106,10 +106,17 @@ async fn without_the_overlay_the_site_and_specifications_publish_pdfs()
     );
     assert!(
         found.iter().any(|pdf| {
-            pdf.strip_prefix(&site)
-                .is_ok_and(|path| path.starts_with("spec"))
+            pdf.strip_prefix(&site).is_ok_and(|path| {
+                path == std::path::Path::new("pdf/harbour.pdf")
+            })
         }),
-        "specification PDF: {found:?}"
+        "the specification PDF is at pdf/<slug>.pdf: {found:?}"
+    );
+    let specification =
+        std::fs::read_to_string(site.join("spec/harbour/index.html"))?;
+    assert!(
+        specification.contains("href=\"../../pdf/harbour.pdf\""),
+        "the specification links its PDF: {specification}"
     );
     assert!(pdf_links(&site, "") > 0);
     Ok(())
