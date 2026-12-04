@@ -99,7 +99,7 @@ fn cases() -> Vec<Case> {
                     ),
                 ),
             ],
-            page:  "data/ontologies/ontology-a/index.html",
+            page:  "index.html",
         },
         Case {
             code:  "undeclared-ontology",
@@ -130,7 +130,7 @@ fn cases() -> Vec<Case> {
                     ]),
                 ),
             ],
-            page:  "data/ontologies/ontology-a/index.html",
+            page:  "index.html",
         },
         Case {
             code:  "too-many-defining-ontologies",
