@@ -352,8 +352,8 @@ ga:section a owl:ObjectProperty ;
 ga:sectionOf a owl:ObjectProperty ;
     rdfs:label "Section of"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Names the chapter a section belongs to."@en ;
-    dct:description "Names the chapter a section belongs to."@en ;
+    skos:definition "Names the chapter that a section belongs to."@en ;
+    dct:description "Names the chapter that a section belongs to."@en ;
     rdfs:domain ga:Section ;
     rdfs:range ga:Chapter .
 
