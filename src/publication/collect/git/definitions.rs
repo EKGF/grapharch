@@ -22,8 +22,9 @@ pub struct CommittedDefinitions {
 
 impl CommittedDefinitions {
     /// Verify a controlling checkout strictly: its HEAD is exactly `commit`,
-    /// the file is tracked and committed there, and the working file is
-    /// byte-identical to the committed blob. The definitions are then read
+    /// the file is tracked and committed there, and the working file, cleaned
+    /// as Git cleans it for storage (such as `core.autocrlf` line endings),
+    /// is identical to the committed blob. The definitions are then read
     /// from the object database, never from the working tree.
     pub async fn checkout(
         path: &Path,
@@ -153,11 +154,7 @@ fn verify(
     let tracked = index
         .entry_by_path(name.as_bytes().as_bstr())
         .with_context(|| format!("definitions {name} are not tracked"))?;
-    let working = gix::objs::compute_hash(
-        repo.object_hash(),
-        gix::objs::Kind::Blob,
-        bytes,
-    )?;
+    let working = clean_hash(&repo, &name, bytes)?;
     ensure!(
         tracked.id == committed.object_id() && working == committed.object_id(),
         "definitions differ from committed controlling revision {commit}: \
@@ -176,3 +173,38 @@ fn verify(
 
 #[cfg(test)]
 mod tests;
+
+/// The object id Git stores for `bytes` at checkout-relative `name`, after
+/// the clean filters its configuration and attributes apply, so a working
+/// file Git reports unchanged hashes to its committed blob.
+fn clean_hash(
+    repo: &gix::Repository,
+    name: &str,
+    bytes: &[u8],
+) -> Result<gix::ObjectId> {
+    let (mut pipeline, index) = repo.filter_pipeline(None)?;
+    let hash = |cleaned: &[u8]| {
+        gix::objs::compute_hash(
+            repo.object_hash(),
+            gix::objs::Kind::Blob,
+            cleaned,
+        )
+    };
+    let id = match pipeline.convert_to_git(bytes, Path::new(name), &index)? {
+        gix::filter::plumbing::pipeline::convert::ToGitOutcome::Unchanged(
+            _,
+        ) => hash(bytes)?,
+        gix::filter::plumbing::pipeline::convert::ToGitOutcome::Buffer(
+            cleaned,
+        ) => hash(cleaned)?,
+        gix::filter::plumbing::pipeline::convert::ToGitOutcome::Process(
+            mut stream,
+        ) => {
+            // bounded: the definitions file, already read under its size cap.
+            let mut cleaned = Vec::new();
+            std::io::Read::read_to_end(&mut stream, &mut cleaned)?;
+            hash(&cleaned)?
+        },
+    };
+    Ok(id)
+}

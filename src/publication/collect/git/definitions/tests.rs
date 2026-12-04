@@ -168,3 +168,40 @@ async fn content_and_definitions_from_one_origin_keep_separate_provenance()
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn definitions_checked_out_with_crlf_line_endings_are_unchanged()
+-> Result<()> {
+    // A Windows checkout under core.autocrlf has CRLF in the working tree
+    // for a blob committed with LF; Git reports it unchanged.
+    let (root, path, commit) = controlling()?;
+    git(root.path(), &["config", "core.autocrlf", "true"])?;
+    std::fs::remove_file(&path)?;
+    git(root.path(), &[
+        "checkout",
+        "--",
+        "publication/definitions.ttl",
+    ])?;
+    assert_eq!(
+        std::fs::read_to_string(&path)?,
+        DEFINITIONS.replace('\n', "\r\n"),
+        "Git checks the file out with CRLF line endings"
+    );
+    assert_eq!(git(root.path(), &["status", "--porcelain"])?, "");
+    let definitions =
+        CommittedDefinitions::checkout(&path, &commit, PROJECT).await?;
+    assert_eq!(
+        definitions.blob().bytes(MAX_RDF_BYTES).await?,
+        DEFINITIONS.as_bytes()
+    );
+    std::fs::write(
+        &path,
+        format!("{DEFINITIONS}# local edit\n").replace('\n', "\r\n"),
+    )?;
+    assert!(
+        rejection(&path, &commit)
+            .await
+            .contains("definitions differ from committed controlling revision")
+    );
+    Ok(())
+}
