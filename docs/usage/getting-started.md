@@ -197,10 +197,12 @@ The default website uses neutral styling and navigable pages. `README.md` or
 the home page when neither exists. Git provenance is collected for checkouts.
 No publishing authority, approval status, release date, or license is assumed.
 
-Discovery is deterministic and limited to 256 source files and 4,096 directory
-entries. Hidden directories, underscore-prefixed entries, `node_modules`,
-`target`, `dist`, `build`, `output`, `vendor`, `venv`, and the selected output
-directory are excluded. Symlinks are rejected. Large repositories should select
+Discovery is deterministic and selects at most 16,384 source files by default;
+`--max-sources` (or `ga:maxDiscoveredSources` on a configured project) changes
+that bound, and exceeding it fails the build with an error that names it.
+Hidden directories, underscore-prefixed entries, `node_modules`, `target`,
+`dist`, `build`, `output`, `vendor`, `venv`, and the selected output directory
+are excluded. Symlinks are rejected. Large repositories should select
 a content subdirectory or configure a scoped publication; the quick RDF reference
 is limited to 20,000 named typed subjects.
 
