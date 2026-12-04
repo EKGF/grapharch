@@ -73,14 +73,6 @@ fn source_declarations_outrank_well_known_prefixes() -> anyhow::Result<()> {
 }
 
 #[test]
-fn conflicting_source_declarations_fail() -> anyhow::Result<()> {
-    let mut bindings = NamespaceBindings::well_known();
-    bindings.declare("https://example.org/a#", "ex")?;
-    assert!(bindings.declare("https://example.org/b#", "ex").is_err());
-    Ok(())
-}
-
-#[test]
 fn aliases_never_replace_a_declared_namespace() -> anyhow::Result<()> {
     let mut bindings = NamespaceBindings::well_known();
     bindings.declare("https://example.org/a#", "own")?;
@@ -134,33 +126,79 @@ fn preferred_namespaces_outrank_source_prefixes() -> anyhow::Result<()> {
 }
 
 #[test]
-fn one_ontology_namespace_with_two_preferred_prefixes_is_a_conflict() {
+fn one_ontology_namespace_with_two_preferred_prefixes_is_a_conflict()
+-> anyhow::Result<()> {
     let mut bindings = NamespaceBindings::well_known();
-    bindings
-        .prefer("https://example.org/a#", "one", "urn:ontology:a")
-        .unwrap();
-    let error = bindings
-        .prefer("https://example.org/a#", "two", "urn:ontology:b")
-        .unwrap_err();
-    assert!(
-        error.downcast_ref::<PrefixConflict>().is_some(),
-        "{error}"
+    bindings.prefer("https://example.org/a#", "one", "urn:ontology:a")?;
+    bindings.prefer("https://example.org/a#", "two", "urn:ontology:b")?;
+    let issues = bindings.conflicts().issues();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(issues[0].code, PrefixConflict::CODE);
+    assert_eq!(
+        bindings
+            .into_map()
+            .get("https://example.org/a#")
+            .map(String::as_str),
+        Some("one"),
+        "the first preferred prefix is kept"
     );
-    assert!(
-        error.to_string().starts_with(PrefixConflict::CODE),
-        "{error}"
-    );
+    Ok(())
 }
 
 #[test]
-fn two_files_binding_one_prefix_differently_is_a_conflict() {
-    let error = SourcePrefixes::from_declarations([
-        ("ex", "https://example.org/a#", "a.ttl"),
-        ("ex", "https://example.org/b#", "b.ttl"),
-    ])
-    .unwrap_err();
+fn one_prefix_for_three_namespaces_shows_them_in_full() -> anyhow::Result<()> {
+    // DPROD: one prefix bound to three namespaces across files.
+    let sources = SourcePrefixes::from_declarations([
+        (
+            "dprod",
+            "https://www.omg.org/spec/DPROD/dprod/",
+            "dprod.ttl",
+        ),
+        (
+            "dprod",
+            "https://ekgf.org/dprod/spec/develop/",
+            "develop.ttl",
+        ),
+        (
+            "dprod",
+            "https://www.omg.org/spec/DPROD/contracts/",
+            "contracts.ttl",
+        ),
+        ("ex", "https://example.org/c#", "c.ttl"),
+    ])?;
+    let bindings =
+        NamespaceBindings::well_known().with_source_prefixes(&sources);
+    let issues = bindings.conflicts().issues();
+    assert_eq!(issues.len(), 1);
+    for namespace in [
+        "<https://www.omg.org/spec/DPROD/dprod/> in dprod.ttl",
+        "<https://ekgf.org/dprod/spec/develop/> in develop.ttl",
+        "<https://www.omg.org/spec/DPROD/contracts/> in contracts.ttl",
+    ] {
+        assert!(
+            issues[0].message.contains(namespace),
+            "{}",
+            issues[0].message
+        );
+    }
+    let map = bindings.into_map();
     assert!(
-        error.downcast_ref::<PrefixConflict>().is_some(),
-        "{error}"
+        !map.values().any(|prefix| prefix == "dprod"),
+        "the conflicting prefix binds nothing"
     );
+    assert_eq!(
+        map.get("https://example.org/c#").map(String::as_str),
+        Some("ex")
+    );
+    Ok(())
+}
+
+#[test]
+fn two_declarations_of_one_prefix_withdraw_it() -> anyhow::Result<()> {
+    let mut bindings = NamespaceBindings::well_known();
+    bindings.declare_from("https://example.org/a#", "ex", "a.ttl")?;
+    bindings.declare_from("https://example.org/b#", "ex", "b.ttl")?;
+    assert_eq!(bindings.conflicts().issues().len(), 1);
+    assert!(!bindings.into_map().values().any(|prefix| prefix == "ex"));
+    Ok(())
 }

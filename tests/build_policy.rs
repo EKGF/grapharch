@@ -34,7 +34,7 @@ struct Case {
     shows: &'static str,
 }
 
-const CASES: [Case; 5] = [
+const CASES: [Case; 6] = [
     Case {
         name:  "heading level skip",
         code:  "markdown-heading-level-skipped",
@@ -93,6 +93,34 @@ const CASES: [Case; 5] = [
             ),
         ],
         shows: "The logo follows.",
+    },
+    // DPROD: one prefix bound to three namespaces across files.
+    Case {
+        name:  "namespace prefix conflict",
+        code:  "conflicting-namespace-prefix",
+        error: false,
+        files: &[
+            ("index.md", "# Home\n\nThe data products follow.\n"),
+            (
+                "dprod.ttl",
+                "@prefix dprod: <https://www.omg.org/spec/DPROD/dprod/> .\n\
+                 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+                 dprod:DataProduct rdfs:label \"Data product\"@en .\n",
+            ),
+            (
+                "develop.ttl",
+                "@prefix dprod: <https://ekgf.org/dprod/spec/develop/> .\n\
+                 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+                 dprod:Draft rdfs:label \"Draft\"@en .\n",
+            ),
+            (
+                "contracts.ttl",
+                "@prefix dprod: <https://www.omg.org/spec/DPROD/contracts/> .\n\
+                 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+                 dprod:Contract rdfs:label \"Contract\"@en .\n",
+            ),
+        ],
+        shows: "The data products follow.",
     },
 ];
 

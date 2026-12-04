@@ -94,20 +94,26 @@ pub(super) async fn rdf_pages(
     if let Some(issue) = bound.omission(omitted, project) {
         report(writer, project, &snapshot, issue).await?;
     }
-    let prefixes = Arc::new(
-        NamespaceBindings::well_known()
-            .read_preferred(dataset, &view)
-            .await?
-            .read_declarations(dataset, &view)
-            .await?
-            .with_source_prefixes(
-                &SourcePrefixes::read(sources.iter().map(|source| {
-                    (source.path.as_path(), source.relative.as_str())
-                }))
-                .await?,
-            )
-            .into_map(),
-    );
+    let bindings = NamespaceBindings::well_known()
+        .read_preferred(dataset, &view)
+        .await?
+        .read_declarations(dataset, &view)
+        .await?
+        .with_source_prefixes(
+            &SourcePrefixes::read(sources.iter().map(|source| {
+                (source.path.as_path(), source.relative.as_str())
+            }))
+            .await?,
+        );
+    // A conflicting prefix binds nothing; each conflict is a quality issue.
+    super::prefix_issues::record(
+        writer,
+        project,
+        &snapshot,
+        bindings.conflicts(),
+    )
+    .await?;
+    let prefixes = Arc::new(bindings.into_map());
     let mut homes =
         super::file_placement::decide(&view, project, &sources).await?;
     let ontologies = term("OntologiesSubsection");
