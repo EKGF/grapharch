@@ -13,20 +13,24 @@ doccats:DocComponentCategory a skos:Concept ;
 
 doccats:Document a skos:Concept ;
     rdfs:label "Document" ;
+    skos:definition "A whole document, the outermost documentation component."@en ;
     skos::broader doccats:DocComponentCategory ;
     skos:inScheme doccats:DocComponentCategories .
 
 doccats:Section a skos:Concept ;
     rdfs:label "Section" ;
+    skos:definition "A top-level section of a document."@en ;
     skos::broader doccats:DocComponentCategory ;
     skos:inScheme doccats:DocComponentCategories .
 
 doccats:SubSection a skos:Concept ;
     rdfs:label "Subsection" ;
+    skos:definition "A section nested within another section."@en ;
     skos::broader doccats:DocComponentCategory ;
     skos:inScheme doccats:DocComponentCategories .
 
 doccats:Paragraph a skos:Concept ;
     rdfs:label "Paragraph" ;
+    skos:definition "A paragraph of running text within a section."@en ;
     skos::broader doccats:DocComponentCategory ;
     skos:inScheme doccats:DocComponentCategories .
