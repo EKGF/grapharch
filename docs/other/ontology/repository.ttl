@@ -977,3 +977,7 @@ ga:apiContract a owl:DatatypeProperty ; rdfs:range xsd:string .
 ga:apiHandler a owl:DatatypeProperty ; rdfs:range xsd:string .
 ga:apiDiagnostic a owl:DatatypeProperty ; rdfs:range xsd:string ;
     rdfs:comment "A static-resolution limitation attached to the source API declaration, retained and displayed without inventing missing details."@en .
+ga:apiSymbol a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiMount a owl:ObjectProperty ; rdfs:comment "An observed imported-router mount."@en .
+ga:apiMountSymbol a owl:DatatypeProperty ; rdfs:range xsd:string .
+ga:apiMountPrefix a owl:DatatypeProperty ; rdfs:range xsd:string .

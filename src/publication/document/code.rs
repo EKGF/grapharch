@@ -42,7 +42,7 @@ impl CodeSection {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Node {
     observation: Option<NamedNode>,
     route:       String,

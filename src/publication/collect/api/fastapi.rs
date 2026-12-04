@@ -110,10 +110,9 @@ fn expand(
                 output,
             )?;
         } else {
-            output.diagnostics.push(format!(
-                "Unresolved FastAPI router mount {child}; external or runtime \
-                 imports are not executed."
-            ));
+            output
+                .mounts
+                .push((child.clone(), format!("{prefix}{mount}")));
         }
     }
     stack.remove(key);
@@ -199,6 +198,11 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         let key = text(field(statement, "left")?, source);
         let (_, kwargs) = arguments(right, source)?;
         let mut api = Api::new(key, "FastAPI");
+        if let Some(title) =
+            kwargs.get("title").and_then(|n| literal(*n, source))
+        {
+            api.name = title;
+        }
         let mut resolved = true;
         let prefix = match kwargs.get("prefix") {
             Some(value) => {
@@ -349,8 +353,12 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
             continue
         }
         let mut api = Api::new(key, "FastAPI");
+        api.name = router.api.name.clone();
         api.detail = router.api.detail.clone();
         expand(key, "", &routers, &mut BTreeSet::new(), &mut api)?;
+        for (symbol, _) in &mut api.mounts {
+            *symbol = canonical(symbol, &imports);
+        }
         result.push(api);
     }
     ensure!(

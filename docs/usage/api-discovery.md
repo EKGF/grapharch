@@ -22,9 +22,10 @@ FastAPI discovery recognises imported `FastAPI` and `APIRouter` constructors,
 HTTP method decorators, local `include_router` composition and literal prefixes.
 It retains handler signatures, route metadata (including response models and
 security/dependency declarations), and observed class declarations. These are
-source observations, not executable Pydantic-generated schemas. Cross-file
-router imports, dynamic paths/prefixes and unsupported decorators produce
-explicit unresolved-detail records. Unknown prefixes never produce guessed
+source observations, not executable Pydantic-generated schemas. Imported routers are composed through collected module identities, including
+relative imports and aliases in repository-root and src layouts. Missing or
+ambiguous imported declarations, dynamic paths/prefixes and unsupported
+decorators produce explicit unresolved details (ambiguity fails the build). Unknown prefixes never produce guessed
 operation URLs.
 
 Axum discovery recognises imported or qualified `axum::Router::new`, literal

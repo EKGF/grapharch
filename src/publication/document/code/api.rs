@@ -1,4 +1,5 @@
 //! API pages read only retained observations, never source files.
+mod mounts;
 use {
     super::{Index, Node, Subsection, render::code, segment},
     crate::publication::{
@@ -195,6 +196,7 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
             "API overview exceeds 200 KiB"
         );
     }
+    mounts::apply(view, index, &mut overview).await?;
     if found {
         index.insert(Node {
             route: "code/api/".into(),

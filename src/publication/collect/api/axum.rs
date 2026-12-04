@@ -238,9 +238,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
             for (method, path, handler) in routes {
                 let declaration = file.items.iter().find_map(|i| {
                     match i {
-                        Item::Fn(f) if f.sig.ident.to_string() == handler => {
-                            Some(f)
-                        },
+                        Item::Fn(f) if f.sig.ident == handler => Some(f),
                         _ => None,
                     }
                 });

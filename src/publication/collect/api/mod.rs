@@ -4,6 +4,7 @@ mod axum;
 mod fastapi;
 mod model;
 mod openapi;
+mod python_identity;
 #[cfg(test)]
 mod tests;
 use {
@@ -83,7 +84,7 @@ impl Collector for ApiFile {
                 ])
                 .await?;
             for (key, value) in [
-                ("apiKey", api.key),
+                ("apiKey", api.key.clone()),
                 ("apiTitle", api.name),
                 ("apiFramework", api.framework.into()),
                 ("sourcePath", self.relative.clone()),
@@ -96,6 +97,37 @@ impl Collector for ApiFile {
                         Literal::new_simple_literal(value),
                     ))
                     .await?;
+            }
+            if api.framework == "FastAPI" {
+                let symbol = python_identity::symbol(&self.relative, &api.key)?;
+                stream
+                    .write(input.quad(
+                        &id,
+                        "apiSymbol",
+                        Literal::new_simple_literal(symbol),
+                    ))
+                    .await?;
+                for (target, prefix) in api.mounts {
+                    let target =
+                        python_identity::symbol(&self.relative, &target)?;
+                    let mount =
+                        identity("api-mount", &[id.as_str(), &target, &prefix]);
+                    stream
+                        .push(vec![
+                            input.quad(&id, "apiMount", mount.clone()),
+                            input.quad(
+                                &mount,
+                                "apiMountSymbol",
+                                Literal::new_simple_literal(target),
+                            ),
+                            input.quad(
+                                &mount,
+                                "apiMountPrefix",
+                                Literal::new_simple_literal(prefix),
+                            ),
+                        ])
+                        .await?;
+                }
             }
             for diagnostic in api.diagnostics {
                 stream

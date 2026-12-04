@@ -134,3 +134,46 @@ async fn framework_routes_are_collected_without_executing_code() -> Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn fastapi_imported_routers_preserve_mount_prefixes() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    fs::create_dir_all(source.path().join("service/routers")).await?;
+    fs::write(source.path().join("README.md"), "# Service\n").await?;
+    fs::write(
+        source.path().join("service/app.py"),
+        "from fastapi import FastAPI\nfrom .routers.pets import router as \
+         pets\napp = FastAPI()\napp.include_router(pets, prefix='/v1')\n",
+    )
+    .await?;
+    fs::write(
+        source.path().join("service/routers/pets.py"),
+        "from fastapi import APIRouter\nrouter = \
+         APIRouter(prefix='/pets')\n@router.get('/{id}')\ndef find(id: int): \
+         pass\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let (dataset, plan) = BuildRequest {
+        source:  source.path().into(),
+        output:  output.path().join("build"),
+        options: BuildOptions::offline(),
+    }
+    .collect()
+    .await?;
+    let archive = output.path().join("archive.nq");
+    dataset.export(archive.clone()).await?;
+    source.close()?;
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    let PublishOutcome::Published(site) = Publisher::new(restored)
+        .render(&plan, output.path())
+        .await?
+    else {
+        panic!("site expected")
+    };
+    let api =
+        fs::read_to_string(site.directory.join("code/api/index.html")).await?;
+    assert!(api.contains("GET /v1/pets/{id}"));
+    Ok(())
+}
