@@ -343,15 +343,17 @@ impl DiscoveredSpecification<'_> {
                     .collect(&writer)
                     .await?;
             }
-            SpecificationBuild {
-                dataset:   &dataset,
-                writer:    &writer,
-                project:   project.as_str(),
-                target:    &target,
-                collector: &source,
-                policy:    SourcePolicy::Discovered { status: &status },
-            }
-            .render()
+            Box::pin(
+                SpecificationBuild {
+                    dataset:   &dataset,
+                    writer:    &writer,
+                    project:   project.as_str(),
+                    target:    &target,
+                    collector: &source,
+                    policy:    SourcePolicy::Discovered { status: &status },
+                }
+                .render(),
+            )
             .await
         }
         .await;

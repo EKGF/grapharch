@@ -86,13 +86,13 @@ impl SpecificationBuild {
                 } else {
                     FamilySource::Directory(root)
                 };
-                let built = collect_discovered_from(
+                let built = Box::pin(collect_discovered_from(
                     Dataset::memory()?,
                     source,
                     Some(Path::new(&project.relative)),
                     &git::TargetSelection::targets(targets)?,
                     4,
-                )
+                ))
                 .await
                 .with_context(|| {
                     format!("build the specifications of {}", project.relative)
@@ -142,14 +142,14 @@ impl SpecificationBuild {
             address.path().ends_with('/'),
             "the website address {address} must be a directory URL"
         );
-        revision_build::collect(RevisionInputs {
+        Box::pin(revision_build::collect(RevisionInputs {
             content,
             definitions,
             project: project.iri.clone(),
             targets: revision_build::TargetSelection::targets(targets)?,
             publication_url: PublicationUrl::try_new(address.as_str())?,
             edition: Some(Edition::Default),
-        })
+        }))
         .await
         .with_context(|| {
             format!("build the specifications of {}", project.relative)

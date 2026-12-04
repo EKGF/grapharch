@@ -118,15 +118,16 @@ impl BuildRequest {
                         root,
                     )
                 };
-            let built = crate::publication::ontology_family::collect_from(
-                Dataset::memory()?,
-                source,
-                definitions,
-                project.as_str(),
-                target.as_str(),
-                4,
-            )
-            .await?;
+            let built =
+                Box::pin(crate::publication::ontology_family::collect_from(
+                    Dataset::memory()?,
+                    source,
+                    definitions,
+                    project.as_str(),
+                    target.as_str(),
+                    4,
+                ))
+                .await?;
             Ok((built.dataset, built.plan))
         }
     }

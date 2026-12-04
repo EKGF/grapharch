@@ -191,3 +191,37 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
     ));
     Ok(())
 }
+
+/// Windows gives the main thread 1 MiB of stack; the build, including its
+/// nested specification builds, must run in a debug build within that.
+#[cfg(unix)]
+#[tokio::test]
+async fn ontology_build_runs_within_a_one_mebibyte_main_thread_stack()
+-> Result<()> {
+    let (root, source) = prepare("ontologies")?;
+    git(&source, &["init", "--quiet"])?;
+    git(&source, &["add", "."])?;
+    git(&source, &[
+        "commit",
+        "--quiet",
+        "-m",
+        "Add harbour models",
+    ])?;
+    let result = tokio::process::Command::new("sh")
+        .arg("-c")
+        .arg(
+            r#"ulimit -s 1024 && exec "$0" build --offline "$1" --output "$2""#,
+        )
+        .arg(env!("CARGO_BIN_EXE_grapharch"))
+        .arg(&source)
+        .arg(root.path().join("output"))
+        .output()
+        .await?;
+    ensure!(
+        result.status.success(),
+        "{:?}: {}",
+        result.status,
+        String::from_utf8_lossy(&result.stderr)
+    );
+    Ok(())
+}
