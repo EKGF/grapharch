@@ -101,6 +101,12 @@ fn fixture(case: &Case) -> Result<tempfile::TempDir> {
     for (path, body) in case.files {
         write(root.path(), &format!("source/{path}"), body);
     }
+    // A page besides the home page, whose footer links the report.
+    write(
+        root.path(),
+        "source/guide.md",
+        "# Guide\n\nA page.\n",
+    );
     Ok(root)
 }
 
@@ -132,7 +138,15 @@ async fn lenient_builds_publish_every_error_as_a_quality_issue() -> Result<()> {
             case.name
         );
         assert!(
-            index.contains("quality-issues.html\">Quality issues ("),
+            !index.contains("quality-issues.html"),
+            "{}: the home page does not link the report",
+            case.name
+        );
+        let guide = std::fs::read_to_string(
+            site(root.path()).join("guide/index.html"),
+        )?;
+        assert!(
+            guide.contains("quality-issues.html\">Quality issues ("),
             "{}: the footer links the report with its count",
             case.name
         );
