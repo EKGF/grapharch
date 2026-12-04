@@ -4,6 +4,7 @@
 mod books;
 mod constraints;
 mod files;
+mod issue_budget;
 mod quality;
 mod requirements;
 use {
