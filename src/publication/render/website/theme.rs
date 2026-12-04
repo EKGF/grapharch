@@ -76,7 +76,9 @@ impl Theme {
                     "\n",
                     include_str!("color_scheme.css"),
                     "\n",
-                    include_str!("umbrella.css")
+                    include_str!("umbrella.css"),
+                    "\n",
+                    include_str!("ekgf_edge_rule.css")
                 )
             },
             Self::EkgfDocumentation => {
@@ -100,7 +102,9 @@ impl Theme {
                     "\n",
                     include_str!("color_scheme.css"),
                     "\n",
-                    include_str!("umbrella.css")
+                    include_str!("umbrella.css"),
+                    "\n",
+                    include_str!("ekgf_edge_rule.css")
                 )
             },
         }
