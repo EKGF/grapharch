@@ -33,6 +33,7 @@ mod search;
 mod shell;
 pub(super) mod sidebar_tree;
 mod site;
+mod site_bar_skin;
 mod site_base;
 mod site_chrome;
 mod site_link;

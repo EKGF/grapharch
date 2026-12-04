@@ -5,7 +5,13 @@ use {
     crate::publication::{
         document::specs::EditionRoute,
         pdf_name::Edition,
-        render::{PublishOutcome, Publisher, SiteBar, SiteBarVersion},
+        render::{
+            PublishOutcome,
+            Publisher,
+            SiteBar,
+            SiteBarSkin,
+            SiteBarVersion,
+        },
     },
     anyhow::{Context, Result, bail, ensure},
     std::path::Path,
@@ -14,13 +20,14 @@ use {
 impl PlacedBuild {
     /// Render every target into a staging root beside `site`, then move each
     /// target's output to its website folder. Specification pages carry the
-    /// website's bar: its `title`, and a link back to the Specs landing page
-    /// when the section has one, else to the home page.
+    /// website's bar in its `skin`: its `title`, and a link back to the Specs
+    /// landing page when the section has one, else to the home page.
     pub(in crate::publication::quick_build) async fn render(
         &self,
         site: &Path,
         title: &str,
         landing: bool,
+        skin: &SiteBarSkin,
         editions: &[(String, EditionRoute)],
         policy: crate::publication::build_policy::BuildPolicy,
     ) -> Result<Vec<crate::publication::diagnostics::Diagnostic>> {
@@ -38,14 +45,15 @@ impl PlacedBuild {
                 .with_edition(Edition::Default)
                 .with_policy(policy)
                 .with_site_bar(SiteBar {
-                    site:     title.to_owned(),
-                    home:     format!("{up}index.html"),
-                    specs:    if landing {
+                    site:      title.to_owned(),
+                    site_root: up.clone(),
+                    skin:      skin.clone(),
+                    specs:     if landing {
                         format!("{up}{SPECS_FOLDER}index.html")
                     } else {
                         format!("{up}index.html")
                     },
-                    versions: editions
+                    versions:  editions
                         .iter()
                         .map(|(title, route)| {
                             SiteBarVersion {
