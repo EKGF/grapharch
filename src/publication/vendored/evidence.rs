@@ -7,7 +7,7 @@ use {
         term_digest::TermDigests,
     },
     anyhow::{Context, Result, ensure},
-    oxrdf::{NamedNode, Term, Triple},
+    oxrdf::{Literal, NamedNode, Term, Triple},
     oxrdfio::{RdfFormat, RdfParser},
     std::path::Path,
 };
@@ -70,11 +70,52 @@ impl OntologyEvidence {
                 _ => None,
             }
         });
+        // The hash compares content, not checkout line endings: Git's
+        // core.autocrlf turns the line breaks of a multi-line literal into
+        // CRLF on Windows. Only the comparison normalises; the published
+        // content keeps its bytes.
+        let compared = Self::line_feed_literals(triples);
         Self {
-            hash: CanonicalHash::of_triples(triples),
-            terms: TermDigests::of_triples(triples, &vocabulary.namespaces),
+            hash: CanonicalHash::of_triples(&compared),
+            terms: TermDigests::of_triples(&compared, &vocabulary.namespaces),
             version_iri,
         }
+    }
+
+    /// `triples` with every CRLF inside a literal as LF.
+    fn line_feed_literals(triples: &[Triple]) -> Vec<Triple> {
+        // bounded: a copy of the caller's bounded statements.
+        triples
+            .iter()
+            .map(|triple| {
+                match &triple.object {
+                    Term::Literal(literal)
+                        if literal.value().contains("\r\n") =>
+                    {
+                        let value = literal.value().replace("\r\n", "\n");
+                        let object = match literal.language() {
+                            Some(language) => {
+                                Literal::new_language_tagged_literal_unchecked(
+                                    value, language,
+                                )
+                            },
+                            None => {
+                                Literal::new_typed_literal(
+                                    value,
+                                    literal.datatype().into_owned(),
+                                )
+                            },
+                        };
+                        Triple::new(
+                            triple.subject.clone(),
+                            triple.predicate.clone(),
+                            object,
+                        )
+                    },
+                    _ => triple.clone(),
+                }
+            })
+            .collect()
     }
 
     /// The statements of one RDF file, in the format its name gives.
