@@ -3793,12 +3793,21 @@ ga:RegisteredSite a owl:Class ;
     dct:description "A website of a family of documentation sites, identified by the repository it is published from and the URL it is published at."@en ;
     skos:scopeNote "An entry has a ga:repository (an HTTPS repository URL), an optional dct:title (its label in the generated footer), a ga:url (the absolute HTTP(S) directory URL of the website), an optional ga:contentSource (the directory of its Markdown pages, else the repository root) and an optional ga:gitRef (the published branch; when declared, deep links at other references stay on the code host)."@en .
 
+ga:termNamespace a owl:DatatypeProperty ;
+    rdfs:label "Term namespace"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Declares an IRI namespace whose terms a registered sibling website documents, so term IRIs in it link to that website's term pages."@en ;
+    dct:description "Declares an IRI namespace whose terms a registered sibling website documents, so term IRIs in it link to that website's term pages."@en ;
+    skos:scopeNote "An absolute HTTP(S) IRI ending in / or #. A term IRI in the namespace links to <ga:url>data/ontologies/<slug of the term's namespace>/#term:<local name>, the stable route of the ontology named by that namespace. The longest matching namespace wins; one namespace may be mapped once."@en ;
+    rdfs:domain ga:RegisteredSite ;
+    rdfs:range xsd:string .
+
 ga:siteRegistry a owl:ObjectProperty ;
     rdfs:label "Sibling website registry"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Lists, as an RDF collection of ga:RegisteredSite entries, the websites published from repositories that a website's pages link to."@en ;
     dct:description "Lists, as an RDF collection of ga:RegisteredSite entries, the websites published from repositories that a website's pages link to."@en ;
-    skos:scopeNote "A Markdown link to a registered repository leads to its website: the repository itself to the site's home, and a Markdown file beneath the content directory, linked as blob/<reference>/<path>, to the page published from it. For the website's own repository the page must exist in the build. All other repository links, such as source files, directories and issues, stay on the code host. Up to 64 websites are supported."@en ;
+    skos:scopeNote "A Markdown link to a registered repository leads to its website: the repository itself to the site's home, and a Markdown file beneath the content directory, linked as blob/<reference>/<path>, to the page published from it. For the website's own repository the page must exist in the build. All other repository links, such as source files, directories and issues, stay on the code host. Up to 4096 websites are supported; the footer lists the first 64."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:profile> ga:siteRegistry ( <urn:example:records-site> ) . <urn:example:records-site> a ga:RegisteredSite ; ga:repository <https://github.com/example-org/records> ; ga:url \"https://example-org.github.io/records/\" ; ga:contentSource \"docs\" ; ga:gitRef \"main\" ."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range rdf:List .

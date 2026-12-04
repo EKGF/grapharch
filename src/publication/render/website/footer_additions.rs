@@ -38,7 +38,11 @@ impl FooterAdditions {
             Some(_) => bail!("ga:relatedSitesTitle must be a nonempty literal"),
         };
         let mut links = String::new();
-        for (label, url) in catalog.siblings.siblings() {
+        for (label, url) in catalog
+            .siblings
+            .siblings()
+            .take(super::site_registry::FOOTER_SITES)
+        {
             links.push_str(&format!(
                 "<a href=\"{}\">{}</a>",
                 esc(url.as_str()),

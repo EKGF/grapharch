@@ -42,6 +42,9 @@ pub(crate) trait ReferenceLookup {
     fn own_site(&self, url: &Url) -> Option<String>;
     /// A sibling website's URL for a repository URL, or a local source.
     fn sibling(&self, url: &Url) -> Option<Result<String>>;
+    /// The page documenting the term `url` names, when its namespace is
+    /// mapped (`ga:termNamespace` or a vocabulary registry).
+    fn term(&self, url: &Url) -> Option<String>;
     /// The forge blob URL of a repository file the page links to.
     fn repository_file(&self, page: &str, link: &str)
     -> Option<Result<String>>;
@@ -181,6 +184,12 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
             return Ok(Classification::new(
                 ReferenceKind::SiblingSite,
                 href?,
+            ));
+        }
+        if let Some(href) = self.lookup.term(url) {
+            return Ok(Classification::new(
+                ReferenceKind::SiblingTerm,
+                href,
             ));
         }
         if let Some(object) = tables::forge_object(url) {

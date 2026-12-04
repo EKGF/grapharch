@@ -316,6 +316,32 @@ The generated repository footer lists the other registered websites in a
 path; `ga:relatedSitesTitle` on the profile renames it. A zero-configuration
 build takes the registry from a [site overlay](site-overlays.md).
 
+A registry holds up to 4096 websites; the **Related sites** column lists the
+first 64.
+
+#### Link terms across sites
+
+A registered website also documents the terms of the namespaces it declares
+with `ga:termNamespace`, an absolute HTTP(S) IRI ending in `/` or `#`:
+
+```turtle
+<urn:fnd-site> a ga:RegisteredSite ;
+    ga:repository <https://github.com/example-org/fnd> ;
+    ga:url "https://example-org.github.io/fnd/" ;
+    ga:termNamespace "https://spec.example.org/fnd/" .
+```
+
+A term IRI in such a namespace, such as
+`https://spec.example.org/fnd/Relations/Relations/hasName` shown as a
+superproperty, links to the term on that website, by the
+[stable route scheme](site-sections.md#stable-routes): the page of the ontology
+named by the term's namespace, at its term anchor,
+`https://example-org.github.io/fnd/data/ontologies/spec.example.org_fnd_Relations_Relations/#term:hasName`.
+This holds when the ontology's IRI is the namespace of its terms, as in
+FIBO, LCC and most W3C vocabularies. The longest matching namespace wins, and
+one namespace may be mapped once. Any other HTTP(S) term IRI links to the
+IRI itself; only IRIs of other schemes, such as `urn:`, stay plain code.
+
 A `"footer"` tree renders as columns: each top-level entry heads a column that
 lists its descendants, and a top-level link without descendants is a column of
 its own. In the repository layout the tree replaces the generated

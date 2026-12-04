@@ -383,6 +383,12 @@ ga:SiblingSiteLink a owl:NamedIndividual , ga:ReferenceKind ;
     skos:definition "A page of a registered sibling website (ga:siteRegistry)."@en ;
     dct:description "A page of a registered sibling website (ga:siteRegistry)."@en .
 
+ga:SiblingTermLink a owl:NamedIndividual , ga:ReferenceKind ;
+    rdfs:label "Sibling term"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A term IRI in a namespace mapped to the website that documents it (ga:termNamespace), linked to its term page and anchor."@en ;
+    dct:description "A term IRI in a namespace mapped to the website that documents it (ga:termNamespace), linked to its term page and anchor."@en .
+
 ga:OwnSiteLink a owl:NamedIndividual , ga:ReferenceKind ;
     rdfs:label "Own site"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

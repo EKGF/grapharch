@@ -341,7 +341,7 @@ impl AnnotatedTermDocumentor {
                         iri.as_str()
                     ))
                 },
-                Term::NamedNode(iri) => Ok(code(&self.compact(iri))),
+                Term::NamedNode(iri) => Ok(self.undocumented(iri)),
                 Term::Literal(value) => literal_value(value),
                 _ => anyhow::bail!("unsupported source RDF value"),
             }
@@ -355,6 +355,20 @@ impl AnnotatedTermDocumentor {
             self.subject.as_str(),
             &self.language,
         ])
+    }
+
+    /// A term this publication does not document: an `http(s)` IRI links
+    /// to itself, which the reference classifier may lead to the sibling
+    /// website documenting its namespace; any other IRI is code.
+    fn undocumented(&self, iri: &NamedNode) -> String {
+        let text = code(&self.compact(iri));
+        if iri.as_str().starts_with("https://") ||
+            iri.as_str().starts_with("http://")
+        {
+            format!("[{text}](<{}>)", iri.as_str())
+        } else {
+            text
+        }
     }
 
     fn compact(&self, iri: &NamedNode) -> String {
@@ -408,7 +422,7 @@ impl AnnotatedTermDocumentor {
                         iri.as_str()
                     )
                 } else {
-                    code(&self.compact(iri))
+                    self.undocumented(iri)
                 },
             );
         }
@@ -583,7 +597,7 @@ impl Documentor for AnnotatedTermDocumentor {
                         self.union(&view, predicate, value, &mut references)
                             .await?
                     },
-                    Term::NamedNode(iri) => code(&self.compact(iri)),
+                    Term::NamedNode(iri) => self.undocumented(iri),
                     Term::Literal(value) => {
                         let suffix =
                             if let Some(language) = value.language() {

@@ -43,6 +43,17 @@ impl ReferenceLookup for Site {
             .map(str::to_owned)
     }
 
+    fn term(&self, url: &Url) -> Option<String> {
+        url.as_str()
+            .strip_prefix("https://vocab.example/core/")
+            .map(|local| {
+                format!(
+                    "https://core.example/data/ontologies/\
+                     vocab.example_core/#term:{local}"
+                )
+            })
+    }
+
     fn sibling(&self, url: &Url) -> Option<Result<String>> {
         (url.as_str() == "https://github.com/o/other")
             .then(|| Ok("https://other.example/".to_owned()))
@@ -181,6 +192,15 @@ fn every_kind_is_decided_from_the_table() {
             false,
             ReferenceKind::SiblingSite,
             Some("https://other.example/"),
+        ),
+        (
+            "https://vocab.example/core/hasName",
+            false,
+            ReferenceKind::SiblingTerm,
+            Some(
+                "https://core.example/data/ontologies/vocab.example_core/\
+                 #term:hasName",
+            ),
         ),
         (
             "https://pets.example/docs/guide/",
