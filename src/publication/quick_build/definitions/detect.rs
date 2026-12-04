@@ -117,7 +117,9 @@ fn scan(path: &Path, bytes: &[u8]) -> Result<Option<BTreeSet<NamedNode>>> {
         .with_base_iri(base.as_str())?
         .for_reader(bytes)
     {
-        let quad = quad.with_context(|| format!("parse {}", path.display()))?;
+        // A file that cannot be parsed configures nothing; as content it is
+        // skipped with an invalid-rdf-file-skipped issue.
+        let Ok(quad) = quad else { return Ok(None) };
         if quad.predicate.as_str() != RDF_TYPE ||
             !classes.contains(&quad.object)
         {

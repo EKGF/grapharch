@@ -5,7 +5,12 @@ use {
         hashing_reader::HashingReader,
         source::{FileInput, MAX_RDF_BYTES},
     },
-    crate::publication::{rdf_target::SourceText, writer::ContributionStream},
+    crate::publication::{
+        diagnostic_graph::Observer,
+        diagnostics::{Diagnostic, Severity, SourceLocation},
+        rdf_target::SourceText,
+        writer::ContributionStream,
+    },
     anyhow::{Result, ensure},
     async_trait::async_trait,
     oxrdfio::{RdfFormat, RdfParser},
@@ -18,7 +23,10 @@ use {
 };
 
 /// Imports one RDF document, preserving its named graphs and assertions.
-pub struct RdfFile(FileInput, bool);
+pub struct RdfFile(FileInput, bool, bool);
+
+/// Stable diagnostic code of a content RDF file that could not be parsed.
+pub(crate) const INVALID_RDF: &str = "invalid-rdf-file-skipped";
 
 impl RdfFile {
     /// Configure one RDF source. Unsupported formats are rejected during
@@ -26,6 +34,7 @@ impl RdfFile {
     pub fn new(project: &str, collector: &str, path: PathBuf) -> Result<Self> {
         Ok(Self(
             FileInput::new(project, collector, path)?,
+            false,
             false,
         ))
     }
@@ -35,6 +44,39 @@ impl RdfFile {
     pub(crate) fn retaining_text(mut self, retain: bool) -> Self {
         self.1 = retain;
         self
+    }
+
+    /// A content file, not configuration: when it cannot be parsed it is
+    /// skipped with an `invalid-rdf-file-skipped` quality issue instead of
+    /// failing the build.
+    pub fn as_content(mut self) -> Self {
+        self.2 = true;
+        self
+    }
+
+    /// The first syntax error of the file, with its line, when it has one.
+    async fn syntax_error(
+        &self,
+        format: RdfFormat,
+        base: &str,
+    ) -> Result<Option<(String, Option<u32>)>> {
+        let file = File::open(&self.0.path).await?;
+        let mut parser = RdfParser::from_format(format)
+            .with_base_iri(base)?
+            .for_tokio_async_reader(BufReader::new(file).take(MAX_RDF_BYTES));
+        while let Some(quad) = parser.next().await {
+            match quad {
+                Ok(_) => {},
+                Err(oxrdfio::RdfParseError::Syntax(error)) => {
+                    let line = error
+                        .location()
+                        .map(|range| range.start.line as u32 + 1);
+                    return Ok(Some((error.to_string(), line)))
+                },
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(None)
     }
 
     async fn retain(
@@ -106,6 +148,35 @@ impl Collector for RdfFile {
         )
         .map_err(|_| anyhow::anyhow!("invalid source file URL"))?;
         let revision = format!("{raw_revision}:base:{base}");
+        if self.2 &&
+            let Some((error, line)) =
+                self.syntax_error(format, base.as_str()).await?
+        {
+            let source = self.0.source()?;
+            let location = match line {
+                Some(line) => SourceLocation::line(source, line),
+                None => SourceLocation::file(source),
+            };
+            Observer {
+                project: self.0.project.as_str(),
+                processor: self.0.collector.as_str(),
+                source,
+            }
+            .contribute(
+                stream,
+                &oxrdf::NamedNode::new(self.0.project.as_str())?,
+                Diagnostic::new(
+                    Severity::Error,
+                    INVALID_RDF,
+                    format!("{error}; the file is skipped"),
+                    source,
+                )
+                .at(location)
+                .suggest("Fix the RDF syntax at the reported line"),
+            )
+            .await?;
+            return Ok(format!("{raw_revision}:skipped"))
+        }
         let file = File::open(&self.0.path).await?;
         let mut observed =
             HashingReader::new(BufReader::new(file), MAX_RDF_BYTES);

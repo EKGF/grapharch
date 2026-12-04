@@ -154,8 +154,12 @@ impl SourcePrefixes {
             let mut parser = RdfParser::from_format(format)
                 .lenient()
                 .for_slice(text.as_slice());
+            // An unparseable file is reported by its collector; the
+            // directives before the error still count.
             for quad in &mut parser {
-                quad?;
+                if quad.is_err() {
+                    break;
+                }
             }
             for (prefix, namespace) in parser.prefixes() {
                 if prefix.is_empty() {

@@ -386,11 +386,9 @@ async fn file_collectors(
             .to_str()
             .ok_or_else(|| anyhow::anyhow!("family path must be UTF-8"))?;
         let processor = identity("family-source", &[project, relative]);
-        inputs.push(Arc::new(RdfFile::new(
-            project,
-            processor.as_str(),
-            path,
-        )?));
+        inputs.push(Arc::new(
+            RdfFile::new(project, processor.as_str(), path)?.as_content(),
+        ));
     }
     Ok(inputs)
 }

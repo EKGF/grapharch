@@ -29,7 +29,16 @@ pub(crate) async fn count(
     let mut statements = 0u64;
     let mut truncated = false;
     while let Some(quad) = parser.next().await {
-        let quad = quad?;
+        // The preview stops at a syntax error, which the RDF collector of the
+        // same file reports as an invalid-rdf-file-skipped issue.
+        let quad = match quad {
+            Ok(quad) => quad,
+            Err(oxrdfio::RdfParseError::Syntax(_)) => {
+                truncated = true;
+                break;
+            },
+            Err(error) => return Err(error.into()),
+        };
         statements += 1;
         truncated |= !tally(&mut predicates, &quad.predicate);
         if quad.predicate.as_str() == RDF_TYPE &&

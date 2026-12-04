@@ -34,7 +34,7 @@ struct Case {
     shows: &'static str,
 }
 
-const CASES: [Case; 6] = [
+const CASES: [Case; 7] = [
     Case {
         name:  "heading level skip",
         code:  "markdown-heading-level-skipped",
@@ -93,6 +93,16 @@ const CASES: [Case; 6] = [
             ),
         ],
         shows: "The logo follows.",
+    },
+    Case {
+        name:  "invalid RDF file",
+        code:  "invalid-rdf-file-skipped",
+        error: true,
+        files: &[
+            ("index.md", "# Home\n\nThe model follows.\n"),
+            ("model.ttl", "@prefix ex: <https://example.org/> .\nex:a ex:b .\n"),
+        ],
+        shows: "The model follows.",
     },
     // DPROD: one prefix bound to three namespaces across files.
     Case {
