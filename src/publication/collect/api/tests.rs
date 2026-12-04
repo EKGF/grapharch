@@ -94,10 +94,34 @@ fn fastapi_metadata_budget_applies_across_all_routers_in_a_source() {
 #[test]
 fn mounted_fastapi_router_dependency_declarations_are_retained() -> Result<()> {
     let apis = fastapi::parse(
-        "from fastapi import FastAPI, APIRouter\napp = FastAPI()\nrouter = \
-         APIRouter(dependencies=[Depends(require_auth)])\n@router.get('/x')\\
-         ndef x(): pass\napp.include_router(router)\n",
+        r#"from fastapi import FastAPI, APIRouter
+app = FastAPI()
+router = APIRouter(dependencies=[Depends(require_auth)])
+@router.get('/x')
+def x(): pass
+app.include_router(router)
+"#,
     )?;
     assert!(apis[0].detail.contains("Depends(require_auth)"));
+    Ok(())
+}
+
+#[test]
+fn api_source_kind_respects_json_schema_precedence() {
+    assert!(!supported(std::path::Path::new(
+        "openapi.schema.json"
+    )));
+    assert!(supported(std::path::Path::new(
+        ".temporary/api/OpenAPI.JSON"
+    )));
+}
+
+#[test]
+fn openapi_root_metadata_extensions_are_retained() -> Result<()> {
+    let apis = openapi::parse(
+        r#"{"openapi":"3.1.0","info":{"title":"Test","version":"1"},"paths":{},"tags":[{"name":"pets","description":"Pet operations"}],"x-harbour":"retained extension sentinel"}"#,
+    )?;
+    assert!(apis[0].detail.contains("retained extension sentinel"));
+    assert!(apis[0].detail.contains("Pet operations"));
     Ok(())
 }

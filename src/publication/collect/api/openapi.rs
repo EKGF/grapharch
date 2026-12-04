@@ -3,7 +3,7 @@
 use {
     super::model::{Api, Operation, method},
     anyhow::{Context, Result, ensure},
-    serde_yaml::{Mapping, Value},
+    serde_yaml::Value,
 };
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value.as_mapping()?.get(Value::from(key))
@@ -55,23 +55,17 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         !api.name.is_empty(),
         "OpenAPI info.title is required"
     );
-    let mut metadata = Mapping::new();
-    for key in [
-        "info",
-        "definitions",
-        "consumes",
-        "produces",
-        "servers",
-        "host",
-        "basePath",
-        "schemes",
-        "security",
-        "components",
-        "securityDefinitions",
-    ] {
-        if let Some(value) = get(&root, key) {
-            metadata.insert(Value::from(key), value.clone());
-        }
+    let mut metadata = root
+        .as_mapping()
+        .context("OpenAPI document must be an object")?
+        .clone();
+    metadata.remove(Value::from("paths"));
+    if get(&root, "webhooks").is_some() {
+        api.diagnostics.push(
+            "OpenAPI webhook definitions are retained as contract evidence; \
+             only paths operations receive operation pages."
+                .into(),
+        );
     }
     api.detail = serde_yaml::to_string(&metadata)?;
     if let Some(paths) = get(&root, "paths") {

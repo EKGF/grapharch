@@ -963,21 +963,141 @@ ga:rustDocScope a owl:DatatypeProperty ;
     rdfs:domain ga:RustDeclaration ; rdfs:range xsd:string .
 
 # Static HTTP API evidence, independent of generated Code pages or deployment.
-ga:Api a owl:Class ; rdfs:label "API declaration"@en .
-ga:ApiOperation a owl:Class ; rdfs:label "HTTP operation declaration"@en .
-ga:api a owl:ObjectProperty ; rdfs:range ga:Api .
-ga:apiOperation a owl:ObjectProperty ; rdfs:domain ga:Api ; rdfs:range ga:ApiOperation .
-ga:apiKey a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiTitle a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiFramework a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:httpMethod a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:httpPath a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiSummary a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiContract a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiHandler a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiDiagnostic a owl:DatatypeProperty ; rdfs:range xsd:string ;
-    rdfs:comment "A static-resolution limitation attached to the source API declaration, retained and displayed without inventing missing details."@en .
-ga:apiSymbol a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiMount a owl:ObjectProperty ; rdfs:comment "An observed imported-router mount."@en .
-ga:apiMountSymbol a owl:DatatypeProperty ; rdfs:range xsd:string .
-ga:apiMountPrefix a owl:DatatypeProperty ; rdfs:range xsd:string .
+
+ga:Api a owl:Class ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "API declaration"@en ;
+    skos:definition "An HTTP API declaration observed in source code or an interface specification; its presence does not assert that a service has been deployed."@en ;
+    dct:description "An HTTP API declaration observed in source code or an interface specification; its presence does not assert that a service has been deployed."@en .
+
+ga:ApiOperation a owl:Class ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "HTTP operation declaration"@en ;
+    skos:definition "An HTTP method and route template declared under one observed API, retaining the contract evidence and handler information that can be read statically."@en ;
+    dct:description "An HTTP method and route template declared under one observed API, retaining the contract evidence and handler information that can be read statically."@en .
+
+ga:ApiMount a owl:Class ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Imported API router mount"@en ;
+    skos:definition "An observed composition of a source API with an imported router, recording the target declaration symbol and the statically known route prefix."@en ;
+    dct:description "An observed composition of a source API with an imported router, recording the target declaration symbol and the statically known route prefix."@en .
+
+ga:api a owl:ObjectProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Collected API"@en ;
+    skos:definition "Identifies an API declaration collected for a documentation project, independently of the Code pages that later describe it."@en ;
+    dct:description "Identifies an API declaration collected for a documentation project, independently of the Code pages that later describe it."@en ;
+    rdfs:domain ga:Project ;
+    rdfs:range ga:Api .
+
+ga:apiOperation a owl:ObjectProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Declared API operation"@en ;
+    skos:definition "Connects an observed API declaration to an HTTP operation with its declared method, route template and source contract evidence."@en ;
+    dct:description "Connects an observed API declaration to an HTTP operation with its declared method, route template and source contract evidence."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range ga:ApiOperation .
+
+ga:apiKey a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Source-local API key"@en ;
+    skos:definition "The source-local declaration name or document marker that distinguishes an API within its source file and participates in its stable identity."@en ;
+    dct:description "The source-local declaration name or document marker that distinguishes an API within its source file and participates in its stable identity."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range xsd:string .
+
+ga:apiTitle a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Observed API title"@en ;
+    skos:definition "The explicit title of an API specification or application, or the observed declaration name when the source supplies no separate title."@en ;
+    dct:description "The explicit title of an API specification or application, or the observed declaration name when the source supplies no separate title."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range xsd:string .
+
+ga:apiFramework a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "API source technology"@en ;
+    skos:definition "The native specification format or serving framework from which an API declaration was collected, such as OpenAPI, Axum or FastAPI."@en ;
+    dct:description "The native specification format or serving framework from which an API declaration was collected, such as OpenAPI, Axum or FastAPI."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range xsd:string .
+
+ga:httpMethod a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "HTTP method"@en ;
+    skos:definition "The explicitly declared HTTP request method of an observed API operation, normalized to its uppercase protocol spelling."@en ;
+    dct:description "The explicitly declared HTTP request method of an observed API operation, normalized to its uppercase protocol spelling."@en ;
+    rdfs:domain ga:ApiOperation ;
+    rdfs:range xsd:string .
+
+ga:httpPath a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "HTTP route template"@en ;
+    skos:definition "The observed HTTP route template, including statically composed prefixes where known, without guessing values that require runtime evaluation."@en ;
+    dct:description "The observed HTTP route template, including statically composed prefixes where known, without guessing values that require runtime evaluation."@en ;
+    rdfs:domain ga:ApiOperation ;
+    rdfs:range xsd:string .
+
+ga:apiSummary a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "API operation summary"@en ;
+    skos:definition "A short description explicitly supplied for an API operation, retained separately from its detailed native contract evidence."@en ;
+    dct:description "A short description explicitly supplied for an API operation, retained separately from its detailed native contract evidence."@en ;
+    rdfs:domain ga:ApiOperation ;
+    rdfs:range xsd:string .
+
+ga:apiContract a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Native API contract evidence"@en ;
+    skos:definition "Retained specification metadata, handler signatures or framework declarations that explain an API contract without executing the original application."@en ;
+    dct:description "Retained specification metadata, handler signatures or framework declarations that explain an API contract without executing the original application."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf (ga:Api ga:ApiOperation) ] ;
+    rdfs:range xsd:string .
+
+ga:apiHandler a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Observed API handler"@en ;
+    skos:definition "The lexical name or expression used as an HTTP operation handler, without asserting compiler resolution or runtime dependency injection results."@en ;
+    dct:description "The lexical name or expression used as an HTTP operation handler, without asserting compiler resolution or runtime dependency injection results."@en ;
+    rdfs:domain ga:ApiOperation ;
+    rdfs:range xsd:string .
+
+ga:apiDiagnostic a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "API static-resolution note"@en ;
+    skos:definition "A source-owned explanation of API details that could not be resolved statically, retained alongside the API declaration and its quality issues."@en ;
+    dct:description "A source-owned explanation of API details that could not be resolved statically, retained alongside the API declaration and its quality issues."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range xsd:string .
+
+ga:apiSymbol a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Qualified API declaration symbol"@en ;
+    skos:definition "A collected module-qualified declaration name used for lexical router matching, rather than a claim that the Python module has been imported or executed."@en ;
+    dct:description "A collected module-qualified declaration name used for lexical router matching, rather than a claim that the Python module has been imported or executed."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range xsd:string .
+
+ga:apiMount a owl:ObjectProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Imported router composition"@en ;
+    skos:definition "Connects an API declaration to an observed imported-router mount, preserving the composition separately from generated operation-page placement."@en ;
+    dct:description "Connects an API declaration to an observed imported-router mount, preserving the composition separately from generated operation-page placement."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range ga:ApiMount .
+
+ga:apiMountSymbol a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Imported router target symbol"@en ;
+    skos:definition "The module-qualified target symbol of an imported-router mount; an unresolved or ambiguous target is reported rather than replaced with a guessed declaration."@en ;
+    dct:description "The module-qualified target symbol of an imported-router mount; an unresolved or ambiguous target is reported rather than replaced with a guessed declaration."@en ;
+    rdfs:domain ga:ApiMount ;
+    rdfs:range xsd:string .
+
+ga:apiMountPrefix a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "Known imported-router prefix"@en ;
+    skos:definition "The statically known route prefix applied before an imported router target, excluding prefixes already present in the target operation declaration."@en ;
+    dct:description "The statically known route prefix applied before an imported router target, excluding prefixes already present in the target operation declaration."@en ;
+    rdfs:domain ga:ApiMount ;
+    rdfs:range xsd:string .

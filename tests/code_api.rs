@@ -11,11 +11,17 @@ use {
 
 #[tokio::test]
 async fn openapi_operations_survive_export_and_source_removal() -> Result<()> {
+    openapi_case("openapi.yaml").await
+}
+#[tokio::test]
+async fn openapi_json_operations_survive_export_and_source_removal()
+-> Result<()> {
+    openapi_case("openapi.json").await
+}
+async fn openapi_case(filename: &str) -> Result<()> {
     let source = tempfile::tempdir()?;
     fs::write(source.path().join("README.md"), "# Pet service\n").await?;
-    fs::write(
-        source.path().join("openapi.yaml"),
-        r##"openapi: 3.1.0
+    let yaml = r##"openapi: 3.1.0
 info: {title: Pet service, version: '1', description: 'Public pet service contract'}
 paths:
   /pets/{id}:
@@ -37,9 +43,15 @@ components:
     bearerAuth: {type: http, scheme: bearer}
   schemas:
     Pet: {type: object, properties: {name: {type: string}}}
-"##,
-    )
-    .await?;
+"##;
+    let content = if filename.ends_with(".json") {
+        serde_json::to_string(&serde_yaml::from_str::<serde_yaml::Value>(
+            yaml,
+        )?)?
+    } else {
+        yaml.to_owned()
+    };
+    fs::write(source.path().join(filename), content).await?;
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
@@ -62,9 +74,9 @@ components:
     let api =
         fs::read_to_string(site.directory.join("code/api/index.html")).await?;
     assert!(api.contains("GET /pets/{id}"));
-    let operation = fs::read_to_string(site.directory.join(
-        "code/api/openapi.yaml/openapi/get/~2fpets~2f~7bid~7d/index.html",
-    ))
+    let operation = fs::read_to_string(site.directory.join(format!(
+        "code/api/{filename}/openapi/get/~2fpets~2f~7bid~7d/index.html"
+    )))
     .await?;
     assert!(operation.contains("bearerAuth"));
     assert!(operation.contains("Returns the selected pet."));

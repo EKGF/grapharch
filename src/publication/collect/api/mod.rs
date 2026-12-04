@@ -20,10 +20,12 @@ use {
 pub(crate) fn supported(path: &Path) -> bool {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     matches!(extension, "rs" | "py") ||
-        matches!(extension, "json" | "yaml" | "yml") &&
-            path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                n.starts_with("openapi") || n.starts_with("swagger")
-            })
+        path.file_name().is_some_and(|name| {
+            matches!(
+                super::data_schema::SchemaLanguage::of(Path::new(name)),
+                Some(super::data_schema::SchemaLanguage::OpenApi)
+            )
+        })
 }
 pub(crate) struct ApiFile {
     input:    FileInput,
@@ -71,6 +73,14 @@ impl Collector for ApiFile {
         }
         .with_context(|| format!("API source {}", self.relative))?;
         for api in apis {
+            // A components-only specification is a data schema, not an HTTP
+            // surface.
+            if api.operations.is_empty() &&
+                api.mounts.is_empty() &&
+                api.diagnostics.is_empty()
+            {
+                continue
+            }
             let id = identity("api", &[
                 self.input.project.as_str(),
                 &self.relative,
@@ -115,6 +125,7 @@ impl Collector for ApiFile {
                     stream
                         .push(vec![
                             input.quad(&id, "apiMount", mount.clone()),
+                            input.quad(&mount, "type", term("ApiMount")),
                             input.quad(
                                 &mount,
                                 "apiMountSymbol",
