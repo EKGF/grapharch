@@ -2,7 +2,7 @@
 use super::{header_links, metadata, navigation, site_chrome, theme};
 
 pub(super) struct Header {
-    pub(super) sections: std::sync::Arc<super::site_sections::SiteSections>,
+    pub(super) chapters:             std::sync::Arc<super::chapters::Chapters>,
     pub(super) repository_area:      Option<super::repository_area::Area>,
     // bounded: three footer guide links.
     pub(super) documentation:        Vec<(String, String)>,
@@ -30,7 +30,7 @@ pub(super) struct Header {
     pub(super) software:             Option<super::software::Software>,
     /// The project family whose strip tops the two-level header.
     pub(super) umbrella:             Option<site_chrome::Umbrella>,
-    /// Quality issues known before any page renders; the Repository section
+    /// Quality issues known before any page renders; the Repository chapter
     /// and the footer link the quality-issues report when there are any.
     pub(super) quality_issues:       usize,
 }
@@ -45,10 +45,10 @@ impl Header {
         if !self.chrome.primary_navigation() {
             return String::new();
         }
-        let active = super::site_sections::ActiveSection::Page(id);
+        let active = super::chapters::ActiveChapter::Page(id);
         let items = |documentation| {
-            self.sections
-                .tab_links(prefix, active, super::site_sections::TabSet {
+            self.chapters
+                .tab_links(prefix, active, super::chapters::TabSet {
                     documentation,
                     repository: false,
                 })

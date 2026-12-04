@@ -47,7 +47,7 @@ pub(in crate::publication::render) async fn write(
         catalog
             .pages
             .values()
-            .filter(|p| !p.asset && !catalog.sections.contains(p.id.as_str()))
+            .filter(|p| !p.asset && !catalog.chapters.contains(p.id.as_str()))
             .count() <=
             256,
         "website exceeds 256 authored pages"
@@ -154,7 +154,7 @@ pub(in crate::publication::render) async fn write(
     };
     plan.pdf_file = pdf_file.clone();
     let header = Header {
-        sections: catalog.sections.clone(),
+        chapters: catalog.chapters.clone(),
         pdf_file,
         documentation: catalog.footer_guides(),
         theme_iri,

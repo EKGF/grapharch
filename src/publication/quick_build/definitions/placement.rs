@@ -12,7 +12,7 @@ use {
     oxrdf::{NamedNode, Term},
 };
 
-/// The website folder of the Specs section's published editions.
+/// The website folder of the Specs chapter's published editions.
 pub(in crate::publication::quick_build) const SPECS_FOLDER: &str = "specs/";
 
 /// A collected specification build and the website folder of each target.

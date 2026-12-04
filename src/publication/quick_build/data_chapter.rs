@@ -1,4 +1,4 @@
-//! The Data section of a website: the data, schema and RDF files of its
+//! The Data chapter of a website: the data, schema and RDF files of its
 //! source tree, each with one home, and the ontologies among them with their
 //! Overview and specification. A zero-configuration build and a configured
 //! website build share it, so both have the same Data → Datasets and Data →
@@ -31,7 +31,7 @@ pub(crate) struct DataSources {
     inventory: Inventory,
 }
 
-/// The ontologies of the Data section, between their pages and their
+/// The ontologies of the Data chapter, between their pages and their
 /// specifications.
 pub(crate) struct Ontologies {
     pub(super) homes: Vec<OntologyHome>,
@@ -132,7 +132,7 @@ impl DataSources {
 }
 
 impl Ontologies {
-    /// Whether the Data section has no ontology and no file note.
+    /// Whether the Data chapter has no ontology and no file note.
     pub(crate) fn is_empty(&self) -> bool {
         self.homes.is_empty() &&
             self.notes.iter().all(|note| note.markdown().is_none())
@@ -198,7 +198,7 @@ pub(crate) struct ConfiguredSpecifications {
     /// the configuration's own documentors document their subjects.
     collected: BTreeSet<String>,
     /// Files whose specification publication definitions declare; the
-    /// Specs section lists that one instead of the generated edition.
+    /// Specs chapter lists that one instead of the generated edition.
     declared:  BTreeSet<String>,
 }
 

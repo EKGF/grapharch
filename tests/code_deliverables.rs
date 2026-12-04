@@ -1,4 +1,4 @@
-//! The Code section's Deliverables subsection: what each fixture repository
+//! The Code chapter's Deliverables subsection: what each fixture repository
 //! publishes is recorded as RDF and rendered as a landing page with one
 //! page per deliverable.
 use {

@@ -21,7 +21,7 @@ impl Catalog {
         active: &NamedNode,
         prefix: &str,
     ) -> Result<String> {
-        if let Some(sidebar) = self.sections.sidebar(active.as_str(), prefix)? {
+        if let Some(sidebar) = self.chapters.sidebar(active.as_str(), prefix)? {
             return Ok(sidebar);
         }
         let ancestors: HashSet<_> = self

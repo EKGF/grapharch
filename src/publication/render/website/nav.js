@@ -63,7 +63,7 @@
 })();
 
 (() => {
-  // Primary sections scroll sideways when they do not fit; keep the current
+  // Chapters scroll sideways when they do not fit; keep the current
   // section in view and fade the trailing edge while more sections follow.
   const tabs = document.querySelector('.documentation-product-row .primary-navigation');
   if (!tabs) return;

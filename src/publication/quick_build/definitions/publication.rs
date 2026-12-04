@@ -1,6 +1,6 @@
 //! The publication definitions a zero-configuration build reads: the
 //! selected files, their specifications collected from the current commit,
-//! and the facts that list them in the Specs section.
+//! and the facts that list them in the Specs chapter.
 use {
     super::{
         build::SpecificationBuild,
@@ -168,7 +168,7 @@ impl DefinedPublication {
         self.files.contains(path)
     }
 
-    /// The facts that list the specifications in the Specs section.
+    /// The facts that list the specifications in the Specs chapter.
     pub(in crate::publication::quick_build) async fn facts(
         &self,
         project: &NamedNode,

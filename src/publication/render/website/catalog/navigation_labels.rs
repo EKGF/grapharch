@@ -63,9 +63,9 @@ impl Page {
 impl Catalog {
     pub(super) fn qualify_navigation_labels(&mut self) {
         // Only labels that share the Documentation sidebar can be confused;
-        // section sidebars name their pages themselves.
-        let sections = self.sections.clone();
-        Page::qualify_labels(&mut self.pages, |page| sections.contains(page));
+        // chapter sidebars name their pages themselves.
+        let chapters = self.chapters.clone();
+        Page::qualify_labels(&mut self.pages, |page| chapters.contains(page));
     }
 }
 

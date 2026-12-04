@@ -1,20 +1,15 @@
-//! Which section and subsection each selected page belongs to.
+//! Which chapter and subsection each selected page belongs to.
 use {
     super::super::catalog::Page,
     crate::publication::{
+        chapter::{ChapterCatalogue, ChapterInventory, ChapterIri, Membership},
         render::model::Plan,
-        site_section::{
-            Membership,
-            SectionCatalogue,
-            SectionInventory,
-            SectionIri,
-        },
     },
     anyhow::{Result, ensure},
     std::collections::{BTreeMap, BTreeSet},
 };
 
-/// One selected page placed in a section.
+/// One selected page placed in a chapter.
 pub(super) struct Placed {
     pub(super) membership: Membership,
     pub(super) title:      String,
@@ -25,32 +20,32 @@ pub(super) struct Placed {
     pub(super) hint:       Option<String>,
 }
 
-/// The selected pages of every section other than Documentation, and which
-/// sections have content; empty until read.
+/// The selected pages of every chapter other than Documentation, and which
+/// chapters have content; empty until read.
 #[derive(Default)]
-pub(in crate::publication::render::website) struct SiteSections {
-    pub(super) catalogue: SectionCatalogue,
+pub(in crate::publication::render::website) struct Chapters {
+    pub(super) catalogue: ChapterCatalogue,
     // bounded: the selected website page budget.
     pub(super) pages:     BTreeMap<String, Placed>,
     // bounded: one edge per selected sectioned page.
     pub(super) children:  BTreeMap<String, Vec<String>>,
-    // bounded: declared sections.
-    pub(super) present:   BTreeSet<SectionIri>,
+    // bounded: declared chapters.
+    pub(super) present:   BTreeSet<ChapterIri>,
     pub(super) shortcuts: super::shortcut::Shortcuts,
-    /// Pages of the Project section, which a project theme lays out as
+    /// Pages of the Project chapter, which a project theme lays out as
     /// project pages.
     // bounded: the selected website page budget.
     pub(super) project: BTreeSet<String>,
 }
 
-impl SiteSections {
+impl Chapters {
     pub(in crate::publication::render::website) async fn read(
         plan: &Plan,
         pages: &BTreeMap<String, Page>,
     ) -> Result<Self> {
-        let catalogue = SectionCatalogue::read(&plan.source).await?;
+        let catalogue = ChapterCatalogue::read(&plan.source).await?;
         let inventory =
-            SectionInventory::read(&plan.source, &catalogue).await?;
+            ChapterInventory::read(&plan.source, &catalogue).await?;
         let hints = Self::hints(plan).await?;
         let mut present = BTreeSet::new();
         let mut placed = BTreeMap::new();
@@ -58,20 +53,17 @@ impl SiteSections {
         for page in pages.values().filter(|page| !page.asset) {
             let mut membership =
                 inventory.membership(&page.id).cloned().ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "selected page {} has no website section",
-                        page.id
-                    )
+                    anyhow::anyhow!("selected page {} has no chapter", page.id)
                 })?;
-            // A page hidden from navigation keeps its section but is not
-            // an entry of the section's sidebar.
+            // A page hidden from navigation keeps its chapter but is not
+            // an entry of the chapter's sidebar.
             membership.listed &= !page.hidden;
-            present.insert(membership.section.clone());
-            if membership.section == SectionIri::project() {
+            present.insert(membership.chapter.clone());
+            if membership.chapter == ChapterIri::project() {
                 project.insert(page.id.as_str().to_owned());
                 continue
             }
-            if membership.section == SectionIri::documentation() {
+            if membership.chapter == ChapterIri::documentation() {
                 continue
             }
             placed.insert(page.id.as_str().to_owned(), Placed {
@@ -104,8 +96,8 @@ impl SiteSections {
             });
         }
         let shortcuts = super::shortcut::Shortcuts::read(plan).await?;
-        present.extend(shortcuts.sections().cloned());
-        let sections = Self {
+        present.extend(shortcuts.chapters().cloned());
+        let chapters = Self {
             catalogue,
             pages: placed,
             children,
@@ -114,11 +106,11 @@ impl SiteSections {
             project,
         };
         ensure!(
-            sections.present.contains(&SectionIri::documentation()) ||
+            chapters.present.contains(&ChapterIri::documentation()) ||
                 pages.values().all(|page| page.asset),
-            "a website with pages needs a Documentation section page"
+            "a website with pages needs a Documentation chapter page"
         );
-        Ok(sections)
+        Ok(chapters)
     }
 
     /// Every page's navigation hint.
@@ -148,7 +140,7 @@ impl SiteSections {
     }
 
     /// Whether a project theme lays the page out as a project page: in a
-    /// site with a Project section, only that section's pages are; `None`
+    /// site with a Project chapter, only that chapter's pages are; `None`
     /// leaves the decision to the theme.
     pub(in crate::publication::render::website) fn project_layout(
         &self,
@@ -157,15 +149,15 @@ impl SiteSections {
         (!self.project.is_empty()).then(|| self.project.contains(page))
     }
 
-    /// The section of a selected page other than Documentation.
-    pub(in crate::publication::render::website) fn section(
+    /// The chapter of a selected page other than Documentation.
+    pub(in crate::publication::render::website) fn chapter(
         &self,
         page: &str,
-    ) -> Option<&SectionIri> {
-        self.pages.get(page).map(|page| &page.membership.section)
+    ) -> Option<&ChapterIri> {
+        self.pages.get(page).map(|page| &page.membership.chapter)
     }
 
-    /// Whether the page belongs to a section other than Documentation, whose
+    /// Whether the page belongs to a chapter other than Documentation, whose
     /// sidebar and tab this module renders.
     pub(in crate::publication::render::website) fn contains(
         &self,

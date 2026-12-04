@@ -4,9 +4,9 @@ use {
     super::{layout::Layout, model::Specifications, page::CardPage},
     crate::publication::{
         RDF_TYPE,
+        chapter::{ChapterCatalogue, ChapterIri},
         collect::{Collector, GeneratedPage, MarkdownFile},
         dataset::{Dataset, Stage, identity},
-        site_section::{SectionCatalogue, SectionIri},
         term,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -18,7 +18,7 @@ use {
 
 const PROCESSOR: &str = "urn:grapharch:specs-section";
 
-/// Write the Specs section of `project` from its published specifications.
+/// Write the Specs chapter of `project` from its published specifications.
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
@@ -30,10 +30,10 @@ pub(crate) async fn document(
     if specifications.is_empty() {
         return Ok(());
     }
-    let catalogue = SectionCatalogue::read(&view).await?;
+    let catalogue = ChapterCatalogue::read(&view).await?;
     let label = catalogue
-        .section(&SectionIri::specs())
-        .context("the website section catalogue lacks ga:SpecsSection")?
+        .chapter(&ChapterIri::specs())
+        .context("the chapter catalogue lacks ga:SpecsChapter")?
         .label
         .clone();
     let layout = Layout::of(&specifications, &label)?;
@@ -86,7 +86,7 @@ async fn write(
     revision: &str,
     layout: &Layout,
 ) -> Result<()> {
-    let specs = SectionIri::specs().as_named_node().clone();
+    let specs = ChapterIri::specs().as_named_node().clone();
     match layout {
         Layout::Absent => {},
         Layout::Direct(route) => {
@@ -95,9 +95,9 @@ async fn write(
             for (predicate, object) in [
                 (
                     NamedNode::new_unchecked(RDF_TYPE),
-                    Term::from(term("SectionShortcut")),
+                    Term::from(term("ChapterShortcut")),
                 ),
-                (term("siteSection"), specs.clone().into()),
+                (term("chapter"), specs.clone().into()),
                 (
                     term("editionRoute"),
                     Literal::new_simple_literal(route.as_str()).into(),
@@ -114,7 +114,7 @@ async fn write(
                 .write(quad(
                     &landing_id,
                     NamedNode::new_unchecked(RDF_TYPE),
-                    term("SectionLandingPage").into(),
+                    term("ChapterLandingPage").into(),
                 ))
                 .await?;
             for page in editions {
@@ -156,8 +156,8 @@ async fn produce(
     stream
         .write(quad(
             id,
-            term("siteSection"),
-            SectionIri::specs().as_named_node().clone().into(),
+            term("chapter"),
+            ChapterIri::specs().as_named_node().clone().into(),
         ))
         .await?;
     for link in &page.links {

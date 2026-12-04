@@ -28,7 +28,7 @@ hb:atBerth a owl:ObjectProperty ; rdfs:label "at berth"@en ;
 /// The configured website lists the ontology under Data → Ontologies, its
 /// page links the specification, and the specification is a page of the
 /// site: header, Data sidebar, footer and a way back to the ontology page.
-async fn configured_data_section(site: &std::path::Path) -> Result<()> {
+async fn configured_data_chapter(site: &std::path::Path) -> Result<()> {
     let read = |route: &str| {
         let path = site.join(route);
         async move {
@@ -154,7 +154,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
          Nested\n\nGuide.\n",
     )
     .await?;
-    // A configured website has the Data section too: the ontology module
+    // A configured website has the Data chapter too: the ontology module
     // is a page under Data → Ontologies with its specification beneath it.
     tokio::fs::create_dir_all(source.path().join("ontology")).await?;
     tokio::fs::write(
@@ -271,7 +271,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
             );
         }
     }
-    configured_data_section(&publication.directory).await?;
+    configured_data_chapter(&publication.directory).await?;
     // A breadcrumb starts at the site, not at a generic documentation root.
     let nested = scraper::Html::parse_document(
         &tokio::fs::read_to_string(

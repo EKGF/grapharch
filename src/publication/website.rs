@@ -6,7 +6,7 @@ mod native_models;
 mod pages;
 pub(crate) use pages::SitePages;
 mod bindings;
-mod data_section;
+mod data_chapter;
 mod navigation;
 pub(crate) use bindings::{LICENCE_ROLE, bind};
 use {
@@ -19,7 +19,7 @@ use {
         writer::GraphWriter,
     },
     anyhow::{Result, ensure},
-    data_section::DataSection,
+    data_chapter::DataChapter,
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
 };
@@ -87,7 +87,7 @@ pub async fn collect_with_asset_factory(
     .await
 }
 
-/// Where a configured website finds the files of its Data section.
+/// Where a configured website finds the files of its Data chapter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DataRoot {
     /// The whole source tree: a website defined by GraphArch configuration,
@@ -128,7 +128,7 @@ pub(crate) async fn collect_with_configuration(
         );
         let project_id = NamedNode::new(project)?;
         let target_id = NamedNode::new(target)?;
-        let data = if DataSection::shown(&view, &target_id).await? {
+        let data = if DataChapter::shown(&view, &target_id).await? {
             Some(
                 pages::SitePages {
                     source:          &source,
@@ -265,7 +265,7 @@ pub(crate) async fn collect_with_configuration(
             let title = if !ontologies.generates() {
                 String::new()
             } else {
-                DataSection::site_title(&view, &project_id, &target_id).await?
+                DataChapter::site_title(&view, &project_id, &target_id).await?
             };
             // The website's profile turns off the same renderers for the
             // specifications generated beneath it.

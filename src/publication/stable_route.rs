@@ -1,5 +1,5 @@
 //! The stable route scheme of Data pages and term anchors, documented in
-//! `docs/usage/site-sections.md#stable-routes`.
+//! `docs/usage/chapters.md#stable-routes`.
 //!
 //! - A page named by an IRI, an ontology or a SKOS concept scheme, is routed by
 //!   its readable slug, [`OntologySlug`].

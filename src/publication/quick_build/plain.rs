@@ -202,7 +202,7 @@ pub(super) async fn plain(
                 crate::publication::document::class_diagram::ClassDiagrams::local,
                 overlay::SiteOverlay::class_diagrams,
             ),
-            &super::data_section::ConfiguredSpecifications::default(),
+            &super::data_chapter::ConfiguredSpecifications::default(),
             subjects,
         )
         .await?;
@@ -241,7 +241,7 @@ pub(super) async fn plain(
         collect_all(revisions, &writer, 4).await?;
         // Each ontology specification is a nested build; see `request.rs`.
         Box::pin(
-            super::data_section::Ontologies {
+            super::data_chapter::Ontologies {
                 homes: pages.ontologies,
                 notes: pages.notes,
             }

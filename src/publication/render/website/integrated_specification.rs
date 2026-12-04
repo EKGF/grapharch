@@ -1,4 +1,4 @@
-//! A specification published for an ontology the Data section documents,
+//! A specification published for an ontology the Data chapter documents,
 //! rendered inside the website: the site header, the Data sidebar with the
 //! ontology's page current, the footer, search and theme toggle, and a
 //! breadcrumb back to the ontology's page. The standards-style document is
@@ -46,7 +46,7 @@ impl IntegratedSpecifications {
                 )
             ))
             .await?;
-        // bounded: one entry per ontology page of the Data section.
+        // bounded: one entry per ontology page of the Data chapter.
         let mut found = BTreeMap::new();
         while let Some(row) = rows.next().await? {
             let (Term::NamedNode(page), Term::Literal(route)) =

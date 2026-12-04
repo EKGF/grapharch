@@ -5,7 +5,7 @@
 //! replacing the other's contributions.
 use {
     super::{
-        data_section::ConfiguredSpecifications,
+        data_chapter::ConfiguredSpecifications,
         ontology_home::{
             OntologyHome,
             PUBLICATION_STATUS,
@@ -115,7 +115,7 @@ pub(super) async fn publish(
             };
             if let Some(route) = route {
                 // The website renders the specification inside its chrome,
-                // in the Data section beneath this page.
+                // in the Data chapter beneath this page.
                 stream
                     .write(Quad::new(
                         home.page.clone(),
@@ -128,9 +128,9 @@ pub(super) async fn publish(
             let specification = match readiness {
                 Readiness::Ready(_) => {
                     // The generated specification is also an edition of
-                    // the Specs section.
+                    // the Specs chapter.
                     // A specification that publication definitions declare
-                    // for this file is the one the Specs section lists.
+                    // for this file is the one the Specs chapter lists.
                     if !configured.declares(&home.relative) {
                         for quad in specs_listing(home)? {
                             stream.write(quad).await?;
@@ -207,7 +207,7 @@ pub(super) async fn publish(
     Ok(())
 }
 
-/// The Specs section facts of a discovered ontology's specification: one
+/// The Specs chapter facts of a discovered ontology's specification: one
 /// `ga:PublishedSpecification` with the generated edition beneath its page.
 fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
     let specification =

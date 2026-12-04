@@ -2,7 +2,7 @@
 //! named typed subjects it contributes first, at the file's one home.
 use {
     super::{
-        data_section::ConfiguredSpecifications,
+        data_chapter::ConfiguredSpecifications,
         discover::Inventory,
         document::{has_home, label},
         model_routes::{ModelRoutes, QualifiedSlug},

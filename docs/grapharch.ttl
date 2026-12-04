@@ -85,7 +85,7 @@ doc:contributor-mattocks-carl a prov:Person ; rdfs:label "Carl Mattocks" .
 doc:contributor-rivett-pete a prov:Person ; rdfs:label "Pete Rivett" .
 doc:contributor-seale-tony a prov:Person ; rdfs:label "Tony Seale" .
 
-# Primary sections select existing page identities; URLs and content stay unchanged.
+# Chapters select existing page identities; URLs and content stay unchanged.
 doc:profile ga:layout "sectioned" ; ga:navigation doc:sections .
 doc:sections a ga:Navigation ; dct:title "GraphArch sections" ;
     ga:navigationRegion "primary" ; ga:navigationEntry doc:overview-section,

@@ -1,17 +1,17 @@
 ---
-title: Website sections
+title: Chapters
 parent: Usage
 nav_order: 4
-permalink: /usage/site-sections/
+permalink: /usage/chapters/
 grapharch:
-  subject: urn:grapharch:docs:usage:site-sections
+  subject: urn:grapharch:docs:usage:chapters
 ---
-# Website sections
+# Chapters
 
-A website built with `grapharch build` groups its pages into primary
-sections, always in this order:
+A website built with `grapharch build` groups its pages into
+chapters, always in this order:
 
-| Section | Landing page | Contains |
+| Chapter | Landing page | Contains |
 | --- | --- | --- |
 | **Specs** | `/specs/`, or the one edition itself | specifications rendered from the repository's [publication definitions](#specs) |
 | **Documentation** | the home page | the README, guides and every other authored page |
@@ -19,8 +19,8 @@ sections, always in this order:
 | **Data** | `/data/` | data and metadata, such as declared data elements |
 | **Repository** | `/repository/` | releases, packages, licensing and contribution facts |
 
-Each section with content has a header tab, a landing page and its own
-sidebar. A section without content is omitted: a repository of Markdown
+Each chapter with content has a header tab, a landing page and its own
+sidebar. A chapter without content is omitted: a repository of Markdown
 guides shows only Documentation and Repository, a repository without
 license, manifest or contribution facts shows no Repository tab, and a
 repository without publication definitions, such as a plain Rust crate,
@@ -36,7 +36,7 @@ page lists its four topics with a short summary of each.
 ## Sidebar headings
 
 Every sidebar renders through one shared component. A heading names a real
-grouping, never a placeholder and never the current section, which its tab
+grouping, never a placeholder and never the current chapter, which its tab
 already shows:
 
 - In Code and Data, each subsection with pages is a heading, such as
@@ -56,25 +56,25 @@ where several files share a name, with their folder's README title or the
 humanised folder name. The full path is the link's tooltip
 (`ga:navigationHint`). A README without a heading is titled after its folder.
 
-## How a page finds its section
+## How a page finds its chapter
 
-A page belongs to a section by an RDF fact in the documentation knowledge
+A page belongs to a chapter by an RDF fact in the documentation knowledge
 graph, never by its route or file location:
 
 - a generated page names its subsection with `ga:siteSubsection`, and the
-  subsection names its section with `ga:subsectionOf`;
-- a section landing page is a `ga:SectionLandingPage` with `ga:siteSection`;
+  subsection names its chapter with `ga:subsectionOf`;
+- a chapter landing page is a `ga:ChapterLandingPage` with `ga:chapter`;
 - website binding places every other selected page in
-  `ga:DocumentationSection`.
+  `ga:DocumentationChapter`.
 
-The sections and subsections are declared in the engine catalogue
-[`site-sections.ttl`](../other/ontology/site-sections.ttl), which every build
-retains in its graph. `ga:sectionOrder` orders the tabs, and within a section
-the landing rows and sidebar groups; `ga:sectionRoute` places a landing page.
-The pages, their section facts and the landing pages are part of the pinned
-graph, so a site rendered from an exported graph has the same sections.
+The chapters and subsections are declared in the engine catalogue
+[`chapters.ttl`](../other/ontology/chapters.ttl), which every build
+retains in its graph. `ga:sectionOrder` orders the tabs, and within a chapter
+the landing rows and sidebar groups; `ga:chapterRoute` places a landing page.
+The pages, their chapter facts and the landing pages are part of the pinned
+graph, so a site rendered from an exported graph has the same chapters.
 
-| Section | Subsection | Order | Pages |
+| Chapter | Subsection | Order | Pages |
 | --- | --- | --- | --- |
 | Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
@@ -124,12 +124,12 @@ stopped at its budget. The vocabulary is in
 ## One home per file
 
 Every data, schema and RDF file has exactly one home: one page, in one
-section and at most one subsection, wherever the file sits in the
+chapter and at most one subsection, wherever the file sits in the
 repository. A file in `src/` or `docs/` is placed by what it contains, not
 by its folder. Authored Markdown is Documentation, source code is Code, and
 data and RDF artefacts are Data. A zero-configuration build decides each
 file's home once, before any of its pages is written, and records it as a
-`ga:SourceFile` with `ga:filePath`, `ga:homePage`, `ga:homeSection` and,
+`ga:SourceFile` with `ga:filePath`, `ga:homePage`, `ga:homeChapter` and,
 in Data, `ga:homeSubsection`. Website binding fails the build when a file
 has a page besides its home page, or when that page is in another
 subsection.
@@ -412,7 +412,7 @@ which retrieves every listed distribution and regenerates
 ## Configured websites
 
 A website configured with a `ga:Project` and website `ga:Target`, with its
-own navigation, has the same Data section. The RDF files beneath its content
+own navigation, has the same Data chapter. The RDF files beneath its content
 root, apart from the definitions file, are collected as Data pages instead
 of downloads, each at its one home: an ontology under Data → Ontologies with
 its Overview and specification, other RDF data under Data → Datasets. A
@@ -426,13 +426,13 @@ configured destination, such as `spec/develop/`, which shares the site's
 chrome in the same way, and no second specification is generated. The
 GraphArch documentation does this for its publication ontology.
 
-A profile that must not show the Data section omits it explicitly:
+A profile that must not show the Data chapter omits it explicitly:
 
 ```turtle
-doc:profile ga:omitSiteSection ga:DataSection .
+doc:profile ga:omitChapter ga:DataChapter .
 ```
 
-Only `ga:DataSection` can be omitted. Without the statement the section is
+Only `ga:DataChapter` can be omitted. Without the statement the chapter is
 shown; there is no implicit fallback.
 
 ## Schemas
@@ -470,13 +470,13 @@ schema, not a data distribution.
 A documentor contributes a subsection in three steps; no renderer change is
 needed.
 
-1. Declare the subsection in `site-sections.ttl`:
+1. Declare the subsection in `chapters.ttl`:
 
    ```turtle
    ga:DeliverablesSubsection a ga:SiteSubsection ;
        rdfs:label "Deliverables"@en ;
        dct:description "Libraries, binaries and packages the source builds."@en ;
-       ga:subsectionOf ga:CodeSection ;
+       ga:subsectionOf ga:CodeChapter ;
        ga:sectionOrder 10 .
    ```
 
@@ -491,13 +491,13 @@ needed.
    tree. A subsection with pages but no index page fails the build.
 
 3. Run the documentor in `website::bind` before
-   `document::site_sections::document`, which writes the landing pages from
+   `document::chapters::document`, which writes the landing pages from
    the subsections that have pages. Website binding counts subsection pages as
    generated, not authored, pages.
 
 The landing page then gains a row for the subsection, the sidebar a group, and
-the section a tab if it had no content before. A page placed in an undeclared
-subsection, or in two sections, fails the build.
+the chapter a tab if it had no content before. A page placed in an undeclared
+subsection, or in two chapters, fails the build.
 
 ## Specs
 
@@ -538,7 +538,7 @@ project's own website destination keeps its declared place in the site. A
 website target that the definitions publish as its own site, other than the
 project's main website, is published there too. Specification pages carry a
 thin **site bar** above their own layout: the site's name linking home, a
-`← Specs` link back to the Specs landing page (or home, when the section has
+`← Specs` link back to the Specs landing page (or home, when the chapter has
 none), and a version switcher when the specification has several editions.
 Links to a specification and its pages open in the same tab; only PDFs open
 in a new one.
@@ -558,7 +558,7 @@ The facts behind them are RDF in the documentation graph: each
 `ga:PublishedSpecification` has a `ga:slug`, a `dct:title` and its
 `ga:specificationEdition` entries, each a `ga:SpecificationEdition` with a
 `dct:title` and a `ga:editionRoute`; the Specs tab of a single edition is a
-`ga:SectionShortcut`.
+`ga:ChapterShortcut`.
 
 ### Versions
 
@@ -599,14 +599,14 @@ A Markdown page that claims the site root with `permalink: /`, other than the
 root README, is the home page; it is found by content, wherever it lives. The
 Markdown pages in its folder are the project's pages: they lead the header in
 `nav_order`, before Specs, Documentation, Code, Data and Repository, and they
-belong to the Project section, which has no tab of its own. The README moves
+belong to the Project chapter, which has no tab of its own. The README moves
 to `readme/`, which the Documentation tab then opens. When the selected
 definitions include a project whose only target is a website, or whose
 website contains its other targets, its `dct:title` titles the site and
 its website profile refines the generated site, as an overlay's would: a
 project theme such as `ga:EkgfProjectTheme` keeps its header, footer and
 brand, lays out the project pages in its project layout and gives the
-generated sections the standard sidebar body. An overlay beside it then
+generated chapters the standard sidebar body. An overlay beside it then
 only selects and excludes sources; declaring a theme, navigation or footer
 in both fails the build.
 
@@ -621,7 +621,7 @@ website keeps what it supports. `--strict` fails on both.
 
 ## Overlays
 
-A [site overlay](site-overlays.md) layers onto the sections as onto the other
+A [site overlay](site-overlays.md) layers onto the chapters as onto the other
 generated regions. A `ga:navigation` tree for the `"primary"` region replaces
 the Documentation tab, unless a project home page moved the README; the
 Specs, Code and Data tabs follow it, then Repository. A

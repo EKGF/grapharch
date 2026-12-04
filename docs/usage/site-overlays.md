@@ -51,9 +51,9 @@ without the file, with these statements layered on top:
 
 | Statement | Effect |
 | --- | --- |
-| `ga:theme` | Theme tokens such as `ga:accent` and `ga:linkColor` restyle the generated layout. Any catalogue lineage works. A theme with the generated website's layout (`ga:RepositoryTheme`, the default, `ga:ReaderTheme`, `ga:SpecificationTheme` or `ga:OverviewTheme`) restyles it; a theme with its own layout, such as `ga:EkgfProjectTheme`, brings its header, footer and brand, lays out the [project pages](site-sections.md#a-project-home-page) in its project layout, and gives the generated sections (Specs, Documentation, Code, Data, Repository) the standard sidebar body. |
+| `ga:theme` | Theme tokens such as `ga:accent` and `ga:linkColor` restyle the generated layout. Any catalogue lineage works. A theme with the generated website's layout (`ga:RepositoryTheme`, the default, `ga:ReaderTheme`, `ga:SpecificationTheme` or `ga:OverviewTheme`) restyles it; a theme with its own layout, such as `ga:EkgfProjectTheme`, brings its header, footer and brand, lays out the [project pages](chapters.md#a-project-home-page) in its project layout, and gives the generated chapters (Specs, Documentation, Code, Data, Repository) the standard sidebar body. |
 | `ga:siteRegistry` | Links into a registered repository lead to its website, as described in [Link sibling websites](self-hosting.md#link-sibling-websites). The footer gains a **Related sites** column listing the first 64 registered websites other than this one, by `dct:title` or repository path; `ga:relatedSitesTitle "…"` renames the column. A site's `ga:termNamespace` links term IRIs in that namespace to its term pages, as described in [Link terms across sites](self-hosting.md#link-terms-across-sites). |
-| `ga:filePermalink [ ga:sourcePath "…" ; ga:permalink "…" ]` | Pins the route of one RDF file's page; see [Stable routes](site-sections.md#stable-routes). |
+| `ga:filePermalink [ ga:sourcePath "…" ; ga:permalink "…" ]` | Pins the route of one RDF file's page; see [Stable routes](chapters.md#stable-routes). |
 | `ga:excludeSourcePath`, `ga:excludeSourcePattern` | Discovery skips an exact file or directory subtree, or every match of a glob, relative to the repository root. They also scope the RDF reference to the files that remain. |
 | `ga:maxReferenceSubjects 20000` | An optional guard on the RDF reference: it documents named typed subjects in source path order up to the bound, and reports the rest as one `reference-subjects-omitted` quality issue that counts them. Without it every subject is documented. `grapharch build --max-subjects` sets the same bound and takes precedence. |
 | `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams, so the build needs neither PlantUML nor Java. The generated ontology specifications omit them too. |
@@ -71,7 +71,7 @@ Regions it does not declare stay generated:
 
 - `"primary"` replaces the Documentation tab; the Code and Data tabs follow
   it, then the Repository tab;
-- `"sidebar"` replaces the generated Guides tree of the Documentation section;
+- `"sidebar"` replaces the generated Guides tree of the Documentation chapter;
   the Code and Data sections keep their own sidebars;
 - `"footer"` replaces the Documentation, Repository and Resources columns.
   Each top-level entry heads a column listing its descendants. The Related
@@ -83,12 +83,12 @@ A `ga:siteFooter` replaces the whole footer, as on any profile.
 ## Select publication definitions
 
 A build finds publication definitions by content and lists their
-specifications in the [Specs section](site-sections.md#specs). When several
+specifications in the [Specs chapter](chapters.md#specs). When several
 files each declare a `ga:Project`, such as one per branch, name the ones to
 publish with `ga:definitions`, by path relative to the source root. Further
 branches become versions of a specification only when the overlay declares
 them with `ga:specificationVersion`, as described in
-[Versions](site-sections.md#versions).
+[Versions](chapters.md#versions).
 
 ## What an overlay cannot contain
 

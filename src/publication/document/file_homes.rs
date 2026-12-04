@@ -51,8 +51,8 @@ impl Placement {
 
     pub(crate) fn section(&self) -> NamedNode {
         term(match self {
-            Self::HomePage => "DocumentationSection",
-            _ => "DataSection",
+            Self::HomePage => "DocumentationChapter",
+            _ => "DataChapter",
         })
     }
 
@@ -197,7 +197,7 @@ impl FileHomes {
                 q(&file, term("homePage"), home.page.clone().into()),
                 q(
                     &file,
-                    term("homeSection"),
+                    term("homeChapter"),
                     placement.section().into(),
                 ),
             ];
@@ -367,6 +367,6 @@ mod tests {
             Placement::Dataset
         );
         assert_eq!(Placement::HomePage.subsection(), None);
-        assert_eq!(Placement::Dataset.section(), term("DataSection"));
+        assert_eq!(Placement::Dataset.section(), term("DataChapter"));
     }
 }

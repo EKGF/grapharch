@@ -38,8 +38,8 @@ fn sources() -> [(&'static str, &'static str); 8] {
             include_str!("../../docs/other/ontology/rdf-formats.ttl"),
         ),
         (
-            "site-sections",
-            include_str!("../../docs/other/ontology/site-sections.ttl"),
+            "chapters",
+            include_str!("../../docs/other/ontology/chapters.ttl"),
         ),
     ]
 }

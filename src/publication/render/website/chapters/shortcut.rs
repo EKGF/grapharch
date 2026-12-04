@@ -1,17 +1,17 @@
-//! Sections whose tab opens a published file directly, such as the Specs tab
-//! of a website with one specification edition (`ga:SectionShortcut`).
+//! Chapters whose tab opens a published file directly, such as the Specs tab
+//! of a website with one specification edition (`ga:ChapterShortcut`).
 use {
-    crate::publication::{render::model::Plan, site_section::SectionIri, term},
+    crate::publication::{chapter::ChapterIri, render::model::Plan, term},
     anyhow::{Result, bail, ensure},
     oxrdf::Term,
     std::collections::BTreeMap,
 };
 
-/// The website-relative route each shortcut section's tab opens.
+/// The website-relative route each shortcut chapter's tab opens.
 #[derive(Default)]
 pub(super) struct Shortcuts(
-    // bounded: at most one per declared section.
-    BTreeMap<SectionIri, String>,
+    // bounded: at most one per declared chapter.
+    BTreeMap<ChapterIri, String>,
 );
 
 impl Shortcuts {
@@ -19,12 +19,12 @@ impl Shortcuts {
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT ?section ?route WHERE {{ {} }} ORDER BY ?section",
+                "SELECT ?chapter ?route WHERE {{ {} }} ORDER BY ?chapter",
                 plan.source.pattern(
                     &format!(
-                        "?shortcut a {} ; {} ?section ; {} ?route",
-                        term("SectionShortcut"),
-                        term("siteSection"),
+                        "?shortcut a {} ; {} ?chapter ; {} ?route",
+                        term("ChapterShortcut"),
+                        term("chapter"),
                         term("editionRoute")
                     ),
                     0
@@ -33,11 +33,11 @@ impl Shortcuts {
             .await?;
         let mut shortcuts = BTreeMap::new();
         while let Some(row) = rows.next().await? {
-            let (Term::NamedNode(section), Term::Literal(route)) =
-                (&row["section"], &row["route"])
+            let (Term::NamedNode(chapter), Term::Literal(route)) =
+                (&row["chapter"], &row["route"])
             else {
                 bail!(
-                    "a section shortcut names a section IRI and a route \
+                    "a chapter shortcut names a chapter IRI and a route \
                      literal"
                 )
             };
@@ -48,21 +48,21 @@ impl Shortcuts {
             ensure!(
                 shortcuts
                     .insert(
-                        SectionIri::new(section.clone()),
+                        ChapterIri::new(chapter.clone()),
                         route.as_str().to_owned()
                     )
                     .is_none(),
-                "website section {section} has more than one shortcut"
+                "chapter {chapter} has more than one shortcut"
             );
         }
         Ok(Self(shortcuts))
     }
 
-    pub(super) fn route(&self, section: &SectionIri) -> Option<&str> {
-        self.0.get(section).map(String::as_str)
+    pub(super) fn route(&self, chapter: &ChapterIri) -> Option<&str> {
+        self.0.get(chapter).map(String::as_str)
     }
 
-    pub(super) fn sections(&self) -> impl Iterator<Item = &SectionIri> {
+    pub(super) fn chapters(&self) -> impl Iterator<Item = &ChapterIri> {
         self.0.keys()
     }
 }

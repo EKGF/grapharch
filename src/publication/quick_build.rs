@@ -4,7 +4,7 @@ mod aliases;
 mod brand_assets;
 mod configuration;
 mod configured;
-mod data_section;
+mod data_chapter;
 mod definitions;
 mod discover;
 mod document;
@@ -29,7 +29,7 @@ mod rdf_topics;
 mod request;
 mod subject_bound;
 
-pub(crate) use {data_section::DataSources, ontology_specs::HostSite};
+pub(crate) use {data_chapter::DataSources, ontology_specs::HostSite};
 pub use {
     definitions::CompetingDefinitions,
     request::{BuildOptions, BuildRequest},

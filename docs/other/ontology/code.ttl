@@ -1,4 +1,4 @@
-# The Code section's vocabulary: what a repository publishes (deliverables)
+# The Code chapter's vocabulary: what a repository publishes (deliverables)
 # and, in later additions, its modules, symbols, APIs and dependencies.
 #
 # Model choice: DOAP and schema.org describe the project and its releases;

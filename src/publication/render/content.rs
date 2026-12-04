@@ -41,7 +41,7 @@ pub(super) struct Entries {
     depths:       std::collections::HashMap<NamedNode, usize>,
     pub appendix: u32,
     quality:      bool,
-    // bounded: at most two omitted generated section roles.
+    // bounded: at most two omitted generated chapter roles.
     omitted:      Vec<&'static str>,
 }
 

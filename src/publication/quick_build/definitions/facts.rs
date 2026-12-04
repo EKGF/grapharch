@@ -1,4 +1,4 @@
-//! The Specs section facts of the placed specification builds: one
+//! The Specs chapter facts of the placed specification builds: one
 //! `ga:PublishedSpecification` per specification, or per top-level page of
 //! a paginated family edition, each with its current-commit edition.
 use {
@@ -252,7 +252,7 @@ impl SpecificationFacts {
         self.quads.is_empty()
     }
 
-    /// Whether the Specs section has a landing page: it lists several
+    /// Whether the Specs chapter has a landing page: it lists several
     /// specifications or editions, so the tab does not open one directly.
     pub(in crate::publication::quick_build) fn has_landing(&self) -> bool {
         let class: Term = term("SpecificationEdition").into();

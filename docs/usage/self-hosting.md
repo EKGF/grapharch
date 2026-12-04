@@ -478,7 +478,7 @@ each manifest package is a `ga:CodePackage` (see `repository.ttl`). The site
 takes its title from the package or repository name. Documentation contains
 the introduction and guides. A separate Repository tab opens an overview of
 four topic pages: Releases, Packages & downloads, Licensing & copyright, and
-Contributing. [Website sections](site-sections.md) describes every tab.
+Contributing. [Chapters](chapters.md) describes every tab.
 
 The Releases page shows the root package version, the shared workspace version,
 or the highest reachable release tag at or before the documented commit. A

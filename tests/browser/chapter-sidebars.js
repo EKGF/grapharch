@@ -1,19 +1,19 @@
 // Run against a built zero-configuration site served at BASE, for example the
-// code-and-data site-sections fixture (grapharch build --offline --output OUT
+// code-and-data chapters fixture (grapharch build --offline --output OUT
 // .; serve OUT/site) or a dotenvage or DPROD build. Pass the routes of one
 // Documentation, Code and Data page that exist in the site.
 //
-// Every section sidebar renders through the one shared sidebar tree:
+// Every chapter sidebar renders through the one shared sidebar tree:
 // - heading and first-level item text align with the header logo text and
 //   the footer title, within 0.5px, at desktop width; at phone width the
 //   sideways-scrolling list starts on that line;
 // - the current-page pill extends left of the text;
-// - section sidebars have no heading repeating the section name; their
+// - chapter sidebars have no heading repeating the chapter name; their
 //   subsections are the headings.
 async (page) => {
   const base = 'http://127.0.0.1:8834/';
   const routes = {Documentation: 'docs/guide/', Code: 'code/rust/harbour/library/modules/harbour/', Data: 'data/datasets/data/elements.ttl/'};
-  const sections = {};
+  const chapters = {};
   for (const width of [1440, 390]) {
     await page.setViewportSize({width, height: 1000});
     for (const [name, route] of Object.entries(routes)) {
@@ -45,12 +45,12 @@ async (page) => {
           tab: tab && tab.textContent.trim(),
         };
       });
-      sections[`${name}@${width}`] = found;
+      chapters[`${name}@${width}`] = found;
       const near = (a, b) => Math.abs(a - b) <= 0.5;
       for (const heading of found.headings) {
         if (!near(heading.left, found.logo)) throw new Error(`${name}@${width}: heading ${heading.text} at ${heading.left}, logo at ${found.logo}`);
         if (name !== 'Documentation' && heading.text.toLowerCase() === found.tab.toLowerCase())
-          throw new Error(`${name}@${width}: sidebar heading repeats the section name ${heading.text}`);
+          throw new Error(`${name}@${width}: sidebar heading repeats the chapter name ${heading.text}`);
       }
       // At phone width the list scrolls sideways, so only its first item
       // starts at the grid line.
@@ -64,7 +64,7 @@ async (page) => {
       }
     }
   }
-  const sizes = new Set(Object.entries(sections).filter(([k]) => k.endsWith('@1440')).flatMap(([, s]) => s.items.map(i => i.size)));
+  const sizes = new Set(Object.entries(chapters).filter(([k]) => k.endsWith('@1440')).flatMap(([, s]) => s.items.map(i => i.size)));
   if (sizes.size !== 1) throw new Error(`item font sizes differ: ${[...sizes]}`);
-  return sections;
+  return chapters;
 }

@@ -2,6 +2,7 @@
 
 mod annotated_term;
 mod anonymous_order;
+pub(crate) mod chapters;
 pub(crate) mod class_diagram;
 pub(crate) mod code;
 pub(crate) mod data_elements;
@@ -27,7 +28,6 @@ pub(crate) mod schemas;
 pub mod scope_inclusion;
 pub(crate) mod shacl_class_view;
 mod shacl_queries;
-pub(crate) mod site_sections;
 pub(crate) mod skos;
 pub(crate) mod source_prefixes;
 pub(crate) mod specs;
