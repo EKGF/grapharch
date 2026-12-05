@@ -77,6 +77,9 @@ surface conflicts instead of silently disregarding them.
   sources as identical to a committed revision.
 - Generated artifacts belong under ignored output directories. Fix source files
   and regenerate; do not rely on hand-edited generated output as the solution.
+- When setting up published GraphArch documentation for a repository, always
+  add a `GraphArch` badge to the root README and link it to the published site.
+  Use the [badge template](docs/usage/github-actions.md#link-the-published-site-from-the-readme).
 - Do not modify sibling repositories without authorization.
 - Every release is a patch bump (`x.y.z` → `x.y.z+1`), including breaking
   changes and new APIs. Never bump the minor or major version.
