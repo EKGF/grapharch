@@ -114,7 +114,22 @@ html body.ekgf-documentation .project-hero-introduction .project-container{margi
 html body.ekgf-documentation .site-layout article .project-hero-introduction h1{margin:0;font-size:2rem;font-weight:700;letter-spacing:0;line-height:1.2;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
 html body.ekgf-documentation .project-hero-introduction p,html body.ekgf-documentation .project-hero-introduction p:first-child:not(:has(a)){margin:.5rem 0 0;max-width:none;font-size:.875rem;line-height:1.4;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.9)}
 html body.ekgf-documentation .project-section{padding:0;border:0;background:none}
-html body.ekgf-documentation .project-section>.project-container{max-width:none}
+html body.ekgf-documentation>.project-layout .project-section{padding-block:3rem}
+/* Landing pages use the same grid as the documentation header and footer.
+   Keep the grid on the layout, so cards and prose cannot opt out of it. */
+html body.ekgf-documentation>.project-layout{max-width:var(--grid-width);width:100%;margin-inline:auto;padding-inline:.7rem;box-sizing:border-box}
+html body.ekgf-documentation .project-navigation{padding-inline:0}
+html body.ekgf-documentation .project-navigation>ul{max-width:none}
+html body.ekgf-documentation .project-section>.project-container{max-width:100%}
+html body.ekgf-documentation .project-hero-landing{padding:3.5rem 1.5rem;border-radius:.5rem;border:1px solid var(--line)}
+html body.ekgf-documentation .project-hero-landing h1{font-size:clamp(2.25rem,4vw,3.25rem);font-weight:700;letter-spacing:-.035em;line-height:1.15}
+html body.ekgf-documentation .project-hero-landing p{font-size:1.125rem;line-height:1.6}
+html[data-color-scheme] body.ekgf-documentation .site-footer{background:var(--soft);padding-inline:0}
+html body.ekgf-documentation .site-footer .site-footer-inner{max-width:var(--grid-width);padding:2.5rem .7rem 2rem;box-sizing:border-box}
+@media(min-width:960px){
+html body.ekgf-documentation[data-content-edge-rule]>.project-layout{position:relative}
+html body.ekgf-documentation[data-content-edge-rule]>.project-layout::after{content:"";position:absolute;top:0;bottom:0;right:.7rem;border-right:1px solid var(--line);pointer-events:none}
+}
 /* A hero image fills the banner behind a light tint, as material-ekgf's
    theme cards; the icon precedes the title. */
 html body.ekgf-documentation .project-hero-introduction{gap:1rem;position:relative;isolation:isolate;overflow:hidden}
