@@ -114,7 +114,8 @@ Fenced Mermaid **flowcharts and state diagrams** become retained static SVG duri
 the document stage. Flowcharts support labelled nodes, subgraphs, and edges.
 State diagrams support labelled states, initial and final markers, and labelled
 transitions, including self-transitions.
-Other Mermaid diagram types, interactive links, and initialization directives
+Other Mermaid diagram types remain as source with a quality issue; strict
+build policy can reject them. Interactive links and initialization directives
 are rejected. HTML and PDF reuse the retained diagram without a browser-side
 diagram service.
 
