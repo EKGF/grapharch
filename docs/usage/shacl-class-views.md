@@ -45,9 +45,9 @@ most thirty-two shape scopes and 128 simple fields. Exceeding a bound is an
 error, never a silent partial publication.
 
 The collected RDF remains unchanged. The retained diagram includes the original
-OWL assertions, each shape scope and property constraint, generated PlantUML,
+OWL assertions, each shape scope and property constraint, PlantUML export source,
 renderer identity and SVG. HTML and PDF render this same pinned content after
-source deletion or graph export/restore, without rerunning PlantUML. The
+source deletion or graph export/restore, without rerunning the native SVG renderer. The
 SVG description and PDF image alternative describe the retained visual labels
 without adding visible duplicate sections. Dedicated shape documentation and
 the published graph preserve the authoritative constraints and provenance.

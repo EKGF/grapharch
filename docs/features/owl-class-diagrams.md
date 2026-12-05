@@ -123,9 +123,8 @@ enumerated class. No arrow is labelled with an OWL, RDF or RDFS term:
   specific domain nor a specific range. The retained documentation graph
   preserves every original assertion regardless of shorthand.
 - Label text is always drawn literally. Parentheses, angle brackets, quotes,
-  guillemets and other PlantUML syntax characters in labels are passed to the
-  layout engine as numeric character references, so a label can never become
-  a stereotype, template parameter, link or markup.
+  guillemets and other syntax characters remain escaped SVG text, so a label
+  can never become a stereotype, template parameter, link or markup.
 - Anonymous OWL class expressions of the documented class, in
   `rdfs:subClassOf`, `owl:equivalentClass` or `owl:disjointWith`, use UML
   notation instead of an expression box. The notation is scoped to the

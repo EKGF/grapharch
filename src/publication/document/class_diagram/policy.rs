@@ -39,11 +39,6 @@ impl ClassDiagrams {
         )
     }
 
-    /// The renderer to draw with, absent when diagrams are disabled.
-    pub(crate) fn renderer(&self) -> Option<()> {
-        match self {
-            Self::Drawn => Some(()),
-            Self::Disabled => None,
-        }
-    }
+    /// Whether automatic class diagrams are enabled for this publication.
+    pub(crate) fn enabled(&self) -> bool { matches!(self, Self::Drawn) }
 }

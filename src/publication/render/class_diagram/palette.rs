@@ -1,16 +1,11 @@
 //! Theme-driven fills and font of a retained class diagram in a PDF.
 //!
 //! The retained engine SVG keeps the layout engine's colours and font. Each
-//! entity box is recoloured by its resource role, and its text set in the
+//! linked box is recoloured by its resource role, and its text set in the
 //! theme's diagram font, when the Typst theme dictionary is in scope. No
 //! retained SVG text is evaluated as Typst source.
 use {
-    crate::publication::document::class_diagram::{
-        Node,
-        NodeKind,
-        Projection,
-        svg,
-    },
+    crate::publication::document::class_diagram::{Node, NodeKind, Projection},
     anyhow::{Result, ensure},
     std::{collections::BTreeMap, ops::Range},
 };
@@ -80,7 +75,11 @@ pub(super) struct ThemedSvg {
 
 impl ThemedSvg {
     pub fn new(projection: &Projection, svg: &str) -> Result<Self> {
-        let nodes: BTreeMap<String, &Node> = svg::entities(&projection.diagram); // bounded: thirty-seven nodes.
+        let nodes: BTreeMap<String, &Node> = projection
+            .diagram
+            .nodes()
+            .map(|node| (node.id.clone(), node))
+            .collect(); // bounded: thirty-seven nodes.
         let document = roxmltree::Document::parse(svg)?;
         let mut replacements = Vec::new();
         for element in document.descendants().filter(|n| n.is_element()) {
@@ -93,12 +92,11 @@ impl ThemedSvg {
                     "ga-theme.diagram_font".to_owned(),
                 ));
             }
-            if element.attribute("class") != Some("entity") {
+            if !element.has_tag_name("a") {
                 continue;
             }
-            let Some(node) = element
-                .attribute("data-qualified-name")
-                .and_then(|name| nodes.get(name))
+            let Some(node) =
+                element.attribute("title").and_then(|name| nodes.get(name))
             else {
                 continue;
             };

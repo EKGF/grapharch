@@ -854,7 +854,7 @@ impl Documentor for AnnotatedTermDocumentor {
                 2,
             &caption,
         );
-        if self.class_diagrams.renderer().is_some() &&
+        if self.class_diagrams.enabled() &&
             types.iter().any(|(kind, _)| {
                 kind.as_str() == "http://www.w3.org/2002/07/owl#Class"
             })

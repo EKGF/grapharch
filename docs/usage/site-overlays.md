@@ -56,7 +56,7 @@ without the file, with these statements layered on top:
 | `ga:filePermalink [ ga:sourcePath "…" ; ga:permalink "…" ]` | Pins the route of one RDF file's page; see [Stable routes](chapters.md#stable-routes). |
 | `ga:excludeSourcePath`, `ga:excludeSourcePattern` | Discovery skips an exact file or directory subtree, or every match of a glob, relative to the repository root. They also scope the RDF reference to the files that remain. |
 | `ga:maxReferenceSubjects 20000` | An optional guard on the RDF reference: it documents named typed subjects in source path order up to the bound, and reports the rest as one `reference-subjects-omitted` quality issue that counts them. Without it every subject is documented. `grapharch build --max-subjects` sets the same bound and takes precedence. |
-| `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams, so the build needs neither PlantUML nor Java. The generated ontology specifications omit them too. |
+| `ga:disableRenderer ga:OwlClassDiagramRenderer` | Collected RDF is still documented, but without class diagrams. Native OWL diagrams require neither PlantUML nor Java even when enabled. The generated ontology specifications omit them too. |
 | `ga:disableRenderer ga:TypstRenderer` | No PDF is published: no companion PDF of the website, no PDF of a generated ontology specification, and no download link to either. It overrides `ga:pairedPdf` and every other PDF setting, and suits a large vocabulary whose PDF would dominate the site's size. |
 | `ga:footerGroup` | Adds a titled column, with a `dct:description` or `ga:footerLink` entries, after the generated footer columns. |
 
