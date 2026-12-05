@@ -44,6 +44,7 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertIn("branches: [main]", workflow)
         self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
         self.assertIn("ref: refs/heads/main", workflow)
+        self.assertIn("fetch-depth: 0", workflow)
         self.assertIn("run: git push origin HEAD:refs/heads/latest", workflow)
         self.assertNotIn("--force", workflow)
 
