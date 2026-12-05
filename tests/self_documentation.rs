@@ -133,9 +133,26 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         "Overview is a standalone landing page, not a duplicated sidebar"
     );
     assert!(home.contains("section-landing"));
-    assert!(home.contains(
-        "GraphArch can support any number of collector and renderer types."
-    ));
+    for removed in [
+        "GraphArch can support any number of collector and renderer types.",
+        "Get started",
+        "Explore the gallery",
+        "Build your publication",
+        "connect your sources.",
+        "choose a format and layout.",
+        "configure your publication in RDF.",
+        "add a collector, renderer, or improvement.",
+        "GraphArch is an open-source",
+    ] {
+        let article = credit_document
+            .select(&scraper::Selector::parse("article").unwrap())
+            .next()
+            .unwrap();
+        assert!(
+            !article.text().collect::<String>().contains(removed),
+            "removed homepage copy: {removed}"
+        );
+    }
     let mut variants = Vec::new();
     for scheme in ["light", "dark"] {
         let selector = scraper::Selector::parse(&format!(
@@ -165,22 +182,6 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     }
     assert_ne!(variants[0], variants[1]);
 
-    for href in ["collectors/", "renderers/"] {
-        let link =
-            scraper::Selector::parse(&format!("article a[href='{href}']"))
-                .unwrap();
-        assert!(credit_document.select(&link).next().is_some());
-    }
-    assert!(
-        credit_document
-            .select(
-                &scraper::Selector::parse("article a[href='showcases/']")
-                    .unwrap()
-            )
-            .next()
-            .is_some(),
-        "homepage must lead to real showcase examples"
-    );
     let primary: Vec<_> = credit_document
         .select(&scraper::Selector::parse(".primary-navigation a").unwrap())
         .map(|link| link.text().collect::<String>())
