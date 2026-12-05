@@ -19,7 +19,9 @@ const UPSTREAM: &str = r#"
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 <http://www.w3.org/2004/02/skos/core> a owl:Ontology .
-skos:Concept a owl:Class ; rdfs:label "Concept"@en .
+skos:Concept a owl:Class ; rdfs:label "Concept"@en ;
+    rdfs:comment """An idea or notion;
+a unit of thought."""@en .
 skos:prefLabel a owl:AnnotationProperty ; rdfs:label "preferred label"@en .
 skos:broader a owl:ObjectProperty ; rdfs:label "has broader"@en ;
     owl:inverseOf [ a owl:ObjectProperty ] .
@@ -104,7 +106,8 @@ s:broader <http://www.w3.org/2002/07/owl#inverseOf> _:other ;
     a <http://www.w3.org/2002/07/owl#ObjectProperty> .
 _:other a <http://www.w3.org/2002/07/owl#ObjectProperty> .
 s:prefLabel <http://www.w3.org/2000/01/rdf-schema#label> "preferred label"@en ; a <http://www.w3.org/2002/07/owl#AnnotationProperty> .
-s:Concept <http://www.w3.org/2000/01/rdf-schema#label> "Concept"@en ; a <http://www.w3.org/2002/07/owl#Class> .
+s:Concept <http://www.w3.org/2000/01/rdf-schema#comment> "An idea or notion;\na unit of thought."@en ;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Concept"@en ; a <http://www.w3.org/2002/07/owl#Class> .
 <http://www.w3.org/2004/02/skos/core> a <http://www.w3.org/2002/07/owl#Ontology> .
 "#;
 
@@ -122,11 +125,13 @@ fn identical_copy_is_vendored_whatever_its_formatting() {
 
 #[test]
 fn modified_copy_is_own_with_its_differences() {
-    let copy = UPSTREAM.replace("\"Concept\"@en", "\"Idea\"@en").replace(
-        "skos:prefLabel a owl:AnnotationProperty ; rdfs:label \"preferred \
-         label\"@en .",
-        "skos:hiddenNote a owl:AnnotationProperty .",
-    );
+    let copy = UPSTREAM
+        .replace("\"Concept\"@en ;", "\"Idea\"@en ;")
+        .replace(
+            "skos:prefLabel a owl:AnnotationProperty ; rdfs:label \"preferred \
+             label\"@en .",
+            "skos:hiddenNote a owl:AnnotationProperty .",
+        );
     let decision = decide(&registry(""), &copy, None, &Default::default());
     let Provenance::Modified { diff: Some(diff), version, .. } = &decision
     else {
@@ -228,4 +233,21 @@ fn shipped_registry_is_complete() {
         .expect("SKOS is known");
     assert_eq!(skos.prefix, "skos");
     assert!(TermDigests::parse("a=0123456789abcdef").is_ok());
+}
+
+#[test]
+fn a_windows_checkout_with_crlf_literals_is_still_identical() {
+    // Git's core.autocrlf rewrites the line breaks inside a multi-line
+    // literal; the copy is still the published version.
+    let checkout = UPSTREAM.replace('\n', "\r\n");
+    let decision = decide(
+        &registry(""),
+        &checkout,
+        None,
+        &Default::default(),
+    );
+    assert!(
+        matches!(decision, Provenance::Vendored { .. }),
+        "{decision:?}"
+    );
 }
