@@ -254,6 +254,20 @@ deploying. Pull requests and private repositories retain Actions artifacts.
 Keep existing site publishers in place and use artifact-only mode when
 adding a separate GraphArch build for documentation coverage.
 
+### Link the published site from the README
+
+Whenever a repository publishes GraphArch documentation, add a **GraphArch**
+badge near the top of its root README. Use the public documentation URL as the
+badge destination. For a GitHub Pages project site, replace `OWNER` and
+`REPOSITORY` in this example or use the configured custom domain.
+
+```markdown
+[![GraphArch](https://img.shields.io/badge/GraphArch-2563eb)](https://OWNER.github.io/REPOSITORY/)
+```
+
+Keep the badge label as `GraphArch` so readers can find the published docs
+across repositories.
+
 ## Check live showcases in CI
 
 GraphArch’s own gallery is also an integration test suite. Run every declared

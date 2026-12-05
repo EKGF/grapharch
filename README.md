@@ -2,7 +2,7 @@
 
 [![Docs CI](https://github.com/EKGF/grapharch/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/EKGF/grapharch/actions/workflows/pages.yml)
 [![Build](https://github.com/EKGF/grapharch/actions/workflows/rust-ci.yml/badge.svg?branch=main)](https://github.com/EKGF/grapharch/actions/workflows/rust-ci.yml)
-[![Documentation](https://img.shields.io/badge/docs-website-116659)](https://ekgf.github.io/grapharch/)
+[![GraphArch](https://img.shields.io/badge/GraphArch-2563eb)](https://ekgf.github.io/grapharch/)
 [![License](https://img.shields.io/github/license/EKGF/grapharch)](LICENSE)
 
 Turn authored text, ontologies, shapes, and related RDF into a documentation
