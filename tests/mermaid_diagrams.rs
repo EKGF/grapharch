@@ -290,3 +290,97 @@ async fn mermaid_becomes_a_retained_svg_and_renders_without_original_sources()
     assert!(!svg.contains("<script") && !svg.contains("foreignObject"));
     Ok(())
 }
+
+#[tokio::test]
+async fn state_diagram_semantics_survive_source_removal_and_kg_restore()
+-> anyhow::Result<()> {
+    // Flat state/guard/disposition syntax from status-machina docs/diagrams.md
+    // at 312308816362819abd96fe98a0ddd16d680ebe95 (MIT OR Apache-2.0).
+    let source = tempfile::tempdir()?;
+    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
+    tokio::fs::write(
+        source.path().join("index.md"),
+        r#"---
+title: Retry states
+grapharch:
+  subject: urn:diagram:retry
+---
+# Retry states
+
+```mermaid
+stateDiagram-v2
+    state "Waiting" as s0
+    state "Done" as s1
+    [*] --> s0
+    s1 --> [*]
+    s0 --> s1 : AcceptCompletion / Completed (external)
+    s0 --> s0 : Retry / RetryDue [guard: AttemptCurrent] (internal)
+    s1 --> s1 : disposition: IgnoreDuplicate / Completed [guard: AlreadyAccepted]
+```
+"#,
+    )
+    .await?;
+    let built = website::collect(
+        source.path(),
+        &source.path().join("project.ttl"),
+        "urn:diagram:project",
+        "urn:diagram:site",
+        2,
+    )
+    .await?;
+    let out = tempfile::tempdir()?;
+    let archive = out.path().join("states.nq");
+    built.dataset.export(archive.clone()).await?;
+    tokio::fs::remove_dir_all(source.path()).await?;
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    let PublishOutcome::Published(publication) = Publisher::new(restored)
+        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .render(&built.plan, out.path())
+        .await?
+    else {
+        panic!("state publication required")
+    };
+    let html =
+        tokio::fs::read_to_string(publication.directory.join("index.html"))
+            .await?;
+    assert!(!html.contains("language-mermaid"));
+    let document = scraper::Html::parse_document(&html);
+    let image = document
+        .select(&scraper::Selector::parse("article img").unwrap())
+        .next()
+        .expect("state diagram must render as an image");
+    let svg = tokio::fs::read_to_string(
+        publication
+            .directory
+            .join(image.value().attr("src").unwrap()),
+    )
+    .await?;
+    for label in [
+        "Waiting",
+        "Done",
+        "AcceptCompletion",
+        "RetryDue",
+        "AttemptCurrent",
+        "IgnoreDuplicate",
+        "AlreadyAccepted",
+        "external",
+        "internal",
+        "disposition:",
+    ] {
+        assert!(
+            svg.contains(label),
+            "state semantics missing: {label}"
+        );
+    }
+    let svg_document = scraper::Html::parse_fragment(&svg);
+    assert_eq!(
+        svg_document
+            .select(&scraper::Selector::parse("circle").unwrap())
+            .count(),
+        3,
+        "initial marker plus double-circle final marker"
+    );
+    assert!(!svg.contains("<script") && !svg.contains("foreignObject"));
+    Ok(())
+}

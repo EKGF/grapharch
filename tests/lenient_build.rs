@@ -28,12 +28,15 @@ async fn unsupported_diagrams_and_raw_html_warn_in_a_lenient_build()
     let (output, root) = build(None).await?;
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
-    assert!(stderr.contains("flowcharts only"), "{stderr}");
+    assert!(
+        stderr.contains("supports flowcharts and state diagrams"),
+        "{stderr}"
+    );
     assert!(stderr.contains("raw-html-dropped"), "{stderr}");
     let home =
         std::fs::read_to_string(root.path().join("output/site/index.html"))?;
     assert!(
-        home.contains("stateDiagram-v2"),
+        home.contains("sequenceDiagram"),
         "the diagram stays its source: {home}"
     );
     Ok(())
@@ -45,7 +48,8 @@ async fn unsupported_diagrams_fail_a_strict_build_after_publishing()
     let (output, root) = build(Some("--strict=warning")).await?;
     assert!(!output.status.success());
     assert!(
-        String::from_utf8_lossy(&output.stderr).contains("flowcharts only")
+        String::from_utf8_lossy(&output.stderr)
+            .contains("supports flowcharts and state diagrams")
     );
     assert!(root.path().join("output/site/index.html").is_file());
     let (output, root) = build(Some("--fail-fast")).await?;

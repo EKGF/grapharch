@@ -1,11 +1,10 @@
 # Lifecycle
 
-A state diagram, which native Mermaid does not draw:
+A sequence diagram, which native Mermaid does not draw:
 
 ```mermaid
-stateDiagram-v2
-    [*] --> Draft
-    Draft --> Published
+sequenceDiagram
+    Alice->>Bob: Publish
 ```
 
 The version is a <a href="https://semver.org/">semantic version</a>.

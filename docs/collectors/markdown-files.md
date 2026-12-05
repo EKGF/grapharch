@@ -110,9 +110,12 @@ flowchart LR
     KG --> Document[PDF document]
 ```
 
-Fenced Mermaid **flowcharts** become retained static SVG during the document
-stage. The supported subset includes labelled nodes, subgraphs, and edges.
-Other Mermaid diagram types, interactive links, and initialization directives
+Fenced Mermaid **flowcharts and state diagrams** become retained static SVG during
+the document stage. Flowcharts support labelled nodes, subgraphs, and edges.
+State diagrams support labelled states, initial and final markers, and labelled
+transitions, including self-transitions.
+Other Mermaid diagram types remain as source with a quality issue; strict
+build policy can reject them. Interactive links and initialization directives
 are rejected. HTML and PDF reuse the retained diagram without a browser-side
 diagram service.
 

@@ -1,4 +1,4 @@
-//! Bounded native layout of collected Mermaid flowcharts into retained SVG.
+//! Bounded native layout of collected Mermaid diagrams into retained SVG.
 use {
     super::Documentor,
     crate::publication::{
@@ -25,7 +25,8 @@ impl std::fmt::Display for UnsupportedMermaid {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "native Mermaid currently supports flowcharts only, not {}",
+            "native Mermaid currently supports flowcharts and state diagrams, \
+             not {}",
             self.0
         )
     }
@@ -39,7 +40,8 @@ impl UnsupportedMermaid {
         let parsed = mermaid_rs_renderer::parse_mermaid_strict(code).ok()?;
         (!matches!(
             parsed.graph.kind,
-            mermaid_rs_renderer::DiagramKind::Flowchart
+            mermaid_rs_renderer::DiagramKind::Flowchart |
+                mermaid_rs_renderer::DiagramKind::State
         ))
         .then(|| Self(format!("{:?}", parsed.graph.kind)))
     }
@@ -110,7 +112,8 @@ impl MermaidDocumentor {
                 );
                 if !matches!(
                     parsed.graph.kind,
-                    mermaid_rs_renderer::DiagramKind::Flowchart
+                    mermaid_rs_renderer::DiagramKind::Flowchart |
+                        mermaid_rs_renderer::DiagramKind::State
                 ) {
                     return Err(UnsupportedMermaid(format!(
                         "{:?}",
@@ -126,7 +129,7 @@ impl MermaidDocumentor {
                 );
                 ensure!(
                     !parsed.graph.nodes.is_empty(),
-                    "Mermaid flowchart has no nodes"
+                    "Mermaid diagram has no nodes"
                 );
                 ensure!(
                     parsed.graph.node_links.is_empty(),
@@ -282,8 +285,8 @@ impl MermaidDocumentor {
         )
         .in_fragment(fragment.as_str())
         .suggest(
-            "Draw the diagram as a Mermaid flowchart, or include it as an SVG \
-             image",
+            "Draw the diagram as a Mermaid flowchart or state diagram, or \
+             include it as an SVG image",
         );
         for quad in crate::publication::diagnostic_graph::quads(
             &context,
