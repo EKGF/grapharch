@@ -12,11 +12,10 @@ grapharch:
 GraphArch automatically adds a small class-neighborhood diagram to each OWL
 class documented from collected RDF. This works in ontology-family publications,
 DPROD publications, and an unconfigured `grapharch build` of an ontology file.
-There is no separate diagram source to maintain. Collection/documentation uses a
-local PlantUML installation on `PATH` and Java. The embedded Smetana layout
-engine does not require a Graphviz executable. GraphArch never downloads an
-engine or sends ontology content to a diagram service; a missing local engine
-is an explicit error. Rendering an already documented graph needs neither tool.
+There is no separate diagram source to maintain. The documentor uses the native
+Rust SVG renderer from [owl-uml-class-diagram](https://github.com/EKGF/owl-uml-class-diagram).
+OWL diagrams require neither Java, PlantUML nor Graphviz, and no ontology
+content is sent to a diagram service.
 
 The highlighted box is the documented class. Neighboring classes and properties
 link to their documentation when selected in the publication; otherwise HTTP(S)
@@ -60,7 +59,7 @@ A publication profile can turn off the class-diagram fragment renderer:
 Documentation built with that profile, by `publication build-family` for its
 primary target or by `publication build-site` for a target with
 `ga:ontologySource`, then generates no class diagrams. Classes keep their
-reference text, and the build needs neither PlantUML nor Java. The switch
+reference text. The switch
 applies to every output, unlike `ga:classDiagrams false`, which omits already
 generated diagrams from a PDF only. `ga:OwlClassDiagramRenderer` is the one
 value accepted; any other renderer or a literal fails the build. Authored
@@ -124,9 +123,8 @@ enumerated class. No arrow is labelled with an OWL, RDF or RDFS term:
   specific domain nor a specific range. The retained documentation graph
   preserves every original assertion regardless of shorthand.
 - Label text is always drawn literally. Parentheses, angle brackets, quotes,
-  guillemets and other PlantUML syntax characters in labels are passed to the
-  layout engine as numeric character references, so a label can never become
-  a stereotype, template parameter, link or markup.
+  guillemets and other syntax characters remain escaped SVG text, so a label
+  can never become a stereotype, template parameter, link or markup.
 - Anonymous OWL class expressions of the documented class, in
   `rdfs:subClassOf`, `owl:equivalentClass` or `owl:disjointWith`, use UML
   notation instead of an expression box. The notation is scoped to the
@@ -179,19 +177,16 @@ single link over the whole diagram.
 ## Reproducible publication
 
 The documentor reads the pinned collected RDF revision and stores the typed
-neighborhood, generated PlantUML source, engine version, and validated SVG in the
+neighborhood, generated PlantUML export source, native renderer identity, and validated SVG in the
 generated documentation fragment. HTML and PDF use that same retained vector
 drawing; target-specific links are resolved without rerunning layout. Rendering an exported and restored documentation KG does
 not require the original ontology files or network access. Changes to incoming
 relationships also change the generated fragment content and revision.
 
-Wide neighborhoods are also laid out top-to-bottom by the same engine; GraphArch
-retains the balanced orientation selected by the same fit score. Labels wrap without
-discarding identifier characters. It does not position edge captions itself.
-
-The build reuses one bounded local renderer process across class diagrams. It
-restarts the process after 128 requests and limits each request’s time and output.
-The renderer runs with PlantUML’s sandbox security profile.
+The standalone native renderer lays out boxes, relationships and labels from
+the retained bounded neighborhood. GraphArch stores the resulting SVG rather
+than starting a Java process. PlantUML text remains an export representation;
+it is not executed to draw automatic OWL class diagrams.
 
 This automatic feature is independent of [authored PlantUML diagrams](../collectors/plantuml.md),
 which remain supported by the dedicated collector and documentor.

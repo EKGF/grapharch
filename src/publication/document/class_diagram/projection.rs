@@ -1,7 +1,7 @@
 //! A local engine projection retained beside its exact semantic input.
 use {
     super::{Diagram, plantuml_source::PlantUmlSource},
-    crate::publication::{document::plantuml::LocalRenderer, image_assets},
+    crate::publication::image_assets,
     anyhow::{Result, ensure},
     serde::{Deserialize, Serialize},
 };
@@ -17,29 +17,40 @@ pub(crate) struct Projection {
     pub svg:         String,
 }
 impl Projection {
-    pub async fn generate(
-        diagram: Diagram,
-        renderer: &LocalRenderer,
-    ) -> Result<Self> {
-        let rendering = PlantUmlSource::new(&diagram).render();
-        let description = rendering.description;
-        let mut source = rendering.source;
-        let engine = renderer.version().await?;
-        let mut svg = render(renderer, &source).await?;
-        if !diagram.edges.is_empty() &&
-            !super::layout::Layout::new(&diagram).has_hierarchy()
-        {
-            let alternative_source = source.replacen(
-                "left to right direction",
-                "top to bottom direction",
-                1,
-            );
-            let alternative_svg = render(renderer, &alternative_source).await?;
-            if layout_score(&alternative_svg)? > layout_score(&svg)? {
-                source = alternative_source;
-                svg = alternative_svg;
+    pub fn generate(diagram: Diagram) -> Result<Self> {
+        // The publication reader has already selected and bounded the KG
+        // neighbourhood. The standalone library owns its UML SVG projection.
+        #[derive(Serialize)]
+        struct Neighborhood<'a> {
+            schema:  u32,
+            diagram: &'a Diagram,
+        }
+        let mut drawing = diagram.clone();
+        let identifiers: std::collections::BTreeMap<String, usize> =
+            PlantUmlSource::index(&diagram)
+                .keys()
+                .enumerate()
+                .map(|(index, id)| ((*id).to_owned(), index))
+                .collect(); // bounded: diagram nodes.
+        for node in drawing.nodes_mut() {
+            if let Some(index) = identifiers.get(&node.id) {
+                node.link = Some(format!("./grapharch-node/n{index}"));
             }
         }
+        let neighborhood = owl_uml_class_diagram::ClassNeighborhood::parse(
+            &serde_json::to_string(&Neighborhood {
+                schema:  owl_uml_class_diagram::SCHEMA_VERSION,
+                diagram: &drawing,
+            })?,
+        )?;
+        let rendering = owl_uml_class_diagram_svg::render(
+            &neighborhood,
+            owl_uml_class_diagram_svg::Theme::Fixed,
+        )?;
+        let export = PlantUmlSource::new(&diagram).render();
+        let source = export.source;
+        let description = export.description;
+        let svg = rendering.into_svg();
         ensure!(
             svg.len() <= 256 * 1024,
             "class diagram SVG exceeds 256 KiB"
@@ -48,7 +59,13 @@ impl Projection {
             description.len() <= 64 * 1024,
             "class diagram description exceeds 64 KiB"
         );
-        Ok(Self { diagram, source, description, engine, svg })
+        Ok(Self {
+            diagram,
+            source,
+            description,
+            engine: "owl-uml-class-diagram-svg".into(),
+            svg,
+        })
     }
 
     pub fn parse(text: &str) -> Result<Self> {
@@ -68,7 +85,7 @@ impl Projection {
         );
         // Retained source is provenance, never an instruction to rerender.
         ensure!(
-            value.engine.starts_with("PlantUML version") &&
+            value.engine == "owl-uml-class-diagram-svg" &&
                 value.engine.len() <= 1024,
             "invalid retained class diagram engine identity"
         );
@@ -79,38 +96,6 @@ impl Projection {
         image_assets::validate(value.svg.as_bytes(), "image/svg+xml")?;
         Ok(value)
     }
-}
-
-async fn render(renderer: &LocalRenderer, source: &str) -> Result<String> {
-    let svg = String::from_utf8(renderer.svg(source).await?)?;
-    ensure!(
-        svg.len() <= 256 * 1024,
-        "class diagram SVG exceeds 256 KiB"
-    );
-    Ok(svg)
-}
-fn layout_score(svg: &str) -> Result<f64> {
-    let document = roxmltree::Document::parse(svg)?;
-    let bounds = document
-        .root_element()
-        .attribute("viewBox")
-        .ok_or_else(|| anyhow::anyhow!("PlantUML SVG has no viewBox"))?;
-    let mut dimensions = bounds.split_whitespace().skip(2);
-    let width: f64 = dimensions
-        .next()
-        .ok_or_else(|| anyhow::anyhow!("PlantUML SVG has no width"))?
-        .parse()?;
-    let height: f64 = dimensions
-        .next()
-        .ok_or_else(|| anyhow::anyhow!("PlantUML SVG has no height"))?
-        .parse()?;
-    ensure!(
-        width.is_finite() && width > 0.0 && height.is_finite() && height > 0.0,
-        "invalid PlantUML SVG dimensions"
-    );
-    // Balance readable scaling with horizontal use, not narrowest fit.
-    let scale = (900.0 / width).min(600.0 / height);
-    Ok(scale * (width / height).min(1.0))
 }
 
 #[cfg(test)]
@@ -140,7 +125,7 @@ mod tests {
                           revision\nrectangle Class\n@enduml\n"
                 .into(),
             description: "UML class diagram of Class.".into(),
-            engine:      "PlantUML version retained-fixture".into(),
+            engine:      "owl-uml-class-diagram-svg".into(),
             svg:         "<svg xmlns=\"http://www.w3.org/2000/svg\" \
                           width=\"120\" height=\"50\"><rect width=\"120\" \
                           height=\"50\"/></svg>"
@@ -151,25 +136,5 @@ mod tests {
                 .unwrap();
         assert_eq!(restored.source, retained.source);
         assert_eq!(restored.svg, retained.svg);
-    }
-    #[test]
-    fn orientation_scoring_prefers_readable_landscape_over_narrow_portrait() {
-        let landscape = "<svg xmlns=\"http://www.w3.org/2000/svg\" \
-                         viewBox=\"0 0 800 400\"/>";
-        let portrait = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 \
-                        0 400 800\"/>";
-        assert!(
-            layout_score(landscape).unwrap() > layout_score(portrait).unwrap()
-        );
-    }
-    #[test]
-    fn a_small_font_scale_advantage_does_not_select_a_tall_portrait() {
-        let landscape = "<svg xmlns=\"http://www.w3.org/2000/svg\" \
-                         viewBox=\"0 0 950 268\"/>";
-        let portrait = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 \
-                        0 423 565\"/>";
-        assert!(
-            layout_score(landscape).unwrap() > layout_score(portrait).unwrap()
-        );
     }
 }

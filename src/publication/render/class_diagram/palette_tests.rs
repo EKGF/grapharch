@@ -47,21 +47,12 @@ fn projection() -> Projection {
         },
         source:      String::new(),
         description: String::new(),
-        engine:      "PlantUML version fixture".into(),
+        engine:      "owl-uml-class-diagram-svg".into(),
         svg:         String::new(),
     }
 }
 
-const SVG: &str =
-    "<svg xmlns=\"http://www.w3.org/2000/svg\"><g \
-     font-family=\"sans-serif\"><g class=\"entity\" \
-     data-qualified-name=\"n0\"><rect fill=\"#FFF\"/><text fill=\"#000\" \
-     font-family=\"Arial\">r</text></g><g class=\"entity\" \
-     data-qualified-name=\"n1\"><rect fill=\"#FFF\"/></g><g class=\"entity\" \
-     data-qualified-name=\"n2\"><rect fill=\"#E9EDFF\"/></g><g \
-     class=\"entity\" data-qualified-name=\"n3\"><rect fill=\"#FFF\"/></g><g \
-     class=\"entity\" data-qualified-name=\"unknownDomain\"><rect \
-     fill=\"#FFF\"/></g></g></svg>";
+const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg"><g font-family="sans-serif"><a data-grapharch-node="n0"><rect fill="#FFF"/><text fill="#000" font-family="Arial">r</text></a><a data-grapharch-node="n1"><rect fill="#FFF"/></a><a data-grapharch-node="n2"><rect fill="#E9EDFF"/></a><a data-grapharch-node="n3"><rect fill="#FFF"/></a><a data-grapharch-node="unknownDomain"><rect fill="#FFF"/></a></g></svg>"##;
 
 #[test]
 fn every_box_takes_the_fill_of_its_role_and_text_the_theme_font() {

@@ -160,14 +160,13 @@ For source builds, see [Contributing](../other/contribute/rust.md#build-from-sou
 
 ## Start without configuration
 
-For OWL class diagrams, install Java and PlantUML on `PATH` first. Smetana, the
-layout engine used by GraphArch, is included in PlantUML; Graphviz is not required.
-The GraphArch GitHub Action installs a checksum-verified renderer during setup.
-Markdown-only builds and rendering a retained documentation graph do not invoke
-PlantUML. A configured publication profile, or a
-[site overlay](site-overlays.md) of this build, can turn the diagrams off, so
-its build needs neither tool; on a Linux machine without fontconfig, the
-action's setup supplies the fonts Java needs. See
+OWL class diagrams use the native Rust renderer from
+[owl-uml-class-diagram](https://github.com/EKGF/owl-uml-class-diagram).
+They require neither Java, PlantUML nor Graphviz. A configured publication
+profile or [site overlay](site-overlays.md) can turn class diagrams off.
+
+Authored PlantUML diagrams still require Java and a `plantuml` launcher on
+`PATH`. The GraphArch GitHub Action installs these tools during setup. See
 [OWL class diagrams](../features/owl-class-diagrams.md#turn-class-diagrams-off)
 and [GitHub Actions](github-actions.md#runners-without-fontconfig-fonts-or-temurin-downloads).
 

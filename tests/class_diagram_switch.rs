@@ -128,11 +128,14 @@ async fn class_diagrams_are_rendered_by_default() -> Result<()> {
     tokio::fs::create_dir(&tools).await?;
     let built = build(missing.path(), "", Some(&tools)).await?;
     assert!(
-        !built.status.success(),
-        "the default profile still requires the local renderer"
+        built.status.success(),
+        "native OWL class diagrams must not require Java or PlantUML: {}",
+        String::from_utf8_lossy(&built.stderr)
     );
     assert!(
-        String::from_utf8_lossy(&built.stderr).contains("PlantUML"),
+        retained_graph(missing.path())
+            .await?
+            .contains("owl-uml-class-diagram-svg"),
         "{}",
         String::from_utf8_lossy(&built.stderr)
     );

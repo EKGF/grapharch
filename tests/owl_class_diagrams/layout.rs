@@ -19,14 +19,15 @@ async fn drawing(source: &str) -> Result<Drawing> {
 }
 
 fn bounds(document: &roxmltree::Document<'_>, label: &str) -> [f64; 4] {
+    let label = format!("ex:{label}");
     let entity = document
         .descendants()
         .find(|node| {
-            node.attribute("class") == Some("entity") &&
+            node.has_tag_name("a") &&
                 node.descendants().any(|text| {
                     text.is_element() &&
                         text.tag_name().name() == "text" &&
-                        text.text() == Some(label)
+                        text.text() == Some(label.as_str())
                 })
         })
         .unwrap_or_else(|| panic!("missing entity {label}"));
@@ -97,7 +98,7 @@ async fn cyclic_inheritance_keeps_both_arrows_without_impossible_vertical_hints(
     .await?;
     assert_eq!(retained.source.matches("--|>").count(), 2);
     assert!(!retained.source.contains("-up-|>"));
-    assert!(retained.svg.contains("data-link-type=\"extension\""));
+    assert!(retained.svg.contains("Core") && retained.svg.contains("Peer"));
     Ok(())
 }
 

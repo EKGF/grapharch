@@ -316,7 +316,7 @@ async fn generated_layout_and_engine_identity_are_retained_with_the_assertions()
         "generated PlantUML must be retained"
     );
     assert!(
-        body.contains("PlantUML version"),
+        body.contains("owl-uml-class-diagram-svg"),
         "renderer identity must be retained"
     );
     assert!(

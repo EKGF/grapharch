@@ -1,4 +1,4 @@
-//! PDF hit regions from bounded retained PlantUML geometry, never source files.
+//! PDF hit regions from the native renderer’s retained measured bounds.
 use {
     anyhow::{Result, ensure},
     roxmltree::Node,
@@ -13,82 +13,6 @@ struct Bounds {
 }
 
 impl Bounds {
-    fn read(node: Node<'_, '_>) -> Result<Self> {
-        ensure!(
-            !node.ancestors().any(|n| n.attribute("transform").is_some()),
-            "transformed diagram links are unsupported"
-        );
-        let number = |name: &str, default: Option<f64>| -> Result<f64> {
-            let value = match node.attribute(name) {
-                Some(value) => {
-                    value.strip_suffix("px").unwrap_or(value).parse()?
-                },
-                None => {
-                    default.ok_or_else(|| {
-                        anyhow::anyhow!("diagram link geometry requires {name}")
-                    })?
-                },
-            };
-            ensure!(
-                f64::is_finite(value),
-                "nonfinite diagram link geometry"
-            );
-            Ok(value)
-        };
-        let x = number("x", Some(0.0))?;
-        let y = number("y", Some(0.0))?;
-        let bounds = match node.tag_name().name() {
-            "rect" => {
-                Self {
-                    x,
-                    y,
-                    width: number("width", None)?,
-                    height: number("height", None)?,
-                }
-            },
-            "text" => {
-                ensure!(
-                    node.children().all(|n| n.is_text()),
-                    "unsupported nested SVG link text geometry"
-                );
-                ensure!(
-                    [
-                        "dx",
-                        "dy",
-                        "rotate",
-                        "dominant-baseline",
-                        "alignment-baseline"
-                    ]
-                    .iter()
-                    .all(|name| node.attribute(*name).is_none()) &&
-                        node.attribute("text-anchor")
-                            .is_none_or(|value| value == "start"),
-                    "unsupported positioned SVG link text"
-                );
-                let font = number("font-size", None)?;
-                // PlantUML supplies a baseline and explicit textLength. The
-                // clickable line box includes the font's descender space.
-                Self {
-                    x,
-                    y: y - font,
-                    width: number("textLength", None)?,
-                    height: font * 1.25,
-                }
-            },
-            _ => {
-                anyhow::bail!(
-                    "unsupported diagram link geometry {}",
-                    node.tag_name().name()
-                )
-            },
-        };
-        ensure!(
-            bounds.width > 0.0 && bounds.height > 0.0,
-            "empty diagram link geometry"
-        );
-        Ok(bounds)
-    }
-
     fn subtract(self, other: Self, output: &mut Vec<Self>) {
         let left = self.x.max(other.x);
         let top = self.y.max(other.y);
@@ -122,66 +46,37 @@ impl Bounds {
 }
 
 fn geometry(anchor: Node<'_, '_>) -> Result<Vec<Bounds>> {
-    // bounded: retained SVG capped at 256 KiB; no graph/corpus traversal.
-    let elements: Vec<_> = anchor
-        .descendants()
-        .filter(|node| {
-            node.is_element() &&
-                *node != anchor &&
-                node.ancestors().skip(1).find(|n| n.has_tag_name("a")) ==
-                    Some(anchor)
-        })
-        .collect();
-    let rectangles: Vec<_> = elements
-        .iter()
-        .copied()
-        .filter(|n| n.has_tag_name("rect"))
-        .collect();
-    let shapes = if rectangles.is_empty() &&
-        elements.iter().any(|n| n.has_tag_name("path"))
-    {
-        // PlantUML links the association path but emits its label as sibling
-        // text inside the same typed link group. Link that precise label box,
-        // never the large bounding rectangle around the curved connector.
-        let group = anchor.parent_element().ok_or_else(|| {
-            anyhow::anyhow!("diagram association has no group")
-        })?;
+    ensure!(
+        !anchor
+            .ancestors()
+            .any(|node| node.attribute("transform").is_some()),
+        "transformed diagram links are unsupported"
+    );
+    let value = anchor.attribute("data-ouc-hitbox").ok_or_else(|| {
+        anyhow::anyhow!("native diagram link requires retained measured bounds")
+    })?;
+    let mut values = value.split_whitespace().map(str::parse::<f64>);
+    let mut next = || -> Result<f64> {
+        let value = values.next().ok_or_else(|| {
+            anyhow::anyhow!("native diagram link requires four bounds")
+        })??;
         ensure!(
-            group.has_tag_name("g") &&
-                group.attribute("class") == Some("link") &&
-                group.children().filter(|n| n.has_tag_name("a")).count() ==
-                    1,
-            "ambiguous diagram association link group"
+            value.is_finite(),
+            "nonfinite native diagram link bounds"
         );
-        // Unlinked endpoint multiplicities are separate text elements without
-        // textLength. Only the measured association label owns this link.
-        group
-            .children()
-            .filter(|n| {
-                n.has_tag_name("text") && n.attribute("textLength").is_some()
-            })
-            .collect()
-    } else if rectangles.is_empty() {
-        ensure!(
-            elements.iter().all(|n| {
-                n.has_tag_name("g") ||
-                    n.has_tag_name("text") ||
-                    n.has_tag_name("title")
-            }),
-            "unsupported diagram link shape"
-        );
-        elements
-            .into_iter()
-            .filter(|n| n.has_tag_name("text"))
-            .collect()
-    } else {
-        rectangles
+        Ok(value)
+    };
+    let bounds = Bounds {
+        x:      next()?,
+        y:      next()?,
+        width:  next()?,
+        height: next()?,
     };
     ensure!(
-        !shapes.is_empty(),
-        "diagram link has no supported hit region"
+        values.next().is_none() && bounds.width > 0.0 && bounds.height > 0.0,
+        "invalid native diagram link bounds"
     );
-    shapes.into_iter().map(Bounds::read).collect()
+    Ok(vec![bounds]) // bounded: one exact region per native link.
 }
 
 pub(super) fn typst(svg: &str) -> Result<String> {
@@ -209,17 +104,24 @@ pub(super) fn typst(svg: &str) -> Result<String> {
             super::super::markup::quote(destination)
         };
         let mut regions = geometry(anchor)?;
-        // An attribute link inside a class owns its rectangle exclusively.
-        // Split the surrounding class hit area instead of relying on viewer
-        // ordering of overlapping PDF annotations.
-        for nested in anchor.descendants().filter(|n| {
-            n.has_tag_name("a") &&
-                *n != anchor &&
-                (n.attribute("href").is_some() ||
-                    n.attribute(("http://www.w3.org/1999/xlink", "href"))
-                        .is_some())
+        // Native SVG member anchors are siblings of their containing class
+        // anchor. Exclude every contained, distinct destination from the class
+        // region so PDF viewer annotation ordering cannot hide member links.
+        let outer = regions[0];
+        for nested in document.descendants().filter(|n| {
+            n.has_tag_name("a") && *n != anchor && n.attribute("href").is_some()
         }) {
+            if nested.attribute("href") == anchor.attribute("href") {
+                continue;
+            }
             for exclusion in geometry(nested)? {
+                if !(exclusion.x >= outer.x &&
+                    exclusion.y >= outer.y &&
+                    exclusion.x + exclusion.width <= outer.x + outer.width &&
+                    exclusion.y + exclusion.height <= outer.y + outer.height)
+                {
+                    continue;
+                }
                 let mut next = Vec::new(); // bounded by the explicit link-piece budget below.
                 for region in regions {
                     region.subtract(exclusion, &mut next);
@@ -254,7 +156,7 @@ mod tests {
 
     #[test]
     fn nested_member_targets_own_their_text_region() {
-        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg"><a href="#class"><rect x="10" y="20" width="100" height="80"/><a href="https://example.org/member"><text x="20" y="60" font-size="12" textLength="70">member</text></a></a></svg>"##;
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg"><a href="#class" data-ouc-hitbox="10 20 100 80"><rect x="10" y="20" width="100" height="80"/><a href="https://example.org/member" data-ouc-hitbox="20 48 70 15"><text x="20" y="60" font-size="12" textLength="70">member</text></a></a></svg>"##;
         let output = typst(svg).unwrap();
         assert_eq!(output.matches("#place(").count(), 5);
         assert_eq!(
@@ -286,7 +188,7 @@ mod tests {
 
     #[test]
     fn relative_artifact_links_stay_relative_to_the_pdf() {
-        let output = typst(r#"<svg><a href="./section-book.html#class"><rect width="30" height="20"/></a></svg>"#).unwrap();
+        let output = typst(r#"<svg><a href="./section-book.html#class" data-ouc-hitbox="0 0 30 20"><rect width="30" height="20"/></a></svg>"#).unwrap();
         assert!(output.contains("#link(\"./section-book.html#class\")"));
     }
 }
@@ -296,7 +198,7 @@ mod associations {
     #[test]
     fn linked_curves_use_their_exact_sibling_label_not_a_large_path_rectangle()
     {
-        let output = super::typst(r##"<svg><g class="link"><a href="#property"><polygon points="0,0 2,3 4,0"/><path d="M0,0 C0,200 300,200 300,0"/></a><text x="40" y="80" textLength="90" font-size="14">relationship</text><text x="300" y="0" font-size="14">1</text></g></svg>"##).unwrap();
+        let output = super::typst(r##"<svg><g class="link"><a href="#property" data-ouc-hitbox="40 66 90 17.5"><polygon points="0,0 2,3 4,0"/><path d="M0,0 C0,200 300,200 300,0"/></a><text x="40" y="80" textLength="90" font-size="14">relationship</text><text x="300" y="0" font-size="14">1</text></g></svg>"##).unwrap();
         assert_eq!(output.matches("#place(").count(), 1);
         assert!(output.contains("dx: ga-scale * 40, dy: ga-scale * 66"));
         assert!(

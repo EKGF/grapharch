@@ -256,6 +256,10 @@ ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication pr
     };
     let typst = tokio::fs::read_to_string(pdf.typst_source()).await?;
     assert!(
+        typst.contains("ga-theme.diagram_focus_fill.to-hex()"),
+        "native class boxes retain the PDF theme fill"
+    );
+    assert!(
         typst.contains("{xor}"),
         "retained SVG must reach PDF"
     );

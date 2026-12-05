@@ -62,8 +62,15 @@ ex:duration a owl:ObjectProperty; rdfs:label "has duration" .
         let visible =
             f.select(&texts).flat_map(|n| n.text()).collect::<Vec<_>>();
         assert_eq!(
-            visible.iter().filter(|s| **s == count).count(),
-            instances
+            // SVG renderers may keep the count and its qualifier in one
+            // text run. Count visible multiplicity tokens, not SVG runs.
+            visible
+                .iter()
+                .flat_map(|text| text.split_whitespace())
+                .filter(|text| *text == count)
+                .count(),
+            instances,
+            "{visible:?}"
         );
         assert!(!visible.iter().any(|s| s.contains("expression")));
         if class == "No date" {

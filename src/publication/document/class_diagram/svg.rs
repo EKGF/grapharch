@@ -47,15 +47,15 @@ pub(crate) fn safe_link(value: &str) -> Result<()> {
     Ok(())
 }
 
-/// Diagram nodes by the entity name the layout engine gives each box.
-pub(crate) fn entities(
+/// Opaque node identities shared by the publication adapter and its theme.
+pub(crate) fn nodes(
     diagram: &super::Diagram,
 ) -> std::collections::BTreeMap<String, &super::Node> {
     plantuml_source::PlantUmlSource::index(diagram)
         .into_values()
         .enumerate()
         .map(|(index, node)| (format!("n{index}"), node))
-        .collect() // bounded: at most thirty-seven nodes.
+        .collect() // bounded: retained diagram node budget.
 }
 
 pub(crate) fn draw(projection: &Projection, links: bool) -> Result<String> {
@@ -81,12 +81,22 @@ pub(crate) fn draw(projection: &Projection, links: bool) -> Result<String> {
                 match &node.link {
                     Some(link) => {
                         safe_link(link)?;
-                        format!("{name}=\"{}\"", xml(link))
+                        format!(
+                            "{name}=\"{}\" title=\"{}\" \
+                             data-grapharch-node=\"n{index}\"",
+                            xml(link),
+                            xml(&node.id)
+                        )
                     },
-                    None => String::new(),
+                    None => {
+                        format!(
+                            "title=\"{}\" data-grapharch-node=\"n{index}\"",
+                            xml(&node.id)
+                        )
+                    },
                 }
             } else {
-                String::new()
+                format!("data-grapharch-node=\"n{index}\"")
             };
             result = result.replace(&original, &replacement);
         }
@@ -123,6 +133,26 @@ pub(crate) fn draw(projection: &Projection, links: bool) -> Result<String> {
         .root_element()
         .attribute("style")
         .map(str::to_owned);
+    let references: Vec<_> = ["aria-labelledby", "aria-describedby"]
+        .into_iter()
+        .filter_map(|attribute| {
+            document
+                .root_element()
+                .attribute(attribute)
+                .map(|value| (attribute, value.to_owned()))
+        })
+        .collect(); // bounded: two root accessibility attributes.
+    for (attribute, value) in references {
+        let names = value
+            .split_whitespace()
+            .map(|id| format!("{namespace}{id}"))
+            .collect::<Vec<_>>()
+            .join(" "); // bounded: root SVG accessibility references.
+        result = result.replace(
+            &format!("{attribute}=\"{value}\""),
+            &format!("{attribute}=\"{names}\""),
+        );
+    }
     for id in ids {
         result = result
             .replace(
@@ -147,26 +177,6 @@ pub(crate) fn draw(projection: &Projection, links: bool) -> Result<String> {
             1,
         );
     }
-    result = result.replacen(
-        "<svg ",
-        &format!(
-            "<svg role=\"img\" aria-label=\"UML class diagram of {}\" ",
-            xml(&projection.diagram.focus.label)
-        ),
-        1,
-    );
-    let opening = result
-        .find("<svg ")
-        .ok_or_else(|| anyhow::anyhow!("missing SVG root"))?;
-    let content = opening +
-        result[opening..]
-            .find('>')
-            .ok_or_else(|| anyhow::anyhow!("invalid SVG root"))? +
-        1;
-    result.insert_str(
-        content,
-        &format!("<desc>{}</desc>", xml(&description(projection)?)),
-    );
     Ok(result)
 }
 
