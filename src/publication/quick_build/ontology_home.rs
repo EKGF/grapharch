@@ -19,18 +19,44 @@ pub(super) const PUBLICATION_STATUS: &str = "Generated preview";
 /// One discovered ontology and its page.
 pub(super) struct OntologyHome {
     /// The source file, absolute.
-    pub(super) path:     PathBuf,
+    pub(super) path:        PathBuf,
     /// The source file, relative to the repository root.
-    pub(super) relative: String,
+    pub(super) relative:    String,
     /// The file's collector, whose snapshot `view` reads.
-    pub(super) view:     RevisionView,
-    pub(super) ontology: NamedNode,
-    pub(super) page:     NamedNode,
-    pub(super) title:    String,
+    pub(super) view:        RevisionView,
+    pub(super) ontology:    NamedNode,
+    pub(super) page:        NamedNode,
+    pub(super) title:       String,
     /// The ontology's slug, which also names its specification and PDF.
-    pub(super) slug:     OntologySlug,
+    pub(super) slug:        OntologySlug,
     /// The other files whose terms belong to the ontology, in path order.
-    pub(super) members:  Vec<WrittenPage>,
+    pub(super) members:     Vec<WrittenPage>,
+    /// A republished vendored copy's listing and notice; `None` for the
+    /// project's own ontology.
+    pub(super) republished: Option<Republished>,
+}
+
+/// What the site says of a vendored ontology it republishes.
+#[derive(Clone)]
+pub(super) struct Republished {
+    /// Its publisher, version, licence and official specification.
+    pub(super) listing: crate::publication::vendored::VendoredListing,
+    /// The External notice that opens the copy's page.
+    pub(super) notice:  String,
+}
+
+impl Republished {
+    /// The republication of `provenance`, if it is a vendored copy.
+    pub(super) fn of(
+        provenance: &crate::publication::vendored::Provenance,
+    ) -> Option<Self> {
+        let listing = provenance.listing()?;
+        let notice = listing.markdown(
+            &provenance.note(),
+            crate::publication::vendored::VendoredOntologies::Publish,
+        );
+        Some(Self { listing, notice })
+    }
 }
 
 /// One file page of Data, as written.

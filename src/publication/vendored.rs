@@ -21,7 +21,7 @@ pub(crate) use term_digest::TermDigests;
 pub(crate) use {
     classification::{Provenance, ProvenanceInput, VendoredListing},
     evidence::OntologyEvidence,
-    overrides::VendoringOverrides,
+    overrides::{VendoredOntologies, VendoringOverrides},
     record::ProvenanceRecord,
     refresh::refresh,
     registry::Registry,
