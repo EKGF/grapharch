@@ -100,3 +100,59 @@ fn rustdoc_fence_attributes_keep_rust_highlighting() {
         }
     }
 }
+
+#[test]
+fn html_code_tokens_supply_a_readable_dark_palette() {
+    let background = Color { r: 24, g: 26, b: 35, a: 255 };
+    for (language, source) in [
+        (
+            "rust",
+            "fn main() { let value = 42; // comment\n}\n",
+        ),
+        ("python", "def greet():\n    return 'hello'\n"),
+        ("json", "{\"name\": \"value\", \"count\": 42}"),
+        (
+            "turtle",
+            "@prefix ex: <https://example.org/> . ex:a ex:p 42 .",
+        ),
+        ("sparql", "SELECT ?s WHERE { ?s ?p \"value\" . }"),
+        ("bash", "echo \"hello\" # comment"),
+        ("unknown", "plain text <&>"),
+    ] {
+        let rendered = html(source, language).unwrap();
+        let document = scraper::Html::parse_fragment(&rendered);
+        for span in
+            document.select(&scraper::Selector::parse("code span").unwrap())
+        {
+            let style = span.value().attr("style").unwrap();
+            let hex = style
+                .split("--syntax-dark:#")
+                .nth(1)
+                .expect("HTML tokens need a dark colour");
+            let channel = |offset| {
+                u8::from_str_radix(&hex[offset..offset + 2], 16).unwrap()
+            };
+            let color = Color {
+                r: channel(0),
+                g: channel(2),
+                b: channel(4),
+                a: 255,
+            };
+            let contrast =
+                (luminance(color) + 0.05) / (luminance(background) + 0.05);
+            assert!(
+                contrast >= 4.5,
+                "{language}: {color:?} contrast {contrast}"
+            );
+        }
+        assert_eq!(
+            document
+                .select(&scraper::Selector::parse("code").unwrap())
+                .next()
+                .unwrap()
+                .text()
+                .collect::<String>(),
+            source
+        );
+    }
+}
