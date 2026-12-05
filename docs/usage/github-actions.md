@@ -15,12 +15,12 @@ installs and verifies the latest published GraphArch release on every run.
 
 ## Build in one step
 
-Use the moving `main` action so action fixes and generator upgrades reach your
+Use the moving `latest` action so action fixes and generator upgrades reach your
 repository without a source commit. After checking out your repository, add:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: EKGF/grapharch@main
+- uses: EKGF/grapharch/.github/actions/grapharch@latest
   id: docs
   with:
     source-kind: checkout
@@ -55,7 +55,7 @@ For installation alone, set `mode: install`; the `grapharch` command is then
 available to subsequent steps:
 
 ```yaml
-- uses: EKGF/grapharch@main
+- uses: EKGF/grapharch/.github/actions/grapharch@latest
   id: grapharch
   with:
     mode: install
@@ -66,9 +66,9 @@ verified release source commit. Deployment is a separate choice.
 
 ## Regenerate unchanged repositories
 
-The action implementation and published binary advance independently. `main`
-always uses the latest action code and selects the latest completed binary
-release. It does not require the action commit itself to have been released.
+The action implementation and published binary advance independently. The
+`latest` branch follows GraphArch’s default branch, and the action selects the
+latest completed binary release. It does not require the action commit itself to have been released.
 There are no public `version` or `expected-revision` inputs. Outputs `version`
 and `revision` record the exact generator used for each build.
 
@@ -81,13 +81,13 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '23 4 * * *'
+    - cron: '23 4 * * 2'
 ```
 
 The repository Pages workflow permits verified scheduled and manual default-branch
 runs to publish, as well as pushes. Pull requests cannot deploy. Keep the moving
-`main` reference for both the reusable workflow and the action; Dependabot version
-bumps are not needed for GraphArch documentation upgrades. The documented source
+`latest` reference for both the reusable workflow and the action. Each weekly run
+resolves the newest published stable generator. The documented source
 remains the checkout revision selected for the run.
 
 ## Install an unreleased source revision
@@ -268,7 +268,7 @@ cannot reach it, supply a preinstalled Java runtime instead; setup then skips
 the download and uses that runtime for the probe and for every diagram:
 
 ```yaml
-- uses: EKGF/grapharch@main
+- uses: EKGF/grapharch/.github/actions/grapharch@latest
   with:
     java-home: /opt/java/temurin-21-jre
 ```

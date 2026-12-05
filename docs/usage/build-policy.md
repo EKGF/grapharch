@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: EKGF/grapharch@<release-commit-sha> # vX.Y.Z
+      - uses: EKGF/grapharch/.github/actions/grapharch@latest
         id: grapharch
         with:
           mode: install
@@ -137,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: EKGF/grapharch@<release-commit-sha> # vX.Y.Z
+      - uses: EKGF/grapharch/.github/actions/grapharch@latest
         id: grapharch
         with:
           mode: install
