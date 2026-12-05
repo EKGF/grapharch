@@ -13,7 +13,7 @@ runs:
         if ! mkdir -p "$package_dir"; then
           exit 1
         fi
-        if ! typst compile --ignore-system-fonts --package-cache-path "$package_dir" docs/assets/publication-flow.typ "$RUNNER_TEMP/grapharch-publication-flow.svg"; then
+        if ! typst compile --ignore-system-fonts --font-path src/publication/render/website/brand --package-cache-path "$package_dir" docs/assets/publication-flow.typ "$RUNNER_TEMP/grapharch-publication-flow.svg"; then
           exit 1
         fi
         printf 'GRAPHARCH_TYPST_PACKAGES=%s\n' "$package_dir" >> "$GITHUB_ENV" || exit $?

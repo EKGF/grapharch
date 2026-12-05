@@ -34,7 +34,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             &std::fs::read_to_string(&definitions)?,
             &["showcasesSource", "collector", "include"],
             None,
-        )? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow> .\n",
+        )? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow>, <urn:grapharch:docs:homepage-flow-dark> .\n",
     )?;
     let built = recorded_images::collect_site(
         &docs,
@@ -55,15 +55,15 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             .into(),
         )
         .await?;
-    let diagram = diagrams
-        .next()
-        .await?
-        .expect("retain authored homepage diagram");
-    assert_eq!(
-        diagram["source"].to_string(),
-        "\"assets/publication-flow.typ\""
-    );
-    assert!(diagrams.next().await?.is_none());
+    let mut diagram_sources = Vec::new();
+    while let Some(diagram) = diagrams.next().await? {
+        diagram_sources.push(diagram["source"].to_string());
+    }
+    diagram_sources.sort();
+    assert_eq!(diagram_sources, [
+        "\"assets/publication-flow-dark.typ\"",
+        "\"assets/publication-flow.typ\"",
+    ],);
     std::fs::remove_dir_all(sources.path())?;
     let mut constructs = built.dataset.select("SELECT ?kind (COUNT(DISTINCT ?subject) AS ?count) WHERE { VALUES ?kind { <https://ekgf.org/ontology/grapharch#Topic> <https://ekgf.org/ontology/grapharch#Example> } GRAPH ?graph { ?subject a ?kind } } GROUP BY ?kind".into()).await?;
     let mut kinds = 0;
@@ -136,23 +136,35 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     assert!(home.contains(
         "GraphArch can support any number of collector and renderer types."
     ));
-    let diagram = credit_document
-        .select(
-            &scraper::Selector::parse("img[alt*='PDFs, datasets']").unwrap(),
+    let mut variants = Vec::new();
+    for scheme in ["light", "dark"] {
+        let selector = scraper::Selector::parse(&format!(
+            "img[alt*='PDFs, datasets'][data-image-scheme='{scheme}']"
+        ))
+        .unwrap();
+        let mut images = credit_document.select(&selector);
+        let image = images.next().expect("render the homepage theme variant");
+        assert!(images.next().is_none());
+        let svg = tokio::fs::read_to_string(
+            site.join(image.value().attr("src").unwrap()),
         )
-        .next()
-        .expect("homepage flow must be a rendered illustration");
-    let svg = tokio::fs::read_to_string(
-        site.join(diagram.value().attr("src").unwrap()),
-    )
-    .await?;
-    let illustration = roxmltree::Document::parse(&svg)?;
-    assert!(
-        illustration
-            .descendants()
-            .any(|node| node.has_tag_name("use")),
-        "homepage diagram must contain Typst vector glyphs"
-    );
+        .await?;
+        let illustration = roxmltree::Document::parse(&svg)?;
+        assert!(
+            illustration
+                .descendants()
+                .any(|node| node.has_tag_name("use"))
+        );
+        assert!(
+            !illustration.root_element().children().any(|node| {
+                node.has_tag_name("path") || node.has_tag_name("rect")
+            }),
+            "the diagram canvas must be transparent"
+        );
+        variants.push(svg);
+    }
+    assert_ne!(variants[0], variants[1]);
+
     for href in ["collectors/", "renderers/"] {
         let link =
             scraper::Selector::parse(&format!("article a[href='{href}']"))
