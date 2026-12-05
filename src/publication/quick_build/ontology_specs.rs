@@ -36,6 +36,8 @@ const DEFINITIONS: &str = "urn:grapharch:discovered-specification-definitions";
 const SOURCE: &str = "urn:grapharch:discovered-specification-source";
 const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 const DCT_TITLE: &str = "http://purl.org/dc/terms/title";
+/// The Specs edition title of a republished vendored copy.
+const REPUBLISHED_STATUS: &str = "Republished";
 const AUTHORITY: &str =
     "https://ekgf.org/ontology/artifact-governance#Authority";
 
@@ -163,7 +165,14 @@ pub(super) async fn publish(
                     &home.page,
                     "ontology-summary",
                     &format!(
-                        "{}{}",
+                        "{}{}{}",
+                        // A republished copy's External notice comes first.
+                        home.republished.as_ref().map_or_else(
+                            String::new,
+                            |republished| {
+                                format!("{}\n\n", republished.notice)
+                            }
+                        ),
                         note(&home.page).unwrap_or_default(),
                         summary.markdown(home, specification)?
                     ),
@@ -253,7 +262,14 @@ fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
         (
             edition.clone(),
             NamedNode::new_unchecked(DCT_TITLE),
-            Literal::new_simple_literal(PUBLICATION_STATUS).into(),
+            Literal::new_simple_literal(
+                if home.republished.is_some() {
+                    REPUBLISHED_STATUS
+                } else {
+                    PUBLICATION_STATUS
+                },
+            )
+            .into(),
         ),
         (
             edition,
@@ -320,14 +336,21 @@ impl DiscoveredSpecification<'_> {
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
         let source = NamedNode::new(SOURCE)?;
-        let status = format!(
-            "GraphArch generated this document from `{}` for the {} website. \
-             It reproduces the ontology's own annotations, shows a missing \
-             label or definition as a gap, and has not been reviewed or \
-             approved.",
-            self.home.relative.replace('`', "'"),
-            self.site.title
-        );
+        // A republished vendored copy names its publisher, source and
+        // licence instead.
+        let status = match &self.home.republished {
+            Some(republished) => republished.listing.republished_status(),
+            None => {
+                format!(
+                    "GraphArch generated this document from `{}` for the {} \
+                     website. It reproduces the ontology's own annotations, \
+                     shows a missing label or definition as a gap, and has \
+                     not been reviewed or approved.",
+                    self.home.relative.replace('`', "'"),
+                    self.site.title
+                )
+            },
+        };
         let result = async {
             let mut stream = writer
                 .begin(
@@ -436,7 +459,13 @@ impl DiscoveredSpecification<'_> {
             (
                 target,
                 term("publicationStatus"),
-                text(PUBLICATION_STATUS),
+                text(
+                    if self.home.republished.is_some() {
+                        REPUBLISHED_STATUS
+                    } else {
+                        PUBLICATION_STATUS
+                    },
+                ),
             ),
             (
                 target,
@@ -478,7 +507,13 @@ impl DiscoveredSpecification<'_> {
                 text(Slug::from_text(self.site.title)?.as_str()),
             ),
         ];
-        if let Some(license) = &self.metadata.license {
+        let license = self.metadata.license.as_ref().or_else(|| {
+            self.home
+                .republished
+                .as_ref()
+                .and_then(|republished| republished.listing.license.as_ref())
+        });
+        if let Some(license) = license {
             facts.push((target, term("license"), license.clone().into()));
         }
         for renderer in self.site.disabled.renderers() {

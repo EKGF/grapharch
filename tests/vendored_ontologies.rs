@@ -245,6 +245,92 @@ async fn terms_of_a_vendored_vocabulary_link_to_its_official_anchors()
     Ok(())
 }
 
+/// The overlay that republishes vendored ontologies.
+fn publish_overlay(source: &Path) -> Result<()> {
+    std::fs::create_dir_all(source.join(".grapharch"))?;
+    std::fs::write(
+        source.join(".grapharch/project.ttl"),
+        "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
+         .\n<urn:example:overlay> a ga:SiteOverlay ;\n\x20   \
+         ga:vendoredOntologies ga:Publish .\n",
+    )?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn publish_mode_republishes_vendored_copies_with_spec_and_pdf()
+-> Result<()> {
+    let (root, source) = prepare("vendored")?;
+    std::fs::write(
+        source.join("ontology/glossary.ttl"),
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\
+         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
+         @prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n\
+         <https://example.test/glossary/> a owl:Ontology ; rdfs:label \"Glossary\"@en .\n\
+         <https://example.test/glossary/Term> a owl:Class ; rdfs:label \"term\"@en ;\n\
+         \x20   rdfs:subClassOf skos:Concept ;\n\
+         \x20   rdfs:isDefinedBy <https://example.test/glossary/> .\n",
+    )?;
+    publish_overlay(&source)?;
+    commit(&source, "https://github.com/example/harbour.git")?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    let skos_route = route_of(&site, "SKOS Vocabulary");
+    let skos = site_fixture::page(&site, &skos_route);
+    // Still listed under Vendored ontologies, not as the project's own.
+    let vendored =
+        site_fixture::texts(&skos, "nav[aria-label='Vendored ontologies']")
+            .join(" ");
+    let own =
+        site_fixture::texts(&skos, "nav[aria-label=Ontologies]").join(" ");
+    assert!(vendored.contains("SKOS"), "{vendored}");
+    assert!(!own.contains("SKOS"), "{own}");
+    // The specification and its PDF are published at the stable routes.
+    let spec = site.join("spec/skos/index.html");
+    assert!(spec.is_file(), "no republished specification");
+    assert!(
+        site.join("pdf/skos.pdf").is_file(),
+        "no republished PDF"
+    );
+    let spec_text =
+        site_fixture::texts(&site_fixture::page(&site, "spec/skos"), "main")
+            .join(" ");
+    assert!(
+        spec_text.contains(
+            "Republished from World Wide Web Consortium (W3C), source: \
+             https://www.w3.org/TR/skos-reference/, licence: "
+        ),
+        "{spec_text}"
+    );
+    // The Data entry links to the republished specification.
+    let links = |page: &scraper::Html| -> Vec<String> {
+        page.select(&scraper::Selector::parse("main a").unwrap())
+            .filter_map(|a| a.value().attr("href").map(str::to_owned))
+            .collect()
+    };
+    let skos_links = links(&skos);
+    assert!(
+        skos_links.iter().any(|href| href.contains("spec/skos/")),
+        "{skos_links:?}"
+    );
+    // The republished copy's terms link locally, not to the official spec.
+    let glossary = site_fixture::page(&site, &route_of(&site, "Glossary"));
+    let glossary_links = links(&glossary);
+    assert!(
+        !glossary_links.iter().any(|href| {
+            href == "https://www.w3.org/TR/skos-reference/#Concept"
+        }),
+        "{glossary_links:?}"
+    );
+    assert!(
+        glossary_links.iter().any(|href| {
+            !href.starts_with("http") && href.ends_with("skos/#concept")
+        }),
+        "{glossary_links:?}"
+    );
+    Ok(())
+}
+
 /// The route of the Data page the sidebar labels `title`, as the stable route
 /// scheme chose it.
 fn route_of(site: &Path, title: &str) -> String {

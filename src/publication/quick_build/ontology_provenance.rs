@@ -22,6 +22,7 @@ use {
             ProvenanceInput,
             ProvenanceRecord,
             Registry,
+            VendoredOntologies,
             VendoringOverrides,
         },
         view::RevisionView,
@@ -40,6 +41,8 @@ const DOAP_BROWSE: &str = "http://usefulinc.com/ns/doap#browse";
 pub(super) struct ProvenanceDecisions {
     // bounded: one per ontology file, within the model index budget.
     decided: Vec<(String, Provenance)>,
+    /// Whether the site republishes its vendored ontologies.
+    mode:    VendoredOntologies,
 }
 
 impl ProvenanceDecisions {
@@ -134,13 +137,17 @@ impl ProvenanceDecisions {
                 for quad in record.quads() {
                     stream.write(quad).await?;
                 }
-                if let Some(listing) = provenance.listing() {
+                // A republished copy's notice opens its ontology summary.
+                if !overrides.mode().publishes() &&
+                    let Some(listing) = provenance.listing()
+                {
                     topics
                         .add(
                             &mut stream,
                             &page,
                             "vendored-ontology",
-                            &listing.markdown(&provenance.note()),
+                            &listing
+                                .markdown(&provenance.note(), overrides.mode()),
                             0,
                         )
                         .await?;
@@ -155,7 +162,7 @@ impl ProvenanceDecisions {
             return Err(error);
         }
         stream.complete().await?;
-        Ok(Self { decided })
+        Ok(Self { decided, mode: overrides.mode() })
     }
 
     /// The decision about the ontology `relative` declares, if any.
@@ -184,6 +191,9 @@ impl ProvenanceDecisions {
             .map(|source| source.relative.as_str())
             .collect()
     }
+
+    /// Whether the site republishes its vendored ontologies.
+    pub(super) fn publishes(&self) -> bool { self.mode.publishes() }
 
     /// Whether the ontology `relative` declares is vendored.
     pub(super) fn vendored(&self, relative: &str) -> bool {

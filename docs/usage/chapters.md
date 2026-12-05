@@ -410,6 +410,24 @@ registry adds these mappings to the same namespace → term page model as
 registered websites' `ga:termNamespace`; a registered website documenting a
 namespace takes precedence.
 
+A site can instead republish its vendored ontologies:
+
+```turtle
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:vendoredOntologies ga:Publish .    # default: ga:Link
+```
+
+With `ga:Publish`, vendored ontologies stay under **Data → Vendored
+ontologies**, and GraphArch also builds each one's specification at
+`spec/<slug>/` with its PDF at `pdf/<slug>.pdf`, listed in Specs. Its status
+reads "Republished from <publisher>, source: <specification>, licence:
+<licence>", and the copy's page links the specification. Because the site now
+documents the copy's terms, they link to the republished copy rather than to
+the official specification, the same as the project's own ontologies; the
+copy's page, the Vendored ontologies listing and the specification still link
+the official specification as the authoritative source. Known vocabularies the
+repository has no copy of keep linking their official specifications.
+
 A discovered ontology that has no English `dct:description` or `rdfs:comment`
 still gets a specification. Its Abstract states the gap, and the build logs an
 `ontology-without-description` warning.

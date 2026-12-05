@@ -6,7 +6,7 @@ use {
         discover::Inventory,
         document::{has_home, label},
         model_routes::{ModelRoutes, QualifiedSlug},
-        ontology_home::{OntologyHome, WrittenPage},
+        ontology_home::{OntologyHome, Republished, WrittenPage},
         ontology_membership::{OntologyMembership, PageNote},
         ontology_provenance::ProvenanceDecisions,
         permalinks::Permalinks,
@@ -146,7 +146,8 @@ pub(super) async fn rdf_pages(
             &format!("file-homes-v1:{snapshot}"),
         )
         .await?;
-    // A vendored ontology's terms link to its official specification.
+    // A vendored ontology's terms link to its official specification,
+    // unless the site republishes it: then they link to the copy.
     // Links between reference pages lead only to subjects a page here
     // documents: not to terms other collectors contributed, nor to those of
     // a file (or a member of an ontology) a configured specification
@@ -156,7 +157,8 @@ pub(super) async fn rdf_pages(
             .iter()
             .filter(|source| {
                 !specified.documents(&source.relative, &membership) &&
-                    !vendored.contains(&source.relative.as_str())
+                    (provenance.publishes() ||
+                        !vendored.contains(&source.relative.as_str()))
             })
             .flat_map(|source| source.terms.iter().chain(&source.instances))
             .cloned()
@@ -249,6 +251,12 @@ async fn report(
 }
 
 impl Context<'_> {
+    /// Whether `relative` belongs to a vendored ontology the site links
+    /// rather than republishes.
+    fn linked_vendored(&self, relative: &str) -> bool {
+        !self.provenance.publishes() && self.vendored(relative)
+    }
+
     /// Whether `relative` belongs to a vendored ontology.
     fn vendored(&self, relative: &str) -> bool {
         self.provenance.vendored(relative) ||
@@ -388,6 +396,7 @@ impl Context<'_> {
                                 &page,
                                 (&title, relative),
                                 provenance,
+                                self.provenance.publishes(),
                             )?
                         },
                         _ => {
@@ -493,11 +502,12 @@ impl Context<'_> {
             }
             // A configured specification documents this file's terms in the
             // same build; its page is the Overview that links it.
-            // A vendored copy's terms are documented by its official
-            // specification, which every link to them leads to.
+            // A linked vendored copy's terms are documented by its official
+            // specification, which every link to them leads to; a
+            // republished copy documents them here.
             if source.has_subjects() &&
                 !self.specified.documents(relative, &self.membership) &&
-                !self.vendored(relative)
+                !self.linked_vendored(relative)
             {
                 super::rdf_topics::Topics {
                     dataset:        self.dataset,
@@ -540,9 +550,7 @@ impl Context<'_> {
             (
                 Placement::Model(_),
                 Some((ModelKind::Ontology, Some(ontology))),
-            ) if source.has_subjects() &&
-                !self.provenance.vendored(relative) =>
-            {
+            ) if source.has_subjects() && !self.linked_vendored(relative) => {
                 Some(OntologyHome {
                     path: source.path.clone(),
                     relative: relative.to_owned(),
@@ -556,6 +564,10 @@ impl Context<'_> {
                         .clone(),
                     title,
                     members: Vec::new(),
+                    republished: self
+                        .provenance
+                        .of(relative)
+                        .and_then(Republished::of),
                 })
             },
             _ => None,

@@ -3,7 +3,7 @@
 use {
     super::{
         evidence::OntologyEvidence,
-        overrides::VendoringOverrides,
+        overrides::{VendoredOntologies, VendoringOverrides},
         registry::{KnownVersion, KnownVocabulary, Registry},
         term_digest::TermDiff,
     },
@@ -21,11 +21,50 @@ pub(crate) struct VendoredListing {
 }
 
 impl VendoredListing {
+    /// The status of a republished copy's specification: its publisher,
+    /// source and licence.
+    pub(crate) fn republished_status(&self) -> String {
+        let or_unknown = |value: Option<String>| {
+            value.unwrap_or_else(|| "unknown".to_owned())
+        };
+        format!(
+            "Republished from {}, source: {}, licence: {}.",
+            or_unknown(self.publisher.clone()),
+            or_unknown(
+                self.specification
+                    .as_ref()
+                    .map(|spec| spec.as_str().to_owned())
+            ),
+            or_unknown(
+                self.license
+                    .as_ref()
+                    .map(|license| license.as_str().to_owned())
+            ),
+        )
+    }
+
     /// The Markdown statement on the copy's own page.
-    pub(crate) fn markdown(&self, note: &str) -> String {
+    pub(crate) fn markdown(
+        &self,
+        note: &str,
+        mode: VendoredOntologies,
+    ) -> String {
         let mut text = format!("**External** · {note}");
         if let Some(license) = &self.license {
             text.push_str(&format!(" Licence: <{license}>."));
+        }
+        if mode.publishes() {
+            text.push_str(
+                "\n\nThis is a copy of an external vocabulary, which this \
+                 site republishes with its own specification and PDF.",
+            );
+            if let Some(spec) = &self.specification {
+                text.push_str(&format!(
+                    " Its [official specification](<{spec}>) remains the \
+                     authoritative source."
+                ));
+            }
+            return text;
         }
         match &self.specification {
             Some(spec) => {

@@ -191,11 +191,13 @@ async fn count(source: &RevisionView, classes: &[&str]) -> Result<u64> {
 
 /// One listed model page.
 struct Entry {
-    title:    String,
-    source:   String,
-    terms:    usize,
+    title:       String,
+    source:      String,
+    terms:       usize,
     /// A vendored ontology's publisher, version, licence and specification.
-    external: Option<VendoredListing>,
+    external:    Option<VendoredListing>,
+    /// Whether the site republishes the vendored ontology.
+    republished: bool,
 }
 
 /// The model pages of one build, by kind.
@@ -226,6 +228,7 @@ impl ModelIndexes {
             source: source.into(),
             terms,
             external: None,
+            republished: false,
         });
         Ok([
             quad(page, "section", kind.section()),
@@ -240,6 +243,7 @@ impl ModelIndexes {
         page: &NamedNode,
         (title, source): (&str, &str),
         provenance: &Provenance,
+        republished: bool,
     ) -> Result<[oxrdf::Quad; 2]> {
         let facts = self.add(
             project,
@@ -254,6 +258,7 @@ impl ModelIndexes {
             .and_then(|entries| entries.last_mut())
         {
             entry.external = provenance.listing();
+            entry.republished = republished;
         }
         Ok(facts)
     }
@@ -347,10 +352,18 @@ impl ModelIndexes {
 /// licence, linking its official specification.
 fn vendored_index(entries: &[Entry]) -> Result<String> {
     let mut body = String::from(
-        "These ontologies are copies of external vocabularies. Each links its \
-         official specification; GraphArch publishes none of its own.\n\n| \
-         Ontology | Publisher | Version | Licence | Specification | Source \
-         file |\n| --- | --- | --- | --- | --- | --- |\n",
+        if entries.iter().any(|entry| entry.republished) {
+            "These ontologies are copies of external vocabularies. This site \
+             republishes each with its own specification and PDF; each links \
+             its official specification, the authoritative source."
+        } else {
+            "These ontologies are copies of external vocabularies. Each links \
+             its official specification; GraphArch publishes none of its own."
+        },
+    );
+    body.push_str(
+        "\n\n| Ontology | Publisher | Version | Licence | Specification | \
+         Source file |\n| --- | --- | --- | --- | --- | --- |\n",
     );
     let route = ModelKind::VendoredOntology.route();
     for entry in entries {
