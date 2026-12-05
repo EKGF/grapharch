@@ -30,7 +30,7 @@ jobs:
     steps:
       - name: Verify the public Pages destination
         id: destination
-        if: inputs.deploy && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: inputs.deploy && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: python
@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
       - name: Install the verified GraphArch release
         id: grapharch
-        uses: EKGF/grapharch@7658a95413d0cda7638ff1880f24624586d5876e # v0.2.41
+        uses: EKGF/grapharch@main
         with:
           mode: install
       - name: Build the site and record its source revision

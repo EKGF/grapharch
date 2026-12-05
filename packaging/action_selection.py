@@ -1,95 +1,73 @@
-"""Select the one GraphArch engine an Action invocation installs.
+"""Resolve the latest published GraphArch on every invocation.
 
-Without selector inputs, the Action installs the release built from its own
-source: the version from its own `Cargo.toml` and its own exact commit, which
-the release manifest must name as its source. Explicit inputs select either
-another verified release (`version` with `expected-revision`) or a source build
-of the Action checkout (`source-revision`).
+The Action implementation may advance ahead of the binary release. Resolve the
+latest completed release independently, then bind its version to its exact tag
+commit for the installer's checksum and provenance verification. An explicit
+source revision is reserved for testing an unreleased local Action checkout.
 """
+import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tomllib
+import urllib.request
 
 from source_action import validate_checkout
 
-REPOSITORY = 'ekgf/grapharch'
+API = 'https://api.github.com/repos/EKGF/grapharch/'
+MAX_METADATA_BYTES = 1024 * 1024
 
 
 def exact_commit(value, name):
-    if not re.fullmatch(r'[a-f0-9]{40}', value) or value == '0' * 40:
+    if not isinstance(value, str) or not re.fullmatch(r'[a-f0-9]{40}', value) or value == '0' * 40:
         raise ValueError(f'{name} must be an exact nonzero lowercase Git SHA')
     return value
 
 
 def exact_version(value, name):
-    if not re.fullmatch(r'\d+\.\d+\.\d+', value):
+    if not isinstance(value, str) or not re.fullmatch(r'\d+\.\d+\.\d+', value):
         raise ValueError(f'{name} must be an exact MAJOR.MINOR.PATCH release without v')
     return value
 
 
+def github_json(path):
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'GraphArch-Action'}
+    token = os.environ.get('GRAPHARCH_GITHUB_TOKEN', '')
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    request = urllib.request.Request(API + path, headers=headers)
+    with urllib.request.urlopen(request, timeout=30) as response:
+        body = response.read(MAX_METADATA_BYTES + 1)
+    if len(body) > MAX_METADATA_BYTES:
+        raise ValueError('GitHub release metadata exceeds its one-MiB bound')
+    data = json.loads(body)
+    if not isinstance(data, dict):
+        raise ValueError('GitHub release metadata must be an object')
+    return data
+
+
 class ActionCheckout:
-    """The GraphArch source tree this Action invocation executes from.
+    """The local source checkout used only for an explicit CI source build."""
 
-    A repository Action (`uses: EKGF/grapharch@<ref>`) is identified by the ref
-    the runner downloaded. A local Action (`uses: ./path`) has no ref; it is
-    identified by the commit of its own clean Git checkout.
-    """
-
-    def __init__(self, path, repository, reference):
+    def __init__(self, path):
         self.path = Path(path)
-        self.repository = repository
-        self.reference = reference
 
     @classmethod
     def from_environment(cls):
-        return cls(os.environ['GITHUB_ACTION_PATH'],
-                   os.environ.get('GRAPHARCH_ACTION_REPOSITORY', ''),
-                   os.environ.get('GRAPHARCH_ACTION_REF', ''))
+        return cls(os.environ['GITHUB_ACTION_PATH'])
 
     def version(self):
         manifest = tomllib.loads((self.path / 'Cargo.toml').read_text(encoding='utf-8'))
         return exact_version(manifest['package']['version'], 'the action checkout Cargo.toml version')
-
-    def commit(self):
-        if self.repository:
-            return self.referenced_commit()
-        if self.reference:
-            raise ValueError('the runner reported an action ref without its repository')
-        return self.checked_out_commit()
-
-    def referenced_commit(self):
-        if self.repository.lower() != REPOSITORY:
-            raise ValueError(
-                f'the action runs as {self.repository}, not EKGF/grapharch; '
-                'a wrapping composite action must supply version and expected-revision')
-        if (not re.fullmatch(r'[a-f0-9]{40}', self.reference)
-                or self.reference == '0' * 40):
-            raise ValueError(
-                f'action reference {self.reference!r} is not an exact release commit SHA; '
-                'use EKGF/grapharch@<release-commit-sha> # vX.Y.Z, '
-                'or supply version and expected-revision')
-        return self.reference
-
-    def checked_out_commit(self):
-        top = subprocess.run(['git', '-C', str(self.path), 'rev-parse', '--show-toplevel'],
-                             text=True, capture_output=True, check=False)
-        if top.returncode != 0 or Path(top.stdout.strip()).resolve() != self.path.resolve():
-            raise ValueError(f'local action {self.path} is not the root of a Git checkout; '
-                             'check out EKGF/grapharch at an exact release commit')
-        head = subprocess.check_output(['git', '-C', str(self.path), 'rev-parse', 'HEAD'],
-                                       text=True).strip()
-        self.require_commit(head)
-        return head
 
     def require_commit(self, revision):
         validate_checkout(self.path, revision)
 
 
 class EngineSelection:
-    """One release to install, or one source checkout to build."""
+    """The latest published release, or an explicitly requested CI source build."""
 
     RELEASE = 'release'
     SOURCE = 'source'
@@ -100,30 +78,28 @@ class EngineSelection:
         self.revision = revision
 
     @classmethod
-    def resolve(cls, version, expected_revision, source_revision, checkout):
+    def resolve(cls, source_revision, checkout):
         if source_revision:
-            if version or expected_revision:
-                raise ValueError('source-revision builds the action checkout; '
-                                 'omit version and expected-revision')
             revision = exact_commit(source_revision, 'source-revision')
             checkout.require_commit(revision)
             return cls(cls.SOURCE, checkout.version(), revision)
-        if version or expected_revision:
-            if not (version and expected_revision):
-                raise ValueError('supply version and expected-revision together, or omit both '
-                                 'to install the release of the action commit')
-            return cls(cls.RELEASE, exact_version(version, 'version'),
-                       exact_commit(expected_revision, 'expected-revision'))
-        return cls(cls.RELEASE, checkout.version(), checkout.commit())
+        release = github_json('releases/latest')
+        if release.get('draft') is not False or release.get('prerelease') is not False:
+            raise ValueError('latest GraphArch release must be published and stable')
+        tag = release.get('tag_name', '')
+        if not isinstance(tag, str) or not tag.startswith('v'):
+            raise ValueError('latest GraphArch release must have a vMAJOR.MINOR.PATCH tag')
+        version = exact_version(tag[1:], 'latest GraphArch release')
+        # Resolve the tag to a commit; target_commitish may merely say "main".
+        revision = exact_commit(github_json(f'commits/{tag}').get('sha'), 'release tag commit')
+        return cls(cls.RELEASE, version, revision)
 
     def outputs(self):
         return f'kind={self.kind}\nversion={self.version}\nrevision={self.revision}\n'
 
 
 def main():
-    chosen = EngineSelection.resolve(os.environ.get('GRAPHARCH_VERSION', ''),
-                                     os.environ.get('GRAPHARCH_EXPECTED_REVISION', ''),
-                                     os.environ.get('GRAPHARCH_SOURCE_REVISION', ''),
+    chosen = EngineSelection.resolve(os.environ.get('GRAPHARCH_SOURCE_REVISION', ''),
                                      ActionCheckout.from_environment())
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
         output.write(chosen.outputs())

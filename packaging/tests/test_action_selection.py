@@ -1,5 +1,8 @@
-"""The Action installs the engine its own exact source identifies."""
+"""The Action resolves the latest release independently of its implementation."""
 import importlib.util
+import io
+import json
+import urllib.error
 import os
 from pathlib import Path
 import re
@@ -45,120 +48,96 @@ class UnconsultedCheckout:
         raise AssertionError('explicit release selection inspected the action checkout')
 
 
-class OwnRelease(unittest.TestCase):
+class LatestRelease(unittest.TestCase):
+    def request(self, request, timeout):
+        self.assertEqual(timeout, 30)
+        path = request.full_url.removeprefix('https://api.github.com/repos/EKGF/grapharch/')
+        self.requests.append(path)
+        if path == 'releases/latest':
+            body = self.release
+        elif path == 'commits/v0.2.99':
+            body = {'sha': 'a' * 40}
+        else:
+            self.fail(f'unexpected API request: {path}')
+        return io.BytesIO(json.dumps(body).encode())
+
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
-        (self.root / 'Cargo.toml').write_text('[package]\nname = "grapharch"\nversion = "0.2.8"\n')
+        self.requests = []
+        self.release = {'tag_name': 'v0.2.99', 'draft': False, 'prerelease': False}
 
-    def test_release_commit_reference_selects_its_own_version_and_commit(self):
-        checkout = selection.ActionCheckout(self.root, 'EKGF/grapharch', RELEASE)
-        chosen = selection.EngineSelection.resolve('', '', '', checkout)
+    def test_moving_action_selects_latest_release_instead_of_its_checkout(self):
+        with patch('urllib.request.urlopen', side_effect=self.request):
+            chosen = selection.EngineSelection.resolve('', UnconsultedCheckout())
         self.assertEqual((chosen.kind, chosen.version, chosen.revision),
-                         ('release', '0.2.8', RELEASE))
+                         ('release', '0.2.99', 'a' * 40))
+        self.assertEqual(self.requests, ['releases/latest', 'commits/v0.2.99'])
 
-    def test_repository_name_comparison_ignores_case_only(self):
-        for repository in ('ekgf/grapharch', 'EKGF/GraphArch'):
-            with self.subTest(repository=repository):
-                checkout = selection.ActionCheckout(self.root, repository, RELEASE)
-                self.assertEqual(checkout.commit(), RELEASE)
+    def test_latest_is_resolved_again_for_every_run(self):
+        with patch('urllib.request.urlopen', side_effect=self.request):
+            for _ in range(2):
+                selection.EngineSelection.resolve('', UnconsultedCheckout())
+        self.assertEqual(self.requests.count('releases/latest'), 2)
 
-    def test_references_that_are_not_exact_commits_fail(self):
-        for reference in ('main', 'v0.2.8', 'v0', 'v0.2', RELEASE[:12], RELEASE.upper(),
-                          '0' * 40, 'refs/heads/main'):
-            checkout = selection.ActionCheckout(self.root, 'EKGF/grapharch', reference)
-            with self.subTest(reference=reference), \
-                    self.assertRaisesRegex(ValueError, 'exact release commit SHA'):
-                selection.EngineSelection.resolve('', '', '', checkout)
+    def test_invalid_release_never_falls_back_to_the_action_checkout(self):
+        for key, value in [('tag_name', 'main'), ('draft', True), ('prerelease', True)]:
+            with self.subTest(key=key):
+                previous = self.release[key]
+                self.release[key] = value
+                with patch('urllib.request.urlopen', side_effect=self.request), self.assertRaises(ValueError):
+                    selection.EngineSelection.resolve('', UnconsultedCheckout())
+                self.release[key] = previous
 
-    def test_a_different_repository_cannot_identify_this_action(self):
-        checkout = selection.ActionCheckout(self.root, 'someone/wrapper', RELEASE)
-        with self.assertRaisesRegex(ValueError, 'someone/wrapper'):
-            selection.EngineSelection.resolve('', '', '', checkout)
+    def test_api_failure_never_falls_back_to_the_action_checkout(self):
+        with patch('urllib.request.urlopen', side_effect=OSError('GitHub unavailable')), self.assertRaises(OSError):
+            selection.EngineSelection.resolve('', UnconsultedCheckout())
 
-    def test_inexact_checkout_version_fails(self):
-        (self.root / 'Cargo.toml').write_text('[package]\nversion = "0.2.8-dev"\n')
-        checkout = selection.ActionCheckout(self.root, 'EKGF/grapharch', RELEASE)
-        with self.assertRaisesRegex(ValueError, 'MAJOR.MINOR.PATCH'):
-            selection.EngineSelection.resolve('', '', '', checkout)
+    def test_malformed_commit_and_oversized_metadata_fail(self):
+        for payload in ({'sha': 'main'}, {'sha': '0' * 40}, {'sha': None}):
+            responses = [io.BytesIO(json.dumps(self.release).encode()),
+                         io.BytesIO(json.dumps(payload).encode())]
+            with self.subTest(payload=payload), patch('urllib.request.urlopen', side_effect=responses), self.assertRaises(ValueError):
+                selection.EngineSelection.resolve('', UnconsultedCheckout())
+        with patch('urllib.request.urlopen', return_value=io.BytesIO(b' ' * (1024 * 1024 + 1))), self.assertRaisesRegex(ValueError, 'bound'):
+            selection.EngineSelection.resolve('', UnconsultedCheckout())
 
-
-class LocalCheckout(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name) / 'grapharch tool'
-        self.root.mkdir()
-
-    def test_local_action_identifies_its_clean_checked_out_commit(self):
-        head = committed_checkout(self.root)
-        chosen = selection.EngineSelection.resolve(
-            '', '', '', selection.ActionCheckout(self.root, '', ''))
-        self.assertEqual((chosen.kind, chosen.version, chosen.revision), ('release', '0.2.8', head))
-
-    def test_modified_local_checkout_has_no_exact_identity(self):
-        committed_checkout(self.root)
-        (self.root / 'Cargo.toml').write_text('[package]\nversion = "0.2.9"\n')
-        with self.assertRaisesRegex(ValueError, 'clean'):
-            selection.ActionCheckout(self.root, '', '').commit()
-
-    def test_directory_inside_another_repository_is_not_an_action_checkout(self):
-        committed_checkout(self.root)
-        nested = self.root / 'copy'
-        nested.mkdir()
-        (nested / 'Cargo.toml').write_text('[package]\nversion = "0.2.8"\n')
-        git(self.root, 'add', '.')
-        git(self.root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.org',
-            'commit', '-qm', 'nested copy')
-        with self.assertRaisesRegex(ValueError, 'root of a Git checkout'):
-            selection.ActionCheckout(nested, '', '').commit()
-
-    def test_directory_without_git_has_no_identity(self):
-        (self.root / 'Cargo.toml').write_text('[package]\nversion = "0.2.8"\n')
-        with patch.dict(os.environ, {'GIT_CEILING_DIRECTORIES': str(self.root.parent)}), \
-                self.assertRaisesRegex(ValueError, 'root of a Git checkout'):
-            selection.ActionCheckout(self.root, '', '').commit()
-
-    def test_reference_without_repository_is_rejected(self):
-        committed_checkout(self.root)
-        with self.assertRaisesRegex(ValueError, 'repository'):
-            selection.ActionCheckout(self.root, '', RELEASE).commit()
+    def test_authenticated_api_requests_never_expose_token_in_outputs(self):
+        def request(req, timeout):
+            self.assertEqual(req.get_header('Authorization'), 'Bearer fixture-token')
+            return self.request(req, timeout)
+        with patch.dict(os.environ, {'GRAPHARCH_GITHUB_TOKEN': 'fixture-token'}), patch('urllib.request.urlopen', side_effect=request):
+            chosen = selection.EngineSelection.resolve('', UnconsultedCheckout())
+        self.assertNotIn('fixture-token', chosen.outputs())
 
 
-class ExplicitSelections(unittest.TestCase):
-    def test_explicit_release_needs_both_version_and_expected_revision(self):
-        for version, expected in (('0.2.8', ''), ('', RELEASE)):
-            with self.subTest(version=version, expected=expected), \
-                    self.assertRaisesRegex(ValueError, 'together'):
-                selection.EngineSelection.resolve(version, expected, '', UnconsultedCheckout())
-        chosen = selection.EngineSelection.resolve('0.2.8', RELEASE, '', UnconsultedCheckout())
-        self.assertEqual((chosen.kind, chosen.version, chosen.revision),
-                         ('release', '0.2.8', RELEASE))
+class LatestWorkflow(unittest.TestCase):
+    def test_shared_pages_install_the_moving_action_and_accept_scheduled_publish(self):
+        workflow = (ROOT / '.github/workflows/publish-repository-pages.yml').read_text()
+        self.assertIn('uses: EKGF/grapharch@main', workflow)
+        condition = next(line for line in workflow.splitlines() if 'if: inputs.deploy' in line)
+        self.assertIn("github.event_name == 'schedule'", condition)
+        self.assertIn("github.event_name == 'workflow_dispatch'", condition)
+        self.assertNotIn('pull_request', condition)
+        self.assertIn('repository["default_branch"]', workflow)
 
-    def test_explicit_release_values_are_exact(self):
-        for version, expected in (('latest', RELEASE), ('v0.2.8', RELEASE),
-                                  ('0.2.8', 'main'), ('0.2.8', '0' * 40)):
-            with self.subTest(version=version, expected=expected), self.assertRaises(ValueError):
-                selection.EngineSelection.resolve(version, expected, '', UnconsultedCheckout())
+    def test_family_pages_do_not_require_an_obsolete_release_pin(self):
+        workflow = (ROOT / '.github/workflows/publish-family-pages.yml').read_text()
+        self.assertIn('uses: EKGF/grapharch@main', workflow)
+        self.assertNotIn('inputs.version', workflow)
 
-    def test_source_revision_excludes_release_selection_and_requires_its_checkout(self):
-        for version, expected in (('0.2.8', ''), ('', RELEASE), ('0.2.8', RELEASE)):
-            with self.subTest(version=version, expected=expected), \
-                    self.assertRaisesRegex(ValueError, 'source-revision'):
-                selection.EngineSelection.resolve(version, expected, RELEASE, UnconsultedCheckout())
+
+class SourceBuild(unittest.TestCase):
+    def test_source_build_requires_an_exact_clean_checkout(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             head = committed_checkout(root, '0.3.0')
-            chosen = selection.EngineSelection.resolve(
-                '', '', head, selection.ActionCheckout(root, '', ''))
+            checkout = selection.ActionCheckout(root)
+            chosen = selection.EngineSelection.resolve(head, checkout)
             self.assertEqual((chosen.kind, chosen.version, chosen.revision), ('source', '0.3.0', head))
             with self.assertRaisesRegex(ValueError, 'does not match source-revision'):
-                selection.EngineSelection.resolve(
-                    '', '', 'a' * 40, selection.ActionCheckout(root, '', ''))
+                selection.EngineSelection.resolve('a' * 40, checkout)
         for revision in ('main', '0' * 40):
             with self.subTest(revision=revision), self.assertRaises(ValueError):
-                selection.EngineSelection.resolve('', '', revision, UnconsultedCheckout())
+                selection.EngineSelection.resolve(revision, UnconsultedCheckout())
 
 
 class ActionStep(unittest.TestCase):
@@ -169,13 +148,12 @@ class ActionStep(unittest.TestCase):
             outputs = root / 'outputs'
             environment = {
                 'GITHUB_ACTION_PATH': str(root), 'GITHUB_OUTPUT': str(outputs),
-                'GRAPHARCH_ACTION_REPOSITORY': 'EKGF/grapharch', 'GRAPHARCH_ACTION_REF': RELEASE,
-                'GRAPHARCH_VERSION': '', 'GRAPHARCH_EXPECTED_REVISION': '',
                 'GRAPHARCH_SOURCE_REVISION': ''}
-            with patch.dict(os.environ, environment):
+            with patch.dict(os.environ, environment), patch.object(selection.EngineSelection, 'resolve',
+                    return_value=selection.EngineSelection('release', '0.2.99', RELEASE)):
                 selection.main()
             self.assertEqual(outputs.read_text(),
-                             f'kind=release\nversion=0.2.8\nrevision={RELEASE}\n')
+                             f'kind=release\nversion=0.2.99\nrevision={RELEASE}\n')
 
 
 class ActionMetadata(unittest.TestCase):
@@ -186,32 +164,14 @@ class ActionMetadata(unittest.TestCase):
         body = re.sub(r'(?m)^ *#.*\n', '', body)
         return [step for step in re.split(r'(?m)^    - ', body) if step.strip()]
 
-    def test_no_selector_is_required_so_the_reference_alone_selects_the_release(self):
-        inputs = (ROOT / 'action.yml').read_text().split('\noutputs:\n', 1)[0]
-        for name in ('version', 'expected-revision', 'source-revision'):
-            block = inputs.split(f'\n  {name}:\n', 1)[1].split('\n  ', 1)[0]
-            self.assertNotIn('required: true', block, name)
-
-    def test_own_reference_is_captured_before_any_nested_action_runs(self):
-        steps = self.steps()
-        first = steps[0]
-        self.assertTrue(first.startswith('id: identity'), first)
-        self.assertNotIn('uses:', first)
-        self.assertIn('${{ github.action_repository }}', first.split('run:', 1)[0])
-        self.assertIn('${{ github.action_ref }}', first.split('run:', 1)[0])
-        for step in steps[1:]:
-            self.assertNotIn('github.action_ref', step)
-            self.assertNotIn('github.action_repository', step)
-
-    def test_release_steps_use_only_the_resolved_selection(self):
-        steps = self.steps()
-        select = next(step for step in steps if step.startswith('id: select'))
-        for name in ('version', 'expected-revision', 'source-revision'):
-            # Only selection reads the selector inputs; later steps cannot reinterpret them.
-            self.assertEqual(sum(f'inputs.{name} ' in step for step in steps), 1, name)
-            self.assertIn(f'inputs.{name} ', select)
-        install = next(step for step in steps if step.startswith('id: install'))
-        self.assertIn("steps.select.outputs.kind == 'release'", install)
+    def test_release_install_uses_the_fresh_selection_and_has_no_version_pin_input(self):
+        action = (ROOT / 'action.yml').read_text()
+        inputs = action.split('\noutputs:\n', 1)[0]
+        self.assertNotIn('  version:', inputs)
+        self.assertNotIn('  expected-revision:', inputs)
+        select = next(step for step in self.steps() if step.startswith('id: select'))
+        self.assertIn('GRAPHARCH_GITHUB_TOKEN: ${{ github.token }}', select)
+        install = next(step for step in self.steps() if step.startswith('id: install'))
         self.assertIn('GRAPHARCH_VERSION: ${{ steps.select.outputs.version }}', install)
         self.assertIn('GRAPHARCH_EXPECTED_REVISION: ${{ steps.select.outputs.revision }}', install)
 

@@ -29,13 +29,14 @@ To build in GitHub Actions:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: EKGF/grapharch@<release-commit-sha> # vX.Y.Z
+- uses: EKGF/grapharch@main
   with:
     source-kind: checkout
 ```
 
-The action installs the verified release of the commit it is referenced by, so
-Dependabot upgrades GraphArch by changing that one line.
+The moving action installs the latest published GraphArch release on every run,
+verifying its checksum and source provenance. Scheduled builds refresh documentation
+with new generator features even when your source repository has not changed.
 
 See [GitHub Actions](https://ekgf.github.io/grapharch/usage/github-actions/)
 for configuration and Pages publication.
