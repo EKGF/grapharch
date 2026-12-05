@@ -37,3 +37,6 @@ main:focus{outline:none}
 .page-dates{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;margin-top:2rem;color:var(--muted);font-size:.85rem}.page-date{display:inline-flex;align-items:center;gap:.4rem}.page-date-icon svg{display:block;width:1.1em;height:1.1em}
 /* A tab panel is focusable for keyboard users only; a click draws no ring. */
 .ga-tab:focus:not(:focus-visible){outline:none}
+/* A chapter's quality-issues report: the sidebar's last item, below a rule
+   that starts on the sidebar text line. */
+.site-navigation .chapter-quality hr{border:0;border-top:1px solid var(--line);margin:14px 9px 6px 29px}

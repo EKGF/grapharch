@@ -26,6 +26,12 @@ async (page) => {
       title: await textStart('.site-bar .site-title'),
       sidebar: await textStart('.site-navigation nav a'),
       groupHeading: await textStart('.site-navigation .repository-eyebrow'),
+      // A chapter's quality-issues item and the rule above it, when present.
+      qualityItem: await textStart('.site-navigation .chapter-quality a'),
+      qualityRule: await page.evaluate(() => {
+        const rule = document.querySelector('.site-navigation .chapter-quality hr');
+        return rule ? Math.round(rule.getBoundingClientRect().left * 10) / 10 : null;
+      }),
       footer: await textStart('.site-footer-inner'),
     },
     b: {

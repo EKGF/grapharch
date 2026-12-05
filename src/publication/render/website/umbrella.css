@@ -138,3 +138,4 @@ html body:has(>.umbrella-header) .site-footer-grid,html body:has(>.umbrella-head
 html body:has(>.umbrella-header) .site-footer-grid>:first-child{padding-left:var(--rail-text-inset)}
 html body:has(>.umbrella-header) .site-footer-notes{margin-left:var(--rail-text-inset);padding-inline:0}
 }
+html body:has(>.umbrella-header) .site-navigation .chapter-quality hr{margin-left:var(--rail-text-inset)}

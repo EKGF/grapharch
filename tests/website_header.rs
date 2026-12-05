@@ -578,3 +578,41 @@ async fn invalid_umbrella_is_a_diagnostic_error() -> Result<()> {
     }
     Ok(())
 }
+
+/// The divider above a chapter's "Quality issues (N)" item starts on line A,
+/// the sidebar text line, in every shell: the documentation rail's link
+/// inset, the umbrella rail's inset and the repository sidebar's padding.
+#[test]
+fn chapter_quality_rule_starts_on_the_sidebar_text_line() {
+    let website = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/publication/render/website/"
+    );
+    let css = |name: &str| {
+        std::fs::read_to_string(format!("{website}{name}")).unwrap()
+    };
+    let style = css("style.css");
+    assert!(style.contains(
+        ".site-navigation \
+         a{display:block;color:var(--muted);text-decoration:none;padding:6px \
+         9px 6px 29px;"
+    ));
+    assert!(style.contains(
+        ".site-navigation .chapter-quality hr{border:0;border-top:1px solid \
+         var(--line);margin:14px 9px 6px 29px}"
+    ));
+    let umbrella = css("umbrella.css");
+    assert!(umbrella.contains(
+        "html body:has(>.umbrella-header) .site-navigation \
+         a{padding-left:var(--rail-text-inset)}"
+    ));
+    assert!(umbrella.contains(
+        "html body:has(>.umbrella-header) .site-navigation .chapter-quality \
+         hr{margin-left:var(--rail-text-inset)}"
+    ));
+    let repository = css("repository_site.css");
+    assert!(
+        repository.contains(".repository-sidebar nav a{padding:11px 14px;")
+    );
+    assert!(repository.contains("margin:0 0 8px 14px}"));
+}
