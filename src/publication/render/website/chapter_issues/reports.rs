@@ -122,7 +122,7 @@ impl ChapterIssues {
         let current = report.id.as_str() == page;
         format!(
             "<nav class=\"chapter-quality\" aria-label=\"Quality \
-             issues\"><hr><ul><li><a \
+             issues\"><ul><li><hr><a \
              href=\"{prefix}{}.html\"{}>{}</a></li></ul></nav>",
             esc(&report.slug),
             if current {
