@@ -1,4 +1,5 @@
 //! Stable code-reference pages materialized from collected observations.
+mod api;
 mod deliverables;
 mod read;
 mod render;
@@ -28,6 +29,7 @@ enum CodeSection {
     #[default]
     Modules,
     Deliverables,
+    Api,
 }
 
 impl CodeSection {
@@ -35,11 +37,12 @@ impl CodeSection {
         match self {
             Self::Modules => "ModulesSection",
             Self::Deliverables => "DeliverablesSection",
+            Self::Api => "ApiSection",
         }
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Node {
     observation: Option<NamedNode>,
     route:       String,
@@ -58,6 +61,7 @@ struct Node {
     section:     CodeSection,
     /// Pre-rendered Markdown placed after the documentation comment.
     listing:     String,
+    issues:      Vec<crate::publication::diagnostics::Diagnostic>, /* bounded: Code metadata budget. */
 }
 impl Node {
     fn id(&self, project: &NamedNode) -> NamedNode {
@@ -180,11 +184,12 @@ pub(crate) async fn available(view: &RevisionView) -> Result<bool> {
     let mut rows = view
         .dataset()
         .select(format!(
-            "SELECT ?item WHERE {{ VALUES ?class {{ {} {} {} }} {pattern} }} \
-             LIMIT 1",
+            "SELECT ?item WHERE {{ VALUES ?class {{ {} {} {} {} }} {pattern} \
+             }} LIMIT 1",
             term("RustModule"),
             term("PythonCodeModule"),
-            term("Deliverable")
+            term("Deliverable"),
+            term("Api")
         ))
         .await?;
     Ok(rows.next().await?.is_some())
@@ -222,9 +227,11 @@ pub(crate) async fn document(
             index:       true,
             section:     CodeSection::Modules,
             listing:     String::new(),
+            issues:      Vec::new(),
         })?;
     }
     deliverables::read(&view, project, &mut index).await?;
+    api::read(&view, &mut index).await?;
     let has_code = !index.nodes.is_empty();
     for node in index.nodes.values() {
         if let Some(parent) = &node.parent {
@@ -263,6 +270,20 @@ pub(crate) async fn document(
             .await?;
         let result: Result<()> = async {
             page.produce(&mut stream).await?;
+            for issue in &node.issues {
+                crate::publication::diagnostic_graph::Observer {
+                    project:   project.as_str(),
+                    processor: PROCESSOR,
+                    source:    issue
+                        .location
+                        .as_ref()
+                        .map_or(node.route.as_str(), |location| {
+                            location.file.as_str()
+                        }),
+                }
+                .contribute(&mut stream, &id, issue.clone())
+                .await?;
+            }
             if let Some(subject) = &node.observation {
                 stream
                     .write(Quad::new(
