@@ -1,6 +1,7 @@
 """Build the theme conformance gallery with the supplied GraphArch engine."""
 import argparse
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -38,6 +39,11 @@ def build(output, engine, selected=None):
     output.mkdir(parents=True, exist_ok=False)
     report = []
     with tempfile.TemporaryDirectory(prefix='grapharch-theme-guide-') as temporary:
+        # This is an independent publication, not the engine's repository site.
+        # Keep byte-identical native inputs outside the engine checkout so its
+        # repository discovery cannot add GraphArch's code, data or PDF identity.
+        source = Path(temporary) / 'content'
+        shutil.copytree(ROOT / 'content', source)
         for slug, theme in THEMES:
             if selected is not None and slug != selected:
                 continue
@@ -45,7 +51,7 @@ def build(output, engine, selected=None):
             config.write_text(definitions(slug, theme))
             destination = output / slug
             subprocess.run([*engine, 'publication', 'build-site',
-                            '--source', str(ROOT / 'content'), '--definitions', str(config),
+                            '--source', str(source), '--definitions', str(config),
                             '--project', 'urn:grapharch:theme-guide', '--target', 'urn:theme:site',
                             '--edition', 'default', '--output-root', str(destination)], check=True)
             site = destination / 'site'

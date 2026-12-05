@@ -2,7 +2,9 @@
 
 These original Markdown specimens belong to GraphArch and use its MIT license.
 They exercise the shipped theme catalogue without a second renderer or copied
-third-party page. Every theme renders the same landing page, reading page and
+third-party page. The builder materializes byte-identical specimen inputs outside
+the engine's Git checkout so repository discovery cannot include GraphArch's own
+code, data or repository-derived PDF identity. Every theme renders the same landing page, reading page and
 PDF; the website links to its PDF, and each build retains `documentation.nq`.
 
 ```sh
