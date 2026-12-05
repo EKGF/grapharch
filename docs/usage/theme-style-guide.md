@@ -91,7 +91,9 @@ homepage, not a repeated full-screen obstacle before every guide.
 
 Use an introduction hero for interior project pages. It is left aligned with
 subsequent sections and has a lower visual emphasis. EKGF documentation pages
-present an introduction hero as a restrained theme-card banner. Ordinary
+present an introduction hero as a restrained theme-card banner. Their landing
+hero is a compact gradient panel inside the reading grid, with a smaller title
+and less vertical spacing than the EKGF project homepage. Ordinary
 repository documentation need not have a hero at all.
 
 The first paragraph and links are authored content, not generated marketing
