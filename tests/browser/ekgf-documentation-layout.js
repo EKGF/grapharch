@@ -17,6 +17,15 @@ async (page) => {
           footer: content(document.querySelector('.site-footer-inner')),
           sections: [...document.querySelectorAll('.project-section>.project-container')].map(content),
           heroHeight: document.querySelector('.project-hero').getBoundingClientRect().height,
+          rule: (() => {
+            const layout = document.querySelector('.project-layout');
+            const style = getComputedStyle(layout, '::after');
+            const mark = document.querySelector('.identity-mark[data-edge-anchored]');
+            const box = mark.getBoundingClientRect();
+            return { visible: style.content !== 'none', x: layout.getBoundingClientRect().right - parseFloat(style.right), anchor: box.left + box.width * parseFloat(getComputedStyle(mark).getPropertyValue('--edge-anchor')) };
+          })(),
+          footerSurface: getComputedStyle(document.querySelector('.site-footer')).backgroundColor,
+          paper: getComputedStyle(document.body).backgroundColor,
           overflow: document.documentElement.scrollWidth > innerWidth,
         };
       });
@@ -25,6 +34,9 @@ async (page) => {
           `Content ${JSON.stringify(box)} escapes header ${JSON.stringify(layout.header)} at ${width}/${scheme}`);
       }
       check(layout.heroHeight < 480, `Documentation hero is ${layout.heroHeight}px tall at ${width}/${scheme}`);
+      if (width >= 960) check(layout.rule.visible && Math.abs(layout.rule.x - layout.rule.anchor) < 2,
+        `Right rule misses the logo divider at ${width}/${scheme}`);
+      check(layout.footerSurface !== layout.paper, `Footer has no distinct surface at ${width}/${scheme}`);
       check(!layout.overflow, `Horizontal overflow at ${width}/${scheme}`);
     }
   }
