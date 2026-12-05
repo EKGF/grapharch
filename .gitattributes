@@ -9,3 +9,8 @@ examples/w3c-rdf12-n-triples/w3c-logo.svg -text
 # The shipped publication ontology is collected under a byte limit. Keep
 # first-party ontology bytes identical on Windows and Unix checkouts.
 docs/other/ontology/*.ttl text eol=lf
+
+# Vendored-vocabulary fixtures are recognised by the canonical hash of their
+# RDF; multi-line literals would change with CRLF checkouts. Keep the copies'
+# upstream bytes on every platform.
+tests/fixtures/chapters/vendored/vocabularies/** -text -whitespace
