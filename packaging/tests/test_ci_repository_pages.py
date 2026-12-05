@@ -19,8 +19,33 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
 
     def test_installer_follows_the_latest_action_and_generator(self):
         workflow = WORKFLOW.read_text()
-        self.assertIn('uses: EKGF/grapharch@main', workflow)
+        self.assertIn('uses: EKGF/grapharch/.github/actions/grapharch@latest', workflow)
         self.assertNotRegex(workflow, r'uses: EKGF/grapharch@[0-9a-f]{40}')
+
+    def test_newer_documentation_runs_cancel_older_runs_for_the_same_ref(self):
+        header = WORKFLOW.read_text().split("\njobs:\n", 1)[0]
+        self.assertIn("group: grapharch-repository-pages-${{ github.ref }}", header)
+        self.assertIn("cancel-in-progress: true", header)
+
+    def test_shared_action_exposes_the_publication_contract(self):
+        root = WORKFLOW.parents[2]
+        original = (root / "action.yml").read_text()
+        shared = (root / ".github/actions/grapharch/action.yml").read_text()
+        inputs = original.split("inputs:\n", 1)[1].split("outputs:\n", 1)[0]
+        outputs = original.split("outputs:\n", 1)[1].split("branding:\n", 1)[0]
+        self.assertIn(inputs, shared)
+        for name in re.findall(r"(?m)^  ([\w-]+):", inputs):
+            self.assertIn(f"{name}: ${{{{ inputs.{name} }}}}", shared)
+        for name in re.findall(r"(?m)^  ([\w-]+):", outputs):
+            self.assertIn(f"{name}:\n    value: ${{{{ steps.grapharch.outputs.{name} }}}}", shared)
+
+    def test_latest_ref_only_advances_from_main_without_force(self):
+        workflow = (WORKFLOW.parent / "advance-latest-action.yml").read_text()
+        self.assertIn("branches: [main]", workflow)
+        self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
+        self.assertIn("ref: refs/heads/main", workflow)
+        self.assertIn("run: git push origin HEAD:refs/heads/latest", workflow)
+        self.assertNotIn("--force", workflow)
 
     def test_build_checks_out_event_revision_and_uploads_only_the_site(self):
         workflow = WORKFLOW.read_text()
