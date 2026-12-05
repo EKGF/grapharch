@@ -420,8 +420,7 @@ A site can instead republish its vendored ontologies:
 With `ga:Publish`, vendored ontologies stay under **Data → Vendored
 ontologies**, and GraphArch also builds each one's specification at
 `spec/<slug>/` with its PDF at `pdf/<slug>.pdf`, listed in Specs. Its status
-reads "Republished from <publisher>, source: <specification>, licence:
-<licence>", and the copy's page links the specification. Because the site now
+reads `Republished from <publisher>, source: <specification>, licence: <licence>`, and the copy's page links the specification. Because the site now
 documents the copy's terms, they link to the republished copy rather than to
 the official specification, the same as the project's own ontologies; the
 copy's page, the Vendored ontologies listing and the specification still link
