@@ -183,7 +183,10 @@ ex:p a owl:ObjectProperty ; rdfs:label "links (to)" ; rdfs:domain ex:Core ;
     let svg = roxmltree::Document::parse(&drawing.svg)?;
     let text: String = svg
         .descendants()
-        .filter(|n| n.has_tag_name("text"))
+        .filter(|n| {
+            n.is_text() &&
+                n.ancestors().any(|parent| parent.has_tag_name("text"))
+        })
         .filter_map(|n| n.text())
         .collect();
     assert!(

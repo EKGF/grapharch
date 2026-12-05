@@ -31,9 +31,10 @@ fn retained(link: &str) -> String {
         description: "UML class diagram of Class.".into(),
         engine:      "owl-uml-class-diagram-svg".into(),
         svg:         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" \
-                      height=\"800\" viewBox=\"0 0 400 800\"><a \
-                      href=\"./grapharch-node/n0\"><rect width=\"400\" \
-                      height=\"800\"/></a></svg>"
+                      height=\"800\" viewBox=\"0 0 400 800\" \
+                      role=\"img\"><desc>UML class diagram of Class.</desc><a \
+                      href=\"./grapharch-node/n0\" data-ouc-hitbox=\"0 0 400 \
+                      800\"><rect width=\"400\" height=\"800\"/></a></svg>"
             .into(),
     })
     .unwrap()
