@@ -61,8 +61,21 @@ impl<'a> Overview<'a> {
                 *counts.entry(key).or_default() += 1;
             }
         }
+        // A chapter one of whose own section pages is its landing page,
+        // as a website's own chapter can declare, has no generated one.
+        let landed: Vec<_> = inventory
+            .iter()
+            .filter(|(_, membership)| {
+                membership.landing && membership.section.is_some()
+            })
+            .map(|(_, membership)| membership.chapter.clone())
+            .collect(); // bounded: one per declared chapter.
         let mut overviews = Vec::new(); // bounded: declared chapters.
-        for chapter in catalogue.chapters() {
+        for chapter in catalogue
+            .chapters()
+            .iter()
+            .filter(|chapter| !landed.contains(&chapter.iri))
+        {
             let mut rows = Vec::new();
             for section in catalogue.sections_of(&chapter.iri) {
                 let key = section.iri.as_named_node();

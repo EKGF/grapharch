@@ -309,7 +309,22 @@ ga:Chapter a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A chapter of a website, such as Documentation, Code, Data or Repository, with its own header tab, landing page and sidebar."@en ;
     dct:description "A chapter of a website, such as Documentation, Code, Data or Repository, with its own header tab, landing page and sidebar."@en ;
-    skos:scopeNote "The engine catalogue in chapters.ttl declares the chapters. A website shows a chapter only when at least one selected page belongs to it."@en .
+    skos:scopeNote "The engine catalogue in chapters.ttl declares the built-in chapters; a configured website may declare its own in its definitions, which GraphArch reads as a ga:CustomChapter. A website shows a chapter only when at least one selected page belongs to it."@en .
+
+ga:CustomChapter a owl:Class ;
+    rdfs:label "Custom chapter"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A chapter that a configured website declares in its definitions, as GraphArch accepted it: one label, route and order, with any problem in the declaration resolved by a fallback."@en ;
+    dct:description "A chapter that a configured website declares in its definitions, as GraphArch accepted it: one label, route and order, with any problem in the declaration resolved by a fallback."@en ;
+    skos:scopeNote "GraphArch writes it; a website declares a ga:Chapter, which ga:chapterDeclaration links."@en ;
+    rdfs:subClassOf ga:Chapter .
+
+ga:CustomSection a owl:Class ;
+    rdfs:label "Custom section"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A section of a custom chapter, as GraphArch accepted it from the website's ga:Section declaration."@en ;
+    dct:description "A section of a custom chapter, as GraphArch accepted it from the website's ga:Section declaration."@en ;
+    rdfs:subClassOf ga:Section .
 
 ga:Section a owl:Class ;
     rdfs:label "Section"@en ;
@@ -349,6 +364,23 @@ ga:section a owl:ObjectProperty ;
     rdfs:domain ga:Page ;
     rdfs:range ga:Section .
 
+ga:chapterDeclaration a owl:ObjectProperty ;
+    rdfs:label "Chapter declaration"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the website's own ga:Chapter declaration that a custom chapter was accepted from."@en ;
+    dct:description "Names the website's own ga:Chapter declaration that a custom chapter was accepted from."@en ;
+    rdfs:domain ga:CustomChapter ;
+    rdfs:range ga:Chapter .
+
+ga:sectionPath a owl:DatatypeProperty ;
+    rdfs:label "Section path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a source file, or a folder of source files, relative to the content root, whose authored pages a website's own section holds."@en ;
+    dct:description "Names a source file, or a folder of source files, relative to the content root, whose authored pages a website's own section holds."@en ;
+    skos:scopeNote "The folder's README.md or index.md heads the section, else its first page in path order. A page two sections name stays in the first, by tab and then sidebar order."@en ;
+    rdfs:domain ga:Section ;
+    rdfs:range xsd:string .
+
 ga:sectionOf a owl:ObjectProperty ;
     rdfs:label "Section of"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
@@ -378,9 +410,9 @@ ga:specificationRoute a owl:DatatypeProperty ;
 ga:omitChapter a owl:ObjectProperty ;
     rdfs:label "Omitted chapter"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Omits a generated chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
-    dct:description "Omits a generated chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
-    skos:scopeNote "Only ga:DataChapter can be omitted. Without it, a configured website collects the data and RDF files of its source tree into Data, with each ontology's Overview and specification."@en ;
+    skos:definition "Omits a built-in chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
+    dct:description "Omits a built-in chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
+    skos:scopeNote "ga:DocumentationChapter, ga:CodeChapter, ga:DataChapter and ga:RepositoryChapter can be omitted; any other value is ignored and reported as invalid-omitted-chapter."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range ga:Chapter .
 

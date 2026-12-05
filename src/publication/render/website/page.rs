@@ -222,7 +222,6 @@ impl PageWriter<'_> {
                 presentation: &presentation,
                 extra_head: &extra_head,
                 report: false,
-                home: page.route.is_empty(),
                 title: &page.title,
                 id: id.as_str(),
                 navigation_owner: None,

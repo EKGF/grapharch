@@ -86,22 +86,22 @@ impl BuildRequest {
         if crate::publication::Renderer::from_node(renderer)? ==
             crate::publication::Renderer::Website
         {
-            let built =
-                crate::publication::website::collect_with_asset_factory(
-                    root,
-                    definitions,
-                    project.as_str(),
-                    target.as_str(),
-                    4,
-                    &|project, request| {
-                        crate::publication::collect::cached_http_image(
-                            project,
-                            request,
-                            self.options.image_cache_mode(),
-                        )
-                    },
-                )
-                .await?;
+            let built = crate::publication::website::collect_with_access(
+                root,
+                definitions,
+                project.as_str(),
+                target.as_str(),
+                4,
+                &|project, request| {
+                    crate::publication::collect::cached_http_image(
+                        project,
+                        request,
+                        self.options.image_cache_mode(),
+                    )
+                },
+                self.options.forge_access(),
+            )
+            .await?;
             Ok((built.dataset, built.plan))
         } else {
             let source =

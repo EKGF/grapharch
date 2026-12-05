@@ -30,9 +30,9 @@ pub(super) struct Header {
     pub(super) software:             Option<super::software::Software>,
     /// The project family whose strip tops the two-level header.
     pub(super) umbrella:             Option<site_chrome::Umbrella>,
-    /// Quality issues known before any page renders; the Repository chapter
-    /// and the footer link the quality-issues report when there are any.
-    pub(super) quality_issues:       usize,
+    /// Quality issues known before any page renders, by chapter; each
+    /// chapter's sidebar ends with a link to its report.
+    pub(super) chapter_issues:       super::chapter_issues::ChapterIssues,
 }
 
 impl Header {
@@ -45,7 +45,7 @@ impl Header {
         if !self.chrome.primary_navigation() {
             return String::new();
         }
-        let active = super::chapters::ActiveChapter::Page(id);
+        let active = self.active_chapter(id);
         let items = |documentation| {
             self.chapters
                 .tab_links(prefix, active, super::chapters::TabSet {
@@ -79,49 +79,65 @@ impl Header {
             .unwrap_or_default()
     }
 
-    /// The Repository topic links, and the quality-issues report when
-    /// `quality` and there are issues.
-    pub(super) fn repository_links(
-        &self,
-        prefix: &str,
-        quality: bool,
-    ) -> String {
+    /// The Repository topic links.
+    pub(super) fn repository_links(&self, prefix: &str) -> String {
         if self.repository_area.is_none() {
             return String::new()
         }
-        let mut links: String =
-            crate::publication::repository::topic::Topic::ALL
-                .into_iter()
-                .map(|topic| {
-                    format!(
-                        "<a href=\"{prefix}{}\">{}</a>",
-                        topic.route(),
-                        super::super::markup::html_escape(topic.title())
-                    )
-                })
-                .collect();
-        if quality {
-            links.push_str(&self.quality_link(prefix));
-        }
-        links
+        crate::publication::repository::topic::Topic::ALL
+            .into_iter()
+            .map(|topic| {
+                format!(
+                    "<a href=\"{prefix}{}\">{}</a>",
+                    topic.route(),
+                    super::super::markup::html_escape(topic.title())
+                )
+            })
+            .collect()
     }
 
-    /// A link to the quality-issues report with its count, or nothing when
-    /// the publication has no issues.
-    pub(super) fn quality_link(&self, prefix: &str) -> String {
-        if self.quality_issues == 0 {
-            return String::new()
+    /// The tab a page belongs to: a chapter report's chapter, else the
+    /// page's own chapter.
+    pub(super) fn active_chapter<'a>(
+        &'a self,
+        page: &'a str,
+    ) -> super::chapters::ActiveChapter<'a> {
+        match self.chapter_issues.report_chapter(page) {
+            Some(chapter) => super::chapters::ActiveChapter::Chapter(chapter),
+            None => super::chapters::ActiveChapter::Page(page),
         }
-        format!(
-            "<a href=\"{prefix}{}\">{}</a>",
-            crate::publication::render::QUALITY_REPORT,
-            self.quality_title()
+    }
+
+    /// The chapter whose sidebar a page shows: a chapter report's chapter,
+    /// Repository for a repository page, else the page's own chapter.
+    pub(super) fn sidebar_chapter(
+        &self,
+        page: &str,
+        repository_page: bool,
+    ) -> crate::publication::chapter::ChapterIri {
+        if let Some(chapter) = self.chapter_issues.report_chapter(page) {
+            return chapter.clone();
+        }
+        if repository_page {
+            return crate::publication::chapter::ChapterIri::repository();
+        }
+        self.chapters.chapter(page).cloned().unwrap_or_else(
+            crate::publication::chapter::ChapterIri::documentation,
         )
     }
 
-    /// The report's navigation title, with its issue count.
-    pub(super) fn quality_title(&self) -> String {
-        format!("Quality issues ({})", self.quality_issues)
+    /// The quality-issues item that ends the sidebar of `page`.
+    pub(super) fn quality_item(
+        &self,
+        page: &str,
+        repository_page: bool,
+        prefix: &str,
+    ) -> String {
+        self.chapter_issues.sidebar_item(
+            &self.sidebar_chapter(page, repository_page),
+            page,
+            prefix,
+        )
     }
 
     pub(super) fn documentation_links(&self, prefix: &str) -> String {

@@ -49,6 +49,11 @@ pub(crate) enum SiteIssue {
     },
     /// A `ga:omitChapter` value names no omittable chapter; ignored.
     InvalidOmittedChapter { value: String },
+    /// A website's own chapter or section declaration has a problem that
+    /// a fallback resolves; `problem` says which and what is used instead.
+    InvalidChapterDeclaration { declaration: NamedNode, problem: String },
+    /// A website's own chapter has no section with pages; it has no tab.
+    EmptyChapter { declaration: NamedNode },
     /// Neither project nor target has a `dct:title`.
     MissingSiteTitle { fallback: String },
     /// A file's terms name more defining ontologies than are read.
@@ -78,6 +83,10 @@ impl SiteIssue {
                 "duplicate-specification-route"
             },
             Self::InvalidOmittedChapter { .. } => "invalid-omitted-chapter",
+            Self::InvalidChapterDeclaration { .. } => {
+                "invalid-chapter-declaration"
+            },
+            Self::EmptyChapter { .. } => "empty-chapter",
             Self::MissingSiteTitle { .. } => "missing-site-title",
             Self::TooManyDefiningOntologies { .. } => {
                 "too-many-defining-ontologies"
@@ -95,7 +104,8 @@ impl SiteIssue {
         match self {
             Self::DuplicateOntologyDeclaration { .. } |
             Self::DuplicateSpecificationTarget { .. } |
-            Self::DuplicateSpecificationRoute { .. } => Severity::Error,
+            Self::DuplicateSpecificationRoute { .. } |
+            Self::EmptyChapter { .. } => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -111,7 +121,19 @@ impl SiteIssue {
             Self::AmbiguousOntologyMembership { file, .. } => Some(file),
             Self::DuplicateSpecificationRoute { .. } |
             Self::InvalidOmittedChapter { .. } |
+            Self::InvalidChapterDeclaration { .. } |
+            Self::EmptyChapter { .. } |
             Self::MissingSiteTitle { .. } => None,
+        }
+    }
+
+    /// The declaration the issue is about, which it is reported against
+    /// instead of the website target.
+    pub(crate) fn declaration(&self) -> Option<&NamedNode> {
+        match self {
+            Self::InvalidChapterDeclaration { declaration, .. } |
+            Self::EmptyChapter { declaration } => Some(declaration),
+            _ => None,
         }
     }
 
@@ -132,7 +154,17 @@ impl SiteIssue {
                 "Give each published specification its own ga:slug"
             },
             Self::InvalidOmittedChapter { .. } => {
-                "ga:omitChapter supports only ga:DataChapter"
+                "ga:omitChapter accepts ga:DocumentationChapter, \
+                 ga:CodeChapter, ga:DataChapter or ga:RepositoryChapter"
+            },
+            Self::InvalidChapterDeclaration { .. } => {
+                "Give each chapter one rdfs:label, ga:chapterRoute and \
+                 ga:sectionOrder, and each of its sections one rdfs:label, \
+                 ga:sectionOf and the ga:sectionPath of its pages"
+            },
+            Self::EmptyChapter { .. } => {
+                "Name the folder or file of the chapter's pages with \
+                 ga:sectionPath on one of its sections"
             },
             Self::MissingSiteTitle { .. } => {
                 "Give the project or its target a dct:title"
@@ -300,6 +332,20 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "ga:omitChapter {value} names no omittable chapter; it is \
                      ignored"
+                )
+            },
+            Self::InvalidChapterDeclaration { declaration, problem } => {
+                write!(
+                    formatter,
+                    "chapter declaration <{}>: {problem}",
+                    declaration.as_str()
+                )
+            },
+            Self::EmptyChapter { declaration } => {
+                write!(
+                    formatter,
+                    "chapter <{}> has no section with pages; it is omitted",
+                    declaration.as_str()
                 )
             },
             Self::MissingSiteTitle { fallback } => {

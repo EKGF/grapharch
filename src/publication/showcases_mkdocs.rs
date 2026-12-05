@@ -132,6 +132,7 @@ pub(super) async fn configured(
             mkdocs_metadata: true,
             repository: Some(repository),
             extra_collectors,
+            forge: crate::publication::repository::ForgeAccess::Offline,
         },
     )
     .await?;

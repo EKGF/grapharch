@@ -200,16 +200,38 @@ async fn lenient_builds_publish_every_error_as_a_quality_issue() -> Result<()> {
             case.name
         );
         assert!(
-            !index.contains("quality-issues.html"),
-            "{}: the home page does not link the report",
+            !index.contains("quality-issues.html\""),
+            "{}: no page links the complete report",
             case.name
         );
         let guide = std::fs::read_to_string(
             site(root.path()).join("guide/index.html"),
         )?;
         assert!(
-            guide.contains("quality-issues.html\">Quality issues ("),
-            "{}: the footer links the report with its count",
+            !guide.contains("quality-issues.html\""),
+            "{}: no page links the complete report",
+            case.name
+        );
+        // The issue is in one chapter's report, which that chapter's
+        // sidebar links with its count.
+        let chapter_report = std::fs::read_dir(site(root.path()))?
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.starts_with("quality-issues-"))
+            .find(|name| {
+                std::fs::read_to_string(site(root.path()).join(name))
+                    .is_ok_and(|html| html.contains(case.code))
+            });
+        let chapter_report = chapter_report.unwrap_or_else(|| {
+            panic!("{}: no chapter report lists the issue", case.name)
+        });
+        let html =
+            std::fs::read_to_string(site(root.path()).join(&chapter_report))?;
+        assert!(
+            html.contains(&format!(
+                "{chapter_report}\" aria-current=\"page\">Quality issues ("
+            )),
+            "{}: the chapter's sidebar links its report with its count",
             case.name
         );
         let report = std::fs::read_to_string(

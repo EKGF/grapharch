@@ -5,6 +5,7 @@ mod assets;
 mod back_to_top;
 mod budget;
 mod catalog;
+mod chapter_issues;
 mod chapters;
 mod documentation_header;
 mod footer_additions;

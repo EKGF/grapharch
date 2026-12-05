@@ -536,13 +536,15 @@ pub async fn run(
             output_root,
             concurrency,
             edition,
+            offline,
         }) => {
-            let built = super::website::collect(
+            let built = super::website::collect_from_forge(
                 source,
                 definitions,
                 project,
                 target,
                 *concurrency,
+                *offline,
             )
             .await?;
             let outcome = Publisher::new(built.dataset.clone())

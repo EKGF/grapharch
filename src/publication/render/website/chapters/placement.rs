@@ -2,7 +2,13 @@
 use {
     super::super::catalog::Page,
     crate::publication::{
-        chapter::{ChapterCatalogue, ChapterInventory, ChapterIri, Membership},
+        chapter::{
+            ChapterCatalogue,
+            ChapterInventory,
+            ChapterIri,
+            Membership,
+            OmittedChapters,
+        },
         render::model::Plan,
     },
     anyhow::{Result, ensure},
@@ -36,6 +42,8 @@ pub(in crate::publication::render::website) struct Chapters {
     /// project pages.
     // bounded: the selected website page budget.
     pub(super) project: BTreeSet<String>,
+    /// The chapters the website's profile omits.
+    pub(super) omitted:   OmittedChapters,
 }
 
 impl Chapters {
@@ -44,6 +52,9 @@ impl Chapters {
         pages: &BTreeMap<String, Page>,
     ) -> Result<Self> {
         let catalogue = ChapterCatalogue::read(&plan.source).await?;
+        // Collection reported any invalid omission.
+        let (omitted, _) =
+            OmittedChapters::read(&plan.source, Some(&plan.profile)).await?;
         let inventory =
             ChapterInventory::read(&plan.source, &catalogue).await?;
         let hints = Self::hints(plan).await?;
@@ -97,6 +108,7 @@ impl Chapters {
         }
         let shortcuts = super::shortcut::Shortcuts::read(plan).await?;
         present.extend(shortcuts.chapters().cloned());
+        present.retain(|chapter| omitted.shows(chapter));
         let chapters = Self {
             catalogue,
             pages: placed,
@@ -104,9 +116,11 @@ impl Chapters {
             present,
             shortcuts,
             project,
+            omitted,
         };
         ensure!(
-            chapters.present.contains(&ChapterIri::documentation()) ||
+            !chapters.omitted.shows(&ChapterIri::documentation()) ||
+                chapters.present.contains(&ChapterIri::documentation()) ||
                 pages.values().all(|page| page.asset),
             "a website with pages needs a Documentation chapter page"
         );
@@ -164,5 +178,74 @@ impl Chapters {
         page: &str,
     ) -> bool {
         self.pages.contains_key(page)
+    }
+}
+
+impl Chapters {
+    /// Whether the website shows `chapter`, which its profile can omit.
+    pub(in crate::publication::render::website) fn shows(
+        &self,
+        chapter: &ChapterIri,
+    ) -> bool {
+        self.omitted.shows(chapter)
+    }
+
+    /// Whether `page` is a project page, of the Project chapter.
+    pub(in crate::publication::render::website) fn is_project(
+        &self,
+        page: &str,
+    ) -> bool {
+        self.project.contains(page)
+    }
+
+    /// Whether `chapter` has a sidebar of its own in this website: always
+    /// Documentation, and each shown chapter with sections and pages.
+    pub(in crate::publication::render::website) fn has_sidebar(
+        &self,
+        chapter: &ChapterIri,
+    ) -> bool {
+        *chapter == ChapterIri::documentation() ||
+            (self.present.contains(chapter) &&
+                self.catalogue.sections_of(chapter).next().is_some())
+    }
+
+    /// The shown custom chapter accepted from the declaration `iri`.
+    pub(in crate::publication::render::website) fn declared(
+        &self,
+        iri: &str,
+    ) -> Option<ChapterIri> {
+        self.catalogue
+            .chapters()
+            .iter()
+            .find(|chapter| {
+                chapter
+                    .declaration
+                    .as_ref()
+                    .is_some_and(|declaration| declaration.as_str() == iri)
+            })
+            .map(|chapter| chapter.iri.clone())
+            .filter(|chapter| self.present.contains(chapter))
+    }
+
+    /// The tab label of `chapter`.
+    pub(in crate::publication::render::website) fn label(
+        &self,
+        chapter: &ChapterIri,
+    ) -> &str {
+        self.catalogue
+            .chapter(chapter)
+            .map_or("Documentation", |chapter| chapter.label.as_str())
+    }
+
+    /// The tab position of `chapter`.
+    pub(in crate::publication::render::website) fn position(
+        &self,
+        chapter: &ChapterIri,
+    ) -> usize {
+        self.catalogue
+            .chapters()
+            .iter()
+            .position(|candidate| &candidate.iri == chapter)
+            .unwrap_or(usize::MAX)
     }
 }

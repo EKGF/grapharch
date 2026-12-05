@@ -93,11 +93,13 @@ GraphArch reads it as absent, so it counts as a missing label or description.
 
 ## Where issues appear
 
-- The **quality-issues report** (`quality-issues.html`) lists every issue,
-  grouped by code, with its location and suggested fix. On a repository site it
-  is part of the Repository chapter as *Quality issues (N)*.
-- The **footer** of every page except the home page links the report, with its
-  count, when there are issues. A clean build has no report and no link.
+- Each **chapter's report** lists the issues of that chapter's pages,
+  grouped by code, with their location and suggested fix. The chapter's
+  sidebar ends with *Quality issues (N)*, linking it; a chapter without
+  issues has neither. Issues of no page go to the Repository chapter; see
+  [quality issues per chapter](chapters.md#quality-issues-per-chapter).
+- The **complete report** (`quality-issues.html`) lists every issue. No page
+  links it; the build's summary line names it. A clean build has no report.
 - `documentation.nq` records each issue as RDF, so issues can be queried beside
   the content they concern.
 

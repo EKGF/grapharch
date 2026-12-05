@@ -59,6 +59,15 @@ impl BuildOptions {
     /// Git and manifests only: reproducible and network-free.
     pub fn offline() -> Self { Self { offline: true, ..Self::default() } }
 
+    /// An offline build never asks the forge API.
+    pub(crate) fn forge_access(&self) -> ForgeAccess {
+        if self.offline {
+            ForgeAccess::Offline
+        } else {
+            ForgeAccess::Online
+        }
+    }
+
     /// An offline build reads remote images only from the cache.
     pub fn image_cache_mode(
         &self,
@@ -216,6 +225,7 @@ impl BuildRequest {
                         mkdocs_metadata:  true,
                         repository:       None,
                         extra_collectors: Vec::new(),
+                        forge:            self.options.forge_access(),
                     },
                 ),
             )
@@ -252,6 +262,7 @@ impl BuildRequest {
                         mkdocs_metadata:  false,
                         repository:       None,
                         extra_collectors: Vec::new(),
+                        forge:            self.options.forge_access(),
                     },
                 ),
             )
@@ -261,15 +272,9 @@ impl BuildRequest {
         let origin = url::Url::from_file_path(&source)
             .map_err(|_| anyhow::anyhow!("invalid source path"))?;
         let project = identity("quick-project", &[origin.as_str()]);
-        let facts = RepositoryDiscoverer::new(
-            if self.options.offline {
-                ForgeAccess::Offline
-            } else {
-                ForgeAccess::Online
-            },
-        )
-        .discover(&inventory.root)
-        .await;
+        let facts = RepositoryDiscoverer::new(self.options.forge_access())
+            .discover(&inventory.root)
+            .await;
         let mut extra: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: provenance and repository facts.
         if let Some(repository) =
             crate::publication::collect::git::enclosing_repository(

@@ -7,8 +7,6 @@ use super::{
 
 pub(super) struct Page<'a> {
     pub report:           bool,
-    /// The site's home page, which links no quality-issues report.
-    pub home:             bool,
     pub panels:           &'a [String],
     pub presentation:     &'a super::project::Presentation,
     pub extra_head:       &'a str,
@@ -72,8 +70,15 @@ pub(super) fn render(
         !page.report &&
         !header.chapters.contains(page.id) &&
         !hero_card;
+    let report_chapter = header.chapter_issues.report_chapter(page.id);
     let chapter_sidebar = if header.chapters.contains(page.id) {
         header.chapters.sidebar(page.id, prefix)?
+    } else if let Some(chapter) = report_chapter.filter(|chapter| {
+        **chapter != crate::publication::chapter::ChapterIri::documentation() &&
+            **chapter !=
+                crate::publication::chapter::ChapterIri::repository()
+    }) {
+        Some(header.chapters.sidebar_of(chapter, page.id, prefix)?)
     } else if header.chrome.sidebar_follows_tab() &&
         header.chrome.primary_navigation()
     {
@@ -101,15 +106,8 @@ pub(super) fn render(
         "site-layout gallery-layout"
     };
     let generator_credit = if header.chrome.generator_credit() {
-        // The footer links the report; the home page does not.
-        let quality = if header.quality_issues == 0 || page.home {
-            String::new()
-        } else {
-            format!("{} · ", header.quality_link(prefix))
-        };
         format!(
-            "{} · <a href=\"{prefix}provenance.html\">Provenance</a> · \
-             {quality}",
+            "{} · <a href=\"{prefix}provenance.html\">Provenance</a> · ",
             super::super::credit::html()
         )
     } else {
@@ -206,6 +204,13 @@ pub(super) fn render(
         )
     };
     let explicit_sidebar = chapter_sidebar;
+    // The chapter's quality-issues report is the sidebar's last item.
+    let quality_item = header.quality_item(
+        page.id,
+        header.repository_area.is_some() &&
+            super::repository_area::Area::contains(plan, page.id),
+        prefix,
+    );
     let primary_navigation = header.primary_navigation(page.id, active, prefix);
     let primary_navigation =
         if header.theme.documentation_identity() || header.umbrella.is_some() {
@@ -235,7 +240,7 @@ pub(super) fn render(
         format!(
             "{footer_navigation}<nav class=\"repository-topic-links\" \
              aria-label=\"Repository\"><strong>Repository</strong>{}</nav>",
-            header.repository_links(prefix, !page.home)
+            header.repository_links(prefix)
         )
     } else {
         footer_navigation
@@ -271,7 +276,7 @@ pub(super) fn render(
             match &integrated_outline {
                 Some(outline) => outline.place(&sidebar),
                 None => sidebar,
-            }
+            } + &quality_item
         )
     } else if project_page && !header.chrome.project_navigation() {
         String::new()
@@ -285,7 +290,7 @@ pub(super) fn render(
             "<aside class=\"site-navigation\" data-project=\"{}\" \
              data-target=\"{}\"><details open><summary>Browse \
              documentation</summary><nav \
-             aria-label=\"Documentation\">{navigation}</nav></\
+             aria-label=\"Documentation\">{navigation}</nav>{quality_item}</\
              details>{rail_handle}</aside>",
             esc(plan.project.as_str()),
             esc(plan.target.as_str())

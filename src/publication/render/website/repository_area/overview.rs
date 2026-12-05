@@ -83,7 +83,6 @@ impl Area {
         let title = header.chapters.repository_label();
         let navigation = catalog.report_navigation(&id, prefix);
         let html = shell::render(plan, header, shell::Page {
-            home: false,
             report: true,
             hero_background: None,
             panels: &[],

@@ -25,6 +25,12 @@ impl ChapterIri {
     /// repository facts.
     pub(crate) fn repository() -> Self { Self(term("RepositoryChapter")) }
 
+    /// `ga:CodeChapter`, the generated pages of the source code.
+    pub(crate) fn code() -> Self { Self(term("CodeChapter")) }
+
+    /// `ga:DataChapter`, the generated pages of data and metadata.
+    pub(crate) fn data() -> Self { Self(term("DataChapter")) }
+
     pub(crate) fn as_named_node(&self) -> &NamedNode { &self.0 }
 
     pub(crate) fn as_str(&self) -> &str { self.0.as_str() }

@@ -129,7 +129,13 @@ pub(in crate::publication::render) async fn write(
         umbrella.assets(stage, &mut files).await?;
     }
     let software = super::software::Software::read(plan, &catalog).await?;
-    let repository_area = if let Some(software) = &software {
+    // A profile that omits the Repository chapter keeps the repository
+    // facts for Code, without the chapter's pages.
+    let repository_area = if let Some(software) = &software &&
+        catalog
+            .chapters
+            .shows(&crate::publication::chapter::ChapterIri::repository())
+    {
         Some(
             super::repository_area::Area::read(plan, &mut catalog, software)
                 .await?,
@@ -153,6 +159,14 @@ pub(in crate::publication::render) async fn write(
         None
     };
     plan.pdf_file = pdf_file.clone();
+    let mut known = plan.quality.clone();
+    known.extend(catalog.issues()?);
+    let chapter_issues = super::chapter_issues::ChapterIssues::attribute(
+        plan,
+        &catalog,
+        repository_area.is_some(),
+        &known,
+    );
     let header = Header {
         chapters: catalog.chapters.clone(),
         pdf_file,
@@ -180,7 +194,7 @@ pub(in crate::publication::render) async fn write(
         decorations: site_chrome::Decorations::read(plan, &sources).await?,
         software,
         umbrella,
-        quality_issues: plan.quality.len() + catalog.issues()?.len(),
+        chapter_issues,
     };
     header.favicon.assets(stage, &mut files).await?;
     if header.theme.repository() || header.umbrella.is_some() {
@@ -259,6 +273,16 @@ pub(in crate::publication::render) async fn write(
     // Every issue: those the plan recorded and those found while rendering.
     let mut issues = plan.quality.clone();
     issues.extend(catalog.issues()?);
+    super::chapter_issues::ChapterIssues::attribute(
+        plan,
+        &catalog,
+        header.repository_area.is_some(),
+        &issues,
+    )
+    .write(plan, stage, &catalog, &header, &mut files)
+    .await?;
+    // The complete report, which no page links: the build summary names
+    // it, for a reviewer or a CI log.
     if !issues.is_empty() {
         ensure!(
             !files.iter().any(|route| route == "quality-issues.html"),
