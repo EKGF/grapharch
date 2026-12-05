@@ -122,14 +122,36 @@ fn runs(
     Ok(())
 }
 
+/// A light-palette token's screen counterpart on the dark code panel.
+fn dark_color(color: Color) -> Color {
+    if Some(color) == THEME.settings.foreground {
+        return Color { r: 228, g: 228, b: 231, a: 255 };
+    }
+    // Retain hue ordering while raising every channel above the contrast
+    // floor. The palette regression verifies WCAG AA against the dark panel.
+    let channel = |value: u8| 153 + (u16::from(value) * 102 / 255) as u8;
+    Color {
+        r: channel(color.r),
+        g: channel(color.g),
+        b: channel(color.b),
+        a: 255,
+    }
+}
+
 pub(super) fn html(source: &str, language: &str) -> Result<String> {
     let mut body = String::new();
     runs(source, language, |text, color| {
+        let dark = dark_color(color);
         body.push_str(&format!(
-            "<span style=\"color:#{:02x}{:02x}{:02x}\">{}</span>",
+            "<span class=\"syntax-token\" \
+             style=\"color:#{:02x}{:02x}{:02x};--syntax-dark:#{:02x}{:02x}{:\
+             02x}\">{}</span>",
             color.r,
             color.g,
             color.b,
+            dark.r,
+            dark.g,
+            dark.b,
             html_escape(text)
         ));
     })?;
