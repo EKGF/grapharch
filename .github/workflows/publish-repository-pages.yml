@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: grapharch-repository-pages-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
       - name: Install the verified GraphArch release
         id: grapharch
-        uses: EKGF/grapharch@main
+        uses: EKGF/grapharch/.github/actions/grapharch@latest
         with:
           mode: install
       - name: Build the site and record its source revision

@@ -38,11 +38,11 @@ trusted-publisher registration.
 
 ## Consumer GitHub Action
 
-Use one action step to install a pinned release and build an ontology family. Check out the consuming repository first, then pin the action to the commit SHA of a release:
+Use the shared action to install the latest stable release and build an ontology family. Check out the consuming repository first:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: EKGF/grapharch@<release-commit-sha> # vX.Y.Z
+- uses: EKGF/grapharch/.github/actions/grapharch@latest
   id: docs
   with:
     source-kind: checkout
@@ -50,13 +50,13 @@ Use one action step to install a pinned release and build an ontology family. Ch
     output: build/docs
 ```
 
-`packaging/action_selection.py` derives the engine from the action itself: the version from the action's `Cargo.toml` and the commit from `github.action_ref` (a full SHA), or from `HEAD` of a clean local action checkout. Install then requires the release manifest's `source_commit` to equal that commit. Explicit `version` with `expected-revision` selects another release with the same verification; `source-revision` builds the local checkout instead.
+`packaging/action_selection.py` resolves the latest stable release and its tag commit. The installer checks the release manifest against that commit. Use `source-revision` to test an unreleased local action checkout.
 
 The default `mode` is `build-family`. `source-kind` defaults to `directory`; choose `checkout` explicitly to collect a local Git repository with provenance. GraphArch discovers the project and target from publication hints in the source RDF. To use external publication definitions instead, supply `definitions`, `project` and `target` together. The output root defaults to `build/docs`. Paths with spaces are supported; all CLI arguments are passed directly without shell interpretation. The build requires a release supporting `build-family --json` report schema version 1.
 
 Outputs `publication-path`, `pdf-path` and `kg-path` are canonical absolute paths validated to exist beneath the chosen output root. The publication directory contains `index.html`; the KG is checked separately. `pdf-path` is empty when the renderer does not produce a single collection PDF. Upload `publication-path` as the website, and optionally include the separate `kg-path` archive in deployment packaging. The action does not deploy or reread sources to assemble outputs.
 
-Use `mode: install` for setup alone, then invoke any CLI command yourself. `version` and `expected-revision` are optional and supplied together; `cache` defaults to `true`. Outputs `version`, `revision` and the absolute `binary-path` are available in both modes. The verified installation directory is added to PATH. A checksum is fetched and checked even on cache hits. Unsupported platforms, missing artifacts, corrupt archives and version mismatches fail without compilation or alternate downloads. Invalid inputs fail before downloading; CLI failures preserve their exit status. No registry credentials are needed.
+Use `mode: install` for setup alone, then invoke any CLI command yourself. `cache` defaults to `true`. Outputs `version`, `revision` and the absolute `binary-path` are available in both modes. The verified installation directory is added to PATH. A checksum is fetched and checked even on cache hits. Unsupported platforms, missing artifacts, corrupt archives and version mismatches fail without compilation or alternate downloads. Invalid inputs fail before downloading; CLI failures preserve their exit status. No registry credentials are needed.
 
 ## Local UML rendering dependency
 
@@ -181,12 +181,10 @@ The existing immutable version reservation is resumed; it is not bumped again.
 After authentication or owner configuration is corrected, retry failed jobs in
 this publication run rather than rebuilding its native producer.
 
-After every requested publication succeeds, the workflow advances the Action
-convenience tags `vMAJOR` and `vMAJOR.MINOR` to the immutable release commit.
-`EKGF/grapharch@v0` follows the Action implementation within major version
-zero; with a moving reference, supply `version` and `expected-revision`. The
-release commit SHA, kept current by Dependabot, selects the action and its
-binary together. Existing consuming repositories are not rewritten.
+The action entry point at `.github/actions/grapharch@latest` follows the
+`latest` branch. Its workflow advances that branch from `main` without rewriting
+history. Each action run independently selects and verifies the newest stable
+binary release.
 
 Before the first registry publication, an owner must establish:
 

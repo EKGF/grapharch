@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: EKGF/grapharch@main
+      - uses: EKGF/grapharch/.github/actions/grapharch@latest
         id: grapharch
         with:
           source: ${{ inputs.source }}

@@ -29,7 +29,7 @@ To build in GitHub Actions:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: EKGF/grapharch@main
+- uses: EKGF/grapharch/.github/actions/grapharch@latest
   with:
     source-kind: checkout
 ```

@@ -112,7 +112,7 @@ class LatestRelease(unittest.TestCase):
 class LatestWorkflow(unittest.TestCase):
     def test_shared_pages_install_the_moving_action_and_accept_scheduled_publish(self):
         workflow = (ROOT / '.github/workflows/publish-repository-pages.yml').read_text()
-        self.assertIn('uses: EKGF/grapharch@main', workflow)
+        self.assertIn('uses: EKGF/grapharch/.github/actions/grapharch@latest', workflow)
         condition = next(line for line in workflow.splitlines() if 'if: inputs.deploy' in line)
         self.assertIn("github.event_name == 'schedule'", condition)
         self.assertIn("github.event_name == 'workflow_dispatch'", condition)
@@ -121,7 +121,7 @@ class LatestWorkflow(unittest.TestCase):
 
     def test_family_pages_do_not_require_an_obsolete_release_pin(self):
         workflow = (ROOT / '.github/workflows/publish-family-pages.yml').read_text()
-        self.assertIn('uses: EKGF/grapharch@main', workflow)
+        self.assertIn('uses: EKGF/grapharch/.github/actions/grapharch@latest', workflow)
         self.assertNotIn('inputs.version', workflow)
 
 
