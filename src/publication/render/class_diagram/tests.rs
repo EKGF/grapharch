@@ -29,7 +29,7 @@ fn retained(link: &str) -> String {
         },
         source:      "@startuml\n@enduml\n".into(),
         description: "UML class diagram of Class.".into(),
-        engine:      "PlantUML version fixture".into(),
+        engine:      "owl-uml-class-diagram-svg".into(),
         svg:         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" \
                       height=\"800\" viewBox=\"0 0 400 800\"><a \
                       href=\"./grapharch-node/n0\"><rect width=\"400\" \

@@ -11,6 +11,8 @@ repository = "https://github.com/ekgf/grapharch"
 homepage = "https://ekgf.github.io/grapharch/"
 
 [dependencies]
+owl-uml-class-diagram = { git = "https://github.com/EKGF/owl-uml-class-diagram.git", branch = "main" }
+owl-uml-class-diagram-svg = { git = "https://github.com/EKGF/owl-uml-class-diagram.git", branch = "main" }
 inference-engine = { version = "=0.1.0-alpha.17", default-features = false }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }

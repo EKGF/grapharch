@@ -47,7 +47,7 @@ fn projection() -> Projection {
         },
         source:      String::new(),
         description: String::new(),
-        engine:      "PlantUML version fixture".into(),
+        engine:      "owl-uml-class-diagram-svg".into(),
         svg:         String::new(),
     }
 }

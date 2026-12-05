@@ -26,7 +26,6 @@ pub(crate) async fn append(
     prefixes: &BTreeMap<String, String>,
     documented: &HashSet<NamedNode>,
     body: &mut String,
-    renderer: &crate::publication::document::plantuml::LocalRenderer,
 ) -> Result<()> {
     let view = views.assertions;
     let metadata = views.metadata;
@@ -224,7 +223,7 @@ BIND(<{RDFS}subClassOf> AS ?p) BIND(?s AS ?group)
     diagram.context = super::context::Context::read(&diagram, &sources).await?;
     super::expression_label::apply(&mut diagram);
     super::display::apply(&mut diagram, metadata, views.language).await?;
-    let projection = Projection::generate(diagram, renderer).await?;
+    let projection = Projection::generate(diagram)?;
     write(body, projection)?;
     Ok(())
 }

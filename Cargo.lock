@@ -1478,8 +1478,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43a49c392881ce6d5c3b8cb70f98717b7c07aabbdff06687b9030dbfbe2725f8"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "wasi 0.13.3+wasi-0.2.2",
+ "wasm-bindgen",
  "windows-targets",
 ]
 
@@ -2493,6 +2495,8 @@ dependencies = [
  "inference-engine",
  "lazy_static",
  "mermaid-rs-renderer",
+ "owl-uml-class-diagram",
+ "owl-uml-class-diagram-svg",
  "oxigraph",
  "oxrdf",
  "oxrdfio",
@@ -4009,6 +4013,33 @@ name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+
+[[package]]
+name = "owl-uml-class-diagram"
+version = "0.0.2"
+source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#2d1ffd165b6fb02c52d74c1994315c190362c10b"
+dependencies = [
+ "anyhow",
+ "futures",
+ "getrandom 0.3.1",
+ "hex",
+ "oxigraph",
+ "oxrdf",
+ "oxttl",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror",
+]
+
+[[package]]
+name = "owl-uml-class-diagram-svg"
+version = "0.0.2"
+source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#2d1ffd165b6fb02c52d74c1994315c190362c10b"
+dependencies = [
+ "owl-uml-class-diagram",
+ "thiserror",
+]
 
 [[package]]
 name = "oxigraph"

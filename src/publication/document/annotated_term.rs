@@ -854,7 +854,7 @@ impl Documentor for AnnotatedTermDocumentor {
                 2,
             &caption,
         );
-        if let Some(renderer) = self.class_diagrams.renderer() &&
+        if self.class_diagrams.renderer().is_some() &&
             types.iter().any(|(kind, _)| {
                 kind.as_str() == "http://www.w3.org/2002/07/owl#Class"
             })
@@ -874,7 +874,6 @@ impl Documentor for AnnotatedTermDocumentor {
                 &self.prefixes,
                 &self.documented,
                 &mut body,
-                renderer,
             )
             .await?;
         }
