@@ -11,7 +11,9 @@ permalink: /
 
 Documentation from the sources you already maintain.
 
-![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow.svg)
+![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow.svg){.only-light}
+
+![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow-dark.svg){.only-dark}
 
 GraphArch can support any number of collector and renderer types. Add
 [collectors](collectors/README.md) for new sources and

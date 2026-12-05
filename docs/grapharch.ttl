@@ -15,11 +15,15 @@
     ga:scope doc:scope ; ga:target doc:website, doc:ontology-spec ;
     ga:collector doc:governance-source, doc:party-role-source,
         doc:role-composition-source, doc:dublin-core-source, doc:provenance-source,
-        doc:homepage-flow .
+        doc:homepage-flow, doc:homepage-flow-dark .
 doc:homepage-flow a ga:CollectorUse ;
     ga:collectorType ga:FletcherFileCollector ;
     ga:source "assets/publication-flow.typ" ;
     ga:destination "assets/publication-flow.svg" .
+doc:homepage-flow-dark a ga:CollectorUse ;
+    ga:collectorType ga:FletcherFileCollector ;
+    ga:source "assets/publication-flow-dark.typ" ;
+    ga:destination "assets/publication-flow-dark.svg" .
 doc:scope a ga:Scope .
 doc:website a ga:Target ; dct:title "GraphArch documentation" ;
     ga:scope doc:scope ; ga:profile doc:profile ;
