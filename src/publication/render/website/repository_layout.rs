@@ -7,6 +7,7 @@ use {
         shell,
     },
     crate::publication::{
+        chapter::ChapterIri,
         render::{markup::html_escape as esc, model::Plan},
         repository::topic::Topic,
     },
@@ -20,16 +21,19 @@ pub(super) fn render(
 ) -> Result<String> {
     let prefix = page.prefix;
     let topic = Area::topic(plan, page.id);
-    // The quality-issues report joins the Repository chapter of a site that
-    // has one.
-    let repository_page = Area::contains(plan, page.id) &&
+    // The full quality-issues report and the Repository chapter's own
+    // report join the Repository chapter of a site that has one.
+    let report_chapter = header.chapter_issues.report_chapter(page.id);
+    let repository_page = (Area::contains(plan, page.id) &&
         (header.repository_area.is_some() ||
-            !Area::is_quality_report(plan, page.id));
+            !Area::is_quality_report(plan, page.id))) ||
+        (header.repository_area.is_some() &&
+            report_chapter == Some(&ChapterIri::repository()));
     let chapter_page = header.chapters.contains(page.id);
     let active_chapter = if repository_page {
         ActiveChapter::Repository
     } else {
-        ActiveChapter::Page(page.id)
+        header.active_chapter(page.id)
     };
     let built_in_nav = if repository_page {
         let mut nav = String::from("<ul>");
@@ -45,18 +49,6 @@ pub(super) fn render(
                 esc(item.title())
             ));
         }
-        if header.quality_issues > 0 {
-            nav.push_str(&format!(
-                "<li><a href=\"{prefix}{}\"{}>{}</a></li>",
-                crate::publication::render::QUALITY_REPORT,
-                if Area::is_quality_report(plan, page.id) {
-                    " aria-current=\"page\""
-                } else {
-                    ""
-                },
-                esc(&header.quality_title())
-            ));
-        }
         nav.push_str("</ul>");
         nav
     } else {
@@ -67,6 +59,11 @@ pub(super) fn render(
         header.chrome.primary_navigation();
     let configured_sidebar = if chapter_page {
         header.chapters.sidebar(page.id, prefix)?
+    } else if let Some(chapter) = report_chapter.filter(|chapter| {
+        **chapter != ChapterIri::documentation() &&
+            **chapter != ChapterIri::repository()
+    }) {
+        Some(header.chapters.sidebar_of(chapter, page.id, prefix)?)
     } else if follows_tab {
         header.navigation.tab_sidebar(active, prefix)
     } else {
@@ -103,6 +100,8 @@ pub(super) fn render(
     {
         nav = outline.place(&nav);
     }
+    // The chapter's quality-issues report is the sidebar's last item.
+    nav.push_str(&header.quality_item(page.id, repository_page, prefix));
     let search = if header.chrome.search() {
         super::search::button()
     } else {
@@ -240,12 +239,8 @@ pub(super) fn render(
     } else {
         ""
     };
-    let footer = super::repository_footer::RepositoryFooter {
-        header,
-        prefix,
-        home: page.home,
-    }
-    .html()?;
+    let footer =
+        super::repository_footer::RepositoryFooter { header, prefix }.html()?;
     let header_links = header.links.html(prefix);
     let organization = if header.identity.is_empty() && header_links.is_empty()
     {

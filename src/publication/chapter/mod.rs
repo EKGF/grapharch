@@ -5,6 +5,7 @@
 mod catalogue;
 mod iri;
 mod membership;
+mod omitted;
 mod route;
 #[cfg(test)]
 mod tests;
@@ -13,5 +14,6 @@ pub(crate) use {
     catalogue::{Chapter, ChapterCatalogue, ChapterSection},
     iri::{ChapterIri, ChapterSectionIri},
     membership::{ChapterInventory, Membership},
+    omitted::OmittedChapters,
     route::ChapterRoute,
 };

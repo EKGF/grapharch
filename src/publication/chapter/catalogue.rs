@@ -20,6 +20,9 @@ pub(crate) struct Chapter {
     pub(crate) label:       String,
     pub(crate) description: Option<String>,
     pub(crate) route:       ChapterRoute,
+    /// The website's own `ga:Chapter` declaration a custom chapter was
+    /// accepted from; none for a built-in chapter.
+    pub(crate) declaration: Option<NamedNode>,
 }
 
 /// One kind of content within a chapter.
@@ -48,15 +51,20 @@ impl ChapterCatalogue {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT DISTINCT ?s ?label ?order ?route ?description WHERE \
-                 {{ {} {} {} {} OPTIONAL {{ {} }} }} ORDER BY ?order ?s",
-                view.pattern(&format!("?s a {}", term("Chapter")), 0),
+                "SELECT DISTINCT ?s ?label ?order ?route ?description \
+                 ?declaration WHERE {{ {} {} {} {} OPTIONAL {{ {} }} OPTIONAL \
+                 {{ {} }} }} ORDER BY ?order ?s",
+                Self::declared(view, "Chapter", "CustomChapter"),
                 view.pattern(&format!("?s <{RDFS_LABEL}> ?label"), 1),
                 view.pattern(&format!("?s {} ?order", term("sectionOrder")), 2),
                 view.pattern(&format!("?s {} ?route", term("chapterRoute")), 3),
                 view.pattern(
                     &format!("?s <{DCT_DESCRIPTION}> ?description"),
                     4
+                ),
+                view.pattern(
+                    &format!("?s {} ?declaration", term("chapterDeclaration")),
+                    5
                 ),
             ))
             .await?;
@@ -78,6 +86,7 @@ impl ChapterCatalogue {
                 description: row.get("description").map(text).transpose()?,
                 route: ChapterRoute::try_new(&route(&row["route"])?)
                     .with_context(|| format!("chapter {iri}"))?,
+                declaration: row.get("declaration").map(named).transpose()?,
                 iri,
             });
         }
@@ -103,7 +112,7 @@ impl ChapterCatalogue {
                 "SELECT DISTINCT ?s ?label ?order ?chapter ?class \
                  ?description WHERE {{ {} {} {} {} OPTIONAL {{ {} }} OPTIONAL \
                  {{ {} }} }} ORDER BY ?order ?s",
-                view.pattern(&format!("?s a {}", term("Section")), 0),
+                Self::declared(view, "Section", "CustomSection"),
                 view.pattern(&format!("?s <{RDFS_LABEL}> ?label"), 1),
                 view.pattern(&format!("?s {} ?order", term("sectionOrder")), 2),
                 view.pattern(&format!("?s {} ?chapter", term("sectionOf")), 3),
@@ -143,6 +152,20 @@ impl ChapterCatalogue {
             });
         }
         Ok(sections)
+    }
+
+    /// The engine's own chapters or sections, of class `builtin`, and the
+    /// custom ones a configured website declared and GraphArch accepted,
+    /// of class `custom`. A website's own `ga:Chapter` declaration is read
+    /// only through the custom chapter accepted from it, so an invalid one
+    /// is a quality issue rather than a failed build.
+    fn declared(view: &RevisionView, builtin: &str, custom: &str) -> String {
+        format!(
+            "{{ {} FILTER(STRSTARTS(STR(?s), \"{}\")) }} UNION {{ {} }}",
+            view.pattern(&format!("?s a {}", term(builtin)), 0),
+            crate::publication::NAMESPACE,
+            view.pattern(&format!("?s a {}", term(custom)), 6),
+        )
     }
 
     /// Chapters in header tab order.

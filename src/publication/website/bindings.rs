@@ -24,12 +24,24 @@ pub(crate) async fn bind(
     target: &str,
 ) -> Result<()> {
     crate::publication::collect::adr::collect(dataset, writer, project).await?;
-    crate::publication::document::code::document(
-        dataset,
-        writer,
-        &NamedNode::new(project)?,
+    // A profile that omits Code keeps the repository facts for Repository,
+    // but no Code pages are written from them.
+    let (omitted, _) = crate::publication::chapter::OmittedChapters::of_target(
+        &RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_collected_for(project).await?,
+        ),
+        &NamedNode::new(target)?,
     )
     .await?;
+    if omitted.shows(&crate::publication::chapter::ChapterIri::code()) {
+        crate::publication::document::code::document(
+            dataset,
+            writer,
+            &NamedNode::new(project)?,
+        )
+        .await?;
+    }
     crate::publication::document::publication_inventory::document(
         dataset, project, writer,
     )

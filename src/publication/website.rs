@@ -6,20 +6,29 @@ mod native_models;
 mod pages;
 pub(crate) use pages::SitePages;
 mod bindings;
+mod custom_chapters;
 mod data_chapter;
 mod navigation;
 pub(crate) use bindings::{LICENCE_ROLE, bind};
 use {
     super::{
         assembly::Assembler,
+        chapter::{ChapterIri, OmittedChapters},
         collect::{Collector, RdfFile, collect_all},
         dataset::Dataset,
         plan::{ResolvedPlan, TargetPlanner},
+        repository::{
+            ForgeAccess,
+            RepositoryDiscoverer,
+            RepositoryRecord,
+            RustSource,
+        },
         site_issue::SiteIssue,
         view::RevisionView,
         writer::GraphWriter,
     },
     anyhow::{Result, ensure},
+    custom_chapters::CustomChapters,
     data_chapter::DataChapter,
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
@@ -36,7 +45,8 @@ pub struct CollectedWebsite {
 /// Build a website plan from a bounded documentation tree and RDF definitions.
 /// Hidden and underscore-prefixed directories are excluded from discovery.
 /// Supported sources are Markdown pages, SVG/PNG/JPEG images, and `.ttl`/`.txt`
-/// downloads plus CNAME.
+/// downloads plus CNAME. The Code and Repository chapters are read from Git
+/// and package manifests only, without asking the forge API.
 pub async fn collect(
     source: &Path,
     definitions: &Path,
@@ -44,13 +54,39 @@ pub async fn collect(
     target: &str,
     concurrency: usize,
 ) -> Result<CollectedWebsite> {
-    collect_with_asset_factory(
+    collect_from_forge(
+        source,
+        definitions,
+        project,
+        target,
+        concurrency,
+        false,
+    )
+    .await
+}
+
+/// [`collect`], asking the forge API for repository facts unless
+/// `offline`.
+pub async fn collect_from_forge(
+    source: &Path,
+    definitions: &Path,
+    project: &str,
+    target: &str,
+    concurrency: usize,
+    offline: bool,
+) -> Result<CollectedWebsite> {
+    collect_with_access(
         source,
         definitions,
         project,
         target,
         concurrency,
         &super::collect::default_http_image_factory,
+        if offline {
+            ForgeAccess::Offline
+        } else {
+            ForgeAccess::Online
+        },
     )
     .await
 }
@@ -66,6 +102,27 @@ pub async fn collect_with_asset_factory(
     concurrency: usize,
     asset_factory: &super::collect::AssetCollectorFactory<'_>,
 ) -> Result<CollectedWebsite> {
+    collect_with_access(
+        source,
+        definitions,
+        project,
+        target,
+        concurrency,
+        asset_factory,
+        ForgeAccess::Offline,
+    )
+    .await
+}
+
+pub(crate) async fn collect_with_access(
+    source: &Path,
+    definitions: &Path,
+    project: &str,
+    target: &str,
+    concurrency: usize,
+    asset_factory: &super::collect::AssetCollectorFactory<'_>,
+    forge: ForgeAccess,
+) -> Result<CollectedWebsite> {
     collect_with_configuration(
         source,
         definitions,
@@ -74,15 +131,16 @@ pub async fn collect_with_asset_factory(
         concurrency,
         asset_factory,
         SourceConfiguration {
-            collector:        Arc::new(RdfFile::new(
+            collector: Arc::new(RdfFile::new(
                 project,
                 "urn:grapharch:website-definitions",
                 definitions.to_owned(),
             )?),
-            data_root:        DataRoot::SourceTree,
-            mkdocs_metadata:  false,
-            repository:       None,
+            data_root: DataRoot::SourceTree,
+            mkdocs_metadata: false,
+            repository: None,
             extra_collectors: Vec::new(),
+            forge,
         },
     )
     .await
@@ -105,6 +163,8 @@ pub(crate) struct SourceConfiguration {
     pub mkdocs_metadata:  bool,
     pub repository:       Option<Arc<super::collect::git::RepositoryScan>>,
     pub extra_collectors: Vec<Arc<dyn Collector>>,
+    /// Whether the Code and Repository chapters may ask the forge API.
+    pub forge:            ForgeAccess,
 }
 
 pub(crate) async fn collect_with_configuration(
@@ -129,10 +189,17 @@ pub(crate) async fn collect_with_configuration(
         );
         let project_id = NamedNode::new(project)?;
         let target_id = NamedNode::new(target)?;
-        // bounded: one per omitted chapter value, and one title.
+        // bounded: one per omitted chapter value, chapter declaration
+        // problem, and one title.
         let mut issues = Vec::new();
-        let data = if DataChapter::shown(&view, &target_id, &mut issues).await?
-        {
+        let (omitted, invalid) =
+            OmittedChapters::of_target(&view, &target_id).await?;
+        issues.extend(
+            invalid.into_iter().map(|value| {
+                SiteIssue::InvalidOmittedChapter { value: value.0 }
+            }),
+        );
+        let data = if omitted.shows(&ChapterIri::data()) {
             Some(
                 pages::SitePages {
                     source:          &source,
@@ -165,6 +232,15 @@ pub(crate) async fn collect_with_configuration(
             "website exceeds 64 explicit auxiliary collectors"
         );
         work.extend(configuration.extra_collectors);
+        work.extend(
+            repository_collectors(
+                &source,
+                &project_id,
+                &omitted,
+                configuration.forge,
+            )
+            .await?,
+        );
         if let Some(repository) = &configuration.repository {
             work.push(repository.provenance.clone());
         }
@@ -294,9 +370,15 @@ pub(crate) async fn collect_with_configuration(
                 )
                 .await?;
         }
+        CustomChapters::bind(&dataset, &writer, &project_id, &mut issues)
+            .await?;
         let issues = issues
             .into_iter()
-            .map(|issue| (issue, target_id.clone()))
+            .map(|issue| {
+                let reference =
+                    issue.declaration().unwrap_or(&target_id).clone();
+                (issue, reference)
+            })
             .collect::<Vec<_>>(); // bounded: as above.
         SiteIssue::record(&issues, &dataset, &writer, project).await?;
         let source_view = RevisionView::new(
@@ -327,4 +409,50 @@ pub(crate) async fn collect_with_configuration(
     drop(writer);
     worker.await??;
     Ok(CollectedWebsite { dataset, plan: result? })
+}
+
+/// The collectors of the Code and Repository chapters, as a
+/// zero-configuration build has them: the Rust sources and the repository
+/// facts of the repository enclosing `source`. A chapter the profile omits
+/// is not collected; the repository facts are kept for Code's deliverables
+/// when only Repository is omitted, and the website then shows no
+/// Repository chapter.
+async fn repository_collectors(
+    source: &Path,
+    project: &NamedNode,
+    omitted: &OmittedChapters,
+    forge: ForgeAccess,
+) -> Result<Vec<Arc<dyn Collector>>> {
+    let code = omitted.shows(&ChapterIri::code());
+    let repository = omitted.shows(&ChapterIri::repository());
+    let mut collectors: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: two.
+    if !code && !repository {
+        return Ok(collectors);
+    }
+    let facts = RepositoryDiscoverer::new(forge).discover(source).await;
+    // Content outside any Git repository and without a package manifest
+    // documents no repository.
+    if facts.git.is_none() && !facts.has_package() {
+        return Ok(collectors);
+    }
+    let root = facts
+        .git
+        .as_ref()
+        .map_or_else(|| source.to_owned(), |git| git.root.clone());
+    anyhow::ensure!(root.is_absolute(), "invalid repository path");
+    // Named by the project, not the checkout's location, so a build in
+    // another directory is the same publication.
+    let origin = format!("{}#repository", project.as_str());
+    if code &&
+        let Some(rust) =
+            RustSource::new(project.clone(), &root, origin.clone(), &facts)
+    {
+        collectors.push(Arc::new(rust));
+    }
+    collectors.push(Arc::new(RepositoryRecord::new(
+        project.clone(),
+        origin,
+        facts,
+    )));
+    Ok(collectors)
 }

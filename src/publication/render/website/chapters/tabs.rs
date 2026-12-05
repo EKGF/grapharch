@@ -14,6 +14,9 @@ pub(in crate::publication::render::website) enum ActiveChapter<'a> {
     Page(&'a str),
     /// A page of the repository area.
     Repository,
+    /// A page that belongs to a chapter without being one of its pages,
+    /// such as the chapter's quality-issues report.
+    Chapter(&'a ChapterIri),
 }
 
 /// Which generated tabs a header shows.
@@ -37,6 +40,7 @@ impl Chapters {
                 )
             },
             ActiveChapter::Repository => Some(ChapterIri::repository()),
+            ActiveChapter::Chapter(chapter) => Some(chapter.clone()),
         }
     }
 
@@ -57,7 +61,7 @@ impl Chapters {
                 (tabs.documentation || self.shortcuts.route(chapter).is_some()) &&
                     self.present.contains(chapter)
             } else if *chapter == ChapterIri::repository() {
-                tabs.repository
+                tabs.repository && self.omitted.shows(chapter)
             } else {
                 self.present.contains(chapter)
             }

@@ -43,3 +43,7 @@ body.theme-repository{font-size:var(--body-size,inherit)}
 .repository-footer .repository-wordmark{color:var(--footer-text,inherit)}.repository-footer-notes p{margin:0 0 4px}.repository-footer-notes .site-footer-social{display:flex;gap:12px;margin-bottom:6px}
 .repository-title{align-items:flex-start}.repository-title .repository-wordmark{padding-left:0;padding-right:0}
 .repository-sidebar nav a{overflow-wrap:normal;word-break:normal}.repository-sidebar nav summary::before{left:0;width:14px}.repository-sidebar-content>.repository-eyebrow~.repository-eyebrow{margin-top:28px}@media(max-width:760px){.repository-sidebar nav>ul{margin-left:-11px}.repository-sidebar nav summary>a{padding-left:11px}}
+
+/* A chapter's quality-issues report: the sidebar's last item, below a rule
+   that starts on the sidebar text line. */
+.repository-sidebar .chapter-quality{margin-top:24px}.repository-sidebar .chapter-quality hr{border:0;border-top:1px solid var(--line);margin:0 0 8px 14px}@media(max-width:760px){.repository-sidebar .chapter-quality{margin-top:0}.repository-sidebar .chapter-quality hr{display:none}}

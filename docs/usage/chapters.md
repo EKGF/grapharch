@@ -351,7 +351,7 @@ specification, at the route of the file that declares it.
   ontology's Overview as well.
 
 Membership problems are quality issues: they appear on the file's page, in
-the build log and in the quality-issues report, and `--strict` fails the
+the build log and in the Data chapter's quality-issues report, and `--strict` fails the
 build after the site is written. By code:
 
 | Code | Meaning |
@@ -421,12 +421,20 @@ which retrieves every listed distribution and regenerates
 ## Configured websites
 
 A website configured with a `ga:Project` and website `ga:Target`, with its
-own navigation, has the same Data chapter. The RDF files beneath its content
-root, apart from the definitions file, are collected as Data pages instead
-of downloads, each at its one home: an ontology under Data → Ontologies with
-its Overview and specification, other RDF data under Data → Datasets. A
-Markdown link to such a file leads to its page, whose **Distribution**
-section links the file itself.
+own navigation, has the same chapters as a zero-configuration build:
+Documentation, Code, Data and Repository, each generated in the same way.
+Its authored pages are Documentation; authored primary navigation stands in
+for the Documentation tab, and the Code, Data and Repository tabs follow it.
+Code and Repository are read from the Git repository that encloses the
+content root, so a site whose content is in `docs/` documents the crate
+and the repository around it. `publication build-site --offline` reads
+them from Git and package manifests only, without the forge API.
+
+The RDF files beneath its content root, apart from the definitions file,
+are collected as Data pages instead of downloads, each at its one home: an
+ontology under Data → Ontologies with its Overview and specification, other
+RDF data under Data → Datasets. A Markdown link to such a file leads to its
+page, whose **Distribution** section links the file itself.
 
 When a target of the project already builds a file's specification with
 [`ga:ontologySource`](specification-renderer.md#document-reused-vocabulary),
@@ -435,15 +443,71 @@ configured destination, such as `spec/develop/`, which shares the site's
 chrome in the same way, and no second specification is generated. The
 GraphArch documentation does this for its publication ontology.
 
-A profile that must not show the Data chapter omits it explicitly:
+### Omitting a chapter
+
+Every built-in chapter is shown unless the profile omits it:
 
 ```turtle
-doc:profile ga:omitChapter ga:DataChapter .
+doc:profile ga:omitChapter ga:CodeChapter, ga:RepositoryChapter .
 ```
 
-Only `ga:DataChapter` can be omitted; any other `ga:omitChapter` value is
-ignored and reported as `invalid-omitted-chapter`. Without the statement
-the chapter is shown.
+`ga:DocumentationChapter`, `ga:CodeChapter`, `ga:DataChapter` and
+`ga:RepositoryChapter` can be omitted. An omitted Code or Data chapter is
+not generated; an omitted Repository chapter has no tab or pages, though
+its facts still describe Code's deliverables; an omitted Documentation
+chapter has no tab, while its pages stay reachable from the home page and
+the navigation. Any other `ga:omitChapter` value is ignored and reported as
+`invalid-omitted-chapter`.
+
+### Custom chapters
+
+The definitions can declare chapters of their own, shown as tabs among the
+built-in ones. A custom chapter holds authored pages, grouped in sections
+that name the files or folders of their pages, relative to the content
+root, with `ga:sectionPath`:
+
+```turtle
+doc:handbook a ga:Chapter ;
+    rdfs:label "Handbook" ;
+    dct:description "How to run a harbour."@en ;
+    ga:chapterRoute "handbook/" ;
+    ga:sectionOrder 25 .
+doc:handbook-practice a ga:Section ;
+    rdfs:label "Practice" ;
+    ga:sectionOf doc:handbook ;
+    ga:sectionOrder 10 ;
+    ga:sectionPath "handbook" .
+```
+
+`ga:sectionOrder` places the tab among the built-in chapters (Documentation
+10, Code 20, Data 30, Repository 40) and the section in the sidebar. The
+folder's `README.md` or `index.md` heads its section, else its first page in
+path order; the section's other pages are beneath it. When one of the
+chapter's pages has the chapter's route, as the folder's README does here,
+it is the chapter's landing page; otherwise a landing page listing the
+sections is generated there. A page in a section is no longer a
+Documentation page. A website declares at most 8 chapters and 32 sections
+of its own.
+
+A declaration is never fatal. Each problem is a quality issue, and the
+fallback is applied:
+
+| Problem | Fallback | Code |
+| --- | --- | --- |
+| no `rdfs:label` or `dct:title`, or several | the IRI's last segment, or the first label | `invalid-chapter-declaration` |
+| no `ga:chapterRoute`, or an invalid one | a route from the label, such as `handbook/` | `invalid-chapter-declaration` |
+| a route another chapter or another page has | the first free route numbered `-2`, `-3`, … beside it | `invalid-chapter-declaration` |
+| no `ga:sectionOrder`, several, or not an integer | 35 for a chapter, after Data; the smallest; or the section's position | `invalid-chapter-declaration` |
+| a section of an undeclared chapter, or of several | omitted, or the first chapter by IRI | `invalid-chapter-declaration` |
+| a `ga:sectionPath` that is absolute, empty, uses `..` or names no page | ignored | `invalid-chapter-declaration` |
+| a page two sections name | it stays in the first, by tab and sidebar order | `invalid-chapter-declaration` |
+| a chapter without any section with pages | the chapter is omitted | `empty-chapter` (an error) |
+
+GraphArch records each accepted chapter as a `ga:CustomChapter`, and each
+section as a `ga:CustomSection`, which the chapter catalogue reads beside
+the built-in chapters; `ga:chapterDeclaration` links it to the declaration.
+
+### Site title
 
 The project's `dct:title`, else the target's, names the publisher of
 generated specifications; without either, "Untitled website" is used and
@@ -648,3 +712,24 @@ the Documentation tab, unless a project home page moved the README; the
 Specs, Code and Data tabs follow it, then Repository. A
 `"sidebar"` tree replaces the Documentation sidebar only. Code and Data keep
 their generated sidebars.
+
+## Quality issues per chapter
+
+Each chapter with quality issues ends its sidebar with **Quality issues
+(N)**, below a rule, linking that chapter's report, such as
+`quality-issues-data.html`. A chapter without issues has no such item. An
+issue belongs to the chapter of the page it concerns: the page of its
+fragment, of its source file or of the subject it names. Issues about a
+custom chapter's own declaration are that chapter's.
+
+Issues that concern no page, such as a site-wide setting or a declaration
+GraphArch could not accept, and issues about the repository facts are
+listed in the **Repository** chapter's report: Repository describes the
+project as a whole, so checks of the repository's own setup, such as its
+`CODEOWNERS` or `.github/` configuration, belong there too. A site without
+a Repository chapter lists them under Documentation.
+
+The complete report, `quality-issues.html`, lists every issue of the build.
+No page links it; the build's summary line names it, for a reviewer or a CI
+log, and `documentation.nq` and the publication manifest retain every issue
+as data.

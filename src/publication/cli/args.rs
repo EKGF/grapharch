@@ -37,6 +37,10 @@ pub struct BuildSiteArgs {
     /// Required whenever the target renders a PDF.
     #[arg(long, value_parser = edition)]
     pub(super) edition:     Option<Edition>,
+    /// Never ask the forge API for the Code and Repository chapters; use
+    /// Git and package manifests only.
+    #[arg(long)]
+    pub(super) offline:     bool,
 }
 
 /// Inputs for an ontology-family build.

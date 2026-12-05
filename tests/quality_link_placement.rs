@@ -1,5 +1,6 @@
-//! A site with quality issues links its report exactly once on a chapter
-//! page, inside the footer, and not at all on the home page.
+//! A site with quality issues links each chapter's report once, as the
+//! last item of that chapter's sidebar; no footer and no page links the
+//! complete report.
 use {anyhow::Result, std::path::Path, tokio::process::Command};
 
 const DEFINITIONS: &str = r#"
@@ -17,40 +18,58 @@ fn write(root: &Path, path: &str, body: &str) {
     std::fs::write(path, body).unwrap();
 }
 
-/// Where the report is linked in `html`: (inside the footer, elsewhere).
-fn placements(html: &str) -> (usize, usize) {
-    let footer = html.find("<footer").unwrap_or(html.len());
-    let links = html
-        .match_indices("quality-issues.html\"")
-        .map(|(at, _)| at);
-    links.fold((0, 0), |(inside, outside), at| {
-        if at > footer {
-            (inside + 1, outside)
-        } else {
-            (inside, outside + 1)
-        }
-    })
+/// How often `html` links the complete report, and how often its
+/// Documentation report: (inside the sidebar, elsewhere).
+fn placements(html: &str) -> (usize, (usize, usize)) {
+    let complete = html.matches("quality-issues.html\"").count();
+    let aside = html.find("<aside").unwrap_or(html.len());
+    let end = html[aside..]
+        .find("</aside>")
+        .map_or(aside, |at| aside + at);
+    let chapter = html
+        .match_indices("quality-issues-documentation.html\"")
+        .map(|(at, _)| at)
+        .fold((0, 0), |(inside, outside), at| {
+            if at > aside && at < end {
+                (inside + 1, outside)
+            } else {
+                (inside, outside + 1)
+            }
+        });
+    (complete, chapter)
 }
 
 fn assert_placement(site: &Path, chapter: &str) -> Result<()> {
+    let page = std::fs::read_to_string(site.join(chapter))?;
+    assert_eq!(
+        placements(&page),
+        (0, (1, 0)),
+        "a page links its chapter's report once, in its sidebar, and never \
+         the complete report"
+    );
+    // The item is the sidebar's last.
+    let item = page.find("class=\"chapter-quality\"").unwrap();
+    let rest = &page[item..page[item..].find("</aside>").unwrap() + item];
+    assert!(!rest.contains("<li><a") || rest.matches("<li><a").count() == 1);
     let home = std::fs::read_to_string(site.join("index.html"))?;
     assert_eq!(
-        placements(&home),
-        (0, 0),
-        "the home page links no report"
+        placements(&home).0,
+        0,
+        "the home page links no complete report"
     );
-    let chapter = std::fs::read_to_string(site.join(chapter))?;
-    assert_eq!(
-        placements(&chapter),
-        (1, 0),
-        "a chapter links the report once, in its footer"
+    assert!(
+        !home.contains("<footer") ||
+            !home[home.find("<footer").unwrap()..]
+                .contains("quality-issues")
     );
     assert!(site.join("quality-issues.html").is_file());
+    assert!(site.join("quality-issues-documentation.html").is_file());
     Ok(())
 }
 
 #[tokio::test]
-async fn a_configured_site_links_its_report_once_in_the_footer() -> Result<()> {
+async fn a_configured_site_links_its_chapter_report_in_the_sidebar()
+-> Result<()> {
     let root = tempfile::tempdir()?;
     write(root.path(), "project.ttl", DEFINITIONS);
     write(
@@ -78,6 +97,7 @@ async fn a_configured_site_links_its_report_once_in_the_footer() -> Result<()> {
         ])
         .arg("--output-root")
         .arg(root.path().join("out"))
+        .arg("--offline")
         .output()
         .await?;
     assert!(
@@ -89,7 +109,8 @@ async fn a_configured_site_links_its_report_once_in_the_footer() -> Result<()> {
 }
 
 #[tokio::test]
-async fn a_repository_site_links_its_report_once_in_the_footer() -> Result<()> {
+async fn a_repository_site_links_its_chapter_report_in_the_sidebar()
+-> Result<()> {
     let root = tempfile::tempdir()?;
     write(
         root.path(),

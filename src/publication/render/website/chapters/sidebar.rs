@@ -25,6 +25,17 @@ impl Chapters {
         let Some(chapter) = self.chapter(active) else {
             return Ok(None)
         };
+        self.sidebar_of(chapter, active, prefix).map(Some)
+    }
+
+    /// The sidebar of `chapter`, with `active` current when it is one of
+    /// the chapter's pages.
+    pub(in crate::publication::render::website) fn sidebar_of(
+        &self,
+        chapter: &crate::publication::chapter::ChapterIri,
+        active: &str,
+        prefix: &str,
+    ) -> Result<String> {
         let mut ancestors = BTreeSet::new(); // bounded: MAX_DEPTH + 2 pages.
         let mut cursor = Some(active);
         while let Some(id) = cursor {
@@ -62,10 +73,10 @@ impl Chapters {
             );
             groups.push_str(&group(&heading, &section.label, &items));
         }
-        Ok(Some(format!(
+        Ok(format!(
             "<div class=\"section-sidebar\" data-section=\"{}\">{groups}</div>",
             esc(chapter.as_str())
-        )))
+        ))
     }
 
     fn item(
