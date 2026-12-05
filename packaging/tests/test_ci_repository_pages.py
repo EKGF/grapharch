@@ -17,15 +17,10 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertIsNotNone(match, f"Missing {name} job")
         return match.group(1)
 
-    def test_installer_uses_a_release_with_repository_sections(self):
+    def test_installer_follows_the_latest_action_and_generator(self):
         workflow = WORKFLOW.read_text()
-        pin = re.search(
-            r"uses: EKGF/grapharch@[0-9a-f]{40} # v(\d+)\.(\d+)\.(\d+)$",
-            workflow,
-            re.MULTILINE,
-        )
-        self.assertIsNotNone(pin)
-        self.assertGreaterEqual(tuple(map(int, pin.groups())), (0, 2, 41))
+        self.assertIn('uses: EKGF/grapharch@main', workflow)
+        self.assertNotRegex(workflow, r'uses: EKGF/grapharch@[0-9a-f]{40}')
 
     def test_build_checks_out_event_revision_and_uploads_only_the_site(self):
         workflow = WORKFLOW.read_text()
@@ -44,7 +39,7 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertIn('["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"]]', workflow)
         self.assertIn('repository["visibility"] == "public"', workflow)
         self.assertIn('repository["default_branch"]', workflow)
-        self.assertIn("github.event_name == 'push' || github.event_name == 'workflow_dispatch'", workflow)
+        self.assertIn("github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'", workflow)
         self.assertIn("if: needs.build.outputs.publish == 'true'", workflow)
         build = self.job(workflow, "build")
         deployment = self.job(workflow, "deploy")
