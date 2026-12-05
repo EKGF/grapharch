@@ -34,7 +34,8 @@ fn retained(link: &str) -> String {
                       height=\"800\" viewBox=\"0 0 400 800\" \
                       role=\"img\"><desc>UML class diagram of Class.</desc><a \
                       href=\"./grapharch-node/n0\" data-ouc-hitbox=\"0 0 400 \
-                      800\"><rect width=\"400\" height=\"800\"/></a></svg>"
+                      800\"><rect width=\"400\" height=\"800\" \
+                      fill=\"#E9EDFF\"/></a></svg>"
             .into(),
     })
     .unwrap()
@@ -66,7 +67,7 @@ fn tall_pdf_drawings_have_a_physical_height_budget_and_text_links() {
     let output = typst(&retained("#class")).unwrap();
     assert!(output.contains("calc.min(size.width * 1.0, 210pt)"));
     assert!(!output.contains("#ga-table") && !output.contains("#par[SHACL"));
-    assert!(!output.contains("grapharch-node"));
+    assert!(!output.contains("./grapharch-node/"));
 }
 #[test]
 fn pdf_diagram_note_stays_inside_the_unbreakable_figure() {
@@ -162,8 +163,9 @@ async fn diagram_link_survives_native_compilation(
     tokio::fs::write(
         root.path().join("main.typ"),
         format!(
-            "#let ga-diagram-note = true\n#set page(width: 500pt, height: \
-             600pt, margin: 25pt)\n{diagram}\n#pagebreak()\n= Interpretation \
+            "#let ga-theme = (diagram_focus_fill: rgb(\"#e9edff\"),)\n#let \
+             ga-diagram-note = true\n#set page(width: 500pt, height: 600pt, \
+             margin: 25pt)\n{diagram}\n#pagebreak()\n= Interpretation \
              <grapharch-diagram-note>\n"
         ),
     )
@@ -187,4 +189,14 @@ async fn diagram_link_survives_native_compilation(
         "a diagram-only destination must survive as a PDF link annotation"
     );
     Ok(())
+}
+
+#[test]
+fn pdf_theme_bindings_do_not_retain_resource_urls_as_image_attributes() {
+    let source = retained("#class")
+        .replace("urn:test:class", "https://example.org/Class");
+    let output =
+        typst(&source).expect("HTTP resource identities are passive metadata");
+    assert!(!output.contains("https://example.org/Class"));
+    assert!(output.contains("ga-theme.diagram_focus_fill.to-hex()"));
 }

@@ -52,7 +52,7 @@ fn projection() -> Projection {
     }
 }
 
-const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg"><g font-family="sans-serif"><a title="expression-1"><rect fill="#FFF"/><text fill="#000" font-family="Arial">r</text></a><a title="http://www.w3.org/2001/XMLSchema#string"><rect fill="#FFF"/></a><a title="urn:a:Focus"><rect fill="#E9EDFF"/></a><a title="urn:b:Imported"><rect fill="#FFF"/></a><a title="unknownDomain"><rect fill="#FFF"/></a></g></svg>"##;
+const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg"><g font-family="sans-serif"><a data-grapharch-node="n0"><rect fill="#FFF"/><text fill="#000" font-family="Arial">r</text></a><a data-grapharch-node="n1"><rect fill="#FFF"/></a><a data-grapharch-node="n2"><rect fill="#E9EDFF"/></a><a data-grapharch-node="n3"><rect fill="#FFF"/></a><a data-grapharch-node="unknownDomain"><rect fill="#FFF"/></a></g></svg>"##;
 
 #[test]
 fn every_box_takes_the_fill_of_its_role_and_text_the_theme_font() {

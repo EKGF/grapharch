@@ -180,9 +180,9 @@ async fn an_overlay_theme_registry_exclusion_and_disabled_diagrams_apply()
 }
 
 /// The control for the disabled renderer: the same build without
-/// `ga:disableRenderer` needs the PlantUML launcher this `PATH` lacks.
+/// `ga:disableRenderer` still draws natively without external tools.
 #[tokio::test]
-async fn without_the_switch_class_diagrams_need_plantuml() -> Result<()> {
+async fn without_the_switch_class_diagrams_use_native_svg() -> Result<()> {
     let overlay = fixture_overlay().replace(
         " ;\n    ga:disableRenderer ga:OwlClassDiagramRenderer .",
         " .",
@@ -190,12 +190,11 @@ async fn without_the_switch_class_diagrams_need_plantuml() -> Result<()> {
     assert!(!overlay.contains("disableRenderer"));
     let root = project(Some(&overlay));
     let result = build(root.path()).await?;
-    assert!(!result.status.success());
-    assert!(
-        stderr(&result).to_lowercase().contains("plantuml"),
-        "{}",
-        stderr(&result)
-    );
+    assert!(result.status.success(), "{}", stderr(&result));
+    let graph = std::fs::read_to_string(
+        root.path().join("output/grapharch/documentation.nq"),
+    )?;
+    assert!(graph.contains("owl-uml-class-diagram-svg"));
     Ok(())
 }
 

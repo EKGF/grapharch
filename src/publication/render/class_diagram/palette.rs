@@ -5,7 +5,12 @@
 //! theme's diagram font, when the Typst theme dictionary is in scope. No
 //! retained SVG text is evaluated as Typst source.
 use {
-    crate::publication::document::class_diagram::{Node, NodeKind, Projection},
+    crate::publication::document::class_diagram::{
+        Node,
+        NodeKind,
+        Projection,
+        svg,
+    },
     anyhow::{Result, ensure},
     std::{collections::BTreeMap, ops::Range},
 };
@@ -75,11 +80,7 @@ pub(super) struct ThemedSvg {
 
 impl ThemedSvg {
     pub fn new(projection: &Projection, svg: &str) -> Result<Self> {
-        let nodes: BTreeMap<String, &Node> = projection
-            .diagram
-            .nodes()
-            .map(|node| (node.id.clone(), node))
-            .collect(); // bounded: thirty-seven nodes.
+        let nodes: BTreeMap<String, &Node> = svg::nodes(&projection.diagram); // bounded: retained diagram node budget.
         let document = roxmltree::Document::parse(svg)?;
         let mut replacements = Vec::new();
         for element in document.descendants().filter(|n| n.is_element()) {
@@ -95,8 +96,9 @@ impl ThemedSvg {
             if !element.has_tag_name("a") {
                 continue;
             }
-            let Some(node) =
-                element.attribute("title").and_then(|name| nodes.get(name))
+            let Some(node) = element
+                .attribute("data-grapharch-node")
+                .and_then(|name| nodes.get(name))
             else {
                 continue;
             };

@@ -47,6 +47,17 @@ pub(crate) fn safe_link(value: &str) -> Result<()> {
     Ok(())
 }
 
+/// Opaque node identities shared by the publication adapter and its theme.
+pub(crate) fn nodes(
+    diagram: &super::Diagram,
+) -> std::collections::BTreeMap<String, &super::Node> {
+    plantuml_source::PlantUmlSource::index(diagram)
+        .into_values()
+        .enumerate()
+        .map(|(index, node)| (format!("n{index}"), node))
+        .collect() // bounded: retained diagram node budget.
+}
+
 pub(crate) fn draw(projection: &Projection, links: bool) -> Result<String> {
     let mut result = projection.svg.clone();
     for (index, node) in
@@ -71,15 +82,21 @@ pub(crate) fn draw(projection: &Projection, links: bool) -> Result<String> {
                     Some(link) => {
                         safe_link(link)?;
                         format!(
-                            "{name}=\"{}\" title=\"{}\"",
+                            "{name}=\"{}\" title=\"{}\" \
+                             data-grapharch-node=\"n{index}\"",
                             xml(link),
                             xml(&node.id)
                         )
                     },
-                    None => format!("title=\"{}\"", xml(&node.id)),
+                    None => {
+                        format!(
+                            "title=\"{}\" data-grapharch-node=\"n{index}\"",
+                            xml(&node.id)
+                        )
+                    },
                 }
             } else {
-                format!("title=\"{}\"", xml(&node.id))
+                format!("data-grapharch-node=\"n{index}\"")
             };
             result = result.replace(&original, &replacement);
         }
