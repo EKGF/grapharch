@@ -113,7 +113,8 @@ html body.ekgf-documentation .project-hero-introduction{margin:1.5rem 0 2rem;pad
 html body.ekgf-documentation .project-hero-introduction .project-container{margin:0;max-width:none}
 html body.ekgf-documentation .site-layout article .project-hero-introduction h1{margin:0;font-size:2rem;font-weight:700;letter-spacing:0;line-height:1.2;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
 html body.ekgf-documentation .project-hero-introduction p,html body.ekgf-documentation .project-hero-introduction p:first-child:not(:has(a)){margin:.5rem 0 0;max-width:none;font-size:.875rem;line-height:1.4;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.9)}
-html body.ekgf-documentation .project-section{padding:3rem 0;border:0;background:none}
+html body.ekgf-documentation .project-section{padding:0;border:0;background:none}
+html body.ekgf-documentation>.project-layout .project-section{padding-block:3rem}
 /* Landing pages use the same grid as the documentation header and footer.
    Keep the grid on the layout, so cards and prose cannot opt out of it. */
 html body.ekgf-documentation>.project-layout{max-width:var(--grid-width);width:100%;margin-inline:auto;padding-inline:.7rem;box-sizing:border-box}
