@@ -136,6 +136,8 @@ fn sparql_and_turtle_share_token_classes() {
 fn html_and_pdf_carry_the_turtle_token_colours() {
     let rendered_html = html(TURTLE, "turtle").unwrap();
     let rendered_typst = typst(TURTLE, "turtle").unwrap();
+    let document = scraper::Html::parse_fragment(&rendered_html);
+    let spans = scraper::Selector::parse("code span").unwrap();
     // Turtle has no command or function names; those are tested separately.
     for class in TokenClass::ALL
         .into_iter()
@@ -144,7 +146,13 @@ fn html_and_pdf_carry_the_turtle_token_colours() {
         let Color { r, g, b, .. } = class.color();
         let hex = format!("#{r:02x}{g:02x}{b:02x}");
         assert!(
-            rendered_html.contains(&format!("color:{hex}\"")),
+            document.select(&spans).any(|span| {
+                span.value().attr("style").is_some_and(|style| {
+                    style.split(';').any(|declaration| {
+                        declaration == format!("color:{hex}")
+                    })
+                })
+            }),
             "HTML lacks {class:?}"
         );
         assert!(
