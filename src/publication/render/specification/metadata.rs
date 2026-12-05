@@ -90,6 +90,7 @@ pub(in crate::publication::render) async fn header(
     let attached_pdf = plan
         .pdf_file
         .as_deref()
+        .map(|file| plan.pdf_link.as_deref().unwrap_or(file))
         .map(|name| {
             super::super::pdf_download::link(
                 name,

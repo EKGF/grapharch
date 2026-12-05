@@ -24,6 +24,29 @@ pub(crate) const TAXONOMIES: &str = "data/taxonomies/";
 /// page: `spec/<slug>/`, or `spec/<slug>/<version>/` for one of several
 /// versions.
 pub(crate) const SPECIFICATIONS: &str = "spec/";
+/// The directory of every specification's PDF edition.
+pub(crate) const PDFS: &str = "pdf/";
+
+/// The site route of a specification's PDF edition: `pdf/<slug>.pdf`, or
+/// `pdf/<slug>-<version>.pdf` for one of several versions.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PdfRoute(String);
+
+impl PdfRoute {
+    pub(crate) fn new(slug: &str, version: Option<&str>) -> Self {
+        Self(match version {
+            Some(version) => format!("{PDFS}{slug}-{version}.pdf"),
+            None => format!("{PDFS}{slug}.pdf"),
+        })
+    }
+
+    /// The route, relative to the site root.
+    pub(crate) fn as_str(&self) -> &str { &self.0 }
+
+    /// The link to the PDF from a page `up` levels below the site root,
+    /// written as `../` repeated.
+    pub(crate) fn href(&self, up: &str) -> String { format!("{up}{}", self.0) }
+}
 
 /// Escape one segment: `[A-Za-z0-9._-]` kept, every other byte as `~hh`, a
 /// segment of only dots with its first dot escaped and an empty segment as
