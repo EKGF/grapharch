@@ -1048,7 +1048,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1868,7 +1868,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7518b930f6aeb75e871d32ce873c2ae46e35cef19b5a0b039d4337f651d897cd"
 dependencies = [
  "bstr",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.1",
 ]
 
 [[package]]
@@ -3377,9 +3377,9 @@ checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 
 [[package]]
 name = "inference-engine"
-version = "0.1.0-alpha.17"
+version = "0.1.0-alpha.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09b7324d791e71d363e02645f995f486f18f7ea5bf9c5d18fe63ed7bcf6f3fb0"
+checksum = "e4e0dec4cc690a4b29c7fba53a4eb086ad7e1173ed6906e792fe49c726ea999c"
 dependencies = [
  "datalog-structural-model",
  "rdf-reasoning",
@@ -3949,7 +3949,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4017,7 +4017,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 [[package]]
 name = "owl-uml-class-diagram"
 version = "0.0.2"
-source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#c6d7de3f042c64ca2bc37579dd1f56dde0891dd3"
+source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#7b0e924e5c358915f4b9a45e1e9271d6704ea00b"
 dependencies = [
  "anyhow",
  "futures",
@@ -4035,7 +4035,7 @@ dependencies = [
 [[package]]
 name = "owl-uml-class-diagram-svg"
 version = "0.0.2"
-source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#c6d7de3f042c64ca2bc37579dd1f56dde0891dd3"
+source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#7b0e924e5c358915f4b9a45e1e9271d6704ea00b"
 dependencies = [
  "owl-uml-class-diagram",
  "thiserror",
@@ -4659,7 +4659,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5017,9 +5017,9 @@ dependencies = [
 
 [[package]]
 name = "rmcp"
-version = "3.12.0"
+version = "3.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc4fa9a7558c480e1817c0f02e9a73782001ac1f47fb9d26cc073915963282ea"
+checksum = "cd5a841e76c67fd1268613d8117baaf6b021019b07bc152b2dca77865865fc2d"
 dependencies = [
  "futures",
  "indexmap",
@@ -5044,9 +5044,9 @@ dependencies = [
 
 [[package]]
 name = "rmcp-macros"
-version = "3.12.0"
+version = "3.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43c1bf063ba32333267a8bc282ec33ae0edf56bf74890118cb0c7bf910a7a1c0"
+checksum = "770b1a7541a18229dcd4a79c60ef01b0ac44b6559cc93bb1b379df1eaf6cffa4"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -5111,7 +5111,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5178,7 +5178,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5899,7 +5899,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
