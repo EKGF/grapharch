@@ -35,7 +35,7 @@ are derived statically; nothing in the repository is built or run.
 
 | Kind | Found from |
 | --- | --- |
-| Crate, npm package, Python distribution, Go module | A root or workspace manifest that allows publishing (`publish = false` and `"private": true` exclude a package), or a manifest in the directory a workflow publish step runs in |
+| Crate, npm package, Python distribution, Go module | A root or workspace manifest that allows publishing (`publish = false`, `"private": true`, and `tool.uv.package = false` exclude a package), or a manifest in the directory a workflow publish step runs in |
 | Binary | Cargo binary targets whose source file exists, `package.json` `bin` commands, `[project.scripts]` console scripts |
 | Container image | `docker/build-push-action` with `push` (tags from the step or a `docker/metadata-action` step), `docker push`, `docker buildx build --push`; a Dockerfile that no workflow pushes is listed without a registry |
 | Maven artefact | `pom.xml` and the `<modules>` it lists; packaging `pom` is not an artefact |

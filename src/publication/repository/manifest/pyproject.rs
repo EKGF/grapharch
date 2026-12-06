@@ -61,6 +61,12 @@ struct Poetry {
 #[derive(Deserialize)]
 struct Tool {
     poetry: Option<Poetry>,
+    uv:     Option<Uv>,
+}
+
+#[derive(Deserialize)]
+struct Uv {
+    package: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -75,12 +81,20 @@ pub(super) fn package(
 ) -> Result<Option<CodePackage>> {
     let parsed: Manifest =
         toml::from_str(text_).with_context(|| format!("parse {manifest}"))?;
+    // uv virtual projects use package metadata to manage an environment.
+    let published = parsed
+        .tool
+        .as_ref()
+        .and_then(|tool| tool.uv.as_ref())
+        .and_then(|uv| uv.package) !=
+        Some(false);
     if let Some(project) = parsed.project {
         let mut package = CodePackage::new(
             Ecosystem::PyPI,
             PackageName::try_new(&project.name)?,
             manifest.to_owned(),
         );
+        package.published = published;
         ensure!(
             project.dependencies.len() <= 256 && project.scripts.len() <= 128,
             "Python package metadata exceeds the dependency or script budget \
@@ -139,6 +153,7 @@ pub(super) fn package(
         PackageName::try_new(&name)?,
         manifest.to_owned(),
     );
+    package.published = published;
     package.version = poetry
         .version
         .as_deref()
