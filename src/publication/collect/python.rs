@@ -64,7 +64,7 @@ fn declarations(source: &str, path: &str) -> Result<Vec<Declaration>> {
             };
             let kind = match node.kind() {
                 "class_definition" => "class",
-                "function_definition" => function_kind(node, &prefix),
+                "function_definition" => function_kind(node, &prefix, source)?,
                 _ => continue,
             };
             let name = node
@@ -92,16 +92,74 @@ fn declarations(source: &str, path: &str) -> Result<Vec<Declaration>> {
     Ok(records)
 }
 
-fn function_kind(node: Node<'_>, prefix: &str) -> &'static str {
-    match (
-        node.child(0).is_some_and(|child| child.kind() == "async"),
-        prefix.is_empty(),
-    ) {
-        (true, true) => "async function",
-        (true, false) => "async method",
-        (false, true) => "function",
-        (false, false) => "method",
+fn function_kind(
+    node: Node<'_>,
+    prefix: &str,
+    source: &str,
+) -> Result<&'static str> {
+    if !prefix.is_empty() {
+        if let Some(kind) = property_kind(node, source)? {
+            return Ok(kind);
+        }
     }
+    Ok(
+        match (
+            node.child(0).is_some_and(|child| child.kind() == "async"),
+            prefix.is_empty(),
+        ) {
+            (true, true) => "async function",
+            (true, false) => "async method",
+            (false, true) => "function",
+            (false, false) => "method",
+        },
+    )
+}
+
+fn property_kind(node: Node<'_>, source: &str) -> Result<Option<&'static str>> {
+    let Some(decorated) = node
+        .parent()
+        .filter(|parent| parent.kind() == "decorated_definition")
+    else {
+        return Ok(None);
+    };
+    let mut cursor = decorated.walk();
+    for decorator in decorated.named_children(&mut cursor) {
+        if decorator.kind() != "decorator" {
+            continue;
+        }
+        let expression = decorator
+            .named_child(0)
+            .context("Python decorator has no expression")?;
+        if expression.kind() == "identifier" &&
+            expression.utf8_text(source.as_bytes())? == "property"
+        {
+            return Ok(Some("property getter"));
+        }
+        if expression.kind() != "attribute" {
+            continue;
+        }
+        let attribute = expression
+            .child_by_field_name("attribute")
+            .context("Python attribute decorator has no attribute")?
+            .utf8_text(source.as_bytes())?;
+        let object = expression
+            .child_by_field_name("object")
+            .context("Python attribute decorator has no object")?;
+        let kind = match attribute {
+            "getter" => "property getter",
+            "setter" => "property setter",
+            "deleter" => "property deleter",
+            "property"
+                if object.kind() == "identifier" &&
+                    object.utf8_text(source.as_bytes())? == "builtins" =>
+            {
+                "property getter"
+            },
+            _ => continue,
+        };
+        return Ok(Some(kind));
+    }
+    Ok(None)
 }
 
 #[async_trait]
@@ -175,7 +233,7 @@ impl Collector for PythonFile {
                 .await?;
         }
         Ok(format!(
-            "python-syntax-v2:{path}:{qualified_name}:{revision}"
+            "python-syntax-v3:{path}:{qualified_name}:{revision}"
         ))
     }
 }
