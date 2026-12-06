@@ -2482,7 +2482,7 @@ dependencies = [
 
 [[package]]
 name = "grapharch"
-version = "0.2.57"
+version = "0.2.58"
 dependencies = [
  "anyhow",
  "async-fs-io 0.2.12 (git+https://github.com/legra-ai/async-fs-io?rev=316cb6705b69d5d6c133b96c3e8406a9acef5e78)",
