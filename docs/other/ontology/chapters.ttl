@@ -12,12 +12,6 @@ ga:ProjectChapter a ga:Chapter ;
     ga:sectionOrder 1 ;
     ga:chapterRoute "" .
 
-ga:SpecsChapter a ga:Chapter ;
-    rdfs:label "Specs"@en ;
-    dct:description "Specifications rendered from the repository's publication definitions, one edition per version."@en ;
-    ga:sectionOrder 5 ;
-    ga:chapterRoute "spec/" .
-
 ga:DocumentationChapter a ga:Chapter ;
     rdfs:label "Documentation"@en ;
     dct:description "Authored guides and other authored pages; the home page is its landing page."@en ;
@@ -35,6 +29,12 @@ ga:DataChapter a ga:Chapter ;
     dct:description "The data and metadata the repository holds: datasets, data elements, ontologies, taxonomies, shapes and schemas."@en ;
     ga:sectionOrder 30 ;
     ga:chapterRoute "data/" .
+
+ga:SpecsChapter a ga:Chapter ;
+    rdfs:label "Spec"@en ;
+    dct:description "Specifications rendered from the repository's publication definitions, one edition per version."@en ;
+    ga:sectionOrder 31 ;
+    ga:chapterRoute "spec/" .
 
 ga:RepositoryChapter a ga:Chapter ;
     rdfs:label "Repository"@en ;

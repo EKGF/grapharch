@@ -13,18 +13,17 @@ chapters, always in this order:
 
 | Chapter | Landing page | Contains |
 | --- | --- | --- |
-| **Specs** | `/spec/`, or the one edition itself | specifications rendered from the repository's [publication definitions](#specs) |
 | **Documentation** | the home page | the README, guides and every other authored page |
 | **Code** | `/code/` | what the source code delivers, such as its module tree |
 | **Data** | `/data/` | data and metadata, such as declared data elements |
+| **Spec** | `/spec/`, or the one edition itself | standalone specifications discovered from OWL ontologies or rendered from [publication definitions](#spec) |
 | **Repository** | `/repository/` | releases, packages, licensing and contribution facts |
 
 Each chapter with content has a header tab, a landing page and its own
 sidebar. A chapter without content is omitted: a repository of Markdown
 guides shows only Documentation and Repository, a repository without
 license, manifest or contribution facts shows no Repository tab, and a
-repository without publication definitions, such as a plain Rust crate,
-shows no Specs tab.
+repository without a published specification shows no Spec tab.
 
 The landing page of Code and Data is a table with one row per section that
 has pages: its name links the section's first page, and the count says how
@@ -177,7 +176,7 @@ differently because its content changed.
 | a schema | `/data/schemas/<path>/` |
 | the specification generated from an ontology | `/spec/<slug>/` |
 | a specification of the publication definitions | `/spec/<slug>/`, or `/spec/<slug>/<version>/` |
-| the Specs landing page | `/spec/` |
+| the Spec landing page | `/spec/` |
 | the PDF edition of a specification | `/pdf/<slug>.pdf`, or `/pdf/<slug>-<version>.pdf` |
 
 `<slug>` is the ontology's or concept scheme's readable slug, lowercase
@@ -320,14 +319,9 @@ records the reason's code as `ga:specificationGap`:
 | `ontology-specification-no-defined-terms` | no class or property of the file is `rdfs:isDefinedBy` the ontology |
 | `ontology-specification-no-date` | neither the ontology nor Git dates the file |
 
-The specification is a page of the website, not a separate site. It has
-the site's header, with the umbrella strip and site bar where the profile
-configures them, its search and colour-scheme toggle, the Data sidebar with
-the ontology's page current, and the site footer. Its breadcrumb ends in
-`<ontology> / Specification` and leads back to the ontology's page. The document's own table of
-contents becomes the page's **On this page** outline, listing its sections
-and their sections; the standards-style content and the PDF edition are
-the [specification renderer's](specification-renderer.md) own.
+The ontology's Data page links to its standalone specification. The
+specification renderer provides the document layout, table of contents,
+search and PDF edition. The Data chapter presents the source and its metadata.
 
 ### One entry per ontology
 
@@ -402,7 +396,7 @@ A vendored ontology is listed under **Data → Vendored ontologies** rather than
 Ontologies. The listing shows its publisher, version and licence, marks it
 **External** and links its official specification. Its own page keeps the
 same route and says which upstream version it copies. GraphArch generates no
-specification, PDF or Specs entry for it. A term of a known vocabulary that no
+specification, PDF or Spec entry for it. A term of a known vocabulary that no
 page of the site documents, such as `skos:Concept` in a class's superclasses,
 links to its anchor in the official specification. A vendored copy's terms
 link there too, not to the copy, whose page lists no terms of its own. The
@@ -419,7 +413,7 @@ A site can instead republish its vendored ontologies:
 
 With `ga:Publish`, vendored ontologies stay under **Data → Vendored
 ontologies**, and GraphArch also builds each one's specification at
-`spec/<slug>/` with its PDF at `pdf/<slug>.pdf`, listed in Specs. Its status
+`spec/<slug>/` with its PDF at `pdf/<slug>.pdf`, listed in Spec. Its status
 reads `Republished from <publisher>, source: <specification>, licence: <licence>`, and the copy's page links the specification. Because the site now
 documents the copy's terms, they link to the republished copy rather than to
 the official specification, the same as the project's own ontologies; the
@@ -598,7 +592,7 @@ The landing page then gains a row for the section, the sidebar a group, and
 the chapter a tab if it had no content before. A page placed in an undeclared
 section, or in two chapters, fails the build.
 
-## Specs
+## Spec
 
 A repository may declare how it is published as a specification: a
 `ga:Project` with specification, specification-pages or PDF targets.
@@ -640,14 +634,14 @@ project's own website destination keeps its declared place in the site. A
 website target that the definitions publish as its own site, other than the
 project's main website, is published there too. Specification pages carry a
 thin **site bar** above their own layout: the site's name linking home, a
-`← Specs` link back to the Specs landing page (or home, when the chapter has
+`← Spec` link back to the Spec landing page (or home, when the chapter has
 none), and a version switcher when the specification has several editions.
 Links to a specification and its pages open in the same tab; only PDFs open
 in a new one.
 
-The Specs landing page skips any level with a single choice:
+The Spec landing page skips any level with a single choice:
 
-| The site publishes | The Specs tab opens |
+| The site publishes | The Spec tab opens |
 | --- | --- |
 | several specifications, or a paginated family edition with several ontologies | a landing page with one card per specification or ontology |
 | one specification with several editions | a landing page with one version card per edition |
@@ -659,7 +653,7 @@ resource-list presentation of [publication version pages](publication-versions.m
 The facts behind them are RDF in the documentation graph: each
 `ga:PublishedSpecification` has a `ga:slug`, a `dct:title` and its
 `ga:specificationEdition` entries, each a `ga:SpecificationEdition` with a
-`dct:title` and a `ga:editionRoute`; the Specs tab of a single edition is a
+`dct:title` and a `ga:editionRoute`; the Spec tab of a single edition is a
 `ga:ChapterShortcut`.
 
 ### Versions
@@ -687,20 +681,20 @@ reference is a branch, tag or `origin/` remote branch of the local clone; a
 missing reference fails the build. Versions need definitions that name their
 collectors.
 
-### Specs and Data
+### Spec and Data
 
 An ontology has one home: its page in **Data → Ontologies**, under the
-[one-home rule](#one-home-per-file). Specs is a separate publication view of
-the same source, the rendered edition, not a second page for the file. The
-two link each other: a specification card links its ontology's Data page,
-and that page ends with a **Specification** section linking every edition.
+[one-home rule](#one-home-per-file). Spec is a separate publication view of
+the same source, the rendered edition. On the Spec landing page, a card
+links back to the ontology's Data page. The Data overview links to the
+canonical specification and lists any additional editions separately.
 
 ### A project home page
 
 A Markdown page that claims the site root with `permalink: /`, other than the
 root README, is the home page; it is found by content, wherever it lives. The
 Markdown pages in its folder are the project's pages: they lead the header in
-`nav_order`, before Specs, Documentation, Code, Data and Repository, and they
+`nav_order`, before Documentation, Code, Data, Spec and Repository, and they
 belong to the Project chapter, which has no tab of its own. The README moves
 to `readme/`, which the Documentation tab then opens. When the selected
 definitions include a project whose only target is a website, or whose
@@ -726,7 +720,7 @@ website keeps what it supports. `--strict` fails on both.
 A [site overlay](site-overlays.md) layers onto the chapters as onto the other
 generated regions. A `ga:navigation` tree for the `"primary"` region replaces
 the Documentation tab, unless a project home page moved the README; the
-Specs, Code and Data tabs follow it, then Repository. A
+Code, Data and Spec tabs follow it, then Repository. A
 `"sidebar"` tree replaces the Documentation sidebar only. Code and Data keep
 their generated sidebars.
 

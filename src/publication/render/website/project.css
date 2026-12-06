@@ -92,6 +92,7 @@ html[data-color-scheme="dark"] .project-card-icon-accent{color:#ff9b4d}
 .project-card-linked{position:relative;transition:border-color .15s,box-shadow .15s}
 .project-card-linked h3 a{color:inherit;text-decoration:none}
 .project-card-linked h3 a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.project-card-linked .project-card-meta a{position:relative;z-index:1}
 .project-card-linked h3 a:focus-visible{outline:none}
 .project-card-linked:hover{border-color:var(--accent);box-shadow:0 4px 12px #0000001f}
 .project-card-linked:hover h3 a{color:var(--accent)}

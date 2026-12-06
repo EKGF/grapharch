@@ -6,7 +6,7 @@ use {
         discover::Inventory,
         document::{has_home, label},
         model_routes::{ModelRoutes, QualifiedSlug},
-        ontology_home::{OntologyHome, Republished, WrittenPage},
+        ontology_home::{OntologyHome, Readiness, Republished, WrittenPage},
         ontology_membership::{OntologyMembership, PageNote},
         ontology_provenance::ProvenanceDecisions,
         permalinks::Permalinks,
@@ -33,7 +33,10 @@ use {
     },
     anyhow::{Result, ensure},
     oxrdf::{Literal, NamedNode},
-    std::{collections::HashSet, sync::Arc},
+    std::{
+        collections::{BTreeMap, HashSet},
+        sync::Arc,
+    },
 };
 
 /// Who selects the reference's subjects and reports those it omits.
@@ -53,6 +56,8 @@ struct Context<'a> {
     vocabularies:   FileLabels,
     /// The files whose terms a configured specification documents.
     specified:      &'a ConfiguredSpecifications,
+    /// Specification decisions for this build’s discovered ontologies.
+    specifications: BTreeMap<String, Readiness>,
     /// The route of each ontology, shape, taxonomy and permalinked page.
     routes:         ModelRoutes,
     /// Which ontology each file of Data → Ontologies belongs to.
@@ -146,6 +151,32 @@ pub(super) async fn rdf_pages(
             &format!("file-homes-v1:{snapshot}"),
         )
         .await?;
+    // bounded: one decision per discovered ontology.
+    let mut specifications = BTreeMap::new();
+    for source in &sources {
+        let Some((ModelKind::Ontology, Some(ontology))) = &source.model else {
+            continue;
+        };
+        if !source.has_subjects() ||
+            !matches!(
+                homes.placement(&source.relative),
+                Some(Placement::Model(_))
+            ) ||
+            (!provenance.publishes() &&
+                vendored.contains(&source.relative.as_str()))
+        {
+            continue;
+        }
+        let readiness = Readiness::discover(
+            &source.view,
+            ontology,
+            &view,
+            &source.relative,
+            specified.route(&source.relative),
+        )
+        .await?;
+        specifications.insert(source.relative.clone(), readiness);
+    }
     // A vendored ontology's terms link to its official specification,
     // unless the site republishes it: then they link to the copy.
     // Links between reference pages lead only to subjects a page here
@@ -156,7 +187,11 @@ pub(super) async fn rdf_pages(
         sources
             .iter()
             .filter(|source| {
-                !specified.documents(&source.relative, &membership) &&
+                !specification_publishes(
+                    &specifications,
+                    &membership,
+                    &source.relative,
+                ) && !specified.documents(&source.relative, &membership) &&
                     (provenance.publishes() ||
                         !vendored.contains(&source.relative.as_str()))
             })
@@ -177,6 +212,7 @@ pub(super) async fn rdf_pages(
         homes,
         snapshot,
         specified,
+        specifications,
         routes: ModelRoutes::read(
             &sources,
             &Permalinks::read(dataset, &view, &sources).await?,
@@ -220,6 +256,18 @@ pub(super) async fn rdf_pages(
         documented: sources.iter().any(RdfSource::has_subjects),
         notes,
     })
+}
+
+/// Whether the file or its parent ontology publishes a specification.
+fn specification_publishes(
+    specifications: &BTreeMap<String, Readiness>,
+    membership: &OntologyMembership,
+    relative: &str,
+) -> bool {
+    let owner = membership
+        .parent(relative)
+        .map_or(relative, |parent| parent.relative.as_str());
+    specifications.get(owner).is_some_and(Readiness::publishes)
 }
 
 /// Retain `issue`, observed while selecting the reference's subjects.
@@ -500,12 +548,17 @@ impl Context<'_> {
                     .write(quad(&page, "navigationOrder", Literal::from(500)))
                     .await?;
             }
-            // A configured specification documents this file's terms in the
-            // same build; its page is the Overview that links it.
+            // The terms belong to the canonical specification when one is
+            // published. The Data page carries the file and its metadata.
             // A linked vendored copy's terms are documented by its official
             // specification, which every link to them leads to; a
             // republished copy documents them here.
             if source.has_subjects() &&
+                !specification_publishes(
+                    &self.specifications,
+                    &self.membership,
+                    relative,
+                ) &&
                 !self.specified.documents(relative, &self.membership) &&
                 !self.linked_vendored(relative)
             {
@@ -556,6 +609,14 @@ impl Context<'_> {
                     relative: relative.to_owned(),
                     view: source.view.clone(),
                     ontology: ontology.clone(),
+                    readiness: self
+                        .specifications
+                        .get(relative)
+                        .expect(
+                            "a published Data ontology has a specification \
+                             decision",
+                        )
+                        .clone(),
                     page,
                     slug: self
                         .routes

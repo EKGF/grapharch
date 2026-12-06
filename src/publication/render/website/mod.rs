@@ -14,7 +14,6 @@ mod header;
 mod header_links;
 mod hero_media;
 mod integrated_outline;
-mod integrated_specification;
 mod interactive_svg;
 mod markdown;
 mod metadata;

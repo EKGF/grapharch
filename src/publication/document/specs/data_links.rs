@@ -70,8 +70,13 @@ pub(super) async fn write(
         let Some((page, route)) = home(view, subject).await? else {
             continue
         };
-        let mut body = String::from("## Specification\n\n");
+        let overview_route = view.optional(&page, "specificationRoute").await?;
+        let mut body = String::new();
         for edition in &specification.editions {
+            if matches!(&overview_route, Some(Term::Literal(route)) if route.value() == edition.route.as_str())
+            {
+                continue;
+            }
             let href = edition.route.href_from(&route);
             body.push_str(&format!(
                 "- [{} — {}](<{href}>)\n",
@@ -109,12 +114,15 @@ pub(super) async fn write(
                     .await?;
             }
         }
+        if body.is_empty() {
+            continue;
+        }
         topics
             .add(
                 stream,
                 &page,
                 specification.slug.as_str(),
-                &body,
+                &format!("## Specification\n\n{body}"),
                 ORDER,
             )
             .await?;

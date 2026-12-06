@@ -79,6 +79,19 @@ impl GeneratedTopics {
         body: &str,
         order: u32,
     ) -> Result<()> {
+        self.add_for(stream, page, key, body, order, None).await
+    }
+
+    /// Add a topic about a resource with a stable identity.
+    pub(crate) async fn add_for(
+        &self,
+        stream: &mut ContributionStream,
+        page: &NamedNode,
+        key: &str,
+        body: &str,
+        order: u32,
+        subject: Option<&NamedNode>,
+    ) -> Result<()> {
         let topic = identity("generated-topic", &[
             self.processor.as_str(),
             page.as_str(),
@@ -91,7 +104,11 @@ impl GeneratedTopics {
             (&topic, "partOf", page.clone().into()),
             (&topic, "fragment", fragment.clone().into()),
             (&fragment, "type", term("Fragment").into()),
-            (&fragment, "subject", topic.clone().into()),
+            (
+                &fragment,
+                "subject",
+                subject.unwrap_or(&topic).clone().into(),
+            ),
             (&fragment, "partOf", page.clone().into()),
             (
                 &fragment,

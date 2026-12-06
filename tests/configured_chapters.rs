@@ -180,10 +180,10 @@ async fn a_configured_website_has_every_built_in_chapter() -> Result<()> {
         assert!(site.join(landing).is_file(), "{landing}");
     }
     assert_eq!(tabs(&read(site, "index.html")), [
-        "Specs",
         "Documentation",
         "Code",
         "Data",
+        "Spec",
         "Repository"
     ]);
     Ok(())
@@ -231,11 +231,11 @@ async fn a_website_declares_its_own_chapter() -> Result<()> {
     let site = &publication.directory;
     let landing = read(site, "handbook/index.html");
     assert_eq!(tabs(&landing), [
-        "Specs",
         "Documentation",
         "Code",
         "Handbook",
         "Data",
+        "Spec",
         "Repository"
     ]);
     assert!(landing.contains("Practice"), "{landing}");
@@ -346,10 +346,10 @@ async fn invalid_chapter_declarations_are_quality_issues() -> Result<()> {
         // order; the empty chapter has no tab.
         let landing = read(site, "handbook/index.html");
         assert_eq!(tabs(&landing), [
-            "Specs",
             "Documentation",
             "Code",
             "Data",
+            "Spec",
             "Handbook",
             "Repository"
         ]);

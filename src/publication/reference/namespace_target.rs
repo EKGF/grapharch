@@ -47,6 +47,8 @@ pub(crate) enum TermPage {
     /// of the ontology named by its namespace, reached through the site's
     /// IRI resolver route, at its term anchor.
     Site(Url),
+    /// A sibling standalone specification published in the same chapter.
+    SiblingSpecification(String),
     /// The official specification of a known vocabulary: each term at the
     /// URL its anchor template gives (`{localName}` standing for the term's
     /// name in the namespace), else the specification itself.
@@ -75,6 +77,12 @@ impl TermPage {
                     },
                     _ => specification.to_string(),
                 }
+            },
+            Self::SiblingSpecification(slug) => {
+                format!(
+                    "../{slug}/index.html#{}",
+                    TermAnchor::plain(iri).as_str()
+                )
             },
             Self::Site(site) => {
                 format!(

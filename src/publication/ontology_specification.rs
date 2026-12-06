@@ -104,6 +104,7 @@ async fn build(
         collector: &collector,
         policy: SourcePolicy::Configured,
         pdf_link: None,
+        term_targets: None,
     }
     .render()
     .await?;
@@ -119,16 +120,19 @@ async fn build(
 /// One ontology specification documented and rendered from an already
 /// collected source file of `project`.
 pub(crate) struct SpecificationBuild<'a> {
-    pub(crate) dataset:   &'a Dataset,
-    pub(crate) writer:    &'a GraphWriter,
-    pub(crate) project:   &'a str,
-    pub(crate) target:    &'a NamedNode,
+    pub(crate) dataset:      &'a Dataset,
+    pub(crate) writer:       &'a GraphWriter,
+    pub(crate) project:      &'a str,
+    pub(crate) target:       &'a NamedNode,
     /// The processor that collected the ontology source file.
-    pub(crate) collector: &'a NamedNode,
-    pub(crate) policy:    SourcePolicy<'a>,
+    pub(crate) collector:    &'a NamedNode,
+    pub(crate) policy:       SourcePolicy<'a>,
     /// Where the embedding website moves the PDF edition, linked from the
     /// edition's pages.
-    pub(crate) pdf_link:  Option<String>,
+    pub(crate) pdf_link:     Option<String>,
+    /// Term destinations provided by the website that publishes this edition.
+    pub(crate) term_targets:
+        Option<&'a Arc<crate::publication::reference::NamespaceTargets>>,
 }
 
 impl SpecificationBuild<'_> {
@@ -137,6 +141,10 @@ impl SpecificationBuild<'_> {
     fn publisher(&self) -> Publisher {
         let publisher = Publisher::new(self.dataset.clone())
             .with_edition(crate::publication::pdf_name::Edition::Default);
+        let publisher = match self.term_targets {
+            Some(targets) => publisher.with_term_targets(targets.clone()),
+            None => publisher,
+        };
         match &self.pdf_link {
             Some(href) => publisher.with_pdf_link(href.clone()),
             None => publisher,
@@ -154,6 +162,7 @@ impl SpecificationBuild<'_> {
             collector,
             policy,
             pdf_link: _,
+            term_targets,
         } = *self;
         let snapshot = dataset.snapshot_for(project).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -342,6 +351,10 @@ impl SpecificationBuild<'_> {
         }
         let class_diagrams =
             ClassDiagrams::for_profile(&view, &profile).await?;
+        let anchors = crate::publication::stable_route::TermAnchors::new(
+            Some(ontology),
+            groups.iter().flat_map(|(_, _, terms)| terms.iter()),
+        );
         for (position, (kind, title, terms)) in groups.into_iter().enumerate() {
             let component =
                 identity("ontology-group", &[target.as_str(), kind]);
@@ -390,6 +403,16 @@ impl SpecificationBuild<'_> {
                         &subject,
                         sources,
                         order as u32 * 2 + 1,
+                    ));
+                }
+                if term_targets.is_some() {
+                    let anchor = anchors
+                        .get(&subject)
+                        .expect("specification term has an anchor");
+                    write.push(q(
+                        &documentor.fragment_id(),
+                        "nativeAnchor",
+                        Literal::new_simple_literal(anchor.as_str()),
                     ));
                 }
                 write.extend([

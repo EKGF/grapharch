@@ -11,7 +11,11 @@ const ONTOLOGY: &str = r#"@prefix owl: <http://www.w3.org/2002/07/owl#> .
 async fn ontology_file_builds_without_configuration() -> Result<()> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("pets.ttl");
-    async_fs_io::write_bytes(&source, (ONTOLOGY).as_ref()).await?;
+    let ontology = format!(
+        "{ONTOLOGY}\n<https://example.org/pets> <http://purl.org/dc/terms/issued> \"2026-05-04\" .\n\
+         <https://example.org/pets#Pet> rdfs:isDefinedBy <https://example.org/pets> ."
+    );
+    async_fs_io::write_bytes(&source, ontology.as_bytes()).await?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .arg("build")
         .arg(&source)
@@ -28,7 +32,19 @@ async fn ontology_file_builds_without_configuration() -> Result<()> {
         tokio::fs::read_to_string(root.path().join("output/site/index.html"))
             .await?;
     assert!(html.contains("Pets"));
-    assert!(html.contains("An animal kept for company."));
+    assert!(html.contains("href=\"spec/pets/\">Spec</a>"));
+    let specification = tokio::fs::read_to_string(
+        root.path().join("output/site/spec/pets/index.html"),
+    )
+    .await?;
+    assert!(specification.contains("An animal kept for company."));
+    let data = tokio::fs::read_to_string(
+        root.path()
+            .join("output/site/data/ontologies/pets/index.html"),
+    )
+    .await?;
+    assert!(data.contains("Read the specification"));
+    assert!(!data.contains("An animal kept for company."));
     assert!(root.path().join("output/documentation.nq").exists());
     assert!(!html.contains("Editor's Draft"));
     Ok(())

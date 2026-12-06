@@ -25,9 +25,7 @@ hb:atBerth a owl:ObjectProperty ; rdfs:label "at berth"@en ;
   rdfs:range hb:Berth ; rdfs:isDefinedBy hb: .
 "#;
 
-/// The configured website lists the ontology under Data → Ontologies, its
-/// page links the specification, and the specification is a page of the
-/// site: header, Data sidebar, footer and a way back to the ontology page.
+/// The Data entry and Spec tab link to the same standalone document.
 async fn configured_data_chapter(site: &std::path::Path) -> Result<()> {
     let read = |route: &str| {
         let path = site.join(route);
@@ -63,68 +61,37 @@ async fn configured_data_chapter(site: &std::path::Path) -> Result<()> {
             .as_str(),
         format!("https://example.org/{SPECIFICATION}")
     );
+    let tabs = texts(&home, "header .primary-navigation a");
+    let data = tabs.iter().position(|tab| tab == "Data").expect("Data tab");
+    assert_eq!(
+        tabs.get(data + 1).map(String::as_str),
+        Some("Spec")
+    );
+    let spec_tab = home
+        .select(&selector("header .primary-navigation a"))
+        .find(|a| a.text().collect::<String>() == "Spec")
+        .and_then(|a| a.value().attr("href"))
+        .expect("the Spec tab links directly to the only specification");
+    assert_eq!(spec_tab.trim_end_matches('/'), "spec/harbour");
     let specification = read(SPECIFICATION).await?;
-    for chrome in [
-        "header .site-bar .site-title",
-        ".site-navigation nav[aria-label=Ontologies] a[aria-current=page]",
-        ".site-footer",
-        ".page-outline a[href^='#']",
-        "main .integrated-specification .head h1",
+    for own in [
+        ".head h1",
+        "nav#toc",
+        "dialog#spec-search",
+        "link[href='style.css']",
     ] {
         assert!(
-            specification.select(&selector(chrome)).next().is_some(),
-            "the specification lacks {chrome}"
+            specification.select(&selector(own)).next().is_some(),
+            "the specification lacks {own}"
         );
     }
-    let back = specification
-        .select(&selector(".breadcrumbs a"))
-        .filter_map(|a| a.value().attr("href"))
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    assert!(
-        back.iter()
-            .any(|href| { href.ends_with("data/ontologies/harbour/") }),
-        "a breadcrumb back to the ontology page: {back:?}"
-    );
-    // The trail names the ontology once, as the sidebar does, and ends at
-    // the specification rather than repeating the document title.
-    let trail = texts(
-        &specification,
-        ".breadcrumbs a, .breadcrumbs span:not([aria-hidden])",
-    );
-    assert_eq!(
-        trail
-            .iter()
-            .rev()
-            .take(2)
-            .rev()
-            .map(String::as_str)
-            .collect::<Vec<_>>(),
-        ["Harbour ontology", "Specification"],
-        "{trail:?}"
-    );
     assert!(
         specification
-            .select(&selector(".specification-context"))
+            .select(&selector(".site-navigation"))
             .next()
             .is_none(),
-        "the breadcrumb is the one way back to the ontology page"
+        "the specification carries the Data sidebar"
     );
-    let text =
-        texts(&specification, "main .integrated-specification").join(" ");
-    for expected in [
-        "Harbour ontology",
-        "Generated preview",
-        "https://example.test/harbour/Berth",
-    ] {
-        assert!(text.contains(expected), "{expected}: {text}");
-    }
-    for own in ["nav#toc", "dialog#spec-search", "link[href='style.css']"] {
-        assert!(
-            specification.select(&selector(own)).next().is_none(),
-            "the specification keeps its standalone {own}"
-        );
-    }
     Ok(())
 }
 
@@ -188,12 +155,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
     else {
         panic!("publication expected")
     };
-    for route in [
-        "index.html",
-        "guide/nested/index.html",
-        "provenance.html",
-        SPECIFICATION,
-    ] {
+    for route in ["index.html", "guide/nested/index.html", "provenance.html"] {
         let html = tokio::fs::read_to_string(publication.directory.join(route))
             .await?;
         let document = scraper::Html::parse_document(&html);

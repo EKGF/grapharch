@@ -20,14 +20,6 @@ pub(super) async fn write(
     Ok(())
 }
 
-/// The artifact's bytes in memory, for a page the website renders from it.
-pub(super) async fn read(plan: &Plan, id: &NamedNode) -> Result<Vec<u8>> {
-    // bounded: one artifact, within MAX_ARTIFACT_BYTES.
-    let mut bytes = Vec::new();
-    restore(plan, id, &mut bytes).await?;
-    Ok(bytes)
-}
-
 async fn restore(
     plan: &Plan,
     id: &NamedNode,

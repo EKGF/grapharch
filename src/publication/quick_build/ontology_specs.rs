@@ -23,12 +23,19 @@ use {
         document::generated_topic::GeneratedTopics,
         ontology_specification::{SourcePolicy, SpecificationBuild},
         pdf_name::Slug,
+        reference::{
+            NamespaceTarget,
+            NamespaceTargets,
+            TermNamespace,
+            TermPage,
+        },
         term,
         view::RevisionView,
         writer::GraphWriter,
     },
     anyhow::Result,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    std::sync::Arc,
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-ontology-summaries";
@@ -74,19 +81,6 @@ pub(super) async fn publish(
         return Ok(());
     }
     let snapshot = dataset.snapshot_for(project.as_str()).await?;
-    let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    // bounded: one entry per discovered ontology, within the model index
-    // budget.
-    let mut decided = Vec::new();
-    for home in ontologies {
-        let summary = OntologySummary::read(home).await?;
-        let committed = committed(&view, &home.relative).await?;
-        let readiness = match configured.route(&home.relative) {
-            Some(route) => Readiness::Configured(route.to_owned()),
-            None => home.readiness(&summary, committed).await?,
-        };
-        decided.push((home, summary, readiness));
-    }
     let mut stream = writer
         .begin_stage(
             project.as_str(),
@@ -105,19 +99,15 @@ pub(super) async fn publish(
             &snapshot,
         )
         .await?;
-        for (home, summary, readiness) in &decided {
-            let href = match readiness {
-                Readiness::Configured(route) => home.specification_href(route),
-                _ => home.specification_href(&home.specification_route()),
-            };
+        for home in ontologies {
+            let summary = OntologySummary::read(home).await?;
+            let readiness = &home.readiness;
             let route = match readiness {
-                Readiness::Configured(route) => Some(route.clone()),
-                Readiness::Ready(_) => Some(home.specification_route()),
-                Readiness::Gap(_) => None,
+                Readiness::Configured(route) => route.clone(),
+                _ => home.specification_route(),
             };
-            if let Some(route) = route {
-                // The website renders the specification inside its chrome,
-                // in the Data chapter beneath this page.
+            let href = home.specification_href(&route);
+            if readiness.publishes() {
                 stream
                     .write(Quad::new(
                         home.page.clone(),
@@ -160,7 +150,7 @@ pub(super) async fn publish(
                 },
             };
             topics
-                .add(
+                .add_for(
                     &mut stream,
                     &home.page,
                     "ontology-summary",
@@ -177,6 +167,7 @@ pub(super) async fn publish(
                         summary.markdown(home, specification)?
                     ),
                     0,
+                    readiness.publishes().then_some(&home.ontology),
                 )
                 .await?;
         }
@@ -206,11 +197,17 @@ pub(super) async fn publish(
         return Err(error);
     }
     stream.complete().await?;
-    for (home, _, readiness) in &decided {
-        if let Readiness::Ready(metadata) = readiness {
-            DiscoveredSpecification { home, metadata, site }
-                .publish(project.as_str(), writer)
-                .await?;
+    let term_targets = Arc::new(term_targets(ontologies)?);
+    for home in ontologies {
+        if let Readiness::Ready(metadata) = &home.readiness {
+            DiscoveredSpecification {
+                home,
+                metadata,
+                site,
+                term_targets: &term_targets,
+            }
+            .publish(project.as_str(), writer)
+            .await?;
         }
     }
     Ok(())
@@ -283,7 +280,10 @@ fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
 }
 
 /// The date Git last changed `path`, as the collected page revision records.
-async fn committed(view: &RevisionView, path: &str) -> Result<Option<String>> {
+pub(super) async fn committed(
+    view: &RevisionView,
+    path: &str,
+) -> Result<Option<String>> {
     let mut rows = view
         .dataset()
         .select(format!(
@@ -311,11 +311,39 @@ async fn committed(view: &RevisionView, path: &str) -> Result<Option<String>> {
     })
 }
 
+/// A republished vocabulary's local specification takes precedence over its
+/// official specification for links across editions of this website.
+fn term_targets(ontologies: &[OntologyHome]) -> Result<NamespaceTargets> {
+    let registry = crate::publication::vendored::Registry::shipped()?;
+    let mut targets = NamespaceTargets::default();
+    for home in ontologies {
+        if home.republished.is_none() ||
+            !matches!(home.readiness, Readiness::Ready(_))
+        {
+            continue;
+        }
+        let Some(vocabulary) = registry.by_ontology(&home.ontology) else {
+            continue;
+        };
+        for namespace in &vocabulary.namespaces {
+            targets.add(NamespaceTarget {
+                namespace: TermNamespace::try_new(namespace)?,
+                page:      TermPage::SiblingSpecification(
+                    home.slug.as_str().to_owned(),
+                ),
+            })?;
+        }
+    }
+    registry.add_term_targets(&mut targets)?;
+    Ok(targets)
+}
+
 /// One ontology's specification, built in its own graph.
 struct DiscoveredSpecification<'a> {
-    home:     &'a OntologyHome,
-    metadata: &'a SpecificationMetadata,
-    site:     HostSite<'a>,
+    home:         &'a OntologyHome,
+    metadata:     &'a SpecificationMetadata,
+    site:         HostSite<'a>,
+    term_targets: &'a Arc<NamespaceTargets>,
 }
 
 impl DiscoveredSpecification<'_> {
@@ -379,13 +407,14 @@ impl DiscoveredSpecification<'_> {
             }
             Box::pin(
                 SpecificationBuild {
-                    dataset:   &dataset,
-                    writer:    &writer,
-                    project:   project.as_str(),
-                    target:    &target,
-                    collector: &source,
-                    policy:    SourcePolicy::Discovered { status: &status },
-                    pdf_link:  Some(self.home.pdf_href()),
+                    dataset:      &dataset,
+                    writer:       &writer,
+                    project:      project.as_str(),
+                    target:       &target,
+                    collector:    &source,
+                    policy:       SourcePolicy::Discovered { status: &status },
+                    pdf_link:     Some(self.home.pdf_href()),
+                    term_targets: Some(self.term_targets),
                 }
                 .render(),
             )

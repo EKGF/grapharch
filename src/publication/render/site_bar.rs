@@ -50,7 +50,7 @@ impl SiteBar {
              class=\"site-bar-title\" \
              href=\"{site_root}index.html\">{logo}<span>{}</span></a><a \
              class=\"site-bar-back\" href=\"{root}{}\">← \
-             Specs</a>{versions}</div></nav>",
+             Spec</a>{versions}</div></nav>",
             esc(&self.site),
             esc(&self.specs),
             skin = self.skin.css(&site_root),
@@ -108,7 +108,7 @@ mod tests {
                  class=\"site-bar-row\"><a class=\"site-bar-title\" \
                  href=\"../../../../index.html\"><span>Example</span></a><a \
                  class=\"site-bar-back\" href=\"../../../index.html\">← \
-                 Specs</a></div></nav>"
+                 Spec</a></div></nav>"
             ),
             "{html}"
         );
@@ -139,7 +139,7 @@ mod tests {
         .html("");
         assert!(
             html.contains(
-                "Specs</a><label \
+                "Spec</a><label \
                  class=\"site-bar-version\"><span>Version</span><select \
                  onchange=\"location.href=this.value\"><option \
                  value=\"../v1/index.html\">1.0</option><option \
