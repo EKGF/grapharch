@@ -27,16 +27,14 @@ const MAX_VALUES: usize = 32;
 
 /// What an ontology declares about itself and how many terms it defines.
 pub(super) struct OntologySummary {
-    pub(super) iri:         NamedNode,
-    descriptions:           Vec<String>,
-    pub(super) version_iri: Option<NamedNode>,
-    publishers:             Vec<Term>,
-    pub(super) licenses:    Vec<Term>,
-    imports:                Vec<Term>,
-    classes:                u64,
-    properties:             u64,
-    /// The ontology's own `dct:modified` or `dct:issued` date.
-    pub(super) declared:    Option<String>,
+    iri:          NamedNode,
+    descriptions: Vec<String>,
+    version_iri:  Option<NamedNode>,
+    publishers:   Vec<Term>,
+    licenses:     Vec<Term>,
+    imports:      Vec<Term>,
+    classes:      u64,
+    properties:   u64,
 }
 
 impl OntologySummary {
@@ -50,33 +48,16 @@ impl OntologySummary {
             descriptions =
                 literals(view, iri, &format!("{RDFS}comment")).await?;
         }
-        let version_iri = match view
-            .optional_by(iri, &NamedNode::new(format!("{OWL}versionIRI"))?)
-            .await?
-        {
-            Some(Term::NamedNode(version)) => Some(version),
-            Some(_) => anyhow::bail!("owl:versionIRI of {iri} must be an IRI"),
-            None => None,
-        };
-        let mut declared = None;
-        for property in ["modified", "issued"] {
-            if declared.is_none() {
-                declared = literals(view, iri, &format!("{DCT}{property}"))
-                    .await?
-                    .into_iter()
-                    .find_map(|value| date(&value));
-            }
-        }
+        let version_iri = version_iri(view, iri).await?;
         Ok(Self {
             iri: iri.clone(),
             descriptions,
             version_iri,
             publishers: objects(view, iri, &format!("{DCT}publisher")).await?,
-            licenses: objects(view, iri, &format!("{DCT}license")).await?,
+            licenses: licenses(view, iri).await?,
             imports: objects(view, iri, &format!("{OWL}imports")).await?,
             classes: Self::aggregate(home, &CLASSES).await?,
             properties: Self::aggregate(home, &PROPERTIES).await?,
-            declared,
         })
     }
 
@@ -185,6 +166,43 @@ fn link(value: &Term) -> String {
         #[allow(unreachable_patterns)]
         _ => "(unsupported value)".into(),
     }
+}
+
+pub(super) async fn version_iri(
+    view: &RevisionView,
+    iri: &NamedNode,
+) -> Result<Option<NamedNode>> {
+    match view
+        .optional_by(iri, &NamedNode::new(format!("{OWL}versionIRI"))?)
+        .await?
+    {
+        Some(Term::NamedNode(version)) => Ok(Some(version)),
+        Some(_) => anyhow::bail!("owl:versionIRI of {iri} must be an IRI"),
+        None => Ok(None),
+    }
+}
+
+pub(super) async fn declared_date(
+    view: &RevisionView,
+    iri: &NamedNode,
+) -> Result<Option<String>> {
+    for property in ["modified", "issued"] {
+        if let Some(date) = literals(view, iri, &format!("{DCT}{property}"))
+            .await?
+            .into_iter()
+            .find_map(|value| date(&value))
+        {
+            return Ok(Some(date));
+        }
+    }
+    Ok(None)
+}
+
+pub(super) async fn licenses(
+    view: &RevisionView,
+    iri: &NamedNode,
+) -> Result<Vec<Term>> {
+    objects(view, iri, &format!("{DCT}license")).await
 }
 
 /// The `YYYY-MM-DD` date of an `xsd:date` or `xsd:dateTime` lexical form.

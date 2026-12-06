@@ -200,6 +200,12 @@ pub(super) async fn plain(
         )
         .await?;
         let has_code = crate::publication::document::code::available(&view).await?;
+        let revisions = crate::publication::repository::page_revisions::collectors(
+            &dataset,
+            project.as_str(),
+        )
+        .await?;
+        collect_all(revisions, &writer, 4).await?;
         let pages = super::rdf_pages::rdf_pages(
             &dataset,
             &writer,
@@ -240,12 +246,6 @@ pub(super) async fn plain(
         collect_all(images, &writer, 4).await?;
         crate::publication::collect::fletcher::collect_requested(&dataset, &writer, project.as_str(), &inventory.root).await?;
         crate::publication::document::fletcher::document(&dataset, project.as_str(), &writer).await?;
-        let revisions = crate::publication::repository::page_revisions::collectors(
-            &dataset,
-            project.as_str(),
-        )
-        .await?;
-        collect_all(revisions, &writer, 4).await?;
         // Each ontology specification is a nested build; see `request.rs`.
         Box::pin(
             super::data_chapter::Ontologies {

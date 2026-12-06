@@ -2,7 +2,7 @@
 //! Data → Ontologies that declares one `owl:Ontology`, its page, and whether
 //! its specification can be generated.
 use {
-    super::ontology_summary::OntologySummary,
+    super::ontology_summary::{declared_date, licenses, version_iri},
     crate::publication::{
         stable_route::{OntologySlug, PdfRoute, SPECIFICATIONS},
         view::RevisionView,
@@ -27,6 +27,7 @@ pub(super) struct OntologyHome {
     pub(super) ontology:    NamedNode,
     pub(super) page:        NamedNode,
     pub(super) title:       String,
+    pub(super) readiness:   Readiness,
     /// The ontology's slug, which also names its specification and PDF.
     pub(super) slug:        OntologySlug,
     /// The other files whose terms belong to the ontology, in path order.
@@ -104,74 +105,6 @@ impl OntologyHome {
     pub(super) fn file_slug(&self) -> crate::publication::pdf_name::Slug {
         self.slug.slug().clone()
     }
-
-    /// Decide whether the specification can be generated, from the summary
-    /// and the date Git last changed the file.
-    pub(super) async fn readiness(
-        &self,
-        summary: &OntologySummary,
-        committed: Option<String>,
-    ) -> Result<Readiness> {
-        if !http(&summary.iri) {
-            return Ok(Readiness::Gap(SpecificationGap::NonHttpIdentity));
-        }
-        if !self.defines_terms().await? {
-            return Ok(Readiness::Gap(SpecificationGap::NoDefinedTerms));
-        }
-        let Some(date) = summary.declared.clone().or(committed) else {
-            return Ok(Readiness::Gap(
-                SpecificationGap::NoPublicationDate,
-            ));
-        };
-        Ok(Readiness::Ready(SpecificationMetadata {
-            date,
-            this_version: summary
-                .version_iri
-                .clone()
-                .filter(http)
-                .unwrap_or_else(|| summary.iri.clone()),
-            latest_version: summary.iri.clone(),
-            license: summary.licenses.iter().find_map(|license| {
-                match license {
-                    Term::NamedNode(iri) if http(iri) => Some(iri.clone()),
-                    _ => None,
-                }
-            }),
-        }))
-    }
-
-    /// Whether a class or property of the file is `rdfs:isDefinedBy` the
-    /// ontology: the terms a specification documents.
-    async fn defines_terms(&self) -> Result<bool> {
-        Ok(self.count_defined().await? > 0)
-    }
-
-    async fn count_defined(&self) -> Result<u64> {
-        let mut rows = self
-            .view
-            .dataset()
-            .select(format!(
-                "SELECT (COUNT(DISTINCT ?subject) AS ?n) WHERE {{ VALUES ?kind \
-                 {{ <http://www.w3.org/2002/07/owl#Class> \
-                 <http://www.w3.org/2002/07/owl#ObjectProperty> \
-                 <http://www.w3.org/2002/07/owl#DatatypeProperty> }} {} \
-                 FILTER(isIRI(?subject)) }}",
-                self.view.pattern(
-                    &format!(
-                        "?subject a ?kind ; \
-                         <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> \
-                         {}",
-                        self.ontology
-                    ),
-                    0
-                )
-            ))
-            .await?;
-        match rows.next().await?.as_ref().map(|row| &row["n"]) {
-            Some(Term::Literal(n)) => Ok(n.value().parse()?),
-            _ => Ok(0),
-        }
-    }
 }
 
 fn http(iri: &NamedNode) -> bool {
@@ -179,6 +112,7 @@ fn http(iri: &NamedNode) -> bool {
 }
 
 /// Whether a discovered ontology's specification is generated.
+#[derive(Clone)]
 pub(super) enum Readiness {
     Ready(SpecificationMetadata),
     /// A configured target publishes the specification at this route.
@@ -186,7 +120,77 @@ pub(super) enum Readiness {
     Gap(SpecificationGap),
 }
 
+impl Readiness {
+    /// Resolve the specification before deciding which terms Data documents.
+    pub(super) async fn discover(
+        view: &RevisionView,
+        ontology: &NamedNode,
+        project: &RevisionView,
+        path: &str,
+        configured: Option<&str>,
+    ) -> Result<Self> {
+        if let Some(route) = configured {
+            return Ok(Self::Configured(route.to_owned()));
+        }
+        if !http(ontology) {
+            return Ok(Self::Gap(SpecificationGap::NonHttpIdentity));
+        }
+        if !defines_terms(view, ontology).await? {
+            return Ok(Self::Gap(SpecificationGap::NoDefinedTerms));
+        }
+        let date = match declared_date(view, ontology).await? {
+            Some(date) => Some(date),
+            None => super::ontology_specs::committed(project, path).await?,
+        };
+        let Some(date) = date else {
+            return Ok(Self::Gap(SpecificationGap::NoPublicationDate));
+        };
+        Ok(Self::Ready(SpecificationMetadata {
+            date,
+            this_version: version_iri(view, ontology)
+                .await?
+                .filter(http)
+                .unwrap_or_else(|| ontology.clone()),
+            latest_version: ontology.clone(),
+            license: licenses(view, ontology).await?.into_iter().find_map(
+                |license| {
+                    match license {
+                        Term::NamedNode(iri) if http(&iri) => Some(iri),
+                        _ => None,
+                    }
+                },
+            ),
+        }))
+    }
+
+    pub(super) fn publishes(&self) -> bool { !matches!(self, Self::Gap(_)) }
+}
+
+async fn defines_terms(
+    view: &RevisionView,
+    ontology: &NamedNode,
+) -> Result<bool> {
+    let mut rows = view
+        .dataset()
+        .select(format!(
+            "SELECT ?subject WHERE {{ VALUES ?kind {{ \
+             <http://www.w3.org/2002/07/owl#Class> \
+             <http://www.w3.org/2002/07/owl#ObjectProperty> \
+             <http://www.w3.org/2002/07/owl#DatatypeProperty> }} {} \
+             FILTER(isIRI(?subject)) }} LIMIT 1",
+            view.pattern(
+                &format!(
+                    "?subject a ?kind ; <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> {ontology}"
+                ),
+                0
+            )
+        ))
+        .await?;
+    Ok(rows.next().await?.is_some())
+}
+
 /// The publication metadata a specification takes from its ontology.
+#[derive(Clone)]
 pub(super) struct SpecificationMetadata {
     /// `YYYY-MM-DD`: the ontology's `dct:modified` or `dct:issued`, or else
     /// the date Git last changed the file.

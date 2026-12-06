@@ -74,19 +74,6 @@ pub(super) async fn publish(
         return Ok(());
     }
     let snapshot = dataset.snapshot_for(project.as_str()).await?;
-    let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    // bounded: one entry per discovered ontology, within the model index
-    // budget.
-    let mut decided = Vec::new();
-    for home in ontologies {
-        let summary = OntologySummary::read(home).await?;
-        let committed = committed(&view, &home.relative).await?;
-        let readiness = match configured.route(&home.relative) {
-            Some(route) => Readiness::Configured(route.to_owned()),
-            None => home.readiness(&summary, committed).await?,
-        };
-        decided.push((home, summary, readiness));
-    }
     let mut stream = writer
         .begin_stage(
             project.as_str(),
@@ -105,7 +92,9 @@ pub(super) async fn publish(
             &snapshot,
         )
         .await?;
-        for (home, summary, readiness) in &decided {
+        for home in ontologies {
+            let summary = OntologySummary::read(home).await?;
+            let readiness = &home.readiness;
             let href = match readiness {
                 Readiness::Configured(route) => home.specification_href(route),
                 _ => home.specification_href(&home.specification_route()),
@@ -189,8 +178,8 @@ pub(super) async fn publish(
         return Err(error);
     }
     stream.complete().await?;
-    for (home, _, readiness) in &decided {
-        if let Readiness::Ready(metadata) = readiness {
+    for home in ontologies {
+        if let Readiness::Ready(metadata) = &home.readiness {
             DiscoveredSpecification { home, metadata, site }
                 .publish(project.as_str(), writer)
                 .await?;
@@ -266,7 +255,10 @@ fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
 }
 
 /// The date Git last changed `path`, as the collected page revision records.
-async fn committed(view: &RevisionView, path: &str) -> Result<Option<String>> {
+pub(super) async fn committed(
+    view: &RevisionView,
+    path: &str,
+) -> Result<Option<String>> {
     let mut rows = view
         .dataset()
         .select(format!(

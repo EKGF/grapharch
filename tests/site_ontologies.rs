@@ -123,8 +123,24 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         "{main}"
     );
 
-    // The specification link resolves to the specification this build
-    // generated beneath the page.
+    for (data, definition) in [
+        (&main, "A place where a vessel moors."),
+        (
+            &tides_text,
+            "The rise and fall of the water at a berth.",
+        ),
+    ] {
+        assert!(
+            !data.contains(definition),
+            "Data duplicates {definition}"
+        );
+    }
+    assert_eq!(texts(&page(&site, "spec"), "main h3"), [
+        "Harbour ontology",
+        "Vessel ontology"
+    ]);
+
+    // The Data link opens the canonical standalone specification.
     let href = harbour
         .select(&scraper::Selector::parse("main a").unwrap())
         .find(|link| {

@@ -288,12 +288,6 @@ pub(crate) async fn collect_with_configuration(
         .await?;
 
         super::document::plantuml::document(&dataset, project, &writer).await?;
-        let ontologies = match &data {
-            Some(data) => {
-                Some(data.document(&dataset, &writer, &project_id).await?)
-            },
-            None => None,
-        };
         let content = discovery::content_root(
             &source,
             &crate::publication::view::RevisionView::new(
@@ -320,6 +314,16 @@ pub(crate) async fn collect_with_configuration(
             concurrency,
         )
         .await?;
+        let revisions =
+            super::repository::page_revisions::collectors(&dataset, project)
+                .await?;
+        collect_all(revisions, &writer, concurrency).await?;
+        let ontologies = match &data {
+            Some(data) => {
+                Some(data.document(&dataset, &writer, &project_id).await?)
+            },
+            None => None,
+        };
         let images = super::collect::http_image_collectors_with_factory(
             &dataset,
             project,
@@ -327,10 +331,6 @@ pub(crate) async fn collect_with_configuration(
         )
         .await?;
         collect_all(images, &writer, concurrency).await?;
-        let revisions =
-            super::repository::page_revisions::collectors(&dataset, project)
-                .await?;
-        collect_all(revisions, &writer, concurrency).await?;
 
         super::collect::people::collect(
             &dataset,
