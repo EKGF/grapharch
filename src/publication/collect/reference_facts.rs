@@ -8,7 +8,16 @@
 //! a repository-file link is real or broken without reading sources.
 use {
     super::source::FileInput,
-    crate::publication::{dataset::identity, reference::ReferenceForm, term},
+    crate::publication::{
+        anchor,
+        badge,
+        content_blocks,
+        dataset::identity,
+        icon::Icon,
+        reference::ReferenceForm,
+        temporal,
+        term,
+    },
     anyhow::Result,
     oxrdf::{Literal, Quad},
     pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd},
@@ -77,11 +86,20 @@ fn find_with_badges(
     {
         match event {
             Event::Start(Tag::Link { dest_url, .. }) => {
-                push(ReferenceContext::Link, &dest_url);
-                link = Some(dest_url);
+                if anchor::label(&dest_url).is_none() &&
+                    badge::label(&dest_url).is_none() &&
+                    temporal::lexical(&dest_url).is_none() &&
+                    content_blocks::table_reference(&dest_url).is_none()
+                {
+                    push(ReferenceContext::Link, &dest_url);
+                    link = Some(dest_url);
+                }
             },
             Event::End(TagEnd::Link) => link = None,
             Event::Start(Tag::Image { dest_url, .. }) => {
+                if Icon::parse_uri(&dest_url).is_ok_and(|icon| icon.is_some()) {
+                    continue;
+                }
                 push(ReferenceContext::Image, &dest_url);
                 if let Some(target) = &link &&
                     badge_destinations.len() < MAX_REFERENCES &&
