@@ -67,7 +67,6 @@ html body.ekgf-documentation{min-height:100dvh;display:flex;flex-direction:colum
 /* Tabs-mode sidebar (ga:sidebarFollowsTab): the active section's title, then
    its pages at one indent, flush with the tabs and the content column. */
 html body.ekgf-documentation .site-navigation{padding:1.5rem 0 1rem;font-size:.8rem}
-.tab-sidebar .sidebar-section-title{margin:0 0 .6rem;font-weight:700;color:var(--ink)}
 html body.ekgf-documentation .tab-sidebar ul{margin:0;padding:0;border:0}
 html body.ekgf-documentation .tab-sidebar ul ul{margin:0 0 0 .6rem;padding:0;border:0}
 html body.ekgf-documentation .tab-sidebar a,html body.ekgf-documentation .tab-sidebar summary>span{display:block;padding:.3rem 0;border-radius:0;color:var(--ink);font-weight:400}
@@ -78,7 +77,6 @@ html body.ekgf-documentation .tab-sidebar details[open]>summary::after{transform
 html body.ekgf-documentation .tab-sidebar a[aria-current=page]{color:var(--ekgf-orange);background:none;box-shadow:none}
 html body.ekgf-documentation .tab-sidebar a:hover{color:var(--ekgf-orange);background:none}
 @media(max-width:959px){html body.ekgf-documentation .site-navigation>details:not([open])>nav{display:none}html body.ekgf-documentation .site-navigation{border-bottom:1px solid var(--line)}}
-html body.ekgf-documentation .tab-sidebar .sidebar-section-title{color:var(--muted)}
 html body.ekgf-documentation .tab-sidebar a,html body.ekgf-documentation .tab-sidebar summary>span{padding:.15rem 0}
 html body.ekgf-documentation .tab-sidebar li+li{margin-top:.15rem}
 html body.ekgf-documentation .tab-sidebar .integrated-outline{margin:.1rem 0 .3rem .6rem;padding:0 0 0 .6rem;border:0;border-left:1px solid var(--ekgf-orange)}
