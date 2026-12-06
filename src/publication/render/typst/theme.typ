@@ -7,6 +7,16 @@
 #let ga-soft = T.panel_color
 #let ga-heading = T.heading_color
 #let ga-running(text, limit: 55) = if text.clusters().len() > limit { text.clusters().slice(0, limit - 3).join() + "..." } else { text }
+// Extract heading text without copying links, styling or decorative content
+// into every running header.
+#let ga-heading-text(value) = {
+  if value.has("text") { value.text }
+  else if value.has("children") { value.children.map(ga-heading-text).join("") }
+  else if value.has("body") { ga-heading-text(value.body) }
+  else if value.has("child") { ga-heading-text(value.child) }
+  else if value == ([ ]) or value.func() == linebreak { " " }
+  else { "" }
+}
 // Line-break opportunities inside long identifiers. An empty inline box is a
 // Unicode contingent break; unlike U+200B it adds no character to the text
 // that readers copy, search and hear.
@@ -208,9 +218,9 @@
         }
       }
       let running = if begin < chapters.len() and chapters.at(begin).location().page() == current-page {
-        chapters.at(begin).body.text
+        ga-heading-text(chapters.at(begin).body)
       } else if begin > 0 {
-        chapters.at(begin - 1).body.text
+        ga-heading-text(chapters.at(begin - 1).body)
       } else { ga-title }
       grid(columns: (1fr, 1fr), column-gutter: 15pt,
         [#ga-running(ga-publisher)], align(right)[#ga-running(running)])

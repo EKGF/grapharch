@@ -181,6 +181,47 @@ mod ribbon_tests;
 mod tests {
     use super::*;
     #[tokio::test]
+    async fn running_headers_accept_formatted_chapter_titles() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let theme = crate::publication::theme::catalogue_typst(
+            crate::publication::theme::Builtin::Specification,
+        )
+        .await?;
+        let source = format!(
+            r##"#let ga-accent = rgb("#2b5f9f")
+{theme}#let ga-title = "Formatted chapters"
+#let ga-publisher = "Example Authority"
+#let ga-footer-text = ga-title
+#let ga-diagram-note = true
+#let ga-ribbon = none
+{}
+Cover.
+#pagebreak()
+#let chapter = [#link("https://example.org/")[Linked] and _emphasized_ words]
+#assert.eq(ga-heading-text(chapter), "Linked and emphasized words")
+= #chapter
+Chapter start.
+#pagebreak()
+Chapter continuation.
+"##,
+            include_str!("typst/theme.typ")
+        );
+        async_fs_io::write_bytes(
+            root.path().join("main.typ"),
+            source.as_bytes(),
+        )
+        .await?;
+        let pdf = compile(
+            root.path().to_owned(),
+            Assets::load().await?,
+            Arc::new(tokio::sync::Semaphore::new(1)),
+        )
+        .await?;
+        assert!(pdf.starts_with(b"%PDF-"));
+        Ok(())
+    }
+
+    #[tokio::test]
     #[ignore = "native performance acceptance: run with cargo test --release \
                 --lib large_book_running_headers -- --ignored"]
     async fn large_book_running_headers_complete_without_per_page_chapter_scans()
