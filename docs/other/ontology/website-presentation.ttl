@@ -398,15 +398,6 @@ ga:sectionOrder a owl:DatatypeProperty ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:integer .
 
-ga:specificationRoute a owl:DatatypeProperty ;
-    rdfs:label "Specification route"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Gives the website-relative route, ending in a slash, of the specification published for the ontology a Data page documents."@en ;
-    dct:description "Gives the website-relative route, ending in a slash, of the specification published for the ontology a Data page documents."@en ;
-    skos:scopeNote "The website renders the specification at this route inside its own header, Data sidebar and footer, with a breadcrumb back to the page."@en ;
-    rdfs:domain ga:Page ;
-    rdfs:range xsd:string .
-
 ga:omitChapter a owl:ObjectProperty ;
     rdfs:label "Omitted chapter"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

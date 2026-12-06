@@ -97,10 +97,7 @@ pub(in crate::publication::render) async fn write(
                 include_str!("site_footer.css"),
                 include_str!("site_pdf.css")
             ),
-            concat!(
-                include_str!("back_to_top.css"),
-                include_str!("integrated_specification.css")
-            )
+            include_str!("back_to_top.css")
         ))
         .as_ref(),
     )

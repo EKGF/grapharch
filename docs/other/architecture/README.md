@@ -51,7 +51,7 @@ chapters where supported. See [chapter configuration](../../usage/chapters.md).
 | Documentation | General documentation in Markdown and other supported formats. Pages that belong to another automatic chapter are excluded from Documentation. |
 | Code | Source code and the references GraphArch derives from it. |
 | Data | Datasets, schemas, ontologies, taxonomies, shapes, and models. |
-| Specs | Specification sites generated for OWL ontologies at `/spec/<ontology-slug>/`, with a distinct site for each ontology in a multi-ontology publication. |
+| Spec | Specification sites generated for OWL ontologies at `/spec/<ontology-slug>/`, with a distinct site for each ontology in a multi-ontology publication. |
 | Repository | Facts about the repository itself, including releases, packages and downloads, licensing and copyright, and contributing. |
 
 Each enabled chapter with content appears in the primary navigation, including

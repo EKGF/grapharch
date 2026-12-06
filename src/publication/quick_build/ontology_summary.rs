@@ -99,6 +99,15 @@ impl OntologySummary {
     ) -> Result<String> {
         let source = home.relative.as_str();
         let mut body = String::from("## Overview\n\n");
+        match specification {
+            Ok(href) => {
+                writeln!(body, "**[Read the specification]({href})**")?;
+            },
+            Err(reason) => {
+                writeln!(body, "No specification is generated: {reason}.")?;
+            },
+        }
+        body.push('\n');
         for description in &self.descriptions {
             writeln!(body, "{}\n", description.trim())?;
         }
@@ -156,19 +165,6 @@ impl OntologySummary {
                     })
                     .collect::<String>()
             )?;
-        }
-        body.push('\n');
-        match specification {
-            Ok(href) => {
-                writeln!(
-                    body,
-                    "**[Read the specification]({href})**: the \
-                     standards-style reference generated from this file."
-                )?;
-            },
-            Err(reason) => {
-                writeln!(body, "No specification is generated: {reason}.")?;
-            },
         }
         Ok(body)
     }

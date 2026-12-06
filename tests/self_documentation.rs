@@ -873,7 +873,7 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
 
 /// The GraphArch docs list their ontology modules under Data → Ontologies.
 /// The publication ontology's page links the one specification the docs
-/// configure at `spec/develop/`, which shares the site's chrome; the other
+/// configure at `spec/develop/`, in its standalone layout; the other
 /// ontologies' specifications are generated beneath their pages.
 async fn ontology_modules_are_data(site: &Path) -> Result<()> {
     let read = |route: &str| {
@@ -945,9 +945,9 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
     );
     let specification = read("spec/develop").await?;
     for chrome in [
-        ".site-navigation nav[aria-label=Ontologies] a[aria-current=page]",
-        "main .integrated-specification .head h1",
-        ".page-outline a",
+        "body.specification .head h1",
+        "nav#toc",
+        "link[href='style.css']",
     ] {
         assert!(
             specification.select(&selector(chrome)).next().is_some(),

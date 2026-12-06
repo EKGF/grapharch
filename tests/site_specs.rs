@@ -1,6 +1,6 @@
-//! The Specs chapter: a zero-configuration build reads publication
+//! The Spec chapter: a zero-configuration build reads publication
 //! definitions found by content, renders their specifications from the
-//! current sources in their own layout, and lists them in a Specs chapter
+//! current sources in their own layout, and lists them in a Spec chapter
 //! that skips any level with a single choice.
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
@@ -22,21 +22,21 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
     let built = build("specs-single").await?;
     let site = built.site();
     let home = page(&site, "");
-    // Specs leads the generated chapters and opens the one edition directly.
+    // Spec follows Data and opens the one edition directly.
     assert_eq!(tabs(&home), [
-        "Specs",
         "Documentation",
         "Data",
+        "Spec",
         "Repository"
     ]);
     let header = html(&site, "index.html");
     assert!(
-        header.contains("href=\"spec/finance/\">Specs</a>"),
-        "the Specs tab opens the edition: {header}"
+        header.contains("href=\"spec/finance/\">Spec</a>"),
+        "the Spec tab opens the edition: {header}"
     );
     assert!(
         !site.join("spec/index.html").exists(),
-        "a single edition has no Specs landing page"
+        "a single edition has no Spec landing page"
     );
     // The edition's PDF is published at pdf/<slug>.pdf and linked there.
     assert!(site.join("pdf/finance.pdf").is_file());
@@ -61,9 +61,8 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
         "the bar names the site and links its home: {specification}"
     );
     assert!(
-        specification.contains("href=\"../../index.html\">← Specs</a>"),
-        "without a Specs landing page the back link leads home: \
-         {specification}"
+        specification.contains("href=\"../../index.html\">← Spec</a>"),
+        "without a Spec landing page the back link leads home: {specification}"
     );
     assert!(
         !specification.contains("class=\"site-bar-version\""),
@@ -91,7 +90,7 @@ async fn a_family_lists_one_card_per_ontology() -> Result<()> {
     let built = build("specs-family").await?;
     let site = built.site();
     let landing = page(&site, "spec");
-    assert_eq!(texts(&landing, "main h1"), ["Specs"]);
+    assert_eq!(texts(&landing, "main h1"), ["Spec"]);
     assert_eq!(texts(&landing, "main h3"), [
         "Finance ontology",
         "Trade ontology"
@@ -107,13 +106,13 @@ async fn a_family_lists_one_card_per_ontology() -> Result<()> {
     );
     let header = html(&site, "index.html");
     assert!(
-        header.contains("href=\"spec/\">Specs</a>"),
+        header.contains("href=\"spec/\">Spec</a>"),
         "{header}"
     );
     let ontology = html(&site, "spec/finance/fin/index.html");
     assert!(
-        ontology.contains("href=\"../../../spec/index.html\">← Specs</a>"),
-        "the bar links back to the Specs landing page: {ontology}"
+        ontology.contains("href=\"../../../spec/index.html\">← Spec</a>"),
+        "the bar links back to the Spec landing page: {ontology}"
     );
     Ok(())
 }
@@ -163,7 +162,7 @@ async fn a_repository_without_definitions_has_no_specs_tab() -> Result<()> {
     let built = build("code-and-data").await?;
     let home = page(&built.site(), "");
     assert!(
-        !tabs(&home).contains(&"Specs".to_owned()),
+        !tabs(&home).contains(&"Spec".to_owned()),
         "{:?}",
         tabs(&home)
     );
@@ -264,7 +263,7 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
         "{draft}"
     );
     assert!(
-        draft.contains("href=\"../../../spec/index.html\">← Specs</a>"),
+        draft.contains("href=\"../../../spec/index.html\">← Spec</a>"),
         "{draft}"
     );
     Ok(())
