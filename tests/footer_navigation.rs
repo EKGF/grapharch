@@ -35,17 +35,18 @@ async fn render(config: &str) -> Result<(tempfile::TempDir, String)> {
     let source = tempfile::tempdir()?;
     let out = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, config).await?;
+    async_fs_io::write_bytes(&definitions, (config).as_ref()).await?;
     for (path, title, id) in [
         ("index.md", "Home", "urn:home"),
         ("guide.md", "Guide", "urn:guide"),
     ] {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(path),
-            format!(
+            (format!(
                 "---\ntitle: {title}\ngrapharch:\n  subject: {id}\n---\n# \
                  {title}\n\nText.\n"
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
     }

@@ -55,7 +55,7 @@ impl DefinitionFiles {
             .iter()
             .filter(|path| super::super::discover::rdf(path))
         {
-            let bytes = tokio::fs::read(path)
+            let bytes = async_fs_io::read_bounded(path, MAX_RDF_BYTES as usize)
                 .await
                 .with_context(|| format!("read {}", path.display()))?;
             ensure!(

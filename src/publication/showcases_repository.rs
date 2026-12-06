@@ -94,7 +94,7 @@ impl Source {
         repository
             .materialize_documentation(&self.paths, tree.path())
             .await?;
-        let root = tokio::fs::canonicalize(tree.path()).await?;
+        let root = async_fs_io::canonicalize(tree.path()).await?;
         let mut extra: Vec<Arc<dyn Collector>> =
             vec![repository.provenance.clone()]; // bounded: one license asset and provenance record per selected license.
         for path in &self.licenses {

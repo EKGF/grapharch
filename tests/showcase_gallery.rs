@@ -84,7 +84,7 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
         ekgf_case,
         "https://ekgf.org/ontology/grapharch#pdfPath",
     )?;
-    tokio::fs::write(&registry, text).await?;
+    async_fs_io::write_bytes(&registry, (text).as_ref()).await?;
     // Live HTTP corpora use explicit synthetic local transports in this offline
     // gallery test; their dedicated acceptance tests exercise original sources.
     let commons_repository = family_showcase::configure(
@@ -104,20 +104,21 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     dprod.showcase(&source.path().join("examples/dprod/showcase.ttl"))?;
     let mkdocs_repository = tempfile::tempdir()?;
     let mkdocs_root = mkdocs_repository.path();
-    tokio::fs::create_dir(mkdocs_root.join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(mkdocs_root.join("docs")).await?;
+    async_fs_io::write_bytes(
         mkdocs_root.join("docs/index.md"),
-        "# Independent documentation\n\nOriginal public-site fixture.\n",
+        ("# Independent documentation\n\nOriginal public-site fixture.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         mkdocs_root.join("mkdocs.yml"),
-        "site_name: Independent documentation\n",
+        ("site_name: Independent documentation\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         mkdocs_root.join("LICENSE"),
-        "Copyright original authors. Redistribution permitted.\n",
+        ("Copyright original authors. Redistribution permitted.\n").as_ref(),
     )
     .await?;
     family_repository::git(mkdocs_root, &["init", "-b", "main"])?;
@@ -129,18 +130,19 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     ])?;
     let commit = family_repository::git(mkdocs_root, &["rev-parse", "HEAD"])?;
     let url = url::Url::from_directory_path(mkdocs_root).unwrap();
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source
             .path()
             .join("examples/mkdocs-bootswatch/showcase.ttl"),
-        format!(
+        (format!(
             "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
              .\n<urn:grapharch:showcase:mkdocs-bootswatch> a ga:Showcase ; \
              ga:gitRepository \"{url}\" ; ga:gitCommit \"{commit}\" ; \
              ga:mkdocsConfiguration \"mkdocs.yml\" ; ga:materializedPath \
              \"docs\", \"mkdocs.yml\", \"LICENSE\" ; ga:licensePath \
              \"LICENSE\" .\n"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     // Zero-configuration repository showcases read synthetic local
@@ -180,9 +182,8 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     )?;
     let configuration =
         tokio::fs::read_to_string(docs.join("grapharch.ttl")).await?;
-    tokio::fs::write(
-        docs.join("grapharch.ttl"),
-        format!(
+    async_fs_io::write_bytes(
+        docs.join("grapharch.ttl"), (format!(
             "{configuration}\n@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n@prefix dct: <http://purl.org/dc/terms/> .\n<urn:grapharch:docs:profile> ga:layout \
              \"sectioned\"; ga:navigation <urn:gallery:sections> \
              .\n<urn:gallery:sections> a ga:Navigation; dct:title \
@@ -190,8 +191,7 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
              ga:navigationEntry <urn:gallery:tab> .\n<urn:gallery:tab> a \
              ga:NavigationEntry; dct:title \"Gallery\"; ga:order 1; ga:page \
              <urn:gallery:page> .\n"
-        ),
-    )
+        )).as_ref())
     .await?;
     std::fs::write(
         docs.join("index.md"),
@@ -238,11 +238,11 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
     std::fs::remove_dir_all(source.path())?;
     std::fs::remove_dir_all(repository.path())?;
     std::fs::remove_dir_all(commons_repository.path())?;
-    tokio::fs::remove_dir_all(fibo_repository.path()).await?;
+    async_fs_io::remove_dir_all(fibo_repository.path()).await?;
     dprod.close()?;
-    tokio::fs::remove_dir_all(mkdocs_repository.path()).await?;
-    tokio::fs::remove_dir_all(dotenvage_repository.path()).await?;
-    tokio::fs::remove_dir_all(versioning_repository.path()).await?;
+    async_fs_io::remove_dir_all(mkdocs_repository.path()).await?;
+    async_fs_io::remove_dir_all(dotenvage_repository.path()).await?;
+    async_fs_io::remove_dir_all(versioning_repository.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)

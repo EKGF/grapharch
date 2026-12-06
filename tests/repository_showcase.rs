@@ -34,31 +34,32 @@ async fn repository(root: &Path) -> Result<String> {
         "author@example.org",
     ])
     .await?;
-    tokio::fs::create_dir(root.join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(root.join("docs")).await?;
+    async_fs_io::write_bytes(
         root.join("README.md"),
-        "# example-crate\n\nA library.\n\nSee the [guide](docs/guide.md) and \
-         the [Apache license](LICENSE-APACHE).\n",
+        ("# example-crate\n\nA library.\n\nSee the [guide](docs/guide.md) \
+          and the [Apache license](LICENSE-APACHE).\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.join("docs/guide.md"),
-        "# Guide\n\nUse the [library](../README.md).\n",
+        ("# Guide\n\nUse the [library](../README.md).\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.join("LICENSE"),
-        "Copyright original authors. Redistribution permitted.\n",
+        ("Copyright original authors. Redistribution permitted.\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.join("LICENSE-APACHE"),
-        "Apache License, Version 2.0.\n",
+        ("Apache License, Version 2.0.\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.join("CLAUDE.md"),
-        "# Agent instructions\n\nNot documentation.\n",
+        ("# Agent instructions\n\nNot documentation.\n").as_ref(),
     )
     .await?;
     git(root, &["add", "."]).await?;
@@ -74,14 +75,15 @@ async fn showcase(
     licenses: &str,
 ) -> Result<std::path::PathBuf> {
     let path = directory.join("showcase.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
              .\n<urn:grapharch:showcase:example> a ga:Showcase ; \
              ga:gitRepository \"{url}\" ; ga:gitCommit \"{commit}\" ; \
              ga:materializedPath {paths} ; ga:licensePath {licenses} .\n"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     Ok(path)
@@ -107,7 +109,7 @@ async fn pinned_code_repository_publishes_only_selected_paths() -> Result<()> {
     assert_eq!(plans.len(), 1);
     let archive = output.path().join("documentation.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let site_root = output.path().join("site-root");

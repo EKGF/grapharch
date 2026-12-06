@@ -82,7 +82,7 @@ impl Collector for RustSource {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let root = tokio::fs::canonicalize(&self.root).await?;
+        let root = async_fs_io::canonicalize(&self.root).await?;
         let mut scan = Scan {
             git: GitEvidence::open(&root, self.commit.clone()).await?,
             root,

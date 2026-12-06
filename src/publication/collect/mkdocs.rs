@@ -47,7 +47,7 @@ impl MkDocs {
 
     pub async fn new(root: &Path, path: &Path) -> Result<Self> {
         ensure!(
-            tokio::fs::symlink_metadata(path).await?.is_file(),
+            async_fs_io::symlink_metadata(path).await?.is_file(),
             "MkDocs configuration must be a regular file"
         );
         let source = url::Url::from_file_path(path)
@@ -77,11 +77,11 @@ impl Collector for MkDocs {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         ensure!(
-            tokio::fs::metadata(&self.path).await?.len() <= 128 * 1024,
+            async_fs_io::metadata(&self.path).await?.len() <= 128 * 1024,
             "MkDocs configuration exceeds 128 KiB"
         );
         let mut body = String::new(); // bounded: read at most128KiB plus one byte to detect overflow.
-        tokio::fs::File::open(&self.path)
+        async_fs_io::AsyncFile::open(&self.path)
             .await?
             .take(128 * 1024 + 1)
             .read_to_string(&mut body)

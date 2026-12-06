@@ -31,20 +31,20 @@ async fn documentation_repository_does_not_require_rdf_sources() -> Result<()> {
         "fixture@example.org",
     ])
     .await?;
-    tokio::fs::create_dir(origin.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(origin.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         origin.path().join("docs/index.md"),
-        "# Original content\n",
+        ("# Original content\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         origin.path().join("mkdocs.yml"),
-        "site_name: Original site\n",
+        ("site_name: Original site\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         origin.path().join("LICENSE"),
-        "Original source license\n",
+        ("Original source license\n").as_ref(),
     )
     .await?;
     git(origin.path(), &["add", "."]).await?;
@@ -63,9 +63,9 @@ async fn documentation_repository_does_not_require_rdf_sources() -> Result<()> {
     assert_eq!(pinned.commit, commit);
     assert!(pinned.files.is_empty());
     assert!(!pinned.root.join("docs/index.md").exists());
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         origin.path().join("docs/index.md"),
-        "# Changed content\n",
+        ("# Changed content\n").as_ref(),
     )
     .await?;
     git(origin.path(), &[

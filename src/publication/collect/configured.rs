@@ -80,8 +80,8 @@ pub(crate) async fn collect(
             CollectorKind::DocumentationNavigation => {
                 let relative = Path::new(&source);
                 ensure!(relative.components().all(|part| matches!(part, Component::Normal(_) | Component::CurDir)), "navigation source must be relative without traversal");
-                let path = tokio::fs::canonicalize(root.join(relative)).await?;
-                ensure!(path.starts_with(root) && tokio::fs::metadata(&path).await?.is_dir(), "navigation source must be a directory within project root");
+                let path = async_fs_io::canonicalize(root.join(relative)).await?;
+                ensure!(path.starts_with(root) && async_fs_io::metadata(&path).await?.is_dir(), "navigation source must be a directory within project root");
                 let project_id = NamedNode::new(project)?;
                 let content_root = crate::publication::website::discovery::content_root(root, &view, &project_id).await?;
                 let exclusions = crate::publication::website::discovery::exclusions(&content_root, &view, &project_id).await?;
@@ -98,7 +98,7 @@ pub(crate) async fn collect(
                         }),
                     "configured RDF source must be relative without traversal"
                 );
-                let path = tokio::fs::canonicalize(root.join(relative))
+                let path = async_fs_io::canonicalize(root.join(relative))
                     .await
                     .with_context(|| {
                     format!("configured RDF source {source}")

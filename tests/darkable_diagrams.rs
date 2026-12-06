@@ -22,37 +22,43 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <urn:d:project> a ga:Project; ga:target <urn:d:site> .
 <urn:d:scope> a ga:Scope . <urn:d:profile> a ga:Profile .
-<urn:d:site> a ga:Target; ga:scope <urn:d:scope>; ga:profile <urn:d:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" ."#).await?;
-    tokio::fs::create_dir_all(source.path().join("out")).await?;
+<urn:d:site> a ga:Target; ga:scope <urn:d:scope>; ga:profile <urn:d:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" ."#).as_ref()).await?;
+    async_fs_io::ensure_dir(source.path().join("out")).await?;
     for name in ["model", "life"] {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(format!("out/{name}.svg")),
-            svg("LIGHT"),
+            (svg("LIGHT")).as_ref(),
         )
         .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(format!("out/{name}_dark.svg")),
-            svg("DARK"),
+            (svg("DARK")).as_ref(),
         )
         .await?;
     }
-    tokio::fs::write(source.path().join("out/single.svg"), svg("ONLY")).await?;
-    tokio::fs::write(
-        source.path().join("index.md"),
-        "---\ntitle: Diagrams\npermalink: /\n---\n# Diagrams\n\n<figure \
-         markdown>\n<object data=\"out/model.svg#darkable\" \
-         type=\"image/svg+xml\" width=\"240\">The maturity \
-         model</object>\n</figure>\n\n![Lifecycle](out/life.svg#darkable)\n\n!\
-         [Only dark](out/single.svg#only-dark)\n\n![No \
-         pair](out/single.svg#darkable)\n",
+    async_fs_io::write_bytes(
+        source.path().join("out/single.svg"),
+        (svg("ONLY")).as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        source.path().join("index.md"),
+        ("---\ntitle: Diagrams\npermalink: /\n---\n# Diagrams\n\n<figure \
+          markdown>\n<object data=\"out/model.svg#darkable\" \
+          type=\"image/svg+xml\" width=\"240\">The maturity \
+          model</object>\n</figure>\n\n![Lifecycle](out/life.svg#darkable)\n\\
+          \
+          n![Only dark](out/single.svg#only-dark)\n\n![No \
+          pair](out/single.svg#darkable)\n")
+            .as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("topic.md"),
-        "---\ntitle: Topic\npermalink: /topic/\n---\n# Topic\n",
+        ("---\ntitle: Topic\npermalink: /topic/\n---\n# Topic\n").as_ref(),
     )
     .await?;
     let collected = website::collect(
@@ -72,7 +78,7 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
     // resolution path.
     assert!(graph.contains("\"out/model_dark.svg\""));
     assert!(graph.contains("\"out/life_dark.svg\""));
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)

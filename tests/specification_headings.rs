@@ -20,7 +20,7 @@ async fn specification(renderer: &str) -> Result<String> {
             "https://ekgf.org/ontology/grapharch#{renderer}"
         ))?,
     )?;
-    tokio::fs::write(&path, format!("{fixture}\nex:subject <http://www.w3.org/2000/01/rdf-schema#label> \"First label\"@en, \"Other label\"@en .\n")).await?;
+    async_fs_io::write_bytes(&path, (format!("{fixture}\nex:subject <http://www.w3.org/2000/01/rdf-schema#label> \"First label\"@en, \"Other label\"@en .\n")).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     source.close()?;
     let output = tempfile::tempdir()?;

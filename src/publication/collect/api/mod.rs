@@ -54,7 +54,7 @@ impl Collector for ApiFile {
     fn identity(&self) -> Result<SourceIdentity<'_>> { self.input.identity() }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let file = tokio::fs::File::open(&self.input.path).await?;
+        let file = async_fs_io::AsyncFile::open(&self.input.path).await?;
         let mut bytes = Vec::new(); // bounded: one MiB plus the overflow sentinel.
         file.take(1024 * 1024 + 1).read_to_end(&mut bytes).await?;
         anyhow::ensure!(

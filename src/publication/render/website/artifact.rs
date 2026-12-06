@@ -14,7 +14,7 @@ pub(super) async fn write(
     id: &NamedNode,
     output: &Path,
 ) -> Result<()> {
-    let mut file = tokio::fs::File::create(output).await?;
+    let mut file = async_fs_io::AsyncFile::create(output).await?;
     restore(plan, id, &mut file).await?;
     file.flush().await?;
     Ok(())

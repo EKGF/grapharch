@@ -35,16 +35,16 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
         } else {
             "; ga:layout \"documentation\""
         };
-        tokio::fs::write(&definitions, format!(r#"
+        async_fs_io::write_bytes(&definitions, (format!(r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "{name}"; ga:target <urn:target> .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile; ga:theme ga:{style} {layout} .
-"#)).await?;
-        tokio::fs::write(
+"#)).as_ref()).await?;
+        async_fs_io::write_bytes(
             source.path().join("index.md"),
-            format!("# {name}\n\nProduct-owned content.\n"),
+            (format!("# {name}\n\nProduct-owned content.\n")).as_ref(),
         )
         .await?;
         let built = website::collect(
@@ -125,7 +125,7 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
         );
         assert_eq!(publication.manifest.pdf.as_deref(), Some(pdf));
         assert!(
-            tokio::fs::metadata(publication.directory.join(pdf))
+            async_fs_io::metadata(publication.directory.join(pdf))
                 .await?
                 .is_file()
         );
@@ -177,22 +177,23 @@ async fn authored_landing_and_documentation_share_one_theme() -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"
+    async_fs_io::write_bytes(&definitions, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 <urn:p> a ga:Project; ga:target <urn:t> .
 <urn:t> a ga:Target; ga:scope <urn:s>; ga:profile <urn:f>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:s> a ga:Scope . <urn:f> a ga:Profile; ga:theme ga:EkgfTheme; ga:layout "documentation" .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ngrapharch:\n  hero: landing\n  feature_sections: \
-         [benefits]\n---\n# Product\n\nShared introduction.\n\n## \
-         Benefits\n\n### One source\n\nMany outputs.\n",
+        ("---\ngrapharch:\n  hero: landing\n  feature_sections: \
+          [benefits]\n---\n# Product\n\nShared introduction.\n\n## \
+          Benefits\n\n### One source\n\nMany outputs.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("guide.md"),
-        "# Guide\n\nDetailed instructions.\n",
+        ("# Guide\n\nDetailed instructions.\n").as_ref(),
     )
     .await?;
     let built =

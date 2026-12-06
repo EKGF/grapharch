@@ -8,10 +8,8 @@ use {
         typst_markdown,
     },
     anyhow::{Context, Result},
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    async_fs_io::AsyncFile as File,
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 
 /// Theme decisions the per-entry writer needs, read once per document.

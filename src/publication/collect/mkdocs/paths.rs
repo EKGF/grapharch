@@ -15,21 +15,22 @@ pub(super) async fn appended_source(
     let mut matches = BTreeSet::new(); // bounded: at most eight explicitly configured roots.
     for base in roots {
         let path = root.join(base).join(source);
-        match tokio::fs::symlink_metadata(&path).await {
+        match async_fs_io::symlink_metadata(&path).await {
             Ok(metadata) => {
                 ensure!(
                     metadata.is_file(),
                     "auto_append source must be a regular file: {}",
                     path.display()
                 );
-                let path = tokio::fs::canonicalize(&path).await?;
+                let path = async_fs_io::canonicalize(&path).await?;
                 ensure!(
                     path.starts_with(root),
                     "auto_append source escapes project root"
                 );
                 matches.insert(path);
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
             Err(error) => return Err(error.into()),
         }
     }

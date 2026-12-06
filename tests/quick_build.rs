@@ -11,7 +11,7 @@ const ONTOLOGY: &str = r#"@prefix owl: <http://www.w3.org/2002/07/owl#> .
 async fn ontology_file_builds_without_configuration() -> Result<()> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("pets.ttl");
-    tokio::fs::write(&source, ONTOLOGY).await?;
+    async_fs_io::write_bytes(&source, (ONTOLOGY).as_ref()).await?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .arg("build")
         .arg(&source)
@@ -38,20 +38,20 @@ async fn ontology_file_builds_without_configuration() -> Result<()> {
 async fn plain_markdown_directory_has_titles_links_and_safe_discovery()
 -> Result<()> {
     let root = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("README.md"),
-        "# Pet project\n\nRead the [guide](guide.md).\n",
+        ("# Pet project\n\nRead the [guide](guide.md).\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("guide.md"),
-        "# Care guide\n\nGive pets fresh water.\n",
+        ("# Care guide\n\nGive pets fresh water.\n").as_ref(),
     )
     .await?;
-    tokio::fs::create_dir(root.path().join("node_modules")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(root.path().join("node_modules")).await?;
+    async_fs_io::write_bytes(
         root.path().join("node_modules/broken.ttl"),
-        "not RDF",
+        ("not RDF").as_ref(),
     )
     .await?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -84,10 +84,14 @@ async fn plain_markdown_directory_has_titles_links_and_safe_discovery()
 #[tokio::test]
 async fn invalid_config_is_not_replaced_with_defaults() -> Result<()> {
     let root = tempfile::tempdir()?;
-    tokio::fs::write(root.path().join("README.md"), "# Project\n").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        root.path().join("README.md"),
+        ("# Project\n").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         root.path().join("grapharch.ttl"),
-        "invalid config",
+        ("invalid config").as_ref(),
     )
     .await?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -113,13 +117,17 @@ async fn shared_rdf_subjects_render_once_and_survive_source_removal()
     };
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("README.md"),
-        "# Pet project\n\nRead the [reference](pets.ttl).\n",
+        ("# Pet project\n\nRead the [reference](pets.ttl).\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(source.path().join("pets.ttl"), ONTOLOGY).await?;
-    tokio::fs::write(source.path().join("zzduplicate.ttl"), "<https://example.org/pets#Pet> a <http://www.w3.org/2002/07/owl#Class>; <http://www.w3.org/2000/01/rdf-schema#comment> \"Care matters.\" .").await?;
+    async_fs_io::write_bytes(
+        source.path().join("pets.ttl"),
+        (ONTOLOGY).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("zzduplicate.ttl"), ("<https://example.org/pets#Pet> a <http://www.w3.org/2002/07/owl#Class>; <http://www.w3.org/2000/01/rdf-schema#comment> \"Care matters.\" .").as_ref()).await?;
     let request = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().join("initial"),
@@ -164,17 +172,17 @@ async fn shared_rdf_subjects_render_once_and_survive_source_removal()
 async fn configured_website_keeps_explicit_destination_and_title() -> Result<()>
 {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("project.ttl"), r#"
+    async_fs_io::write_bytes(source.path().join("project.ttl"), (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Chosen title"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "chosen" .
 <urn:profile> a ga:Profile .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Explicit home\n---\n# Hello\n",
+        ("---\ntitle: Explicit home\n---\n# Hello\n").as_ref(),
     )
     .await?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -197,15 +205,15 @@ async fn configured_website_keeps_explicit_destination_and_title() -> Result<()>
 async fn explicit_config_is_validated_before_unconfigured_discovery_limits()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("grapharch.ttl"),
-        "invalid config",
+        ("invalid config").as_ref(),
     )
     .await?;
     for index in 0..257 {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(format!("page{index}.md")),
-            "# Page",
+            ("# Page").as_ref(),
         )
         .await?;
     }
@@ -227,9 +235,9 @@ async fn website_reference_compacts_dublin_core_and_renders_dates() -> Result<()
 {
     let root = tempfile::tempdir()?;
     let source = root.path().join("stamped.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &source,
-        r#"@prefix owl: <http://www.w3.org/2002/07/owl#> .
+        (r#"@prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix dc: <http://purl.org/dc/elements/1.1/> .
@@ -237,7 +245,8 @@ async fn website_reference_compacts_dublin_core_and_renders_dates() -> Result<()
 <https://example.org/pets#Pet> a owl:Class; rdfs:label "Pet";
  rdfs:comment "An animal kept for company.";
  dc:date "2020-04-08T00:00:01Z"^^xsd:dateTime .
-"#,
+"#)
+        .as_ref(),
     )
     .await?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -282,22 +291,24 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
     let root = tempfile::tempdir()?;
     let checkout = root.path().join("source");
     let figures = checkout.join("figures");
-    tokio::fs::create_dir_all(&figures).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(&figures).await?;
+    async_fs_io::write_bytes(
         checkout.join("README.md"),
-        "# Paper\n\n![A two-step flow](figures/flow.typ)\n\n[Read the \
-         paper](paper.pdf)\n",
+        ("# Paper\n\n![A two-step flow](figures/flow.typ)\n\n[Read the \
+          paper](paper.pdf)\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         figures.join("flow.typ"),
-        "#import \"labels.typ\": label\n#set text(font: \"Liberation \
-         Sans\")\n#label",
+        ("#import \"labels.typ\": label\n#set text(font: \"Liberation \
+          Sans\")\n#label")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         figures.join("labels.typ"),
-        "#let label = [Source → Site]",
+        ("#let label = [Source → Site]").as_ref(),
     )
     .await?;
     for args in [
@@ -325,14 +336,16 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
         );
     }
     let pdf = b"%PDF-1.7\n%%EOF\n";
-    tokio::fs::write(checkout.join("paper.pdf"), pdf).await?;
+    async_fs_io::write_bytes(checkout.join("paper.pdf"), (pdf).as_ref())
+        .await?;
     let fonts = root.path().join("fonts");
-    tokio::fs::create_dir(&fonts).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(&fonts).await?;
+    async_fs_io::write_bytes(
         fonts.join("LiberationSans-Regular.ttf"),
-        include_bytes!(
+        (include_bytes!(
             "../src/publication/render/fonts/LiberationSans-Regular.ttf"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let output = root.path().join("output");
@@ -374,8 +387,8 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
         serde_yaml::from_str(
             &tokio::fs::read_to_string(site.join("manifest.yaml")).await?,
         )?;
-    tokio::fs::remove_dir_all(&checkout).await?;
-    tokio::fs::remove_dir_all(&fonts).await?;
+    async_fs_io::remove_dir_all(&checkout).await?;
+    async_fs_io::remove_dir_all(&fonts).await?;
     let restored = grapharch::publication::dataset::Dataset::memory()?;
     restored.import(output.join("documentation.nq")).await?;
     let plan = grapharch::publication::plan::ResolvedPlan {

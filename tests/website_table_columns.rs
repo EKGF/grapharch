@@ -12,9 +12,8 @@ use {
 async fn stylesheet(theme: &str) -> Result<String> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(
-        &definitions,
-        format!(
+    async_fs_io::write_bytes(
+        &definitions, (format!(
             r#"@prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Records"; ga:target <urn:target> .
@@ -22,15 +21,12 @@ async fn stylesheet(theme: &str) -> Result<String> {
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" .
 <urn:profile> a ga:Profile; ga:theme ga:{theme} .
 "#
-        ),
-    )
+        )).as_ref())
     .await?;
-    tokio::fs::write(
-        source.path().join("index.md"),
-        "---\ntitle: Records\npermalink: /\n---\n# Records\n\n| Record | \
+    async_fs_io::write_bytes(
+        source.path().join("index.md"), ("---\ntitle: Records\npermalink: /\n---\n# Records\n\n| Record | \
          Decision |\n| --- | --- |\n| [0002](https://example.org/0002) | A \
-         long explanation of the second decision that fills the row. |\n",
-    )
+         long explanation of the second decision that fills the row. |\n").as_ref())
     .await?;
     let collected = website::collect(
         source.path(),

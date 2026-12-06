@@ -269,8 +269,11 @@ async fn failed_import_rolls_back_and_preserves_unrelated_graphs()
     attempt.complete().await?;
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("broken.nq");
-    tokio::fs::write(&path, "<urn:s> <urn:p> <urn:o> <urn:g> .\nBROKEN")
-        .await?;
+    async_fs_io::write_bytes(
+        &path,
+        ("<urn:s> <urn:p> <urn:o> <urn:g> .\nBROKEN").as_ref(),
+    )
+    .await?;
     assert!(dataset.import(path).await.is_err());
     assert_eq!(dataset.active_count().await?, 1);
     Ok(())

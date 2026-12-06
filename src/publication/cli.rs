@@ -21,7 +21,7 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     clap::{Args, Subcommand, ValueEnum},
     oxigraph::{io::RdfFormat, store::Store},
     oxrdf::{NamedNode, Term},
@@ -856,16 +856,16 @@ pub async fn run(
 }
 
 async fn bounded_file(path: &PathBuf, limit: u64) -> Result<Vec<u8>> {
-    let mut file = tokio::fs::File::open(path).await?.take(limit + 1);
-    // bounded: caller selects an explicit per-document byte limit.
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).await?;
-    ensure!(
-        bytes.len() as u64 <= limit,
-        "{} exceeds operation byte limit",
-        path.display()
-    );
-    Ok(bytes)
+    let limit = usize::try_from(limit)
+        .context("operation byte limit exceeds platform size")?;
+    async_fs_io::read_bounded(path, limit)
+        .await
+        .with_context(|| {
+            format!(
+                "reading {} within operation byte limit",
+                path.display()
+            )
+        })
 }
 
 /// Versioned result for CI consumers. Paths come from the completed
@@ -877,15 +877,15 @@ async fn print_build_json(
     counts: Option<(usize, usize)>,
 ) -> Result<()> {
     let directory = &publication.directory;
-    let publication_path = tokio::fs::canonicalize(directory).await?;
+    let publication_path = async_fs_io::canonicalize(directory).await?;
     let pdf_path = match &publication.manifest.pdf {
         Some(name) => {
-            Some(tokio::fs::canonicalize(directory.join(name)).await?)
+            Some(async_fs_io::canonicalize(directory.join(name)).await?)
         },
         None => None,
     };
     let kg_path =
-        tokio::fs::canonicalize(output_root.join("documentation.nq")).await?;
+        async_fs_io::canonicalize(output_root.join("documentation.nq")).await?;
     let mut result = serde_json::json!({
         "schema_version": 1,
         "publication_path": publication_path,
@@ -896,7 +896,7 @@ async fn print_build_json(
     });
     if !publication.manifest.books.is_empty() {
         result["books_path"] = serde_json::to_value(
-            tokio::fs::canonicalize(directory.join("books.json")).await?,
+            async_fs_io::canonicalize(directory.join("books.json")).await?,
         )?;
         result["book_count"] = publication.manifest.books.len().into();
     }

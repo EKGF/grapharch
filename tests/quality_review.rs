@@ -13,17 +13,18 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     let source = tempfile::tempdir()?;
     let primary = source.path().join("primary.ttl");
     let secondary = source.path().join("secondary.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &primary,
-        format!(
+        (format!(
             "{}\nex:subject <http://www.w3.org/2000/01/rdf-schema#label> \
              \"Primary label\"@en, \"Libellé français\"@fr ; dct:description \
              \"Primary definition\"@en .\n",
             include_str!("../examples/specification/project.ttl")
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
-    tokio::fs::write(&secondary, "<urn:quality:missing> a <http://www.w3.org/ns/shacl#NodeShape> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Alternate label\"@en ; <http://purl.org/dc/terms/description> \"Alternate definition\"@en .").await?;
+    async_fs_io::write_bytes(&secondary, ("<urn:quality:missing> a <http://www.w3.org/ns/shacl#NodeShape> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Alternate label\"@en ; <http://purl.org/dc/terms/description> \"Alternate definition\"@en .").as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
@@ -59,7 +60,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
         )
         .await?;
     let replacement = source.path().join("secondary.ttl");
-    tokio::fs::write(&replacement, "<urn:quality:missing> a <http://www.w3.org/ns/shacl#NodeShape> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Primary label\"@en ; <http://purl.org/dc/terms/description> \"Primary definition\"@en .").await?;
+    async_fs_io::write_bytes(&replacement, ("<urn:quality:missing> a <http://www.w3.org/ns/shacl#NodeShape> . <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"Primary label\"@en ; <http://purl.org/dc/terms/description> \"Primary definition\"@en .").as_ref()).await?;
     RdfFile::new(
         "urn:specification:project",
         "urn:quality:secondary",
@@ -273,11 +274,11 @@ async fn selected_quality_scope_excludes_unpublished_resources()
 -> anyhow::Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("source.ttl");
-    tokio::fs::write(&path, format!(r#"{}
+    async_fs_io::write_bytes(&path, (format!(r#"{}
 <urn:specification:profile> <https://ekgf.org/ontology/grapharch#qualityScope> "selected" .
 <urn:unselected> <http://www.w3.org/2000/01/rdf-schema#label> "One"@en, "Two"@en .
 <urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> "Chosen one"@en, "Chosen two"@en .
-"#, include_str!("../examples/specification/project.ttl"))).await?;
+"#, include_str!("../examples/specification/project.ttl"))).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;

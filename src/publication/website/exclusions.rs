@@ -166,14 +166,16 @@ impl SourceExclusions {
         let mut ancestor = self.root.clone();
         for part in path.components() {
             ancestor.push(part);
-            match tokio::fs::symlink_metadata(&ancestor).await {
+            match async_fs_io::symlink_metadata(&ancestor).await {
                 Ok(metadata) => {
                     ensure!(
                         !metadata.is_symlink(),
                         "source exclusion must not traverse a symlink"
                     )
                 },
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+                {
                     break
                 },
                 Err(error) => return Err(error.into()),

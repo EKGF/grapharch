@@ -58,7 +58,11 @@ impl Report<'_> {
             previous_next: "",
             outline: "",
         })?;
-        tokio::fs::write(stage.join(format!("{slug}.html")), html).await?;
+        async_fs_io::write_bytes(
+            stage.join(format!("{slug}.html")),
+            (html).as_ref(),
+        )
+        .await?;
         Ok(())
     }
 }

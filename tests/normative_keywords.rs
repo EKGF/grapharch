@@ -29,7 +29,7 @@ async fn render(declaration: &str) -> Result<Rendered> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, format!(r#"
+    async_fs_io::write_bytes(&definitions, (format!(r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
 <urn:p> a ga:Project;ga:target <urn:web>,<urn:pdf>.
 <urn:web> a ga:Target;ga:scope <urn:scope>;ga:profile <urn:profile>;ga:renderer ga:WebsiteRenderer;ga:destination "site"{declaration}.
@@ -40,8 +40,9 @@ async fn render(declaration: &str) -> Result<Rendered> {
 <urn:pdfprofile> a ga:Profile;ga:placement <urn:placement>.
 <urn:placement> a ga:Placement;ga:component <urn:component>;ga:order 1.
 <urn:component> a ga:Component;ga:fragment <urn:guide>.
-"#)).await?;
-    tokio::fs::write(source.path().join("index.md"), GUIDE).await?;
+"#)).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("index.md"), (GUIDE).as_ref())
+        .await?;
     let built =
         website::collect(source.path(), &definitions, "urn:p", "urn:web", 2)
             .await?;

@@ -27,7 +27,7 @@ async fn overview_pdf_uses_editorial_presentation_from_its_pinned_profile()
         "https://ekgf.org/ontology/grapharch#showProvenance",
         oxrdf::Literal::from(false).into(),
     )?;
-    tokio::fs::write(&path, fixture).await?;
+    async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let (dataset, plans) = showcases::authored(&path).await?;
     let archive = source.path().join("source.nq");
     dataset.export(archive.clone()).await?;

@@ -169,7 +169,7 @@ impl Theme {
         if !self.community() {
             return Ok(());
         }
-        tokio::fs::create_dir_all(stage.join("brand")).await?;
+        async_fs_io::ensure_dir(stage.join("brand")).await?;
         // bounded: four fixed, bundled font and license assets.
         let assets: [(&str, &[u8]); 4] = [
             (
@@ -187,7 +187,7 @@ impl Theme {
             ),
         ];
         for (path, bytes) in assets {
-            tokio::fs::write(stage.join(path), bytes).await?;
+            async_fs_io::write_bytes(stage.join(path), bytes).await?;
             files.push(path.into());
         }
         Ok(())

@@ -48,7 +48,11 @@ async fn plans_declaring(
                   ex:spec dct:title \"Specification\" . ex:pdf dct:title \
                   \"Review document\" . ex:introduction dct:title \
                   \"Overview\" .";
-    tokio::fs::write(source, format!("{source_text}{titles}{extra}")).await?;
+    async_fs_io::write_bytes(
+        source,
+        (format!("{source_text}{titles}{extra}")).as_ref(),
+    )
+    .await?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     let project = "urn:example:ontology-project";
     RdfFile::new(
@@ -94,7 +98,7 @@ async fn html_and_typst_pdf_publish_the_same_pinned_content_without_original_sou
     let temp = tempfile::tempdir()?;
     let source = temp.path().join("project.ttl");
     let (dataset, html, pdf) = plans("Shared prose with **emphasis**, `code`, and a [reference](https://example.org/spec).\n\n| Term | Meaning |\n| --- | --- |\n| Data product | A governed collection |\n", &source).await?;
-    tokio::fs::remove_file(&source).await?;
+    async_fs_io::remove_file(&source).await?;
     let publisher = Publisher::new(dataset)
         .with_edition(grapharch::publication::pdf_name::Edition::Default);
     let html_dir = directory(publisher.render(&html, temp.path()).await?)?;
@@ -112,15 +116,15 @@ async fn html_and_typst_pdf_publish_the_same_pinned_content_without_original_sou
             .starts_with(b"%PDF-")
     );
     assert!(
-        tokio::fs::read_to_string(typst_source(
-            temp.path(),
-            &only_pdf(&pdf_dir)
-        )?)
+        tokio::fs::read_to_string(
+            typst_source(temp.path(), &only_pdf(&pdf_dir)).await?
+        )
         .await?
         .contains("Shared prose")
     );
     let manifest = tokio::fs::read_to_string(
-        typst_source(temp.path(), &only_pdf(&pdf_dir))?
+        typst_source(temp.path(), &only_pdf(&pdf_dir))
+            .await?
             .with_file_name("manifest.yaml"),
     )
     .await?;
@@ -130,7 +134,7 @@ async fn html_and_typst_pdf_publish_the_same_pinned_content_without_original_sou
             manifest.contains("scope:")
     );
     assert!(
-        tokio::fs::metadata(html_dir.join("index.html"))
+        async_fs_io::metadata(html_dir.join("index.html"))
             .await?
             .is_file()
     );
@@ -143,8 +147,12 @@ async fn unowned_output_directories_are_not_replaced() -> anyhow::Result<()> {
     let (dataset, html, _) =
         plans("Initial prose.", &temp.path().join("project.ttl")).await?;
     let destination = temp.path().join("build/spec");
-    tokio::fs::create_dir_all(&destination).await?;
-    tokio::fs::write(destination.join("user.txt"), "Keep this file.").await?;
+    async_fs_io::ensure_dir(&destination).await?;
+    async_fs_io::write_bytes(
+        destination.join("user.txt"),
+        ("Keep this file.").as_ref(),
+    )
+    .await?;
     assert!(
         Publisher::new(dataset)
             .with_edition(grapharch::publication::pdf_name::Edition::Default)
@@ -258,7 +266,11 @@ async fn extra_unowned_files_inside_a_publication_are_preserved()
     let publisher = Publisher::new(dataset)
         .with_edition(grapharch::publication::pdf_name::Edition::Default);
     let target = directory(publisher.render(&plan, temp.path()).await?)?;
-    tokio::fs::write(target.join("user.txt"), "Unowned content").await?;
+    async_fs_io::write_bytes(
+        target.join("user.txt"),
+        ("Unowned content").as_ref(),
+    )
+    .await?;
     assert!(publisher.render(&plan, temp.path()).await.is_err());
     assert_eq!(
         tokio::fs::read_to_string(target.join("user.txt")).await?,
@@ -283,7 +295,7 @@ async fn missing_local_heading_links_fail_before_publication()
             .await
             .is_err()
     );
-    assert!(!tokio::fs::try_exists(temp.path().join("build/spec")).await?);
+    assert!(!async_fs_io::try_exists(temp.path().join("build/spec")).await?);
     Ok(())
 }
 
@@ -336,10 +348,9 @@ async fn markdown_heading_depth_is_relative_to_its_component_without_numbering_g
             .render(&plan, temp.path())
             .await?,
     )?;
-    let source = tokio::fs::read_to_string(typst_source(
-        temp.path(),
-        &only_pdf(&target),
-    )?)
+    let source = tokio::fs::read_to_string(
+        typst_source(temp.path(), &only_pdf(&target)).await?,
+    )
     .await?;
     assert!(source.contains("#heading(level: 2)[#text(\"First heading\")"));
     assert!(source.contains("#heading(level: 3)[#text(\"Nested heading\")"));
@@ -388,10 +399,9 @@ async fn skipped_heading_levels_publish_with_a_well_formed_outline_and_an_issue(
             .render(&plan, temp.path())
             .await?,
     )?;
-    let source = tokio::fs::read_to_string(typst_source(
-        temp.path(),
-        &only_pdf(&target),
-    )?)
+    let source = tokio::fs::read_to_string(
+        typst_source(temp.path(), &only_pdf(&target)).await?,
+    )
     .await?;
     let lead = source.find("#text(\"Lead\")").expect("lead heading");
     let parent = source.find("#text(\"Parent\")").expect("parent heading");

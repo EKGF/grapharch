@@ -42,7 +42,7 @@ impl PageWriter<'_> {
             format!("{}index.html", page.route)
         };
         let output = stage.join(&path);
-        tokio::fs::create_dir_all(output.parent().ok_or_else(|| {
+        async_fs_io::ensure_dir(output.parent().ok_or_else(|| {
             anyhow::anyhow!("website artifact has no parent")
         })?)
         .await?;
@@ -65,13 +65,13 @@ impl PageWriter<'_> {
                     esc(&target),
                     esc(&target)
                 );
-                tokio::fs::write(output, html).await?;
+                async_fs_io::write_bytes(output, (html).as_ref()).await?;
                 files.push(path);
                 return Ok(());
             }
         }
         if page.asset {
-            tokio::fs::write(output, body).await?;
+            async_fs_io::write_bytes(output, (body).as_ref()).await?;
         } else {
             let first = fragments.first().ok_or_else(|| {
                 anyhow::anyhow!("website page has no fragments")
@@ -242,7 +242,7 @@ impl PageWriter<'_> {
                 previous_next: &previous_next,
                 outline: &page_outline,
             })?;
-            tokio::fs::write(output, html).await?;
+            async_fs_io::write_bytes(output, (html).as_ref()).await?;
         }
         files.push(path);
         Ok(())

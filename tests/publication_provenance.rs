@@ -72,7 +72,7 @@ async fn render(
             "https://ekgf.org/ontology/grapharch#{renderer}"
         ))?,
     )?;
-    tokio::fs::write(&path, format!("{fixture}\n{evidence}\n<urn:documented-repo> a <https://schema.org/SoftwareSourceCode> ; <https://schema.org/codeRepository> <https://example.org/not-a-build-source> ; <http://www.w3.org/ns/prov#hadMember> <urn:not-a-build-commit> .")).await?;
+    async_fs_io::write_bytes(&path, (format!("{fixture}\n{evidence}\n<urn:documented-repo> a <https://schema.org/SoftwareSourceCode> ; <https://schema.org/codeRepository> <https://example.org/not-a-build-source> ; <http://www.w3.org/ns/prov#hadMember> <urn:not-a-build-commit> .")).as_ref()).await?;
     let (dataset, _) = showcases::specification(&path).await?;
     if !evidence.is_empty() {
         let attempt = dataset

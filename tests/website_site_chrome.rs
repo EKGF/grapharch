@@ -31,20 +31,23 @@ const DEFINITIONS: &str = r##"
 async fn publish(profile: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &definitions,
-        DEFINITIONS.replace("PROFILE", profile),
+        (DEFINITIONS.replace("PROFILE", profile)).as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\nnav_order: 1\n---\n# \
-         Example\n\nHome.\n",
+        ("---\ntitle: Home\npermalink: /\nnav_order: 1\n---\n# \
+          Example\n\nHome.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("why.md"),
-        "---\ntitle: Why\npermalink: /why/\nnav_order: 2\n---\n# Why\n\nWhy.\n",
+        ("---\ntitle: Why\npermalink: /why/\nnav_order: 2\n---\n# \
+          Why\n\nWhy.\n")
+            .as_ref(),
     )
     .await?;
     let collected = website::collect(
@@ -201,17 +204,19 @@ async fn invalid_footer_and_tokens_fail() -> Result<()> {
     ] {
         let source = tempfile::tempdir()?;
         let definitions = source.path().join("project.ttl");
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &definitions,
-            format!(
+            (format!(
                 "{}\n{extra}\n",
                 DEFINITIONS.replace("PROFILE", profile)
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join("index.md"),
-            "---\ntitle: Home\npermalink: /\n---\n# Example\n\nHome.\n",
+            ("---\ntitle: Home\npermalink: /\n---\n# Example\n\nHome.\n")
+                .as_ref(),
         )
         .await?;
         let result = async {

@@ -17,16 +17,16 @@ async fn community_color_scheme_is_shared_by_pages_and_reports_after_restore()
     ] {
         let source = tempfile::tempdir()?;
         let settings = source.path().join("project.ttl");
-        tokio::fs::write(&settings, format!(r#"
+        async_fs_io::write_bytes(&settings, (format!(r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "GraphArch"; ga:scope <urn:scope>; ga:target <urn:target>; ga:repository <https://github.com/EKGF/grapharch> .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile; ga:theme ga:{theme} .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:quality> dct:title "First title"@en, "Second title"@en .
-"#)).await?;
-        tokio::fs::write(
+"#)).as_ref()).await?;
+        async_fs_io::write_bytes(
             source.path().join("index.md"),
-            r#"---
+            (r#"---
 title: Home
 permalink: /
 ---
@@ -55,13 +55,15 @@ Readable documentation with [a link](nested.md) and `inline code`.
 ### A card
 
 Project cards share the selected color scheme.
-"#,
+"#)
+            .as_ref(),
         )
         .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join("nested.md"),
-            "---\ntitle: Nested\npermalink: /guide/nested/\n---\n# \
-             Nested\n\n[Home](index.md)\n",
+            ("---\ntitle: Nested\npermalink: /guide/nested/\n---\n# \
+              Nested\n\n[Home](index.md)\n")
+                .as_ref(),
         )
         .await?;
         let collected = website::collect(

@@ -21,7 +21,8 @@ const ACCEPT: &str = "text/turtle, application/rdf+xml;q=0.9, \
 /// Regenerate `digests` from the distributions `descriptions` lists.
 pub(crate) async fn refresh(descriptions: &Path, digests: &Path) -> Result<()> {
     let registry = Registry::parse(
-        &tokio::fs::read_to_string(descriptions).await?,
+        &async_fs_io::read_string_bounded(descriptions, MAX_DISTRIBUTION_BYTES)
+            .await?,
         "",
     )?;
     let client = reqwest::Client::builder()
@@ -50,7 +51,7 @@ pub(crate) async fn refresh(descriptions: &Path, digests: &Path) -> Result<()> {
             }
         }
     }
-    tokio::fs::write(digests, out).await?;
+    async_fs_io::write_bytes(digests, (out).as_ref()).await?;
     Ok(())
 }
 

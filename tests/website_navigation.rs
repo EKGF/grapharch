@@ -30,7 +30,7 @@ async fn render(
     let source = tempfile::tempdir()?;
     let out = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, config).await?;
+    async_fs_io::write_bytes(&definitions, (config).as_ref()).await?;
     for (path, title, id, body) in [
         (
             "index.md",
@@ -46,20 +46,22 @@ async fn render(
              Details\n\nUseful<br/>details.\n<!-- summary-end -->",
         ),
     ] {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(path),
-            format!(
+            (format!(
                 "---\ntitle: {title}\nnav_exclude: true\ngrapharch:\n  \
                  subject: {id}\n---\n{body}\n"
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
     }
     if config.contains("sectioned") {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join("advanced.md"),
-            "---\ntitle: Advanced\nparent: Guide\ngrapharch:\n  subject: \
-             urn:advanced\n---\n# Advanced\n\nNested content.\n",
+            ("---\ntitle: Advanced\nparent: Guide\ngrapharch:\n  subject: \
+              urn:advanced\n---\n# Advanced\n\nNested content.\n")
+                .as_ref(),
         )
         .await?;
     }

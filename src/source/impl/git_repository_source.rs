@@ -5,13 +5,13 @@ use {
         util::{FileTypeSlice, contents_of_local_file},
     },
     anyhow::Context,
+    async_fs_io as fs,
     async_trait::async_trait,
     std::{
         path::{Path, PathBuf},
         sync::Arc,
         vec::Vec,
     },
-    tokio::fs,
 };
 
 /// A source for reading files from a Git repository asynchronously.
@@ -49,7 +49,7 @@ impl FileSource for GitRepositorySourceImpl {
                 .await
                 .context("Failed to clear temp directory")?;
         }
-        fs::create_dir_all(&temp_dir)
+        fs::ensure_dir(&temp_dir)
             .await
             .context("Failed to create temp directory")?;
 

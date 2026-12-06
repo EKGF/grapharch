@@ -43,7 +43,7 @@ async fn renderer_catalogue_matches_implemented_modes_and_links() -> Result<()>
                 let path = dest_url.split('#').next().unwrap();
                 if !path.is_empty() && url::Url::parse(path).is_err() {
                     assert!(
-                        tokio::fs::try_exists(root.join(path)).await?,
+                        async_fs_io::try_exists(root.join(path)).await?,
                         "missing {path}"
                     );
                 }

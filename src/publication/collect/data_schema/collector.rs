@@ -65,7 +65,7 @@ impl SchemaFile {
 
     /// The file's text, at most `MAX_SCHEMA_BYTES`, and whether it is cut.
     async fn text(&self) -> Result<(String, bool)> {
-        let file = tokio::fs::File::open(&self.path).await?;
+        let file = async_fs_io::AsyncFile::open(&self.path).await?;
         let mut bytes = Vec::new(); // bounded: MAX_SCHEMA_BYTES + 1.
         file.take(MAX_SCHEMA_BYTES + 1)
             .read_to_end(&mut bytes)

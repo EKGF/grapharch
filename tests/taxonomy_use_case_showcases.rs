@@ -17,8 +17,9 @@ async fn dedicated_skos_and_use_case_gallery_examples_are_executable()
         "use-cases/use-cases.ttl",
     ] {
         let destination = examples.join(name);
-        tokio::fs::create_dir_all(destination.parent().unwrap()).await?;
-        tokio::fs::copy(Path::new("examples").join(name), destination).await?;
+        async_fs_io::ensure_dir(destination.parent().unwrap()).await?;
+        async_fs_io::copy(Path::new("examples").join(name), destination)
+            .await?;
     }
     let registry = tokio::fs::read_to_string("examples/showcases.ttl").await?;
     let registry = registry
@@ -32,7 +33,11 @@ async fn dedicated_skos_and_use_case_gallery_examples_are_executable()
         })
         .collect::<Vec<_>>()
         .join("\n");
-    tokio::fs::write(examples.join("showcases.ttl"), registry).await?;
+    async_fs_io::write_bytes(
+        examples.join("showcases.ttl"),
+        (registry).as_ref(),
+    )
+    .await?;
     let output = tempfile::tempdir()?;
     let report = showcases::verify_gallery(
         Dataset::memory()?,
@@ -99,8 +104,8 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
         };
         for file in files {
             let destination = source.join(file);
-            tokio::fs::create_dir_all(destination.parent().unwrap()).await?;
-            tokio::fs::copy(
+            async_fs_io::ensure_dir(destination.parent().unwrap()).await?;
+            async_fs_io::copy(
                 Path::new("examples").join(kind).join(file),
                 destination,
             )
@@ -113,7 +118,7 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
         };
         let archive = temp.path().join("documentation.nq");
         dataset.export(archive.clone()).await?;
-        tokio::fs::remove_dir_all(source).await?;
+        async_fs_io::remove_dir_all(source).await?;
         let restored = Dataset::memory()?;
         restored.import(archive).await?;
         let output = temp.path().join("published");
@@ -136,7 +141,8 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
         assert!(tokio::fs::read(&pdf).await?.starts_with(b"%PDF-"));
         if kind == "use-cases" {
             let typst = tokio::fs::read_to_string(
-                grapharch::publication::render::typst_source(&output, &pdf)?,
+                grapharch::publication::render::typst_source(&output, &pdf)
+                    .await?,
             )
             .await?;
             assert!(
@@ -200,7 +206,7 @@ async fn use_case_ownership_cycles_and_dangling_links_fail_before_publication()
         "ex:CheckIdentity uc:isPartOf ex:CustomerOverview .",
     ] {
         let temp = tempfile::tempdir()?;
-        tokio::fs::copy(
+        async_fs_io::copy(
             "examples/use-cases/project.ttl",
             temp.path().join("project.ttl"),
         )
@@ -208,9 +214,9 @@ async fn use_case_ownership_cycles_and_dangling_links_fail_before_publication()
         let source =
             tokio::fs::read_to_string("examples/use-cases/use-cases.ttl")
                 .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             temp.path().join("use-cases.ttl"),
-            format!("{source}\n{assertion}"),
+            (format!("{source}\n{assertion}")).as_ref(),
         )
         .await?;
         let error = showcases::use_cases(temp.path())
@@ -243,13 +249,14 @@ async fn removed_use_cases_retire_generated_fragments_and_assets() -> Result<()>
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("cases.ttl");
     let parent="@prefix uc:<https://ekgf.org/ontology/use-case#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . <urn:parent> a uc:UseCase;rdfs:label \"A & B <review>\"@en;rdfs:comment \"A parent.\"@en .";
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "{parent}\n<urn:child> a uc:UseCase;rdfs:label \
              \"Child\"@en;rdfs:comment \"A child.\"@en;uc:isPartOf \
              <urn:parent> ."
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -275,7 +282,7 @@ async fn removed_use_cases_retire_generated_fragments_and_assets() -> Result<()>
         GraphName::DefaultGraph,
     );
     assert!(dataset.contains(&before, subject.clone()).await?);
-    tokio::fs::write(path, parent).await?;
+    async_fs_io::write_bytes(path, (parent).as_ref()).await?;
     collector.collect(&writer).await?;
     UseCaseDocumentor::new(
         dataset.clone(),
@@ -296,7 +303,7 @@ async fn removed_use_cases_retire_generated_fragments_and_assets() -> Result<()>
 async fn empty_related_resource_labels_fail_instead_of_publishing_empty_cells()
 -> Result<()> {
     let temp = tempfile::tempdir()?;
-    tokio::fs::copy(
+    async_fs_io::copy(
         "examples/use-cases/project.ttl",
         temp.path().join("project.ttl"),
     )
@@ -304,7 +311,11 @@ async fn empty_related_resource_labels_fail_instead_of_publishing_empty_cells()
     let source = tokio::fs::read_to_string("examples/use-cases/use-cases.ttl")
         .await?
         .replace("\"Review analyst\"@en", "\"\"@en");
-    tokio::fs::write(temp.path().join("use-cases.ttl"), source).await?;
+    async_fs_io::write_bytes(
+        temp.path().join("use-cases.ttl"),
+        (source).as_ref(),
+    )
+    .await?;
     let error = showcases::use_cases(temp.path())
         .await
         .err()

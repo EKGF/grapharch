@@ -16,7 +16,7 @@ async fn material_blocks_survive_restore_and_publish_semantic_html()
     let input = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let settings = input.path().join("project.ttl");
-    tokio::fs::write(&settings,r#"
+    async_fs_io::write_bytes(&settings, (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
 @prefix dct:<http://purl.org/dc/terms/>.
 <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>,<urn:partial>.
@@ -28,10 +28,9 @@ async fn material_blocks_survive_restore_and_publish_semantic_html()
 <urn:component> a ga:Component;dct:title "Technical detail";ga:fragment <urn:technical>.
 <urn:partial> a ga:Target;ga:scope <urn:ps>;ga:profile <urn:pf>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "partial".
 <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;dct:title "Semantic content";ga:scope <urn:ps>;ga:profile <urn:pf>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf".
-"#).await?;
-    tokio::fs::write(
-        input.path().join("index.md"),
-        r#"---
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
+        input.path().join("index.md"), (r#"---
 title: Panels
 permalink: /
 grapharch:
@@ -76,12 +75,11 @@ grapharch:
     ```text
     === "literal, not a tab"
     ```
-"#,
-    )
+"#).as_ref())
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         input.path().join("detail.md"),
-        "---\ntitle: Detail\n---\n# Detail\n",
+        ("---\ntitle: Detail\n---\n# Detail\n").as_ref(),
     )
     .await?;
     let built =
@@ -101,7 +99,7 @@ grapharch:
     worker.await??;
     let archive = output.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(input.path()).await?;
+    async_fs_io::remove_dir_all(input.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored.clone())

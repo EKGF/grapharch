@@ -12,31 +12,27 @@ async fn project_pages_render_source_owned_sections_without_documentation_chrome
 -> Result<()> {
     let input = tempfile::tempdir()?;
     let settings = input.path().join("project.ttl");
-    tokio::fs::write(&settings, r#"
+    async_fs_io::write_bytes(&settings, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Example project"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfProjectTheme .
 <urn:target> a ga:Target; dct:title "Project website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
-"#).await?;
-    tokio::fs::write(
-        input.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: urn:home\n  hero: landing\n  \
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
+        input.path().join("index.md"), ("---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: urn:home\n  hero: landing\n  \
          panel_sections: [benefits]\n  feature_sections: [benefits]\n  resource_sections: [next-steps]\n  \
          card_icons:\n    first-benefit: {name: network, tone: primary}\n    \
          second-benefit: {name: shield, tone: accent}\n    article: {name: book-open, tone: primary}\n---\n# Example \
          project\n\nAn introduction.\n\n[Get started](guide.md)\n\n## \
          Benefits\n\n### First benefit\n\nA source-owned explanation.\n\n### \
          Second benefit\n\nAnother explanation.\n\n## Next steps\n\n### Article\n\nArticle summary.\n\n[Read the \
-         guide](https://example.org/article)\n",
-    )
+         guide](https://example.org/article)\n").as_ref())
     .await?;
-    tokio::fs::write(
-        input.path().join("guide.md"),
-        "---\ntitle: Guide\npermalink: /guide/\ngrapharch:\n  subject: \
-         urn:guide\n  card_icons:\n    step: {name: rocket, tone: primary}\n---\n[Home](index.md)\n\n## Step\n\nGuide text.\n\n[Read more](https://example.org/more)\n",
-    )
+    async_fs_io::write_bytes(
+        input.path().join("guide.md"), ("---\ntitle: Guide\npermalink: /guide/\ngrapharch:\n  subject: \
+         urn:guide\n  card_icons:\n    step: {name: rocket, tone: primary}\n---\n[Home](index.md)\n\n## Step\n\nGuide text.\n\n[Read more](https://example.org/more)\n").as_ref())
     .await?;
     let collected = website::collect(
         input.path(),
@@ -122,25 +118,25 @@ async fn project_pages_render_source_owned_sections_without_documentation_chrome
         1
     );
     if let Ok(destination) = std::env::var("GRAPHARCH_CARD_REVIEW") {
-        tokio::fs::create_dir_all(&destination).await?;
+        async_fs_io::ensure_dir(&destination).await?;
         let mut files = tokio::fs::read_dir(&publication.directory).await?;
         while let Some(file) = files.next_entry().await? {
             if file.file_type().await?.is_file() {
-                tokio::fs::copy(
+                async_fs_io::copy(
                     file.path(),
                     std::path::Path::new(&destination).join(file.file_name()),
                 )
                 .await?;
             }
         }
-        tokio::fs::create_dir_all(
+        async_fs_io::ensure_dir(
             std::path::Path::new(&destination).join("brand"),
         )
         .await?;
         let mut files =
             tokio::fs::read_dir(publication.directory.join("brand")).await?;
         while let Some(file) = files.next_entry().await? {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 file.path(),
                 std::path::Path::new(&destination)
                     .join("brand")
@@ -168,15 +164,22 @@ async fn unknown_panel_heading_fails_instead_of_silently_styling_another_section
 -> Result<()> {
     let input = tempfile::tempdir()?;
     let settings = input.path().join("project.ttl");
-    tokio::fs::write(&settings, r#"
+    async_fs_io::write_bytes(&settings, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:p> a ga:Project; dct:title "Project"; ga:scope <urn:s>; ga:target <urn:t> .
 <urn:s> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfProjectTheme .
 <urn:t> a ga:Target; dct:title "Website"; ga:scope <urn:s>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
-"#).await?;
-    tokio::fs::write(input.path().join("index.md"), "---\ntitle: Project\npermalink: /\ngrapharch:\n  subject: urn:home\n  panel_sections: [missing-heading]\n---\n# Project\n\n## Existing heading\n\nText.\n").await?;
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
+        input.path().join("index.md"),
+        ("---\ntitle: Project\npermalink: /\ngrapharch:\n  subject: \
+          urn:home\n  panel_sections: [missing-heading]\n---\n# \
+          Project\n\n## Existing heading\n\nText.\n")
+            .as_ref(),
+    )
+    .await?;
     let collected =
         website::collect(input.path(), &settings, "urn:p", "urn:t", 2).await?;
     let output = tempfile::tempdir()?;
@@ -226,21 +229,22 @@ async fn invalid_feature_card_hints_fail_publication() -> Result<()> {
     ] {
         let input = tempfile::tempdir()?;
         let settings = input.path().join("project.ttl");
-        tokio::fs::write(&settings, r#"
+        async_fs_io::write_bytes(&settings, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:p> a ga:Project; dct:title "Project"; ga:scope <urn:s>; ga:target <urn:t> .
 <urn:s> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfProjectTheme .
 <urn:t> a ga:Target; dct:title "Website"; ga:scope <urn:s>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
-"#).await?;
-        tokio::fs::write(
+"#).as_ref()).await?;
+        async_fs_io::write_bytes(
             input.path().join("index.md"),
-            format!(
+            (format!(
                 "---\ntitle: Project\npermalink: /\ngrapharch:\n  subject: \
                  urn:home\n  {hint}\n---\n# Project\n\n## Benefits\n\n### \
                  Benefit\n\nText.\n"
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
         let collected =

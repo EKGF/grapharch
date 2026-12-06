@@ -120,9 +120,9 @@ impl Manifests {
 /// The manifest at `relative`, or `None` when it does not exist.
 async fn read(root: &Path, relative: &str) -> Result<Option<String>> {
     let path = root.join(relative);
-    let metadata = match tokio::fs::symlink_metadata(&path).await {
+    let metadata = match async_fs_io::symlink_metadata(&path).await {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+        Err(error) if error.kind() == Some(std::io::ErrorKind::NotFound) => {
             return Ok(None);
         },
         Err(error) => return Err(error.into()),
@@ -135,7 +135,7 @@ async fn read(root: &Path, relative: &str) -> Result<Option<String>> {
         "{relative} exceeds {MAX_MANIFEST_BYTES} bytes"
     );
     Ok(Some(
-        tokio::fs::read_to_string(&path)
+        async_fs_io::read_string_bounded(&path, MAX_MANIFEST_BYTES as usize)
             .await
             .with_context(|| format!("read {relative}"))?,
     ))

@@ -4,9 +4,13 @@ use super::*;
 async fn ontology_abstract_and_other_authored_introduction_survive_source_removal()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(source.path().join("sources/ontology.ttl"), r#"
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("sources/ontology.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct:<http://purl.org/dc/terms/> .
@@ -16,7 +20,7 @@ async fn ontology_abstract_and_other_authored_introduction_survive_source_remova
  dct:description "Additional authored detail."@en ;
  skos:definition "Distinct formal definition."@en ; rdfs:comment "Distinct source comment."@en, "Additional authored detail."@en .
 <https://example.org/vocab/Thing> a owl:Class ; rdfs:label "Thing" ; rdfs:comment "A thing." .
-"#).await?;
+"#).as_ref()).await?;
     let built = collect(source.path()).await?;
     let mut rows = built.dataset.select("PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?body WHERE { GRAPH ?g { ?fragment ga:subject <https://example.org/vocab/> ; ga:body ?body } }".into()).await?;
     let mut found = false;
@@ -84,21 +88,21 @@ async fn ontology_abstract_and_other_authored_introduction_survive_source_remova
 async fn diagram_endpoint_types_use_other_pinned_family_members() -> Result<()>
 {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), format!("{DEFINITIONS}\n<https://example.org/relations/> <https://ekgf.org/ontology/artifact-governance#inFamily> <urn:test:family> ; <http://www.w3.org/ns/shacl#declare> [ <http://www.w3.org/ns/shacl#prefix> \"rel\" ; <http://www.w3.org/ns/shacl#namespace> \"https://example.org/relations/\" ] .")).await?;
-    tokio::fs::write(source.path().join("sources/classes.ttl"), r#"
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(source.path().join("project.ttl"), (format!("{DEFINITIONS}\n<https://example.org/relations/> <https://ekgf.org/ontology/artifact-governance#inFamily> <urn:test:family> ; <http://www.w3.org/ns/shacl#declare> [ <http://www.w3.org/ns/shacl#prefix> \"rel\" ; <http://www.w3.org/ns/shacl#namespace> \"https://example.org/relations/\" ] .")).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("sources/classes.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 <https://example.org/vocab/> a owl:Ontology; rdfs:label "Classes" .
 <https://example.org/vocab/Part> a owl:Class; rdfs:label "Part"; rdfs:subClassOf [a owl:Restriction; owl:onProperty <https://example.org/relations/member>; owl:someValuesFrom <https://example.org/vocab/Whole>] .
 <https://example.org/vocab/Whole> a owl:Class; rdfs:label "Whole" .
-"#).await?;
-    tokio::fs::write(source.path().join("sources/relations.ttl"), r#"
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("sources/relations.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 <https://example.org/relations/> a owl:Ontology; rdfs:label "Relations" .
 <https://example.org/relations/member> a owl:ObjectProperty; rdfs:label "member" .
-"#).await?;
+"#).as_ref()).await?;
     let built = collect(source.path()).await?;
     let mut rows = built.dataset.select("PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?body WHERE { GRAPH ?g { ?fragment ga:subject <https://example.org/vocab/Part>; ga:body ?body } }".into()).await?;
     let mut qualified = false;
@@ -141,9 +145,13 @@ async fn diagram_endpoint_types_use_other_pinned_family_members() -> Result<()>
 async fn range_only_placeholder_does_not_hide_a_pinned_cross_source_domain()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(source.path().join("sources/classes.ttl"), r#"
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("sources/classes.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 <https://example.org/vocab/> a owl:Ontology; rdfs:label "Classes" .
@@ -151,13 +159,13 @@ async fn range_only_placeholder_does_not_hide_a_pinned_cross_source_domain()
 <https://example.org/vocab/PlaceholderTarget> a owl:Class; rdfs:label "Placeholder target" .
 <https://example.org/vocab/q> a owl:ObjectProperty; rdfs:label "delegates control to"; rdfs:range <https://example.org/vocab/PlaceholderTarget> .
 <https://example.org/vocab/p> rdfs:range <https://example.org/vocab/Target> .
-"#).await?;
-    tokio::fs::write(source.path().join("sources/declarations.ttl"), r#"
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("sources/declarations.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 <https://example.org/vocab/p> a owl:ObjectProperty; rdfs:domain <https://example.org/vocab/Source> .
 <https://example.org/vocab/Source> a owl:Class .
-"#).await?;
+"#).as_ref()).await?;
     let built = collect(source.path()).await?;
     let mut rows = built.dataset.select("PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?body WHERE { GRAPH ?g { ?fragment ga:subject <https://example.org/vocab/Target>; ga:body ?body } }".into()).await?;
     let mut found = false;
@@ -204,9 +212,13 @@ async fn range_only_placeholder_does_not_hide_a_pinned_cross_source_domain()
 #[tokio::test]
 async fn qualified_minimum_projection_survives_source_removal() -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(source.path().join("sources/ontology.ttl"), r#"
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("sources/ontology.ttl"), (r#"
 @prefix ex:<https://example.org/vocab/> .
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
@@ -215,7 +227,7 @@ ex:Department a owl:Class; rdfs:label "Department"; rdfs:subClassOf [a owl:Restr
 ex:OptionalDepartment a owl:Class; rdfs:label "Optional Department"; rdfs:subClassOf [a owl:Restriction; owl:onProperty ex:managedBy; owl:onClass ex:Minister; owl:minQualifiedCardinality 0] .
 ex:Minister a owl:Class; rdfs:label "Minister" .
 ex:managedBy a owl:ObjectProperty; rdfs:label "is managed by" .
-"#).await?;
+"#).as_ref()).await?;
     let built = collect(source.path()).await?;
     let output = tempfile::tempdir()?;
     let archive = output.path().join("retained.nq");
@@ -273,9 +285,9 @@ ex:managedBy a owl:ObjectProperty; rdfs:label "is managed by" .
         std::env::var_os("GRAPHARCH_QUALIFIED_MINIMUM_OUTPUT")
     {
         let destination = std::path::PathBuf::from(directory);
-        tokio::fs::create_dir_all(&destination).await?;
+        async_fs_io::ensure_dir(&destination).await?;
         for name in ["index.html", "main.typ", "document.pdf", "style.css"] {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 publication.directory.join(name),
                 destination.join(name),
             )
@@ -289,9 +301,13 @@ ex:managedBy a owl:ObjectProperty; rdfs:label "is managed by" .
 async fn exact_count_and_nested_zero_proof_survive_source_removal() -> Result<()>
 {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(source.path().join("sources/ontology.ttl"), r#"
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("sources/ontology.ttl"), (r#"
 @prefix ex:<https://example.org/vocab/> .
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
@@ -304,7 +320,7 @@ ex:Appointee a owl:Class; rdfs:label "Appointee"; rdfs:subClassOf ex:Official .
 ex:Person a owl:Class; rdfs:label "Person" .
 ex:Body a owl:Class . ex:member a owl:ObjectProperty .
 ex:playedBy a owl:ObjectProperty; rdfs:label "is played by" .
-"#).await?;
+"#).as_ref()).await?;
     let built = collect(source.path()).await?;
     let output = tempfile::tempdir()?;
     let archive = output.path().join("retained.nq");
@@ -364,9 +380,9 @@ ex:playedBy a owl:ObjectProperty; rdfs:label "is played by" .
         std::env::var_os("GRAPHARCH_QUALIFIED_EXACT_OUTPUT")
     {
         let destination = std::path::PathBuf::from(directory);
-        tokio::fs::create_dir_all(&destination).await?;
+        async_fs_io::ensure_dir(&destination).await?;
         for name in ["index.html", "main.typ", "document.pdf", "style.css"] {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 publication.directory.join(name),
                 destination.join(name),
             )

@@ -136,9 +136,9 @@ impl SiteIdentity {
             }
             let path = stage.join(route);
             if let Some(parent) = path.parent() {
-                tokio::fs::create_dir_all(parent).await?;
+                async_fs_io::ensure_dir(parent).await?;
             }
-            tokio::fs::write(path, bytes).await?;
+            async_fs_io::write_bytes(path, bytes).await?;
             files.push(route.to_owned());
         }
         Ok(())

@@ -58,7 +58,7 @@ impl PageWriter<'_> {
                 ensure!(image_bytes <= crate::publication::image_assets::MAX_PUBLICATION_IMAGE_BYTES as u64, "publication images exceed total byte budget");
             }
             let output = stage.join(&asset.route);
-            tokio::fs::create_dir_all(
+            async_fs_io::ensure_dir(
                 output
                     .parent()
                     .ok_or_else(|| anyhow::anyhow!("artifact has no parent"))?,
@@ -72,7 +72,7 @@ impl PageWriter<'_> {
                 }
                 .render(plan, catalog, header)
                 .await?;
-                tokio::fs::write(&output, html).await?;
+                async_fs_io::write_bytes(&output, (html).as_ref()).await?;
                 files.push(asset.route.clone());
                 continue;
             }
@@ -80,7 +80,7 @@ impl PageWriter<'_> {
             if let Some(oxrdf::Term::Literal(mime)) = image &&
                 mime.value().starts_with("image/")
             {
-                let size = tokio::fs::metadata(&output).await?.len();
+                let size = async_fs_io::metadata(&output).await?.len();
                 ensure!(
                     size <= crate::publication::image_assets::MAX_IMAGE_BYTES
                         as u64,
@@ -88,7 +88,11 @@ impl PageWriter<'_> {
                 );
                 // An SVG may reference only remote images the profile allows.
                 crate::publication::image_assets::validate_with(
-                    &tokio::fs::read(&output).await?,
+                    &async_fs_io::read_bounded(
+                        &output,
+                        crate::publication::image_assets::MAX_IMAGE_BYTES,
+                    )
+                    .await?,
                     mime.value(),
                     crate::publication::image_assets::SvgRemoteImages::Allowed(
                         &catalog.remote_images,
@@ -100,7 +104,7 @@ impl PageWriter<'_> {
         if let Some(job) = crate::publication::document::publication_inventory::model::configured_job(&plan.dataset, &plan.source, &plan.project).await? {
             ensure!(!files.iter().any(|path| path == "publication-versions.json"), "publication inventory artifact collides with authored content");
             let inventory = crate::publication::document::publication_inventory::model::Inventory::read(&plan.dataset, &plan.source, &job.subject).await?;
-            tokio::fs::write(stage.join("publication-versions.json"), serde_json::to_vec_pretty(&inventory)?).await?;
+            async_fs_io::write_bytes(stage.join("publication-versions.json"), (serde_json::to_vec_pretty(&inventory)?).as_ref()).await?;
             files.push("publication-versions.json".into());
         }
         Ok(())

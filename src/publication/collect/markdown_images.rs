@@ -187,7 +187,7 @@ pub(super) async fn describe(
                         &dest_url,
                     )
                     .await?;
-                    let path = tokio::fs::canonicalize(path).await?;
+                    let path = async_fs_io::canonicalize(path).await?;
                     let relative = super::page::source_path(&root, &path)?;
                     let asset = crate::publication::dataset::identity(
                         "local-image-asset",

@@ -176,8 +176,8 @@ pub(crate) async fn collect_with_configuration(
     asset_factory: &super::collect::AssetCollectorFactory<'_>,
     configuration: SourceConfiguration,
 ) -> Result<CollectedWebsite> {
-    let source = tokio::fs::canonicalize(source).await?;
-    let definitions = tokio::fs::canonicalize(definitions).await?;
+    let source = async_fs_io::canonicalize(source).await?;
+    let definitions = async_fs_io::canonicalize(definitions).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
@@ -410,7 +410,7 @@ pub(crate) async fn collect_with_configuration(
                 )
             };
             let root =
-                tokio::fs::canonicalize(source.join(path.value())).await?;
+                async_fs_io::canonicalize(source.join(path.value())).await?;
             super::gallery::collect(&root, &dataset, &writer, project).await?;
         }
         bind(&dataset, &writer, project, target).await?;

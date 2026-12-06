@@ -28,7 +28,7 @@ async fn a_documented_mermaid_fragment_is_shared_by_specification_html_and_pdf()
              B[Publish]\n```\n",
         ),
     )?;
-    tokio::fs::write(&path, definitions).await?;
+    async_fs_io::write_bytes(&path, (definitions).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
@@ -61,7 +61,7 @@ async fn a_documented_mermaid_fragment_is_shared_by_specification_html_and_pdf()
     let out = tempfile::tempdir()?;
     let archive = out.path().join("graph.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_file(path).await?;
+    async_fs_io::remove_file(path).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
@@ -101,15 +101,19 @@ async fn malformed_or_unsafe_mermaid_fails_collection() -> anyhow::Result<()> {
         "flowchart LR\n A --> B\n click A \"https://example.org\"",
     ] {
         let source = tempfile::tempdir()?;
-        tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS)
-            .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
+            source.path().join("project.ttl"),
+            (DEFINITIONS).as_ref(),
+        )
+        .await?;
+        async_fs_io::write_bytes(
             source.path().join("index.md"),
-            format!(
+            (format!(
                 "---\ntitle: Diagram\ngrapharch:\n  subject: \
                  urn:diagram:architecture\n---\n# \
                  Diagram\n\n```mermaid\n{code}\n```\n"
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
         assert!(
@@ -132,12 +136,17 @@ async fn malformed_or_unsafe_mermaid_fails_collection() -> anyhow::Result<()> {
 async fn unsupported_mermaid_kinds_are_kept_as_source_with_an_issue()
 -> anyhow::Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Diagram\ngrapharch:\n  subject: \
-         urn:diagram:architecture\n---\n# \
-         Diagram\n\n```mermaid\nsequenceDiagram\n Alice->>Bob: Hello\n```\n",
+        ("---\ntitle: Diagram\ngrapharch:\n  subject: \
+          urn:diagram:architecture\n---\n# \
+          Diagram\n\n```mermaid\nsequenceDiagram\n Alice->>Bob: Hello\n```\n")
+            .as_ref(),
     )
     .await?;
     let built = website::collect(
@@ -183,9 +192,9 @@ async fn removing_a_fence_retires_its_generated_assets_and_references()
         "urn:diagram:collector",
         path.clone(),
     )?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "# Pipeline\n\n```mermaid\nflowchart LR\n A --> B\n```\n",
+        ("# Pipeline\n\n```mermaid\nflowchart LR\n A --> B\n```\n").as_ref(),
     )
     .await?;
     collector.collect(&writer).await?;
@@ -207,7 +216,8 @@ async fn removing_a_fence_retires_its_generated_assets_and_references()
             .await?
             .is_some()
     );
-    tokio::fs::write(&path, "# Pipeline\n\nNo diagram.\n").await?;
+    async_fs_io::write_bytes(&path, ("# Pipeline\n\nNo diagram.\n").as_ref())
+        .await?;
     collector.collect(&writer).await?;
     MermaidDocumentor::new(
         dataset.clone(),
@@ -236,13 +246,18 @@ async fn removing_a_fence_retires_its_generated_assets_and_references()
 async fn mermaid_becomes_a_retained_svg_and_renders_without_original_sources()
 -> anyhow::Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Architecture\ngrapharch:\n  subject: \
-         urn:diagram:architecture\n---\n# \
-         Architecture\n\n```mermaid\nflowchart LR\n C[Collect] --> \
-         D[(Dataset)]\n D --> R[Render]\n```\n",
+        ("---\ntitle: Architecture\ngrapharch:\n  subject: \
+          urn:diagram:architecture\n---\n# \
+          Architecture\n\n```mermaid\nflowchart LR\n C[Collect] --> \
+          D[(Dataset)]\n D --> R[Render]\n```\n")
+            .as_ref(),
     )
     .await?;
     let built = website::collect(
@@ -256,7 +271,7 @@ async fn mermaid_becomes_a_retained_svg_and_renders_without_original_sources()
     let out = tempfile::tempdir()?;
     let archive = out.path().join("graph.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
@@ -297,10 +312,13 @@ async fn state_diagram_semantics_survive_source_removal_and_kg_restore()
     // Flat state/guard/disposition syntax from status-machina docs/diagrams.md
     // at 312308816362819abd96fe98a0ddd16d680ebe95 (MIT OR Apache-2.0).
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(
-        source.path().join("index.md"),
-        r#"---
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        source.path().join("index.md"), (r#"---
 title: Retry states
 grapharch:
   subject: urn:diagram:retry
@@ -317,8 +335,7 @@ stateDiagram-v2
     s0 --> s0 : Retry / RetryDue [guard: AttemptCurrent] (internal)
     s1 --> s1 : disposition: IgnoreDuplicate / Completed [guard: AlreadyAccepted]
 ```
-"#,
-    )
+"#).as_ref())
     .await?;
     let built = website::collect(
         source.path(),
@@ -331,7 +348,7 @@ stateDiagram-v2
     let out = tempfile::tempdir()?;
     let archive = out.path().join("states.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)

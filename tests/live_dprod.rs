@@ -32,7 +32,7 @@ async fn remote_revision_restores_and_publishes_declared_targets()
         showcases::revision_build(Path::new(&config), cache, deployment())
             .await?;
     let output = Path::new("output/dprod-editions-acceptance");
-    tokio::fs::create_dir_all(output).await?;
+    async_fs_io::ensure_dir(output).await?;
     let archive = output.join("documentation.nq");
     dataset.export(archive.clone()).await?;
     let restored = Dataset::memory()?;
@@ -55,7 +55,7 @@ async fn remote_revision_restores_and_publishes_declared_targets()
     for publication in &rdf {
         assert_eq!(
             publication.directory,
-            tokio::fs::canonicalize(output.join("rdf")).await?
+            async_fs_io::canonicalize(output.join("rdf")).await?
         );
         assert!(!publication.manifest.files.is_empty());
         for file in &publication.manifest.files {
@@ -90,7 +90,7 @@ async fn remote_revision_restores_and_publishes_declared_targets()
             "{name} is not a PDF"
         );
         if publication.directory ==
-            tokio::fs::canonicalize(output.join("pdf")).await?
+            async_fs_io::canonicalize(output.join("pdf")).await?
         {
             assert_eq!(publication.directory, pdf.parent().unwrap());
         }
@@ -447,7 +447,8 @@ async fn exact_revision_showcase_pins_content_and_definitions_without_fallback()
     let pdf_record = typst_source(
         output.path(),
         &only_pdf(&output.path().join("pdf")),
-    )?
+    )
+    .await?
     .with_file_name("");
     for directory in [
         output.path().join("website"),
@@ -474,10 +475,13 @@ async fn exact_revision_showcase_pins_content_and_definitions_without_fallback()
         spec.contains("PINNED EXAMPLE SOURCE"),
         "machine-readable example source must survive source deletion"
     );
-    let typst = tokio::fs::read_to_string(typst_source(
-        output.path(),
-        &only_pdf(&output.path().join("pdf")),
-    )?)
+    let typst = tokio::fs::read_to_string(
+        typst_source(
+            output.path(),
+            &only_pdf(&output.path().join("pdf")),
+        )
+        .await?,
+    )
     .await?;
     assert!(typst.contains("PINNED EXAMPLE SOURCE"));
     assert!(spec.contains("retained-enumeration-member"));

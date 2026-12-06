@@ -42,30 +42,33 @@ async fn remote_mkdocs_showcase_retains_source_license_images_and_git_revision()
         "author@example.org",
     ])
     .await?;
-    tokio::fs::create_dir(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("mkdocs.yml"),
-        "site_name: Independent documentation\nnav:\n  - Home: index.md\n  - \
-         Details: details.md\n",
+        ("site_name: Independent documentation\nnav:\n  - Home: index.md\n  \
+          - Details: details.md\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "title: Original home\n\n# Independent \
-         documentation\n\n[Details](details.md).\n\n![Original \
-         diagram](diagram.svg)\n",
+        ("title: Original home\n\n# Independent \
+          documentation\n\n[Details](details.md).\n\n![Original \
+          diagram](diagram.svg)\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/details.md"),
-        "# Details\n\nOriginal source prose.\n",
+        ("# Details\n\nOriginal source prose.\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(source.path().join("docs/diagram.svg"), r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="100" height="40" fill="blue"/></svg>"#).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(source.path().join("docs/diagram.svg"), (r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="100" height="40" fill="blue"/></svg>"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("LICENSE"),
-        "Copyright Original author\nRedistribution permitted with this \
-         notice.\n",
+        ("Copyright Original author\nRedistribution permitted with this \
+          notice.\n")
+            .as_ref(),
     )
     .await?;
     git(source.path(), &["add", "."]).await?;
@@ -80,16 +83,17 @@ async fn remote_mkdocs_showcase_retains_source_license_images_and_git_revision()
         .unwrap()
         .to_string();
     let configuration = output.path().join("showcase.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &configuration,
-        format!(
+        (format!(
             "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
              .\n<urn:test:showcase> a ga:Showcase ; ga:gitRepository \
              \"{repository}\" ; ga:gitCommit \"{commit}\" ; \
              ga:mkdocsConfiguration \"mkdocs.yml\" ; ga:materializedPath \
              \"docs\", \"mkdocs.yml\", \"LICENSE\" ; ga:licensePath \
              \"LICENSE\" .\n"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let (dataset, plans) =
@@ -108,9 +112,9 @@ async fn remote_mkdocs_showcase_retains_source_license_images_and_git_revision()
     assert!(graph.contains("Original author"));
     assert!(graph.contains("Redistribution permitted with this notice."));
     assert!(graph.contains("git-file"));
-    tokio::fs::remove_dir_all(source.path()).await?;
-    tokio::fs::remove_dir_all(cache.path()).await?;
-    tokio::fs::remove_file(configuration).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(cache.path()).await?;
+    async_fs_io::remove_file(configuration).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)
@@ -145,7 +149,7 @@ async fn public_bootswatch_documentation_is_retained_without_mkdocs_runtime()
 -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let output = root.join("output/mkdocs-pinned-review");
-    tokio::fs::create_dir_all(&output).await?;
+    async_fs_io::ensure_dir(&output).await?;
     let (dataset, plans) = showcases::mkdocs(
         &root.join("examples/mkdocs-bootswatch/showcase.ttl"),
         &root.join("output/cache/git"),

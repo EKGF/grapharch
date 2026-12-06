@@ -228,8 +228,8 @@ async fn architecture_decisions_have_one_documentation_sidebar_group()
         ),
     ] {
         let output = source.join(path);
-        tokio::fs::create_dir_all(output.parent().unwrap()).await?;
-        tokio::fs::write(output, body).await?;
+        async_fs_io::ensure_dir(output.parent().unwrap()).await?;
+        async_fs_io::write_bytes(output, (body).as_ref()).await?;
     }
     let built = site_fixture::build_prepared(root, source).await?;
     let site = built.site();
@@ -281,7 +281,7 @@ async fn architecture_decisions_have_one_documentation_sidebar_group()
     restored
         .import(built.output.join("documentation.nq"))
         .await?;
-    tokio::fs::remove_dir_all(&built.source).await?;
+    async_fs_io::remove_dir_all(&built.source).await?;
     let plan = grapharch::publication::plan::ResolvedPlan {
         id:       oxrdf::NamedNode::new(manifest.plan)?,
         snapshot: oxrdf::NamedNode::new(manifest.plan_snapshot)?,

@@ -4,9 +4,9 @@ use {anyhow::Result, grapharch::publication::hosting};
 async fn static_package_preserves_spec_assets_and_routes_versions_without_a_framework()
 -> Result<()> {
     let input = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(input.path().join("site/guide")).await?;
-    tokio::fs::create_dir_all(input.path().join("spec/assets")).await?;
-    tokio::fs::create_dir_all(input.path().join("archive/1.0/assets")).await?;
+    async_fs_io::ensure_dir(input.path().join("site/guide")).await?;
+    async_fs_io::ensure_dir(input.path().join("spec/assets")).await?;
+    async_fs_io::ensure_dir(input.path().join("archive/1.0/assets")).await?;
     for (path, text) in [
         ("site/index.html", "Project home"),
         ("site/404.html", "Page not found"),
@@ -24,20 +24,23 @@ async fn static_package_preserves_spec_assets_and_routes_versions_without_a_fram
             "<svg>frozen</svg>",
         ),
     ] {
-        tokio::fs::write(input.path().join(path), text).await?;
+        async_fs_io::write_bytes(input.path().join(path), (text).as_ref())
+            .await?;
     }
-    tokio::fs::write(input.path().join("inventory.json"), r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"develop","branch":"develop","label":"Develop","url":"https://example.org/dprod/spec/develop/","advertised":true},{"slug":"main","branch":"main","label":"Frozen","url":"https://example.org/dprod/spec/main/","advertised":true},{"slug":"old-preview","branch":"old/preview","label":"Old preview","url":"https://immutable.vercel.app/dprod/spec/","advertised":false}]}"#).await?;
+    async_fs_io::write_bytes(input.path().join("inventory.json"), (r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"develop","branch":"develop","label":"Develop","url":"https://example.org/dprod/spec/develop/","advertised":true},{"slug":"main","branch":"main","label":"Frozen","url":"https://example.org/dprod/spec/main/","advertised":true},{"slug":"old-preview","branch":"old/preview","label":"Old preview","url":"https://immutable.vercel.app/dprod/spec/","advertised":false}]}"#).as_ref()).await?;
     let config = input.path().join("hosting.yml");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &config,
-        "version: 2\nplatform: vercel\nmount: /dprod\nsite: \
-         site\nstatic_trees:\n  - source: spec\n    destination: spec\n  - \
-         source: archive\n    destination: spec/archive\ndirectory_aliases:\n  \
-         - path: spec/develop\n    target: spec\n  - path: spec/main\n    \
-         target: spec/archive/1.0\nfile_aliases:\n  - path: \
-         spec/contracts/profile/\n    target: spec/profile.ttl\n    \
-         content_type: text/turtle\ninventory: inventory.json\nversion_path: \
-         spec\n",
+        ("version: 2\nplatform: vercel\nmount: /dprod\nsite: \
+          site\nstatic_trees:\n  - source: spec\n    destination: spec\n  - \
+          source: archive\n    destination: \
+          spec/archive\ndirectory_aliases:\n  - path: spec/develop\n    \
+          target: spec\n  - path: spec/main\n    target: \
+          spec/archive/1.0\nfile_aliases:\n  - path: \
+          spec/contracts/profile/\n    target: spec/profile.ttl\n    \
+          content_type: text/turtle\ninventory: \
+          inventory.json\nversion_path: spec\n")
+            .as_ref(),
     )
     .await?;
     let output = tempfile::tempdir()?;
@@ -57,7 +60,7 @@ async fn static_package_preserves_spec_assets_and_routes_versions_without_a_fram
         b"<svg>current</svg>"
     );
     assert!(
-        tokio::fs::try_exists(package.join("static/dprod/.nojekyll")).await?
+        async_fs_io::try_exists(package.join("static/dprod/.nojekyll")).await?
     );
     let routes: serde_json::Value = serde_json::from_slice(
         &tokio::fs::read(package.join("config.json")).await?,
@@ -89,7 +92,7 @@ async fn static_package_preserves_spec_assets_and_routes_versions_without_a_fram
         route["headers"]["Location"] ==
             "https://example.org/dprod/spec/develop/$1"
     }));
-    assert!(!tokio::fs::try_exists(package.join("functions")).await?);
+    assert!(!async_fs_io::try_exists(package.join("functions")).await?);
     assert!(
         hosting::package(&config, output.path(), None)
             .await
@@ -104,16 +107,21 @@ async fn package_rejects_colliding_or_escaping_publication_paths() -> Result<()>
 {
     for destination in ["../escape", "site/../../escape", "/absolute"] {
         let input = tempfile::tempdir()?;
-        tokio::fs::create_dir(input.path().join("site")).await?;
-        tokio::fs::write(input.path().join("site/index.html"), "Home").await?;
+        async_fs_io::create_dir(input.path().join("site")).await?;
+        async_fs_io::write_bytes(
+            input.path().join("site/index.html"),
+            ("Home").as_ref(),
+        )
+        .await?;
         let config = input.path().join("hosting.yml");
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &config,
-            format!(
+            (format!(
                 "version: 2\nplatform: vercel\nmount: /dprod\nsite: \
                  site\nstatic_trees:\n  - source: site\n    destination: \
                  {destination}\n"
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
         let output = tempfile::tempdir()?;
@@ -123,7 +131,7 @@ async fn package_rejects_colliding_or_escaping_publication_paths() -> Result<()>
                 .is_err()
         );
         assert!(
-            !tokio::fs::try_exists(output.path().join(".vercel/output"))
+            !async_fs_io::try_exists(output.path().join(".vercel/output"))
                 .await?
         );
     }
@@ -134,20 +142,25 @@ async fn package_rejects_colliding_or_escaping_publication_paths() -> Result<()>
 async fn package_supports_generic_version_paths_and_root_artifact_aliases()
 -> Result<()> {
     let input = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(input.path().join("site/manual")).await?;
-    tokio::fs::write(input.path().join("site/index.html"), "Home").await?;
-    tokio::fs::write(
-        input.path().join("site/manual/index.html"),
-        "Manual",
+    async_fs_io::ensure_dir(input.path().join("site/manual")).await?;
+    async_fs_io::write_bytes(
+        input.path().join("site/index.html"),
+        ("Home").as_ref(),
     )
     .await?;
-    tokio::fs::write(input.path().join("inventory.json"), r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"old","branch":"old","label":"Old","url":"https://example.org/manual/","advertised":false}]}"#).await?;
+    async_fs_io::write_bytes(
+        input.path().join("site/manual/index.html"),
+        ("Manual").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(input.path().join("inventory.json"), (r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"old","branch":"old","label":"Old","url":"https://example.org/manual/","advertised":false}]}"#).as_ref()).await?;
     let config = input.path().join("hosting.yml");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &config,
-        "version: 2\nplatform: vercel\nmount: /project\nsite: \
-         site\ndirectory_aliases:\n  - path: copy\n    target: \
-         manual\ninventory: inventory.json\nversion_path: editions\n",
+        ("version: 2\nplatform: vercel\nmount: /project\nsite: \
+          site\ndirectory_aliases:\n  - path: copy\n    target: \
+          manual\ninventory: inventory.json\nversion_path: editions\n")
+            .as_ref(),
     )
     .await?;
     let output = tempfile::tempdir()?;
@@ -166,14 +179,19 @@ async fn package_supports_generic_version_paths_and_root_artifact_aliases()
 async fn explicit_local_version_requires_materialized_publication() -> Result<()>
 {
     let input = tempfile::tempdir()?;
-    tokio::fs::create_dir(input.path().join("site")).await?;
-    tokio::fs::write(input.path().join("site/index.html"), "Home").await?;
-    tokio::fs::write(input.path().join("inventory.json"), r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"main","branch":"main","label":"1.0 beta","url":"https://example.org/dprod/spec/main/","route":"/dprod/spec/main/","advertised":true}]}"#).await?;
+    async_fs_io::create_dir(input.path().join("site")).await?;
+    async_fs_io::write_bytes(
+        input.path().join("site/index.html"),
+        ("Home").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(input.path().join("inventory.json"), (r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"main","branch":"main","label":"1.0 beta","url":"https://example.org/dprod/spec/main/","route":"/dprod/spec/main/","advertised":true}]}"#).as_ref()).await?;
     let config = input.path().join("hosting.yml");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &config,
-        "version: 2\nplatform: vercel\nmount: /dprod\nsite: site\ninventory: \
-         inventory.json\nversion_path: spec\n",
+        ("version: 2\nplatform: vercel\nmount: /dprod\nsite: \
+          site\ninventory: inventory.json\nversion_path: spec\n")
+            .as_ref(),
     )
     .await?;
     let output = tempfile::tempdir()?;
@@ -182,10 +200,10 @@ async fn explicit_local_version_requires_materialized_publication() -> Result<()
         .unwrap_err();
     assert!(error.to_string().contains("no assembled index"));
     assert!(!output.path().join(".vercel/output").exists());
-    tokio::fs::create_dir_all(input.path().join("site/spec/main")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(input.path().join("site/spec/main")).await?;
+    async_fs_io::write_bytes(
         input.path().join("site/spec/main/index.html"),
-        "Beta",
+        ("Beta").as_ref(),
     )
     .await?;
     let package = hosting::package(&config, output.path(), None).await?;
@@ -198,8 +216,8 @@ async fn pages_input(
     config: &str,
 ) -> Result<(tempfile::TempDir, std::path::PathBuf)> {
     let input = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(input.path().join("site/guide")).await?;
-    tokio::fs::create_dir_all(input.path().join("spec")).await?;
+    async_fs_io::ensure_dir(input.path().join("site/guide")).await?;
+    async_fs_io::ensure_dir(input.path().join("spec")).await?;
     for (path, text) in [
         ("site/index.html", "Project home"),
         ("site/404.html", "Page not found"),
@@ -210,10 +228,11 @@ async fn pages_input(
             "<urn:profile> a <urn:Profile> .",
         ),
     ] {
-        tokio::fs::write(input.path().join(path), text).await?;
+        async_fs_io::write_bytes(input.path().join(path), (text).as_ref())
+            .await?;
     }
     let path = input.path().join("hosting.yml");
-    tokio::fs::write(&path, config).await?;
+    async_fs_io::write_bytes(&path, (config).as_ref()).await?;
     Ok((input, path))
 }
 
@@ -279,7 +298,7 @@ async fn github_pages_rejects_routing_it_cannot_serve() -> Result<()> {
         ),
     ] {
         let (input, config) = pages_input(&format!("{PAGES}{extra}")).await?;
-        tokio::fs::write(input.path().join("inventory.json"), r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"main","branch":"main","label":"Main","url":"https://example.org/dprod/spec/main/","advertised":true},{"slug":"old-preview","branch":"old/preview","label":"Old","url":"https://preview.example.org/dprod/spec/","advertised":false}]}"#).await?;
+        async_fs_io::write_bytes(input.path().join("inventory.json"), (r#"{"observed_at":"2026-11-02T12:00:00Z","versions":[{"slug":"main","branch":"main","label":"Main","url":"https://example.org/dprod/spec/main/","advertised":true},{"slug":"old-preview","branch":"old/preview","label":"Old","url":"https://preview.example.org/dprod/spec/","advertised":false}]}"#).as_ref()).await?;
         let output = tempfile::tempdir()?;
         let error = format!(
             "{:#}",

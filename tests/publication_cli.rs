@@ -7,9 +7,9 @@ async fn independent_commands_collect_reopen_and_export_the_same_dataset()
     let source = dir.path().join("intro.md");
     let store = dir.path().join("store");
     let export = dir.path().join("dataset.nq");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &source,
-        "# Introduction\n\nDocumentation from a CLI invocation.\n",
+        ("# Introduction\n\nDocumentation from a CLI invocation.\n").as_ref(),
     )
     .await?;
     let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -59,7 +59,7 @@ async fn independent_commands_collect_reopen_and_export_the_same_dataset()
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(tokio::fs::metadata(export).await?.len() > 0);
+    assert!(async_fs_io::metadata(export).await?.len() > 0);
     Ok(())
 }
 
@@ -138,9 +138,9 @@ async fn rendering_restarts_from_the_persisted_plan_after_source_removal()
     let source = dir.path().join("project.ttl");
     let root = dir.path().join("publications");
     let project = "urn:example:ontology-project";
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &source,
-        include_str!("fixtures/publication/projects.ttl"),
+        (include_str!("fixtures/publication/projects.ttl")).as_ref(),
     )
     .await?;
     let collect = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -198,7 +198,7 @@ async fn rendering_restarts_from_the_persisted_plan_after_source_removal()
         .lines()
         .find_map(|line| line.strip_prefix("snapshot="))
         .ok_or_else(|| anyhow::anyhow!("missing plan snapshot"))?;
-    tokio::fs::remove_file(source).await?;
+    async_fs_io::remove_file(source).await?;
     let render = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .args(["publication", "render", "--store"])
         .arg(&store)

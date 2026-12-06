@@ -78,8 +78,12 @@ pub(super) async fn prepare(
             projection.width,
         )?;
         if files.insert(route.clone()) {
-            tokio::fs::create_dir_all(stage.join("assets")).await?;
-            tokio::fs::write(stage.join(&route), projection.bytes).await?;
+            async_fs_io::ensure_dir(stage.join("assets")).await?;
+            async_fs_io::write_bytes(
+                stage.join(&route),
+                (projection.bytes).as_ref(),
+            )
+            .await?;
         }
         catalog.projections.insert(asset, Projection {
             route,

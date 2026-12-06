@@ -26,7 +26,7 @@ async fn maturity_hierarchy_is_generated_from_restored_kg_without_sources()
 -> Result<()> {
     let temp = tempfile::tempdir()?;
     let source = temp.path().join("model.ttl");
-    tokio::fs::write(&source, SOURCE).await?;
+    async_fs_io::write_bytes(&source, (SOURCE).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:project", "urn:collector", source.clone())?
@@ -37,7 +37,7 @@ async fn maturity_hierarchy_is_generated_from_restored_kg_without_sources()
     worker.await??;
     let archive = temp.path().join("kg.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_file(source).await?;
+    async_fs_io::remove_file(source).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let (writer, worker) =
@@ -109,7 +109,7 @@ async fn invalid_maturity_hierarchy_fails_before_fragments_are_written()
     ] {
         let temp = tempfile::tempdir()?;
         let source = temp.path().join("model.ttl");
-        tokio::fs::write(&source, invalid).await?;
+        async_fs_io::write_bytes(&source, (invalid).as_ref()).await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
@@ -149,7 +149,8 @@ async fn removed_maturity_subjects_retire_and_numeric_order_is_preserved()
 <urn:second> a mm:Capability; rdfs:label "Second"; mm:inArea <urn:area>; mm:capabilityNumber "A.1.2" .
 <urn:tenth> a mm:Capability; rdfs:label "Tenth"; mm:inArea <urn:area>; mm:capabilityNumber "A.1.10" .
 "#;
-    tokio::fs::write(&source, format!("{SOURCE}{extra}")).await?;
+    async_fs_io::write_bytes(&source, (format!("{SOURCE}{extra}")).as_ref())
+        .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     let collector =
@@ -170,7 +171,7 @@ async fn removed_maturity_subjects_retire_and_numeric_order_is_preserved()
         )
         .await?;
     assert!(area.find("A.1.2").unwrap() < area.find("A.1.10").unwrap());
-    tokio::fs::write(source, SOURCE).await?;
+    async_fs_io::write_bytes(source, (SOURCE).as_ref()).await?;
     collector.collect(&writer).await?;
     MaturityModelDocumentor::new(
         dataset.clone(),

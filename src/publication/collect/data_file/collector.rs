@@ -12,14 +12,12 @@ use {
         writer::ContributionStream,
     },
     anyhow::{Context, Result},
+    async_fs_io::AsyncFile as File,
     async_trait::async_trait,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::path::{Path, PathBuf},
-    tokio::{
-        fs::File,
-        io::{AsyncReadExt, BufReader},
-    },
+    tokio::io::{AsyncReadExt, BufReader},
 };
 
 const PROCESSOR: &str = "urn:grapharch:data-distributions";
@@ -95,7 +93,7 @@ impl DataFile {
         let file = File::open(&self.path).await?;
         if let Some(format) = self.format.rdf() {
             let base = url::Url::from_file_path(
-                tokio::fs::canonicalize(&self.path).await?,
+                async_fs_io::canonicalize(&self.path).await?,
             )
             .map_err(|()| anyhow::anyhow!("invalid data file URL"))?;
             let (terms, truncated) =
@@ -130,7 +128,7 @@ impl Collector for DataFile {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let size = tokio::fs::metadata(&self.path).await?.len();
+        let size = async_fs_io::metadata(&self.path).await?.len();
         let digest = self.digest().await?;
         let preview = self
             .preview(size)

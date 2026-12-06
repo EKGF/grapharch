@@ -5,10 +5,8 @@ use {
     },
     crate::publication::theme::{Builtin, PdfTheme},
     anyhow::Result,
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    async_fs_io::AsyncFile as File,
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 
 pub(super) async fn begin(

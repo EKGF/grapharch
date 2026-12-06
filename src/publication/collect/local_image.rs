@@ -32,16 +32,17 @@ impl LocalImageFile {
     /// Validate a source-owned image and identify it by its root-relative path.
     pub async fn new(project: &str, root: &Path, path: &Path) -> Result<Self> {
         NamedNode::new(project)?;
-        let root = tokio::fs::canonicalize(root).await?;
-        let path = tokio::fs::canonicalize(path).await.with_context(|| {
-            format!("local Markdown image {}", path.display())
-        })?;
+        let root = async_fs_io::canonicalize(root).await?;
+        let path =
+            async_fs_io::canonicalize(path).await.with_context(|| {
+                format!("local Markdown image {}", path.display())
+            })?;
         ensure!(
             path.starts_with(&root),
             "local Markdown image escapes documentation root"
         );
         ensure!(
-            tokio::fs::metadata(&path).await?.is_file(),
+            async_fs_io::metadata(&path).await?.is_file(),
             "local Markdown image must be a regular file"
         );
         Self::mime(&path)?;
@@ -82,14 +83,14 @@ impl LocalImageFile {
             !destination.starts_with('/') || root.is_some(),
             "site-root-relative images require an explicit documentation root"
         );
-        let source = tokio::fs::canonicalize(source).await?;
+        let source = async_fs_io::canonicalize(source).await?;
         let root = root.unwrap_or_else(|| {
             source.parent().expect("canonical file has a parent")
         });
         let base = url::Url::from_file_path(&source)
             .map_err(|()| anyhow::anyhow!("invalid Markdown source path"))?;
         let resolved = if let Some(relative) = destination.strip_prefix('/') {
-            let root = tokio::fs::canonicalize(root).await?;
+            let root = async_fs_io::canonicalize(root).await?;
             url::Url::from_directory_path(root)
                 .map_err(|()| anyhow::anyhow!("invalid documentation root"))?
                 .join(relative)?
@@ -105,7 +106,7 @@ impl LocalImageFile {
         let path = resolved.to_file_path().map_err(|()| {
             anyhow::anyhow!("invalid local Markdown image path")
         })?;
-        Ok((tokio::fs::canonicalize(root).await?, path))
+        Ok((async_fs_io::canonicalize(root).await?, path))
     }
 
     /// Retain the image as a configured collector use's declared asset.
@@ -153,12 +154,12 @@ impl Collector for LocalImageFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let result = async {
-            let path = tokio::fs::canonicalize(&self.path).await?;
+            let path = async_fs_io::canonicalize(&self.path).await?;
             ensure!(
                 path.starts_with(&self.root),
                 "local Markdown image escapes documentation root"
             );
-            let file = tokio::fs::File::open(&path).await?;
+            let file = async_fs_io::AsyncFile::open(&path).await?;
             ensure!(
                 file.metadata().await?.len() <= MAX_IMAGE_BYTES as u64,
                 "image exceeds 8 MiB budget"

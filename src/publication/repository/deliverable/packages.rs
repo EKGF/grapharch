@@ -167,9 +167,11 @@ impl CodePackage {
 
 /// Whether `path` is a regular file or directory in the repository.
 pub(super) async fn exists(root: &Path, path: &RepositoryPath) -> Result<bool> {
-    match tokio::fs::symlink_metadata(root.join(path.as_str())).await {
+    match async_fs_io::symlink_metadata(root.join(path.as_str())).await {
         Ok(metadata) => Ok(metadata.is_file() || metadata.is_dir()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) if error.kind() == Some(std::io::ErrorKind::NotFound) => {
+            Ok(false)
+        },
         Err(error) => Err(error.into()),
     }
 }

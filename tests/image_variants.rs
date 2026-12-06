@@ -16,17 +16,18 @@ async fn image_alternatives_survive_source_removal_and_print_selects_light()
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     for (name, color) in [("light.svg", "blue"), ("dark.svg", "red")] {
-        tokio::fs::write(source.path().join(name), format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="{color}"/></svg>"#)).await?;
+        async_fs_io::write_bytes(source.path().join(name), (format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="{color}"/></svg>"#)).as_ref()).await?;
     }
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Image alternatives\n\n![Light model](light.svg \"Original \
-         title\"){.only-light}\n\n![Dark \
-         model](dark.svg){.only-dark}\n\nRetained explanation.",
+        ("# Image alternatives\n\n![Light model](light.svg \"Original \
+          title\"){.only-light}\n\n![Dark \
+          model](dark.svg){.only-dark}\n\nRetained explanation.")
+            .as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config,r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).await?;
+    async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let (writer, worker) =
@@ -41,7 +42,7 @@ async fn image_alternatives_survive_source_removal_and_print_selects_light()
     worker.await??;
     let archive = output.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
@@ -71,16 +72,16 @@ async fn image_alternatives_survive_source_removal_and_print_selects_light()
     assert!(!typst.contains("Dark model"));
     assert!(typst.contains("Retained explanation"));
     if std::env::var_os("GRAPHARCH_IMAGE_VARIANT_PREVIEW").is_some() {
-        tokio::fs::create_dir_all("output/image-variants").await?;
+        async_fs_io::ensure_dir("output/image-variants").await?;
         for file in &site.manifest.files {
             let destination =
                 std::path::Path::new("output/image-variants").join(file);
             if let Some(parent) = destination.parent() {
-                tokio::fs::create_dir_all(parent).await?;
+                async_fs_io::ensure_dir(parent).await?;
             }
-            tokio::fs::copy(site.directory.join(file), destination).await?;
+            async_fs_io::copy(site.directory.join(file), destination).await?;
         }
-        tokio::fs::copy(
+        async_fs_io::copy(
             pdf.pdf().expect("published PDF edition"),
             "output/image-variants/document.pdf",
         )

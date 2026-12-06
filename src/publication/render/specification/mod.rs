@@ -23,12 +23,10 @@ use {
         native_html::{self, Links},
     },
     anyhow::{Result, ensure},
+    async_fs_io::AsyncFile as File,
     outline::{Outline, Toc, headings, markdown_html},
     std::{collections::HashSet, path::Path},
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 
 pub(super) const STYLE: &str = include_str!("style.css");

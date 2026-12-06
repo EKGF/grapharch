@@ -12,17 +12,18 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let settings = source.path().join("project.ttl");
-    tokio::fs::write(&settings, r#"
+    async_fs_io::write_bytes(&settings, (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> . @prefix dct:<http://purl.org/dc/terms/> .
 <urn:header:project> a ga:Project;dct:title "Grapharch";ga:repository <https://github.com/EKGF/grapharch>;ga:scope <urn:header:scope>;ga:target <urn:header:website> .
 <urn:header:scope> a ga:Scope . <urn:header:profile> a ga:Profile .
 <urn:header:website> a ga:Target;dct:title "Documentation";ga:scope <urn:header:scope>;ga:profile <urn:header:profile>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site" .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
-         urn:header:home\n---\n\n# Home\n\nThe generator version belongs in \
-         the credit, not the header.\n",
+        ("---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
+          urn:header:home\n---\n\n# Home\n\nThe generator version belongs in \
+          the credit, not the header.\n")
+            .as_ref(),
     )
     .await?;
     let built = website::collect(
@@ -132,9 +133,9 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
         Some(env!("GRAPHARCH_BUILD_RUN_URL"))
     );
     if let Ok(destination) = std::env::var("GRAPHARCH_HEADER_REVIEW") {
-        tokio::fs::create_dir_all(&destination).await?;
+        async_fs_io::ensure_dir(&destination).await?;
         for name in ["index.html", "style.css"] {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 publication.directory.join(name),
                 std::path::Path::new(&destination).join(name),
             )

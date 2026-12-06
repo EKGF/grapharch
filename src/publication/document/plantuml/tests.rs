@@ -28,7 +28,7 @@ async fn retained_sources_document_after_deletion_and_svg_renders_without_the_to
     let executable = tool.path().join("recorded-plantuml");
     // Recorded offline protocol fixture; no claim of a real PlantUML
     // invocation.
-    tokio::fs::write(&executable, r##"#!/bin/sh
+    async_fs_io::write_bytes(&executable, (r##"#!/bin/sh
 if [ "$PLANTUML_SECURITY_PROFILE" != SANDBOX ]; then exit 2; fi
 if [ "$1" = -preproc ]; then cat >/dev/null; printf '@startuml\nrecorded-fixture\n@enduml\n'; exit 0; fi
 while IFS= read -r line; do
@@ -36,18 +36,19 @@ while IFS= read -r line; do
     printf '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="110" height="30" fill="#116659"/></svg>GRAPHARCH-PLANTUML-END\n' || exit $?
   fi
 done
-"##).await?;
-    let mut permissions = tokio::fs::metadata(&executable).await?.permissions();
+"##).as_ref()).await?;
+    let mut permissions =
+        async_fs_io::metadata(&executable).await?.permissions();
     permissions.set_mode(0o755);
-    tokio::fs::set_permissions(&executable, permissions).await?;
-    tokio::fs::write(
+    async_fs_io::set_permissions(&executable, permissions).await?;
+    async_fs_io::write_bytes(
         source.path().join("diagram.puml"),
-        "@startuml\n!include theme.puml\nclass Example\n@enduml\n",
+        ("@startuml\n!include theme.puml\nclass Example\n@enduml\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("theme.puml"),
-        "skinparam backgroundColor transparent\n",
+        ("skinparam backgroundColor transparent\n").as_ref(),
     )
     .await?;
     let asset = identity("local-image-asset", &[
@@ -61,13 +62,13 @@ done
             "![Source diagram](diagrams/out/diagram.svg)\n\nA publication is \
              a view",
         );
-    tokio::fs::write(&definitions, format!(r#"{authored}
+    async_fs_io::write_bytes(&definitions, (format!(r#"{authored}
 ex:project ga:collector ex:uml .
 ex:uml a ga:CollectorUse; ga:collectorType ga:PlantUmlFileCollector; ga:source "diagram.puml"; ga:destination "diagrams/out/diagram.svg" .
 ex:scope ga:include {asset} .
 ex:intro-body ga:asset {asset}; ga:reference ex:uml-reference .
 ex:uml-reference a ga:ExternalReference; dct:identifier "diagrams/out/diagram.svg"; ga:url "{asset_url}"; ga:asset {asset} .
-"#, asset_url=asset.as_str())).await?;
+"#, asset_url=asset.as_str())).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
@@ -91,7 +92,7 @@ ex:uml-reference a ga:ExternalReference; dct:identifier "diagrams/out/diagram.sv
     .await?
     .collect(&writer)
     .await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     document_with(
         &dataset,
         "urn:specification:project",
@@ -114,7 +115,7 @@ ex:uml-reference a ga:ExternalReference; dct:identifier "diagrams/out/diagram.sv
     let output = tempfile::tempdir()?;
     let archive = output.path().join("documentation.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(tool.path()).await?;
+    async_fs_io::remove_dir_all(tool.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(published) = Publisher::new(restored)
@@ -184,7 +185,7 @@ async fn local_renderer_reuses_one_bounded_pipe_for_multiple_diagrams()
     use std::os::unix::fs::PermissionsExt;
     let root = tempfile::tempdir()?;
     let executable = root.path().join("recorded-pipe");
-    tokio::fs::write(&executable, r##"#!/bin/sh
+    async_fs_io::write_bytes(&executable, (r##"#!/bin/sh
 if [ "$PLANTUML_SECURITY_PROFILE" != SANDBOX ]; then exit 2; fi
 if [ "$1" = -preproc ]; then cat >/dev/null; printf '@startuml\nrecorded-pipe\n@enduml\n'; exit 0; fi
 count=0
@@ -194,10 +195,11 @@ while IFS= read -r line; do
     printf '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" data-render="%s"><rect width="90" height="30"/></svg>GRAPHARCH-PLANTUML-END\r\n' "$count" || exit $?
   fi
 done
-"##).await?;
-    let mut permissions = tokio::fs::metadata(&executable).await?.permissions();
+"##).as_ref()).await?;
+    let mut permissions =
+        async_fs_io::metadata(&executable).await?.permissions();
     permissions.set_mode(0o755);
-    tokio::fs::set_permissions(&executable, permissions).await?;
+    async_fs_io::set_permissions(&executable, permissions).await?;
     let renderer = LocalRenderer::new(executable.as_os_str());
     assert_eq!(
         renderer.version().await?,

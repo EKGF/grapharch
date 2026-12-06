@@ -16,7 +16,7 @@ async fn retained_abbreviation_schemes_project_into_html_without_changing_pdf_te
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"
+    async_fs_io::write_bytes(&definitions, (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
 <urn:p> a ga:Project;ga:target <urn:web>,<urn:pdf>;ga:collector <urn:dictionary>.
 <urn:dictionary> a ga:CollectorUse;ga:collectorType ga:RdfFileCollector;ga:source "dictionary.ttl".
@@ -27,15 +27,15 @@ async fn retained_abbreviation_schemes_project_into_html_without_changing_pdf_te
 <urn:pdfprofile> a ga:Profile;ga:placement <urn:placement>.
 <urn:placement> a ga:Placement;ga:component <urn:component>;ga:order 1.
 <urn:component> a ga:Component;ga:fragment <urn:guide>.
-"#).await?;
-    tokio::fs::write(source.path().join("dictionary.ttl"), r#"
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("dictionary.ttl"), (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
 @prefix skos:<http://www.w3.org/2004/02/skos/core#>.
 <urn:p> ga:abbreviationScheme <urn:abbr>.
 <urn:abbr> a skos:ConceptScheme.
 <urn:ekg> a skos:Concept;skos:inScheme <urn:abbr>;skos:notation "EKG";skos:definition "Enterprise Knowledge Graph".
-"#).await?;
-    tokio::fs::write(source.path().join("index.md"), "---\ntitle: Guide\ngrapharch:\n  fragment: urn:guide\n---\n# Guide\n\nEKG and **EKG** and [EKG](https://example.org/).\n\n`EKG` and EKGs.\n\n*[EKG]: Enterprise Knowledge Graph\n").await?;
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("index.md"), ("---\ntitle: Guide\ngrapharch:\n  fragment: urn:guide\n---\n# Guide\n\nEKG and **EKG** and [EKG](https://example.org/).\n\n`EKG` and EKGs.\n\n*[EKG]: Enterprise Knowledge Graph\n").as_ref()).await?;
     let built =
         website::collect(source.path(), &definitions, "urn:p", "urn:web", 2)
             .await?;

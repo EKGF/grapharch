@@ -78,8 +78,9 @@ Card text.
 async fn publish(page: &str) -> Result<String> {
     let input = tempfile::tempdir()?;
     let definitions = input.path().join("project.ttl");
-    tokio::fs::write(&definitions, DEFINITIONS).await?;
-    tokio::fs::write(input.path().join("index.md"), page).await?;
+    async_fs_io::write_bytes(&definitions, (DEFINITIONS).as_ref()).await?;
+    async_fs_io::write_bytes(input.path().join("index.md"), (page).as_ref())
+        .await?;
     let collected = website::collect(
         input.path(),
         &definitions,

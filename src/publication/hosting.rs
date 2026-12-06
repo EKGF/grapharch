@@ -102,12 +102,12 @@ pub async fn package(
     output_root: &Path,
     mount: Option<&str>,
 ) -> Result<PathBuf> {
-    let config = tokio::fs::canonicalize(config).await?;
+    let config = async_fs_io::canonicalize(config).await?;
     ensure!(
-        tokio::fs::metadata(&config).await?.len() <= 256 * 1024,
+        async_fs_io::metadata(&config).await?.len() <= 256 * 1024,
         "hosting configuration exceeds 256 KiB"
     );
-    let bytes = tokio::fs::read(&config).await?;
+    let bytes = async_fs_io::read_bounded(&config, 256 * 1024).await?;
     let version: Version = serde_yaml::from_slice(&bytes)?;
     ensure!(
         version.version == 2,
@@ -133,22 +133,22 @@ pub async fn package(
     let parent = config.parent().expect("canonical file has parent");
     // bounded: at most 33 explicitly configured input artifact trees.
     let mut trees = vec![(
-        tokio::fs::canonicalize(parent.join(&settings.site)).await?,
+        async_fs_io::canonicalize(parent.join(&settings.site)).await?,
         String::new(),
     )];
     for tree in &settings.static_trees {
         trees.push((
-            tokio::fs::canonicalize(parent.join(&tree.source)).await?,
+            async_fs_io::canonicalize(parent.join(&tree.source)).await?,
             relative(&tree.destination)?,
         ));
     }
     let platform = settings.platform;
-    tokio::fs::create_dir_all(platform.package_parent(output_root)).await?;
+    async_fs_io::ensure_dir(platform.package_parent(output_root)).await?;
     let output_parent =
-        tokio::fs::canonicalize(platform.package_parent(output_root)).await?;
+        async_fs_io::canonicalize(platform.package_parent(output_root)).await?;
     let final_path = output_parent.join(platform.package_name());
     ensure!(
-        !tokio::fs::try_exists(&final_path).await?,
+        !async_fs_io::try_exists(&final_path).await?,
         "hosting output already exists: {}",
         final_path.display()
     );
@@ -160,15 +160,15 @@ pub async fn package(
     }
     let stage =
         output_parent.join(format!(".grapharch-{}", uuid::Uuid::new_v4()));
-    tokio::fs::create_dir(&stage).await?;
+    async_fs_io::create_dir(&stage).await?;
     let result = assemble(&settings, parent, &trees, &mount, &stage).await;
     if let Err(error) = result {
-        tokio::fs::remove_dir_all(&stage)
+        async_fs_io::remove_dir_all(&stage)
             .await
             .context("remove failed hosting stage")?;
         return Err(error);
     }
-    tokio::fs::rename(&stage, &final_path).await?;
+    async_fs_io::rename(&stage, &final_path).await?;
     Ok(final_path)
 }
 
@@ -180,7 +180,7 @@ async fn assemble(
     stage: &Path,
 ) -> Result<()> {
     let root = settings.platform.mounted(stage, mount);
-    tokio::fs::create_dir_all(&root).await?;
+    async_fs_io::ensure_dir(&root).await?;
     let mut files = files::Inventory::new();
     for (source, destination) in trees {
         files.copy(source, &root, destination).await?;
@@ -215,9 +215,9 @@ async fn assemble(
             .await?;
     match settings.platform {
         Platform::Vercel => {
-            tokio::fs::write(
+            async_fs_io::write_bytes(
                 stage.join("config.json"),
-                serde_json::to_vec_pretty(&config)?,
+                (serde_json::to_vec_pretty(&config)?).as_ref(),
             )
             .await?;
         },

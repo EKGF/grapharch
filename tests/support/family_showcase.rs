@@ -36,9 +36,9 @@ pub async fn configure(
                  resource.\"@en ; rdfs:isDefinedBy {member} .\n"
             ));
         }
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             sources.path().join(format!("ontology-{index}.ttl")),
-            body,
+            (body).as_ref(),
         )
         .await?;
     }
@@ -79,6 +79,7 @@ pub async fn configure(
     for quad in &quads {
         serializer.serialize_quad(quad)?;
     }
-    tokio::fs::write(&configuration, serializer.finish()?).await?;
+    async_fs_io::write_bytes(&configuration, (serializer.finish()?).as_ref())
+        .await?;
     Ok(repository)
 }

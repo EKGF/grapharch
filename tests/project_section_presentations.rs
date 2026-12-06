@@ -74,8 +74,9 @@ Come along.
 async fn publish(definitions_text: &str, page: &str) -> Result<String> {
     let input = tempfile::tempdir()?;
     let definitions = input.path().join("project.ttl");
-    tokio::fs::write(&definitions, definitions_text).await?;
-    tokio::fs::write(input.path().join("index.md"), page).await?;
+    async_fs_io::write_bytes(&definitions, (definitions_text).as_ref()).await?;
+    async_fs_io::write_bytes(input.path().join("index.md"), (page).as_ref())
+        .await?;
     let collected = website::collect(
         input.path(),
         &definitions,

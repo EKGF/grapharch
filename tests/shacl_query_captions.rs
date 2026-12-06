@@ -64,7 +64,7 @@ impl Fixture {
             ("captions.ttl", CAPTION_SHAPES),
         ] {
             let path = source.path().join(name);
-            tokio::fs::write(&path, text).await?;
+            async_fs_io::write_bytes(&path, (text).as_ref()).await?;
             RdfFile::new("urn:p", &format!("urn:{name}"), path)?
                 .collect(&writer)
                 .await?;

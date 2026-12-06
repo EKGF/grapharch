@@ -12,12 +12,13 @@ async fn resolve(
 {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "{}\n{extra}",
             include_str!("fixtures/publication/projects.ttl")
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -121,12 +122,12 @@ async fn release_identity_survives_source_removal_and_appears_in_html_and_pdf()
          ; ga:releaseVersion \"1.1 draft\" .",
         include_str!("../examples/specification/project.ttl")
     );
-    tokio::fs::write(&path, text).await?;
+    async_fs_io::write_bytes(&path, (text).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     let archive = output.path().join("graph.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_file(path).await?;
+    async_fs_io::remove_file(path).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
@@ -167,14 +168,15 @@ async fn omg_specification_cover_does_not_duplicate_its_status_metadata()
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "{}\n{}\nex:profile ga:theme <urn:example:submission-theme:theme> \
              .",
             include_str!("../examples/specification/project.ttl"),
             include_str!("fixtures/submission-theme.ttl")
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let (dataset, plans) = showcases::specification(&path).await?;
@@ -204,17 +206,15 @@ async fn omg_typst_target_retains_supplied_editor_and_version_metadata()
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(
-        &path,
-        format!(
+    async_fs_io::write_bytes(
+        &path, (format!(
             "{}\n{}\nex:profile ga:theme <urn:example:submission-theme:theme> .",
             include_str!("../examples/specification/project.ttl").replace(
                 "ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer>",
                 "ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer>"
             ),
             include_str!("fixtures/submission-theme.ttl")
-        ),
-    )
+        )).as_ref())
     .await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     source.close()?;

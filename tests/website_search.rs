@@ -27,31 +27,32 @@ async fn retained_search(documentation: bool) -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"
+    async_fs_io::write_bytes(&definitions, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Knowledge guide"; ga:target <urn:site> .
 <urn:site> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:scope> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfTheme; ga:layout "documentation" .
-"#).await?;
+"#).as_ref()).await?;
     if !documentation {
         let config = tokio::fs::read_to_string(&definitions).await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &definitions,
-            config.replace("; ga:layout \"documentation\"", ""),
+            (config.replace("; ga:layout \"documentation\"", "")).as_ref(),
         )
         .await?;
     }
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Introduction\n\nWelcome.",
+        ("# Introduction\n\nWelcome.").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("guide.md"),
-        "# Governance\n\n## Decisions\n\nAn unusual **cormorant** example \
-         with `RDF`.",
+        ("# Governance\n\n## Decisions\n\nAn unusual **cormorant** example \
+          with `RDF`.")
+            .as_ref(),
     )
     .await?;
     let built = website::collect(

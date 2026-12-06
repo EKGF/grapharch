@@ -3,16 +3,20 @@ use super::*;
 async fn subject_identity_and_original_labels_belong_to_the_table_after_restore()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(source.path().join("sources/ontology.ttl"),r#"
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("sources/ontology.ttl"), (r#"
 @prefix ex:<https://example.org/vocab/> .
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos:<http://www.w3.org/2004/02/skos/core#> .
 ex: a owl:Ontology; rdfs:label "Identity fixture" .
 ex:Party a owl:Class; rdfs:label "authorized party"@en; skos:prefLabel "authorised party"@en; skos:definition "A party with authorization."@en .
-"#).await?;
+"#).as_ref()).await?;
     let built = collect(source.path()).await?;
     let output = tempfile::tempdir()?;
     let archive = output.path().join("retained.nq");
@@ -81,9 +85,9 @@ ex:Party a owl:Class; rdfs:label "authorized party"@en; skos:prefLabel "authoris
     assert!(typst.contains("header-row: 2"));
     assert!(!typst.contains("Identifier:") && !typst.contains("IRI:"));
     if let Ok(review) = std::env::var("GRAPHARCH_TABLE_REVIEW") {
-        tokio::fs::create_dir_all(&review).await?;
+        async_fs_io::ensure_dir(&review).await?;
         for name in ["index.html", "style.css", "main.typ", "document.pdf"] {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 publication.directory.join(name),
                 Path::new(&review).join(name),
             )

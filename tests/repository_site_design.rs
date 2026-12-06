@@ -19,7 +19,7 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
         ("overview.md", "---\ntitle: Overview\nnav_order: 0\npermalink: /overview/\n---\n# Overview\n\nAn authored guide.\n"),
         ("CONTRIBUTING.md", "# Contributing\n\nRun the pet tests before submitting.\n\n## Development setup\n\nInstall the tools.\n\n## Tests\n\nRun cargo test.\n"),
         ("LICENSE-MIT", "MIT License\n\nCopyright the pet authors.\n"),
-    ] { tokio::fs::write(source.path().join(path),text).await?; }
+    ] { async_fs_io::write_bytes(source.path().join(path), (text).as_ref()).await?; }
     let out = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
@@ -30,7 +30,7 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
     .await?;
     let archive = out.path().join("kg.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) =

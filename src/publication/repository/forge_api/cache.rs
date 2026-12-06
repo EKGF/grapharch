@@ -57,9 +57,16 @@ impl ForgeCache {
         let Some(directory) = &self.directory else {
             return Ok(None)
         };
-        match tokio::fs::read(directory.join(format!("{key}.json"))).await {
+        match async_fs_io::read_bounded(
+            directory.join(format!("{key}.json")),
+            super::client::MAX_RESPONSE_BYTES,
+        )
+        .await
+        {
             Ok(bytes) => Ok(serde_json::from_slice(&bytes).ok()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+            {
                 Ok(None)
             },
             Err(error) => Err(error.into()),
@@ -74,14 +81,16 @@ impl ForgeCache {
         let Some(directory) = &self.directory else {
             return Ok(())
         };
-        tokio::fs::create_dir_all(directory)
-            .await
-            .with_context(|| {
-                format!("create forge cache {}", directory.display())
-            })?;
+        async_fs_io::ensure_dir(directory).await.with_context(|| {
+            format!("create forge cache {}", directory.display())
+        })?;
         let temporary = directory.join(format!("{key}.json.tmp"));
-        tokio::fs::write(&temporary, serde_json::to_vec(metadata)?).await?;
-        tokio::fs::rename(&temporary, directory.join(format!("{key}.json")))
+        async_fs_io::write_bytes(
+            &temporary,
+            (serde_json::to_vec(metadata)?).as_ref(),
+        )
+        .await?;
+        async_fs_io::rename(&temporary, directory.join(format!("{key}.json")))
             .await?;
         Ok(())
     }

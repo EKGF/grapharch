@@ -15,31 +15,40 @@ async fn footnotes_survive_source_removal_with_linked_html_and_native_pdf_notes(
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ngrapharch:\n  fragment: urn:evidence\n---\n# Evidence\n\nFirst \
-         claim[^study]. The same evidence[^study] supports another \
-         claim.\n\n## Details\n\nAnother observation[^other].\n\n[^study]: A \
-         **published study** with [details](#details).\n[^other]: Another \
-         retained explanation.\n",
+        ("---\ngrapharch:\n  fragment: urn:evidence\n---\n# \
+          Evidence\n\nFirst claim[^study]. The same evidence[^study] \
+          supports another claim.\n\n## Details\n\nAnother \
+          observation[^other].\n\n[^study]: A **published study** with \
+          [details](#details).\n[^other]: Another retained explanation.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(source.path().join("tab.md"), "# Tabbed notes\n\n=== \"Evidence\"\n\n    Tabbed claim[^study].\n\n    [^study]: A distinct tabbed source note.\n").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        source.path().join("tab.md"),
+        ("# Tabbed notes\n\n=== \"Evidence\"\n\n    Tabbed \
+          claim[^study].\n\n    [^study]: A distinct tabbed source note.\n")
+            .as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("note-source.md"),
-        "# Source\n\n<!--start-->\nAn included \
-         claim[^source].\n<!--end-->\n\nExcluded narrative.\n\n[^source]: \
-         Evidence retained outside the selected excerpt.\n",
+        ("# Source\n\n<!--start-->\nAn included \
+          claim[^source].\n<!--end-->\n\nExcluded narrative.\n\n[^source]: \
+          Evidence retained outside the selected excerpt.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("excerpt.md"),
-        "# Excerpt\n\n{% include-markdown \"note-source.md\" \
-         start=\"<!--start-->\" end=\"<!--end-->\" %}\n",
+        ("# Excerpt\n\n{% include-markdown \"note-source.md\" \
+          start=\"<!--start-->\" end=\"<!--end-->\" %}\n")
+            .as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config,r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:ps>;ga:profile <urn:pf>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:ps> a ga:Scope;ga:include <urn:evidence>. <urn:pf> a ga:Profile;ga:placement <urn:placement>. <urn:placement> a ga:Placement;ga:component <urn:component>;ga:order 1. <urn:component> a ga:Component;ga:fragment <urn:evidence>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).await?;
+    async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:ps>;ga:profile <urn:pf>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:ps> a ga:Scope;ga:include <urn:evidence>. <urn:pf> a ga:Profile;ga:placement <urn:placement>. <urn:placement> a ga:Placement;ga:component <urn:component>;ga:order 1. <urn:component> a ga:Component;ga:fragment <urn:evidence>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let (writer, worker) =
@@ -54,7 +63,7 @@ async fn footnotes_survive_source_removal_with_linked_html_and_native_pdf_notes(
     worker.await??;
     let archive = output.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
@@ -111,14 +120,18 @@ async fn footnotes_survive_source_removal_with_linked_html_and_native_pdf_notes(
     assert!(typst.contains("Another retained explanation"));
     assert!(!typst.contains("[^study]"));
     if std::env::var_os("GRAPHARCH_FOOTNOTE_PREVIEW").is_some() {
-        tokio::fs::create_dir_all("output/footnotes").await?;
-        tokio::fs::copy(
+        async_fs_io::ensure_dir("output/footnotes").await?;
+        async_fs_io::copy(
             pdf.pdf().expect("published PDF edition"),
             "output/footnotes/document.pdf",
         )
         .await?;
-        tokio::fs::write("output/footnotes/index.html", html).await?;
-        tokio::fs::copy(
+        async_fs_io::write_bytes(
+            "output/footnotes/index.html",
+            (html).as_ref(),
+        )
+        .await?;
+        async_fs_io::copy(
             site.directory.join("style.css"),
             "output/footnotes/style.css",
         )

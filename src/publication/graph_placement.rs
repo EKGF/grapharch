@@ -89,14 +89,14 @@ impl GraphPlacement {
         );
         let destination: PathBuf = publication.directory.join(&self.relative);
         ensure!(
-            tokio::fs::symlink_metadata(&destination).await.is_err(),
+            async_fs_io::symlink_metadata(&destination).await.is_err(),
             "documentation graph path {} already exists",
             self.relative
         );
         if let Some(parent) = destination.parent() {
-            tokio::fs::create_dir_all(parent).await?;
+            async_fs_io::ensure_dir(parent).await?;
         }
-        tokio::fs::copy(archive, &destination)
+        async_fs_io::copy(archive, &destination)
             .await
             .with_context(|| {
                 format!(

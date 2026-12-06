@@ -133,8 +133,8 @@ impl BuildRequest {
         let references = publication
             .directory
             .join(crate::publication::reference::RECORD_FILE);
-        if tokio::fs::try_exists(&references).await? {
-            let mut file = tokio::fs::OpenOptions::new()
+        if async_fs_io::try_exists(&references).await? {
+            let mut file = async_fs_io::OpenOptions::new()
                 .append(true)
                 .open(&graph)
                 .await?;
@@ -147,7 +147,7 @@ impl BuildRequest {
         }
         println!(
             "Open {}",
-            tokio::fs::canonicalize(publication.directory.join("index.html"))
+            async_fs_io::canonicalize(publication.directory.join("index.html"))
                 .await?
                 .display()
         );
@@ -165,7 +165,7 @@ impl BuildRequest {
     async fn collect_publication(
         &self,
     ) -> Result<(Dataset, ResolvedPlan, Option<DefinedPublication>)> {
-        let source = tokio::fs::canonicalize(&self.source).await?;
+        let source = async_fs_io::canonicalize(&self.source).await?;
         let budget = self
             .options
             .max_sources

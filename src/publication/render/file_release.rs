@@ -9,7 +9,8 @@
 //! every other error, and every error on other platforms, is returned at once.
 
 use {
-    std::{io, path::Path, time::Duration},
+    async_fs_io::FsError,
+    std::{path::Path, time::Duration},
     tokio::time::sleep,
 };
 
@@ -18,7 +19,7 @@ use {
 pub(super) struct FileRelease {
     attempts:  u32,
     first:     Duration,
-    transient: fn(&io::Error) -> bool,
+    transient: fn(&FsError) -> bool,
 }
 
 impl FileRelease {
@@ -31,18 +32,18 @@ impl FileRelease {
         }
     }
 
-    pub async fn remove_file(self, path: &Path) -> io::Result<()> {
-        self.retry(|| tokio::fs::remove_file(path)).await
+    pub async fn remove_file(self, path: &Path) -> Result<(), FsError> {
+        self.retry(|| async_fs_io::remove_file(path)).await
     }
 
-    pub async fn remove_dir_all(self, path: &Path) -> io::Result<()> {
-        self.retry(|| tokio::fs::remove_dir_all(path)).await
+    pub async fn remove_dir_all(self, path: &Path) -> Result<(), FsError> {
+        self.retry(|| async_fs_io::remove_dir_all(path)).await
     }
 
-    async fn retry<F, Fut>(self, mut operation: F) -> io::Result<()>
+    async fn retry<F, Fut>(self, mut operation: F) -> Result<(), FsError>
     where
         F: FnMut() -> Fut,
-        Fut: Future<Output = io::Result<()>>,
+        Fut: Future<Output = Result<(), FsError>>,
     {
         let mut delay = self.first;
         let mut attempt = 1;
@@ -64,29 +65,38 @@ impl FileRelease {
 /// `ERROR_ACCESS_DENIED` (deleting an image that is still mapped) and
 /// `ERROR_SHARING_VIOLATION`.
 #[cfg(windows)]
-fn is_sharing_violation(error: &io::Error) -> bool {
+fn is_sharing_violation(error: &FsError) -> bool {
     matches!(error.raw_os_error(), Some(5 | 32))
 }
 
 #[cfg(not(windows))]
-fn is_sharing_violation(_: &io::Error) -> bool { false }
+fn is_sharing_violation(_: &FsError) -> bool { false }
 
 #[cfg(test)]
 mod tests {
     use {super::*, std::cell::Cell};
 
-    fn busy() -> io::Error { io::Error::other("busy") }
+    fn busy() -> FsError {
+        FsError::io(
+            async_fs_io::Operation::Write,
+            Path::new("busy"),
+            std::io::ErrorKind::WouldBlock.into(),
+        )
+    }
 
     fn quick(attempts: u32) -> FileRelease {
         FileRelease {
             attempts,
             first: Duration::from_millis(1),
-            transient: |error| error.to_string() == "busy",
+            transient: |error| {
+                error.kind() == Some(std::io::ErrorKind::WouldBlock)
+            },
         }
     }
 
     #[tokio::test]
-    async fn a_released_file_is_removed_on_a_later_attempt() -> io::Result<()> {
+    async fn a_released_file_is_removed_on_a_later_attempt()
+    -> Result<(), FsError> {
         let calls = Cell::new(0);
         quick(4)
             .retry(|| {
@@ -119,12 +129,18 @@ mod tests {
         let outcome = quick(4)
             .retry(|| {
                 calls.set(calls.get() + 1);
-                async { Err(io::Error::from(io::ErrorKind::NotFound)) }
+                async {
+                    Err(FsError::io(
+                        async_fs_io::Operation::Write,
+                        Path::new("missing"),
+                        std::io::ErrorKind::NotFound.into(),
+                    ))
+                }
             })
             .await;
         assert_eq!(
-            outcome.err().map(|error| error.kind()),
-            Some(io::ErrorKind::NotFound)
+            outcome.err().and_then(|error| error.kind()),
+            Some(std::io::ErrorKind::NotFound)
         );
         assert_eq!(calls.get(), 1);
     }
@@ -132,14 +148,20 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn sharing_violations_are_transient_on_windows() {
-        assert!(is_sharing_violation(
-            &io::Error::from_raw_os_error(32)
-        ));
-        assert!(is_sharing_violation(
-            &io::Error::from_raw_os_error(5)
-        ));
-        assert!(!is_sharing_violation(
-            &io::Error::from_raw_os_error(2)
-        ));
+        assert!(is_sharing_violation(&FsError::io(
+            async_fs_io::Operation::Write,
+            Path::new("worker"),
+            std::io::Error::from_raw_os_error(32)
+        )));
+        assert!(is_sharing_violation(&FsError::io(
+            async_fs_io::Operation::Write,
+            Path::new("worker"),
+            std::io::Error::from_raw_os_error(5)
+        )));
+        assert!(!is_sharing_violation(&FsError::io(
+            async_fs_io::Operation::Write,
+            Path::new("worker"),
+            std::io::Error::from_raw_os_error(2)
+        )));
     }
 }

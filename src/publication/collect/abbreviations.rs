@@ -8,6 +8,7 @@ use {
         writer::ContributionStream,
     },
     anyhow::{Context, Result, ensure},
+    async_fs_io::AsyncFile as File,
     async_trait::async_trait,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
@@ -15,7 +16,7 @@ use {
         collections::BTreeMap,
         path::{Component, Path},
     },
-    tokio::{fs::File, io::AsyncReadExt},
+    tokio::io::AsyncReadExt,
 };
 const MAX_BYTES: usize = 128 * 1024;
 const SKOS: &str = "http://www.w3.org/2004/02/skos/core#";
@@ -39,12 +40,12 @@ impl AbbreviationFile {
             "abbreviation source must be project-relative without traversal: \
              {source}"
         );
-        let path = tokio::fs::canonicalize(root.join(source))
+        let path = async_fs_io::canonicalize(root.join(source))
             .await
             .with_context(|| format!("abbreviation source {source}"))?;
         ensure!(
             path.starts_with(root) &&
-                tokio::fs::metadata(&path).await?.is_file(),
+                async_fs_io::metadata(&path).await?.is_file(),
             "abbreviation source escapes project root or is not a file: \
              {source}"
         );

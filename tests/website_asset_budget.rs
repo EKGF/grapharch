@@ -44,11 +44,16 @@ async fn fixture(count: usize) -> Result<tempfile::TempDir> {
 <urn:chunk:{index}> ga:order 0; ga:base64 "{encoded}" .
 "#, size=body.len(), digest=hex::encode(Sha256::digest(body)), encoded=STANDARD.encode(body)));
     }
-    tokio::fs::write(source.path().join("project.ttl"), definitions).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (definitions).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\n---\n# Home\n\nRetained publications \
-         and authored images.\n",
+        ("---\ntitle: Home\npermalink: /\n---\n# Home\n\nRetained \
+          publications and authored images.\n")
+            .as_ref(),
     )
     .await?;
     Ok(source)
@@ -88,7 +93,8 @@ async fn authored_and_retained_publication_assets_share_a_restored_website()
             "assets/image-767.svg",
         ] {
             assert!(
-                tokio::fs::try_exists(publication.directory.join(path)).await?,
+                async_fs_io::try_exists(publication.directory.join(path))
+                    .await?,
                 "missing retained artifact {path}"
             );
         }

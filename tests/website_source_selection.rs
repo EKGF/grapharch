@@ -3,17 +3,17 @@ use {anyhow::Result, grapharch::publication::website};
 #[tokio::test]
 async fn authored_exclusions_are_applied_before_source_budget() -> Result<()> {
     let root = tempfile::tempdir()?;
-    tokio::fs::create_dir(root.path().join("generated")).await?;
+    async_fs_io::create_dir(root.path().join("generated")).await?;
     for index in 0..260 {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             root.path().join(format!("generated/{index}.md")),
-            "# Generated\n",
+            ("# Generated\n").as_ref(),
         )
         .await?;
     }
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("index.md"),
-        "# Authoritative page\n",
+        ("# Authoritative page\n").as_ref(),
     )
     .await?;
     let defs = root.path().join("project.ttl");
@@ -23,7 +23,7 @@ async fn authored_exclusions_are_applied_before_source_budget() -> Result<()> {
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile .
 "#;
-    tokio::fs::write(&defs, config).await?;
+    async_fs_io::write_bytes(&defs, (config).as_ref()).await?;
     let built =
         website::collect(root.path(), &defs, "urn:project", "urn:target", 2)
             .await?;
@@ -32,9 +32,9 @@ async fn authored_exclusions_are_applied_before_source_budget() -> Result<()> {
     let retained = tokio::fs::read_to_string(archive).await?;
     assert!(!retained.contains("# Generated"));
     assert!(retained.contains("excludeSourcePath"));
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &defs,
-        config.replace("\"generated\"", "\"../escape\""),
+        (config.replace("\"generated\"", "\"../escape\"")).as_ref(),
     )
     .await?;
     let error =
@@ -53,37 +53,37 @@ async fn authored_exclusions_are_applied_before_source_budget() -> Result<()> {
 async fn content_root_is_independent_from_project_dependencies() -> Result<()> {
     let root = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir(root.path().join("docs")).await?;
-    tokio::fs::create_dir(root.path().join("metadata")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(root.path().join("docs")).await?;
+    async_fs_io::create_dir(root.path().join("metadata")).await?;
+    async_fs_io::write_bytes(
         root.path().join("README.md"),
-        "# Repository administration\n",
+        ("# Repository administration\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("docs/index.md"),
-        "# Product guide\n\n--8<-- \"shared.md\"\n",
+        ("# Product guide\n\n--8<-- \"shared.md\"\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("metadata/model.ttl"),
-        "<urn:model> <urn:label> \"Model source\" .",
+        ("<urn:model> <urn:label> \"Model source\" .").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("shared.md"),
-        "Shared authored explanation.\n",
+        ("Shared authored explanation.\n").as_ref(),
     )
     .await?;
     let definitions = root.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"
+    async_fs_io::write_bytes(&definitions, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 <urn:project> a ga:Project; ga:contentSource "docs"; ga:includeRoot "."; ga:target <urn:target>; ga:collector <urn:nav>, <urn:rdf> .
 <urn:nav> a ga:CollectorUse; ga:collectorType ga:DocumentationNavigationCollector; ga:source "docs"; ga:navigationProfile <urn:profile> .
 <urn:rdf> a ga:CollectorUse; ga:collectorType ga:RdfFileCollector; ga:source "metadata/model.ttl" .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile .
-"#).await?;
+"#).as_ref()).await?;
     let built = website::collect(
         root.path(),
         &definitions,
@@ -111,7 +111,7 @@ async fn content_root_is_independent_from_project_dependencies() -> Result<()> {
     assert!(home.contains("Shared authored explanation."));
     assert!(!home.contains("Repository administration"));
     assert!(
-        !tokio::fs::try_exists(result.directory.join("docs/index.html"))
+        !async_fs_io::try_exists(result.directory.join("docs/index.html"))
             .await?
     );
     Ok(())
@@ -138,8 +138,8 @@ async fn pattern_exclusions_match_names_and_directories_at_any_depth()
         ("guide/AGENTS.md.md", "# Kept similar name\n"),
     ] {
         let file = root.path().join(path);
-        tokio::fs::create_dir_all(file.parent().unwrap()).await?;
-        tokio::fs::write(file, text).await?;
+        async_fs_io::ensure_dir(file.parent().unwrap()).await?;
+        async_fs_io::write_bytes(file, (text).as_ref()).await?;
     }
     let defs = root.path().join("project.ttl");
     let config = r#"
@@ -148,7 +148,7 @@ async fn pattern_exclusions_match_names_and_directories_at_any_depth()
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile .
 "#;
-    tokio::fs::write(&defs, config).await?;
+    async_fs_io::write_bytes(&defs, (config).as_ref()).await?;
     let built =
         website::collect(root.path(), &defs, "urn:project", "urn:target", 2)
             .await?;
@@ -166,9 +166,10 @@ async fn pattern_exclusions_match_names_and_directories_at_any_depth()
     }
     assert!(retained.contains("excludeSourcePattern"));
     for unsafe_pattern in ["../**/x.md", "/abs/**", "a\\\\b"] {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &defs,
-            config.replace("\"**/tests/\"", &format!("\"{unsafe_pattern}\"")),
+            (config.replace("\"**/tests/\"", &format!("\"{unsafe_pattern}\"")))
+                .as_ref(),
         )
         .await?;
         let error = website::collect(

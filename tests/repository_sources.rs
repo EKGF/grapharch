@@ -647,7 +647,7 @@ async fn local_origin_paths_are_resolved_from_the_checkout_not_the_process_direc
     )
     .await?;
     let expected = url::Url::from_file_path(
-        tokio::fs::canonicalize(upstream.path()).await?,
+        async_fs_io::canonicalize(upstream.path()).await?,
     )
     .unwrap()
     .to_string();

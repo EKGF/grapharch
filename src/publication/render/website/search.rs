@@ -12,7 +12,6 @@ use {
     pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd},
     serde::Serialize,
     std::path::Path,
-    tokio::io::AsyncWriteExt,
 };
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Serialize)]
@@ -35,7 +34,7 @@ pub(super) async fn write(
         );
     }
     let mut output =
-        tokio::fs::File::create(stage.join("search-index.json")).await?;
+        async_fs_io::AsyncFile::create(stage.join("search-index.json")).await?;
     output.write_all(b"[").await?;
     let mut entries = Entries::new(plan).await?;
     let mut current: Option<oxrdf::NamedNode> = None;
@@ -93,13 +92,16 @@ pub(super) async fn write(
     }
     output.write_all(b"]").await?;
     output.flush().await?;
-    tokio::fs::write(stage.join("search.js"), include_str!("search.js"))
-        .await?;
+    async_fs_io::write_bytes(
+        stage.join("search.js"),
+        (include_str!("search.js")).as_ref(),
+    )
+    .await?;
     files.extend(["search-index.json".into(), "search.js".into()]);
     Ok(())
 }
 async fn append(
-    output: &mut tokio::fs::File,
+    output: &mut async_fs_io::AsyncFile,
     page: &Page,
     body: &str,
     bytes: &mut usize,
@@ -116,7 +118,7 @@ async fn append(
     append_record(output, record, bytes, count).await
 }
 async fn append_record(
-    output: &mut tokio::fs::File,
+    output: &mut async_fs_io::AsyncFile,
     record: Record<'_>,
     bytes: &mut usize,
     count: &mut usize,

@@ -12,10 +12,11 @@ async fn markdown_frontmatter_is_normalized_and_repeated_collection_is_unchanged
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("intro.md");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "---\ntitle: Introduction\ngrapharch:\n  subject: \
-         urn:domain:ontology\n---\n# Introduction\n\nShared prose.\n",
+        ("---\ntitle: Introduction\ngrapharch:\n  subject: \
+          urn:domain:ontology\n---\n# Introduction\n\nShared prose.\n")
+            .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -51,7 +52,11 @@ async fn malformed_rdf_does_not_publish_a_partial_contribution()
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("ontology.ttl");
-    tokio::fs::write(&path, "<urn:a> <urn:b> <urn:c> .\n<broken").await?;
+    async_fs_io::write_bytes(
+        &path,
+        ("<urn:a> <urn:b> <urn:c> .\n<broken").as_ref(),
+    )
+    .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
     assert!(
@@ -71,7 +76,7 @@ async fn sparql_is_documented_and_never_executed() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("danger.rq");
     let query = "# grapharch:subject urn:domain:example\nDROP ALL";
-    tokio::fs::write(&path, query).await?;
+    async_fs_io::write_bytes(&path, (query).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
     let collector =
@@ -101,9 +106,9 @@ async fn anonymous_rdf_nodes_are_stable_across_recollection()
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("anonymous.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "<urn:a> <urn:b> [ <urn:label> \"anonymous\" ] .",
+        ("<urn:a> <urn:b> [ <urn:label> \"anonymous\" ] .").as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -125,14 +130,16 @@ async fn equivalent_frontmatter_and_sparql_hints_select_the_same_subject()
     let dir = tempfile::tempdir()?;
     let md = dir.path().join("intro.md");
     let rq = dir.path().join("query.rq");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &md,
-        "---\ngrapharch:\n  subject: urn:domain:shared\n---\nDescription.",
+        ("---\ngrapharch:\n  subject: urn:domain:shared\n---\nDescription.")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &rq,
-        "# grapharch:subject urn:domain:shared\nSELECT * WHERE { ?s ?p ?o }",
+        ("# grapharch:subject urn:domain:shared\nSELECT * WHERE { ?s ?p ?o }")
+            .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -171,11 +178,12 @@ async fn rdf_chunks_split_on_bytes_as_well_as_quad_count() -> anyhow::Result<()>
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("large-literals.nt");
     let literal = "x".repeat(600 * 1024);
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "<urn:a> <urn:p> \"{literal}\" .\n<urn:b> <urn:p> \"{literal}\" ."
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -194,14 +202,19 @@ async fn invalid_edit_is_recorded_even_when_parsing_fails_before_any_output()
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("intro.md");
-    tokio::fs::write(&path, "Initial valid content.").await?;
+    async_fs_io::write_bytes(&path, ("Initial valid content.").as_ref())
+        .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
     let collector =
         MarkdownFile::new("urn:project", "urn:collector", path.clone())?;
     collector.collect(&writer).await?;
     let before = dataset.snapshot().await?;
-    tokio::fs::write(&path, "---\ngrapharch: [broken\n---\nContent.").await?;
+    async_fs_io::write_bytes(
+        &path,
+        ("---\ngrapharch: [broken\n---\nContent.").as_ref(),
+    )
+    .await?;
     assert!(collector.collect(&writer).await.is_err());
     assert!(dataset.ensure_ready("urn:project").await.is_err());
     assert_eq!(before, dataset.snapshot().await?);
@@ -214,7 +227,11 @@ async fn invalid_edit_is_recorded_even_when_parsing_fails_before_any_output()
 async fn blank_node_identity_is_isolated_by_project() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("blank.ttl");
-    tokio::fs::write(&path, "[] <urn:predicate> \"value\" .").await?;
+    async_fs_io::write_bytes(
+        &path,
+        ("[] <urn:predicate> \"value\" .").as_ref(),
+    )
+    .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
     for project in ["urn:project:a", "urn:project:b"] {
@@ -251,8 +268,11 @@ async fn rdf_base_iri_is_part_of_the_source_revision() -> anyhow::Result<()> {
     let second = dir.path().join("second.ttl");
     let link = dir.path().join("source.ttl");
     for path in [&first, &second] {
-        tokio::fs::write(path, "<#subject> <urn:predicate> <#object> .")
-            .await?;
+        async_fs_io::write_bytes(
+            path,
+            ("<#subject> <urn:predicate> <#object> .").as_ref(),
+        )
+        .await?;
     }
     tokio::fs::symlink(&first, &link).await?;
     let dataset = Dataset::memory()?;
@@ -260,7 +280,7 @@ async fn rdf_base_iri_is_part_of_the_source_revision() -> anyhow::Result<()> {
     let collector = RdfFile::new("urn:project", "urn:collector", link.clone())?;
     collector.collect(&writer).await?;
     let before = dataset.snapshot().await?;
-    tokio::fs::remove_file(&link).await?;
+    async_fs_io::remove_file(&link).await?;
     tokio::fs::symlink(&second, &link).await?;
     collector.collect(&writer).await?;
     assert_ne!(before, dataset.snapshot().await?);

@@ -99,7 +99,7 @@ async fn shared_definition_and_distinct_target_settings_survive_source_removal()
     let fixture = include_str!("fixtures/publication/projects.ttl")
         .replace("#SpecificationRenderer>", "#HtmlRenderer>")
         .replace("#TypstRenderer>", "#HtmlRenderer>");
-    tokio::fs::write(&file, fixture).await?;
+    async_fs_io::write_bytes(&file, (fixture).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(
@@ -134,7 +134,7 @@ async fn shared_definition_and_distinct_target_settings_survive_source_removal()
     let output = tempfile::tempdir()?;
     let archive = output.path().join("graph.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let view = RevisionView::new(restored.clone(), revision);
@@ -178,7 +178,7 @@ async fn shared_definition_and_distinct_target_settings_survive_source_removal()
             panic!("publication required")
         };
         assert!(
-            tokio::fs::try_exists(artifact.directory.join("index.html"))
+            async_fs_io::try_exists(artifact.directory.join("index.html"))
                 .await?
         );
         destinations.push(artifact.directory);

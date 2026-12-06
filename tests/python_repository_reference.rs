@@ -12,7 +12,7 @@ use {
 async fn python_package_details_and_components_render_from_retained_graph()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("src/scraper")).await?;
+    async_fs_io::ensure_dir(source.path().join("src/scraper")).await?;
     for (file, content) in [
         (
             "README.md",
@@ -52,7 +52,8 @@ async def main():
 "#,
         ),
     ] {
-        tokio::fs::write(source.path().join(file), content).await?;
+        async_fs_io::write_bytes(source.path().join(file), (content).as_ref())
+            .await?;
     }
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
@@ -67,7 +68,7 @@ async def main():
     let graph = tokio::fs::read_to_string(&archive).await?;
     assert!(graph.contains("#PythonCodeModule>"));
     assert!(graph.contains("#PythonCodeDeclaration>"));
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)

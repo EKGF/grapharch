@@ -26,7 +26,7 @@ pub(super) async fn expand(
     entry: &Path,
     substitution: Option<&Substitution>,
 ) -> Result<Expanded> {
-    let root = tokio::fs::canonicalize(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     let mut result =
         Expanded { code: String::new(), sources: BTreeMap::new() };
     visit(
@@ -51,7 +51,7 @@ fn visit<'a>(
             active.len() < 8,
             "PlantUML include depth exceeds 8 files"
         );
-        let path = tokio::fs::canonicalize(entry).await?;
+        let path = async_fs_io::canonicalize(entry).await?;
         let path = match substitution {
             Some(Substitution { from, to }) if *from == path => to.clone(),
             _ => path,
@@ -68,7 +68,7 @@ fn visit<'a>(
             result.sources.len() < 32,
             "PlantUML include closure exceeds 32 files"
         );
-        let file = tokio::fs::File::open(&path).await?;
+        let file = async_fs_io::AsyncFile::open(&path).await?;
         ensure!(
             file.metadata().await?.len() <= 64 * 1024,
             "PlantUML source exceeds 64 KiB"
@@ -131,16 +131,17 @@ mod tests {
     async fn local_include_expands_but_network_cycles_and_escape_fail()
     -> Result<()> {
         let root = tempfile::tempdir()?;
-        tokio::fs::create_dir(root.path().join("theme")).await?;
-        tokio::fs::write(
+        async_fs_io::create_dir(root.path().join("theme")).await?;
+        async_fs_io::write_bytes(
             root.path().join("theme/light.puml"),
-            "skinparam backgroundColor transparent\n",
+            ("skinparam backgroundColor transparent\n").as_ref(),
         )
         .await?;
         let entry = root.path().join("diagram.puml");
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &entry,
-            "@startuml\n!include theme/light.puml\nclass A\n@enduml\n",
+            ("@startuml\n!include theme/light.puml\nclass A\n@enduml\n")
+                .as_ref(),
         )
         .await?;
         let output = expand(root.path(), &entry, None).await?;
@@ -154,7 +155,7 @@ mod tests {
             "!include ../outside.puml",
             "!include diagram.puml",
         ] {
-            tokio::fs::write(&entry, invalid).await?;
+            async_fs_io::write_bytes(&entry, (invalid).as_ref()).await?;
             assert!(
                 expand(root.path(), &entry, None).await.is_err(),
                 "{invalid}"

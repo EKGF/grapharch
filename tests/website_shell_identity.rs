@@ -37,11 +37,12 @@ fn definitions(profile: &str) -> String {
 async fn publish(profile: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(&path, definitions(profile)).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(&path, (definitions(profile)).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Overview\npermalink: /\ngrapharch:\n  subject: \
-         urn:home\n---\n# Records\n\nHome.\n",
+        ("---\ntitle: Overview\npermalink: /\ngrapharch:\n  subject: \
+          urn:home\n---\n# Records\n\nHome.\n")
+            .as_ref(),
     )
     .await?;
     let collected = website::collect(

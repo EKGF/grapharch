@@ -5,7 +5,7 @@ pub(crate) async fn write_licenses(root: &std::path::Path) -> Result<String> {
     const NAME: &str = "grapharch-icon-licenses.txt";
     let path = root.join(NAME);
     ensure!(
-        !tokio::fs::try_exists(&path).await?,
+        !async_fs_io::try_exists(&path).await?,
         "icon license artifact collides with publication output"
     );
     let notices = concat!(
@@ -32,6 +32,6 @@ pub(crate) async fn write_licenses(root: &std::path::Path) -> Result<String> {
             "../render/website/project/icons/sets/DISCLAIMER-simple-icons"
         ),
     );
-    tokio::fs::write(path, notices).await?;
+    async_fs_io::write_bytes(path, (notices).as_ref()).await?;
     Ok(NAME.into())
 }

@@ -35,19 +35,21 @@ async fn photographic_size_png_survives_chunked_collection_and_restored_render()
     )?;
     assert!(png.len() > 6 * 1024 * 1024 && png.len() <= 8 * 1024 * 1024);
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("photo.png"), &png).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(source.path().join("photo.png"), (&png).as_ref())
+        .await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Photo\npermalink: /\n---\n# Photo\n\n![Photographic \
-         asset](photo.png)\n",
+        ("---\ntitle: Photo\npermalink: /\n---\n# Photo\n\n![Photographic \
+          asset](photo.png)\n")
+            .as_ref(),
     )
     .await?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <urn:photo:project> a ga:Project; ga:target <urn:photo:site>, <urn:photo:pdf> .
 <urn:photo:scope> a ga:Scope . <urn:photo:profile> a ga:Profile; ga:theme ga:ReaderTheme .
 <urn:photo:site> a ga:Target; ga:scope <urn:photo:scope>; ga:profile <urn:photo:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
-<urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:photo:pdf> a ga:Target; ga:scope <urn:photo:scope>; ga:profile <urn:photo:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; ga:publisher <urn:grapharch:example-authority>; ga:destination "review" ."#).await?;
+<urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:photo:pdf> a ga:Target; ga:scope <urn:photo:scope>; ga:profile <urn:photo:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; ga:publisher <urn:grapharch:example-authority>; ga:destination "review" ."#).as_ref()).await?;
     let collected = website::collect(
         source.path(),
         &definitions,
@@ -73,7 +75,7 @@ async fn photographic_size_png_survives_chunked_collection_and_restored_render()
     let output = tempfile::tempdir()?;
     let archive = output.path().join("documentation.nq");
     collected.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
@@ -105,7 +107,7 @@ async fn encoded_image_limit_rejects_oversized_sources_before_retention()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("oversized.svg");
-    let file = tokio::fs::File::create(&path).await?;
+    let file = async_fs_io::AsyncFile::create(&path).await?;
     file.set_len(8 * 1024 * 1024 + 1).await?;
     drop(file);
     let dataset = Dataset::memory()?;
@@ -130,9 +132,9 @@ async fn encoded_image_limit_rejects_oversized_sources_before_retention()
 async fn rejected_authored_svg_names_the_concrete_source_asset() -> Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("authored-export.svg");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "<!DOCTYPE svg><svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+        ("<!DOCTYPE svg><svg xmlns=\"http://www.w3.org/2000/svg\"/>").as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;

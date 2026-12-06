@@ -270,11 +270,11 @@ impl Area {
             })?;
             let route = format!("{}index.html", topic.route());
             let output = stage.join(&route);
-            tokio::fs::create_dir_all(output.parent().ok_or_else(|| {
+            async_fs_io::ensure_dir(output.parent().ok_or_else(|| {
                 anyhow::anyhow!("repository page has no parent")
             })?)
             .await?;
-            tokio::fs::write(output, html).await?;
+            async_fs_io::write_bytes(output, (html).as_ref()).await?;
             files.push(route);
         }
         Ok(())

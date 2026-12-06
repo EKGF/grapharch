@@ -24,16 +24,16 @@ pub(super) async fn read(
             "Typst source exceeds 32-file budget"
         );
         let path = relative.realize(root)?;
-        let canonical = tokio::fs::canonicalize(&path)
+        let canonical = async_fs_io::canonicalize(&path)
             .await
             .with_context(|| format!("resolve Typst source {name}"))?;
         ensure!(
             canonical == path &&
-                tokio::fs::metadata(&canonical).await?.is_file(),
+                async_fs_io::metadata(&canonical).await?.is_file(),
             "Typst source must be a regular file without symlinks: {name}"
         );
         let mut text = String::new();
-        tokio::fs::File::open(canonical)
+        async_fs_io::AsyncFile::open(canonical)
             .await?
             .take((bytes_left + 1) as u64)
             .read_to_string(&mut text)

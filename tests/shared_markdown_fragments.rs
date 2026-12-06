@@ -46,19 +46,20 @@ async fn one_canonical_edit_updates_html_and_pdf_from_shared_restored_fragments(
     ] {
         let input = tempfile::tempdir()?;
         let settings = input.path().join("project.ttl");
-        tokio::fs::write(&settings, DEFINITIONS).await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(&settings, (DEFINITIONS).as_ref()).await?;
+        async_fs_io::write_bytes(
             input.path().join("index.md"),
-            source(sentence).replace(
+            (source(sentence).replace(
                 sentence,
                 &format!(
                     "{sentence}\n\n![Shared illustration](assets/model.svg)"
                 ),
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
-        tokio::fs::create_dir(input.path().join("assets")).await?;
-        tokio::fs::write(input.path().join("assets/model.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#4949b5"/></svg>"##).await?;
+        async_fs_io::create_dir(input.path().join("assets")).await?;
+        async_fs_io::write_bytes(input.path().join("assets/model.svg"), (r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#4949b5"/></svg>"##).as_ref()).await?;
         let collected = website::collect(
             input.path(),
             &settings,
@@ -161,7 +162,7 @@ async fn invalid_fragment_selections_fail_explicitly() -> Result<()> {
             "    shared-explanation: urn:shared:section",
             hints,
         );
-        tokio::fs::write(&path, body).await?;
+        async_fs_io::write_bytes(&path, (body).as_ref()).await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) = GraphWriter::spawn(dataset, 4, 1024 * 1024)?;
         let result = MarkdownFile::new("urn:project", "urn:collector", path)?
@@ -179,7 +180,11 @@ async fn standalone_and_website_collectors_keep_the_same_fragment_identities()
 -> Result<()> {
     let input = tempfile::tempdir()?;
     let path = input.path().join("index.md");
-    tokio::fs::write(&path, source("Canonical source text.")).await?;
+    async_fs_io::write_bytes(
+        &path,
+        (source("Canonical source text.")).as_ref(),
+    )
+    .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     MarkdownFile::new(
@@ -227,17 +232,17 @@ async fn local_markdown_images_reject_missing_and_escaping_paths() -> Result<()>
     for destination in ["assets/missing.svg", "../outside.svg"] {
         let parent = tempfile::tempdir()?;
         let root = parent.path().join("site");
-        tokio::fs::create_dir(&root).await?;
-        tokio::fs::write(
+        async_fs_io::create_dir(&root).await?;
+        async_fs_io::write_bytes(
             parent.path().join("outside.svg"),
-            r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#,
+            (r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#).as_ref(),
         )
         .await?;
         let settings = root.join("project.ttl");
-        tokio::fs::write(&settings, DEFINITIONS).await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(&settings, (DEFINITIONS).as_ref()).await?;
+        async_fs_io::write_bytes(
             root.join("index.md"),
-            source(&format!("![Invalid image]({destination})")),
+            (source(&format!("![Invalid image]({destination})"))).as_ref(),
         )
         .await?;
         let result =

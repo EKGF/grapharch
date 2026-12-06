@@ -15,18 +15,19 @@ async fn authored_figures_preserve_captions_and_images_after_source_removal()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("image.svg"),r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#4960b7"/></svg>"##).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(source.path().join("image.svg"), (r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#4960b7"/></svg>"##).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Figure review\n\n<figure markdown>\n  ![A diagram](image.svg){ \
-         width=\"700\" }\n  <figcaption>Figure 1: Shared model<br/>© Original \
-         **contributors**</figcaption>\n</figure>\n\n<figure markdown>\n| \
-         Model | Value |\n|---|---|\n| Shared | Useful |\n<figcaption>Model \
-         comparison</figcaption>\n</figure>\n",
+        ("# Figure review\n\n<figure markdown>\n  ![A diagram](image.svg){ \
+          width=\"700\" }\n  <figcaption>Figure 1: Shared model<br/>© \
+          Original **contributors**</figcaption>\n</figure>\n\n<figure \
+          markdown>\n| Model | Value |\n|---|---|\n| Shared | Useful \
+          |\n<figcaption>Model comparison</figcaption>\n</figure>\n")
+            .as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config,r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).await?;
+    async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let (writer, worker) =
@@ -41,7 +42,7 @@ async fn authored_figures_preserve_captions_and_images_after_source_removal()
     worker.await??;
     let archive = output.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
@@ -68,13 +69,17 @@ async fn authored_figures_preserve_captions_and_images_after_source_removal()
         panic!("PDF failed")
     };
     if std::env::var_os("GRAPHARCH_FIGURE_PREVIEW").is_some() {
-        tokio::fs::create_dir_all("output/semantic-figures").await?;
-        tokio::fs::copy(
+        async_fs_io::ensure_dir("output/semantic-figures").await?;
+        async_fs_io::copy(
             pdf.pdf().expect("published PDF edition"),
             "output/semantic-figures/document.pdf",
         )
         .await?;
-        tokio::fs::write("output/semantic-figures/index.html", html).await?;
+        async_fs_io::write_bytes(
+            "output/semantic-figures/index.html",
+            (html).as_ref(),
+        )
+        .await?;
     }
     Ok(())
 }

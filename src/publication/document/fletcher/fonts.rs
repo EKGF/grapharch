@@ -13,11 +13,11 @@ pub(super) async fn load(
     fonts: &mut FontStore,
     digest: &mut Sha256,
 ) -> Result<()> {
-    let mut directory = tokio::fs::read_dir(root)
+    let mut directory = async_fs_io::DirectoryReader::open(root)
         .await
         .context("read GRAPHARCH_TYPST_FONTS")?;
     let mut paths = Vec::new(); // bounded: 64 configured font files.
-    while let Some(entry) = directory.next_entry().await? {
+    while let Some(entry) = directory.next().await? {
         if !entry
             .path()
             .extension()
@@ -32,11 +32,15 @@ pub(super) async fn load(
             continue;
         }
         ensure!(
-            paths.len() < 64 && entry.file_type().await?.is_file(),
+            paths.len() < 64 &&
+                matches!(
+                    entry.kind(),
+                    async_fs_io::DirectoryEntryKind::File
+                ),
             "Typst font directory exceeds 64 font files or contains a \
              non-regular font"
         );
-        paths.push(entry.path());
+        paths.push(entry.path().to_owned());
     }
     paths.sort();
     let mut remaining = 32 * 1024 * 1024;
@@ -44,7 +48,7 @@ pub(super) async fn load(
     digest.update(b"grapharch-configured-fonts-v1");
     for path in paths {
         let mut bytes = Vec::new(); // bounded by the total font-byte budget.
-        tokio::fs::File::open(&path)
+        async_fs_io::AsyncFile::open(&path)
             .await?
             .take((remaining + 1) as u64)
             .read_to_end(&mut bytes)

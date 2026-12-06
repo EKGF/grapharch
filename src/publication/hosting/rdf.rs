@@ -62,13 +62,13 @@ impl RdfRoutes {
         packaged: &BTreeSet<String>,
     ) -> Result<()> {
         let index = RdfPublication::index(source);
-        if !tokio::fs::try_exists(&index).await? {
+        if !async_fs_io::try_exists(&index).await? {
             return Ok(());
         }
-        let mut entries = tokio::fs::read_dir(&index).await?;
+        let mut entries = async_fs_io::DirectoryReader::open(&index).await?;
         let mut names = Vec::new(); // bounded: MANIFESTS.
-        while let Some(entry) = entries.next_entry().await? {
-            let name = entry.file_name().into_string().map_err(|_| {
+        while let Some(entry) = entries.next().await? {
+            let name = entry.name().to_owned().into_string().map_err(|_| {
                 anyhow::anyhow!("RDF target manifest names must be UTF-8")
             })?;
             if name.ends_with(".yaml") {
@@ -76,7 +76,7 @@ impl RdfRoutes {
                     names.len() < MANIFESTS,
                     "input tree exceeds {MANIFESTS} RDF target manifests"
                 );
-                names.push(entry.path());
+                names.push(entry.path().to_owned());
             }
         }
         names.sort();

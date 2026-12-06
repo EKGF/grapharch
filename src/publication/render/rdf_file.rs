@@ -78,7 +78,7 @@ impl Publisher {
     ) -> Result<PublishOutcome> {
         let subject = &plan.subject;
         ensure!(
-            !tokio::fs::try_exists(destination.join("manifest.yaml")).await?,
+            !async_fs_io::try_exists(destination.join("manifest.yaml")).await?,
             "RDF target {} cannot publish into {}: that directory is owned by \
              a directory publication",
             subject.target,
@@ -87,11 +87,11 @@ impl Publisher {
         let target =
             RdfTarget::read(&plan.source, &subject.project, &subject.target)
                 .await?;
-        let root = tokio::fs::canonicalize(root).await?;
+        let root = async_fs_io::canonicalize(root).await?;
         let coordination = root.join(COORDINATION);
-        tokio::fs::create_dir_all(&coordination).await?;
+        async_fs_io::ensure_dir(&coordination).await?;
         let stage = coordination.join(format!("stage-{}", Uuid::new_v4()));
-        tokio::fs::create_dir(&stage).await?;
+        async_fs_io::create_dir(&stage).await?;
         let result = async {
             let published = target.write(&plan.source, &stage).await?;
             let manifest = PublicationManifest {
@@ -142,8 +142,10 @@ impl Publisher {
             })))
         }
         .await;
-        match tokio::fs::remove_dir_all(&stage).await {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+        match async_fs_io::remove_dir_all(&stage).await {
+            Err(error)
+                if error.kind() != Some(std::io::ErrorKind::NotFound) =>
+            {
                 return Err(error.into());
             },
             _ => {},

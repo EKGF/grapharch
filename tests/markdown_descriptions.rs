@@ -537,12 +537,13 @@ async fn family_ontology_title_can_use_dublin_core_without_rdfs_label()
     sources(source.path(), "A supplied description.", "")?;
     let path = source.path().join("sources/vocab.ttl");
     let original = tokio::fs::read_to_string(&path).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        original.replace(
+        (original.replace(
             "rdfs:label \"Example ontology\"@en",
             "<http://purl.org/dc/terms/title> \"Example ontology\"@en",
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let built = collect(source.path()).await?;

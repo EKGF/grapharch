@@ -4,10 +4,10 @@ use {
     super::{Collector, SourceIdentity, source::FileInput},
     crate::publication::{dataset::identity, writer::ContributionStream},
     anyhow::{Context, Result, ensure},
+    async_fs_io::{self as fs, AsyncFile as File},
     async_trait::async_trait,
     oxrdf::{NamedNode, Term},
     std::path::PathBuf,
-    tokio::fs::{self, File},
     triplify::{
         emit::QuadBatch,
         metadata::{DelimitedFormat, DelimitedSource},

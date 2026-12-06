@@ -35,8 +35,8 @@ pub(super) async fn prepare(
     destination: &str,
     targets: &TargetLinks,
 ) -> Result<PathBuf> {
-    tokio::fs::create_dir_all(root).await?;
-    let root = tokio::fs::canonicalize(root).await?;
+    async_fs_io::ensure_dir(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     let relative = Path::new(destination);
     ensure!(
         !relative.as_os_str().is_empty() &&
@@ -52,7 +52,7 @@ pub(super) async fn prepare(
     let mut current = root.clone();
     for component in parent.strip_prefix(&current)?.components() {
         current.push(component);
-        match tokio::fs::symlink_metadata(&current).await {
+        match async_fs_io::symlink_metadata(&current).await {
             Ok(metadata) => {
                 ensure!(
                     metadata.is_dir() && !metadata.file_type().is_symlink(),
@@ -60,8 +60,10 @@ pub(super) async fn prepare(
                     current.display()
                 )
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                tokio::fs::create_dir(&current).await?
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+            {
+                async_fs_io::create_dir(&current).await?
             },
             Err(error) => return Err(error.into()),
         }
@@ -71,7 +73,7 @@ pub(super) async fn prepare(
             .replace('\\', "/");
         ensure!(
             targets.contained_by(&within) ||
-                !tokio::fs::try_exists(current.join("manifest.yaml"))
+                !async_fs_io::try_exists(current.join("manifest.yaml"))
                     .await?,
             "nested target outputs require explicit composition"
         );
@@ -540,7 +542,7 @@ mod recovery_tests {
     -> Result<()> {
         let root = tempfile::tempdir()?;
         let destination = root.path().join("spec");
-        tokio::fs::create_dir(&destination).await?;
+        async_fs_io::create_dir(&destination).await?;
         let manifest = PublicationManifest {
             version:        1,
             project:        "urn:project".into(),
@@ -561,14 +563,14 @@ mod recovery_tests {
                                                         * fixture's single
                                                         * artifact. */
         };
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             destination.join("manifest.yaml"),
-            serde_yaml::to_string(&manifest)?,
+            (serde_yaml::to_string(&manifest)?).as_ref(),
         )
         .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             destination.join("index.html"),
-            "Previous valid page",
+            ("Previous valid page").as_ref(),
         )
         .await?;
         let first = Ticket {
@@ -590,7 +592,7 @@ mod recovery_tests {
         );
         let backup = destination
             .with_file_name(format!(".grapharch-backup-{}", first.job));
-        tokio::fs::rename(&destination, &backup).await?;
+        async_fs_io::rename(&destination, &backup).await?;
         let next = Ticket {
             sequence: 2,
             job: Uuid::new_v4().to_string(),
@@ -609,7 +611,7 @@ mod recovery_tests {
             tokio::fs::read_to_string(destination.join("index.html")).await?,
             "Previous valid page"
         );
-        assert!(!tokio::fs::try_exists(backup).await?);
+        assert!(!async_fs_io::try_exists(backup).await?);
         Ok(())
     }
     #[test]

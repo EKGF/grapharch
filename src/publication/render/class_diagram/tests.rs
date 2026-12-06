@@ -160,14 +160,15 @@ async fn diagram_link_survives_native_compilation(
 ) -> anyhow::Result<()> {
     let diagram = typst(&retained(destination))?;
     let root = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("main.typ"),
-        format!(
+        (format!(
             "#let ga-theme = (diagram_focus_fill: rgb(\"#e9edff\"),)\n#let \
              ga-diagram-note = true\n#set page(width: 500pt, height: 600pt, \
              margin: 25pt)\n{diagram}\n#pagebreak()\n= Interpretation \
              <grapharch-diagram-note>\n"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let pdf = crate::publication::render::engine::compile(
@@ -177,7 +178,7 @@ async fn diagram_link_survives_native_compilation(
     )
     .await?;
     if let Ok(destination) = std::env::var("GRAPHARCH_DIAGRAM_LINK_REVIEW") {
-        tokio::fs::write(destination, &pdf).await?;
+        async_fs_io::write_bytes(destination, (&pdf).as_ref()).await?;
     }
     assert!(
         String::from_utf8_lossy(&pdf).contains("/Rect[25 155 235 575]"),

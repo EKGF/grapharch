@@ -6,10 +6,8 @@ use {
         model::{Plan, node, title},
     },
     anyhow::{Result, ensure},
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    async_fs_io::AsyncFile as File,
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 
 pub(super) const STYLE: &str =

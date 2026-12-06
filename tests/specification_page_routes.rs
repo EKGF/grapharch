@@ -27,7 +27,7 @@ async fn publish(
             "https://ekgf.org/ontology/grapharch#SpecificationPagesRenderer",
         )?,
     )?;
-    tokio::fs::write(&path, edit(fixture)?).await?;
+    async_fs_io::write_bytes(&path, (edit(fixture)?).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     source.close()?;
     let output = tempfile::tempdir()?;

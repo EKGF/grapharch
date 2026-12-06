@@ -36,11 +36,17 @@ const PAGE: &str = "---\ntitle: Home\npermalink: /\n---\n# Records\n\n\
 async fn links(registry: &str) -> Result<Vec<(String, String)>> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(&path, DEFINITIONS.replace("REGISTRY", registry)).await?;
-    tokio::fs::write(source.path().join("index.md"), PAGE).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        &path,
+        (DEFINITIONS.replace("REGISTRY", registry)).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("index.md"), (PAGE).as_ref())
+        .await?;
+    async_fs_io::write_bytes(
         source.path().join("decisions.md"),
-        "---\ntitle: Decisions\n---\n# Decisions\n\n## Why\n\nReasons.\n",
+        ("---\ntitle: Decisions\n---\n# Decisions\n\n## Why\n\nReasons.\n")
+            .as_ref(),
     )
     .await?;
     let collected = website::collect(

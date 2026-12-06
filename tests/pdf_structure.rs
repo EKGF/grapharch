@@ -26,12 +26,13 @@ async fn specification(
 )> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "{}{extra}",
             include_str!("../examples/specification/project.ttl")
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let built = showcases::specification(&path).await?;
@@ -129,9 +130,9 @@ async fn pdf_without_a_publication_date_embeds_no_creation_date() -> Result<()>
 {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        include_str!("../examples/showcase/project.ttl"),
+        (include_str!("../examples/showcase/project.ttl")).as_ref(),
     )
     .await?;
     let (dataset, plans) = showcases::authored(&path).await?;
@@ -172,7 +173,7 @@ async fn wrapped_table_identifiers_keep_their_extracted_text_intact()
              `{identifier}` |\\n\\nLiteral brackets such as"
         ),
     );
-    tokio::fs::write(&path, fixture).await?;
+    async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let (dataset, plans) = showcases::authored(&path).await?;
     source.close()?;
     let out = tempfile::tempdir()?;
@@ -183,10 +184,9 @@ async fn wrapped_table_identifiers_keep_their_extracted_text_intact()
         out.path(),
     )
     .await?;
-    let typst = tokio::fs::read_to_string(typst_source(
-        out.path(),
-        &only_pdf(&directory),
-    )?)
+    let typst = tokio::fs::read_to_string(
+        typst_source(out.path(), &only_pdf(&directory)).await?,
+    )
     .await?;
     assert!(
         typst.contains("#ga-wrap(") && typst.contains("#ga-wrap-raw("),
@@ -228,8 +228,8 @@ async fn keywords_with_list_separators_are_rejected() -> Result<()> {
 async fn family(renderer: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let source = tempfile::tempdir()?;
     let corpus = source.path().join("sources");
-    tokio::fs::create_dir(&corpus).await?;
-    tokio::fs::write(corpus.join("ontology.ttl"), r#"
+    async_fs_io::create_dir(&corpus).await?;
+    async_fs_io::write_bytes(corpus.join("ontology.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct:<http://purl.org/dc/terms/> .
@@ -237,16 +237,16 @@ async fn family(renderer: &str) -> Result<(tempfile::TempDir, PathBuf)> {
 <https://example.org/vocab/Thing> a owl:Class; rdfs:label "Thing"; dct:description "An example thing."; rdfs:subClassOf <https://example.org/vocab/Parent> .
 <https://example.org/vocab/Parent> a owl:Class; rdfs:label "Parent"; dct:description "The parent." .
 <https://example.org/vocab/part> a owl:ObjectProperty; rdfs:label "part"; dct:description "Relates a thing to its parent."; rdfs:domain <https://example.org/vocab/Thing>; rdfs:range <https://example.org/vocab/Parent> .
-"#).await?;
-    tokio::fs::write(corpus.join("other.ttl"), r#"
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(corpus.join("other.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct:<http://purl.org/dc/terms/> .
 <https://example.org/other/> a owl:Ontology; rdfs:label "Other vocabulary"; dct:description "A second ontology." .
 <https://example.org/other/Item> a owl:Class; rdfs:label "Item"; dct:description "An item." .
-"#).await?;
+"#).as_ref()).await?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, format!(r##"
+    async_fs_io::write_bytes(&definitions, (format!(r##"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
 @prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
@@ -261,7 +261,7 @@ async fn family(renderer: &str) -> Result<(tempfile::TempDir, PathBuf)> {
 <urn:ua:publisher> a gov:Authority ; <https://ekgf.org/ontology/grapharch#slug> "example"; rdfs:label "Example publisher"; ga:shortName "Example"; ga:url "https://example.org/"; ga:accentColor "#2b5f9f" .
 <https://example.org/vocab/> gov:inFamily <urn:ua:family>; sh:declare [sh:prefix "example"; sh:namespace "https://example.org/vocab/"] .
 <https://example.org/other/> gov:inFamily <urn:ua:family>; sh:declare [sh:prefix "other"; sh:namespace "https://example.org/other/"] .
-"##)).await?;
+"##)).as_ref()).await?;
     let built = ontology_family::collect(
         &corpus,
         &definitions,

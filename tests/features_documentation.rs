@@ -155,7 +155,7 @@ async fn explicit_rdf_file_collection_accepts_self_contained_json_ld()
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("example.jsonld");
-    tokio::fs::write(&path,r#"{"@context":{"ex":"https://example.org/"},"@id":"ex:term","ex:label":"Collected JSON-LD"}"#).await?;
+    async_fs_io::write_bytes(&path, (r#"{"@context":{"ex":"https://example.org/"},"@id":"ex:term","ex:label":"Collected JSON-LD"}"#).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(

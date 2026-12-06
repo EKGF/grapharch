@@ -70,7 +70,11 @@ async fn edition(
             &format!("grapharch#{renderer}"),
             1,
         );
-    tokio::fs::write(&path, format!("{base}\n{definitions}")).await?;
+    async_fs_io::write_bytes(
+        &path,
+        (format!("{base}\n{definitions}")).as_ref(),
+    )
+    .await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     source.close()?;
     let publisher = Publisher::new(dataset)
@@ -186,7 +190,11 @@ async fn republishing_a_cover_logo_edition_replaces_its_own_output()
         directory = Some(publication.directory);
     }
     let directory = directory.expect("published directory");
-    tokio::fs::write(directory.join("cover-logo.png"), b"foreign").await?;
+    async_fs_io::write_bytes(
+        directory.join("cover-logo.png"),
+        (b"foreign").as_ref(),
+    )
+    .await?;
     let Err(error) = publisher.render(&plans[0], out.path()).await else {
         panic!("a foreign file in the output must stop the publication")
     };

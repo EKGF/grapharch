@@ -45,15 +45,16 @@ pub(crate) struct ShowcaseConfiguration {
 impl ShowcaseConfiguration {
     /// Parse `path`, which must describe exactly one `ga:Showcase`.
     pub(crate) async fn read(path: &Path) -> Result<Self> {
-        let path = tokio::fs::canonicalize(path).await.with_context(|| {
-            format!("showcase configuration {}", path.display())
-        })?;
+        let path =
+            async_fs_io::canonicalize(path).await.with_context(|| {
+                format!("showcase configuration {}", path.display())
+            })?;
         let directory = path
             .parent()
             .context("showcase configuration requires a parent directory")?
             .to_owned();
         let mut bytes = Vec::new(); // bounded: CONFIGURATION_BYTES + 1.
-        tokio::fs::File::open(&path)
+        async_fs_io::AsyncFile::open(&path)
             .await?
             .take(CONFIGURATION_BYTES + 1)
             .read_to_end(&mut bytes)
@@ -341,7 +342,7 @@ impl ShowcaseConfiguration {
             self.id
         );
         let resolved =
-            tokio::fs::canonicalize(self.directory.join(path)).await?;
+            async_fs_io::canonicalize(self.directory.join(path)).await?;
         ensure!(
             resolved.starts_with(&self.directory),
             "showcase {} ga:{property} escapes its configuration directory",
@@ -440,8 +441,9 @@ impl CopiedSource {
     /// Stream the file and compare it with the recorded digest.
     pub(crate) async fn verify(&self) -> Result<()> {
         use sha2::{Digest, Sha256};
-        let mut file =
-            tokio::fs::File::open(&self.path).await.with_context(|| {
+        let mut file = async_fs_io::AsyncFile::open(&self.path)
+            .await
+            .with_context(|| {
                 format!("copied source {}", self.path.display())
             })?;
         let mut hash = Sha256::new();

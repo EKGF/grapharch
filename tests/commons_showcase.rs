@@ -119,7 +119,7 @@ async fn family_publication(extra: &str) -> Result<(String, String)> {
         anyhow::Ok(())
     });
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("project.ttl"), format!(r##"
+    async_fs_io::write_bytes(source.path().join("project.ttl"), (format!(r##"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
 @prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
@@ -135,25 +135,26 @@ async fn family_publication(extra: &str) -> Result<(String, String)> {
 <urn:http:publisher> a gov:Authority ; <https://ekgf.org/ontology/grapharch#slug> "example"; rdfs:label "Example publisher"; ga:shortName "Example"; ga:url "https://example.org/"; ga:accentColor "#2b5f9f" .
 <https://www.omg.org/spec/Commons/Classifiers/> gov:inFamily <urn:http:family>; sh:declare [sh:prefix "cmns-cls"; sh:namespace "https://www.omg.org/spec/Commons/Classifiers/"] .
 {extra}
-"##)).await?;
+"##)).as_ref()).await?;
     let mut png = std::io::Cursor::new(Vec::new());
     image::RgbImage::from_pixel(8, 4, image::Rgb([200, 220, 240]))
         .write_to(&mut png, image::ImageFormat::Png)?;
-    tokio::fs::create_dir_all(source.path().join("figures")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("figures")).await?;
+    async_fs_io::write_bytes(
         source.path().join("figures/overview.png"),
-        png.into_inner(),
+        (png.into_inner()).as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("showcase.ttl"),
-        format!(
+        (format!(
             "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
              .\n<urn:test:showcase> a ga:Showcase ; ga:definitionsPath \
              \"project.ttl\" ; ga:showcaseProject <urn:http:project> ; \
              ga:showcaseTargets ( <urn:http:target> <urn:http:review> ) ; \
              ga:rdfDocument <{url}> .\n<{url}> ga:format \"text/turtle\" .\n"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let cache = tempfile::tempdir()?;
@@ -204,7 +205,7 @@ async fn published_commons_inventory_uses_authoritative_urls_without_a_copied_co
         );
         assert_eq!(format, "application/rdf+xml");
     }
-    assert!(!tokio::fs::try_exists("examples/omg-commons/sources").await?);
+    assert!(!async_fs_io::try_exists("examples/omg-commons/sources").await?);
     Ok(())
 }
 
@@ -213,7 +214,7 @@ async fn published_commons_inventory_uses_authoritative_urls_without_a_copied_co
 async fn live_commons_showcase_from_restored_kg() -> Result<()> {
     let started = std::time::Instant::now();
     let root = std::path::Path::new("output/commons-review");
-    tokio::fs::create_dir_all(root).await?;
+    async_fs_io::ensure_dir(root).await?;
     let (dataset, plans) = showcases::family(
         std::path::Path::new("examples/omg-commons/showcase.ttl"),
         std::path::Path::new("output/cache/git"),

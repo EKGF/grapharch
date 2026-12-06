@@ -54,7 +54,7 @@ impl DarkRendition {
                     path.extension().is_some_and(|ext| ext == "puml"),
                 "PlantUML theme include must be a project-relative .puml file"
             );
-            let path = tokio::fs::canonicalize(root.join(path)).await?;
+            let path = async_fs_io::canonicalize(root.join(path)).await?;
             ensure!(
                 path.starts_with(root),
                 "PlantUML theme include escapes project root"

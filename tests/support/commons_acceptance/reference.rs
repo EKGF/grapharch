@@ -33,8 +33,8 @@ impl OmgReference {
             Self::URL,
             hex::encode(Sha256::digest(&bytes))
         );
-        tokio::fs::create_dir_all(cache).await?;
-        tokio::fs::write(&path, &bytes).await?;
+        async_fs_io::ensure_dir(cache).await?;
+        async_fs_io::write_bytes(&path, (&bytes).as_ref()).await?;
         Ok(bytes)
     }
 

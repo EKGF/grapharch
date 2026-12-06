@@ -123,7 +123,8 @@ impl Collector for PagesNavigation {
                     self.profile.as_str(),
                     &relative,
                 ]);
-                let metadata = tokio::fs::symlink_metadata(&item.path).await?;
+                let metadata =
+                    async_fs_io::symlink_metadata(&item.path).await?;
                 ensure!(
                     !metadata.is_symlink(),
                     "navigation rejects symlinks"
@@ -141,7 +142,7 @@ impl Collector for PagesNavigation {
                     digest.update(child.revision.as_bytes());
                     let destination = item.path.join("index.md");
                     let destination =
-                        if tokio::fs::try_exists(&destination).await? {
+                        if async_fs_io::try_exists(&destination).await? {
                             Some(super::page::source_path(
                                 &self.root,
                                 &destination,

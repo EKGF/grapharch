@@ -142,11 +142,9 @@ pub(super) async fn write(
             esc(&page.title)
         );
         let path = stage.join(&file);
-        tokio::fs::create_dir_all(
-            path.parent().expect("alias file has parent"),
-        )
-        .await?;
-        tokio::fs::write(path, html).await?;
+        async_fs_io::ensure_dir(path.parent().expect("alias file has parent"))
+            .await?;
+        async_fs_io::write_bytes(path, (html).as_ref()).await?;
         files.push(file);
     }
     Ok(())

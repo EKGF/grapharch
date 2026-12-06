@@ -34,7 +34,7 @@ pub(crate) struct MdBook {
 impl MdBook {
     pub(crate) async fn new(root: &Path, path: &Path) -> Result<Self> {
         ensure!(
-            tokio::fs::symlink_metadata(path).await?.is_file(),
+            async_fs_io::symlink_metadata(path).await?.is_file(),
             "book.toml must be a regular file"
         );
         let source = url::Url::from_file_path(path)
@@ -53,12 +53,12 @@ impl MdBook {
 
     async fn read(path: &Path, limit: u64) -> Result<String> {
         ensure!(
-            tokio::fs::metadata(path).await?.len() <= limit,
+            async_fs_io::metadata(path).await?.len() <= limit,
             "{} exceeds {limit} bytes",
             path.display()
         );
         let mut body = String::new(); // bounded: at most limit plus one byte.
-        tokio::fs::File::open(path)
+        async_fs_io::AsyncFile::open(path)
             .await?
             .take(limit + 1)
             .read_to_string(&mut body)

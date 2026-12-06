@@ -4,9 +4,13 @@ use super::*;
 async fn maximum_count_projection_preserves_zero_after_source_removal()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(source.path().join("sources/ontology.ttl"),r#"
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(source.path().join("sources/ontology.ttl"), (r#"
 @prefix ex:<https://example.org/vocab/> .
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
@@ -24,7 +28,7 @@ ex:Date a owl:Class; rdfs:label "Date" . ex:Duration a owl:Class; rdfs:label "Du
 ex:start a owl:ObjectProperty; rdfs:label "has start date" .
 ex:finish a owl:ObjectProperty; rdfs:label "has end date" .
 ex:duration a owl:ObjectProperty; rdfs:label "has duration" .
-"#).await?;
+"#).as_ref()).await?;
     let built = collect(source.path()).await?;
     let output = tempfile::tempdir()?;
     let archive = output.path().join("retained.nq");
@@ -133,9 +137,9 @@ ex:duration a owl:ObjectProperty; rdfs:label "has duration" .
         std::env::var_os("GRAPHARCH_QUALIFIED_MAXIMUM_OUTPUT")
     {
         let destination = std::path::PathBuf::from(directory);
-        tokio::fs::create_dir_all(&destination).await?;
+        async_fs_io::ensure_dir(&destination).await?;
         for name in ["index.html", "main.typ", "document.pdf", "style.css"] {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 publication.directory.join(name),
                 destination.join(name),
             )

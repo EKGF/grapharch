@@ -18,12 +18,16 @@ pub(crate) struct ReadmeSummary(String);
 
 impl ReadmeSummary {
     /// The summary of the README at `root`, if there is one with prose.
-    pub(crate) async fn read(root: &Path) -> std::io::Result<Option<Self>> {
+    pub(crate) async fn read(
+        root: &Path,
+    ) -> Result<Option<Self>, async_fs_io::FsError> {
         for name in README {
             let path = root.join(name);
-            let metadata = match tokio::fs::metadata(&path).await {
+            let metadata = match async_fs_io::metadata(&path).await {
                 Ok(metadata) => metadata,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+                {
                     continue
                 },
                 Err(error) => return Err(error),
@@ -31,7 +35,9 @@ impl ReadmeSummary {
             if !metadata.is_file() || metadata.len() > MAX_README {
                 return Ok(None);
             }
-            let source = tokio::fs::read_to_string(&path).await?;
+            let source =
+                async_fs_io::read_string_bounded(&path, MAX_README as usize)
+                    .await?;
             return Ok(Self::of(&source));
         }
         Ok(None)

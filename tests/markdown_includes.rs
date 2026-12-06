@@ -16,38 +16,41 @@ async fn included_prose_and_badges_are_retained_with_dependencies() -> Result<()
 {
     let input = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir(input.path().join("_parts")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(input.path().join("_parts")).await?;
+    async_fs_io::write_bytes(
         input.path().join("_parts/summary.md"),
-        "ignored\n<!--start-->\nIncluded **prose** and a \
-         [detail](../detail.md).\n<!--end-->\nignored end",
+        ("ignored\n<!--start-->\nIncluded **prose** and a \
+          [detail](../detail.md).\n<!--end-->\nignored end")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         input.path().join("_parts/nested.md"),
-        "--8<-- \"_parts/summary.md\"\n",
+        ("--8<-- \"_parts/summary.md\"\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         input.path().join("index.md"),
-        r#"---
+        (r#"---
 title: Example
 permalink: /
 ---
 # <span class="objective-badge" data-letter="3"></span> Example
 
 {% include-markdown "_parts/summary.md" start="<!--start-->" end="<!--end-->" %}
-"#,
+"#)
+        .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         input.path().join("detail.md"),
-        "---\ntitle: Detail\nletter_prefix: A\ngrapharch:\n  fragment: \
-         urn:detail\n---\n# Detail\n\nA detail.",
+        ("---\ntitle: Detail\nletter_prefix: A\ngrapharch:\n  fragment: \
+          urn:detail\n---\n# Detail\n\nA detail.")
+            .as_ref(),
     )
     .await?;
     let config = input.path().join("project.ttl");
-    tokio::fs::write(&config,r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:s> a ga:Scope. <urn:f> a ga:Profile. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:ps>;ga:profile <urn:pf>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:ps> a ga:Scope;ga:include <urn:detail>. <urn:pf> a ga:Profile;ga:placement <urn:placement>. <urn:placement> a ga:Placement;ga:component <urn:component>;ga:order 1. <urn:component> a ga:Component;ga:fragment <urn:detail>."#).await?;
+    async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:s> a ga:Scope. <urn:f> a ga:Profile. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:ps>;ga:profile <urn:pf>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:ps> a ga:Scope;ga:include <urn:detail>. <urn:pf> a ga:Profile;ga:placement <urn:placement>. <urn:placement> a ga:Placement;ga:component <urn:component>;ga:order 1. <urn:component> a ga:Component;ga:fragment <urn:detail>."#).as_ref()).await?;
     let built =
         website::collect(input.path(), &config, "urn:p", "urn:t", 2).await?;
     let (writer, worker) =
@@ -69,7 +72,7 @@ permalink: /
         graph.contains("ignored end"),
         "full included source provenance must be retained"
     );
-    tokio::fs::remove_dir_all(input.path()).await?;
+    async_fs_io::remove_dir_all(input.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored.clone())
@@ -101,13 +104,17 @@ permalink: /
     assert!(pdf.pdf().expect("published PDF edition").exists());
     if std::env::var_os("GRAPHARCH_INCLUDE_PREVIEW").is_some() {
         let destination = std::path::Path::new("output/markdown-includes");
-        tokio::fs::create_dir_all(destination).await?;
-        tokio::fs::copy(
+        async_fs_io::ensure_dir(destination).await?;
+        async_fs_io::copy(
             pdf.pdf().expect("published PDF edition"),
             destination.join("document.pdf"),
         )
         .await?;
-        tokio::fs::write(destination.join("index.html"), html).await?;
+        async_fs_io::write_bytes(
+            destination.join("index.html"),
+            (html).as_ref(),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -116,9 +123,9 @@ async fn includes_fail_on_cycles_and_root_escape() -> Result<()> {
     for directive in ["--8<-- \"index.md\"", "--8<-- \"../outside.md\""] {
         let root = tempfile::tempdir()?;
         let source = root.path().join("index.md");
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &source,
-            format!("---\ntitle: Safety\n---\n{directive}"),
+            (format!("---\ntitle: Safety\n---\n{directive}")).as_ref(),
         )
         .await?;
         let dataset = Dataset::memory()?;
@@ -147,21 +154,22 @@ async fn nested_includes_use_explicit_roots_and_track_unselected_source_changes(
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let docs = root.path().join("docs");
-    tokio::fs::create_dir(&docs).await?;
+    async_fs_io::create_dir(&docs).await?;
     let path = docs.join("index.md");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "---\ntitle: Root\n---\n# Root\n--8<-- \"nested.md\"\n",
+        ("---\ntitle: Root\n---\n# Root\n--8<-- \"nested.md\"\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         docs.join("nested.md"),
-        "{% include-markdown \"shared.md\" start=\"START\" end=\"END\" %}",
+        ("{% include-markdown \"shared.md\" start=\"START\" end=\"END\" %}")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("shared.md"),
-        "beforeSTARTretainedENDafter",
+        ("beforeSTARTretainedENDafter").as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -173,9 +181,9 @@ async fn nested_includes_use_explicit_roots_and_track_unselected_source_changes(
     dataset.export(archive.clone()).await?;
     let before = tokio::fs::read_to_string(&archive).await?;
     assert!(before.contains("retained"));
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("shared.md"),
-        "changedSTARTretainedENDafter",
+        ("changedSTARTretainedENDafter").as_ref(),
     )
     .await?;
     collector.collect(&writer).await?;

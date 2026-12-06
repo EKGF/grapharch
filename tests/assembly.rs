@@ -29,9 +29,10 @@ async fn validated_revision_is_repeatable_and_other_projects_are_isolated()
     assert_eq!(first, assembler.assemble(project).await?);
     let dir = tempfile::tempdir()?;
     let bad = dir.path().join("unrelated.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &bad,
-        "<urn:broken> a <https://ekgf.org/ontology/grapharch#Target> .",
+        ("<urn:broken> a <https://ekgf.org/ontology/grapharch#Target> .")
+            .as_ref(),
     )
     .await?;
     RdfFile::new("urn:unrelated", "urn:collector:bad", bad)?
@@ -52,20 +53,21 @@ async fn invalid_update_preserves_last_valid_revision_and_historical_content()
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("project.ttl");
     let source = include_str!("fixtures/publication/projects.ttl");
-    tokio::fs::write(&path, source).await?;
+    async_fs_io::write_bytes(&path, (source).as_ref()).await?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     let collector =
         RdfFile::new(project, "urn:collector:definitions", path.clone())?;
     collector.collect(&writer).await?;
     let assembler = Assembler::new(dataset.clone());
     let valid = assembler.assemble(project).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        definitions::remove_property(
+        (definitions::remove_property(
             source,
             "urn:example:spec",
             "https://ekgf.org/ontology/grapharch#scope",
-        )?,
+        )?)
+        .as_ref(),
     )
     .await?;
     collector.collect(&writer).await?;

@@ -52,7 +52,7 @@ async fn competing_values_are_readable_after_kg_restore() -> anyhow::Result<()>
         } else {
             ""
         };
-        tokio::fs::write(&path, format!("{metadata}\n<urn:specification:subject> <http://purl.org/dc/terms/description> \"{value}\"@en .")).await?;
+        async_fs_io::write_bytes(&path, (format!("{metadata}\n<urn:specification:subject> <http://purl.org/dc/terms/description> \"{value}\"@en .")).as_ref()).await?;
         let source_url = format!(
             "https://example.org/{name}/{}/ontology.ttl",
             "long_repository_path_segment_".repeat(6)
@@ -166,11 +166,11 @@ async fn competing_values_are_readable_after_kg_restore() -> anyhow::Result<()>
             .starts_with(b"%PDF")
     );
     if let Ok(destination) = std::env::var("GRAPHARCH_QUALITY_PREVIEW") {
-        tokio::fs::create_dir_all(&destination).await?;
+        async_fs_io::ensure_dir(&destination).await?;
         let mut files = tokio::fs::read_dir(&publication.directory).await?;
         while let Some(file) = files.next_entry().await? {
             if file.file_type().await?.is_file() {
-                tokio::fs::copy(
+                async_fs_io::copy(
                     file.path(),
                     std::path::Path::new(&destination).join(file.file_name()),
                 )

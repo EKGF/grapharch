@@ -105,8 +105,8 @@ impl Area {
             hidden: Default::default(),
         })?;
         let route = format!("{}index.html", Self::ROUTE);
-        tokio::fs::create_dir_all(stage.join(Self::ROUTE)).await?;
-        tokio::fs::write(stage.join(&route), html).await?;
+        async_fs_io::ensure_dir(stage.join(Self::ROUTE)).await?;
+        async_fs_io::write_bytes(stage.join(&route), (html).as_ref()).await?;
         files.push(route);
         Ok(())
     }

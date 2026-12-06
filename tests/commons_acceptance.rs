@@ -118,7 +118,7 @@ async fn commons_edition_meets_the_omg_formal_specification() -> Result<()> {
 /// PDF edition.
 async fn publish(root: &Path) -> Result<PathBuf> {
     let edition = root.join("edition");
-    tokio::fs::create_dir_all(&edition).await?;
+    async_fs_io::ensure_dir(&edition).await?;
     let (dataset, plans) = showcases::family(
         Path::new("examples/omg-commons/showcase.ttl"),
         Path::new("output/cache/git"),

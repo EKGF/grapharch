@@ -28,12 +28,13 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
     let shape =
         "https://ekgf.org/dprod/spec/develop/contracts/shapes/ScheduleShape";
     let path = source.path().join("schedule.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "{}\n<{class}> a <http://www.w3.org/2002/07/owl#Class> .",
             include_str!("fixtures/shacl-sparql/dprod-schedule.ttl")
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     RdfFile::new("urn:validation:p", "urn:validation:source", path)?
@@ -72,11 +73,11 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
         Arc::new(HashSet::new()),
     )?
     .with_source_annotations();
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     class_doc.document(&writer).await?;
     shape_doc.document(&writer).await?;
     let config = output.path().join("project.ttl");
-    tokio::fs::write(&config, format!(r#"
+    async_fs_io::write_bytes(&config, (format!(r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
 <urn:validation:p> a ga:Project;ga:target <urn:validation:html>,<urn:validation:pdf>.
 <urn:validation:html> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#HtmlRenderer>;ga:destination "html";ga:scope <urn:validation:s>;ga:profile <urn:validation:f>.
@@ -88,7 +89,7 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
 <urn:validation:b> a ga:Placement;ga:component <urn:validation:cb>;ga:order 1.
 <urn:validation:ca> a ga:Component;ga:fragment {}.
 <urn:validation:cb> a ga:Component;ga:fragment {}.
-"#, class_doc.fragment_id(), shape_doc.fragment_id())).await?;
+"#, class_doc.fragment_id(), shape_doc.fragment_id())).as_ref()).await?;
     RdfFile::new(
         "urn:validation:p",
         "urn:validation:config",
@@ -118,7 +119,7 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
     worker.await??;
     let archive = output.path().join("documentation.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_file(config).await?;
+    async_fs_io::remove_file(config).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(html) = Publisher::new(restored.clone())
@@ -171,14 +172,18 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
     );
     assert!(typst.contains("ScheduleShape") && typst.contains("sh:sparql"));
     if std::env::var_os("GRAPHARCH_SHACL_VIEW_PREVIEW").is_some() {
-        tokio::fs::create_dir_all("output/shacl-class-view").await?;
-        tokio::fs::copy(
+        async_fs_io::ensure_dir("output/shacl-class-view").await?;
+        async_fs_io::copy(
             pdf.pdf().expect("published PDF edition"),
             "output/shacl-class-view/document.pdf",
         )
         .await?;
-        tokio::fs::write("output/shacl-class-view/index.html", text).await?;
-        tokio::fs::copy(
+        async_fs_io::write_bytes(
+            "output/shacl-class-view/index.html",
+            (text).as_ref(),
+        )
+        .await?;
+        async_fs_io::copy(
             html.directory.join("style.css"),
             "output/shacl-class-view/style.css",
         )
@@ -190,9 +195,9 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
 async fn view(source: &str) -> Result<String> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("source.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             r#"
 @prefix ex: <https://example.org/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -201,7 +206,8 @@ async fn view(source: &str) -> Result<String> {
 ex:Core a owl:Class .
 {source}
 "#
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -213,7 +219,7 @@ ex:Core a owl:Class .
     )?
     .collect(&writer)
     .await?;
-    tokio::fs::remove_file(path).await?;
+    async_fs_io::remove_file(path).await?;
     let documentor = AnnotatedTermDocumentor::new(
         dataset.clone(),
         dataset.snapshot_for("urn:shacl:project").await?,

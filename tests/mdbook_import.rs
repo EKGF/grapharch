@@ -20,8 +20,9 @@ const SUMMARY: &str = "# Summary\n\n[Preface](./preface.md)\n\n# Growing\n\n- \
 
 async fn book() -> Result<tempfile::TempDir> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("chapters/guide")).await?;
-    tokio::fs::write(source.path().join("book.toml"), BOOK).await?;
+    async_fs_io::ensure_dir(source.path().join("chapters/guide")).await?;
+    async_fs_io::write_bytes(source.path().join("book.toml"), (BOOK).as_ref())
+        .await?;
     for (path, body) in [
         ("chapters/SUMMARY.md", SUMMARY),
         ("chapters/preface.md", "# Preface\n\nWelcome.\n"),
@@ -29,7 +30,8 @@ async fn book() -> Result<tempfile::TempDir> {
         ("chapters/guide/pruning.md", "# Pruning\n\nCut.\n"),
         ("chapters/appendix.md", "# Appendix\n\nMore.\n"),
     ] {
-        tokio::fs::write(source.path().join(path), body).await?;
+        async_fs_io::write_bytes(source.path().join(path), (body).as_ref())
+            .await?;
     }
     Ok(source)
 }
@@ -106,8 +108,11 @@ async fn mdbook_rejects_unsafe_summary_destinations() -> Result<()> {
         ),
     ] {
         let source = book().await?;
-        tokio::fs::write(source.path().join("chapters/SUMMARY.md"), summary)
-            .await?;
+        async_fs_io::write_bytes(
+            source.path().join("chapters/SUMMARY.md"),
+            (summary).as_ref(),
+        )
+        .await?;
         let error = BuildRequest {
             source:  source.path().to_owned(),
             output:  source.path().join("output"),

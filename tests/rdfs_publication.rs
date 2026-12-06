@@ -12,15 +12,16 @@ async fn cli_reasoning_survives_source_removal_export_and_restore() -> Result<()
     let source = directory.path().join("source.ttl");
     let store = directory.path().join("store");
     let export = directory.path().join("reasoned.nq");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &source,
-        r#"
+        (r#"
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 <urn:p> a <https://ekgf.org/ontology/grapharch#Project> .
 <urn:A> rdfs:subClassOf <urn:B> .
 <urn:B> rdfs:subClassOf <urn:C> .
 <urn:x> a <urn:A> .
-"#,
+"#)
+        .as_ref(),
     )
     .await?;
     let collected = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -68,7 +69,7 @@ async fn cli_reasoning_survives_source_removal_export_and_restore() -> Result<()
         "{}",
         String::from_utf8_lossy(&reasoned.stderr)
     );
-    tokio::fs::remove_file(source).await?;
+    async_fs_io::remove_file(source).await?;
     let assembled = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .args(["publication", "assemble", "--store"])
         .arg(&store)
@@ -117,15 +118,16 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
     };
     let directory = tempfile::tempdir()?;
     let source = directory.path().join("ontology.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &source,
-        r#"
+        (r#"
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 <urn:A> a owl:Class ; rdfs:label "A" ; rdfs:subClassOf <urn:B> .
 <urn:B> a owl:Class ; rdfs:label "B" ; rdfs:subClassOf <urn:C> .
 <urn:C> a owl:Class ; rdfs:label "C" .
-"#,
+"#)
+        .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -162,7 +164,7 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
     documentor.document(&writer).await?;
     drop(writer);
     worker.await??;
-    tokio::fs::remove_file(source).await?;
+    async_fs_io::remove_file(source).await?;
     let export = directory.path().join("diagram.nq");
     dataset.export(export.clone()).await?;
     let restored = Dataset::memory()?;
