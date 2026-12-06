@@ -345,7 +345,7 @@ pub(super) fn render(
                 format!(
                     "<a class=\"breadcrumb-home\" href=\"{}\" \
                      aria-label=\"Home\"><svg aria-hidden=\"true\" \
-                     focusable=\"false\" viewBox=\"0 0 24 24\" \
+                     focusable=\"false\" viewBox=\"0 1.5 24 24\" \
                      width=\"1.25em\" height=\"1.25em\" fill=\"none\" \
                      stroke=\"currentColor\" stroke-width=\"2\" \
                      stroke-linecap=\"round\" stroke-linejoin=\"round\"><path \
