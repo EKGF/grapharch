@@ -330,13 +330,6 @@ pub(super) fn render(
     } else {
         heading
     };
-    let (root_label, root_route) =
-        page.breadcrumb_root.unwrap_or(("Docs", prefix));
-    let (root_label, root_route) =
-        match (&header.umbrella, page.breadcrumb_root) {
-            (Some(_), None) => (project_title.as_str(), prefix),
-            _ => (root_label, root_route),
-        };
     let trail = if project_page ||
         !header.chrome.breadcrumbs() ||
         (header.umbrella.is_some() &&
@@ -344,11 +337,27 @@ pub(super) fn render(
     {
         String::new()
     } else {
+        let root = match page.breadcrumb_root {
+            Some((label, route)) => {
+                format!("<a href=\"{}\">{}</a>", esc(route), esc(label))
+            },
+            None => {
+                format!(
+                    "<a class=\"breadcrumb-home\" href=\"{}\" \
+                     aria-label=\"Home\"><svg aria-hidden=\"true\" \
+                     focusable=\"false\" viewBox=\"0 0 24 24\" \
+                     width=\"1.25em\" height=\"1.25em\" fill=\"none\" \
+                     stroke=\"currentColor\" stroke-width=\"2\" \
+                     stroke-linecap=\"round\" stroke-linejoin=\"round\"><path \
+                     d=\"m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 \
+                     21v-7h6v7\"/></svg></a>",
+                    esc(prefix)
+                )
+            },
+        };
         format!(
-            "<div class=\"breadcrumbs\"><a href=\"{}\">{}</a><span \
-             aria-hidden=\"true\">/</span>{breadcrumbs}<span>{}</span></div>",
-            esc(root_route),
-            esc(root_label),
+            "<nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\">{root}<span \
+             aria-hidden=\"true\">/</span>{breadcrumbs}<span>{}</span></nav>",
             esc(page.trail_label.unwrap_or(page.title))
         )
     };
