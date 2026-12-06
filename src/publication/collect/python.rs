@@ -97,10 +97,10 @@ fn function_kind(
     prefix: &str,
     source: &str,
 ) -> Result<&'static str> {
-    if !prefix.is_empty() {
-        if let Some(kind) = property_kind(node, source)? {
-            return Ok(kind);
-        }
+    if !prefix.is_empty() &&
+        let Some(kind) = property_kind(node, source)?
+    {
+        return Ok(kind);
     }
     Ok(
         match (
