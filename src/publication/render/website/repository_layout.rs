@@ -108,7 +108,7 @@ pub(super) fn render(
         ""
     };
     let dialog = if header.chrome.search() {
-        super::search::dialog(prefix)
+        super::search::dialog(prefix, header.chrome.search_highlight())
     } else {
         String::new()
     };

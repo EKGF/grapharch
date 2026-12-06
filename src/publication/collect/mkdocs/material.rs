@@ -27,6 +27,10 @@ pub(super) enum Feature {
     Path,
     /// Previous and next links at the end of every page.
     Footer,
+    /// Highlight search terms on the selected result page.
+    SearchHighlight,
+    /// GraphArch includes a back-to-top control in each layout.
+    Top,
 }
 
 impl Feature {
@@ -38,6 +42,8 @@ impl Feature {
             "toc.integrate" => Self::TocIntegrate,
             "navigation.path" => Self::Path,
             "navigation.footer" => Self::Footer,
+            "search.highlight" => Self::SearchHighlight,
+            "navigation.top" => Self::Top,
             _ => return None,
         })
     }

@@ -385,3 +385,28 @@ fn material_ekgf_hero_images_load_from_the_mapped_allowlist() -> Result<()> {
     assert!(guide.contains("data-icon=\"material-eye\""));
     Ok(())
 }
+
+#[test]
+fn material_search_highlighting_is_enabled_only_when_requested() -> Result<()> {
+    for enabled in [false, true] {
+        let root = tempfile::tempdir()?;
+        let config = if enabled {
+            MATERIAL_EKGF.replace(
+                "    - toc.integrate",
+                "    - toc.integrate\n    - search.highlight",
+            )
+        } else {
+            MATERIAL_EKGF.to_owned()
+        };
+        material_ekgf_site(root.path(), &config);
+        let site = build(root.path());
+        for route in ["index.html", "guide/pruning/index.html"] {
+            assert_eq!(
+                page(&site, route).contains("data-search-highlight"),
+                enabled,
+                "{route}"
+            );
+        }
+    }
+    Ok(())
+}

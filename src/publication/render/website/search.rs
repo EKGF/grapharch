@@ -192,10 +192,15 @@ pub(super) fn button() -> &'static str {
      aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path \
      d=\"m16 16 5 5\"/></svg></button>"
 }
-pub(super) fn dialog(prefix: &str) -> String {
+pub(super) fn dialog(prefix: &str, highlight: bool) -> String {
+    let highlight = if highlight {
+        " data-search-highlight"
+    } else {
+        ""
+    };
     format!(
         "<dialog class=\"site-search\" aria-labelledby=\"site-search-title\" \
-         data-search-index=\"{}search-index.json\"><div \
+         data-search-index=\"{}search-index.json\"{highlight}><div \
          class=\"site-search-heading\"><h2 id=\"site-search-title\">Search \
          documentation</h2><button type=\"button\" \
          class=\"site-search-close\" aria-label=\"Close \

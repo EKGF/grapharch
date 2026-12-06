@@ -3671,6 +3671,14 @@ ga:siteSearch a owl:DatatypeProperty ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
 
+ga:searchHighlight a owl:DatatypeProperty ;
+    rdfs:label "Search result highlighting"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States whether website search highlights matching terms when a reader follows a result; the default is false."@en ;
+    dct:description "States whether website search highlights matching terms when a reader follows a result; the default is false."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:boolean .
+
 ga:SiteFooter a owl:Class ;
     rdfs:label "Website footer"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
