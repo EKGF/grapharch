@@ -13,22 +13,22 @@ async fn render(
 ) -> Result<(tempfile::TempDir, String)> {
     let source = tempfile::tempdir()?;
     let corpus = source.path().join("sources");
-    tokio::fs::create_dir(&corpus).await?;
-    tokio::fs::write(corpus.join("ontology.ttl"), r#"
+    async_fs_io::create_dir(&corpus).await?;
+    async_fs_io::write_bytes(corpus.join("ontology.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct:<http://purl.org/dc/terms/> .
 <https://example.org/vocab/> a owl:Ontology; rdfs:label "Example vocabulary"; dct:abstract "Texte français."@fr, "An authored ontology abstract."@en; dct:description "An example ontology." .
 <https://example.org/vocab/Thing> a owl:Class, rdfs:Class; rdfs:label "Thing"; dct:description "An example thing." .
 <https://example.org/vocab/name> a owl:DatatypeProperty, <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property>; rdfs:label "name"; dct:description "A name." .
-"#).await?;
+"#).as_ref()).await?;
     let hint = term
         .map(|term| {
             format!("<urn:terms:collection> ga:collectionTerm \"{term}\" .")
         })
         .unwrap_or_default();
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, format!(r##"
+    async_fs_io::write_bytes(&definitions, (format!(r##"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
 @prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
@@ -43,7 +43,7 @@ async fn render(
 <urn:terms:target> a ga:Target; dct:title "Example vocabularies"; dct:description "Collection reference."; rdfs:comment "Unofficial preview."; ga:scope <urn:terms:scope>; ga:profile <urn:terms:profile>; ga:renderer ga:{renderer}; ga:documentType ga:SpecificationDocument; ga:slug "reference"; ga:destination "reference"; ga:publisher <urn:terms:publisher>; ga:publicationStatus "Documentation Preview"; ga:publicationDate "2026-10-31"^^<http://www.w3.org/2001/XMLSchema#date>; ga:thisVersion <https://example.org/reference/>; ga:latestVersion <https://example.org/reference/>; ga:license <https://opensource.org/licenses/MIT> .
 <urn:terms:publisher> a gov:Authority ; <https://ekgf.org/ontology/grapharch#slug> "example"; rdfs:label "Example publisher"; ga:shortName "Example"; ga:url "https://example.org/"; ga:accentColor "#2b5f9f" .
 <https://example.org/vocab/> gov:inFamily <urn:terms:collection>; sh:declare [sh:prefix "example"; sh:namespace "https://example.org/vocab/"] .
-"##)).await?;
+"##)).as_ref()).await?;
     let built = ontology_family::collect(
         &corpus,
         &definitions,
@@ -221,10 +221,10 @@ async fn ontology_reference_explains_missing_definition_origin_after_restore()
     assert!(typst.contains("Not declared in collected sources."));
     if let Some(directory) = std::env::var_os("GRAPHARCH_DEFINED_BY_REVIEW") {
         let directory = std::path::PathBuf::from(directory);
-        tokio::fs::create_dir_all(&directory).await?;
+        async_fs_io::ensure_dir(&directory).await?;
         for filename in ["index.html", "style.css", "main.typ", "document.pdf"]
         {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 output.path().join("reference").join(filename),
                 directory.join(filename),
             )

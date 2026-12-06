@@ -101,10 +101,10 @@ pub(super) async fn collect(
                     .all(|part| matches!(part, Component::Normal(_))),
             "maturity companion source must be relative without traversal"
         );
-        let source = tokio::fs::canonicalize(root.join(source)).await?;
+        let source = async_fs_io::canonicalize(root.join(source)).await?;
         ensure!(
             source.starts_with(root) &&
-                tokio::fs::metadata(&source).await?.is_dir(),
+                async_fs_io::metadata(&source).await?.is_dir(),
             "maturity companions must stay within project source root"
         );
         let doc = MaturityModelDocumentor::new(
@@ -128,10 +128,12 @@ pub(super) async fn collect(
                 for (name, title) in SECTIONS {
                     let path =
                         source.join(directory).join(format!("{name}.md"));
-                    let canonical = match tokio::fs::canonicalize(&path).await {
+                    let canonical = match async_fs_io::canonicalize(&path).await
+                    {
                         Ok(value) => value,
                         Err(error)
-                            if error.kind() == std::io::ErrorKind::NotFound =>
+                            if error.kind() ==
+                                Some(std::io::ErrorKind::NotFound) =>
                         {
                             continue
                         },

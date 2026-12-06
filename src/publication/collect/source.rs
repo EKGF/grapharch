@@ -1,10 +1,11 @@
 use {
     crate::publication::{dataset::identity, term},
     anyhow::{Context, Result, ensure},
+    async_fs_io::AsyncFile as File,
     oxrdf::{GraphName, Literal, NamedNode, Quad},
     sha2::{Digest, Sha256},
     std::path::PathBuf,
-    tokio::{fs::File, io::AsyncReadExt},
+    tokio::io::AsyncReadExt,
 };
 
 /// Maximum authored file size. Large corpora consist of independently processed

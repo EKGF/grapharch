@@ -27,20 +27,18 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
     let path = source.path().join("schedule.ttl");
     let original = include_str!("fixtures/shacl-sparql/dprod-schedule.ttl");
-    tokio::fs::write(&path, original).await?;
+    async_fs_io::write_bytes(&path, (original).as_ref()).await?;
     RdfFile::new("urn:p", "urn:shape", path)?
         .collect(&writer)
         .await?;
     let ask = "\r\n  ASK {\r\n    $this ?predicate ?object .\r\n  }\r\n";
     let path = source.path().join("ask.ttl");
-    tokio::fs::write(
-        &path,
-        format!(
+    async_fs_io::write_bytes(
+        &path, (format!(
             "@prefix sh:<http://www.w3.org/ns/shacl#>. <urn:ask-validator> a sh:SPARQLAskValidator; <http://www.w3.org/2000/01/rdf-schema#label> \"ASK validator\"; <http://www.w3.org/2000/01/rdf-schema#comment> \"An original formatting regression.\"; sh:ask {}; <https://example.org/{}> \"A long predicate boundary fixture.\".",
             oxrdf::Literal::new_simple_literal(ask),
             "long-predicate-".repeat(30)
-        ),
-    )
+        )).as_ref())
     .await?;
     RdfFile::new("urn:p", "urn:ask", path)?
         .collect(&writer)
@@ -88,7 +86,7 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
     ask_doc.document(&writer).await?;
 
     let path = source.path().join("project.ttl");
-    tokio::fs::write(&path,format!(r##"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>. <urn:t> <http://purl.org/dc/terms/title> "SHACL SPARQL constraints";a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer>;ga:documentType ga:SpecificationDocument;ga:slug "shacl-sparql";ga:destination "specification";ga:publisher <urn:authority>;ga:publicationStatus "Test Draft";ga:publicationDate "2026-11-07"^^<http://www.w3.org/2001/XMLSchema#date>;ga:thisVersion <https://example.org/shacl/test/>;ga:latestVersion <https://example.org/shacl/>;ga:license <https://creativecommons.org/licenses/by/4.0/>;ga:scope <urn:s>;ga:profile <urn:f>. <urn:authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <https://ekgf.org/ontology/grapharch#slug> "ex"; <http://www.w3.org/2000/01/rdf-schema#label> "Example standards group";ga:shortName "EX";ga:url "https://example.org/";ga:accentColor "#2b5f9f". <urn:s> a ga:Scope;ga:include <{SHAPE}>,<urn:ask-validator>,<urn:abstract-subject>,<urn:status-subject>. <urn:f> a ga:Profile;ga:placement <urn:abstract-placement>,<urn:status-placement>,<urn:placement>,<urn:ask-placement>. <urn:placement> a ga:Placement;ga:component <urn:c>;ga:order 2. <urn:c> a ga:Component;ga:fragment {}.
+    async_fs_io::write_bytes(&path, (format!(r##"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>. <urn:t> <http://purl.org/dc/terms/title> "SHACL SPARQL constraints";a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer>;ga:documentType ga:SpecificationDocument;ga:slug "shacl-sparql";ga:destination "specification";ga:publisher <urn:authority>;ga:publicationStatus "Test Draft";ga:publicationDate "2026-11-07"^^<http://www.w3.org/2001/XMLSchema#date>;ga:thisVersion <https://example.org/shacl/test/>;ga:latestVersion <https://example.org/shacl/>;ga:license <https://creativecommons.org/licenses/by/4.0/>;ga:scope <urn:s>;ga:profile <urn:f>. <urn:authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <https://ekgf.org/ontology/grapharch#slug> "ex"; <http://www.w3.org/2000/01/rdf-schema#label> "Example standards group";ga:shortName "EX";ga:url "https://example.org/";ga:accentColor "#2b5f9f". <urn:s> a ga:Scope;ga:include <{SHAPE}>,<urn:ask-validator>,<urn:abstract-subject>,<urn:status-subject>. <urn:f> a ga:Profile;ga:placement <urn:abstract-placement>,<urn:status-placement>,<urn:placement>,<urn:ask-placement>. <urn:placement> a ga:Placement;ga:component <urn:c>;ga:order 2. <urn:c> a ga:Component;ga:fragment {}.
 <urn:ask-placement> a ga:Placement;ga:component <urn:ask-component>;ga:order 3. <urn:ask-component> a ga:Component;ga:fragment {}.
 <urn:definitions> a ga:CollectorUse;ga:collectorType ga:RdfFileCollector;ga:source "project.ttl".
 <urn:authored> a ga:Contribution;ga:project <urn:p>;ga:processor <urn:definitions>;ga:source "fixture";ga:revision "1".
@@ -98,7 +96,7 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
 <urn:status-component> a ga:Component;ga:fragment <urn:status>.
 <urn:abstract> a ga:Fragment;ga:subject <urn:abstract-subject>;ga:body "A formatting regression for retained SHACL queries.";ga:format "text/markdown";ga:contribution <urn:authored>.
 <urn:status> a ga:Fragment;ga:subject <urn:status-subject>;ga:body "An original, non-normative regression fixture.";ga:format "text/markdown";ga:contribution <urn:authored>.
-"##,doc.fragment_id(),ask_doc.fragment_id())).await?;
+"##,doc.fragment_id(),ask_doc.fragment_id())).as_ref()).await?;
     RdfFile::new("urn:p", "urn:definitions", path)?
         .collect(&writer)
         .await?;
@@ -110,7 +108,7 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
     worker.await??;
     let archive = output.path().join("documentation.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let mut expected = Vec::new();
@@ -248,20 +246,22 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
         "predicate tables need flexible value space in PDF"
     );
     assert!(
-        tokio::fs::metadata(publication.pdf().expect("published PDF edition"))
-            .await?
-            .len() >
+        async_fs_io::metadata(
+            publication.pdf().expect("published PDF edition")
+        )
+        .await?
+        .len() >
             1000
     );
     if let Some(root) = std::env::var_os("GRAPHARCH_SHACL_PREVIEW") {
         let root = std::path::PathBuf::from(root);
-        tokio::fs::create_dir_all(&root).await?;
+        async_fs_io::ensure_dir(&root).await?;
         for file in &publication.manifest.files {
             let destination = root.join(file);
             if let Some(parent) = destination.parent() {
-                tokio::fs::create_dir_all(parent).await?;
+                async_fs_io::ensure_dir(parent).await?;
             }
-            tokio::fs::copy(publication.directory.join(file), destination)
+            async_fs_io::copy(publication.directory.join(file), destination)
                 .await?;
         }
     }

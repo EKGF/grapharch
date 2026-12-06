@@ -89,16 +89,17 @@ async fn catalogue_is_top_level_and_type_guides_keep_their_public_urls()
 async fn collected_navigation_separates_documentable_types_from_usage_without_live_gallery()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("grapharch.ttl"), r#"
+    async_fs_io::write_bytes(source.path().join("grapharch.ttl"), (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix dct:<http://purl.org/dc/terms/> .
 <urn:catalogue:project> a ga:Project; dct:title "Grapharch";ga:scope <urn:catalogue:scope>;ga:target <urn:catalogue:website> .
 <urn:catalogue:scope> a ga:Scope . <urn:catalogue:profile> a ga:Profile .
 <urn:catalogue:website> a ga:Target;dct:title "Catalogue navigation";ga:scope <urn:catalogue:scope>;ga:profile <urn:catalogue:profile>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site" .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\nnav_exclude: true\n---\n# Home\n",
+        ("---\ntitle: Home\npermalink: /\nnav_exclude: true\n---\n# Home\n")
+            .as_ref(),
     )
     .await?;
     // bounded: twelve metadata-only pages exercise the real
@@ -110,10 +111,10 @@ async fn collected_navigation_separates_documentable_types_from_usage_without_li
     {
         let (frontmatter, page) = metadata(relative).await?;
         let path = source.path().join(relative);
-        tokio::fs::create_dir_all(path.parent().unwrap()).await?;
-        tokio::fs::write(
+        async_fs_io::ensure_dir(path.parent().unwrap()).await?;
+        async_fs_io::write_bytes(
             path,
-            format!("---\n{frontmatter}\n---\n# {}\n", page.title),
+            (format!("---\n{frontmatter}\n---\n# {}\n", page.title)).as_ref(),
         )
         .await?;
     }

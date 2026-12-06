@@ -84,13 +84,13 @@ impl RepositoryScan {
             validate_path(path)?;
         }
         ensure!(
-            tokio::fs::symlink_metadata(destination).await?.is_dir(),
+            async_fs_io::symlink_metadata(destination).await?.is_dir(),
             "documentation destination must be a regular directory"
         );
         ensure!(
-            tokio::fs::read_dir(destination)
+            async_fs_io::DirectoryReader::open(destination)
                 .await?
-                .next_entry()
+                .next()
                 .await?
                 .is_none(),
             "documentation destination must be empty"
@@ -115,11 +115,11 @@ impl RepositoryScan {
                 "documentation materialization exceeds 128 MiB"
             );
             let target = destination.join(path);
-            tokio::fs::create_dir_all(
+            async_fs_io::ensure_dir(
                 target.parent().context("document has no parent")?,
             )
             .await?;
-            tokio::fs::write(target, body).await?;
+            async_fs_io::write_bytes(target, (body).as_ref()).await?;
             blobs.push(blob);
         }
         Ok(blobs)

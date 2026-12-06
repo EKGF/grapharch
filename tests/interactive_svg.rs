@@ -15,22 +15,26 @@ async fn interactive_svg_keeps_original_bytes_and_projects_validated_links_after
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <urn:interactive:project> a ga:Project; ga:target <urn:interactive:site> .
 <urn:interactive:scope> a ga:Scope . <urn:interactive:profile> a ga:Profile .
-<urn:interactive:site> a ga:Target; ga:scope <urn:interactive:scope>; ga:profile <urn:interactive:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" ."#).await?;
-    tokio::fs::write(source.path().join("diagram.svg"), SVG).await?;
-    tokio::fs::write(
+<urn:interactive:site> a ga:Target; ga:scope <urn:interactive:scope>; ga:profile <urn:interactive:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" ."#).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("diagram.svg"), (SVG).as_ref())
+        .await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Navigation\npermalink: /\n---\n# Navigation\n\n![Static \
-         diagram](diagram.svg \"Ordinary author title\")\n\n![Interactive \
-         diagram](diagram.svg \"grapharch:interactive-svg\")\n",
+        ("---\ntitle: Navigation\npermalink: /\n---\n# \
+          Navigation\n\n![Static diagram](diagram.svg \"Ordinary author \
+          title\")\n\n![Interactive diagram](diagram.svg \
+          \"grapharch:interactive-svg\")\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("topic.md"),
-        "---\ntitle: Topic\npermalink: /topic/\n---\n# Topic\nThe target \
-         remains source-owned.\n",
+        ("---\ntitle: Topic\npermalink: /topic/\n---\n# Topic\nThe target \
+          remains source-owned.\n")
+            .as_ref(),
     )
     .await?;
     let collected = website::collect(
@@ -44,7 +48,7 @@ async fn interactive_svg_keeps_original_bytes_and_projects_validated_links_after
     let output = tempfile::tempdir()?;
     let archive = output.path().join("documentation.nq");
     collected.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
@@ -113,16 +117,18 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
 {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <urn:interactive:project> a ga:Project; ga:target <urn:interactive:site> .
 <urn:interactive:scope> a ga:Scope . <urn:interactive:profile> a ga:Profile .
-<urn:interactive:site> a ga:Target; ga:scope <urn:interactive:scope>; ga:profile <urn:interactive:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" ."#).await?;
-    tokio::fs::write(source.path().join("diagram.svg"), SVG).await?;
-    tokio::fs::write(
+<urn:interactive:site> a ga:Target; ga:scope <urn:interactive:scope>; ga:profile <urn:interactive:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" ."#).as_ref()).await?;
+    async_fs_io::write_bytes(source.path().join("diagram.svg"), (SVG).as_ref())
+        .await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Navigation\npermalink: /\n---\n# \
-         Navigation\n\n![Navigation](diagram.svg \
-         \"grapharch:interactive-svg\")\n",
+        ("---\ntitle: Navigation\npermalink: /\n---\n# \
+          Navigation\n\n![Navigation](diagram.svg \
+          \"grapharch:interactive-svg\")\n")
+            .as_ref(),
     )
     .await?;
     let collected = website::collect(
@@ -147,7 +153,7 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
     };
     assert!(format!("{error:#}").contains("unresolved documentation link"));
     assert!(
-        !tokio::fs::try_exists(output.path().join("site/index.html")).await?
+        !async_fs_io::try_exists(output.path().join("site/index.html")).await?
     );
     // A lenient build publishes the complete site and reports the link.
     let grapharch::publication::render::PublishOutcome::Published(site) =
@@ -165,7 +171,7 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
             .any(|issue| issue.code == "unresolved-reference")
     );
     assert!(
-        tokio::fs::try_exists(output.path().join("site/index.html")).await?
+        async_fs_io::try_exists(output.path().join("site/index.html")).await?
     );
     Ok(())
 }

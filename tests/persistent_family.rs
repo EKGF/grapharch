@@ -1397,7 +1397,7 @@ async fn skos_taxonomy_is_documented_from_collected_kg_without_an_owl_ontology()
     use grapharch::publication::render::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     f.configure(false)?;
-    tokio::fs::write(f.root.path().join("core.ttl"), r#"
+    async_fs_io::write_bytes(f.root.path().join("core.ttl"), (r#"
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 <https://example.org/core#> a skos:ConceptScheme; skos:prefLabel "Business taxonomy"@en;
@@ -1416,16 +1416,16 @@ async fn skos_taxonomy_is_documented_from_collected_kg_without_an_owl_ontology()
  skos:prefLabel "Product collection"@en;skos:definition "An ordered product collection."@en;
  skos:memberList (<https://example.org/core#Product> <https://example.org/core#DataProduct>) .
 
-"#).await?;
-    tokio::fs::write(f.root.path().join("concepts.ttl"), r#"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(f.root.path().join("concepts.ttl"), (r#"@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 <https://other.example/ExternalNamespace> a skos:Concept; skos:prefLabel "Cross namespace concept"@en;
- skos:definition "A concept explicitly assigned to this scheme."@en; skos:inScheme <https://example.org/core#> ."#).await?;
+ skos:definition "A concept explicitly assigned to this scheme."@en; skos:inScheme <https://example.org/core#> ."#).as_ref()).await?;
     let built = f.build(Dataset::memory()?).await?;
     assert_eq!(built.term_count, 4);
     let output = tempfile::tempdir()?;
     let archive = output.path().join("taxonomy.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(f.root.path()).await?;
+    async_fs_io::remove_dir_all(f.root.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(p) = Publisher::new(restored)
@@ -1471,13 +1471,13 @@ async fn skos_concepts_inside_an_owl_vocabulary_use_preferred_labels_and_section
     f.configure(false)?;
     let path = f.root.path().join("core.ttl");
     let source = tokio::fs::read_to_string(&path).await?;
-    tokio::fs::write(&path, format!(r#"{source}
+    async_fs_io::write_bytes(&path, (format!(r#"{source}
 @prefix skos:<http://www.w3.org/2004/02/skos/core#> .
 <https://example.org/core#Scheme> a skos:ConceptScheme;skos:prefLabel "Embedded scheme"@en;skos:definition "An embedded scheme."@en .
 <https://example.org/core#Concept> a skos:Concept, owl:NamedIndividual;
  rdfs:label "Legacy display label"@en;skos:prefLabel "Preferred concept"@en;
  skos:definition "A concept in an OWL vocabulary."@en;skos:inScheme <https://example.org/core#Scheme> .
-"#)).await?;
+"#)).as_ref()).await?;
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(p) = Publisher::new(built.dataset)
@@ -1498,14 +1498,12 @@ async fn skos_concepts_inside_an_owl_vocabulary_use_preferred_labels_and_section
     assert!(!headings.iter().any(|h| h.ends_with("Concepts§")));
     assert!(headings.iter().any(|h| h.ends_with("Preferred concept§")));
     assert!(!headings.iter().any(|h| h.contains("Legacy display label")));
-    tokio::fs::write(
-        &path,
-        format!(
+    async_fs_io::write_bytes(
+        &path, (format!(
             "{}\n<https://example.org/core#Concept> skos:prefLabel \
              \"Ambiguous name\"@en . <https://example.org/core#Scheme> skos:prefLabel \"Alternate scheme name\"@en .",
             tokio::fs::read_to_string(&path).await?
-        ),
-    )
+        )).as_ref())
     .await?;
     let reviewed = f.build(Dataset::memory()?).await?;
     let review_output = tempfile::tempdir()?;
@@ -1548,13 +1546,13 @@ async fn standalone_skos_scheme_can_be_a_bookshelf_book() -> Result<()> {
             "owl:Class",
             "<http://www.w3.org/2004/02/skos/core#Concept>",
         );
-    tokio::fs::write(path, source).await?;
+    async_fs_io::write_bytes(path, (source).as_ref()).await?;
     let config = f.definitions.path().join("project.ttl");
     let definitions = tokio::fs::read_to_string(&config).await?.replace(
         "ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer>",
         "ga:renderer <https://ekgf.org/ontology/grapharch#BookshelfRenderer>",
     );
-    tokio::fs::write(config, definitions).await?;
+    async_fs_io::write_bytes(config, (definitions).as_ref()).await?;
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     let publisher = Publisher::new(built.dataset)

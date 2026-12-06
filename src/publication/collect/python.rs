@@ -117,7 +117,7 @@ impl Collector for PythonFile {
             root.pop();
         }
         let src_is_package =
-            tokio::fs::try_exists(root.join("src/__init__.py")).await?;
+            async_fs_io::try_exists(root.join("src/__init__.py")).await?;
         let qualified_name = module_name(path, src_is_package)?;
         let input = &self.input;
         let module = identity("python-module", &[input.project.as_str(), path]);

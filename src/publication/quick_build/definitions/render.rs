@@ -96,23 +96,24 @@ impl PlacedBuild {
             let destination =
                 site.join(placed.route.as_str().trim_end_matches('/'));
             if let Some(folder) = destination.parent() {
-                tokio::fs::create_dir_all(folder).await?;
+                async_fs_io::ensure_dir(folder).await?;
             }
             // Targets may share a destination folder, such as two PDFs.
-            if tokio::fs::try_exists(&destination).await? {
-                let mut entries = tokio::fs::read_dir(&output).await?;
-                while let Some(entry) = entries.next_entry().await? {
-                    let moved = destination.join(entry.file_name());
+            if async_fs_io::try_exists(&destination).await? {
+                let mut entries =
+                    async_fs_io::DirectoryReader::open(&output).await?;
+                while let Some(entry) = entries.next().await? {
+                    let moved = destination.join(entry.name());
                     ensure!(
-                        !tokio::fs::try_exists(&moved).await?,
+                        !async_fs_io::try_exists(&moved).await?,
                         "{} would replace {} in the website",
                         placed.target.iri,
                         moved.display()
                     );
-                    tokio::fs::rename(entry.path(), moved).await?;
+                    async_fs_io::rename(entry.path().to_owned(), moved).await?;
                 }
             } else {
-                tokio::fs::rename(&output, &destination)
+                async_fs_io::rename(&output, &destination)
                     .await
                     .with_context(|| {
                         format!(
@@ -125,15 +126,15 @@ impl PlacedBuild {
             if let Some(file) = companion {
                 let target = site.join(pdf.as_str());
                 if let Some(folder) = target.parent() {
-                    tokio::fs::create_dir_all(folder).await?;
+                    async_fs_io::ensure_dir(folder).await?;
                 }
                 ensure!(
-                    !tokio::fs::try_exists(&target).await?,
+                    !async_fs_io::try_exists(&target).await?,
                     "{} would replace {} in the website",
                     placed.target.iri,
                     target.display()
                 );
-                tokio::fs::rename(destination.join(&file), &target)
+                async_fs_io::rename(destination.join(&file), &target)
                     .await
                     .with_context(|| {
                         format!("move {file} to {}", target.display())

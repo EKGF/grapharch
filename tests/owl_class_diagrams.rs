@@ -130,9 +130,8 @@ async fn website_diagrams_link_classes_and_survive_export_without_sources()
     };
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::write(
-        source.path().join("ontology.ttl"),
-        r#"
+    async_fs_io::write_bytes(
+        source.path().join("ontology.ttl"), (r#"
 @prefix ex: <https://example.org/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -141,8 +140,7 @@ ex:Parent a owl:Class ; rdfs:label "Parent" ; rdfs:comment "The parent class." .
 ex:p a owl:ObjectProperty ; rdfs:label "Related parent" ; rdfs:comment "Relates a core instance to its parent." ; rdfs:domain ex:Core ; rdfs:range ex:Parent .
 ex:name a owl:DatatypeProperty ; rdfs:label "Name" ; rdfs:comment "A human-readable name." ; rdfs:domain ex:Core ; rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
 ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comment "Delegates control to a core instance." ; rdfs:range ex:Core .
-"#,
-    )
+"#).as_ref())
     .await?;
     let request = BuildRequest {
         source:  source.path().into(),
@@ -203,7 +201,7 @@ ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comm
     disk.import(archive).await?;
     drop(disk);
     let empty_path = output.path().join("no-layout-tools");
-    tokio::fs::create_dir(&empty_path).await?;
+    async_fs_io::create_dir(&empty_path).await?;
     let rendered =
         tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
             .env("PATH", &empty_path)

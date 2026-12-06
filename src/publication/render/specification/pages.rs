@@ -18,15 +18,13 @@ use {
         native_html::{self, Links},
     },
     anyhow::{Context, Result, ensure},
+    async_fs_io::AsyncFile as File,
     serde::Serialize,
     std::{
         collections::{HashMap, hash_map},
         path::Path,
     },
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 
 #[derive(Serialize)]
@@ -439,7 +437,11 @@ pub(in crate::publication::render) async fn write_catalog(
         search.len() <= crate::publication::limits::REFERENCE_INDEX_BYTES,
         "specification search index byte budget exceeded"
     );
-    tokio::fs::write(stage.join("search-index.json"), search).await?;
+    async_fs_io::write_bytes(
+        stage.join("search-index.json"),
+        (search).as_ref(),
+    )
+    .await?;
     let navigation: Vec<_> = catalog
         .pages
         .iter()
@@ -451,9 +453,9 @@ pub(in crate::publication::render) async fn write_catalog(
             }
         })
         .collect();
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         stage.join("navigation.json"),
-        serde_json::to_vec(&navigation)?,
+        (serde_json::to_vec(&navigation)?).as_ref(),
     )
     .await?;
     let terminology = crate::publication::collection::Terminology::read(
@@ -497,7 +499,7 @@ pub(in crate::publication::render) async fn write_catalog(
             root = p.route.root();
             let path = p.route.path();
             if let Some(directory) = stage.join(&path).parent() {
-                tokio::fs::create_dir_all(directory).await?;
+                async_fs_io::ensure_dir(directory).await?;
             }
             let mut next =
                 BufWriter::new(File::create(stage.join(&path)).await?);

@@ -33,7 +33,7 @@ ex:logo-chunk ga:order 0 ; ga:base64 "{}" .
         STANDARD.encode(&bytes)
     );
     let path = source.path().join("project.ttl");
-    tokio::fs::write(&path, fixture).await?;
+    async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     let archive = output.path().join("kg.nq");
@@ -66,9 +66,9 @@ ex:logo-chunk ga:order 0 ; ga:base64 "{}" .
     assert!(html.contains("class=\"authority-logo\""));
     if let Ok(destination) = std::env::var("GRAPHARCH_LOGO_REVIEW") {
         let destination = std::path::Path::new(&destination);
-        tokio::fs::create_dir_all(destination.join("assets")).await?;
+        async_fs_io::ensure_dir(destination.join("assets")).await?;
         for name in ["index.html", "style.css", "assets/product.jpg"] {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 publication.directory.join(name),
                 destination.join(name),
             )
@@ -96,10 +96,12 @@ async fn explicit_git_image_collection_retains_pinned_jpeg_bytes_and_provenance(
     let mut bytes = std::io::Cursor::new(Vec::new());
     image.write_to(&mut bytes, image::ImageFormat::Jpeg)?;
     let bytes = bytes.into_inner();
-    tokio::fs::write(source.path().join("logo.jpg"), &bytes).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(source.path().join("logo.jpg"), bytes.as_ref())
+        .await?;
+    async_fs_io::write_bytes(
         source.path().join("ontology.ttl"),
-        "<urn:logo:ontology> a <http://www.w3.org/2002/07/owl#Ontology> .",
+        ("<urn:logo:ontology> a <http://www.w3.org/2002/07/owl#Ontology> .")
+            .as_ref(),
     )
     .await?;
     for args in [
@@ -159,12 +161,13 @@ async fn product_logo_rejects_literal_and_unretained_references() -> Result<()>
     {
         let source = tempfile::tempdir()?;
         let path = source.path().join("project.ttl");
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &path,
-            format!(
+            (format!(
                 "{}\nex:target ga:productLogo {reference} .\n",
                 include_str!("../examples/specification/project.ttl")
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
         let error = showcases::specification(&path)
@@ -181,11 +184,11 @@ async fn product_logo_requires_accessible_identity() -> Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
     let image = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#;
-    tokio::fs::write(&path, format!(r#"{}
+    async_fs_io::write_bytes(&path, (format!(r#"{}
 ex:target ga:productLogo ex:logo .
 ex:logo a ga:BinaryAsset ; ga:format "image/svg+xml" ; ga:route "assets/logo.svg" ; ga:contentSize {} ; ga:contentDigest "{}" ; ga:chunk ex:logo-chunk .
 ex:logo-chunk ga:order 0 ; ga:base64 "{}" .
-"#, include_str!("../examples/specification/project.ttl"), image.len(), hex::encode(Sha256::digest(image)), STANDARD.encode(image))).await?;
+"#, include_str!("../examples/specification/project.ttl"), image.len(), hex::encode(Sha256::digest(image)), STANDARD.encode(image))).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     let error = Publisher::new(dataset)

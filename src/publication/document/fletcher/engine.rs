@@ -46,14 +46,14 @@ impl Assets {
         let mut count = 0;
         let mut remaining = MAX_PACKAGE_BYTES;
         if let Some(root) = root {
-            let root = tokio::fs::canonicalize(root)
+            let root = async_fs_io::canonicalize(root)
                 .await
                 .context("resolve GRAPHARCH_TYPST_PACKAGES")?;
             for (package, version) in PACKAGES {
                 let key = Path::new("preview").join(package).join(version);
                 let path = root.join(&key);
                 ensure!(
-                    tokio::fs::canonicalize(&path).await.with_context(
+                    async_fs_io::canonicalize(&path).await.with_context(
                         || {
                             format!(
                                 "install @preview/{package}:{version} in \
@@ -66,28 +66,36 @@ impl Assets {
                 );
                 let mut pending = vec![key]; // bounded: MAX_ENTRIES.
                 while let Some(directory) = pending.pop() {
-                    let mut listing =
-                        tokio::fs::read_dir(root.join(directory)).await?;
-                    while let Some(entry) = listing.next_entry().await? {
+                    let mut listing = async_fs_io::DirectoryReader::open(
+                        root.join(directory),
+                    )
+                    .await?;
+                    while let Some(entry) = listing.next().await? {
                         count += 1;
                         ensure!(
                             count <= MAX_ENTRIES,
                             "Typst packages exceed entry budget"
                         );
-                        let path = entry.path();
+                        let path = entry.path().to_owned();
                         let key = path.strip_prefix(&root)?.to_owned();
-                        let kind = entry.file_type().await?;
-                        if kind.is_dir() {
+                        let kind = entry.kind();
+                        if matches!(
+                            kind,
+                            async_fs_io::DirectoryEntryKind::Directory
+                        ) {
                             pending.push(key);
                             continue;
                         }
                         ensure!(
-                            kind.is_file(),
+                            matches!(
+                                kind,
+                                async_fs_io::DirectoryEntryKind::File
+                            ),
                             "Typst package contains a non-regular entry: {}",
                             path.display()
                         );
                         let mut bytes = Vec::new(); // bounded: remaining bytes plus overflow sentinel.
-                        tokio::fs::File::open(&path)
+                        async_fs_io::AsyncFile::open(&path)
                             .await?
                             .take((remaining + 1) as u64)
                             .read_to_end(&mut bytes)

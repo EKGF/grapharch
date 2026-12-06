@@ -16,9 +16,9 @@ async fn asset_selection_ignores_unrelated_rdf_contribution_products()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &definitions,
-        format!(
+        (format!(
             r#"{}
 ex:scope ga:include ex:explicit-asset .
 ex:subject ga:asset ex:direct-asset .
@@ -36,7 +36,8 @@ ex:logo-asset a ga:BinaryAsset ; ga:format "image/png" .
 ex:hidden-asset a ga:BinaryAsset ; ga:format "image/png" .
 "#,
             include_str!("../examples/specification/project.ttl")
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let mut configured = tokio::fs::read_to_string(&definitions).await?;
@@ -45,7 +46,7 @@ ex:hidden-asset a ga:BinaryAsset ; ga:format "image/png" .
             "ex:scope ga:include <urn:dependency:subject:{subject}> .\n"
         ));
     }
-    tokio::fs::write(&definitions, configured).await?;
+    async_fs_io::write_bytes(&definitions, (configured).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
@@ -67,7 +68,7 @@ ex:hidden-asset a ga:BinaryAsset ; ga:format "image/png" .
                  <urn:dependency:object:{resource}> .\n"
             ));
         }
-        tokio::fs::write(&path, data).await?;
+        async_fs_io::write_bytes(&path, (data).as_ref()).await?;
         work.push(Arc::new(RdfFile::new(
             "urn:specification:project",
             &format!("urn:asset-scale:collector:{contribution}"),
@@ -125,9 +126,9 @@ async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &definitions,
-        include_str!("../examples/specification/project.ttl"),
+        (include_str!("../examples/specification/project.ttl")).as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -143,7 +144,7 @@ async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
     // selected subject owns an asset.
     for contribution in 0..355 {
         let path = source.path().join(format!("dependency-{contribution}.ttl"));
-        tokio::fs::write(&path, format!("<urn:property:{contribution}> <http://www.w3.org/2000/01/rdf-schema#range> <https://ekgf.org/ontology/grapharch#BinaryAsset> .\n<urn:unselected:{contribution}> a <https://ekgf.org/ontology/grapharch#BinaryAsset> ; <https://ekgf.org/ontology/grapharch#format> \"image/png\" .\n")).await?;
+        async_fs_io::write_bytes(&path, (format!("<urn:property:{contribution}> <http://www.w3.org/2000/01/rdf-schema#range> <https://ekgf.org/ontology/grapharch#BinaryAsset> .\n<urn:unselected:{contribution}> a <https://ekgf.org/ontology/grapharch#BinaryAsset> ; <https://ekgf.org/ontology/grapharch#format> \"image/png\" .\n")).as_ref()).await?;
         work.push(Arc::new(RdfFile::new(
             "urn:specification:project",
             &format!("urn:empty-assets:collector:{contribution}"),

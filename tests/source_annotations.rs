@@ -24,7 +24,7 @@ async fn document(
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     for (index, source) in sources.iter().enumerate() {
         let path = root.path().join(format!("source-{index}.ttl"));
-        tokio::fs::write(&path, format!("@prefix sh:<http://www.w3.org/ns/shacl#> . @prefix dct:<http://purl.org/dc/terms/> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . {source}")).await?;
+        async_fs_io::write_bytes(&path, (format!("@prefix sh:<http://www.w3.org/ns/shacl#> . @prefix dct:<http://purl.org/dc/terms/> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . {source}")).as_ref()).await?;
         RdfFile::new(
             "urn:test:project",
             &format!("urn:test:collector:{index}"),

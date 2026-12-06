@@ -17,14 +17,14 @@ use {
 };
 
 async fn copy_tree(source: &Path, target: &Path) -> Result<()> {
-    tokio::fs::create_dir_all(target).await?;
+    async_fs_io::ensure_dir(target).await?;
     let mut entries = tokio::fs::read_dir(source).await?;
     while let Some(entry) = entries.next_entry().await? {
         let destination = target.join(entry.file_name());
         if entry.file_type().await?.is_dir() {
             Box::pin(copy_tree(&entry.path(), &destination)).await?;
         } else {
-            tokio::fs::copy(entry.path(), destination).await?;
+            async_fs_io::copy(entry.path(), destination).await?;
         }
     }
     Ok(())
@@ -101,10 +101,13 @@ dprod:Unassigned a skos:Concept; rdfs:label "Unassigned"@en; dct:description "Wi
         html.contains("Also listed in"),
         "multiple scheme membership must be explicit"
     );
-    let typst = tokio::fs::read_to_string(typst_source(
-        output.path(),
-        &only_pdf(&output.path().join("pdf")),
-    )?)
+    let typst = tokio::fs::read_to_string(
+        typst_source(
+            output.path(),
+            &only_pdf(&output.path().join("pdf")),
+        )
+        .await?,
+    )
     .await?;
     assert!(typst.contains("Contract lifecycle statuses"));
     assert!(typst.contains("Concepts without a documented scheme"));
@@ -176,7 +179,7 @@ async fn skos_schemes_can_share_a_source_namespace_and_concept_without_duplicate
             "\n<https://example.org/data-taxonomy-review> gov:inFamily \
              <urn:skos:family> .\n",
         );
-        tokio::fs::write(project, definitions).await?;
+        async_fs_io::write_bytes(project, (definitions).as_ref()).await?;
         let path = source.path().join("sources/taxonomy.ttl");
         let mut rdf = tokio::fs::read_to_string(&path).await?;
         rdf.push_str(r#"
@@ -190,7 +193,7 @@ ex:Unassigned a skos:Concept;skos:prefLabel "Unassigned concept"@en;
         if hybrid {
             rdf.push_str("\n<https://example.org/data-taxonomy> a <http://www.w3.org/2002/07/owl#Ontology> .\n");
         }
-        tokio::fs::write(path, rdf).await?;
+        async_fs_io::write_bytes(path, (rdf).as_ref()).await?;
         let (dataset, plans) = showcases::skos(source.path()).await?;
         let output = tempfile::tempdir()?;
         let archive = output.path().join("kg.nq");

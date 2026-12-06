@@ -84,7 +84,7 @@ async fn collectors_catalogue_has_unique_navigation_practical_examples_and_resol
                     continue;
                 }
                 assert!(
-                    tokio::fs::try_exists(
+                    async_fs_io::try_exists(
                         path.parent().unwrap().join(destination)
                     )
                     .await?,
@@ -109,16 +109,17 @@ async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
         scraper::{Html, Selector},
     };
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("grapharch.ttl"), r#"
+    async_fs_io::write_bytes(source.path().join("grapharch.ttl"), (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix dct:<http://purl.org/dc/terms/> .
 <urn:collectors:project> a ga:Project; dct:title "Grapharch";ga:scope <urn:collectors:scope>;ga:target <urn:collectors:website> .
 <urn:collectors:scope> a ga:Scope . <urn:collectors:profile> a ga:Profile .
 <urn:collectors:website> a ga:Target;dct:title "Collectors";ga:scope <urn:collectors:scope>;ga:profile <urn:collectors:profile>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site" .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\nnav_exclude: true\n---\n# Home\n",
+        ("---\ntitle: Home\npermalink: /\nnav_exclude: true\n---\n# Home\n")
+            .as_ref(),
     )
     .await?;
     // Stream the actual directory so a new sidebar page cannot escape the
@@ -136,16 +137,17 @@ async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
         let (frontmatter, _) = frontmatter::parse(&original)?;
         let metadata: Metadata = serde_yaml::from_str(frontmatter)?;
         let path = source.path().join("collectors").join(page.file_name());
-        tokio::fs::create_dir_all(path.parent().unwrap()).await?;
-        tokio::fs::write(
+        async_fs_io::ensure_dir(path.parent().unwrap()).await?;
+        async_fs_io::write_bytes(
             path,
-            format!("---\n{frontmatter}\n---\n# {}\n", metadata.title),
+            (format!("---\n{frontmatter}\n---\n# {}\n", metadata.title))
+                .as_ref(),
         )
         .await?;
     }
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("usage.md"),
-        "---\ntitle: Usage\npermalink: /usage/\n---\n# Usage\n",
+        ("---\ntitle: Usage\npermalink: /usage/\n---\n# Usage\n").as_ref(),
     )
     .await?;
     let built = website::collect(

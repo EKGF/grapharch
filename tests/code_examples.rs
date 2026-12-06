@@ -25,7 +25,7 @@ async fn authored_example_and_notes_survive_kg_restore_in_html_and_pdf()
         "https://ekgf.org/ontology/grapharch#body",
         definitions::literal(EXAMPLE),
     )?;
-    tokio::fs::write(&path, fixture).await?;
+    async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let saved = tempfile::tempdir()?;
     dataset.export(saved.path().join("source.nq")).await?;
@@ -62,9 +62,11 @@ async fn authored_example_and_notes_survive_kg_restore_in_html_and_pdf()
     assert!(typst.contains("#ga-example[#ga-code(("));
     assert_eq!(typst.matches("#ga-callout(\"Note\"").count(), 2);
     assert!(
-        tokio::fs::metadata(publication.pdf().expect("published PDF edition"))
-            .await?
-            .len() >
+        async_fs_io::metadata(
+            publication.pdf().expect("published PDF edition")
+        )
+        .await?
+        .len() >
             1000
     );
     Ok(())
@@ -75,9 +77,9 @@ async fn multilingual_showcase_renders_from_restored_graph_without_sources()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        include_str!("../examples/code-highlighting/project.ttl"),
+        (include_str!("../examples/code-highlighting/project.ttl")).as_ref(),
     )
     .await?;
     let (dataset, plans) = showcases::specification(&path).await?;
@@ -163,9 +165,11 @@ async fn multilingual_showcase_renders_from_restored_graph_without_sources()
     assert_eq!(typst.matches("#ga-example[#ga-code((").count(), 8);
     assert!(typst.contains("$title"));
     assert!(
-        tokio::fs::metadata(publication.pdf().expect("published PDF edition"))
-            .await?
-            .len() >
+        async_fs_io::metadata(
+            publication.pdf().expect("published PDF edition")
+        )
+        .await?
+        .len() >
             1000
     );
     Ok(())

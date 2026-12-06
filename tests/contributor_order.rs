@@ -36,7 +36,11 @@ async fn render(extra: &str) -> Result<(String, String)> {
              ga:author ex:p1, ex:p2, ex:p3, ex:p4, ex:p5, ex:p6, ex:p7 ;",
         );
     let source = input.path().join("project.ttl");
-    tokio::fs::write(&source, format!("{fixture}\n{PEOPLE}\n{extra}")).await?;
+    async_fs_io::write_bytes(
+        &source,
+        (format!("{fixture}\n{PEOPLE}\n{extra}")).as_ref(),
+    )
+    .await?;
     let (dataset, plans) = showcases::specification(&source).await?;
     let export = tempfile::tempdir()?;
     dataset.export(export.path().join("graph.nq")).await?;

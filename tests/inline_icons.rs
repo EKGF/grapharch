@@ -21,16 +21,17 @@ struct IconPublication {
 async fn icon_publication(profile: &str) -> Result<IconPublication> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Phase navigation\n\n:material-cached:{ .lg } \
-         **Deploy**\n\n[:octicons-arrow-right-24: Learn \
-         more](#phase-navigation)\n\n:material-floor-plan: Plan phase and \
-         :material-run: Run phase.",
+        ("# Phase navigation\n\n:material-cached:{ .lg } \
+          **Deploy**\n\n[:octicons-arrow-right-24: Learn \
+          more](#phase-navigation)\n\n:material-floor-plan: Plan phase and \
+          :material-run: Run phase.")
+            .as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config,format!(r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:s> a ga:Scope. <urn:f> a ga:Profile{profile}."#)).await?;
+    async_fs_io::write_bytes(&config, (format!(r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>,<urn:pdf>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf". <urn:s> a ga:Scope. <urn:f> a ga:Profile{profile}."#)).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let (writer, worker) =
@@ -45,7 +46,7 @@ async fn icon_publication(profile: &str) -> Result<IconPublication> {
     worker.await??;
     let archive = output.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     Ok(IconPublication { output, restored, site: built.plan, pdf })
@@ -88,14 +89,18 @@ async fn decorative_icons_survive_source_removal_in_html_and_pdf() -> Result<()>
     assert!(typst.contains("Run phase"));
     assert!(!typst.contains(":material-"));
     if std::env::var_os("GRAPHARCH_ICON_PREVIEW").is_some() {
-        tokio::fs::create_dir_all("output/inline-icons").await?;
-        tokio::fs::copy(
+        async_fs_io::ensure_dir("output/inline-icons").await?;
+        async_fs_io::copy(
             pdf.pdf().expect("published PDF edition"),
             "output/inline-icons/document.pdf",
         )
         .await?;
-        tokio::fs::write("output/inline-icons/index.html", html).await?;
-        tokio::fs::copy(
+        async_fs_io::write_bytes(
+            "output/inline-icons/index.html",
+            (html).as_ref(),
+        )
+        .await?;
+        async_fs_io::copy(
             site.directory.join("style.css"),
             "output/inline-icons/style.css",
         )
@@ -136,20 +141,19 @@ async fn bundled_icon_sets_attribute_lists_and_unknown_icon_warnings()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Icons\n\n:material-account-group-outline:{ .lg .middle } \
-         Teams\n\n:fontawesome-brands-github: :fontawesome-solid-house: \
-         :fontawesome-regular-heart: :simple-rust: :octicons-arrow-right-24:{ \
-         .xl }\n\n:material-no-such-icon: stays\n\n:simple-rust:{ .heart } \
-         custom class\n",
+        ("# Icons\n\n:material-account-group-outline:{ .lg .middle } \
+          Teams\n\n:fontawesome-brands-github: :fontawesome-solid-house: \
+          :fontawesome-regular-heart: :simple-rust: \
+          :octicons-arrow-right-24:{ .xl }\n\n:material-no-such-icon: \
+          stays\n\n:simple-rust:{ .heart } custom class\n")
+            .as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(
-        &config,
-        r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer ga:WebsiteRenderer;ga:destination "site". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#,
-    )
+    async_fs_io::write_bytes(
+        &config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer ga:WebsiteRenderer;ga:destination "site". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref())
     .await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
@@ -162,7 +166,7 @@ async fn bundled_icon_sets_attribute_lists_and_unknown_icon_warnings()
     );
     assert!(graph.contains("material-no-such-icon"));
     assert!(graph.contains("\"icon-attribute-ignored\""));
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)

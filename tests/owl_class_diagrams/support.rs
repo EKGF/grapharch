@@ -24,16 +24,17 @@ pub(super) async fn diagram_with_prefixes(
 ) -> Result<String> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("ontology.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             r#"
 @prefix ex: <https://example.org/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 {source}
 "#
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;

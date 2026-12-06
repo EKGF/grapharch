@@ -118,7 +118,7 @@ pub(super) async fn write(
             );
             let file = root.join(path);
             let canonical =
-                tokio::fs::canonicalize(&file).await.map_err(|error| {
+                async_fs_io::canonicalize(&file).await.map_err(|error| {
                     anyhow::anyhow!("nav destination {path}: {error}")
                 })?;
             ensure!(

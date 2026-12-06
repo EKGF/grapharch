@@ -16,18 +16,16 @@ async fn publish_with(
     edit: impl Fn(&str) -> String,
 ) -> Result<(tempfile::TempDir, std::path::PathBuf)> {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(
-        source.path().join("index.md"),
-        "---\ntitle: Project\npermalink: /\ngrapharch:\n  subject: \
+    async_fs_io::write_bytes(
+        source.path().join("index.md"), ("---\ntitle: Project\npermalink: /\ngrapharch:\n  subject: \
          urn:home\n---\n# Project\n\n[Specification \
          versions](spec-versions.md) [All versions](urn:versions-page) \
          [Versions again](https://example.org/dprod/spec-versions/) \
          [Concept](https://example.org/dprod/spec/#shape) \
-         [Elsewhere](https://example.org/about/)\n",
-    )
+         [Elsewhere](https://example.org/about/)\n").as_ref())
     .await?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, edit(r#"
+    async_fs_io::write_bytes(&definitions, (edit(r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix doap: <http://usefulinc.com/ns/doap#> .
@@ -42,7 +40,7 @@ async fn publish_with(
 <urn:develop> a doap:Version; ga:order 2; dct:title "Develop (latest)"; dct:identifier "develop"; doap:branch "develop"; dcat:accessURL <https://example.org/dprod/spec/develop/>; ga:advertised true .
 <urn:preview> a doap:Version; dct:title "ballot/4"; dct:identifier "ballot-4"; doap:branch "ballot/4"; ga:publicationStatus "Unstandardized pull request preview"; dcat:accessURL <https://preview.example.org/dprod/spec/>; ga:advertised true .
 <urn:hidden> a doap:Version; dct:title "merged-branch"; dct:identifier "merged-branch"; doap:branch "merged-branch"; dcat:accessURL <https://old.example.org/dprod/spec/>; ga:advertised false .
-"#)).await?;
+"#)).as_ref()).await?;
     let collected = website::collect(
         source.path(),
         &definitions,

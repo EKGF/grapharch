@@ -64,7 +64,7 @@ impl Collector for W3cSpecificationFile {
     fn identity(&self) -> Result<SourceIdentity<'_>> { self.input.identity() }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let mut file = tokio::fs::File::open(&self.input.path)
+        let mut file = async_fs_io::AsyncFile::open(&self.input.path)
             .await?
             .take(2 * 1024 * 1024 + 1);
         let mut bytes = Vec::new();

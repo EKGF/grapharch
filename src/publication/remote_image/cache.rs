@@ -143,8 +143,8 @@ impl RemoteImageCache {
     ) -> Result<CachedImage> {
         let digest = hex::encode(Sha256::digest(bytes));
         let fetched = Utc::now();
-        tokio::fs::create_dir_all(self.dir.join("blobs")).await?;
-        tokio::fs::create_dir_all(self.dir.join("sources")).await?;
+        async_fs_io::ensure_dir(self.dir.join("blobs")).await?;
+        async_fs_io::ensure_dir(self.dir.join("sources")).await?;
         write_atomic(&self.blob(&digest), bytes).await?;
         let subject = NamedNode::new(format!("urn:sha256:{digest}"))?;
         let mut serializer = RdfSerializer::from_format(RdfFormat::NTriples)
@@ -190,8 +190,8 @@ impl RemoteImageCache {
 
 async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
-    tokio::fs::write(&temporary, bytes).await?;
-    tokio::fs::rename(&temporary, path).await?;
+    async_fs_io::write_bytes(&temporary, bytes).await?;
+    async_fs_io::rename(&temporary, path).await?;
     Ok(())
 }
 

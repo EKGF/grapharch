@@ -80,12 +80,12 @@ impl SpecificationBuild {
                      need definitions that name their collectors",
                     project.relative
                 );
-                let source = if tokio::fs::try_exists(root.join(".git")).await?
-                {
-                    FamilySource::LocalRepository(root)
-                } else {
-                    FamilySource::Directory(root)
-                };
+                let source =
+                    if async_fs_io::try_exists(root.join(".git")).await? {
+                        FamilySource::LocalRepository(root)
+                    } else {
+                        FamilySource::Directory(root)
+                    };
                 let built = Box::pin(collect_discovered_from(
                     Dataset::memory()?,
                     source,

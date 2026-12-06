@@ -185,11 +185,12 @@ pub(super) async fn configuration(
         );
         let path = parent.join(path);
         ensure!(
-            tokio::fs::metadata(&path).await?.len() <= 4 * 1024 * 1024,
+            async_fs_io::metadata(&path).await?.len() <= 4 * 1024 * 1024,
             "version inventory exceeds 4 MiB"
         );
-        let inventory: Inventory =
-            serde_json::from_slice(&tokio::fs::read(path).await?)?;
+        let inventory: Inventory = serde_json::from_slice(
+            &async_fs_io::read_bounded(path, 4 * 1024 * 1024).await?,
+        )?;
         chrono::DateTime::parse_from_rfc3339(&inventory.observed_at)
             .context("version inventory needs an observation timestamp")?;
         ensure!(

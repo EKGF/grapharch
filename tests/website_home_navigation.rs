@@ -33,21 +33,25 @@ async fn root_home_precedes_alphabetical_pages_unless_order_is_explicit()
     ] {
         let input = tempfile::tempdir()?;
         let out = tempfile::tempdir()?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             input.path().join(home_path),
-            format!("---\ntitle: Zulu home\n{hints}---\n# Zulu home\n"),
+            (format!("---\ntitle: Zulu home\n{hints}---\n# Zulu home\n"))
+                .as_ref(),
         )
         .await?;
-        tokio::fs::write(input.path().join("guide.md"), "# Alpha guide\n")
-            .await?;
+        async_fs_io::write_bytes(
+            input.path().join("guide.md"),
+            ("# Alpha guide\n").as_ref(),
+        )
+        .await?;
         let config = input.path().join("project.ttl");
-        tokio::fs::write(&config, CONFIG).await?;
+        async_fs_io::write_bytes(&config, (CONFIG).as_ref()).await?;
         let built =
             website::collect(input.path(), &config, "urn:p", "urn:t", 2)
                 .await?;
         let archive = out.path().join("kg.nq");
         built.dataset.export(archive.clone()).await?;
-        tokio::fs::remove_dir_all(input.path()).await?;
+        async_fs_io::remove_dir_all(input.path()).await?;
         let restored = Dataset::memory()?;
         restored.import(archive).await?;
         let PublishOutcome::Published(site) = Publisher::new(restored)

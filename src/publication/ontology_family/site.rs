@@ -114,7 +114,7 @@ impl FamilySite {
                 }
                 scan.materialize_documentation(&selected, tree.path())
                     .await?;
-                let root = tokio::fs::canonicalize(tree.path()).await?;
+                let root = async_fs_io::canonicalize(tree.path()).await?;
                 let collectors =
                     Self::pinned(&root, scan, view, project).await?;
                 (collectors, Some(tree))

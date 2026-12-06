@@ -46,7 +46,7 @@ impl Directory {
         let mut selected = None;
         for name in [".pages", ".pages.yaml"] {
             let path = directory.join(name);
-            match tokio::fs::symlink_metadata(&path).await {
+            match async_fs_io::symlink_metadata(&path).await {
                 Ok(metadata) => {
                     ensure!(
                         metadata.is_file(),
@@ -59,15 +59,15 @@ impl Directory {
                     );
                     selected = Some(path);
                 },
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                },
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
                 Err(error) => return Err(error.into()),
             }
         }
         let file = selected.unwrap_or_else(|| directory.join(".pages"));
         let mut source = super::super::page::source_path(root, &file)?;
         let (mut body, hints, explicit) =
-            match tokio::fs::symlink_metadata(&file).await {
+            match async_fs_io::symlink_metadata(&file).await {
                 Ok(metadata) => {
                     ensure!(
                         metadata.is_file(),
@@ -88,22 +88,25 @@ impl Directory {
                     );
                     (body, hints, true)
                 },
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+                {
                     (String::new(), Hints::default(), false)
                 },
                 Err(error) => return Err(error.into()),
             };
         let mut available = BTreeSet::new(); // bounded: 512 entries per directory.
-        let mut entries = tokio::fs::read_dir(directory).await?;
+        let mut entries = async_fs_io::DirectoryReader::open(directory).await?;
         let mut visited = 0;
-        while let Some(entry) = entries.next_entry().await? {
+        while let Some(entry) = entries.next().await? {
             visited += 1;
             ensure!(
                 visited <= 4096,
                 "navigation discovery exceeds 4096 directory entries"
             );
             let name = entry
-                .file_name()
+                .name()
+                .to_owned()
                 .to_str()
                 .ok_or_else(|| {
                     anyhow::anyhow!("navigation names must be UTF-8")
@@ -112,24 +115,32 @@ impl Directory {
             if name.starts_with(['.', '_']) {
                 continue;
             }
-            let kind = entry.file_type().await?;
-            if exclusions.excludes(&entry.path(), EntryKind::of(kind.is_dir()))
-            {
+            let kind = entry.kind();
+            if exclusions.excludes(
+                entry.path(),
+                EntryKind::of(matches!(
+                    kind,
+                    async_fs_io::DirectoryEntryKind::Directory
+                )),
+            ) {
                 continue;
             }
-            if kind.is_dir() &&
-                !super::discovery::has_markdown(&entry.path(), exclusions)
+            if matches!(kind, async_fs_io::DirectoryEntryKind::Directory) &&
+                !super::discovery::has_markdown(entry.path(), exclusions)
                     .await?
             {
                 continue;
             }
-            if kind.is_dir() ||
+            if matches!(kind, async_fs_io::DirectoryEntryKind::Directory) ||
                 entry
                     .path()
                     .extension()
                     .is_some_and(|extension| extension == "md")
             {
-                ensure!(!kind.is_symlink(), "navigation rejects symlinks");
+                ensure!(
+                    !matches!(kind, async_fs_io::DirectoryEntryKind::Symlink),
+                    "navigation rejects symlinks"
+                );
                 ensure!(
                     available.len() < 512,
                     "navigation directory exceeds 512 items"
@@ -205,11 +216,15 @@ impl Directory {
                         .all(|part| matches!(part, Component::Normal(_))),
                 "navigation path must be relative without traversal"
             );
-            let kind = match tokio::fs::symlink_metadata(directory.join(&path))
-                .await
+            let kind = match async_fs_io::symlink_metadata(
+                directory.join(&path),
+            )
+            .await
             {
                 Ok(metadata) => EntryKind::of(metadata.is_dir()),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+                {
                     EntryKind::File
                 },
                 Err(error) => return Err(error.into()),
@@ -218,11 +233,11 @@ impl Directory {
                 continue;
             }
             ensure!(
-                tokio::fs::try_exists(directory.join(&path)).await?,
+                async_fs_io::try_exists(directory.join(&path)).await?,
                 "navigation source does not exist: {path}"
             );
             let path = directory.join(path);
-            if tokio::fs::symlink_metadata(&path).await?.is_dir() &&
+            if async_fs_io::symlink_metadata(&path).await?.is_dir() &&
                 !super::discovery::has_markdown(&path, exclusions).await?
             {
                 continue;

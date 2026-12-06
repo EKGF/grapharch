@@ -37,7 +37,7 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
             }
         })
         .unwrap_or_default();
-    tokio::fs::write(&config, format!(r#"
+    async_fs_io::write_bytes(&config, (format!(r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:p> a ga:Project; dct:title "Example"; ga:repository <https://github.com/{owner}/example>; ga:target <urn:site> .
@@ -46,18 +46,16 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
 <https://github.com/custom-org> ga:defaultWebsiteTheme ga:ReaderTheme .
 {facts}
 {chrome}
-"#)).await?;
-    tokio::fs::write(
-        source.path().join("index.md"),
-        if owner == "with-hero" {
+"#)).as_ref()).await?;
+    async_fs_io::write_bytes(
+        source.path().join("index.md"), (if owner == "with-hero" {
             "---\ngrapharch:\n  hero: introduction\n---\n# Example\n\nA \
              guide.\n"
         } else if owner == "with-remote-image" {
             "# Example\n\n[![Package version](https://img.shields.io/badge/version-1.0-blue)](https://example.org/package)\n"
         } else {
             "# Example\n\nA guide.\n"
-        },
-    )
+        }).as_ref())
     .await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:site", 2)
@@ -190,10 +188,10 @@ async fn automatic_build_selects_the_same_named_repository_theme() -> Result<()>
     use grapharch::publication::quick_build::{BuildOptions, BuildRequest};
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("Cargo.toml"), "[package]\nname=\"theme-example\"\nversion=\"1.0.0\"\nrepository=\"https://github.com/legra-ai/theme-example\"\n").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(source.path().join("Cargo.toml"), ("[package]\nname=\"theme-example\"\nversion=\"1.0.0\"\nrepository=\"https://github.com/legra-ai/theme-example\"\n").as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("README.md"),
-        "# Theme example\n\nA guide.\n",
+        ("# Theme example\n\nA guide.\n").as_ref(),
     )
     .await?;
     let (dataset, plan) = BuildRequest {

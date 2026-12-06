@@ -113,15 +113,17 @@ ex:omg-authority a <https://ekgf.org/ontology/artifact-governance#Authority> ; <
         .map(|p| p.manifest.input_revision.as_str())
         .collect();
     assert_eq!(revisions.len(), 1);
-    let community = tokio::fs::read_to_string(typst_source(
-        output,
-        &output.join("pdf/ekgf-spec-dprod.pdf"),
-    )?)
+    let community = tokio::fs::read_to_string(
+        typst_source(output, &output.join("pdf/ekgf-spec-dprod.pdf")).await?,
+    )
     .await?;
-    let submission = tokio::fs::read_to_string(typst_source(
-        output,
-        &output.join("pdf/omg-submission-dprod.pdf"),
-    )?)
+    let submission = tokio::fs::read_to_string(
+        typst_source(
+            output,
+            &output.join("pdf/omg-submission-dprod.pdf"),
+        )
+        .await?,
+    )
     .await?;
     for body in [&community, &submission] {
         assert!(body.contains("managed, and governed collection of data"));
@@ -192,7 +194,7 @@ ex:edition-links a ga:MetadataRow ; ga:order 3 ; ga:field "custom" ;
 "##,
         include_str!("../examples/specification/project.ttl")
     );
-    tokio::fs::write(&path, fixture).await?;
+    async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let project = "urn:specification:project";
     let dataset = Dataset::memory()?;
     let (writer, worker) =

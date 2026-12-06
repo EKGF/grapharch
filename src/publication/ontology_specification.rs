@@ -85,7 +85,7 @@ async fn build(
     source: &str,
     members: &[PathBuf],
 ) -> Result<()> {
-    let path = tokio::fs::canonicalize(root.join(source)).await?;
+    let path = async_fs_io::canonicalize(root.join(source)).await?;
     ensure!(
         path.starts_with(root),
         "ontologySource escapes documentation root"

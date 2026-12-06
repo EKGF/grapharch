@@ -12,34 +12,37 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
 -> Result<()> {
     let input = tempfile::tempdir()?;
     let settings = input.path().join("project.ttl");
-    tokio::fs::write(&settings, r#"
+    async_fs_io::write_bytes(&settings, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Example project"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfProjectTheme .
 <urn:target> a ga:Target; dct:title "Project website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:thisVersion <https://example.org/project/> .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         input.path().join("index.md"),
-        "---\ntitle: Home\ndescription: A project & its purpose.\npermalink: \
-         /\ngrapharch:\n  subject: urn:home\n---\n# Example project\n\nAn \
-         introduction.\n\n[Get started](guide.md)\n\n## Benefits\n\n### First \
-         benefit\n\nA source-owned explanation.\n\n### Second \
-         benefit\n\nAnother explanation.\n\n## Next steps\n\n[Read the \
-         guide](guide.md)\n",
+        ("---\ntitle: Home\ndescription: A project & its \
+          purpose.\npermalink: /\ngrapharch:\n  subject: urn:home\n---\n# \
+          Example project\n\nAn introduction.\n\n[Get \
+          started](guide.md)\n\n## Benefits\n\n### First benefit\n\nA \
+          source-owned explanation.\n\n### Second benefit\n\nAnother \
+          explanation.\n\n## Next steps\n\n[Read the guide](guide.md)\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         input.path().join("guide.md"),
-        "---\ntitle: Guide\ndescription: Practical guidance.\npermalink: \
-         /guide/\ngrapharch:\n  subject: urn:guide\n---\n[Home](index.md)\n",
+        ("---\ntitle: Guide\ndescription: Practical guidance.\npermalink: \
+          /guide/\ngrapharch:\n  subject: urn:guide\n---\n[Home](index.md)\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         input.path().join("hidden.md"),
-        "---\ntitle: Hidden\npermalink: /hidden/\nnav_exclude: \
-         true\ngrapharch:\n  subject: urn:hidden\n---\n# Hidden\n",
+        ("---\ntitle: Hidden\npermalink: /hidden/\nnav_exclude: \
+          true\ngrapharch:\n  subject: urn:hidden\n---\n# Hidden\n")
+            .as_ref(),
     )
     .await?;
     let collected = website::collect(
@@ -123,15 +126,16 @@ async fn malformed_canonical_bases_fail_publication() -> Result<()> {
     ] {
         let input = tempfile::tempdir()?;
         let settings = input.path().join("project.ttl");
-        tokio::fs::write(&settings, format!(r#"@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+        async_fs_io::write_bytes(&settings, (format!(r#"@prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Example"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile .
-<urn:target> a ga:Target; dct:title "Website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:thisVersion <{base}> ."#)).await?;
-        tokio::fs::write(
+<urn:target> a ga:Target; dct:title "Website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:thisVersion <{base}> ."#)).as_ref()).await?;
+        async_fs_io::write_bytes(
             input.path().join("index.md"),
-            "---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
-             urn:home\n---\n# Home\n",
+            ("---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
+              urn:home\n---\n# Home\n")
+                .as_ref(),
         )
         .await?;
         let collected = website::collect(

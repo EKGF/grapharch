@@ -104,7 +104,7 @@ impl Collector for PublishedArtifactFile {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let mut file = tokio::fs::File::open(&self.path).await?;
+        let mut file = async_fs_io::AsyncFile::open(&self.path).await?;
         if self.pdf {
             let mut magic = [0; 5];
             file.read_exact(&mut magic).await?;

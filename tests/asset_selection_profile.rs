@@ -9,7 +9,8 @@ use {
 
 async fn recorded_selector() -> Result<String> {
     let path = std::env::var("GRAPHARCH_ASSET_PROFILE_TRACE")?;
-    let mut lines = BufReader::new(tokio::fs::File::open(path).await?).lines();
+    let mut lines =
+        BufReader::new(async_fs_io::AsyncFile::open(path).await?).lines();
     let mut selected = None;
     // bounded: Dataset SELECT text is capped at 64 KiB; retain one query only.
     while let Some(line) = lines.next_line().await? {
@@ -62,7 +63,7 @@ async fn guarded_selector_matches_the_captured_plan_without_replaying_the_slow_j
     let expected: usize =
         std::env::var("GRAPHARCH_ASSET_PROFILE_EXPECTED_ASSETS")?.parse()?;
     let old = recorded_selector().await?;
-    let file = tokio::fs::File::open(std::env::var(
+    let file = async_fs_io::AsyncFile::open(std::env::var(
         "GRAPHARCH_ASSET_PROFILE_NEW_QUERY",
     )?)
     .await?;

@@ -58,7 +58,7 @@ pub(super) async fn write_logo(
     }
     let logo = logo(plan).await?;
     let name = format!("{LOGO}.{}", logo.extension);
-    tokio::fs::write(stage.join(&name), &logo.bytes).await?;
+    async_fs_io::write_bytes(stage.join(&name), &logo.bytes).await?;
     Ok(Some(name))
 }
 

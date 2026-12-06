@@ -1,6 +1,7 @@
 use {
+    async_fs_io::AsyncFile as File,
     std::path::Path,
-    tokio::{fs::File, io::AsyncReadExt},
+    tokio::io::AsyncReadExt,
 }; // for read_to_end()
 
 /// Asynchronously reads the content of a local file into a string.

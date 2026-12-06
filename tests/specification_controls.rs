@@ -65,9 +65,9 @@ async fn compact_contents_controls_keep_accessible_names_and_grouping()
     );
     assert!(html.contains("button.addEventListener('click'"));
     if let Ok(destination) = std::env::var("GRAPHARCH_CONTROLS_REVIEW") {
-        tokio::fs::create_dir_all(&destination).await?;
+        async_fs_io::ensure_dir(&destination).await?;
         for name in ["index.html", "style.css"] {
-            tokio::fs::copy(
+            async_fs_io::copy(
                 directory.join(name),
                 Path::new(&destination).join(name),
             )

@@ -238,7 +238,7 @@ async fn publish(ontology: &str, extra: &str) -> Result<(String, String)> {
         anyhow::Ok(())
     });
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("project.ttl"), format!(r##"
+    async_fs_io::write_bytes(source.path().join("project.ttl"), (format!(r##"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
 @prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
@@ -255,16 +255,17 @@ async fn publish(ontology: &str, extra: &str) -> Result<(String, String)> {
 <https://example.org/ont/> gov:inFamily <urn:http:family>;
     sh:declare [sh:prefix "ex"; sh:namespace "https://example.org/ont/"], [sh:prefix "other"; sh:namespace "https://example.org/other/"] .
 {extra}
-"##)).await?;
-    tokio::fs::write(
+"##)).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("showcase.ttl"),
-        format!(
+        (format!(
             "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
              .\n<urn:test:showcase> a ga:Showcase ; ga:definitionsPath \
              \"project.ttl\" ; ga:showcaseProject <urn:http:project> ; \
              ga:showcaseTargets ( <urn:http:target> <urn:http:review> ) ; \
              ga:rdfDocument <{url}> .\n<{url}> ga:format \"text/turtle\" .\n"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let cache = tempfile::tempdir()?;

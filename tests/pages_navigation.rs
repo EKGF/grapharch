@@ -20,7 +20,7 @@ async fn indexless_sections_and_wildcards_before_explicit_paths() -> Result<()>
 
 async fn check_navigation(with_index: bool) -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("concepts")).await?;
+    async_fs_io::create_dir(source.path().join("concepts")).await?;
     for (path, text) in [
         ("index.md", "---\ntitle: Home\n---\n# Home\n"),
         (
@@ -34,25 +34,27 @@ async fn check_navigation(with_index: bool) -> Result<()> {
         ),
     ] {
         if with_index || path != "concepts/index.md" {
-            tokio::fs::write(source.path().join(path), text).await?;
+            async_fs_io::write_bytes(source.path().join(path), (text).as_ref())
+                .await?;
         }
     }
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join(".pages.yaml"),
-        "nav:\n- Introduction: index.md\n- Learn: concepts\n",
+        ("nav:\n- Introduction: index.md\n- Learn: concepts\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("concepts/.pages.yaml"),
-        if with_index {
+        (if with_index {
             "nav:\n- index.md\n- B first: b.md\n- a.md\n"
         } else {
             "nav:\n- ...\n- B last: b.md\n"
-        },
+        })
+        .as_ref(),
     )
     .await?;
     let defs = source.path().join("project.ttl");
-    tokio::fs::write(&defs, r#"
+    async_fs_io::write_bytes(&defs, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "A documentation site"; ga:target <urn:target>; ga:collector <urn:pages> .
@@ -60,7 +62,7 @@ async fn check_navigation(with_index: bool) -> Result<()> {
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:scope> a ga:Scope .
 <urn:profile> a ga:Profile; ga:layout "documentation" .
-"#).await?;
+"#).as_ref()).await?;
     let built = website::collect(
         source.path(),
         &defs,
@@ -134,32 +136,36 @@ async fn check_navigation(with_index: bool) -> Result<()> {
 async fn excluded_generated_sources_do_not_enter_navigation_discovery()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("docs/generated")).await?;
-    tokio::fs::write(source.path().join("docs/index.md"), "# Home").await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("docs/generated")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("docs/index.md"),
+        ("# Home").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("docs/.pages.yaml"),
-        "nav:\n- index.md\n- generated\n- ...\n",
+        ("nav:\n- index.md\n- generated\n- ...\n").as_ref(),
     )
     .await?;
     for index in 0..513 {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(format!("docs/generated/{index}.md")),
-            "# Excluded generated page",
+            ("# Excluded generated page").as_ref(),
         )
         .await?;
     }
-    tokio::fs::create_dir_all(source.path().join("docs/assets/nested")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("docs/assets/nested")).await?;
+    async_fs_io::write_bytes(
         source.path().join("docs/assets/nested/icon.txt"),
-        "not documentation",
+        ("not documentation").as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>.
+    async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>.
 <urn:p> a ga:Project; ga:contentSource "docs"; ga:excludeSourcePath "generated"; ga:collector <urn:n>; ga:target <urn:t>.
 <urn:n> a ga:CollectorUse; ga:collectorType ga:DocumentationNavigationCollector; ga:source "docs"; ga:navigationProfile <urn:f>.
 <urn:t> a ga:Target; ga:scope <urn:s>; ga:profile <urn:f>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site".
-<urn:s> a ga:Scope. <urn:f> a ga:Profile; ga:layout "documentation"."#).await?;
+<urn:s> a ga:Scope. <urn:f> a ga:Profile; ga:layout "documentation"."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let output = tempfile::tempdir()?;

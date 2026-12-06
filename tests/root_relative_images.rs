@@ -13,26 +13,26 @@ async fn site_root_image_paths_are_retained_independently_of_page_depth()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("assets")).await?;
-    tokio::fs::create_dir_all(source.path().join("nested")).await?;
-    tokio::fs::write(source.path().join("assets/icon.svg"),r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="8"/></svg>"#).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("assets")).await?;
+    async_fs_io::ensure_dir(source.path().join("nested")).await?;
+    async_fs_io::write_bytes(source.path().join("assets/icon.svg"), (r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="8"/></svg>"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Home\n\n![Icon](/assets/icon.svg)",
+        ("# Home\n\n![Icon](/assets/icon.svg)").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("nested/page.md"),
-        "# Page\n\n![Icon](/assets/icon.svg)",
+        ("# Page\n\n![Icon](/assets/icon.svg)").as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config,r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).await?;
+    async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let archive = output.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored)
@@ -61,10 +61,10 @@ async fn root_relative_images_require_an_authorized_root_and_cannot_escape()
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let site = root.path().join("site");
-    tokio::fs::create_dir(&site).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(&site).await?;
+    async_fs_io::write_bytes(
         root.path().join("outside.svg"),
-        r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#,
+        (r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#).as_ref(),
     )
     .await?;
     let source = site.join("index.md");
@@ -73,9 +73,10 @@ async fn root_relative_images_require_an_authorized_root_and_cannot_escape()
         ("/../outside.svg", true),
         ("//example.org/outside.svg", true),
     ] {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &source,
-            format!("---\ntitle: Safety\n---\n![Image]({destination})"),
+            (format!("---\ntitle: Safety\n---\n![Image]({destination})"))
+                .as_ref(),
         )
         .await?;
         let dataset = Dataset::memory()?;

@@ -35,7 +35,7 @@ impl FletcherFile {
         root: &Path,
         view: &RevisionView,
     ) -> Result<Self> {
-        let root = tokio::fs::canonicalize(root).await?;
+        let root = async_fs_io::canonicalize(root).await?;
         let content = crate::publication::website::discovery::content_root(
             &root,
             view,
@@ -69,12 +69,12 @@ impl FletcherFile {
                 relative.extension().is_some_and(|ext| ext == "typ"),
             "Fletcher source must be a project-relative .typ file"
         );
-        let file = tokio::fs::canonicalize(root.join(relative))
+        let file = async_fs_io::canonicalize(root.join(relative))
             .await
             .with_context(|| format!("resolve Fletcher source {source}"))?;
         ensure!(
             file.starts_with(&content) &&
-                tokio::fs::metadata(&file).await?.is_file(),
+                async_fs_io::metadata(&file).await?.is_file(),
             "Fletcher source must be a regular file inside the project root"
         );
         Ok(Self {
@@ -214,7 +214,7 @@ pub(crate) async fn collect_requested(
              33"
         ))
         .await?;
-    let root = tokio::fs::canonicalize(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     let processor = identity("markdown-typst-collector", &[project]);
     let mut count = 0;
     while let Some(row) = rows.next().await? {

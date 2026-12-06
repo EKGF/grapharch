@@ -499,9 +499,9 @@ impl Publisher {
                         crate::publication::theme::Builtin::Specification,
                     )
                     .await?;
-                tokio::fs::write(
+                async_fs_io::write_bytes(
                     stage.path.join("style.css"),
-                    format!(
+                    (format!(
                         "{style}\n{}\n{}\n{}\n{keywords}",
                         concat!(
                             include_str!("callouts.css"),
@@ -516,14 +516,15 @@ impl Publisher {
                         } else {
                             ""
                         }
-                    ),
+                    ))
+                    .as_ref(),
                 )
                 .await?;
             }
             if let Some(name) = &plan.pdf_file {
                 let pdf = if let Some((_, catalog)) = &website_files {
                     ensure!(
-                        !tokio::fs::try_exists(stage.path.join(name)).await?,
+                        !async_fs_io::try_exists(stage.path.join(name)).await?,
                         "website PDF route conflicts with a published \
                          resource: {name}"
                     );
@@ -531,7 +532,8 @@ impl Publisher {
                 } else {
                     self.compile(&stage.path).await?
                 };
-                tokio::fs::write(stage.path.join(name), pdf).await?;
+                async_fs_io::write_bytes(stage.path.join(name), (pdf).as_ref())
+                    .await?;
             }
             let mut manifest = plan.manifest(job);
             if let Some((files, _)) = website_files {
@@ -558,8 +560,11 @@ impl Publisher {
                 metadata.len() as u64 <= files::METADATA_LIMIT,
                 "publication manifest exceeds byte budget"
             );
-            tokio::fs::write(stage.path.join("manifest.yaml"), metadata)
-                .await?;
+            async_fs_io::write_bytes(
+                stage.path.join("manifest.yaml"),
+                (metadata).as_ref(),
+            )
+            .await?;
             if !files::promote(
                 stage.path.clone(),
                 destination.clone(),

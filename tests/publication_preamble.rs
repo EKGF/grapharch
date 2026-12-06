@@ -14,7 +14,7 @@ async fn preamble_collector_extracts_only_legal_content_and_rejects_executable_m
     };
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("template.html");
-    tokio::fs::write(&path, r#"<script>template machinery</script><details class="preamble-section"><summary>Preamble</summary><p>Complete copyright notice.</p><p class="section-title">LICENSES</p><ol><li>Keep all notices.</li></ol></details>{% for cls in classes %}"#).await?;
+    async_fs_io::write_bytes(&path, (r#"<script>template machinery</script><details class="preamble-section"><summary>Preamble</summary><p>Complete copyright notice.</p><p class="section-title">LICENSES</p><ol><li>Keep all notices.</li></ol></details>{% for cls in classes %}"#).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
@@ -48,7 +48,7 @@ async fn preamble_collector_extracts_only_legal_content_and_rejects_executable_m
     assert!(body.contains("LICENSES"));
     assert!(body.contains("Keep all notices."));
     assert!(!body.contains("template machinery") && !body.contains("{%"));
-    tokio::fs::write(&path, r#"<details class="preamble-section"><summary>Preamble</summary><script>unsafe()</script></details>"#).await?;
+    async_fs_io::write_bytes(&path, (r#"<details class="preamble-section"><summary>Preamble</summary><script>unsafe()</script></details>"#).as_ref()).await?;
     assert!(collector.collect(&writer).await.is_err());
     assert!(dataset.ensure_ready("urn:legal:project").await.is_err());
     drop(writer);
@@ -128,11 +128,11 @@ async fn render_notices(
     source.push_str(extra);
     source.push_str(theme_definitions);
     source.push_str(&format!("\nex:profile ga:theme {theme} .\n"));
-    tokio::fs::write(&path, source).await?;
+    async_fs_io::write_bytes(&path, (source).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let archive = temp.path().join("graph.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_file(path).await?;
+    async_fs_io::remove_file(path).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)

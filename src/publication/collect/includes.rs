@@ -55,12 +55,12 @@ impl Expansion {
             }))
             .chain(extra.iter().map(PathBuf::as_path))
         {
-            let canonical = tokio::fs::canonicalize(root).await?;
+            let canonical = async_fs_io::canonicalize(root).await?;
             if !roots.contains(&canonical) {
                 roots.push(canonical);
             }
         }
-        let source = tokio::fs::canonicalize(&input.path).await?;
+        let source = async_fs_io::canonicalize(&input.path).await?;
         let mut state = State {
             roots,
             active: vec![source.clone()],
@@ -136,7 +136,7 @@ impl State {
                 let mut selected = None;
                 for root in &self.roots {
                     let candidate = root.join(&path);
-                    match tokio::fs::canonicalize(&candidate).await {
+                    match async_fs_io::canonicalize(&candidate).await {
                         Ok(canonical) => {
                             ensure!(
                                 canonical.starts_with(root),
@@ -151,8 +151,8 @@ impl State {
                             selected = Some(canonical);
                         },
                         Err(error)
-                            if error.kind() == std::io::ErrorKind::NotFound => {
-                        },
+                            if error.kind() ==
+                                Some(std::io::ErrorKind::NotFound) => {},
                         Err(error) => return Err(error.into()),
                     }
                 }
@@ -170,7 +170,7 @@ impl State {
                 );
                 self.count += 1;
                 let mut raw = String::new();
-                tokio::fs::File::open(&path)
+                async_fs_io::AsyncFile::open(&path)
                     .await?
                     .take(262145)
                     .read_to_string(&mut raw)

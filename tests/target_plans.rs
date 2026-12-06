@@ -89,7 +89,7 @@ async fn missing_references_and_overlapping_destinations_fail_explicitly()
         } else {
             source.push_str(suffix);
         }
-        tokio::fs::write(&path, source).await?;
+        async_fs_io::write_bytes(&path, (source).as_ref()).await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
@@ -128,7 +128,7 @@ async fn a_reference_to_profile_content_excluded_by_scope_is_rejected()
          ex:authored .",
         include_str!("fixtures/publication/projects.ttl")
     );
-    tokio::fs::write(&path, source).await?;
+    async_fs_io::write_bytes(&path, (source).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(project, "urn:collector:definitions", path)?
@@ -163,12 +163,13 @@ async fn ambiguous_placement_and_fragment_order_are_rejected()
         let project = "urn:example:ontology-project";
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("project.ttl");
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &path,
-            format!(
+            (format!(
                 "{}\n{suffix}",
                 include_str!("fixtures/publication/projects.ttl")
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
         let dataset = Dataset::memory()?;

@@ -32,21 +32,20 @@ impl Site {
     async fn publish(theme: &str, target: &str, extra: &str) -> Result<Self> {
         let source = tempfile::tempdir()?;
         let definitions = source.path().join("project.ttl");
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             &definitions,
-            format!(
+            (format!(
                 "{}\n{extra}\n",
                 DEFINITIONS
                     .replace("THEME", theme)
                     .replace("TARGET", target)
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
-        tokio::fs::write(
-            source.path().join("index.md"),
-            "---\ntitle: Home\npermalink: /\n---\n# Example\n\nSee \
-             [the example](https://example.org/).\n",
-        )
+        async_fs_io::write_bytes(
+            source.path().join("index.md"), ("---\ntitle: Home\npermalink: /\n---\n# Example\n\nSee \
+             [the example](https://example.org/).\n").as_ref())
         .await?;
         let collected = website::collect(
             source.path(),

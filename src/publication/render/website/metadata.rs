@@ -119,7 +119,8 @@ impl Metadata {
             ));
         }
         sitemap.push_str("</urlset>");
-        tokio::fs::write(stage.join("sitemap.xml"), sitemap).await?;
+        async_fs_io::write_bytes(stage.join("sitemap.xml"), (sitemap).as_ref())
+            .await?;
         files.push("sitemap.xml".into());
         if catalog
             .pages
@@ -129,12 +130,13 @@ impl Metadata {
             // An authored robots.txt is published as-is from the source.
             return Ok(());
         }
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             stage.join("robots.txt"),
-            format!(
+            (format!(
                 "User-agent: *\nAllow: /\nSitemap: {}\n",
                 base.join("sitemap.xml")?
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
         files.push("robots.txt".into());

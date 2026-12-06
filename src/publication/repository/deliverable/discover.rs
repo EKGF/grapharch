@@ -155,15 +155,18 @@ impl Deliverables {
     ) -> Result<Vec<Observation>> {
         let directory = root.join(".github/workflows");
         let mut names = Vec::new(); // bounded: MAX_WORKFLOWS.
-        let mut entries = match tokio::fs::read_dir(&directory).await {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Vec::new());
-            },
-            Err(error) => return Err(error.into()),
-        };
-        while let Some(entry) = entries.next_entry().await? {
-            let name = entry.file_name().to_string_lossy().into_owned();
+        let mut entries =
+            match async_fs_io::DirectoryReader::open(&directory).await {
+                Ok(entries) => entries,
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+                {
+                    return Ok(Vec::new());
+                },
+                Err(error) => return Err(error.into()),
+            };
+        while let Some(entry) = entries.next().await? {
+            let name = entry.name().to_owned().to_string_lossy().into_owned();
             if (name.ends_with(".yml") || name.ends_with(".yaml")) &&
                 names.len() < MAX_WORKFLOWS
             {
@@ -307,9 +310,9 @@ fn manifest_name(ecosystem: Ecosystem) -> &'static str {
 /// The file at `path`, or `None` when it is not a regular file.
 async fn read(root: &Path, path: &RepositoryPath) -> Result<Option<String>> {
     let full = root.join(path.as_str());
-    let metadata = match tokio::fs::symlink_metadata(&full).await {
+    let metadata = match async_fs_io::symlink_metadata(&full).await {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+        Err(error) if error.kind() == Some(std::io::ErrorKind::NotFound) => {
             return Ok(None);
         },
         Err(error) => return Err(error.into()),
@@ -323,7 +326,7 @@ async fn read(root: &Path, path: &RepositoryPath) -> Result<Option<String>> {
         path.as_str()
     );
     Ok(Some(
-        tokio::fs::read_to_string(&full)
+        async_fs_io::read_string_bounded(&full, MAX_FILE_BYTES as usize)
             .await
             .with_context(|| format!("read {}", path.as_str()))?,
     ))

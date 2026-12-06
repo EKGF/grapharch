@@ -11,6 +11,7 @@ repository = "https://github.com/ekgf/grapharch"
 homepage = "https://ekgf.github.io/grapharch/"
 
 [dependencies]
+async-fs-io = "0.2.11"
 owl-uml-class-diagram = { git = "https://github.com/EKGF/owl-uml-class-diagram.git", branch = "main" }
 owl-uml-class-diagram-svg = { git = "https://github.com/EKGF/owl-uml-class-diagram.git", branch = "main" }
 inference-engine = { version = "=0.1.0-alpha.18", default-features = false }
@@ -28,7 +29,7 @@ url = "2.5.4"
 percent-encoding = "2.3.1"
 roxmltree = "0.21.2"
 xmlparser = "0.13.6"
-tokio-util = "0.7.14"
+tokio-util = { version = "0.7.14", features = ["io-util"] }
 futures = "0.3"
 async-trait = "0.1"
 gix = { version = "0.89.0", default-features = false, features = ["max-performance-safe", "comfort", "sha1", "revision", "blocking-http-transport-reqwest-rust-tls", "worktree-mutation", "status"] }

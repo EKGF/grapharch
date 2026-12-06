@@ -1,11 +1,9 @@
 //! One interpretation endnote for the diagrams actually included in a document.
 use {
     anyhow::Result,
+    async_fs_io::AsyncFile as File,
     pulldown_cmark::{CodeBlockKind, Event, Parser, Tag},
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 pub(super) const ID: &str = "grapharch-diagram-note";
 pub(super) const ROUTE: &str = "diagram-notes.html";

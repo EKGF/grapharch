@@ -15,7 +15,7 @@ impl Staging {
     pub async fn new(destination: &Path) -> Result<Self> {
         let path = destination
             .with_file_name(format!(".grapharch-stage-{}", Uuid::new_v4()));
-        tokio::fs::create_dir(&path).await?;
+        async_fs_io::create_dir(&path).await?;
         Ok(Self { path })
     }
 
@@ -39,7 +39,9 @@ impl Staging {
     async fn cleanup(&self) -> Result<()> {
         match FileRelease::platform().remove_dir_all(&self.path).await {
             Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+            {
                 Ok(())
             },
             Err(error) => {
@@ -57,8 +59,8 @@ impl Drop for Staging {
         let path = self.path.clone();
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(async move {
-                if let Err(error) = tokio::fs::remove_dir_all(&path).await &&
-                    error.kind() != std::io::ErrorKind::NotFound
+                if let Err(error) = async_fs_io::remove_dir_all(&path).await &&
+                    error.kind() != Some(std::io::ErrorKind::NotFound)
                 {
                     tracing::error!(
                         "cannot remove abandoned staging directory {}: {error}",

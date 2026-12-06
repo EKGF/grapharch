@@ -23,17 +23,18 @@ async fn git(path: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8(result.stdout)?.trim().into())
 }
 async fn fixture(root: &Path) -> Result<()> {
-    tokio::fs::create_dir_all(root.join("docs")).await?;
-    tokio::fs::write(root.join("project.ttl"), r#"
+    async_fs_io::ensure_dir(root.join("docs")).await?;
+    async_fs_io::write_bytes(root.join("project.ttl"), (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> . @prefix dct:<http://purl.org/dc/terms/> .
 <urn:site:project> a ga:Project;dct:title "Example documentation";ga:scope <urn:site:scope>;ga:target <urn:site:website> .
 <urn:site:scope> a ga:Scope . <urn:site:profile> a ga:Profile .
 <urn:site:website> a ga:Target;dct:title "Documentation";ga:scope <urn:site:scope>;ga:profile <urn:site:profile>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site" .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         root.join("docs/index.md"),
-        "---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
-         urn:site:home\n---\n# Home\n\nWorking tree documentation.\n",
+        ("---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
+          urn:site:home\n---\n# Home\n\nWorking tree documentation.\n")
+            .as_ref(),
     )
     .await?;
     Ok(())
@@ -73,10 +74,11 @@ async fn website_collection_pins_enclosing_git_repository_and_recent_committers(
     .await?;
     let commit = git(source.path(), &["rev-parse", "HEAD"]).await?;
     git(source.path(), &["tag", "docs-preview"]).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
-         urn:site:home\n---\n# Home\n\nUncommitted documentation update.\n",
+        ("---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
+          urn:site:home\n---\n# Home\n\nUncommitted documentation update.\n")
+            .as_ref(),
     )
     .await?;
     let built = website::collect(
@@ -137,9 +139,9 @@ async fn malformed_enclosing_git_metadata_is_an_error_not_missing_provenance()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     fixture(source.path()).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join(".git"),
-        "malformed Git worktree metadata",
+        ("malformed Git worktree metadata").as_ref(),
     )
     .await?;
     let result = website::collect(

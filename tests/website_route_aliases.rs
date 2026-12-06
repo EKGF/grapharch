@@ -12,19 +12,20 @@ async fn aliases_redirect_to_retained_page_sections_without_sources()
 -> Result<()> {
     let input = tempfile::tempdir()?;
     let out = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         input.path().join("index.md"),
-        "---\naliases:\n  - legacy/\ngrapharch:\n  fragments:\n    section: \
-         urn:section\n---\n# Home\n\n## Section\n\nRetained explanation.\n",
+        ("---\naliases:\n  - legacy/\ngrapharch:\n  fragments:\n    section: \
+          urn:section\n---\n# Home\n\n## Section\n\nRetained explanation.\n")
+            .as_ref(),
     )
     .await?;
     let config = input.path().join("project.ttl");
-    tokio::fs::write(&config, CONFIG).await?;
+    async_fs_io::write_bytes(&config, (CONFIG).as_ref()).await?;
     let built =
         website::collect(input.path(), &config, "urn:p", "urn:t", 2).await?;
     let archive = out.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(input.path()).await?;
+    async_fs_io::remove_dir_all(input.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)
@@ -61,13 +62,13 @@ async fn unsafe_and_colliding_aliases_fail_before_publication() -> Result<()> {
     ] {
         let input = tempfile::tempdir()?;
         let output = tempfile::tempdir()?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             input.path().join("index.md"),
-            format!("---\naliases: [\"{alias}\"]\n---\n# Home\n"),
+            (format!("---\naliases: [\"{alias}\"]\n---\n# Home\n")).as_ref(),
         )
         .await?;
         let config = input.path().join("project.ttl");
-        tokio::fs::write(&config, CONFIG).await?;
+        async_fs_io::write_bytes(&config, (CONFIG).as_ref()).await?;
         let error =
             match website::collect(input.path(), &config, "urn:p", "urn:t", 2)
                 .await

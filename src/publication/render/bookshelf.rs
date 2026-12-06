@@ -18,16 +18,14 @@ use {
         view::RevisionView,
     },
     anyhow::{Result, ensure},
+    async_fs_io::AsyncFile as File,
     serde::{Deserialize, Serialize},
     sha2::{Digest, Sha256},
     std::{
         collections::{HashMap, HashSet},
         path::Path,
     },
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 #[derive(Serialize, Deserialize)]
 struct Book {
@@ -136,7 +134,7 @@ pub(super) fn compiler_digest() -> String {
 }
 async fn file_hash(path: &Path, limit: u64) -> Result<String> {
     use tokio::io::AsyncReadExt;
-    let meta = tokio::fs::symlink_metadata(path).await?;
+    let meta = async_fs_io::symlink_metadata(path).await?;
     ensure!(
         meta.is_file() && !meta.file_type().is_symlink() && meta.len() <= limit,
         "invalid or oversized book artifact"
@@ -157,22 +155,32 @@ async fn file_hash(path: &Path, limit: u64) -> Result<String> {
 }
 async fn old_inventory(directory: &Path) -> Result<HashMap<String, Book>> {
     let manifest = directory.join("manifest.yaml");
-    if !tokio::fs::try_exists(&manifest).await? {
+    if !async_fs_io::try_exists(&manifest).await? {
         return Ok(HashMap::new());
     }
-    let manifest: super::model::PublicationManifest =
-        serde_yaml::from_slice(&tokio::fs::read(manifest).await?)?;
+    let manifest: super::model::PublicationManifest = serde_yaml::from_slice(
+        &async_fs_io::read_bounded(
+            manifest,
+            crate::publication::limits::REFERENCE_INDEX_BYTES,
+        )
+        .await?,
+    )?;
     if !manifest.files.iter().any(|f| f == "books.json") {
         return Ok(HashMap::new());
     }
     let path = directory.join("books.json");
     ensure!(
-        tokio::fs::metadata(&path).await?.len() <=
+        async_fs_io::metadata(&path).await?.len() <=
             crate::publication::limits::REFERENCE_INDEX_BYTES as u64,
         "book inventory exceeds byte budget"
     );
-    let inventory: Inventory =
-        serde_json::from_slice(&tokio::fs::read(path).await?)?;
+    let inventory: Inventory = serde_json::from_slice(
+        &async_fs_io::read_bounded(
+            path,
+            crate::publication::limits::REFERENCE_INDEX_BYTES,
+        )
+        .await?,
+    )?;
     ensure!(
         inventory.version == 1 &&
             inventory.books.len() <=
@@ -259,7 +267,7 @@ pub(super) async fn write(
             active = Some((
                 i,
                 BufWriter::new(
-                    tokio::fs::OpenOptions::new()
+                    async_fs_io::OpenOptions::new()
                         .append(true)
                         .open(stage.join(&books[i].source))
                         .await?,
@@ -360,7 +368,7 @@ pub(super) async fn write(
     }
     for (i, b) in books.iter().enumerate() {
         let mut file = BufWriter::new(
-            tokio::fs::OpenOptions::new()
+            async_fs_io::OpenOptions::new()
                 .append(true)
                 .open(stage.join(&b.source))
                 .await?,
@@ -409,14 +417,18 @@ pub(super) async fn write(
     for (i, b) in books.iter_mut().enumerate() {
         let source = stage.join(&b.source);
         ensure!(
-            tokio::fs::metadata(&source).await?.len() <=
+            async_fs_io::metadata(&source).await?.len() <=
                 crate::publication::limits::TYPST_SOURCE_BYTES,
             "book source exceeds compilation budget"
         );
         let mut hash = Sha256::new();
         hash.update(&compiler);
         hash.update(&assets);
-        let text = tokio::fs::read_to_string(&source).await?;
+        let text = async_fs_io::read_string_bounded(
+            &source,
+            crate::publication::limits::TYPST_SOURCE_BYTES as usize,
+        )
+        .await?;
         b.source_bytes = text.len();
         for line in text.lines() {
             if !line.starts_with("// Revision:") &&
@@ -448,7 +460,7 @@ pub(super) async fn write(
                 "cached book PDF checksum mismatch for {}",
                 b.id
             );
-            tokio::fs::copy(directory.join(pdf), stage.join(pdf)).await?;
+            async_fs_io::copy(directory.join(pdf), stage.join(pdf)).await?;
             b.pdf = Some(pdf.clone());
             b.pdf_digest = Some(digest);
             b.status = "ready".into();
@@ -517,7 +529,9 @@ pub(super) async fn write(
     for book in &books {
         if let Some(pdf) = &book.pdf {
             total_pdf_bytes = total_pdf_bytes
-                .checked_add(tokio::fs::metadata(stage.join(pdf)).await?.len())
+                .checked_add(
+                    async_fs_io::metadata(stage.join(pdf)).await?.len(),
+                )
                 .ok_or_else(|| {
                     anyhow::anyhow!("book PDF byte count overflow")
                 })?;
@@ -555,9 +569,9 @@ pub(super) async fn write(
                     .copied()
             })
             .collect();
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             stage.join(&search),
-            serde_json::to_vec(&search_entries)?,
+            (serde_json::to_vec(&search_entries)?).as_ref(),
         )
         .await?;
         files.push(search.clone());
@@ -590,7 +604,8 @@ pub(super) async fn write(
         bytes.len() <= crate::publication::limits::REFERENCE_INDEX_BYTES,
         "books inventory exceeds byte budget"
     );
-    tokio::fs::write(stage.join("books.json"), bytes).await?;
+    async_fs_io::write_bytes(stage.join("books.json"), (bytes).as_ref())
+        .await?;
     files.push("books.json".into());
     files.sort();
     files.dedup();
@@ -769,7 +784,7 @@ async fn catalogue(
             include_str!("specification/sidebar.js")
         ),
     );
-    tokio::fs::write(stage.join("index.html"), html).await?;
+    async_fs_io::write_bytes(stage.join("index.html"), (html).as_ref()).await?;
     Ok(())
 }
 fn card(html: &mut String, b: &Book) {
@@ -798,7 +813,11 @@ pub(super) async fn manifest_books(
     plan: &Plan,
     stage: &Path,
 ) -> Result<Vec<super::BookPublication>> {
-    let bytes = tokio::fs::read(stage.join("books.json")).await?;
+    let bytes = async_fs_io::read_bounded(
+        stage.join("books.json"),
+        crate::publication::limits::REFERENCE_INDEX_BYTES,
+    )
+    .await?;
     ensure!(
         bytes.len() <= crate::publication::limits::REFERENCE_INDEX_BYTES,
         "book inventory exceeds byte budget"

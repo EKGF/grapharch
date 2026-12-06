@@ -17,12 +17,12 @@ use {
 async fn body(definitions: &str, context: Option<&str>) -> Result<String> {
     let root = tempfile::tempdir()?;
     let file = root.path().join("source.ttl");
-    tokio::fs::write(&file, format!(r#"
+    async_fs_io::write_bytes(&file, (format!(r#"
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct:<http://purl.org/dc/terms/> .
 <urn:test:term> a <http://www.w3.org/2002/07/owl#Class> ;
  rdfs:label "Example"@en ; dct:description "Example description."@en {definitions} .
-"#)).await?;
+"#)).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:test:project", "urn:test:collector", file)?

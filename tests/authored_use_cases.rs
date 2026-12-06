@@ -15,31 +15,38 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("docs/use-case/customer"))
+    async_fs_io::ensure_dir(source.path().join("docs/use-case/customer"))
         .await?;
-    tokio::fs::write(source.path().join("docs/index.md"), "# Catalog\n")
-        .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        source.path().join("docs/index.md"),
+        ("# Catalog\n").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("docs/use-case/customer/index.md"),
-        "---\ntitle: Customer\nsummary: 'A **source-owned** \
-         summary.'\nis-part-of: []\n---\n\nUnique canonical customer prose.\n",
+        ("---\ntitle: Customer\nsummary: 'A **source-owned** \
+          summary.'\nis-part-of: []\n---\n\nUnique canonical customer \
+          prose.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/use-case/customer/identity.md"),
-        "---\ntitle: Identity\nsummary: 'Verify identity.'\nis-part-of: \
-         ['..']\nis-used-in: []\n---\n\nUnique canonical identity prose.\n",
+        ("---\ntitle: Identity\nsummary: 'Verify identity.'\nis-part-of: \
+          ['..']\nis-used-in: []\n---\n\nUnique canonical identity prose.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/use-case/evidence.md"),
-        "---\ntitle: Evidence\nsummary: Reusable source \
-         evidence.\nis-part-of: []\nis-used-in: \
-         ['/customer']\n---\n\nCanonical evidence prose.\n",
+        ("---\ntitle: Evidence\nsummary: Reusable source \
+          evidence.\nis-part-of: []\nis-used-in: \
+          ['/customer']\n---\n\nCanonical evidence prose.\n")
+            .as_ref(),
     )
     .await?;
     let definitions = source.path().join("grapharch.ttl");
-    tokio::fs::write(&definitions, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:contentSource "docs";ga:collector <urn:cases>;ga:target <urn:t>, <urn:pdf>. <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf";ga:scope <urn:s>;ga:profile <urn:f>. <urn:cases> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "docs/use-case". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).await?;
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:contentSource "docs";ga:collector <urn:cases>;ga:target <urn:t>, <urn:pdf>. <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:pdf> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; <https://ekgf.org/ontology/grapharch#publisher> <urn:grapharch:example-authority>;ga:destination "pdf";ga:scope <urn:s>;ga:profile <urn:f>. <urn:cases> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "docs/use-case". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &definitions, "urn:p", "urn:t", 2)
             .await?;
@@ -55,7 +62,7 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
     worker.await??;
     let archive = output.path().join("documentation.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
@@ -131,7 +138,7 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
     assert!(typst.contains("Unique canonical customer prose."));
     assert!(typst.contains("Use-case relationships"));
     assert!(
-        tokio::fs::metadata(pdf.pdf().expect("published PDF edition"))
+        async_fs_io::metadata(pdf.pdf().expect("published PDF edition"))
             .await?
             .len() >
             1000
@@ -151,24 +158,30 @@ async fn invalid_authored_relationships_fail_with_source_evidence() -> Result<()
         ),
     ] {
         let source = tempfile::tempdir()?;
-        tokio::fs::create_dir_all(source.path().join("use-case/root")).await?;
-        tokio::fs::write(source.path().join("index.md"), "# Catalog").await?;
-        tokio::fs::write(
-            source.path().join("use-case/root/index.md"),
-            format!(
-                "---\ntitle: Root\nsummary: Root summary.\nis-part-of: \
-                 ['{parent}']\n---\n\nRoot prose."
-            ),
+        async_fs_io::ensure_dir(source.path().join("use-case/root")).await?;
+        async_fs_io::write_bytes(
+            source.path().join("index.md"),
+            ("# Catalog").as_ref(),
         )
         .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
+            source.path().join("use-case/root/index.md"),
+            (format!(
+                "---\ntitle: Root\nsummary: Root summary.\nis-part-of: \
+                 ['{parent}']\n---\n\nRoot prose."
+            ))
+            .as_ref(),
+        )
+        .await?;
+        async_fs_io::write_bytes(
             source.path().join("use-case/child.md"),
-            "---\ntitle: Child\nsummary: Child summary.\nis-part-of: \
-             ['/root']\n---\n\nChild prose.",
+            ("---\ntitle: Child\nsummary: Child summary.\nis-part-of: \
+              ['/root']\n---\n\nChild prose.")
+                .as_ref(),
         )
         .await?;
         let config = source.path().join("project.ttl");
-        tokio::fs::write(&config, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:collector <urn:c>;ga:target <urn:t>. <urn:c> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "use-case". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).await?;
+        async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:collector <urn:c>;ga:target <urn:t>. <urn:c> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "use-case". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
         let error =
             match website::collect(source.path(), &config, "urn:p", "urn:t", 2)
                 .await
@@ -192,20 +205,25 @@ async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()
 {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("cases")).await?;
-    tokio::fs::write(source.path().join("index.md"), "# Catalog").await?;
+    async_fs_io::create_dir(source.path().join("cases")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("index.md"),
+        ("# Catalog").as_ref(),
+    )
+    .await?;
     for index in 0..130 {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(format!("cases/case-{index}.md")),
-            format!(
+            (format!(
                 "---\ntitle: Case {index}\nsummary: Independent source case \
                  {index}.\nis-part-of: []\n---\n\nAuthored prose {index}."
-            ),
+            ))
+            .as_ref(),
         )
         .await?;
     }
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:collector <urn:c>;ga:target <urn:t>. <urn:c> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "cases". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).await?;
+    async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:collector <urn:c>;ga:target <urn:t>. <urn:c> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "cases". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 4).await?;
     let publisher = Publisher::new(built.dataset)

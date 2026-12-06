@@ -37,7 +37,7 @@ impl OntologyEvidence {
         // bounded: MAX_COPY_BYTES of RDF across the ontology's files.
         let mut triples = Vec::new();
         for file in files {
-            total += tokio::fs::metadata(file).await?.len();
+            total += async_fs_io::metadata(file).await?.len();
             ensure!(
                 total <= MAX_COPY_BYTES,
                 "{} exceeds {MAX_COPY_BYTES} bytes, too large to compare with \
@@ -45,7 +45,9 @@ impl OntologyEvidence {
                 file.display(),
                 vocabulary.label
             );
-            let bytes = tokio::fs::read(file).await?;
+            let bytes =
+                async_fs_io::read_bounded(file, MAX_COPY_BYTES as usize)
+                    .await?;
             triples.extend(Self::parse(file, &bytes)?);
         }
         Ok(Self::of_triples(&triples, ontology, vocabulary))

@@ -26,17 +26,19 @@ fn definitions(path: &str) -> String {
 }
 async fn fixture(body: &[u8]) -> Result<tempfile::TempDir> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "---\ntitle: Guide\ngrapharch:\n  fragment: urn:guide\n---\n# \
-         Guide\n\nEKG and API; `EKG` and EKGs.\n",
+        ("---\ntitle: Guide\ngrapharch:\n  fragment: urn:guide\n---\n# \
+          Guide\n\nEKG and API; `EKG` and EKGs.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(source.path().join("abbreviations.md"), body).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(source.path().join("abbreviations.md"), body)
+        .await?;
+    async_fs_io::write_bytes(
         source.path().join("project.ttl"),
-        definitions("abbreviations.md"),
+        (definitions("abbreviations.md")).as_ref(),
     )
     .await?;
     Ok(source)
@@ -69,7 +71,7 @@ async fn dictionary_source_and_skos_meanings_survive_source_deletion()
     worker.await??;
     let archive = output.path().join("documentation.nq");
     built.dataset.export(archive.clone()).await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let plan_view =
@@ -138,7 +140,7 @@ async fn dictionary_source_and_skos_meanings_survive_source_deletion()
         panic!("PDF required")
     };
     assert!(
-        tokio::fs::metadata(pdf.pdf().expect("published PDF edition"))
+        async_fs_io::metadata(pdf.pdf().expect("published PDF edition"))
             .await?
             .len() >
             1000
@@ -193,9 +195,9 @@ async fn malformed_conflicting_and_oversized_dictionaries_fail() -> Result<()> {
 #[tokio::test]
 async fn dictionary_paths_cannot_escape_the_project_root() -> Result<()> {
     let source = fixture(b"*[EKG]: Enterprise Knowledge Graph\n").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("project.ttl"),
-        definitions("../abbreviations.md"),
+        (definitions("../abbreviations.md")).as_ref(),
     )
     .await?;
     let error = match website::collect(
@@ -220,12 +222,12 @@ async fn dictionary_symlinks_cannot_escape_the_project_root() -> Result<()> {
     let source = fixture(b"*[EKG]: Enterprise Knowledge Graph\n").await?;
     let outside = tempfile::tempdir()?;
     let target = outside.path().join("outside.md");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &target,
-        "*[OUTSIDE]: Outside the authorized root\n",
+        ("*[OUTSIDE]: Outside the authorized root\n").as_ref(),
     )
     .await?;
-    tokio::fs::remove_file(source.path().join("abbreviations.md")).await?;
+    async_fs_io::remove_file(source.path().join("abbreviations.md")).await?;
     tokio::fs::symlink(&target, source.path().join("abbreviations.md")).await?;
     let error = match website::collect(
         source.path(),

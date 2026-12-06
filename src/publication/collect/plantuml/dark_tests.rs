@@ -13,26 +13,26 @@ use {
 #[tokio::test]
 async fn a_dark_rendition_replaces_the_light_theme_include() -> Result<()> {
     let root = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(root.path().join("docs/themes")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(root.path().join("docs/themes")).await?;
+    async_fs_io::write_bytes(
         root.path().join("docs/diagram.puml"),
-        "@startuml\n!include themes/light.puml\nclass A\n@enduml\n",
+        ("@startuml\n!include themes/light.puml\nclass A\n@enduml\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("docs/themes/light.puml"),
-        "' LIGHT\n",
+        ("' LIGHT\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("docs/themes/dark.puml"),
-        "' DARK\n",
+        ("' DARK\n").as_ref(),
     )
     .await?;
     let definitions = root.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+    async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <urn:uml:project> a ga:Project; ga:contentSource "docs"; ga:collector <urn:uml:collector> .
-<urn:uml:collector> a ga:CollectorUse; ga:collectorType ga:PlantUmlFileCollector; ga:source "docs/diagram.puml"; ga:destination "docs/out/diagram.svg"; ga:darkDestination "docs/out/diagram_dark.svg"; ga:lightThemeInclude "docs/themes/light.puml"; ga:darkThemeInclude "docs/themes/dark.puml" ."#).await?;
+<urn:uml:collector> a ga:CollectorUse; ga:collectorType ga:PlantUmlFileCollector; ga:source "docs/diagram.puml"; ga:destination "docs/out/diagram.svg"; ga:darkDestination "docs/out/diagram_dark.svg"; ga:lightThemeInclude "docs/themes/light.puml"; ga:darkThemeInclude "docs/themes/dark.puml" ."#).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(

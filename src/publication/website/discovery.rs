@@ -59,10 +59,10 @@ pub(crate) async fn directory(root: &Path, value: &str) -> Result<PathBuf> {
             }),
         "source directory must be relative without traversal"
     );
-    let directory = tokio::fs::canonicalize(root.join(relative)).await?;
+    let directory = async_fs_io::canonicalize(root.join(relative)).await?;
     ensure!(
         directory.starts_with(root) &&
-            tokio::fs::metadata(&directory).await?.is_dir(),
+            async_fs_io::metadata(&directory).await?.is_dir(),
         "source directory must be inside project root"
     );
     Ok(directory)

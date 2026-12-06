@@ -36,7 +36,7 @@ async fn fibo_be_inventory_is_complete_pinned_and_does_not_collect_other_domains
             "missing {path}"
         );
     }
-    assert!(!tokio::fs::try_exists("examples/fibo-be/sources").await?);
+    assert!(!async_fs_io::try_exists("examples/fibo-be/sources").await?);
     let definitions =
         tokio::fs::read_to_string("examples/fibo-be/project.ttl").await?;
     assert_eq!(
@@ -54,10 +54,10 @@ async fn fibo_be_inventory_is_complete_pinned_and_does_not_collect_other_domains
 async fn live_fibo_be_renders_html_and_pdf_from_restored_graph() -> Result<()> {
     let started = std::time::Instant::now();
     let output = Path::new("output/fibo-be-review");
-    tokio::fs::create_dir_all(output).await?;
+    async_fs_io::ensure_dir(output).await?;
     let config = tempfile::tempdir()?;
     for file in ["project.ttl", "showcase.ttl"] {
-        tokio::fs::copy(
+        async_fs_io::copy(
             Path::new("examples/fibo-be").join(file),
             config.path().join(file),
         )

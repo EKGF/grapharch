@@ -25,21 +25,22 @@ async fn fletcher_pipeline_publishes_html_and_pdf_from_restored_graph()
         ("cetz", "0.5.3"),
         ("oxifmt", "1.0.0"),
     ] {
-        tokio::fs::create_dir_all(
+        async_fs_io::ensure_dir(
             packages.path().join("preview").join(name).join(version),
         )
         .await?;
     }
     let fixture = packages.path().join("preview/fletcher/0.6.0");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         fixture.join("typst.toml"),
-        "[package]\nname = \"fletcher\"\nversion = \"0.6.0\"\nentrypoint = \
-         \"lib.typ\"\n",
+        ("[package]\nname = \"fletcher\"\nversion = \"0.6.0\"\nentrypoint = \
+          \"lib.typ\"\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         fixture.join("lib.typ"),
-        "#let diagram = [Source → GraphArch]",
+        ("#let diagram = [Source → GraphArch]").as_ref(),
     )
     .await?;
     let compiler = engine::Assets::load(Some(packages.path()), None).await?;
@@ -82,7 +83,7 @@ async fn installed_fletcher_publishes_html_and_pdf_from_restored_graph()
 
 async fn publish(packages: &Path, code: &str) -> Result<()> {
     let source = tempfile::tempdir()?;
-    let root = tokio::fs::canonicalize(source.path()).await?;
+    let root = async_fs_io::canonicalize(source.path()).await?;
     let project = "urn:specification:project";
     let route = "diagrams/out/diagram.svg";
     let asset = identity("local-image-asset", &[project, route]);
@@ -93,14 +94,18 @@ async fn publish(packages: &Path, code: &str) -> Result<()> {
             "![Source flows into GraphArch](diagrams/out/diagram.svg)\n\nA \
              publication is a view",
         );
-    tokio::fs::write(&definitions, format!(r#"{authored}
+    async_fs_io::write_bytes(&definitions, (format!(r#"{authored}
 ex:project ga:collector ex:fletcher .
 ex:fletcher a ga:CollectorUse; ga:collectorType ga:FletcherFileCollector; ga:source "diagram.typ"; ga:destination "{route}" .
 ex:scope ga:include {asset} .
 ex:intro-body ga:asset {asset}; ga:reference ex:fletcher-reference .
 ex:fletcher-reference a ga:ExternalReference; dct:identifier "{route}"; ga:url "{asset_url}"; ga:asset {asset} .
-"#, asset_url = asset.as_str())).await?;
-    tokio::fs::write(source.path().join("diagram.typ"), code).await?;
+"#, asset_url = asset.as_str())).as_ref()).await?;
+    async_fs_io::write_bytes(
+        source.path().join("diagram.typ"),
+        (code).as_ref(),
+    )
+    .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new(project, "urn:fletcher:definitions", definitions)?
@@ -119,7 +124,7 @@ ex:fletcher-reference a ga:ExternalReference; dct:identifier "{route}"; ga:url "
         &root, &dataset, &writer, project, 1,
     )
     .await?;
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let view = RevisionView::new(
         dataset.clone(),
         dataset.snapshot_collected_for(project).await?,

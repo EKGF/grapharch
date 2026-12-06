@@ -91,12 +91,13 @@ async fn traversal_respects_depth_instead_of_following_an_entire_chain()
 -> anyhow::Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("scopes.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:scope> a \
-         ga:Scope ; ga:include <urn:a> ; ga:traverse <urn:child> ; \
-         ga:maxDepth 1 . <urn:a> <urn:child> <urn:b> . <urn:b> <urn:child> \
-         <urn:c> .",
+        ("@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:scope> a \
+          ga:Scope ; ga:include <urn:a> ; ga:traverse <urn:child> ; \
+          ga:maxDepth 1 . <urn:a> <urn:child> <urn:b> . <urn:b> <urn:child> \
+          <urn:c> .")
+            .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -150,11 +151,12 @@ async fn cyclic_scope_composition_fails_without_publishing_a_partial_plan()
 -> anyhow::Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("scopes.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:a> a \
-         ga:Scope ; ga:compose <urn:b> . <urn:b> a ga:Scope ; ga:compose \
-         <urn:a> .",
+        ("@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:a> a \
+          ga:Scope ; ga:compose <urn:b> . <urn:b> a ga:Scope ; ga:compose \
+          <urn:a> .")
+            .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;

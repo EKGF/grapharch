@@ -27,12 +27,13 @@ async fn authored(renderer: &str) -> Result<String> {
             "https://ekgf.org/ontology/grapharch#{renderer}"
         ))?,
     )?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "{text}\nex:subject <http://www.w3.org/2000/01/rdf-schema#label> \
              \"First label\"@en, \"Other label\"@en .\n"
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -132,21 +133,21 @@ async fn paginated_quality_report_follows_existing_appendices() -> Result<()> {
 async fn bookshelf(failed_worker: bool) -> Result<String> {
     let source = tempfile::tempdir()?;
     let sources = source.path().join("sources");
-    tokio::fs::create_dir(&sources).await?;
-    tokio::fs::write(sources.join("vocabulary.ttl"), r#"
+    async_fs_io::create_dir(&sources).await?;
+    async_fs_io::write_bytes(sources.join("vocabulary.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . @prefix sh:<http://www.w3.org/ns/shacl#> . @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <https://example.org/core#> a owl:Ontology;rdfs:label "Core ontology"@en;sh:declare [sh:prefix "core";sh:namespace "https://example.org/core#"] .
 <https://example.org/core#Term> a owl:Class;rdfs:label "First label"@en,"Other label"@en .
 <urn:book> a ga:OntologyModule;rdfs:label "Core book"@en;ga:moduleMember <https://example.org/core#> .
-"#).await?;
+"#).as_ref()).await?;
     let settings = source.path().join("project.ttl");
-    tokio::fs::write(&settings, r#"
+    async_fs_io::write_bytes(&settings, (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> . @prefix gov:<https://ekgf.org/ontology/artifact-governance#> . @prefix pub:<https://ekgf.org/ontology/artifact-publication#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . @prefix dct:<http://purl.org/dc/terms/> .
 <urn:project> a ga:Project;ga:target <urn:target> . <urn:scope> a ga:Scope . <urn:profile> a ga:Profile;pub:publishesFamily <urn:family> .
 <urn:family> a gov:Family;rdfs:label "Example family"@en . <https://example.org/core#> gov:inFamily <urn:family> .
 <urn:target> a ga:Target;dct:title "Example reference";dct:description "A family reference.";rdfs:comment "A test draft.";ga:scope <urn:scope>;ga:profile <urn:profile>;ga:renderer <https://ekgf.org/ontology/grapharch#BookshelfRenderer>;ga:destination "specification";ga:publicationStatus "Draft";ga:publicationDate "2026-10-25"^^<http://www.w3.org/2001/XMLSchema#date>;ga:thisVersion <https://example.org/spec/>;ga:latestVersion <https://example.org/spec/>;ga:publisher <urn:authority> .
 <urn:authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <https://ekgf.org/ontology/grapharch#slug> "example";rdfs:label "Example Authority";ga:shortName "Example" .
-"#).await?;
+"#).as_ref()).await?;
     let built = ontology_family::collect(
         &sources,
         &settings,

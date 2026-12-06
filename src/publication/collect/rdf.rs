@@ -12,14 +12,12 @@ use {
         writer::ContributionStream,
     },
     anyhow::{Result, ensure},
+    async_fs_io::AsyncFile as File,
     async_trait::async_trait,
     oxrdfio::{RdfFormat, RdfParser},
     sha2::{Digest, Sha256},
     std::path::PathBuf,
-    tokio::{
-        fs::File,
-        io::{AsyncReadExt, BufReader},
-    },
+    tokio::io::{AsyncReadExt, BufReader},
 };
 
 /// Imports one RDF document, preserving its named graphs and assertions.
@@ -123,7 +121,9 @@ impl RdfFile {
         base: &str,
         revision: &str,
     ) -> Result<()> {
-        let bytes = tokio::fs::read(&self.0.path).await?;
+        let bytes =
+            async_fs_io::read_bounded(&self.0.path, MAX_RDF_BYTES as usize)
+                .await?;
         ensure!(
             bytes.len() as u64 <= MAX_RDF_BYTES &&
                 format!("rdf-v2:{}", hex::encode(Sha256::digest(&bytes))) ==
@@ -181,7 +181,7 @@ impl Collector for RdfFile {
         })?;
         let raw_revision = self.digest().await?;
         let base = url::Url::from_file_path(
-            tokio::fs::canonicalize(&self.0.path).await?,
+            async_fs_io::canonicalize(&self.0.path).await?,
         )
         .map_err(|_| anyhow::anyhow!("invalid source file URL"))?;
         let revision = format!("{raw_revision}:base:{base}");

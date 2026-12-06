@@ -36,22 +36,31 @@ async fn git(path: &Path, args: &[&str]) -> Result<String> {
 /// A repository whose documentation lives in `docs/` and links to a
 /// configuration file and a source file beside it.
 async fn repository(root: &Path, setting: &str, page: &str) -> Result<String> {
-    tokio::fs::create_dir_all(root.join("docs/guide")).await?;
-    tokio::fs::create_dir_all(root.join(".config")).await?;
-    tokio::fs::create_dir_all(root.join("src")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(root.join("docs/guide")).await?;
+    async_fs_io::ensure_dir(root.join(".config")).await?;
+    async_fs_io::ensure_dir(root.join("src")).await?;
+    async_fs_io::write_bytes(
         root.join("project.ttl"),
-        PROJECT.replace("SETTING", setting),
+        (PROJECT.replace("SETTING", setting)).as_ref(),
     )
     .await?;
-    tokio::fs::write(root.join(".config/environments.yml"), "a: 1\n").await?;
-    tokio::fs::write(root.join("src/main.rs"), "fn main() {}\n").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        root.join(".config/environments.yml"),
+        ("a: 1\n").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        root.join("src/main.rs"),
+        ("fn main() {}\n").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         root.join("docs/README.md"),
-        "# Home\n\nSee the [guide](guide/usage.md).\n",
+        ("# Home\n\nSee the [guide](guide/usage.md).\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(root.join("docs/guide/usage.md"), page).await?;
+    async_fs_io::write_bytes(root.join("docs/guide/usage.md"), (page).as_ref())
+        .await?;
     git(root, &["init", "-b", "main"]).await?;
     git(root, &["config", "user.name", "Committer"]).await?;
     git(root, &["config", "user.email", "c@example.org"]).await?;

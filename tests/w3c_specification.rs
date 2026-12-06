@@ -18,7 +18,7 @@ async fn unsupported_published_markup_cannot_replace_a_collected_revision()
     let original =
         tokio::fs::read_to_string("examples/w3c-rdf12-n-triples/source.html")
             .await?;
-    tokio::fs::write(&source, &original).await?;
+    async_fs_io::write_bytes(&source, original.as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
@@ -41,7 +41,7 @@ async fn unsupported_published_markup_cannot_replace_a_collected_revision()
         "id=\"x2-4-iris\" onclick=\"alert(1)\"",
     );
     assert_ne!(invalid, original);
-    tokio::fs::write(source, invalid).await?;
+    async_fs_io::write_bytes(source, (invalid).as_ref()).await?;
     assert!(collector.collect(&writer).await.is_err());
     assert_eq!(dataset.snapshot().await?, previous);
     assert!(dataset.ensure_ready("urn:w3c:project").await.is_err());
@@ -88,7 +88,7 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
 -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let source = temp.path().join("rdf12.html");
-    tokio::fs::copy(
+    async_fs_io::copy(
         "examples/w3c-rdf12-n-triples/source.html",
         &source,
     )
@@ -112,7 +112,7 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
     worker.await??;
     let archive = temp.path().join("rdf12.nq");
     dataset.export(archive.clone()).await?;
-    tokio::fs::remove_file(source).await?;
+    async_fs_io::remove_file(source).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let source_revision = restored.snapshot_for(project).await?;

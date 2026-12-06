@@ -120,7 +120,7 @@ impl Summary {
 
     /// mdBook publishes `README.md` as the home page, else the first chapter.
     pub(super) async fn home(&self, root: &Path) -> Result<Option<String>> {
-        if tokio::fs::try_exists(root.join("README.md")).await? {
+        if async_fs_io::try_exists(root.join("README.md")).await? {
             return Ok(None);
         }
         Ok(self

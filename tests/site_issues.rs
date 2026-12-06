@@ -270,7 +270,7 @@ async fn configured_site_problems_are_quality_issues() -> Result<()> {
     ] {
         let source = tempfile::tempdir()?;
         let definitions = source.path().join("project.ttl");
-        tokio::fs::write(&definitions, CONFIGURED).await?;
+        async_fs_io::write_bytes(&definitions, (CONFIGURED).as_ref()).await?;
         write(
             source.path(),
             "index.md",

@@ -72,20 +72,21 @@ async fn serve(
 }
 
 async fn site(root: &std::path::Path, dependencies: &str) -> Result<()> {
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.join("index.md"),
-        "---\ntitle: Home\npermalink: /\n---\n# Home\nDependencies stay in \
-         the graph.\n",
+        ("---\ntitle: Home\npermalink: /\n---\n# Home\nDependencies stay in \
+          the graph.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(root.join("project.ttl"), format!(r#"
+    async_fs_io::write_bytes(root.join("project.ttl"), (format!(r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix dct:<http://purl.org/dc/terms/> .
 <urn:deps:project> a ga:Project; dct:title "Dependencies"; ga:scope <urn:deps:scope>; ga:target <urn:deps:website> .
 <urn:deps:scope> a ga:Scope . <urn:deps:profile> a ga:Profile .
 <urn:deps:website> a ga:Target; dct:title "Dependencies"; ga:scope <urn:deps:scope>; ga:profile <urn:deps:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site" .
 {dependencies}
-"#)).await?;
+"#)).as_ref()).await?;
     Ok(())
 }
 
@@ -94,14 +95,14 @@ async fn configured_local_git_and_http_rdf_are_native_sources_before_publication
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let git = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("local.ttl"),
-        "<urn:deps:local> a <http://www.w3.org/2002/07/owl#Class> .",
+        ("<urn:deps:local> a <http://www.w3.org/2002/07/owl#Class> .").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         git.path().join("ontology.ttl"),
-        "<urn:deps:git> a <http://www.w3.org/2002/07/owl#Class> .",
+        ("<urn:deps:git> a <http://www.w3.org/2002/07/owl#Class> .").as_ref(),
     )
     .await?;
     for args in [
@@ -283,10 +284,10 @@ async fn configured_local_dependencies_cannot_escape_the_documentation_root()
 -> Result<()> {
     let parent = tempfile::tempdir()?;
     let root = parent.path().join("docs");
-    tokio::fs::create_dir_all(&root).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(&root).await?;
+    async_fs_io::write_bytes(
         parent.path().join("outside.ttl"),
-        "<urn:s> <urn:p> <urn:o> .",
+        ("<urn:s> <urn:p> <urn:o> .").as_ref(),
     )
     .await?;
     site(&root, r#"<urn:deps:project> ga:collector <urn:deps:outside> . <urn:deps:outside> a ga:CollectorUse;ga:collectorType ga:RdfFileCollector;ga:source "../outside.ttl" ."#).await?;
@@ -308,9 +309,9 @@ async fn configured_local_dependencies_cannot_escape_the_documentation_root()
 async fn configured_dependency_budget_and_required_git_revision_are_enforced()
 -> Result<()> {
     let root = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("terms.ttl"),
-        "<urn:s> <urn:p> <urn:o> .",
+        ("<urn:s> <urn:p> <urn:o> .").as_ref(),
     )
     .await?;
     // bounded: one over the declared 32-source configuration budget.
@@ -350,14 +351,14 @@ async fn configured_dependency_budget_and_required_git_revision_are_enforced()
 async fn canonical_collector_definition_keeps_two_source_uses_distinct()
 -> Result<()> {
     let root = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("one.ttl"),
-        "<urn:one> <urn:p> <urn:o> .",
+        ("<urn:one> <urn:p> <urn:o> .").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.path().join("two.ttl"),
-        "<urn:two> <urn:p> <urn:o> .",
+        ("<urn:two> <urn:p> <urn:o> .").as_ref(),
     )
     .await?;
     site(root.path(), r#"<urn:deps:project> ga:collector <urn:use:one>, <urn:use:two>.

@@ -133,7 +133,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, r#"
+    async_fs_io::write_bytes(&definitions, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "GraphArch"; ga:scope <urn:scope>; ga:target <urn:target>; ga:repository <https://github.com/EKGF/grapharch> .
@@ -142,24 +142,26 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
 <urn:profile> a ga:Profile; ga:theme ga:EkgfTheme; ga:headerLink <urn:spec>, <urn:guide> .
 <urn:spec> dct:title "Specification"; ga:url "spec/develop/"; ga:order 2 .
 <urn:guide> dct:title "Get started"; ga:url "https://example.org/guide/"; ga:order 1 .
-"#).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\n---\n# GraphArch\n\nHome.\n",
+        ("---\ntitle: Home\npermalink: /\n---\n# GraphArch\n\nHome.\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("nested.md"),
-        "---\ntitle: Nested\npermalink: /guide/nested/\n---\n# \
-         Nested\n\nGuide.\n",
+        ("---\ntitle: Nested\npermalink: /guide/nested/\n---\n# \
+          Nested\n\nGuide.\n")
+            .as_ref(),
     )
     .await?;
     // A configured website has the Data chapter too: the ontology module
     // is a page under Data → Ontologies with its specification beneath it.
-    tokio::fs::create_dir_all(source.path().join("ontology")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("ontology")).await?;
+    async_fs_io::write_bytes(
         source.path().join("ontology/harbour.ttl"),
-        HARBOUR,
+        (HARBOUR).as_ref(),
     )
     .await?;
     let collected = website::collect(
@@ -313,8 +315,10 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
         "the sidebar offers its resizer"
     );
     assert!(
-        tokio::fs::try_exists(publication.directory.join("sidebar-resize.js"))
-            .await?
+        async_fs_io::try_exists(
+            publication.directory.join("sidebar-resize.js")
+        )
+        .await?
     );
     Ok(())
 }
@@ -331,16 +335,16 @@ async fn project_header_rejects_missing_titles_and_unsafe_urls() -> Result<()> {
     ] {
         let source = tempfile::tempdir()?;
         let definitions = source.path().join("project.ttl");
-        tokio::fs::write(&definitions, format!(r#"
+        async_fs_io::write_bytes(&definitions, (format!(r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: <http://purl.org/dc/terms/> .
 <urn:project> a ga:Project; dct:title "Header"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope . <urn:profile> a ga:Profile; ga:theme ga:EkgfTheme; ga:headerLink <urn:link> .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
 <urn:link> {entry} .
-"#)).await?;
-        tokio::fs::write(
+"#)).as_ref()).await?;
+        async_fs_io::write_bytes(
             source.path().join("index.md"),
-            "---\ntitle: Home\npermalink: /\n---\n# Home\n",
+            ("---\ntitle: Home\npermalink: /\n---\n# Home\n").as_ref(),
         )
         .await?;
         let collected = website::collect(
@@ -384,10 +388,10 @@ fn texts(document: &scraper::Html, text: &str) -> Vec<String> {
 async fn publish(definitions: &str) -> Result<Result<scraper::Html>> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(&path, definitions).await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(&path, (definitions).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "---\ntitle: Home\npermalink: /\n---\n# Home\n\nHome.\n",
+        ("---\ntitle: Home\npermalink: /\n---\n# Home\n\nHome.\n").as_ref(),
     )
     .await?;
     let collected = website::collect(

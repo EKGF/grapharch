@@ -12,55 +12,56 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let out = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("docs")).await?;
-    tokio::fs::create_dir_all(
+    async_fs_io::ensure_dir(source.path().join("docs")).await?;
+    async_fs_io::ensure_dir(
         source
             .path()
             .join("fragments/pillar/business/strategy/vision"),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "# Maturity\n\n[Explore](pillar/index.md)",
+        ("# Maturity\n\n[Explore](pillar/index.md)").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source
             .path()
             .join("fragments/pillar/business/strategy/vision/levels.md"),
-        "## Level 1\n\n- [ ] Shared goals are \
-         recorded.\n\n[Identity](../../background-and-intro.md#\
-         business-identity)",
+        ("## Level 1\n\n- [ ] Shared goals are \
+          recorded.\n\n[Identity](../../background-and-intro.md#\
+          business-identity)")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source
             .path()
             .join("fragments/pillar/business/background-and-intro.md"),
-        "## Business identity\n\nOriginal identity guidance.",
+        ("## Business identity\n\nOriginal identity guidance.").as_ref(),
     )
     .await?;
-    tokio::fs::write(source.path().join("model.ttl"), r#"
+    async_fs_io::write_bytes(source.path().join("model.ttl"), (r#"
 @prefix mm: <https://raw.githubusercontent.com/EKGF/ontology-maturity-model/main/maturity-model.ttl#>.
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#>.
 <urn:model> a mm:Model; rdfs:label "Maturity"; mm:iriLocalName "model".
 <urn:pillar> a mm:Pillar; rdfs:label "Business"; mm:iriLocalName "business"; mm:pillarInModel <urn:model>.
 <urn:area> a mm:CapabilityArea; rdfs:label "Strategy"; mm:iriLocalName "strategy"; mm:inPillar <urn:pillar>.
 <urn:capability> a mm:Capability; rdfs:label "Vision"; mm:iriLocalName "vision"; mm:inArea <urn:area>; mm:capabilityNumber "A.1.1".
-"#).await?;
-    tokio::fs::create_dir_all(source.path().join("docs/intro")).await?;
-    tokio::fs::write(
+"#).as_ref()).await?;
+    async_fs_io::ensure_dir(source.path().join("docs/intro")).await?;
+    async_fs_io::write_bytes(
         source.path().join("docs/intro/index.md"),
-        "# Introduction",
+        ("# Introduction").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/.pages.yaml"),
-        "nav:\n- index.md\n- intro\n",
+        ("nav:\n- index.md\n- intro\n").as_ref(),
     )
     .await?;
     let config = source.path().join("project.ttl");
-    tokio::fs::write(&config, r#"
+    async_fs_io::write_bytes(&config, (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
 <urn:p> a ga:Project; ga:contentSource "docs"; ga:collector <urn:rdf>, <urn:nav>; ga:documentor <urn:maturity>, <urn:overview>; ga:target <urn:t>.
 <urn:nav> a ga:CollectorUse; ga:collectorType ga:DocumentationNavigationCollector; ga:source "docs"; ga:navigationProfile <urn:f>.
@@ -69,15 +70,15 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
 <urn:overview> a ga:DocumentorUse; ga:documentorType ga:MaturityOverviewDocumentor; ga:route "intro/overview/"; ga:navigationProfile <urn:f>; ga:navigationParentPath "intro"; ga:order 5.
 <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site".
 <urn:s> a ga:Scope. <urn:f> a ga:Profile; ga:layout "documentation".
-"#).await?;
+"#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let archive = out.path().join("kg.nq");
     built.dataset.export(archive.clone()).await?;
     if std::env::var_os("GRAPHARCH_MATURITY_PREVIEW").is_some() {
-        tokio::fs::copy(&archive, "/tmp/maturity-website.nq").await?;
+        async_fs_io::copy(&archive, "/tmp/maturity-website.nq").await?;
     }
-    tokio::fs::remove_dir_all(source.path()).await?;
+    async_fs_io::remove_dir_all(source.path()).await?;
     let dataset = Dataset::memory()?;
     dataset.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(dataset)
@@ -145,16 +146,20 @@ async fn configured_documentors_require_a_shared_definition_iri() -> Result<()>
         "ga:documentorType ga:PublicationInventoryDocumentor",
     ] {
         let source = tempfile::tempdir()?;
-        tokio::fs::create_dir_all(source.path().join("docs")).await?;
-        tokio::fs::write(source.path().join("docs/index.md"), "# Home").await?;
+        async_fs_io::ensure_dir(source.path().join("docs")).await?;
+        async_fs_io::write_bytes(
+            source.path().join("docs/index.md"),
+            ("# Home").as_ref(),
+        )
+        .await?;
         let config = source.path().join("project.ttl");
-        tokio::fs::write(&config, format!(r#"
+        async_fs_io::write_bytes(&config, (format!(r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
 <urn:p> a ga:Project; ga:contentSource "docs"; ga:documentor <urn:overview>; ga:target <urn:t>.
 <urn:overview> a ga:DocumentorUse; {selector}; ga:route "overview/"; ga:navigationProfile <urn:f>.
 <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer ga:WebsiteRenderer;ga:destination "site".
 <urn:s> a ga:Scope. <urn:f> a ga:Profile; ga:layout "documentation".
-"#)).await?;
+"#)).as_ref()).await?;
         let failure =
             website::collect(source.path(), &config, "urn:p", "urn:t", 2)
                 .await

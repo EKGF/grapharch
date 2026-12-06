@@ -32,7 +32,7 @@ impl CommittedDefinitions {
         project: &str,
     ) -> Result<Self> {
         NamedNode::new(project)?;
-        let metadata = tokio::fs::symlink_metadata(path)
+        let metadata = async_fs_io::symlink_metadata(path)
             .await
             .with_context(|| format!("read definitions {}", path.display()))?;
         ensure!(
@@ -44,8 +44,9 @@ impl CommittedDefinitions {
             metadata.len() <= MAX_RDF_BYTES,
             "definitions exceed the RDF byte budget"
         );
-        let file = tokio::fs::canonicalize(path).await?;
-        let bytes = tokio::fs::read(&file).await?;
+        let file = async_fs_io::canonicalize(path).await?;
+        let bytes =
+            async_fs_io::read_bounded(&file, MAX_RDF_BYTES as usize).await?;
         ensure!(
             bytes.len() as u64 <= MAX_RDF_BYTES,
             "definitions exceed the RDF byte budget"

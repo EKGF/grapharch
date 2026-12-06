@@ -35,11 +35,15 @@ A structural root has no parent.
 async fn dublin_core_terms_compact_and_dates_render_readably_after_restore()
 -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("sources")).await?;
-    tokio::fs::write(source.path().join("project.ttl"), DEFINITIONS).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        (DEFINITIONS).as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("sources/ontology.ttl"),
-        ONTOLOGY,
+        (ONTOLOGY).as_ref(),
     )
     .await?;
     let built = collect(source.path()).await?;

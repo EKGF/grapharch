@@ -91,7 +91,7 @@ async fn body(
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 1024 * 1024)?;
     let path = directory.path().join(file);
-    tokio::fs::write(&path, text).await?;
+    async_fs_io::write_bytes(&path, (text).as_ref()).await?;
     RdfFile::new("urn:p", source, path)?
         .collect(&writer)
         .await?;

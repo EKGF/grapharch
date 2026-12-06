@@ -56,10 +56,15 @@ async fn build(
     tools: Option<&Path>,
 ) -> Result<Output> {
     let source = root.join("source");
-    tokio::fs::create_dir_all(&source).await?;
-    tokio::fs::write(source.join("ontology.ttl"), ONTOLOGY).await?;
+    async_fs_io::ensure_dir(&source).await?;
+    async_fs_io::write_bytes(source.join("ontology.ttl"), (ONTOLOGY).as_ref())
+        .await?;
     let definitions_path = root.join("grapharch.ttl");
-    tokio::fs::write(&definitions_path, definitions(profile_extra)).await?;
+    async_fs_io::write_bytes(
+        &definitions_path,
+        (definitions(profile_extra)).as_ref(),
+    )
+    .await?;
     let mut command = Command::new(env!("CARGO_BIN_EXE_grapharch"));
     if let Some(tools) = tools {
         command.env("PATH", tools).env_remove("JAVA_HOME");
@@ -92,7 +97,7 @@ async fn disabled_class_diagram_renderer_needs_no_plantuml_or_java()
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let tools = root.path().join("no-layout-tools");
-    tokio::fs::create_dir(&tools).await?;
+    async_fs_io::create_dir(&tools).await?;
     let built = build(root.path(), DISABLED, Some(&tools)).await?;
     assert!(
         built.status.success(),
@@ -125,7 +130,7 @@ async fn class_diagrams_are_rendered_by_default() -> Result<()> {
     );
     let missing = tempfile::tempdir()?;
     let tools = missing.path().join("no-layout-tools");
-    tokio::fs::create_dir(&tools).await?;
+    async_fs_io::create_dir(&tools).await?;
     let built = build(missing.path(), "", Some(&tools)).await?;
     assert!(
         built.status.success(),

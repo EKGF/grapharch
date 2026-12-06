@@ -51,15 +51,15 @@ impl Book {
             "book diagnostic budget exceeded"
         );
         let partial = stage.join(&self.source).with_extension("pdf");
-        match tokio::fs::symlink_metadata(&partial).await {
+        match async_fs_io::symlink_metadata(&partial).await {
             Ok(meta) => {
                 ensure!(
                     meta.is_file() && !meta.file_type().is_symlink(),
                     "worker left an invalid partial PDF"
                 );
-                tokio::fs::remove_file(partial).await?;
+                async_fs_io::remove_file(partial).await?;
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
+            Err(e) if e.kind() == Some(std::io::ErrorKind::NotFound) => {},
             Err(e) => return Err(e.into()),
         }
         self.status = "failed".into();

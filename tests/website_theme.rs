@@ -16,18 +16,19 @@ async fn ekgf_website_theme_is_opt_in_and_survives_source_removal() -> Result<()
         let style = theme
             .map(|value| format!("; ga:theme ga:{value}"))
             .unwrap_or_default();
-        tokio::fs::write(&settings, format!(r#"
+        async_fs_io::write_bytes(&settings, (format!(r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: <http://purl.org/dc/terms/> .
 <urn:brand:project> a ga:Project; dct:title "Grapharch"; ga:scope <urn:brand:scope>; ga:target <urn:brand:target> .
 <urn:quality:example> dct:title "First title"@en, "Second title"@en .
 <urn:brand:scope> a ga:Scope . <urn:brand:profile> a ga:Profile {style} .
 <urn:brand:target> a ga:Target; dct:title "Docs"; ga:scope <urn:brand:scope>; ga:profile <urn:brand:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site" .
-"#)).await?;
-        tokio::fs::write(
+"#)).as_ref()).await?;
+        async_fs_io::write_bytes(
             input.path().join("index.md"),
-            "---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
-             urn:brand:home\n---\n# Grapharch\n\nDocumentation in the EKGF \
-             community.\n",
+            ("---\ntitle: Home\npermalink: /\ngrapharch:\n  subject: \
+              urn:brand:home\n---\n# Grapharch\n\nDocumentation in the EKGF \
+              community.\n")
+                .as_ref(),
         )
         .await?;
         let collected = website::collect(

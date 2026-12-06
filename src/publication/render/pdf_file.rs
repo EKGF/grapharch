@@ -12,10 +12,7 @@ use {
         owned_file::{COORDINATION, OwnedFile},
     },
     anyhow::{Context, Result, ensure},
-    std::{
-        fs,
-        path::{Path, PathBuf},
-    },
+    std::path::{Path, PathBuf},
     uuid::Uuid,
 };
 
@@ -32,24 +29,24 @@ impl Publisher {
             .clone()
             .ok_or_else(|| anyhow::anyhow!("PDF target has no file name"))?;
         ensure!(
-            !tokio::fs::try_exists(destination.join("manifest.yaml")).await?,
+            !async_fs_io::try_exists(destination.join("manifest.yaml")).await?,
             "PDF target {} cannot publish {name} into {}: that directory is \
              owned by a directory publication",
             plan.target,
             destination.display()
         );
         let coordination =
-            tokio::fs::canonicalize(root).await?.join(COORDINATION);
-        tokio::fs::create_dir_all(&coordination).await?;
+            async_fs_io::canonicalize(root).await?.join(COORDINATION);
+        async_fs_io::ensure_dir(&coordination).await?;
         let stage = coordination.join(format!("stage-{}", Uuid::new_v4()));
-        tokio::fs::create_dir(&stage).await?;
+        async_fs_io::create_dir(&stage).await?;
         let result = async {
             let mut files = plan.images.write(plan, &stage).await?;
             let theme = super::typst::theme(plan).await?;
             files.extend(super::cover::write_logo(plan, &theme, &stage).await?);
             let diagnostics = super::content::write(plan, &stage).await?;
             let pdf = self.compile(&stage).await?;
-            tokio::fs::write(stage.join(&name), pdf).await?;
+            async_fs_io::write_bytes(stage.join(&name), (pdf).as_ref()).await?;
             files.push(crate::publication::icon::write_licenses(&stage).await?);
             files.push("main.typ".into());
             let mut manifest = plan.manifest(job);
@@ -57,9 +54,9 @@ impl Publisher {
             manifest.pdf = Some(name.clone());
             manifest.diagnostics = diagnostics;
             manifest.policy = self.policy;
-            tokio::fs::write(
+            async_fs_io::write_bytes(
                 stage.join("manifest.yaml"),
-                serde_yaml::to_string(&manifest)?,
+                (serde_yaml::to_string(&manifest)?).as_ref(),
             )
             .await?;
             let record =
@@ -81,8 +78,10 @@ impl Publisher {
             })))
         }
         .await;
-        match tokio::fs::remove_dir_all(&stage).await {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+        match async_fs_io::remove_dir_all(&stage).await {
+            Err(error)
+                if error.kind() != Some(std::io::ErrorKind::NotFound) =>
+            {
                 return Err(error.into());
             },
             _ => {},
@@ -116,7 +115,7 @@ impl Publisher {
 
     pub(super) async fn compile(&self, stage: &Path) -> Result<Vec<u8>> {
         ensure!(
-            tokio::fs::metadata(stage.join("main.typ")).await?.len() <=
+            async_fs_io::metadata(stage.join("main.typ")).await?.len() <=
                 crate::publication::limits::TYPST_SOURCE_BYTES,
             "Typst source exceeds compilation budget"
         );
@@ -141,9 +140,9 @@ impl Publisher {
 
 /// The retained Typst source of a PDF edition published by a PDF-only target,
 /// given the output root and the PDF's path inside it.
-pub fn typst_source(root: &Path, pdf: &Path) -> Result<PathBuf> {
-    let root = fs::canonicalize(root)?;
-    let pdf = fs::canonicalize(pdf)?;
+pub async fn typst_source(root: &Path, pdf: &Path) -> Result<PathBuf> {
+    let root = async_fs_io::canonicalize(root).await?;
+    let pdf = async_fs_io::canonicalize(pdf).await?;
     let relative = pdf
         .strip_prefix(&root)
         .context("PDF lies outside the output root")?;

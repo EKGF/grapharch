@@ -81,7 +81,7 @@ impl Summary {
             let Some(destination) = &entry.destination else {
                 continue;
             };
-            let file = tokio::fs::canonicalize(root.join(&destination.path))
+            let file = async_fs_io::canonicalize(root.join(&destination.path))
                 .await
                 .map_err(|error| {
                     anyhow::anyhow!(

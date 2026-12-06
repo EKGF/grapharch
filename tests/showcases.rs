@@ -18,9 +18,9 @@ async fn authored_showcase_publishes_three_targets_from_an_exported_graph()
 -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let source = temp.path().join("project.ttl");
-    tokio::fs::copy("examples/showcase/project.ttl", &source).await?;
+    async_fs_io::copy("examples/showcase/project.ttl", &source).await?;
     let (dataset, plans) = support::authored(&source).await?;
-    tokio::fs::remove_file(source).await?;
+    async_fs_io::remove_file(source).await?;
     let archive = temp.path().join("documentation.nq");
     dataset.export(archive.clone()).await?;
     let restored = Dataset::memory()?;
@@ -45,10 +45,13 @@ async fn authored_showcase_publishes_three_targets_from_an_exported_graph()
     let reader =
         tokio::fs::read_to_string(temp.path().join("reader/index.html"))
             .await?;
-    let typst = tokio::fs::read_to_string(typst_source(
-        temp.path(),
-        &only_pdf(&temp.path().join("review")),
-    )?)
+    let typst = tokio::fs::read_to_string(
+        typst_source(
+            temp.path(),
+            &only_pdf(&temp.path().join("review")),
+        )
+        .await?,
+    )
     .await?;
     for content in [&specification, &reader, &typst] {
         assert!(content.contains("One graph, several publications"));
@@ -78,16 +81,16 @@ async fn mixed_showcase_collects_native_sources_and_documents_owl_before_renderi
 -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let sources = temp.path().join("sources");
-    tokio::fs::create_dir(&sources).await?;
+    async_fs_io::create_dir(&sources).await?;
     for file in ["project.ttl", "introduction.md", "ontology.ttl", "query.rq"] {
-        tokio::fs::copy(
+        async_fs_io::copy(
             format!("examples/mixed-sources/{file}"),
             sources.join(file),
         )
         .await?;
     }
     let (dataset, plans) = support::mixed(&sources).await?;
-    tokio::fs::remove_dir_all(sources).await?;
+    async_fs_io::remove_dir_all(sources).await?;
     let publications = support::publish(
         &Publisher::new(dataset)
             .with_edition(grapharch::publication::pdf_name::Edition::Default),
@@ -99,10 +102,13 @@ async fn mixed_showcase_collects_native_sources_and_documents_owl_before_renderi
     let html =
         tokio::fs::read_to_string(temp.path().join("website/index.html"))
             .await?;
-    let typst = tokio::fs::read_to_string(typst_source(
-        temp.path(),
-        &only_pdf(&temp.path().join("review")),
-    )?)
+    let typst = tokio::fs::read_to_string(
+        typst_source(
+            temp.path(),
+            &only_pdf(&temp.path().join("review")),
+        )
+        .await?,
+    )
     .await?;
     for content in [&html, &typst] {
         assert!(content.contains("Authored guidance from a Markdown file"));
@@ -122,7 +128,7 @@ async fn mixed_showcase_collects_native_sources_and_documents_owl_before_renderi
     if std::env::var_os("GRAPHARCH_MIXED_PREVIEW").is_some() {
         let preview = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("output/mixed-review");
-        tokio::fs::create_dir_all(&preview).await?;
+        async_fs_io::ensure_dir(&preview).await?;
         for (source, target) in [
             ("website/index.html", "index.html"),
             ("website/style.css", "style.css"),
@@ -131,7 +137,7 @@ async fn mixed_showcase_collects_native_sources_and_documents_owl_before_renderi
                 "document.pdf",
             ),
         ] {
-            tokio::fs::copy(temp.path().join(source), preview.join(target))
+            async_fs_io::copy(temp.path().join(source), preview.join(target))
                 .await?;
         }
     }
@@ -159,9 +165,9 @@ async fn specification_renders_publication_metadata_and_numbered_navigation_from
 -> anyhow::Result<()> {
     let temp = tempfile::tempdir()?;
     let source = temp.path().join("project.ttl");
-    tokio::fs::copy("examples/specification/project.ttl", &source).await?;
+    async_fs_io::copy("examples/specification/project.ttl", &source).await?;
     let (dataset, plans) = support::specification(&source).await?;
-    tokio::fs::remove_file(source).await?;
+    async_fs_io::remove_file(source).await?;
     let publications = support::publish(
         &Publisher::new(dataset)
             .with_edition(grapharch::publication::pdf_name::Edition::Default),
@@ -233,7 +239,7 @@ async fn incomplete_or_unsafe_specification_metadata_preserves_previous_output()
     let source = temp.path().join("project.ttl");
     let fixture =
         tokio::fs::read_to_string("examples/specification/project.ttl").await?;
-    tokio::fs::write(&source, &fixture).await?;
+    async_fs_io::write_bytes(&source, fixture.as_ref()).await?;
     let (dataset, plans) = support::specification(&source).await?;
     support::publish(
         &Publisher::new(dataset)
@@ -272,7 +278,7 @@ async fn incomplete_or_unsafe_specification_metadata_preserves_previous_output()
         } else {
             definitions::replace_values(&fixture, before, after)?
         };
-        tokio::fs::write(&source, changed).await?;
+        async_fs_io::write_bytes(&source, (changed).as_ref()).await?;
         let (dataset, plans) = support::specification(&source).await?;
         let outcome = Publisher::new(dataset)
             .with_edition(grapharch::publication::pdf_name::Edition::Default)
@@ -322,7 +328,7 @@ async fn specification_authority_controls_branding_without_changing_renderer()
             definitions::literal(short),
         )?;
         let text = definitions::replace_values(&text, "#2b5f9f", color)?;
-        tokio::fs::write(&source, text).await?;
+        async_fs_io::write_bytes(&source, (text).as_ref()).await?;
         let (dataset, plans) = support::specification(&source).await?;
         support::publish(
             &Publisher::new(dataset).with_edition(

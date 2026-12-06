@@ -297,7 +297,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     ] {
         assert!(renderer_page.contains(&format!("{route}/")));
         assert!(
-            tokio::fs::try_exists(
+            async_fs_io::try_exists(
                 site.join(format!("renderers/{route}/index.html"))
             )
             .await?
@@ -835,7 +835,7 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
         "the footer exposes the provenance report"
     );
     assert!(
-        tokio::fs::metadata(publication.directory.join("provenance.html"))
+        async_fs_io::metadata(publication.directory.join("provenance.html"))
             .await?
             .is_file()
     );

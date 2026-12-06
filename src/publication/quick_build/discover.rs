@@ -23,7 +23,7 @@ impl Inventory {
         budget: SourceBudget,
         overlay: Option<&SiteOverlay>,
     ) -> Result<Self> {
-        let kind = tokio::fs::metadata(source).await?;
+        let kind = async_fs_io::metadata(source).await?;
         if kind.is_file() {
             ensure!(
                 supported(source),
@@ -46,14 +46,14 @@ impl Inventory {
         let mut mkdocs = None;
         for name in ["mkdocs.yml", "mkdocs.yaml"] {
             let path = source.join(name);
-            if tokio::fs::try_exists(&path).await? {
+            if async_fs_io::try_exists(&path).await? {
                 ensure!(
                     mkdocs.is_none(),
                     "both mkdocs.yml and mkdocs.yaml exist; select one \
                      configuration"
                 );
                 ensure!(
-                    tokio::fs::symlink_metadata(&path).await?.is_file(),
+                    async_fs_io::symlink_metadata(&path).await?.is_file(),
                     "MkDocs configuration must be a regular file"
                 );
                 mkdocs = Some(path);
@@ -75,7 +75,7 @@ impl Inventory {
             });
         }
         let book = source.join("book.toml");
-        match tokio::fs::symlink_metadata(&book).await {
+        match async_fs_io::symlink_metadata(&book).await {
             Ok(_) if overlay.is_some() => {
                 anyhow::bail!(
                     "a ga:SiteOverlay refines the zero-configuration website \
@@ -96,7 +96,8 @@ impl Inventory {
                     python: false,
                 });
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
             Err(error) => return Err(error.into()),
         }
         let excluded = if output.is_absolute() {
@@ -105,11 +106,13 @@ impl Inventory {
             std::env::current_dir()?.join(output)
         };
         let collect_python =
-            match tokio::fs::symlink_metadata(source.join("pyproject.toml"))
+            match async_fs_io::symlink_metadata(source.join("pyproject.toml"))
                 .await
             {
                 Ok(metadata) => metadata.is_file(),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+                {
                     false
                 },
                 Err(error) => return Err(error.into()),
@@ -158,13 +161,13 @@ impl Inventory {
 pub(super) async fn configuration(
     source: &Path,
 ) -> Result<Option<ConfigurationFile>> {
-    if !tokio::fs::metadata(source).await?.is_dir() {
+    if !async_fs_io::metadata(source).await?.is_dir() {
         return Ok(None);
     }
     let mut found = None;
     for name in ["grapharch.ttl", "project.ttl", ".grapharch/project.ttl"] {
         let path = source.join(name);
-        match tokio::fs::symlink_metadata(&path).await {
+        match async_fs_io::symlink_metadata(&path).await {
             Ok(metadata) => {
                 ensure!(
                     metadata.is_file(),
@@ -178,7 +181,8 @@ pub(super) async fn configuration(
                 );
                 found = Some(ConfigurationFile::new(path));
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
             Err(error) => return Err(error.into()),
         }
     }

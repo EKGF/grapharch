@@ -39,13 +39,13 @@ impl PlantUmlFile {
         root: &Path,
         view: &RevisionView,
     ) -> Result<Self> {
-        let root = tokio::fs::canonicalize(root).await?;
+        let root = async_fs_io::canonicalize(root).await?;
         let content = match view
             .optional(&NamedNode::new(project)?, "contentSource")
             .await?
         {
             Some(Term::Literal(value)) => {
-                tokio::fs::canonicalize(root.join(value.value())).await?
+                async_fs_io::canonicalize(root.join(value.value())).await?
             },
             None => root.clone(),
             _ => anyhow::bail!("contentSource must be a path literal"),
@@ -65,7 +65,7 @@ impl PlantUmlFile {
                 path.extension().is_some_and(|ext| ext == "puml"),
             "PlantUML source must be a project-relative .puml file"
         );
-        let path = tokio::fs::canonicalize(root.join(path)).await?;
+        let path = async_fs_io::canonicalize(root.join(path)).await?;
         ensure!(
             path.starts_with(&root),
             "PlantUML source escapes project root"
@@ -148,20 +148,23 @@ mod tests {
     async fn configured_sources_retain_original_includes_and_predeclare_absent_outputs()
     -> Result<()> {
         let root = tempfile::tempdir()?;
-        tokio::fs::create_dir_all(root.path().join("docs/theme")).await?;
+        async_fs_io::ensure_dir(root.path().join("docs/theme")).await?;
         let original =
             "@startuml\n!include theme/light.puml\nclass A\n@enduml\n";
-        tokio::fs::write(root.path().join("docs/diagram.puml"), original)
-            .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
+            root.path().join("docs/diagram.puml"),
+            (original).as_ref(),
+        )
+        .await?;
+        async_fs_io::write_bytes(
             root.path().join("docs/theme/light.puml"),
-            "skinparam backgroundColor transparent\n",
+            ("skinparam backgroundColor transparent\n").as_ref(),
         )
         .await?;
         let definitions = root.path().join("project.ttl");
-        tokio::fs::write(&definitions, r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+        async_fs_io::write_bytes(&definitions, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <urn:uml:project> a ga:Project; ga:contentSource "docs"; ga:collector <urn:uml:collector> .
-<urn:uml:collector> a ga:CollectorUse; ga:collectorType ga:PlantUmlFileCollector; ga:source "docs/diagram.puml"; ga:destination "docs/diagrams/out/diagram.svg" ."#).await?;
+<urn:uml:collector> a ga:CollectorUse; ga:collectorType ga:PlantUmlFileCollector; ga:source "docs/diagram.puml"; ga:destination "docs/diagrams/out/diagram.svg" ."#).as_ref()).await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
@@ -185,7 +188,7 @@ mod tests {
         .await?;
         assert_eq!(map.len(), 1);
         assert!(
-            !tokio::fs::try_exists(
+            !async_fs_io::try_exists(
                 root.path().join("docs/diagrams/out/diagram.svg")
             )
             .await?

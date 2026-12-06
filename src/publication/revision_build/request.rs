@@ -132,7 +132,7 @@ impl BuildRequest {
             .context("--project must be an IRI")?;
         let selection = self.selection()?;
         ensure!(
-            !tokio::fs::try_exists(&self.output_root).await?,
+            !async_fs_io::try_exists(&self.output_root).await?,
             "build output already exists"
         );
         let definitions = CommittedDefinitions::checkout(
@@ -146,13 +146,13 @@ impl BuildRequest {
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
-        tokio::fs::create_dir_all(parent).await?;
+        async_fs_io::ensure_dir(parent).await?;
         let staging = parent.join(format!(
             ".grapharch-build-{}",
             uuid::Uuid::new_v4()
         ));
-        tokio::fs::create_dir(&staging).await?;
-        let staging = tokio::fs::canonicalize(staging).await?;
+        async_fs_io::create_dir(&staging).await?;
+        let staging = async_fs_io::canonicalize(staging).await?;
         let result = Box::pin(self.build_staged(
             &staging,
             project,
@@ -162,11 +162,11 @@ impl BuildRequest {
         .await;
         match result {
             Ok(manifest) => {
-                tokio::fs::rename(&staging, &self.output_root).await?;
+                async_fs_io::rename(&staging, &self.output_root).await?;
                 Ok(manifest)
             },
             Err(error) => {
-                tokio::fs::remove_dir_all(&staging).await?;
+                async_fs_io::remove_dir_all(&staging).await?;
                 Err(error)
             },
         }
@@ -261,9 +261,9 @@ impl BuildRequest {
             graph: "documentation.nq",
             publications: built,
         };
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             staging.join("build-provenance.json"),
-            serde_json::to_vec_pretty(&manifest)?,
+            (serde_json::to_vec_pretty(&manifest)?).as_ref(),
         )
         .await?;
         Ok(manifest)
@@ -285,7 +285,8 @@ pub(crate) fn exact_commit(value: &str, label: &str) -> Result<()> {
 }
 
 async fn executable_digest() -> Result<String> {
-    let mut file = tokio::fs::File::open(std::env::current_exe()?).await?;
+    let mut file =
+        async_fs_io::AsyncFile::open(std::env::current_exe()?).await?;
     let mut hash = Sha256::new();
     // bounded: one 64 KiB streaming hash buffer, off nested future frames.
     let mut buffer = vec![0u8; 64 * 1024];

@@ -111,23 +111,28 @@ impl PlantUmlHint {
         let mut found = Vec::new();
         let mut pending = vec![(self.sources(), 0_usize)];
         while let Some((directory, depth)) = pending.pop() {
-            let mut entries =
-                match tokio::fs::read_dir(project.join(&directory)).await {
-                    Ok(entries) => entries,
-                    // A configured but absent directory has no diagrams.
-                    Err(error)
-                        if error.kind() == std::io::ErrorKind::NotFound =>
-                    {
-                        continue
-                    },
-                    Err(error) => return Err(error.into()),
-                };
-            while let Some(entry) = entries.next_entry().await? {
-                let kind = entry.file_type().await?;
-                let path = directory.join(entry.file_name());
-                if kind.is_dir() && depth < 4 {
+            let mut entries = match async_fs_io::DirectoryReader::open(
+                project.join(&directory),
+            )
+            .await
+            {
+                Ok(entries) => entries,
+                // A configured but absent directory has no diagrams.
+                Err(error)
+                    if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+                {
+                    continue
+                },
+                Err(error) => return Err(error.into()),
+            };
+            while let Some(entry) = entries.next().await? {
+                let kind = entry.kind();
+                let path = directory.join(entry.name());
+                if matches!(kind, async_fs_io::DirectoryEntryKind::Directory) &&
+                    depth < 4
+                {
                     pending.push((path, depth + 1));
-                } else if kind.is_file() &&
+                } else if matches!(kind, async_fs_io::DirectoryEntryKind::File) &&
                     path.extension().is_some_and(|e| e == "puml")
                 {
                     found.push(path);

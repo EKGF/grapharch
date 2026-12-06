@@ -309,16 +309,16 @@ mod tests {
     -> Result<()> {
         let directory = tempfile::tempdir()?;
         let root = directory.path().to_owned();
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             root.join("index.md"),
-            "---\ntitle: Home\ngrapharch:\n  subject: \
-             urn:website:home\n---\n# Home\nShared content.\n",
+            ("---\ntitle: Home\ngrapharch:\n  subject: \
+              urn:website:home\n---\n# Home\nShared content.\n")
+                .as_ref(),
         )
         .await?;
         let definitions = root.join("project.ttl");
-        tokio::fs::write(
-            &definitions,
-            "@prefix ga: <https://ekgf.org/ontology/grapharch#> . \
+        async_fs_io::write_bytes(
+            &definitions, ("@prefix ga: <https://ekgf.org/ontology/grapharch#> . \
              <urn:project> a ga:Project ; ga:target <urn:one>, <urn:two> . \
              <urn:one> a ga:Target ; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ; ga:scope \
              <urn:scope:one> ; ga:profile <urn:profile:one> ; ga:destination \
@@ -326,8 +326,7 @@ mod tests {
              ga:scope <urn:scope:two> ; ga:profile <urn:profile:two> ; \
              ga:destination \"two\" . <urn:scope:one> a ga:Scope . \
              <urn:scope:two> a ga:Scope . <urn:profile:one> a ga:Profile . \
-             <urn:profile:two> a ga:Profile .",
-        )
+             <urn:profile:two> a ga:Profile .").as_ref())
         .await?;
         let dataset = Dataset::memory()?;
         let (writer, worker) =

@@ -31,12 +31,13 @@ ex:edition-links a ga:MetadataRow ; ga:order 1 ; ga:field "custom" ;
 async fn publish(extra: &str, output: &Path) -> Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        format!(
+        (format!(
             "{}{EDITION}{extra}",
             include_str!("../examples/specification/project.ttl")
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     let project = "urn:specification:project";

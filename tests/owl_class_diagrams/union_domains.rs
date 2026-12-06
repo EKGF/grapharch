@@ -143,7 +143,7 @@ async fn union_association_survives_source_removal_and_renders_html_and_pdf()
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let path = source.path().join("ontology.ttl");
-    tokio::fs::write(&path, r#"
+    async_fs_io::write_bytes(&path, (r#"
 @prefix ex: <https://example.org/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -152,7 +152,7 @@ ex:Collector a owl:Class; rdfs:label "Collector".
 ex:Documentor a owl:Class; rdfs:label "Documentor".
 ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication profile";
  rdfs:domain [ a owl:Class; owl:unionOf (ex:Collector ex:Documentor) ]; rdfs:range ex:Core.
-"#).await?;
+"#).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:union:p", "urn:union:source", path)?
@@ -173,7 +173,7 @@ ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication pr
     .with_source_annotations();
     doc.document(&writer).await?;
     let config = source.path().join("config.ttl");
-    tokio::fs::write(&config, format!(r#"
+    async_fs_io::write_bytes(&config, (format!(r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#>.
 <urn:union:p> a ga:Project; ga:target <urn:union:html>, <urn:union:pdf>.
 <urn:union:html> a ga:Target; ga:renderer ga:HtmlRenderer; ga:destination "html"; ga:scope <urn:union:s>; ga:profile <urn:union:f>.
@@ -183,7 +183,7 @@ ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication pr
 <urn:union:f> a ga:Profile; ga:placement <urn:union:a>.
 <urn:union:a> a ga:Placement; ga:component <urn:union:c>; ga:order 0.
 <urn:union:c> a ga:Component; ga:fragment {}.
-"#, doc.fragment_id())).await?;
+"#, doc.fragment_id())).as_ref()).await?;
     RdfFile::new("urn:union:p", "urn:union:config", config)?
         .collect(&writer)
         .await?;
@@ -264,20 +264,24 @@ ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication pr
         "retained SVG must reach PDF"
     );
     assert!(
-        tokio::fs::metadata(pdf.pdf().expect("published PDF edition"))
+        async_fs_io::metadata(pdf.pdf().expect("published PDF edition"))
             .await?
             .len() >
             1000
     );
     if std::env::var_os("GRAPHARCH_UNION_PREVIEW").is_some() {
-        tokio::fs::create_dir_all("output/union-domain-review").await?;
-        tokio::fs::copy(
+        async_fs_io::ensure_dir("output/union-domain-review").await?;
+        async_fs_io::copy(
             pdf.pdf().expect("published PDF edition"),
             "output/union-domain-review/document.pdf",
         )
         .await?;
-        tokio::fs::write("output/union-domain-review/index.html", text).await?;
-        tokio::fs::copy(
+        async_fs_io::write_bytes(
+            "output/union-domain-review/index.html",
+            (text).as_ref(),
+        )
+        .await?;
+        async_fs_io::copy(
             html.directory.join("style.css"),
             "output/union-domain-review/style.css",
         )

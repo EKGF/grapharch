@@ -11,22 +11,23 @@ async fn appended_dictionary_resolves_under_snippet_roots_without_becoming_a_pag
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("mkdocs.yml"),
-        "site_name: Knowledge\nmarkdown_extensions:\n  - abbr\n  - \
-         pymdownx.snippets:\n      base_path: [docs]\n      auto_append: \
-         [abbreviations.md]\n",
+        ("site_name: Knowledge\nmarkdown_extensions:\n  - abbr\n  - \
+          pymdownx.snippets:\n      base_path: [docs]\n      auto_append: \
+          [abbreviations.md]\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "# Knowledge\n\nAn EKG connects meaning.\n",
+        ("# Knowledge\n\nAn EKG connects meaning.\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/abbreviations.md"),
-        "*[EKG]: Enterprise Knowledge Graph\n",
+        ("*[EKG]: Enterprise Knowledge Graph\n").as_ref(),
     )
     .await?;
     let (dataset, plan) = BuildRequest {
@@ -62,20 +63,20 @@ async fn appended_dictionary_resolves_under_snippet_roots_without_becoming_a_pag
 #[tokio::test]
 async fn native_pages_hints_reject_yaml_aliases() -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("mkdocs.yml"),
-        "site_name: Knowledge\n",
+        ("site_name: Knowledge\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "# Knowledge\n",
+        ("# Knowledge\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/.pages"),
-        "nav: &menu\n  - index.md\n",
+        ("nav: &menu\n  - index.md\n").as_ref(),
     )
     .await?;
     let result = BuildRequest {
@@ -96,19 +97,23 @@ async fn native_pages_hints_reject_yaml_aliases() -> Result<()> {
 async fn authored_robots_txt_is_published_as_is() -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("mkdocs.yml"),
-        "site_name: Knowledge\nsite_url: https://example.org/\n",
+        ("site_name: Knowledge\nsite_url: https://example.org/\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "# Knowledge\n",
+        ("# Knowledge\n").as_ref(),
     )
     .await?;
     let robots = "User-agent: *\nDisallow: /search/\n";
-    tokio::fs::write(source.path().join("docs/robots.txt"), robots).await?;
+    async_fs_io::write_bytes(
+        source.path().join("docs/robots.txt"),
+        (robots).as_ref(),
+    )
+    .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),

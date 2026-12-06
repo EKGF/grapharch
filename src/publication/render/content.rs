@@ -6,12 +6,10 @@ use {
         typst,
     },
     anyhow::{Result, ensure},
+    async_fs_io::AsyncFile as File,
     oxrdf::NamedNode,
     std::path::Path,
-    tokio::{
-        fs::File,
-        io::{AsyncWriteExt, BufWriter},
-    },
+    tokio::io::{AsyncWriteExt, BufWriter},
 };
 
 const MAX_ENTRIES: u64 = crate::publication::limits::PUBLICATION_ENTRIES;

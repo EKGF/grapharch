@@ -19,7 +19,11 @@ const PREFIXES: &str = "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n\
 async fn assemble(definitions: &str) -> Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
-    tokio::fs::write(&path, format!("{PREFIXES}{definitions}")).await?;
+    async_fs_io::write_bytes(
+        &path,
+        (format!("{PREFIXES}{definitions}")).as_ref(),
+    )
+    .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;

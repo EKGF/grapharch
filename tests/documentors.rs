@@ -14,7 +14,7 @@ async fn owl_class_documentor_generates_source_linked_fragments_without_book_map
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("ontology.ttl");
-    tokio::fs::write(&path, "@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . <urn:class> a owl:Class ; rdfs:label \"Example class\" ; rdfs:comment \"A documented class.\" .").await?;
+    async_fs_io::write_bytes(&path, ("@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . <urn:class> a owl:Class ; rdfs:label \"Example class\" ; rdfs:comment \"A documented class.\" .").as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:project", "urn:collector:rdf", path)?
@@ -58,9 +58,9 @@ async fn removed_class_does_not_leave_active_generated_fragments()
 -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("ontology.ttl");
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         &path,
-        "<urn:class> a <http://www.w3.org/2002/07/owl#Class> .",
+        ("<urn:class> a <http://www.w3.org/2002/07/owl#Class> .").as_ref(),
     )
     .await?;
     let dataset = Dataset::memory()?;
@@ -76,7 +76,8 @@ async fn removed_class_does_not_leave_active_generated_fragments()
     first.document(&writer).await?;
     let fragment = first.fragment_id(&NamedNode::new("urn:class")?);
     let old = dataset.snapshot().await?;
-    tokio::fs::write(&path, "# ontology is now empty\n").await?;
+    async_fs_io::write_bytes(&path, ("# ontology is now empty\n").as_ref())
+        .await?;
     collector.collect(&writer).await?;
     OwlClassDocumentor::new(
         dataset.clone(),

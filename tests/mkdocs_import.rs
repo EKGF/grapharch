@@ -11,16 +11,16 @@ use {
 async fn mkdocs_nested_navigation_survives_source_removal() -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("manual/guide")).await?;
-    tokio::fs::write(source.path().join("mkdocs.yml"), "site_name: Orchard handbook\nsite_description: Growing fruit\nsite_url: https://example.org/orchard/\ndocs_dir: manual\ntheme: material\nplugins: [search]\nmarkdown_extensions: [admonition, tables, footnotes]\nnav:\n  - Welcome: index.md\n  - Growing:\n      - Pruning: guide/pruning.md\n      - Revisit: guide/pruning.md\n  - Reference: https://example.org/reference\n").await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("manual/guide")).await?;
+    async_fs_io::write_bytes(source.path().join("mkdocs.yml"), ("site_name: Orchard handbook\nsite_description: Growing fruit\nsite_url: https://example.org/orchard/\ndocs_dir: manual\ntheme: material\nplugins: [search]\nmarkdown_extensions: [admonition, tables, footnotes]\nnav:\n  - Welcome: index.md\n  - Growing:\n      - Pruning: guide/pruning.md\n      - Revisit: guide/pruning.md\n  - Reference: https://example.org/reference\n").as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("manual/index.md"),
-        "# Orchard\n\nRead [pruning](guide/pruning.md).\n",
+        ("# Orchard\n\nRead [pruning](guide/pruning.md).\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("manual/guide/pruning.md"),
-        "# Pruning\n\n!!! note\n    Keep healthy branches.\n",
+        ("# Pruning\n\n!!! note\n    Keep healthy branches.\n").as_ref(),
     )
     .await?;
     let (dataset, plan) = BuildRequest {
@@ -91,12 +91,15 @@ async fn mkdocs_rejects_unsupported_execution_and_invalid_paths() -> Result<()>
         ),
     ] {
         let source = tempfile::tempdir()?;
-        tokio::fs::create_dir(source.path().join("docs")).await?;
-        tokio::fs::write(source.path().join("docs/index.md"), "# Home\n")
-            .await?;
-        tokio::fs::write(
+        async_fs_io::create_dir(source.path().join("docs")).await?;
+        async_fs_io::write_bytes(
+            source.path().join("docs/index.md"),
+            ("# Home\n").as_ref(),
+        )
+        .await?;
+        async_fs_io::write_bytes(
             source.path().join("mkdocs.yml"),
-            format!("site_name: Fixture\n{extra}"),
+            (format!("site_name: Fixture\n{extra}")).as_ref(),
         )
         .await?;
         let result = BuildRequest {
@@ -122,20 +125,21 @@ async fn mkdocs_native_metadata_and_default_directory_navigation() -> Result<()>
 {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("docs/guide")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("docs/guide")).await?;
+    async_fs_io::write_bytes(
         source.path().join("mkdocs.yaml"),
-        "site_name: Orchard\nsite_author: Alice & Bob\ntheme: mkdocs\n",
+        ("site_name: Orchard\nsite_author: Alice & Bob\ntheme: mkdocs\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "title: Welcome home\n\n# Orchard\n\nStart growing.\n",
+        ("title: Welcome home\n\n# Orchard\n\nStart growing.\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/guide/pruning.md"),
-        "title: Keeping trees healthy\n\n# Pruning\n\nCare.\n",
+        ("title: Keeping trees healthy\n\n# Pruning\n\nCare.\n").as_ref(),
     )
     .await?;
     let (dataset, plan) = BuildRequest {
@@ -177,27 +181,28 @@ async fn mkdocs_snippets_and_abbreviation_dictionary_use_explicit_roots()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("mkdocs.yml"),
-        "site_name: Knowledge\nmarkdown_extensions:\n  - abbr\n  - \
-         pymdownx.snippets:\n      base_path: ['.', docs]\n      check_paths: \
-         true\n      auto_append: [abbreviations.md]\n",
+        ("site_name: Knowledge\nmarkdown_extensions:\n  - abbr\n  - \
+          pymdownx.snippets:\n      base_path: ['.', docs]\n      \
+          check_paths: true\n      auto_append: [abbreviations.md]\n")
+            .as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "# Knowledge\n\n--8<-- \"shared.md\"\n",
+        ("# Knowledge\n\n--8<-- \"shared.md\"\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("shared.md"),
-        "An EKG connects meaning.\n",
+        ("An EKG connects meaning.\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("abbreviations.md"),
-        "*[EKG]: Enterprise Knowledge Graph\n",
+        ("*[EKG]: Enterprise Knowledge Graph\n").as_ref(),
     )
     .await?;
     let (dataset, plan) = BuildRequest {
@@ -230,21 +235,21 @@ async fn explicit_grapharch_configuration_precedes_mkdocs_even_when_invalid()
 -> Result<()> {
     for name in ["grapharch.ttl", "project.ttl", ".grapharch/project.ttl"] {
         let source = tempfile::tempdir()?;
-        tokio::fs::create_dir_all(source.path().join("docs")).await?;
-        tokio::fs::create_dir_all(source.path().join(".grapharch")).await?;
-        tokio::fs::write(
+        async_fs_io::ensure_dir(source.path().join("docs")).await?;
+        async_fs_io::ensure_dir(source.path().join(".grapharch")).await?;
+        async_fs_io::write_bytes(
             source.path().join("docs/index.md"),
-            "# Valid Markdown\n",
+            ("# Valid Markdown\n").as_ref(),
         )
         .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join("mkdocs.yml"),
-            "site_name: MkDocs must not win\n",
+            ("site_name: MkDocs must not win\n").as_ref(),
         )
         .await?;
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             source.path().join(name),
-            "@prefix this is not Turtle",
+            ("@prefix this is not Turtle").as_ref(),
         )
         .await?;
         let result = BuildRequest {
@@ -268,20 +273,24 @@ async fn mkdocs_navigation_anchors_and_source_boundary_are_checked()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir_all(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::ensure_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("docs/index.md"),
-        "# Home\n\n## Fruit\n\nTrees.\n",
+        ("# Home\n\n## Fruit\n\nTrees.\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("broken.ttl"),
-        "not RDF and outside docs_dir",
+        ("not RDF and outside docs_dir").as_ref(),
     )
     .await?;
     let config = "site_name: Orchard\nnav:\n  - Fruit: index.md#fruit\n  - \
                   Mail: mailto:team@example.org\n";
-    tokio::fs::write(source.path().join("mkdocs.yml"), config).await?;
+    async_fs_io::write_bytes(
+        source.path().join("mkdocs.yml"),
+        (config).as_ref(),
+    )
+    .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
@@ -302,7 +311,11 @@ async fn mkdocs_navigation_anchors_and_source_boundary_are_checked()
     assert!(
         html.contains("href=\"./#fruit\"") || html.contains("href=\"#fruit\"")
     );
-    tokio::fs::write(source.path().join("mkdocs.yaml"), config).await?;
+    async_fs_io::write_bytes(
+        source.path().join("mkdocs.yaml"),
+        (config).as_ref(),
+    )
+    .await?;
     let error = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
@@ -324,17 +337,25 @@ async fn mkdocs_navigation_anchors_and_source_boundary_are_checked()
 async fn mkdocs_reads_native_dot_pages_hints_without_python() -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    tokio::fs::create_dir(source.path().join("docs")).await?;
-    tokio::fs::write(
+    async_fs_io::create_dir(source.path().join("docs")).await?;
+    async_fs_io::write_bytes(
         source.path().join("mkdocs.yml"),
-        "site_name: Ordered\nplugins: [awesome-pages, search]\n",
+        ("site_name: Ordered\nplugins: [awesome-pages, search]\n").as_ref(),
     )
     .await?;
-    tokio::fs::write(source.path().join("docs/index.md"), "# Home\n").await?;
-    tokio::fs::write(source.path().join("docs/guide.md"), "# Guide\n").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        source.path().join("docs/index.md"),
+        ("# Home\n").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        source.path().join("docs/guide.md"),
+        ("# Guide\n").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         source.path().join("docs/.pages"),
-        "nav:\n  - Start here: index.md\n  - Read next: guide.md\n",
+        ("nav:\n  - Start here: index.md\n  - Read next: guide.md\n").as_ref(),
     )
     .await?;
     let (dataset, plan) = BuildRequest {
@@ -356,9 +377,9 @@ async fn mkdocs_reads_native_dot_pages_hints_without_python() -> Result<()> {
             .await?;
     assert!(html.contains("Start here"));
     assert!(html.contains("Read next"));
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("docs/.pages"),
-        "sort: natural\n",
+        ("sort: natural\n").as_ref(),
     )
     .await?;
     let result = BuildRequest {

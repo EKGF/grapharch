@@ -13,24 +13,24 @@ async fn render(
 ) -> Result<(tempfile::TempDir, String)> {
     let source = tempfile::tempdir()?;
     let corpus = source.path().join("sources");
-    tokio::fs::create_dir(&corpus).await?;
-    tokio::fs::write(corpus.join("ontology.ttl"), r#"
+    async_fs_io::create_dir(&corpus).await?;
+    async_fs_io::write_bytes(corpus.join("ontology.ttl"), (r#"
 @prefix owl:<http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct:<http://purl.org/dc/terms/> .
 <https://example.org/vocab/> a owl:Ontology; rdfs:label "Example vocabulary"; dct:description "An example ontology." .
 <https://example.org/vocab/Thing> a owl:Class; rdfs:label "Thing"; dct:description "An example thing."; rdfs:subClassOf <https://example.org/vocab/Parent> .
 <https://example.org/vocab/Parent> a owl:Class; rdfs:label "Parent"; dct:description "The parent." .
-"#).await?;
-    tokio::fs::write(corpus.join("empty.ttl"), r#"@prefix owl:<http://www.w3.org/2002/07/owl#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . @prefix dct:<http://purl.org/dc/terms/> .
-<https://example.org/zempty/> a owl:Ontology; rdfs:label "Z empty vocabulary"; dct:description "An ontology without classes." ."#).await?;
+"#).as_ref()).await?;
+    async_fs_io::write_bytes(corpus.join("empty.ttl"), (r#"@prefix owl:<http://www.w3.org/2002/07/owl#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . @prefix dct:<http://purl.org/dc/terms/> .
+<https://example.org/zempty/> a owl:Ontology; rdfs:label "Z empty vocabulary"; dct:description "An ontology without classes." ."#).as_ref()).await?;
     let hint = term
         .map(|term| {
             format!("<urn:terms:collection> ga:collectionTerm \"{term}\" .")
         })
         .unwrap_or_default();
     let definitions = source.path().join("project.ttl");
-    tokio::fs::write(&definitions, format!(r##"
+    async_fs_io::write_bytes(&definitions, (format!(r##"
 @prefix ga:<https://ekgf.org/ontology/grapharch#> .
 @prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
 @prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
@@ -46,7 +46,7 @@ async fn render(
 <urn:terms:publisher> a gov:Authority ; <https://ekgf.org/ontology/grapharch#slug> "example"; rdfs:label "Example publisher"; ga:shortName "Example"; ga:url "https://example.org/"; ga:accentColor "#2b5f9f" .
 <https://example.org/zempty/> gov:inFamily <urn:terms:collection>; sh:declare [sh:prefix "empty"; sh:namespace "https://example.org/zempty/"] .
 <https://example.org/vocab/> gov:inFamily <urn:terms:collection>; sh:declare [sh:prefix "example"; sh:namespace "https://example.org/vocab/"] .
-"##)).await?;
+"##)).as_ref()).await?;
     let built = ontology_family::collect(
         &corpus,
         &definitions,
@@ -94,7 +94,7 @@ async fn restored_diagrams_share_one_final_note_per_document() -> Result<()> {
             let path = file.path();
             if file.file_type().await?.is_dir() {
                 let page = path.join("index.html");
-                if tokio::fs::try_exists(&page).await? {
+                if async_fs_io::try_exists(&page).await? {
                     pages.push(page);
                 }
             } else if path.extension().is_some_and(|e| e == "html") {
@@ -199,12 +199,12 @@ async fn restored_diagrams_share_one_final_note_per_document() -> Result<()> {
 #[tokio::test]
 async fn website_has_one_global_note_after_source_removal() -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(source.path().join("ontology.ttl"), r#"@prefix owl:<http://www.w3.org/2002/07/owl#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
+    async_fs_io::write_bytes(source.path().join("ontology.ttl"), (r#"@prefix owl:<http://www.w3.org/2002/07/owl#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
 <urn:one> a owl:Class; rdfs:label "One"; rdfs:subClassOf <urn:two> .
-<urn:two> a owl:Class; rdfs:label "Two" ."#).await?;
-    tokio::fs::write(
+<urn:two> a owl:Class; rdfs:label "Two" ."#).as_ref()).await?;
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Home\n\nBrowse the reference.\n",
+        ("# Home\n\nBrowse the reference.\n").as_ref(),
     )
     .await?;
     let output = tempfile::tempdir()?;
@@ -289,9 +289,9 @@ async fn website_has_one_global_note_after_source_removal() -> Result<()> {
 #[tokio::test]
 async fn publication_without_diagrams_has_no_note_artifact() -> Result<()> {
     let source = tempfile::tempdir()?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         source.path().join("index.md"),
-        "# Plain page\n\nNo diagram is selected.\n",
+        ("# Plain page\n\nNo diagram is selected.\n").as_ref(),
     )
     .await?;
     let output = tempfile::tempdir()?;

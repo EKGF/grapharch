@@ -267,11 +267,9 @@ impl Images {
             total += bytes.len();
             ensure!(total <= crate::publication::image_assets::MAX_PUBLICATION_IMAGE_BYTES, "publication images exceed total byte budget");
             let path = stage.join(&asset.route);
-            tokio::fs::create_dir_all(
-                path.parent().expect("image asset parent"),
-            )
-            .await?;
-            tokio::fs::write(path, bytes).await?;
+            async_fs_io::ensure_dir(path.parent().expect("image asset parent"))
+                .await?;
+            async_fs_io::write_bytes(path, (bytes).as_ref()).await?;
             files.push(asset.route.clone());
         }
         Ok(files)

@@ -11,20 +11,25 @@ async fn collects(configuration: &str) -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     let root = source.path();
-    tokio::fs::write(root.join("mkdocs.yml"), configuration).await?;
+    async_fs_io::write_bytes(root.join("mkdocs.yml"), (configuration).as_ref())
+        .await?;
     for directory in ["docs", "docs/diagrams/src", "docs/stylesheets"] {
-        tokio::fs::create_dir_all(root.join(directory)).await?;
+        async_fs_io::ensure_dir(root.join(directory)).await?;
     }
-    tokio::fs::write(root.join("docs/index.md"), "# Home\n\nAn EKG.\n").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
+        root.join("docs/index.md"),
+        ("# Home\n\nAn EKG.\n").as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
         root.join("abbreviations.md"),
-        "*[EKG]: Knowledge\n",
+        ("*[EKG]: Knowledge\n").as_ref(),
     )
     .await?;
     // A hook named by the configuration must never run.
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         root.join("docs/main.py"),
-        "open('executed', 'w').close()\n",
+        ("open('executed', 'w').close()\n").as_ref(),
     )
     .await?;
     BuildRequest {

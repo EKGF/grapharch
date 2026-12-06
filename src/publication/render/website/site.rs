@@ -74,9 +74,9 @@ pub(in crate::publication::render) async fn write(
         .conformance
         .css(plan, crate::publication::theme::Builtin::Reader)
         .await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         stage.join("style.css"),
-        format!(
+        (format!(
             "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{keywords}\n{theme_tokens}",
             concat!(
                 include_str!("style.css"),
@@ -101,18 +101,20 @@ pub(in crate::publication::render) async fn write(
                 include_str!("back_to_top.css"),
                 include_str!("integrated_specification.css")
             )
-        ),
+        ))
+        .as_ref(),
     )
     .await?;
     theme.assets(stage, &mut files).await?;
-    tokio::fs::write(stage.join(".nojekyll"), "").await?;
-    tokio::fs::write(
+    async_fs_io::write_bytes(stage.join(".nojekyll"), ("").as_ref()).await?;
+    async_fs_io::write_bytes(
         stage.join("404.html"),
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta \
-         name=\"viewport\" \
-         content=\"width=device-width,initial-scale=1\"><title>Page not \
-         found</title><h1>Page not found</h1><p>Use the documentation \
-         navigation to find this topic.</p></html>",
+        ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta \
+          name=\"viewport\" \
+          content=\"width=device-width,initial-scale=1\"><title>Page not \
+          found</title><h1>Page not found</h1><p>Use the documentation \
+          navigation to find this topic.</p></html>")
+            .as_ref(),
     )
     .await?;
     let sources = site_chrome::ChromeSources::read(plan).await?;
@@ -198,9 +200,9 @@ pub(in crate::publication::render) async fn write(
     };
     header.favicon.assets(stage, &mut files).await?;
     if header.theme.repository() || header.umbrella.is_some() {
-        tokio::fs::write(
+        async_fs_io::write_bytes(
             stage.join("sidebar-resize.js"),
-            include_str!("sidebar-resize.js"),
+            (include_str!("sidebar-resize.js")).as_ref(),
         )
         .await?;
         files.push("sidebar-resize.js".into());
@@ -334,13 +336,14 @@ pub(in crate::publication::render) async fn write(
     if header.chrome.search() {
         search::write(plan, &catalog, &header, stage, &mut files).await?;
     }
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         stage.join(crate::publication::reference::RECORD_FILE),
-        catalog
+        (catalog
             .recorder
             .nquads(&crate::publication::reference::graph(
                 &plan.target,
-            ))?,
+            ))?)
+        .as_ref(),
     )
     .await?;
     files.push(crate::publication::reference::RECORD_FILE.into());

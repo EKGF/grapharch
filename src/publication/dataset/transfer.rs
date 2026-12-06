@@ -1,11 +1,14 @@
 use {
     super::Dataset,
     anyhow::{Result, ensure},
+    async_fs_io::AsyncFile,
     oxigraph::io::{RdfFormat, RdfParser},
     std::{
+        cell::RefCell,
         io::{self, BufReader, BufWriter, Seek, SeekFrom, Write},
         path::PathBuf,
     },
+    tokio_util::io::SyncIoBridge,
     uuid::Uuid,
 };
 
@@ -15,28 +18,25 @@ impl Dataset {
     pub async fn export(&self, output: PathBuf) -> Result<()> {
         let temporary =
             output.with_extension(format!("{}.tmp", Uuid::new_v4()));
-        let file = tokio::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .await?
-            .into_std()
-            .await;
-        let result = self
-            .run(move |store| {
-                // Audited blocking boundary: serializer and file writes run on
-                // a Tokio blocking worker, without
-                // materializing the dataset in memory.
-                let file = dump_to_writer(store, file)?;
-                file.sync_all()?;
-                Ok(())
-            })
-            .await;
+        let file = AsyncFile::create_new(&temporary).await?;
+        // The synchronous serializer runs only inside Dataset::run's blocking
+        // worker. Its bounded buffer bridges to async filesystem operations;
+        // it never issues filesystem calls on the async runtime worker.
+        let file = SyncIoBridge::new(file);
+        let result: Result<()> = async {
+            let file = self
+                .run(move |store| dump_to_writer(store, file))
+                .await?
+                .into_inner();
+            file.sync_all().await?;
+            Ok(())
+        }
+        .await;
         if let Err(error) = result {
-            tokio::fs::remove_file(&temporary).await?;
+            async_fs_io::remove_file(&temporary).await?;
             return Err(error);
         }
-        tokio::fs::rename(&temporary, &output).await?;
+        async_fs_io::rename(&temporary, &output).await?;
         Ok(())
     }
 
@@ -44,17 +44,19 @@ impl Dataset {
     /// transaction. Existing datasets are rejected rather than merged with
     /// conflicting ownership.
     pub async fn import(&self, input: PathBuf) -> Result<()> {
-        let file = tokio::fs::File::open(input).await?.into_std().await;
+        let file = SyncIoBridge::new(AsyncFile::open(input).await?);
         self.run(move |store| {
             ensure!(
                 store.is_empty()?,
                 "dataset import requires an empty store"
             );
+            let file = RefCell::new(file);
             store.transaction::<_, io::Error>(|mut transaction| {
                 // Audited blocking boundary: each retry rewinds its reader and
                 // streams parser output directly into the
                 // transaction; no load_from_reader Vec.
-                let mut file = file.try_clone()?;
+                let mut file =
+                    file.try_borrow_mut().map_err(io::Error::other)?;
                 file.seek(SeekFrom::Start(0))?;
                 let mut existing =
                     transaction.quads_for_pattern(None, None, None, None);
@@ -65,7 +67,7 @@ impl Dataset {
                 }
                 drop(existing);
                 for quad in RdfParser::from_format(RdfFormat::NQuads)
-                    .for_reader(BufReader::new(file))
+                    .for_reader(BufReader::new(&mut *file))
                 {
                     let quad = quad.map_err(io::Error::other)?;
                     transaction.insert(quad.as_ref())?;

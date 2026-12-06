@@ -109,7 +109,7 @@ pub async fn local_repository(
     root: &Path,
     project: &str,
 ) -> Result<RepositoryScan> {
-    let root = tokio::fs::canonicalize(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     let input = root.clone();
     let project = project.to_owned();
     let revision = tokio::task::spawn_blocking(move || -> Result<Revision> {
@@ -148,7 +148,7 @@ pub async fn local_commit(
     project: &str,
     reference: Option<&str>,
 ) -> Result<RepositoryScan> {
-    let root = tokio::fs::canonicalize(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     let input = root.clone();
     let project = project.to_owned();
     let reference = reference.map(str::to_owned);
@@ -230,11 +230,12 @@ pub(crate) async fn enclosing_repository(
 ) -> Result<Option<RepositoryScan>> {
     let mut directory = source;
     loop {
-        match tokio::fs::symlink_metadata(directory.join(".git")).await {
+        match async_fs_io::symlink_metadata(directory.join(".git")).await {
             Ok(_) => {
                 return Ok(Some(local_repository(directory, project).await?))
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
             Err(error) => return Err(error.into()),
         }
         let Some(parent) = directory.parent() else {

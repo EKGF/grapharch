@@ -23,7 +23,7 @@ async fn mcp_reports_only_the_pinned_repository_facts() -> Result<()> {
         source.to_owned(),
         source.replace("Original name", "Changed name"),
     ] {
-        tokio::fs::write(&input, contents).await?;
+        async_fs_io::write_bytes(&input, (contents).as_ref()).await?;
         let collect = Command::new(env!("CARGO_BIN_EXE_grapharch"))
             .args(["publication", "collect", "--store"])
             .arg(&store)
@@ -44,7 +44,7 @@ async fn mcp_reports_only_the_pinned_repository_facts() -> Result<()> {
             "{}",
             String::from_utf8_lossy(&collect.stderr)
         );
-        if tokio::fs::try_exists(directory.path().join("snapshot")).await? {
+        if async_fs_io::try_exists(directory.path().join("snapshot")).await? {
             break;
         }
         let snapshot = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -57,8 +57,11 @@ async fn mcp_reports_only_the_pinned_repository_facts() -> Result<()> {
             "{}",
             String::from_utf8_lossy(&snapshot.stderr)
         );
-        tokio::fs::write(directory.path().join("snapshot"), snapshot.stdout)
-            .await?;
+        async_fs_io::write_bytes(
+            directory.path().join("snapshot"),
+            (snapshot.stdout).as_ref(),
+        )
+        .await?;
     }
     let snapshot =
         tokio::fs::read_to_string(directory.path().join("snapshot")).await?;

@@ -99,7 +99,7 @@ pub(super) async fn configured(
     repository
         .materialize_documentation(&source.paths, tree.path())
         .await?;
-    let root = tokio::fs::canonicalize(tree.path()).await?;
+    let root = async_fs_io::canonicalize(tree.path()).await?;
     let config_path = root.join(&source.configuration);
     let importer = MkDocs::new(&root, &config_path)
         .await?

@@ -52,7 +52,7 @@ pub async fn assert_restored_metadata(
     for href in downloads {
         assert!(href.starts_with("../rdf/"), "{href}");
         assert!(
-            tokio::fs::try_exists(directory.join(href)).await?,
+            async_fs_io::try_exists(directory.join(href)).await?,
             "{href} is published"
         );
     }

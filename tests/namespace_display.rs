@@ -25,7 +25,7 @@ use {
 async fn compact_identifiers_use_the_most_specific_namespace() -> Result<()> {
     let source = tempfile::tempdir()?;
     let file = source.path().join("term.ttl");
-    tokio::fs::write(&file, r#"<https://example.org/vocab/shapes/Thing> <http://www.w3.org/2000/01/rdf-schema#label> "Thing" ; <http://purl.org/dc/terms/description> "A shape." ."#).await?;
+    async_fs_io::write_bytes(&file, (r#"<https://example.org/vocab/shapes/Thing> <http://www.w3.org/2000/01/rdf-schema#label> "Thing" ; <http://purl.org/dc/terms/description> "A shape." ."#).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     RdfFile::new("urn:names:project", "urn:names:collector", file)?

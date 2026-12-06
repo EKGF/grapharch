@@ -100,16 +100,16 @@ pub async fn verify(
     project: &str,
     output: &Path,
 ) -> Result<GalleryReport> {
-    tokio::fs::create_dir_all(output).await?;
-    let output = tokio::fs::canonicalize(output).await?;
+    async_fs_io::ensure_dir(output).await?;
+    let output = async_fs_io::canonicalize(output).await?;
     ensure!(
         std::fs::read_dir(&output)?.next().transpose()?.is_none(),
         "gallery verification output must be new or empty; stale artifacts \
          are not reused"
     );
-    let root = tokio::fs::canonicalize(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     let stage = output.join("artifacts");
-    tokio::fs::create_dir(&stage).await?;
+    async_fs_io::create_dir(&stage).await?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let result = collect_at(&root, &dataset, &writer, project, &stage).await;
@@ -119,9 +119,9 @@ pub async fn verify(
     let archive = output.join("verification.nq");
     dataset.export(archive.clone()).await?;
     report.dataset_archive = Some(archive);
-    tokio::fs::write(
+    async_fs_io::write_bytes(
         output.join("report.json"),
-        serde_json::to_vec_pretty(&report)?,
+        (serde_json::to_vec_pretty(&report)?).as_ref(),
     )
     .await?;
     Ok(report)
@@ -135,7 +135,9 @@ async fn collect_at(
     stage_root: &Path,
 ) -> Result<GalleryReport> {
     let registry = root.join("showcases.ttl");
-    let mut file = tokio::fs::File::open(&registry).await?.take(256 * 1024 + 1);
+    let mut file = async_fs_io::AsyncFile::open(&registry)
+        .await?
+        .take(256 * 1024 + 1);
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).await?;
     ensure!(
@@ -274,7 +276,7 @@ async fn build_case(
     let mut metadata = Vec::new();
     let mut total_bytes = 0u64;
     let case_started = std::time::Instant::now();
-    let source = tokio::fs::canonicalize(root.join(&case.source)).await?;
+    let source = async_fs_io::canonicalize(root.join(&case.source)).await?;
     ensure!(
         source.starts_with(root),
         "showcase source escapes its declared root"
@@ -333,8 +335,8 @@ async fn build_case(
     // must then be exactly its declared ga:expectedDiagnostic codes.
     let policy = BuildPolicy::Lenient;
     let output = stage.join(&case.key);
-    tokio::fs::create_dir_all(&output).await?;
-    let output = tokio::fs::canonicalize(output).await?;
+    async_fs_io::ensure_dir(&output).await?;
+    let output = async_fs_io::canonicalize(output).await?;
     let publications = showcases::publish(
         &Publisher::new(child.clone())
             .with_edition(crate::publication::pdf_name::Edition::Default)
@@ -349,7 +351,7 @@ async fn build_case(
     let temporary = output.join("documentation.nq.partial");
     let archived = async {
         child.export(temporary.clone()).await?;
-        tokio::fs::rename(&temporary, &archive).await?;
+        async_fs_io::rename(&temporary, &archive).await?;
         Ok::<_, anyhow::Error>(())
     }
     .await;
@@ -418,7 +420,7 @@ async fn build_case(
                 file.clone(),
                 format!("{prefix}{relative}"),
             )?;
-            total_bytes += tokio::fs::metadata(&file).await?.len();
+            total_bytes += async_fs_io::metadata(&file).await?.len();
             ensure!(
                 total_bytes <= super::limits::RETAINED_ASSET_BYTES,
                 "showcase artifacts exceed 512 MiB budget"
@@ -493,7 +495,7 @@ async fn build_case(
         ),
     ]);
     let archive = output.join("documentation.nq");
-    total_bytes += tokio::fs::metadata(&archive).await?.len();
+    total_bytes += async_fs_io::metadata(&archive).await?.len();
     ensure!(
         total_bytes <= super::limits::RETAINED_ASSET_BYTES,
         "showcase artifacts exceed 512 MiB budget"

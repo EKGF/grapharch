@@ -39,7 +39,7 @@ pub(super) fn serve(
 
 async fn serve_snapshot(store: PathBuf, snapshot: &str) -> Result<()> {
     ensure!(
-        tokio::fs::try_exists(store.join("CURRENT")).await?,
+        async_fs_io::try_exists(store.join("CURRENT")).await?,
         "MCP requires an existing store"
     );
     let snapshot = NamedNode::new(snapshot)?;

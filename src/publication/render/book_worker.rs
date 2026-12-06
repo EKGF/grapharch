@@ -50,24 +50,24 @@ pub(super) async fn pin(
 }
 
 pub(super) async fn prepare(root: &Path) -> Result<()> {
-    let root = tokio::fs::canonicalize(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     ensure!(
-        tokio::fs::metadata(&root).await?.is_dir(),
+        async_fs_io::metadata(&root).await?.is_dir(),
         "worker preparation root must be a directory"
     );
     let executable = std::env::current_exe()?;
-    let meta = tokio::fs::metadata(&executable).await?;
+    let meta = async_fs_io::metadata(&executable).await?;
     ensure!(
         meta.is_file() && meta.len() <= 512 * 1024 * 1024,
         "worker executable exceeds byte budget"
     );
     let worker = image_path(&root);
-    match tokio::fs::symlink_metadata(&worker).await {
+    match async_fs_io::symlink_metadata(&worker).await {
         Ok(_) => anyhow::bail!("worker image already exists"),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+        Err(error) if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
         Err(error) => return Err(error.into()),
     }
-    tokio::fs::copy(executable, worker).await?;
+    async_fs_io::copy(executable, worker).await?;
     Ok(())
 }
 
@@ -91,7 +91,7 @@ pub(super) async fn run(
     .await?
     .succeeded(&format!("book worker {main}"))?;
     let path = root.join(main).with_extension("pdf");
-    let mut file = tokio::fs::File::open(path).await?;
+    let mut file = async_fs_io::AsyncFile::open(path).await?;
     let mut magic = [0; 5];
     tokio::io::AsyncReadExt::read_exact(&mut file, &mut magic).await?;
     ensure!(
@@ -109,9 +109,9 @@ pub(super) async fn compile(root: &Path, main: &str) -> Result<()> {
             }),
         "invalid book worker source filename"
     );
-    let root = tokio::fs::canonicalize(root).await?;
+    let root = async_fs_io::canonicalize(root).await?;
     let source = root.join(main);
-    let meta = tokio::fs::symlink_metadata(&source).await?;
+    let meta = async_fs_io::symlink_metadata(&source).await?;
     ensure!(
         meta.is_file() &&
             !meta.file_type().is_symlink() &&
@@ -130,6 +130,7 @@ pub(super) async fn compile(root: &Path, main: &str) -> Result<()> {
         pdf.len() as u64 <= crate::publication::limits::ARTIFACT_BYTES,
         "book PDF exceeds byte budget"
     );
-    tokio::fs::write(source.with_extension("pdf"), pdf).await?;
+    async_fs_io::write_bytes(source.with_extension("pdf"), (pdf).as_ref())
+        .await?;
     Ok(())
 }

@@ -13,7 +13,7 @@ pub(super) async fn discover(
                 .all(|part| matches!(part, Component::Normal(_))),
         "use-case source must be project-relative without traversal"
     );
-    let directory = tokio::fs::canonicalize(root.join(source)).await?;
+    let directory = async_fs_io::canonicalize(root.join(source)).await?;
     ensure!(
         directory.starts_with(root),
         "use-case source escapes project root"
@@ -22,30 +22,35 @@ pub(super) async fn discover(
     let mut result = Vec::new(); // bounded: at most 256 authored use-case pages.
     let mut count = 0;
     while let Some(path) = pending.pop() {
-        let mut entries = tokio::fs::read_dir(path).await?;
-        while let Some(entry) = entries.next_entry().await? {
+        let mut entries = async_fs_io::DirectoryReader::open(path).await?;
+        while let Some(entry) = entries.next().await? {
             count += 1;
             ensure!(
                 count <= 1024,
                 "authored use-case subtree exceeds 1024 entries"
             );
-            let name = entry.file_name();
+            let name = entry.name().to_owned();
             if name.to_string_lossy().starts_with(['.', '_']) {
                 continue;
             }
-            let kind = entry.file_type().await?;
+            let kind = entry.kind();
             ensure!(
-                !kind.is_symlink(),
+                !matches!(kind, async_fs_io::DirectoryEntryKind::Symlink),
                 "use-case subtree cannot contain symbolic links"
             );
-            if kind.is_dir() {
+            if matches!(kind, async_fs_io::DirectoryEntryKind::Directory) {
                 ensure!(
                     pending.len() < 256,
                     "use-case directory budget exceeded"
                 );
-                pending.push(entry.path());
-            } else if entry.path().extension().is_some_and(|ext| ext == "md") {
-                let path = entry.path();
+                pending.push(entry.path().to_owned());
+            } else if entry
+                .path()
+                .to_owned()
+                .extension()
+                .is_some_and(|ext| ext == "md")
+            {
+                let path = entry.path().to_owned();
                 let relative = path
                     .strip_prefix(&directory)?
                     .to_str()
