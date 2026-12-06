@@ -120,18 +120,22 @@ impl Dataset {
         &self,
         operation: impl FnOnce(&BackendStore) -> Result<T> + Send + 'static,
     ) -> Result<T> {
-        let store = self.store.clone();
-        let coordination = self.coordination.clone();
-        tokio::task::spawn_blocking(move || {
-            // Oxigraph guarantees repeatable reads, not a serializable
-            // predicate guard. Serialize embedded mutations and
-            // guarded promotion together.
-            let _guard = coordination.lock().map_err(|_| {
-                anyhow::anyhow!("dataset coordinator was poisoned")
-            })?;
-            operation(&store)
-        })
-        .await?
+        let dataset = self.clone();
+        tokio::task::spawn_blocking(move || dataset.coordinated(operation))
+            .await?
+    }
+
+    pub(crate) fn coordinated<T>(
+        &self,
+        operation: impl FnOnce(&BackendStore) -> Result<T>,
+    ) -> Result<T> {
+        // Serialize embedded mutations and guarded promotion together;
+        // repeatable reads alone do not provide a serializable predicate guard.
+        let _guard = self
+            .coordination
+            .lock()
+            .map_err(|_| anyhow::anyhow!("dataset coordinator was poisoned"))?;
+        operation(&self.store)
     }
 
     /// Begin a source-owned attempt. A newer attempt supersedes an older one.

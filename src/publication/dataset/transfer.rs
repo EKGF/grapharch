@@ -8,7 +8,6 @@ use {
         io::{self, BufReader, BufWriter, Seek, SeekFrom, Write},
         path::PathBuf,
     },
-    tokio_util::io::SyncIoBridge,
     uuid::Uuid,
 };
 
@@ -19,19 +18,16 @@ impl Dataset {
         let temporary =
             output.with_extension(format!("{}.tmp", Uuid::new_v4()));
         let file = AsyncFile::create_new(&temporary).await?;
-        // The synchronous serializer runs only inside Dataset::run's blocking
-        // worker. Its bounded buffer bridges to async filesystem operations;
-        // it never issues filesystem calls on the async runtime worker.
-        let file = SyncIoBridge::new(file);
-        let result: Result<()> = async {
-            let file = self
-                .run(move |store| dump_to_writer(store, file))
-                .await?
-                .into_inner();
-            file.sync_all().await?;
-            Ok(())
-        }
-        .await;
+        let dataset = self.clone();
+        let result: Result<()> = file
+            .with_blocking_io(move |file| {
+                dataset.coordinated(|store| {
+                    dump_to_writer(store, &mut *file)?;
+                    file.sync_all()?;
+                    Ok(())
+                })
+            })
+            .await;
         if let Err(error) = result {
             async_fs_io::remove_file(&temporary).await?;
             return Err(error);
@@ -44,37 +40,40 @@ impl Dataset {
     /// transaction. Existing datasets are rejected rather than merged with
     /// conflicting ownership.
     pub async fn import(&self, input: PathBuf) -> Result<()> {
-        let file = SyncIoBridge::new(AsyncFile::open(input).await?);
-        self.run(move |store| {
-            ensure!(
-                store.is_empty()?,
-                "dataset import requires an empty store"
-            );
-            let file = RefCell::new(file);
-            store.transaction::<_, io::Error>(|mut transaction| {
-                // Audited blocking boundary: each retry rewinds its reader and
-                // streams parser output directly into the
-                // transaction; no load_from_reader Vec.
-                let mut file =
-                    file.try_borrow_mut().map_err(io::Error::other)?;
-                file.seek(SeekFrom::Start(0))?;
-                let mut existing =
-                    transaction.quads_for_pattern(None, None, None, None);
-                if existing.next().transpose()?.is_some() {
-                    return Err(io::Error::other(
-                        "dataset changed before import",
-                    ));
-                }
-                drop(existing);
-                for quad in RdfParser::from_format(RdfFormat::NQuads)
-                    .for_reader(BufReader::new(&mut *file))
-                {
-                    let quad = quad.map_err(io::Error::other)?;
-                    transaction.insert(quad.as_ref())?;
-                }
+        let file = AsyncFile::open(input).await?;
+        let dataset = self.clone();
+        file.with_blocking_io(move |file| {
+            dataset.coordinated(|store| {
+                ensure!(
+                    store.is_empty()?,
+                    "dataset import requires an empty store"
+                );
+                let file = RefCell::new(file);
+                store.transaction::<_, io::Error>(|mut transaction| {
+                    // Audited blocking boundary: each retry rewinds its reader
+                    // and streams parser output directly into the
+                    // transaction; no load_from_reader Vec.
+                    let mut file =
+                        file.try_borrow_mut().map_err(io::Error::other)?;
+                    file.seek(SeekFrom::Start(0))?;
+                    let mut existing =
+                        transaction.quads_for_pattern(None, None, None, None);
+                    if existing.next().transpose()?.is_some() {
+                        return Err(io::Error::other(
+                            "dataset changed before import",
+                        ));
+                    }
+                    drop(existing);
+                    for quad in RdfParser::from_format(RdfFormat::NQuads)
+                        .for_reader(BufReader::new(&mut *file))
+                    {
+                        let quad = quad.map_err(io::Error::other)?;
+                        transaction.insert(quad.as_ref())?;
+                    }
+                    Ok(())
+                })?;
                 Ok(())
-            })?;
-            Ok(())
+            })
         })
         .await
     }
@@ -95,6 +94,63 @@ mod tests {
         super::*,
         oxrdf::{GraphName, Literal, NamedNode, Quad},
     };
+
+    #[test]
+    fn dataset_transfer_completes_with_one_blocking_worker() -> Result<()> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .max_blocking_threads(1)
+            .build()?;
+        let result = runtime.block_on(async {
+            let directory =
+                async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+            let input = directory.path().join("input.nq");
+            async_fs_io::write_bytes(
+                &input,
+                b"<urn:test:s> <urn:test:p> <urn:test:o> .\n",
+            )
+            .await?;
+            let dataset = Dataset::memory()?;
+            let imported = tokio::time::timeout(
+                std::time::Duration::from_secs(3),
+                dataset.import(input),
+            )
+            .await;
+            let outcome = match imported {
+                Ok(Ok(())) => {
+                    tokio::time::timeout(
+                        std::time::Duration::from_secs(3),
+                        dataset.export(directory.path().join("output.nq")),
+                    )
+                    .await
+                },
+                failure => failure,
+            };
+            if matches!(&outcome, Ok(Ok(()))) {
+                let exported = async_fs_io::read_bounded(
+                    directory.path().join("output.nq"),
+                    1024,
+                )
+                .await?;
+                assert_eq!(
+                    exported,
+                    b"<urn:test:s> <urn:test:p> <urn:test:o> .\n"
+                );
+            }
+            Ok::<_, anyhow::Error>((outcome, directory))
+        });
+        // A failed regression must not hang while dropping the runtime's
+        // blocked worker; the test process owns that worker until exit.
+        runtime.shutdown_timeout(std::time::Duration::from_millis(100));
+        let (imported, directory) = result?;
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(directory.remove())?;
+        imported
+            .map_err(|_| anyhow::anyhow!("dataset transfer deadlocked"))??;
+        Ok(())
+    }
 
     #[derive(Default)]
     struct CountingWriter {
