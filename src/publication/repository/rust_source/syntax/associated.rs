@@ -5,6 +5,24 @@ pub(super) fn attach(items: &[Item], facts: &mut Vec<ItemFact>) {
     let mut pending = Vec::new(); // bounded by the parsed source file.
     for item in items {
         match item {
+            Item::Enum(block) => {
+                let Some(fact) = facts.iter_mut().find(|fact| {
+                    block.ident.unraw() == fact.name && fact.kind == "enum"
+                }) else {
+                    continue
+                };
+                let public = syn::parse_quote!(pub);
+                for variant in &block.variants {
+                    fact.members.push(ItemFact::new(
+                        variant.ident.unraw().to_string(),
+                        "variant",
+                        &variant.ident,
+                        &public,
+                        &variant.attrs,
+                        variant.to_token_stream().to_string(),
+                    ));
+                }
+            },
             Item::Impl(block) if block.trait_.is_none() => {
                 let syn::Type::Path(owner) = block.self_ty.as_ref() else {
                     continue
