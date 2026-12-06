@@ -18,10 +18,10 @@ html body.ekgf-documentation .primary-navigation a:hover{color:var(--ekgf-orange
 .ekgf-documentation .site-search-open{min-width:2.75rem;min-height:2.75rem;color:var(--ink)}
 /* The reading column spans the content width; the sidebar, when a page has
    one, sits inside it as Material's grid does. */
-html body.ekgf-documentation .site-layout{max-width:var(--grid-width);margin:auto;padding:0 var(--documentation-gutter);gap:0 2rem;grid-template-columns:minmax(0,1fr)}
-html body.ekgf-documentation .site-layout:has(>.site-navigation){grid-template-columns:12.1rem minmax(0,1fr)}
+html body.ekgf-documentation .site-layout{max-width:var(--grid-width);margin:auto;padding:0 var(--documentation-gutter);gap:0 2rem;--documentation-rail:12.1rem;grid-template-columns:minmax(0,1fr)}
+html body.ekgf-documentation .site-layout:has(>.site-navigation){grid-template-columns:var(--documentation-rail) minmax(0,1fr)}
 html body.ekgf-documentation .site-layout:has(>.page-outline){grid-template-columns:minmax(0,1fr) 12.1rem}
-html body.ekgf-documentation .site-layout:has(>.site-navigation):has(>.page-outline){grid-template-columns:12.1rem minmax(0,1fr) 12.1rem}
+html body.ekgf-documentation .site-layout:has(>.site-navigation):has(>.page-outline){grid-template-columns:var(--documentation-rail) minmax(0,1fr) 12.1rem}
 html body.ekgf-documentation .site-layout.section-landing,html body.ekgf-documentation .site-layout.gallery-home{display:grid;max-width:var(--grid-width);padding-inline:var(--documentation-gutter)}
 html body.ekgf-documentation .section-landing main>article{max-width:none}
 html body.ekgf-documentation .site-layout main{padding:1.25rem 0 1rem}
@@ -67,6 +67,11 @@ html body.ekgf-documentation{min-height:100dvh;display:flex;flex-direction:colum
 /* Tabs-mode sidebar (ga:sidebarFollowsTab): the active section's title, then
    its pages at one indent, flush with the tabs and the content column. */
 html body.ekgf-documentation .site-navigation{padding:1.5rem 0 1rem;font-size:.8rem}
+@media(min-width:1025px){
+html body.ekgf-documentation .site-layout{--documentation-rail:var(--sidebar-width-preference,12.1rem)}
+html body.ekgf-documentation .site-navigation:has(>.sidebar-resize){overflow:visible;padding-inline-end:14px}
+html body.ekgf-documentation .site-navigation:has(>.sidebar-resize)>details{max-height:100%;overflow:auto}
+}
 html body.ekgf-documentation .tab-sidebar ul{margin:0;padding:0;border:0}
 html body.ekgf-documentation .tab-sidebar ul ul{margin:0 0 0 .6rem;padding:0;border:0}
 html body.ekgf-documentation .tab-sidebar a,html body.ekgf-documentation .tab-sidebar summary>span{display:block;padding:.3rem 0;border-radius:0;color:var(--ink);font-weight:400}

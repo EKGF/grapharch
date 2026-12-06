@@ -194,6 +194,31 @@ fn material_features_select_the_navigation_layout() -> Result<()> {
 }
 
 #[test]
+fn material_documentation_sidebar_uses_the_shared_resizer() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    material_ekgf_site(root.path(), MATERIAL_EKGF);
+    let site = build(root.path());
+    let nested = page(&site, "guide/pruning/index.html");
+    let document = scraper::Html::parse_document(&nested);
+    for selector in [
+        "html[data-sidebar-width-property='--sidebar-width-preference']",
+        "head script[data-sidebar-prepaint]",
+        ".site-navigation > #sidebar-resize[role=separator][tabindex='0']",
+        "script[src='../../sidebar-resize.js'][defer]",
+    ] {
+        assert!(
+            document
+                .select(&scraper::Selector::parse(selector).unwrap())
+                .next()
+                .is_some(),
+            "missing {selector}"
+        );
+    }
+    assert!(site.join("sidebar-resize.js").is_file());
+    Ok(())
+}
+
+#[test]
 fn material_options_that_enable_chrome_keep_it() -> Result<()> {
     let root = tempfile::tempdir()?;
     let configuration = MATERIAL_EKGF

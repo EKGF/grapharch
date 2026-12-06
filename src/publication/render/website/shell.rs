@@ -258,8 +258,9 @@ pub(super) fn render(
     } else {
         "site-navigation"
     };
-    let rail_handle = if header.umbrella.is_some() {
-        super::umbrella_header::UmbrellaHeader::RAIL_HANDLE
+    let resizable_sidebar = header.companion_sidebar_resizable();
+    let rail_handle = if resizable_sidebar {
+        super::sidebar_resize::HANDLE
     } else {
         ""
     };
@@ -418,20 +419,20 @@ pub(super) fn render(
         decorations = header.decorations.body_attributes(),
         linked_tabs = header.chrome.content_tabs_attribute(),
         back_to_top = super::back_to_top::BackToTop::html(),
-        html_attribute = if header.umbrella.is_some() {
+        html_attribute = if resizable_sidebar {
             format!(
                 " data-sidebar-width-property=\"{}\"",
-                super::umbrella_header::UmbrellaHeader::RAIL_PROPERTY
+                super::sidebar_resize::PROPERTY
             )
         } else {
             String::new()
         },
-        rail_prepaint = if header.umbrella.is_some() {
-            super::umbrella_header::UmbrellaHeader::RAIL_PREPAINT
+        rail_prepaint = if resizable_sidebar {
+            super::sidebar_resize::PREPAINT
         } else {
             ""
         },
-        rail_script = if header.umbrella.is_some() {
+        rail_script = if resizable_sidebar {
             format!("<script src=\"{prefix}sidebar-resize.js\" defer></script>")
         } else {
             String::new()

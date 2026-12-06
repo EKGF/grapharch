@@ -196,7 +196,7 @@ pub(in crate::publication::render) async fn write(
         chapter_issues,
     };
     header.favicon.assets(stage, &mut files).await?;
-    if header.theme.repository() || header.umbrella.is_some() {
+    if header.theme.repository() || header.companion_sidebar_resizable() {
         async_fs_io::write_bytes(
             stage.join("sidebar-resize.js"),
             (include_str!("sidebar-resize.js")).as_ref(),

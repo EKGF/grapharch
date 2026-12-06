@@ -36,6 +36,11 @@ pub(super) struct Header {
 }
 
 impl Header {
+    /// Whether the companion shell has a desktop sidebar width preference.
+    pub(super) fn companion_sidebar_resizable(&self) -> bool {
+        self.umbrella.is_some() || self.theme.documentation_identity()
+    }
+
     pub(super) fn primary_navigation(
         &self,
         id: &str,
