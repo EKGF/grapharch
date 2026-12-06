@@ -69,6 +69,31 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
             tokio::fs::read_to_string(publication.directory.join("index.html"))
                 .await?;
         let doc = scraper::Html::parse_document(&html);
+        let logos = scraper::Selector::parse(
+            "a.identity-mark[href='https://www.omg.org/'] img",
+        )
+        .unwrap();
+        let mut marks = doc.select(&logos).peekable();
+        assert!(marks.peek().is_some(), "{name} OMG identity mark");
+        for mark in marks {
+            let route = mark.value().attr("src").expect("logo source");
+            let svg =
+                tokio::fs::read_to_string(publication.directory.join(route))
+                    .await?;
+            assert!(
+                svg.contains("(prefers-color-scheme: dark)"),
+                "{name}"
+            );
+            assert!(
+                svg.contains("fill: #E6E8EA"),
+                "{name} dark wordmark"
+            );
+            assert!(
+                svg.contains("fill=\"#010101\""),
+                "{name} light wordmark"
+            );
+        }
+
         // Every EKGF product shares the umbrella strip and the site bar's
         // controls; only the site title and sections are its own.
         let strip = doc
