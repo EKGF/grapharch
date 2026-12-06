@@ -13,6 +13,7 @@ use {
     oxrdfio::{RdfFormat, RdfParser},
     serde::Deserialize,
     sha2::{Digest, Sha256},
+    std::io::SeekFrom,
     tokio::io::{AsyncWriteExt, BufWriter},
 };
 #[derive(Clone, Deserialize)]
@@ -153,8 +154,8 @@ impl Collector for SparqlEndpointSource {
         );
         // A bounded on-disk spool permits revision-scoped, deterministic blank
         // nodes without buffering a graph or trusting an optional server ETag.
-        let spool = tempfile::NamedTempFile::new()?;
-        let file = tokio::fs::File::from_std(spool.reopen()?);
+        let file =
+            async_fs_io::AsyncFile::anonymous(std::env::temp_dir()).await?;
         let mut writer = BufWriter::new(file);
         let mut hash = Sha256::new();
         hash.update(format!(
@@ -178,7 +179,8 @@ impl Collector for SparqlEndpointSource {
             writer.write_all(&chunk).await?;
         }
         writer.flush().await?;
-        drop(writer);
+        let mut file = writer.into_inner();
+        file.seek(SeekFrom::Start(0)).await?;
         let revision = format!(
             "sparql-source-v1:{}",
             hex::encode(hash.finalize())
@@ -189,7 +191,6 @@ impl Collector for SparqlEndpointSource {
             &self.config.endpoint,
             &revision,
         );
-        let file = tokio::fs::File::open(spool.path()).await?;
         let mut parser = RdfParser::from_format(format)
             .with_base_iri(&self.config.endpoint)?
             .for_tokio_async_reader(tokio::io::BufReader::new(file));
