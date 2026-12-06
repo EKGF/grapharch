@@ -67,6 +67,31 @@ remove the separate topic strip. Verify that the homepage displays the tab
 when Repository is enabled and has content, that the tab opens the chapter
 with its topic links, and that omitting Repository removes the tab and pages.
 
+### Ontology specifications
+
+Each ontology has one canonical specification site at `/spec/<ontology-slug>/`.
+Use GraphArch's existing standalone specification layout, following the
+publication conventions familiar from ReSpec and LODE. The
+[DPROD specification](https://ekgf.github.io/dprod/spec/develop/specification/)
+is the GraphArch reference for that presentation.
+
+Data lists each ontology with a link or card pointing to its canonical
+specification. The canonical route serves the standalone specification with
+its own document navigation. The Data chapter does not embed a second
+presentation of the specification in the repository website shell.
+
+The **Spec** tab follows **Data** and precedes **Repository**. With one
+specification, the tab opens that specification directly. With multiple
+specifications, it opens `/spec/`, a family page with one card per ontology
+linking to its specification. With no specifications, the tab is omitted.
+
+The current Store Facade website shows the defect this design addresses.
+The website renderer reads `ga:specificationRoute` from the Data ontology
+page and wraps the retained specification body in the Data layout at the
+specification URL. Verify the corrected design with zero, one, and multiple
+ontologies, including that Data cards and the Spec navigation link to the
+same standalone documents.
+
 ## Existing implementation and replacement boundaries
 
 The existing Rust source, loader, documentor, and Typst code is the starting
