@@ -244,7 +244,12 @@ const PAGES: &str = "version: 2\nplatform: github-pages\nmount: /dprod\nsite: \
 #[tokio::test]
 async fn github_pages_package_is_a_plain_static_tree_without_vercel_paths()
 -> Result<()> {
-    let (_input, config) = pages_input(PAGES).await?;
+    let (input, config) = pages_input(PAGES).await?;
+    let escaped = "code/deliverables/assets~2f~2a.zip";
+    async_fs_io::ensure_dir(input.path().join("site/code/deliverables"))
+        .await?;
+    async_fs_io::write_bytes(input.path().join("site").join(escaped), b"Asset")
+        .await?;
     let output = tempfile::tempdir()?;
     let package = hosting::package(&config, output.path(), None).await?;
     assert_eq!(
@@ -257,6 +262,10 @@ async fn github_pages_package_is_a_plain_static_tree_without_vercel_paths()
         ("dprod/guide/index.html", "Guide"),
         ("dprod/spec/main/index.html", "Specification"),
         ("dprod/spec/index.html", "Specification"),
+        (
+            "dprod/code/deliverables/assets~2f~2a.zip",
+            "Asset",
+        ),
     ] {
         assert_eq!(
             tokio::fs::read_to_string(package.join(path)).await?,
