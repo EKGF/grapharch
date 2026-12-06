@@ -391,7 +391,7 @@ pub(super) fn render(
     Ok(format!(
         r##"<!doctype html>
 <html lang="en"{html_attribute}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {project_title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-fragment-count" content="{fragment_count}">{prepaint}{rail_prepaint}{extra_head}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head>
-<body{body_attribute}{layout_attribute}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
+<body{body_attribute}{layout_attribute}{linked_tabs}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
 <header class="site-header{header_class}" id="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
 <main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{article_footer}</main>
@@ -405,6 +405,7 @@ pub(super) fn render(
         target = esc(plan.target.as_str()),
         navigation_script = include_str!("nav.js"),
         decorations = header.decorations.body_attributes(),
+        linked_tabs = header.chrome.content_tabs_attribute(),
         back_to_top = super::back_to_top::BackToTop::html(),
         html_attribute = if header.umbrella.is_some() {
             format!(

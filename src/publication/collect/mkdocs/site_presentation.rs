@@ -119,6 +119,13 @@ impl SitePresentation<'_> {
                 ));
             }
         }
+        if material.has(Feature::LinkedTabs) {
+            quads.push(q(
+                profile,
+                "linkedContentTabs",
+                Literal::from(true),
+            ));
+        }
         if material.has(Feature::TocIntegrate) {
             quads.push(q(
                 profile,

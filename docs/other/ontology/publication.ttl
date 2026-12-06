@@ -3654,6 +3654,14 @@ ga:projectNavigation a owl:DatatypeProperty ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
 
+ga:linkedContentTabs a owl:DatatypeProperty ;
+    rdfs:label "Linked content tabs"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States whether website content-tab groups share the reader's selection by label across pages; the default is false."@en ;
+    dct:description "States whether website content-tab groups share the reader's selection by label across pages; the default is false."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:boolean .
+
 ga:generatorCredit a owl:DatatypeProperty ;
     rdfs:label "Generator credit"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
