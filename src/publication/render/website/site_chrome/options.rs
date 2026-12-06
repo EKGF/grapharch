@@ -16,6 +16,8 @@ const OUTLINE_IN_SIDEBAR: Flag<'static> = Flag::new("outlineInSidebar", false);
 const SIDEBAR_SECTIONS: Flag<'static> = Flag::new("sidebarSections", false);
 const SIDEBAR_FOLLOWS_TAB: Flag<'static> =
     Flag::new("sidebarFollowsTab", false);
+const LINKED_CONTENT_TABS: Flag<'static> =
+    Flag::new("linkedContentTabs", false);
 const SMART_SYMBOLS: Flag<'static> = Flag::new("smartSymbols", false);
 
 #[derive(Clone, Copy)]
@@ -30,6 +32,7 @@ pub(in crate::publication::render::website) struct Options {
     outline_in_sidebar:  bool,
     sidebar_sections:    bool,
     smart_symbols:       bool,
+    linked_content_tabs: bool,
     sidebar_follows_tab: bool,
 }
 
@@ -47,6 +50,9 @@ impl Options {
             outline_in_sidebar:  OUTLINE_IN_SIDEBAR.read(plan, profile).await?,
             sidebar_sections:    SIDEBAR_SECTIONS.read(plan, profile).await?,
             smart_symbols:       SMART_SYMBOLS.read(plan, profile).await?,
+            linked_content_tabs: LINKED_CONTENT_TABS
+                .read(plan, profile)
+                .await?,
             sidebar_follows_tab: SIDEBAR_FOLLOWS_TAB
                 .read(plan, profile)
                 .await?,
@@ -83,6 +89,15 @@ impl Options {
 
     /// Whether the sidebar lists only the active tab's section.
     pub fn sidebar_follows_tab(self) -> bool { self.sidebar_follows_tab }
+
+    /// The body attribute enabling shared content-tab choices.
+    pub fn content_tabs_attribute(self) -> &'static str {
+        if self.linked_content_tabs {
+            " data-link-content-tabs"
+        } else {
+            ""
+        }
+    }
 
     /// Whether prose presents typographic symbols.
     pub fn smart_symbols(self) -> bool { self.smart_symbols }

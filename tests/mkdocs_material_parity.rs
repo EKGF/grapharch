@@ -284,6 +284,23 @@ fn the_ekgf_footer_carries_social_links_copyright_and_licence() -> Result<()> {
 }
 
 #[test]
+fn material_linked_tabs_opt_in_on_each_page() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let config = MATERIAL_EKGF.replace(
+        "    - toc.integrate",
+        "    - toc.integrate\n    - content.tabs.link",
+    );
+    material_ekgf_site(root.path(), &config);
+    let site = build(root.path());
+    assert!(page(&site, "index.html").contains("data-link-content-tabs"));
+    assert!(
+        page(&site, "guide/pruning/index.html")
+            .contains("data-link-content-tabs")
+    );
+    Ok(())
+}
+
+#[test]
 fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
     let root = tempfile::tempdir()?;
     material_ekgf_site(root.path(), MATERIAL_EKGF);

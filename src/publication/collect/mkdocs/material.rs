@@ -17,6 +17,8 @@ const MAX_SOCIAL: usize = 16;
 pub(super) enum Feature {
     /// Top-level sections as header tabs.
     Tabs,
+    /// Synchronize tab choices by label across the site.
+    LinkedTabs,
     /// Top-level sidebar entries as expanded sections.
     Sections,
     /// Section index pages; GraphArch links sections to their index pages.
@@ -37,6 +39,7 @@ impl Feature {
     fn named(name: &str) -> Option<Self> {
         Some(match name {
             "navigation.tabs" => Self::Tabs,
+            "content.tabs.link" => Self::LinkedTabs,
             "navigation.sections" => Self::Sections,
             "navigation.indexes" => Self::Indexes,
             "toc.integrate" => Self::TocIntegrate,

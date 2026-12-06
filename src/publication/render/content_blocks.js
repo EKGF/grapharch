@@ -2,6 +2,12 @@
   if (window.grapharchContentBlocks) return;
   window.grapharchContentBlocks = true;
   function initialize() {
+    const linked = document.body.hasAttribute('data-link-content-tabs');
+    const target = document.querySelector('meta[name="grapharch-target"]')?.content;
+    const key = 'grapharch:content-tabs:' + target;
+    const limit = 32;
+    let recent = linked ? JSON.parse(localStorage.getItem(key) ?? '[]') : [];
+    const groups = [];
     document.querySelectorAll('.ga-tabs').forEach((group, groupIndex) => {
       const panels = Array.from(group.children).filter(node => node.classList.contains('ga-tab'));
       if (!panels.length) return;
@@ -33,13 +39,29 @@
         });
         if (focus) buttons[index].focus();
       }
+      const titles = panels.map(panel => panel.dataset.title);
+      const selectLabel = label => {
+        const index = titles.indexOf(label);
+        if (index >= 0) select(index, false);
+      };
+      if (linked) groups.push(selectLabel);
+      function choose(index, focus) {
+        select(index, focus);
+        if (!linked) return;
+        const label = titles[index];
+        recent = [label, ...recent.filter(previous => previous !== label)].slice(0, limit);
+        localStorage.setItem(key, JSON.stringify(recent));
+        for (const group of groups) {
+          if (group !== selectLabel) group(label);
+        }
+      }
       buttons.forEach((button, index) => {
-        button.addEventListener('click', () => select(index, false));
+        button.addEventListener('click', () => choose(index, false));
         button.addEventListener('keydown', event => {
           const next = event.key === 'ArrowRight' ? (index + 1) % buttons.length
             : event.key === 'ArrowLeft' ? (index + buttons.length - 1) % buttons.length
             : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : null;
-          if (next !== null) { event.preventDefault(); select(next, true); }
+          if (next !== null) { event.preventDefault(); choose(next, true); }
         });
       });
       function revealHash() {
@@ -50,7 +72,8 @@
         if (index >= 0) select(index, false);
       }
       group.prepend(list);
-      select(0, false);
+      const previous = recent.find(label => titles.includes(label));
+      select(previous === undefined ? 0 : titles.indexOf(previous), false);
       revealHash();
       window.addEventListener('hashchange', revealHash);
     });
