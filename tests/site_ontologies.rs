@@ -140,6 +140,17 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         "Vessel ontology"
     ]);
 
+    let family = page(&site, "spec");
+    let data_links = family
+        .select(&scraper::Selector::parse("main a").unwrap())
+        .filter(|link| link.text().collect::<String>() == "Data page")
+        .filter_map(|link| link.value().attr("href"))
+        .collect::<Vec<_>>();
+    assert_eq!(data_links, [
+        "../data/ontologies/harbour/#overview",
+        "../data/ontologies/vessel/#overview"
+    ]);
+
     // The Data link opens the canonical standalone specification.
     let href = harbour
         .select(&scraper::Selector::parse("main a").unwrap())

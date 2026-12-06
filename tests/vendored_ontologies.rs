@@ -228,10 +228,7 @@ async fn terms_of_a_vendored_vocabulary_link_to_its_official_anchors()
     )?;
     commit(&source, "https://github.com/example/harbour.git")?;
     let built = build_prepared(root, source).await?;
-    let page = site_fixture::page(
-        &built.site(),
-        &route_of(&built.site(), "Glossary"),
-    );
+    let page = site_fixture::page(&built.site(), "spec/glossary");
     let links: Vec<String> = page
         .select(&scraper::Selector::parse("main a").unwrap())
         .filter_map(|a| a.value().attr("href").map(str::to_owned))
@@ -314,8 +311,14 @@ async fn publish_mode_republishes_vendored_copies_with_spec_and_pdf()
         "{skos_links:?}"
     );
     // The republished copy's terms link locally, not to the official spec.
-    let glossary = site_fixture::page(&site, &route_of(&site, "Glossary"));
+    let glossary = site_fixture::page(&site, "spec/glossary");
     let glossary_links = links(&glossary);
+    assert!(
+        site_fixture::page(&site, "spec/skos")
+            .select(&scraper::Selector::parse("[id='term:Concept']").unwrap())
+            .next()
+            .is_some()
+    );
     assert!(
         !glossary_links.iter().any(|href| {
             href == "https://www.w3.org/TR/skos-reference/#Concept"
@@ -323,9 +326,9 @@ async fn publish_mode_republishes_vendored_copies_with_spec_and_pdf()
         "{glossary_links:?}"
     );
     assert!(
-        glossary_links.iter().any(|href| {
-            !href.starts_with("http") && href.ends_with("skos/#concept")
-        }),
+        glossary_links
+            .iter()
+            .any(|href| { href == "../skos/index.html#term:Concept" }),
         "{glossary_links:?}"
     );
     Ok(())

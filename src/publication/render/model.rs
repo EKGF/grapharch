@@ -46,6 +46,8 @@ pub(super) struct Plan {
     pub companion_pdf:    bool,
     /// The website bar atop an embedded specification edition.
     pub site_bar:         Option<super::site_bar::SiteBar>,
+    pub term_targets:
+        Option<std::sync::Arc<crate::publication::reference::NamespaceTargets>>,
 }
 
 /// Per-book result carried with its parent's atomic publication manifest.
@@ -215,6 +217,7 @@ impl Plan {
             pdf_link: None,
             companion_pdf: true,
             site_bar: None,
+            term_targets: None,
         };
         plan.abbreviations = std::sync::Arc::new(
             super::abbreviations::Abbreviations::read(&plan).await?,

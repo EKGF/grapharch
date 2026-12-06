@@ -4,6 +4,8 @@
   // Project landing pages intentionally have no documentation rail.
   if (!sidebar) return;
   const navigation = sidebar.querySelector('nav');
+  // A chapter landing page can have a rail without a navigation tree.
+  if (!navigation) return;
   const browse = sidebar.querySelector(':scope > details');
   const branches = [...navigation.querySelectorAll('details[data-id]')];
   const key = 'grapharch:navigation:v1:' + JSON.stringify([sidebar.dataset.project, sidebar.dataset.target]);

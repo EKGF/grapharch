@@ -685,8 +685,9 @@ collectors.
 
 An ontology has one home: its page in **Data → Ontologies**, under the
 [one-home rule](#one-home-per-file). Spec is a separate publication view of
-the same source, the rendered edition. On the Spec landing page, a specification card links its ontology's Data page,
-and that page ends with a **Specification** section linking every edition.
+the same source, the rendered edition. On the Spec landing page, a card
+links back to the ontology's Data page. The Data overview links to the
+canonical specification and lists any additional editions separately.
 
 ### A project home page
 

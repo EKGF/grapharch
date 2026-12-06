@@ -118,8 +118,12 @@ impl RdfSource {
                 }
             }
             if source.has_subjects() {
-                if has_home {
-                    source.model = ModelKind::of(&source.view).await?;
+                let model = ModelKind::of(&source.view).await?;
+                // An ontology stays in Data even when it is the only source.
+                if has_home ||
+                    matches!(model, Some((ModelKind::Ontology, Some(_))))
+                {
+                    source.model = model;
                 } else {
                     has_home = true;
                     source.home_page = true;

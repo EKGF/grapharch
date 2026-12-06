@@ -23,12 +23,19 @@ use {
         document::generated_topic::GeneratedTopics,
         ontology_specification::{SourcePolicy, SpecificationBuild},
         pdf_name::Slug,
+        reference::{
+            NamespaceTarget,
+            NamespaceTargets,
+            TermNamespace,
+            TermPage,
+        },
         term,
         view::RevisionView,
         writer::GraphWriter,
     },
     anyhow::Result,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    std::sync::Arc,
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-ontology-summaries";
@@ -95,10 +102,21 @@ pub(super) async fn publish(
         for home in ontologies {
             let summary = OntologySummary::read(home).await?;
             let readiness = &home.readiness;
-            let href = match readiness {
-                Readiness::Configured(route) => home.specification_href(route),
-                _ => home.specification_href(&home.specification_route()),
+            let route = match readiness {
+                Readiness::Configured(route) => route.clone(),
+                _ => home.specification_route(),
             };
+            let href = home.specification_href(&route);
+            if readiness.publishes() {
+                stream
+                    .write(Quad::new(
+                        home.page.clone(),
+                        term("specificationRoute"),
+                        Literal::new_simple_literal(format!("{route}/")),
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+            }
             let specification = match readiness {
                 Readiness::Ready(_) => {
                     // The generated specification is also an edition of
@@ -132,7 +150,7 @@ pub(super) async fn publish(
                 },
             };
             topics
-                .add(
+                .add_for(
                     &mut stream,
                     &home.page,
                     "ontology-summary",
@@ -149,6 +167,7 @@ pub(super) async fn publish(
                         summary.markdown(home, specification)?
                     ),
                     0,
+                    readiness.publishes().then_some(&home.ontology),
                 )
                 .await?;
         }
@@ -178,11 +197,17 @@ pub(super) async fn publish(
         return Err(error);
     }
     stream.complete().await?;
+    let term_targets = Arc::new(term_targets(ontologies)?);
     for home in ontologies {
         if let Readiness::Ready(metadata) = &home.readiness {
-            DiscoveredSpecification { home, metadata, site }
-                .publish(project.as_str(), writer)
-                .await?;
+            DiscoveredSpecification {
+                home,
+                metadata,
+                site,
+                term_targets: &term_targets,
+            }
+            .publish(project.as_str(), writer)
+            .await?;
         }
     }
     Ok(())
@@ -286,11 +311,39 @@ pub(super) async fn committed(
     })
 }
 
+/// A republished vocabulary's local specification takes precedence over its
+/// official specification for links across editions of this website.
+fn term_targets(ontologies: &[OntologyHome]) -> Result<NamespaceTargets> {
+    let registry = crate::publication::vendored::Registry::shipped()?;
+    let mut targets = NamespaceTargets::default();
+    for home in ontologies {
+        if home.republished.is_none() ||
+            !matches!(home.readiness, Readiness::Ready(_))
+        {
+            continue;
+        }
+        let Some(vocabulary) = registry.by_ontology(&home.ontology) else {
+            continue;
+        };
+        for namespace in &vocabulary.namespaces {
+            targets.add(NamespaceTarget {
+                namespace: TermNamespace::try_new(namespace)?,
+                page:      TermPage::SiblingSpecification(
+                    home.slug.as_str().to_owned(),
+                ),
+            })?;
+        }
+    }
+    registry.add_term_targets(&mut targets)?;
+    Ok(targets)
+}
+
 /// One ontology's specification, built in its own graph.
 struct DiscoveredSpecification<'a> {
-    home:     &'a OntologyHome,
-    metadata: &'a SpecificationMetadata,
-    site:     HostSite<'a>,
+    home:         &'a OntologyHome,
+    metadata:     &'a SpecificationMetadata,
+    site:         HostSite<'a>,
+    term_targets: &'a Arc<NamespaceTargets>,
 }
 
 impl DiscoveredSpecification<'_> {
@@ -354,13 +407,14 @@ impl DiscoveredSpecification<'_> {
             }
             Box::pin(
                 SpecificationBuild {
-                    dataset:   &dataset,
-                    writer:    &writer,
-                    project:   project.as_str(),
-                    target:    &target,
-                    collector: &source,
-                    policy:    SourcePolicy::Discovered { status: &status },
-                    pdf_link:  Some(self.home.pdf_href()),
+                    dataset:      &dataset,
+                    writer:       &writer,
+                    project:      project.as_str(),
+                    target:       &target,
+                    collector:    &source,
+                    policy:       SourcePolicy::Discovered { status: &status },
+                    pdf_link:     Some(self.home.pdf_href()),
+                    term_targets: Some(self.term_targets),
                 }
                 .render(),
             )

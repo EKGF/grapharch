@@ -191,6 +191,7 @@ pub struct Publisher {
     /// Where an embedding website moves the PDF edition, as linked from the
     /// edition's pages.
     pdf_link:        Option<String>,
+    term_targets: Option<Arc<crate::publication::reference::NamespaceTargets>>,
 }
 
 impl Publisher {
@@ -210,6 +211,7 @@ impl Publisher {
             edition: None,
             site_bar: None,
             pdf_link: None,
+            term_targets: None,
         }
     }
 
@@ -236,6 +238,14 @@ impl Publisher {
     /// website publishes in its Specs chapter.
     pub fn with_site_bar(mut self, bar: SiteBar) -> Self {
         self.site_bar = Some(bar);
+        self
+    }
+
+    pub(crate) fn with_term_targets(
+        mut self,
+        targets: Arc<crate::publication::reference::NamespaceTargets>,
+    ) -> Self {
+        self.term_targets = Some(targets);
         self
     }
 
@@ -343,6 +353,7 @@ impl Publisher {
                 .await?;
         plan.companion_pdf = paired_pdf == paired_pdf::PairedPdf::Compiled;
         plan.site_bar = self.site_bar.clone();
+        plan.term_targets = self.term_targets.clone();
         plan.pdf_link = self.pdf_link.clone();
         if plan.companion_pdf &&
             plan.renderer != crate::publication::Renderer::Website
