@@ -65,6 +65,8 @@ Material's presentation options become profile switches and footer content:
 | `toc.integrate` | `ga:outlineInSidebar true`: the page outline ends the sidebar |
 | `navigation.path` | Breadcrumbs; without it `ga:breadcrumbs false` |
 | `navigation.footer` | Previous and next links; without it `ga:pageNeighbors false` |
+| `search.highlight` | `ga:searchHighlight true`: following a search result highlights matching terms in the page. |
+| `navigation.top` | GraphArch pages include a back-to-top control. |
 | `palette` primary | Link and accent colour of the website's theme; `custom` keeps the mapped theme's |
 | `extra.generator: true` | GraphArch credit in the footer; otherwise `ga:generatorCredit false` |
 | `extra.social` | `ga:socialLink` icons in a footer group with `ga:socialLinks` |

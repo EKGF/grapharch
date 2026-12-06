@@ -7,6 +7,7 @@ use {
 
 const PROJECT_NAVIGATION: Flag<'static> = Flag::new("projectNavigation", true);
 const SITE_SEARCH: Flag<'static> = Flag::new("siteSearch", true);
+const SEARCH_HIGHLIGHT: Flag<'static> = Flag::new("searchHighlight", false);
 const GENERATOR_CREDIT: Flag<'static> = Flag::new("generatorCredit", true);
 const BREADCRUMBS: Flag<'static> = Flag::new("breadcrumbs", true);
 const PAGE_NEIGHBORS: Flag<'static> = Flag::new("pageNeighbors", true);
@@ -21,6 +22,7 @@ const SMART_SYMBOLS: Flag<'static> = Flag::new("smartSymbols", false);
 pub(in crate::publication::render::website) struct Options {
     project_navigation:  bool,
     search:              bool,
+    search_highlight:    bool,
     generator_credit:    bool,
     breadcrumbs:         bool,
     page_neighbors:      bool,
@@ -37,6 +39,7 @@ impl Options {
         Ok(Self {
             project_navigation:  PROJECT_NAVIGATION.read(plan, profile).await?,
             search:              SITE_SEARCH.read(plan, profile).await?,
+            search_highlight:    SEARCH_HIGHLIGHT.read(plan, profile).await?,
             generator_credit:    GENERATOR_CREDIT.read(plan, profile).await?,
             breadcrumbs:         BREADCRUMBS.read(plan, profile).await?,
             page_neighbors:      PAGE_NEIGHBORS.read(plan, profile).await?,
@@ -55,6 +58,9 @@ impl Options {
 
     /// Whether the site publishes its search index, button and dialog.
     pub fn search(self) -> bool { self.search }
+
+    /// Whether result pages highlight the query terms.
+    pub fn search_highlight(self) -> bool { self.search_highlight }
 
     /// Whether page footers carry the generator credit and provenance link.
     pub fn generator_credit(self) -> bool { self.generator_credit }

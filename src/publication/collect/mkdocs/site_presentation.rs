@@ -129,6 +129,9 @@ impl SitePresentation<'_> {
         if material.has(Feature::Sections) {
             quads.push(q(profile, "sidebarSections", Literal::from(true)));
         }
+        if material.has(Feature::SearchHighlight) {
+            quads.push(q(profile, "searchHighlight", Literal::from(true)));
+        }
         if config.smart_symbols {
             quads.push(q(profile, "smartSymbols", Literal::from(true)));
         }
