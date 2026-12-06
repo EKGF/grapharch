@@ -34,11 +34,8 @@ async fn fixture(body: &[u8]) -> Result<tempfile::TempDir> {
             .as_ref(),
     )
     .await?;
-    async_fs_io::write_bytes(
-        source.path().join("abbreviations.md"),
-        (body).as_ref(),
-    )
-    .await?;
+    async_fs_io::write_bytes(source.path().join("abbreviations.md"), body)
+        .await?;
     async_fs_io::write_bytes(
         source.path().join("project.ttl"),
         (definitions("abbreviations.md")).as_ref(),

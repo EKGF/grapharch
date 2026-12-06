@@ -18,7 +18,7 @@ async fn unsupported_published_markup_cannot_replace_a_collected_revision()
     let original =
         tokio::fs::read_to_string("examples/w3c-rdf12-n-triples/source.html")
             .await?;
-    async_fs_io::write_bytes(&source, (&original).as_ref()).await?;
+    async_fs_io::write_bytes(&source, original.as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;

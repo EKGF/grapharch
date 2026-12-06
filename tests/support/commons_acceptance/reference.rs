@@ -34,7 +34,7 @@ impl OmgReference {
             hex::encode(Sha256::digest(&bytes))
         );
         async_fs_io::ensure_dir(cache).await?;
-        async_fs_io::write_bytes(&path, (&bytes).as_ref()).await?;
+        async_fs_io::write_bytes(&path, bytes.as_ref()).await?;
         Ok(bytes)
     }
 

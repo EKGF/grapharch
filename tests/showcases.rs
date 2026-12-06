@@ -239,7 +239,7 @@ async fn incomplete_or_unsafe_specification_metadata_preserves_previous_output()
     let source = temp.path().join("project.ttl");
     let fixture =
         tokio::fs::read_to_string("examples/specification/project.ttl").await?;
-    async_fs_io::write_bytes(&source, (&fixture).as_ref()).await?;
+    async_fs_io::write_bytes(&source, fixture.as_ref()).await?;
     let (dataset, plans) = support::specification(&source).await?;
     support::publish(
         &Publisher::new(dataset)

@@ -34,7 +34,7 @@ async fn large_readme_with_many_code_spans_and_no_object_collects()
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("README.md");
     let body = "Run `make` with `FLAG=1` in `dir/`.\n".repeat(1300);
-    async_fs_io::write_bytes(&path, (&body).as_ref()).await?;
+    async_fs_io::write_bytes(&path, body.as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset, 2, 1024 * 1024)?;
     MarkdownFile::new("urn:project", "urn:collector", path)?

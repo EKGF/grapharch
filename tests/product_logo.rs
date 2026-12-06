@@ -96,7 +96,7 @@ async fn explicit_git_image_collection_retains_pinned_jpeg_bytes_and_provenance(
     let mut bytes = std::io::Cursor::new(Vec::new());
     image.write_to(&mut bytes, image::ImageFormat::Jpeg)?;
     let bytes = bytes.into_inner();
-    async_fs_io::write_bytes(source.path().join("logo.jpg"), (&bytes).as_ref())
+    async_fs_io::write_bytes(source.path().join("logo.jpg"), bytes.as_ref())
         .await?;
     async_fs_io::write_bytes(
         source.path().join("ontology.ttl"),

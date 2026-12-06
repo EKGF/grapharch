@@ -35,7 +35,7 @@ async fn photographic_size_png_survives_chunked_collection_and_restored_render()
     )?;
     assert!(png.len() > 6 * 1024 * 1024 && png.len() <= 8 * 1024 * 1024);
     let source = tempfile::tempdir()?;
-    async_fs_io::write_bytes(source.path().join("photo.png"), (&png).as_ref())
+    async_fs_io::write_bytes(source.path().join("photo.png"), png.as_ref())
         .await?;
     async_fs_io::write_bytes(
         source.path().join("index.md"),
