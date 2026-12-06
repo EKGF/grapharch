@@ -7,6 +7,15 @@
 .project-hero{padding:9rem 1.5rem;background:linear-gradient(135deg,#4051b50d,#fff 75%);border-bottom:1px solid var(--line);text-align:center}
 .project-container{max-width:var(--content-width);margin:auto}
 .project-hero .project-container{max-width:var(--content-width)}
+.project-hero-illustrated{text-align:left}
+.project-hero-illustrated>.project-container{display:grid;align-items:center;gap:clamp(1.5rem,4vw,3.5rem)}
+.project-hero-illustrated .project-hero-copy{min-width:0}
+.project-hero-illustrated .project-hero-copy>p{margin-inline:0}
+.project-hero-illustrated .project-actions{justify-content:flex-start}
+.project-hero-illustrated>.project-container>.ga-figure{min-width:0;margin:0}
+.project-hero-illustrated>.project-container>.ga-figure img{width:100%}
+.project-hero-illustrated>.project-container>.ga-figure figcaption p{font:inherit;color:inherit;margin:0}
+@media(min-width:901px){.project-hero-illustrated>.project-container{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}}
 .project-hero h1{font-size:4.5rem;font-weight:900;letter-spacing:-.05em;line-height:1;margin:0 0 1.5rem}
 .project-hero p{font-size:1.5rem;line-height:2rem;color:var(--muted);margin:0 auto 2.5rem;max-width:56rem}
 .project-hero .project-actions{margin-bottom:0;display:flex;justify-content:center;gap:1rem;flex-wrap:wrap}
