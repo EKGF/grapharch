@@ -9,8 +9,11 @@ https://creativecommons.org/licenses/by-sa/4.0/
 Source: https://github.com/EKGF/mkdocs-material-ekgf
 The graph mark itself is unchanged. Its surrounding HTML component is separate.
 
-The OMG Standards Development Organization logo is reproduced unmodified from
-EKGF/ekg-method, docs/assets/omg-sdo-logo.svg, under that repository's CC BY-SA 4.0 license. OMG names and logos identify the organization.
+The OMG Standards Development Organization logo uses the original artwork and
+light and dark palettes from EKGF/ekg-method, docs/assets/omg-sdo-logo.svg and
+docs/assets/omg-sdo-logo-dark.svg, under that repository's CC BY-SA 4.0 license.
+GraphArch combines the palettes in a single theme-aware SVG. OMG names and logos
+identify the organization.
 Source: https://github.com/EKGF/ekg-method
 
 Roboto

@@ -79,8 +79,6 @@ html body:has(>.umbrella-header) .site-navigation{top:auto;height:auto}
 html[data-color-scheme="dark"] .theme-ekgf .site-header.umbrella-header{background:var(--paper)}
 html[data-color-scheme="dark"] .umbrella-projects>ul{box-shadow:0 12px 32px #00000080}
 @media print{.umbrella-bar,.header-drawer-toggle,.site-bar-navigation{display:none}}
-html[data-color-scheme="dark"] .umbrella-header .umbrella-marks .identity-mark{padding:2px 5px;opacity:.9}
-html[data-color-scheme="dark"] .umbrella-header .umbrella-marks .identity-mark img{height:16px}
 
 /* Two invisible lines run from the header through the page and footer, all
    derived from one set of grid variables: line A is where the rail's text
