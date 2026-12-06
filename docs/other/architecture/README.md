@@ -40,6 +40,33 @@ ReSpec is a named migration reference; see the [feature compatibility map and
 exact-output acceptance contract](respec-compatibility.md). Authority identity is
 a graph concern, independent of renderer implementation.
 
+## Website chapters
+
+GraphArch discovers built-in chapters from repository content. The website
+profile in `grapharch.ttl` can add custom chapters and suppress automatic
+chapters where supported. See [chapter configuration](../../usage/chapters.md).
+
+| Chapter | Content and placement |
+| --- | --- |
+| Documentation | General documentation in Markdown and other supported formats. Pages that belong to another automatic chapter are excluded from Documentation. |
+| Code | Source code and the references GraphArch derives from it. |
+| Data | Datasets, schemas, ontologies, taxonomies, shapes, and models. |
+| Specs | Specification sites generated for OWL ontologies at `/spec/<ontology-slug>/`, with a distinct site for each ontology in a multi-ontology publication. |
+| Repository | Facts about the repository itself, including releases, packages and downloads, licensing and copyright, and contributing. |
+
+Each enabled chapter with content appears in the primary navigation, including
+on the project homepage. The Repository tab opens `/repository/`, where its
+topics are available through the chapter landing page and sidebar. The site
+footer does not list those topics.
+
+Build 833 of the GraphArch site exposed a rendering defect. The homepage
+header suppresses the Repository tab, and the shared page shell inserts the
+chapter's topic links above the EKGF footer. The correction is to render
+Repository through the same chapter navigation as the other built-ins and
+remove the separate topic strip. Verify that the homepage displays the tab
+when Repository is enabled and has content, that the tab opens the chapter
+with its topic links, and that omitting Repository removes the tab and pages.
+
 ## Existing implementation and replacement boundaries
 
 The existing Rust source, loader, documentor, and Typst code is the starting
