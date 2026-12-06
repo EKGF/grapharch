@@ -15,7 +15,7 @@ use {
     oxrdfio::{RdfFormat, RdfParser},
     sha2::{Digest, Sha256},
     std::{io::SeekFrom, time::Duration},
-    tokio::io::{AsyncSeekExt, AsyncWriteExt, BufReader, BufWriter},
+    tokio::io::{AsyncWriteExt, BufReader, BufWriter},
 };
 
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -119,11 +119,9 @@ impl Collector for RdfUrl {
             "RDF URL uses unsupported content encoding"
         );
         let base = checked_url(response.url().as_str())?;
-        // The synchronous anonymous-tempfile primitive is isolated from the
-        // async collection task; all spool writes, seeking and parsing
-        // are async.
-        let spool = tokio::task::spawn_blocking(tempfile::tempfile).await??;
-        let mut spool = BufWriter::new(tokio::fs::File::from_std(spool));
+        let spool =
+            async_fs_io::AsyncFile::anonymous(std::env::temp_dir()).await?;
+        let mut spool = BufWriter::new(spool);
         let mut hash = Sha256::new();
         hash.update(format!(
             "{}\n{base}\n{:?}\n",
