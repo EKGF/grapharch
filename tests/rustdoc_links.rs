@@ -210,3 +210,61 @@ async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn imported_enum_variant_links_resolve_in_strict_publications()
+-> Result<()> {
+    let source = tempfile::tempdir()?;
+    fs::create_dir(source.path().join("src")).await?;
+    fs::write(
+        source.path().join("Cargo.toml"),
+        "[package]\nname='catalog'\nversion='0.1.0'\n",
+    )
+    .await?;
+    fs::write(
+        source.path().join("README.md"),
+        "# Catalog\n\nSee [`Failure::TooDeep`].\n",
+    )
+    .await?;
+    fs::write(
+        source.path().join("src/lib.rs"),
+        r#"
+pub use errors::Failure;
+mod errors {
+    pub enum Failure {
+        /// The traversal exceeds its limit.
+        TooDeep,
+        /// The value cannot be interpreted.
+        Opaque { code: u8 },
+    }
+}
+pub mod nesting {
+    use crate::Failure;
+    /// May return [`Failure::TooDeep`] or [`Failure::Opaque`].
+    pub fn descend() {}
+}
+"#,
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let strict = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path().join("build"))
+        .output()
+        .await?;
+    assert!(
+        strict.status.success(),
+        "{}",
+        String::from_utf8_lossy(&strict.stderr)
+    );
+    let page = fs::read_to_string(output.path().join(
+        "build/site/code/rust/catalog/library/function/catalog/nesting/\
+         descend/index.html",
+    ))
+    .await?;
+    assert!(page.contains("/variant/catalog/errors/Failure/TooDeep/"));
+    assert!(page.contains("/variant/catalog/errors/Failure/Opaque/"));
+    Ok(())
+}

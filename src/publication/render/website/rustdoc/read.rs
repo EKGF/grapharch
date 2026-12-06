@@ -132,7 +132,10 @@ impl Index {
                 (name.clone(), None)
             } else if matches!(
                 kind.as_str(),
-                "method" | "associated constant" | "associated type"
+                "method" |
+                    "associated constant" |
+                    "associated type" |
+                    "variant"
             ) {
                 (
                     owner
