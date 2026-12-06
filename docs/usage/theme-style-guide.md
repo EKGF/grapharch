@@ -56,9 +56,9 @@ rules to sidebar layouts.
 EKGF's orange symbol may overhang the wordmark's left alignment. `ga:edgeAnchor`
 defines which fraction of a brand image lies inside its alignment edge. The OMG
 mark's divider is the matching right-hand anchor, not the image's outside edge.
-The EKGF content rule uses `ga:contentEdgeRule`; where the project layout has
-sufficient desktop whitespace, it aligns with that divider. Compact project
-layouts omit the decorative rule and retain useful content space. The rule is
+The EKGF content rule uses `ga:contentEdgeRule`. On wide project and
+documentation layouts it aligns with that divider. Compact layouts omit the
+decorative rule and keep the full partner mark inside the header where shown. The rule is
 not a navigation control and must not intercept pointer events.
 
 Declare logos as `ga:BrandMark` resources. Keep accessible names, source images,
@@ -173,8 +173,9 @@ entry and a specimen.
 
 Use the existing browser checks in `tests/browser/` for project content widths,
 feature/resource cards, repository navigation, colour schemes and PDF links.
-The EKGF project edge-rule check additionally measures the rule against the
-content edge, OMG divider and footer at wide and mobile sizes.
+The EKGF project and documentation edge-rule checks measure the rule against
+the content edge and OMG divider at wide and compact sizes. Run the
+documentation check on both the landing and reading specimens.
 
 For a visual change, inspect real HTML in a browser and render the generated PDF
 pages to images. Check a cover and representative body pages for clipping,
