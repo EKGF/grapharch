@@ -64,6 +64,9 @@ Rust routes include the Cargo package, target kind, qualified name and item kind
 - `/code/rust/catalog/library/struct/catalog/parser/Token/` — a Rust structure.
 - `/code/python/modules/scraper/cli/` — a Python module.
 - `/code/python/modules/scraper/cli/class/Crawler/` — a Python class.
+- `/code/python/modules/scraper/cli/property~20getter/Crawler/value/` — a property getter.
+- `/code/python/modules/scraper/cli/property~20setter/Crawler/value/` — its setter.
+- `/code/python/modules/scraper/cli/property~20deleter/Crawler/value/` — its deleter.
 
 Routes do not contain source line numbers, source content hashes or internal
 observation IDs. Moving a Rust module to another file using `#[path]` preserves
@@ -105,6 +108,13 @@ Python collection parses declarations without executing source. Its hierarchy
 uses the collected module names and package directories. Custom import roots,
 runtime import hooks and generated modules require additional collector support.
 Python signatures and documentation comments are not yet collected.
+
+The collector recognizes class accessor decorators `@property`,
+`@builtins.property`, and attribute decorators ending in `.getter`, `.setter`
+or `.deleter`. Their roles distinguish declarations with the same qualified
+name, without adding source positions to URLs. This is a syntactic observation;
+decorator aliases and runtime rebinding are not resolved. Repeated declarations
+with the same name and role remain ambiguous and fail the build.
 
 Code-reference generation admits at most 8,192 pages, 32 MiB of retained metadata,
 and 200 KiB per generated page. These are separate from the 256 authored-page
