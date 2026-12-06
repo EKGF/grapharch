@@ -78,6 +78,14 @@ The same pipeline works with your own ontologies, repositories, and publishing
 authority. EKGF ontologies and DPROD are examples, alongside the other
 [executable showcases](docs/usage/examples.md).
 
+## Coming from LODE
+
+[LODE (Live OWL Documentation Environment)](https://github.com/opencitations/lode),
+maintained by OpenCitations, is a reference for publishing browsable ontology
+documentation. See the [LODE migration guide](docs/usage/migrate-from-lode.md)
+for equivalent GraphArch commands, differences in the generated site, and the
+LODE workflows that still need separate tooling.
+
 ## Build from source
 
 This is for contributors and people testing unreleased changes. Install the
