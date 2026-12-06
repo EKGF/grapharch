@@ -100,7 +100,10 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
                 .join("/"); // bounded by a collected qualified name.
             if matches!(
                 kind,
-                "method" | "associated constant" | "associated type"
+                "method" |
+                    "associated constant" |
+                    "associated type" |
+                    "variant"
             ) {
                 routes
                     .get(&(base.clone(), iri(&row, "memberOwner")?))
