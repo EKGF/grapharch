@@ -178,7 +178,7 @@ async fn diagram_link_survives_native_compilation(
     )
     .await?;
     if let Ok(destination) = std::env::var("GRAPHARCH_DIAGRAM_LINK_REVIEW") {
-        async_fs_io::write_bytes(destination, (&pdf).as_ref()).await?;
+        async_fs_io::write_bytes(destination, &pdf).await?;
     }
     assert!(
         String::from_utf8_lossy(&pdf).contains("/Rect[25 155 235 575]"),
