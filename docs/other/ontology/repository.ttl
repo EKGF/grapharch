@@ -597,6 +597,26 @@ ga:RepositoryContributing a ga:RepositoryTopic, owl:NamedIndividual ;
     dct:description "The repository information topic for the retained contribution guide and authored contribution instructions."@en .
 
 
+ga:RepositoryOverview a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Repository overview"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Authored background for the repository overview."@en .
+
+ga:RepositoryHistory a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Repository history"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Authored milestones in the history of the project."@en .
+
+ga:RepositoryAuthors a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Repository authors"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Explicit publication authorship and biographies."@en .
+
+ga:RepositoryContributors a ga:RepositoryTopic, owl:NamedIndividual ;
+    rdfs:label "Repository contributors"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Acknowledgments and observed repository contributions."@en .
+
 ga:PythonCodeModule a owl:Class ;
     rdfs:label "Python source module"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

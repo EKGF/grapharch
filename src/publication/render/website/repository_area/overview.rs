@@ -44,6 +44,10 @@ impl Area {
                 )
             },
             Topic::Licensing => count(software.licenses.len(), "license"),
+            Topic::Authors => "Publication credits".into(),
+            Topic::Contributors => "Contributor acknowledgments".into(),
+            Topic::History => "Project milestones".into(),
+            Topic::Overview => String::new(),
             Topic::Contributing => {
                 if software.contributing.is_some() ||
                     self.bodies.contains_key(&topic)
@@ -67,7 +71,7 @@ impl Area {
     ) -> Result<()> {
         let prefix = "../";
         let mut rows = String::new();
-        for topic in Topic::ALL {
+        for topic in self.topics() {
             rows.push_str(&format!(
                 "<tr><td><a href=\"{prefix}{}\">{}</a></td><td>{}</td></tr>",
                 esc(&topic.route()),
@@ -75,9 +79,12 @@ impl Area {
                 esc(&self.summary(topic, software))
             ));
         }
+        let overview =
+            self.bodies.get(&Topic::Overview).map_or("", String::as_str);
         let body = format!(
-            "<table class=\"section-overview\"><thead><tr><th>Topic</\
-             th><th>Summary</th></tr></thead><tbody>{rows}</tbody></table>"
+            "{overview}<table \
+             class=\"section-overview\"><thead><tr><th>Topic</th><th>Summary</\
+             th></tr></thead><tbody>{rows}</tbody></table>"
         );
         let id = Self::overview_id(plan);
         let title = header.chapters.repository_label();

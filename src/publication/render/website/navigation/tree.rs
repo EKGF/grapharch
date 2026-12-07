@@ -39,6 +39,9 @@ impl Tree {
                 Entry::read(plan, catalog, entry).await?,
             );
         }
+        if !catalog.repository_routes.is_empty() {
+            Self::remove_relocated(&mut entries, catalog)?;
+        }
         if entries.is_empty() {
             return Err(EmptyNavigationRegion {
                 region,
@@ -85,6 +88,43 @@ impl Tree {
             );
         }
         Ok(Self { title, entries, children })
+    }
+
+    fn remove_relocated(
+        entries: &mut BTreeMap<String, Entry>,
+        catalog: &Catalog,
+    ) -> Result<()> {
+        let relocated = |entry: &Entry| {
+            entry.page.as_ref().is_some_and(|page| {
+                catalog.repository_routes.contains_key(page)
+            })
+        };
+        let mut ancestors = BTreeSet::new(); // bounded: the same 512 navigation entries.
+        for entry in entries.values().filter(|entry| !relocated(entry)) {
+            let mut parent = entry.parent.as_ref();
+            let mut depth = 0;
+            while let Some(id) = parent {
+                depth += 1;
+                ensure!(depth <= 16, "navigation exceeds depth 16");
+                if !ancestors.insert(id.clone()) {
+                    break;
+                }
+                parent =
+                    entries.get(id).and_then(|entry| entry.parent.as_ref());
+            }
+        }
+        entries.retain(|id, entry| {
+            if !relocated(entry) {
+                return true;
+            }
+            if ancestors.contains(id) {
+                entry.page = None;
+                entry.href = None;
+                return true;
+            }
+            false
+        });
+        Ok(())
     }
 
     // A chapter selects its first authored descendant when it has no

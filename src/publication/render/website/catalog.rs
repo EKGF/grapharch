@@ -52,6 +52,7 @@ pub(in crate::publication::render) struct Catalog {
     pub(super) sources:            HashMap<String, String>,
     pub(super) subjects:           HashMap<String, (String, String)>,
     pub(super) routes:             HashMap<String, String>,
+    pub(super) repository_routes:  HashMap<String, String>,
     pub(super) relocated_sections: HashMap<(String, String), String>,
     pub(super) references:
         HashMap<(String, String), (String, String, Option<String>)>,
@@ -97,6 +98,7 @@ impl Catalog {
             routes:             HashMap::new(),
             references:         HashMap::new(),
             relocated_sections: HashMap::new(),
+            repository_routes:  HashMap::new(),
             presentations:      HashSet::new(),
             projections:        HashMap::new(),
             targets:            plan.targets.clone(),

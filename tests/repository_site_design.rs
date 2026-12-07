@@ -1,6 +1,6 @@
 //! Repository facts have canonical pages and survive source removal.
 use {
-    anyhow::Result,
+    anyhow::{Context, Result},
     grapharch::publication::{
         dataset::Dataset,
         quick_build::{BuildOptions, BuildRequest},
@@ -182,5 +182,140 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
         record.route == "repository/licensing/" &&
             record.text.contains("Extra source attribution")
     }));
+    Ok(())
+}
+
+#[tokio::test]
+async fn authored_credits_and_history_live_in_repository() -> Result<()> {
+    let source = tempfile::tempdir()?;
+    for (path, text) in [
+        (
+            "Cargo.toml",
+            "[package]\nname='credits'\nversion='1.0.0'\n",
+        ),
+        ("README.md", "# Credits example\n"),
+        (
+            "docs/about/index.md",
+            "# About\n\nProject background.",
+        ),
+        (
+            "docs/about/author/index.md",
+            "# Authors\n\nPublication authors.",
+        ),
+        (
+            "docs/about/author/writer.md",
+            "# Example Writer\n\nWrote the specification.",
+        ),
+        (
+            "docs/about/contributors.md",
+            "# Contributors\n\n[Example Writer](author/writer.md) and Review \
+             Person.",
+        ),
+        (
+            "docs/about/history.md",
+            "# History\n\nFirst working-group draft.",
+        ),
+    ] {
+        let path = source.path().join(path);
+        async_fs_io::ensure_dir(path.parent().unwrap()).await?;
+        async_fs_io::write_bytes(path, text.as_bytes()).await?;
+    }
+    let out = tempfile::tempdir()?;
+    let (dataset, plan) = BuildRequest {
+        source:  source.path().into(),
+        output:  out.path().join("build"),
+        options: BuildOptions::offline(),
+    }
+    .collect()
+    .await?;
+    let PublishOutcome::Published(site) =
+        Publisher::new(dataset).render(&plan, out.path()).await?
+    else {
+        panic!("publication required")
+    };
+    for (route, text) in [
+        ("repository", "Project background."),
+        ("repository/authors", "Wrote the specification."),
+        ("repository/contributors", "Review Person."),
+        ("repository/history", "First working-group draft."),
+    ] {
+        let page = tokio::fs::read_to_string(
+            site.directory.join(route).join("index.html"),
+        )
+        .await?;
+        assert!(page.contains(text), "{route}");
+        assert!(page.contains("repository/authors/"), "{route}");
+    }
+    let home =
+        tokio::fs::read_to_string(site.directory.join("index.html")).await?;
+    assert!(!home.contains(">About</a>"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn publication_authors_do_not_depend_on_github_commit_activity()
+-> Result<()> {
+    let source = tempfile::tempdir()?;
+    async_fs_io::ensure_dir(source.path().join("docs")).await?;
+    for (file, content) in [
+        ("Cargo.toml", "[package]\nname='credits'\nversion='1.0.0'\nrepository='https://github.com/example/credits'\n"),
+        ("docs/index.md", "# Publication\n\nProject materials.\n"),
+        ("people.ttl", r#"
+            @prefix ga: <https://ekgf.org/ontology/grapharch#> .
+            @prefix dct: <http://purl.org/dc/terms/> .
+            @prefix prov: <http://www.w3.org/ns/prov#> .
+            <urn:editorial-author> dct:title "Editorial Author" .
+            <https://github.com/example-committer> dct:title "Repository Committer" .
+            <urn:activity> a ga:RepositoryContribution ;
+                ga:contributionTo <https://github.com/example/credits> ;
+                prov:agent <https://github.com/example-committer> ;
+                ga:commitCount 4 .
+        "#),
+        ("project.ttl", r#"
+            @prefix ga: <https://ekgf.org/ontology/grapharch#> .
+            <urn:project> a ga:Project ; ga:contentSource "docs" ;
+                ga:collector <urn:credits> ; ga:target <urn:site>, <urn:spec> .
+            <urn:credits> a ga:CollectorUse ; ga:source "people.ttl" ;
+                ga:collectorType ga:RdfFileCollector .
+            <urn:site> a ga:Target ; ga:scope <urn:scope> ; ga:profile <urn:profile> ;
+                ga:renderer ga:WebsiteRenderer ; ga:destination "site" .
+            <urn:spec> a ga:Target ; ga:scope <urn:scope> ; ga:profile <urn:profile> ;
+                ga:renderer ga:WebsiteRenderer ; ga:destination "spec" ;
+                ga:author <urn:editorial-author> .
+            <urn:scope> a ga:Scope .
+            <urn:profile> a ga:Profile .
+        "#),
+    ] {
+        async_fs_io::write_bytes(source.path().join(file), content.as_bytes()).await?;
+    }
+    let built = grapharch::publication::website::collect(
+        source.path(),
+        &source.path().join("project.ttl"),
+        "urn:project",
+        "urn:site",
+        2,
+    )
+    .await?;
+    let out = tempfile::tempdir()?;
+    let PublishOutcome::Published(site) = Publisher::new(built.dataset)
+        .render(&built.plan, out.path())
+        .await?
+    else {
+        panic!("publication required")
+    };
+    let authors = tokio::fs::read_to_string(
+        site.directory.join("repository/authors/index.html"),
+    )
+    .await
+    .context("Repository Authors page")?;
+    let contributors = tokio::fs::read_to_string(
+        site.directory.join("repository/contributors/index.html"),
+    )
+    .await
+    .context("Repository Contributors page")?;
+    assert!(authors.contains("Editorial Author"));
+    assert!(!authors.contains("Repository Committer"));
+    assert!(contributors.contains("Repository Committer"));
+    assert!(contributors.contains("https://github.com/example-committer"));
     Ok(())
 }

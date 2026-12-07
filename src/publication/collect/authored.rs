@@ -423,6 +423,15 @@ impl Collector for MarkdownFile {
                 ));
             }
 
+            if let Some(topic) =
+                crate::publication::repository::topic::Topic::authored(&source)
+            {
+                metadata.push(input.quad(
+                    &fragment,
+                    "repositoryTopic",
+                    term(topic.term()),
+                ));
+            }
             if let Some(RepositoryInput::Document(document)) = self.9 {
                 metadata.extend([
                     input.quad(&fragment, "type", term(document.term())),
@@ -434,7 +443,7 @@ impl Collector for MarkdownFile {
                 ]);
                 revision = format!("repository-document-v1:{revision}");
             }
-            revision = format!("site-page-v12:{source}:{revision}");
+            revision = format!("site-page-v13:{source}:{revision}");
             subject = Some(fragment.clone());
             metadata.push(input.quad(
                 &input.fragment_id(),

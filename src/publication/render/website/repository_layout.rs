@@ -59,7 +59,11 @@ pub(super) fn render(
             configured_sidebar.is_none());
     let navigation = page.navigation;
     let mut nav = if repository_page {
-        Area::navigation(plan, page.id, prefix)
+        header
+            .repository_area
+            .as_ref()
+            .expect("repository area is present")
+            .navigation(plan, page.id, prefix)
     } else {
         configured_sidebar.unwrap_or_else(|| {
             // Pages bring their grouped sidebar; a report brings one list.

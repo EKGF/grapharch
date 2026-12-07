@@ -5,7 +5,6 @@ use {
         catalog::{Catalog, Page},
         repository_area::Area,
     },
-    crate::publication::repository::topic::Topic,
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
     std::path::Path,
@@ -122,7 +121,7 @@ impl Metadata {
         &self,
         stage: &Path,
         catalog: &Catalog,
-        repository_area: bool,
+        repository_area: Option<&Area>,
         files: &mut Vec<String>,
     ) -> Result<()> {
         let Some(base) = &self.base else {
@@ -161,7 +160,7 @@ impl Metadata {
     fn sitemap(
         base: &url::Url,
         catalog: &Catalog,
-        repository_area: bool,
+        repository_area: Option<&Area>,
     ) -> Result<Option<String>> {
         let pages = catalog
             .pages
@@ -173,9 +172,9 @@ impl Metadata {
         for page in pages {
             Self::sitemap_entry(base, &page.route, &mut entries)?;
         }
-        if repository_area {
+        if let Some(area) = repository_area {
             Self::sitemap_entry(base, Area::ROUTE, &mut entries)?;
-            for topic in Topic::ALL {
+            for topic in area.topics() {
                 Self::sitemap_entry(base, &topic.route(), &mut entries)?;
             }
         }
