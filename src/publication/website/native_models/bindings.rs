@@ -83,7 +83,9 @@ pub(super) async fn write(
     }
     for composed in pages {
         let page = composed.page;
-        if let Some(navigation) = &navigation {
+        if let Some(navigation) = &navigation &&
+            !page.navigation_hidden
+        {
             navigation.write(&mut stream, processor, &page).await?;
         }
         let id = page_id(processor, &page.subject);
@@ -101,7 +103,11 @@ pub(super) async fn write(
                 Literal::new_simple_literal(&page.route),
             ),
             q(&id, "navigationOrder", Literal::from(page.order)),
-            q(&id, "navigationHidden", Literal::from(false)),
+            q(
+                &id,
+                "navigationHidden",
+                Literal::from(page.navigation_hidden),
+            ),
             q(&id, "type", term("Topic")),
         ] {
             stream.write(quad).await?;

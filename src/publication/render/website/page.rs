@@ -242,7 +242,11 @@ impl PageWriter<'_> {
                 report: false,
                 title: &page.title,
                 id: id.as_str(),
-                navigation_owner: None,
+                navigation_owner: page
+                    .parent
+                    .as_ref()
+                    .filter(|_| page.hidden)
+                    .map(NamedNode::as_str),
                 breadcrumb_root: None,
                 fragment_count: fragments.len(),
                 prefix: &prefix,

@@ -16,6 +16,7 @@ pub(crate) struct Page {
     pub parent:              Option<NamedNode>,
     pub summary:             NamedNode,
     pub companion_directory: Option<String>,
+    pub navigation_hidden:   bool,
     pub order:               u32,
 }
 impl MaturityModelDocumentor {
@@ -76,6 +77,7 @@ impl MaturityModelDocumentor {
                         ))
                     },
                 },
+                navigation_hidden:   node.kind == Kind::Level,
                 order:               pages.len() as u32,
             });
         }
