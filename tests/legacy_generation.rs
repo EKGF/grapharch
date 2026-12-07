@@ -6,6 +6,7 @@ async fn generate(retain_sources: bool) -> Result<()> {
     let input = root.path().join("input");
     let temporary = root.path().join("temporary");
     async_fs_io::ensure_dir(&input).await?;
+    async_fs_io::write_bytes(input.join("document with spaces.md"), b"# A registered document\n\nLegacy generation reads this file through the registry.\n").await?;
     async_fs_io::ensure_dir(&temporary).await?;
     let mut command = Command::new(env!("CARGO_BIN_EXE_grapharch"));
     command
