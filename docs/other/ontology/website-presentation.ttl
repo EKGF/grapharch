@@ -571,21 +571,33 @@ ga:specificationVersion a owl:ObjectProperty ;
     rdfs:range ga:SpecificationVersion .
 
 ga:ontologySummary a owl:DatatypeProperty ;
-    rdfs:label "ontology summary"@en ;
+    rdfs:label "Ontology summary"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the short description of an ontology that its card in the Specs chapter shows, taken from the ontology's own description."@en ;
+    dct:description "Gives the short description of an ontology that its card in the Specs chapter shows, taken from the ontology's own description."@en ;
     rdfs:domain owl:Ontology ;
     rdfs:range xsd:string .
 
 ga:ontologyClassCount a owl:DatatypeProperty ;
-    rdfs:label "ontology class count"@en ;
+    rdfs:label "Ontology class count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the number of classes an ontology defines, which its card in the Specs chapter shows."@en ;
+    dct:description "Gives the number of classes an ontology defines, which its card in the Specs chapter shows."@en ;
     rdfs:domain owl:Ontology ;
     rdfs:range xsd:unsignedLong .
 
 ga:ontologyPropertyCount a owl:DatatypeProperty ;
-    rdfs:label "ontology property count"@en ;
+    rdfs:label "Ontology property count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the number of properties an ontology defines, which its card in the Specs chapter shows."@en ;
+    dct:description "Gives the number of properties an ontology defines, which its card in the Specs chapter shows."@en ;
     rdfs:domain owl:Ontology ;
     rdfs:range xsd:unsignedLong .
 
 ga:generatedSpecification a owl:DatatypeProperty ;
-    rdfs:label "generated specification"@en ;
+    rdfs:label "Generated specification"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Marks a published specification that a zero-configuration build generated from an ontology rather than from authored specification definitions."@en ;
+    dct:description "Marks a published specification that a zero-configuration build generated from an ontology rather than from authored specification definitions."@en ;
     rdfs:domain ga:PublishedSpecification ;
     rdfs:range xsd:boolean .
