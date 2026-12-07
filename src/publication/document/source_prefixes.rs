@@ -150,7 +150,11 @@ impl SourcePrefixes {
             else {
                 continue;
             };
-            let text = tokio::fs::read(path).await?;
+            let text = async_fs_io::read_bounded(
+                path,
+                crate::publication::collect::MAX_RDF_BYTES.try_into()?,
+            )
+            .await?;
             let mut parser = RdfParser::from_format(format)
                 .lenient()
                 .for_slice(text.as_slice());
@@ -216,5 +220,54 @@ impl SourcePrefixes {
         self.found.iter().map(|(prefix, (namespace, _))| {
             (prefix.as_str(), namespace.as_str())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {super::SourcePrefixes, crate::publication::collect::MAX_RDF_BYTES};
+
+    #[tokio::test]
+    async fn prefix_discovery_accepts_the_rdf_byte_limit() -> anyhow::Result<()>
+    {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = directory.path().join("bounded.ttl");
+        // bounded: one RDF source at the existing input budget.
+        let mut bytes = b"@prefix test: <https://example.test/> .\n".to_vec();
+        bytes.resize(MAX_RDF_BYTES as usize, b' ');
+        async_fs_io::write_bytes(&path, &bytes).await?;
+        let prefixes =
+            SourcePrefixes::read([(path.as_path(), "bounded.ttl")]).await?;
+        directory.remove().await?;
+        assert_eq!(
+            prefixes.found.get("test"),
+            Some(&(
+                "https://example.test/".to_owned(),
+                "bounded.ttl".to_owned()
+            ))
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn prefix_discovery_rejects_oversized_rdf_sources()
+    -> anyhow::Result<()> {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = directory.path().join("oversized.ttl");
+        // bounded: exactly one byte beyond the existing RDF input budget.
+        let bytes = vec![b' '; MAX_RDF_BYTES as usize + 1];
+        async_fs_io::write_bytes(&path, &bytes).await?;
+        let result =
+            SourcePrefixes::read([(path.as_path(), "oversized.ttl")]).await;
+        directory.remove().await?;
+        let error = result
+            .expect_err("prefix discovery accepted an oversized RDF file");
+        assert!(matches!(
+            error.downcast_ref::<async_fs_io::FsError>(),
+            Some(async_fs_io::FsError::InvalidRequest(_))
+        ));
+        Ok(())
     }
 }
