@@ -89,7 +89,8 @@ html body:has(>.umbrella-header){--grid-max:1440px;--grid-gutter:40px;--grid-gap
 @media(max-width:760px){html body:has(>.umbrella-header){--grid-gutter:20px}}
 html body:has(>.umbrella-header) .site-layout{box-sizing:border-box;max-width:var(--grid-max);padding-inline:var(--grid-gutter);column-gap:var(--grid-gap);grid-template-columns:var(--grid-rail) minmax(0,1fr) var(--grid-aside)}
 @media(max-width:1150px){html body:has(>.umbrella-header) .site-layout{grid-template-columns:var(--grid-rail) minmax(0,1fr)}}
-html body:has(>.umbrella-header) .site-navigation a{padding-left:var(--rail-text-inset)}
+html body:has(>.umbrella-header) .site-navigation a,
+html body:has(>.umbrella-header) .site-navigation .sidebar-section-title{padding-left:var(--rail-text-inset)}
 /* A sidebar group heading starts on line A with the items, with room above it. */
 html body:has(>.umbrella-header) .site-navigation .repository-eyebrow{margin:32px 0 8px}html body:has(>.umbrella-header) .site-navigation .section-sidebar>.repository-eyebrow:first-child{margin-top:0}
 html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home){display:grid;max-width:var(--grid-max);padding-inline:var(--grid-gutter)}
