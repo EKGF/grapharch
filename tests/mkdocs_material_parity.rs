@@ -328,7 +328,16 @@ fn material_linked_tabs_opt_in_on_each_page() -> Result<()> {
 #[test]
 fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
     let root = tempfile::tempdir()?;
-    material_ekgf_site(root.path(), MATERIAL_EKGF);
+    let config = MATERIAL_EKGF.replace(
+        "    - navigation.indexes",
+        "    - navigation.indexes\n    - navigation.path",
+    );
+    material_ekgf_site(root.path(), &config);
+    write(
+        root.path(),
+        "docs/appendix/glossary.md",
+        "# Glossary\n",
+    );
     let site = build(root.path());
     let pruning = page(&site, "guide/pruning/index.html");
     let start = pruning
@@ -337,12 +346,26 @@ fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
     let end = start + pruning[start..].find("</aside>").unwrap();
     let sidebar = &pruning[start..end];
     assert!(
-        sidebar.contains("<p class=\"sidebar-section-title\">Guide</p>"),
+        sidebar.contains(
+            r#"<p class="sidebar-section-title"><a href="../../guide/">Guide</a></p>"#
+        ),
         "{sidebar}"
     );
     assert!(
         sidebar.contains("aria-current=\"page\">Pruning</a>"),
         "{sidebar}"
+    );
+    let breadcrumbs = pruning
+        .split_once(r#"class="breadcrumbs""#)
+        .and_then(|(_, html)| html.split_once("</nav>"))
+        .map(|(breadcrumbs, _)| breadcrumbs)
+        .expect("breadcrumbs");
+    assert!(breadcrumbs.contains(r#"<a href="../../guide/">Guide</a>"#));
+    let landing = page(&site, "guide/index.html");
+    assert!(landing.contains(r#"<p class="sidebar-section-title">Guide</p>"#));
+    let glossary = page(&site, "appendix/glossary/index.html");
+    assert!(
+        glossary.contains(r#"<p class="sidebar-section-title">appendix</p>"#)
     );
     let css = page(&site, "style.css");
     let shared_style = css
@@ -353,6 +376,20 @@ fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
     assert!(shared_style.contains("text-transform:uppercase"));
     // The other tabs are not repeated in the sidebar.
     assert!(!sidebar.contains("Manifesto"), "{sidebar}");
+    Ok(())
+}
+
+#[test]
+fn tabs_mode_sidebar_links_the_repository_theme_chapter() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let config = MATERIAL_EKGF.replace("  - material-ekgf\n", "");
+    material_ekgf_site(root.path(), &config);
+    let site = build(root.path());
+    let pruning = page(&site, "guide/pruning/index.html");
+    assert!(pruning.contains(r#"<body class="theme-repository">"#));
+    assert!(pruning.contains(
+        r#"<p class="sidebar-section-title"><a href="../../guide/">Guide</a></p>"#
+    ));
     Ok(())
 }
 
