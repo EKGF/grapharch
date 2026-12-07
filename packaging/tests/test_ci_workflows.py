@@ -2,8 +2,14 @@
 from pathlib import Path
 import unittest
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def job_block(workflow, job):
+    block = workflow.split('\n  ' + job + ':', 1)[1]
+    return re.split(r'\n  [a-z][a-z-]*:', block, maxsplit=1)[0]
 
 
 class CandidateWorkflows(unittest.TestCase):
@@ -45,6 +51,34 @@ class CandidateWorkflows(unittest.TestCase):
         self.assertIn("cache: 'false'", consumer)
         self.assertIn("github.event_name != 'pull_request'", workflow)
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
+
+    def test_lint_runs_once_on_linux_and_desktop_runs_the_platform_suite(self):
+        workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
+        desktop = job_block(workflow, 'desktop')
+        self.assertNotIn('cargo clippy', desktop)
+        self.assertNotIn('cargo test', desktop)
+        self.assertIn('uses: ./.github/actions/setup-nextest', desktop)
+        self.assertIn('python3 -B packaging/ci_platform_tests.py', desktop)
+        self.assertIn('cargo clippy', job_block(workflow, 'compile'))
+
+    def test_release_requires_every_sharded_and_platform_job(self):
+        sys.path.insert(0, str(ROOT / 'packaging'))
+        from auto_release import REQUIRED_JOBS
+        workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
+        self.assertIn('name: Linux source tests (${{ matrix.shard }})', workflow)
+        self.assertIn('name: Platform tests (${{ matrix.os }})', workflow)
+        for shard in ('1/3', '2/3', '3/3'):
+            self.assertIn(f'Linux source tests ({shard})', REQUIRED_JOBS)
+        for os in ('windows-latest', 'macos-latest'):
+            self.assertIn(f'Platform tests ({os})', REQUIRED_JOBS)
+        self.assertFalse({name for name in REQUIRED_JOBS if 'Format, Lint' in name})
+
+    def test_linux_source_tests_are_sharded(self):
+        workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
+        linux = job_block(workflow, 'linux-tests')
+        self.assertIn('\'["1/3", "2/3", "3/3"]\'', linux)
+        self.assertIn('\'["1/1"]\'', linux)
+        self.assertIn('--partition "hash:${{ matrix.shard }}"', linux)
 
     def test_docs_schedule_cannot_cancel_full_candidate_checks(self):
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()

@@ -10,9 +10,10 @@ import tomllib
 from signed_commit import create as create_signed_commit
 
 REQUIRED_JOBS = {
-    'scope', 'Compile the Linux candidate once', 'Linux source tests',
+    'scope', 'Compile the Linux candidate once',
+    'Linux source tests (1/3)', 'Linux source tests (2/3)', 'Linux source tests (3/3)',
     'Real SPARQL NativeStore', 'Verify showcases and publish documentation',
-    'Format, Lint, Test (windows-latest)', 'Format, Lint, Test (macos-latest)',
+    'Platform tests (windows-latest)', 'Platform tests (macos-latest)',
     'pages-deploy',
 }
 FILES = ('Cargo.toml', 'Cargo.lock', 'npm/package.json',

@@ -1,5 +1,6 @@
 """Build once, then execute only the exact candidate engine/test harness."""
 import argparse
+import re
 from dataclasses import asdict
 import hashlib
 import json
@@ -137,7 +138,9 @@ def extract(root, revision, manifest, fingerprint):
     verify(root, revision, manifest, 'engine', fingerprint)
 
 
-def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, environment=None):
+def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, environment=None, partition=None):
+    if partition is not None and not re.fullmatch(r'hash:[1-9][0-9]*/[1-9][0-9]*', partition):
+        raise ValueError('candidate test partition must be hash:<shard>/<count>')
     verify(root, revision, manifest, 'engine', fingerprint)
     docs = ' | '.join(f'binary(={name})' for name in DOC_TESTS)
     filters = {'docs': docs, 'remaining': f'not({docs})' if split_docs else 'all()',
@@ -149,6 +152,8 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
                '--binaries-metadata', str(root / 'target/nextest/binaries-metadata.json'),
                '--cargo-metadata', str(root / 'target/nextest/cargo-metadata.json'),
                '--no-fail-fast', '--no-tests', 'fail', '--test-threads', '2', '-E', filters[group]]
+    if partition is not None:
+        command += ['--partition', partition]
     if group == 'native':
         verify(root, revision, manifest, 'native-store', fingerprint)
         command += ['--run-ignored', 'only']
@@ -240,6 +245,7 @@ def main():
     parser.add_argument('--revision', required=True)
     parser.add_argument('--fingerprint')
     parser.add_argument('--group', choices=('docs', 'remaining', 'protocol', 'native'), default='remaining')
+    parser.add_argument('--partition', help='one nextest hash shard, such as hash:1/3')
     parser.add_argument('--split-docs', choices=('true', 'false'), default='false')
     parser.add_argument('--native', choices=('true', 'false'), default='true')
     # Split the engine's arguments explicitly; never interpret them as shell code.
@@ -260,7 +266,8 @@ def main():
     elif args.operation == 'test':
         if not args.fingerprint:
             parser.error('artifact consumers require the producer fingerprint')
-        run_tests(root, args.revision, args.manifest, args.group, args.split_docs == 'true', args.fingerprint)
+        run_tests(root, args.revision, args.manifest, args.group, args.split_docs == 'true', args.fingerprint,
+                  partition=args.partition)
     else:
         if not args.fingerprint:
             parser.error('artifact consumers require the producer fingerprint')
