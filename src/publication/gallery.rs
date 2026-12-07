@@ -102,8 +102,9 @@ pub async fn verify(
 ) -> Result<GalleryReport> {
     async_fs_io::ensure_dir(output).await?;
     let output = async_fs_io::canonicalize(output).await?;
+    let mut entries = async_fs_io::DirectoryReader::open(&output).await?;
     ensure!(
-        std::fs::read_dir(&output)?.next().transpose()?.is_none(),
+        entries.next().await?.is_none(),
         "gallery verification output must be new or empty; stale artifacts \
          are not reused"
     );
