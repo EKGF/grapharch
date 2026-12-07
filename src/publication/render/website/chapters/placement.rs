@@ -232,6 +232,11 @@ impl Chapters {
         &self,
         chapter: &ChapterIri,
     ) -> &str {
+        if chapter == &ChapterIri::specs() &&
+            self.shortcuts.route(chapter).is_some()
+        {
+            return "Spec";
+        }
         self.catalogue
             .chapter(chapter)
             .map_or("Documentation", |chapter| chapter.label.as_str())

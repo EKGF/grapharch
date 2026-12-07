@@ -165,29 +165,15 @@ impl Home {
             for index in members {
                 let page = &catalog.pages[index];
                 let card = &cards[&index];
-                html.push_str(&format!(
-                    "<article class=\"ontology-card\" data-class-count=\"{}\" \
-                     data-property-count=\"{}\"><a \
-                     class=\"ontology-card-link\" href=\"{}\" \
-                     aria-labelledby=\"ontology-card-title-{index}\"><h2 \
-                     id=\"ontology-card-title-{index}\">{}</h2>",
-                    card.classes,
-                    card.properties,
-                    html_escape(&page.route.path()),
-                    html_escape(&page.title)
-                ));
-                if !card.summary.is_empty() {
-                    html.push_str(&format!(
-                        "<p>{}</p>",
-                        html_escape(&card.summary)
-                    ));
-                }
-                html.push_str(&format!(
-                    "<dl class=\"ontology-metrics\"><div><dt>Classes</\
-                     dt><dd>{}</dd></div><div><dt>Properties</dt><dd>{}</dd></\
-                     div></dl></a></article>",
-                    card.classes, card.properties
-                ));
+                html.push_str(
+                    &crate::publication::render::ontology_card::html(
+                        index,
+                        &page.route.path(),
+                        &page.title,
+                        &card.summary,
+                        (card.classes as u64, card.properties as u64),
+                    ),
+                );
             }
             html.push_str("</div>");
         }

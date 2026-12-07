@@ -82,13 +82,31 @@ impl PageWriter<'_> {
                     plan, first, last, body,
                 )
                 .await?;
-            let content = markdown::render(
+            let mut content = markdown::render(
                 &contextual,
                 page,
                 catalog,
                 header.chrome.smart_symbols(),
             )
             .with_context(|| format!("failed to render {}", page.source))?;
+            if page.route == crate::publication::stable_route::SPECIFICATIONS &&
+                id == &crate::publication::dataset::identity(
+                    "section-landing",
+                    &[
+                        plan.project.as_str(),
+                        crate::publication::chapter::ChapterIri::specs()
+                            .as_named_node()
+                            .as_str(),
+                    ],
+                )
+            {
+                super::specs_family::render(
+                    plan,
+                    &page.route,
+                    &mut content.html,
+                )
+                .await?;
+            }
             let prefix = "../".repeat(page.route.matches('/').count());
             // The repository layout titles real groupings only; other
             // layouts keep their one tree.

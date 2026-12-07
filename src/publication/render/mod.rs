@@ -34,6 +34,7 @@ mod native_typst;
 mod nested;
 mod normative;
 mod notices;
+mod ontology_card;
 mod owned_file;
 mod paired_pdf;
 mod pdf_download;

@@ -152,6 +152,9 @@ pub(super) async fn rdf_pages(
         )
         .await?;
     // bounded: one decision per discovered ontology.
+    let declared =
+        crate::publication::document::specs::Specifications::read(&view)
+            .await?;
     let mut specifications = BTreeMap::new();
     for source in &sources {
         let Some((ModelKind::Ontology, Some(ontology))) = &source.model else {
@@ -172,7 +175,9 @@ pub(super) async fn rdf_pages(
             ontology,
             &view,
             &source.relative,
-            specified.route(&source.relative),
+            specified
+                .route(&source.relative)
+                .or_else(|| declared.ontology_route(ontology)),
         )
         .await?;
         specifications.insert(source.relative.clone(), readiness);
@@ -596,7 +601,6 @@ impl Context<'_> {
             relative: relative.to_owned(),
             view:     source.view.clone(),
             page:     page.clone(),
-            title:    title.clone(),
             declares: matches!(source.model, Some((_, Some(_)))),
         };
         let home = match (&placement, &source.model) {

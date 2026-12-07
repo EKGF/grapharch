@@ -70,49 +70,18 @@ pub(super) async fn write(
         let Some((page, route)) = home(view, subject).await? else {
             continue
         };
-        let overview_route = view.optional(&page, "specificationRoute").await?;
+        if view.optional(&page, "specificationRoute").await?.is_some() {
+            continue;
+        }
         let mut body = String::new();
         for edition in &specification.editions {
-            if matches!(&overview_route, Some(Term::Literal(route)) if route.value() == edition.route.as_str())
-            {
-                continue;
-            }
             let href = edition.route.href_from(&route);
             body.push_str(&format!(
                 "- [{} — {}](<{href}>)\n",
                 specification.title.replace(['[', ']'], ""),
                 edition.title.replace(['[', ']'], "")
             ));
-            let reference =
-                identity("specs-data-link", &[page.as_str(), &href]);
-            for (subject, predicate, object) in [
-                (
-                    page.clone(),
-                    term("reference"),
-                    Term::from(reference.clone()),
-                ),
-                (
-                    reference.clone(),
-                    NamedNode::new_unchecked(
-                        "http://purl.org/dc/terms/identifier",
-                    ),
-                    Literal::new_simple_literal(&href).into(),
-                ),
-                (
-                    reference,
-                    term("url"),
-                    Literal::new_simple_literal(&href).into(),
-                ),
-            ] {
-                stream
-                    .write(Quad::new(
-                        subject,
-                        predicate,
-                        object,
-                        GraphName::DefaultGraph,
-                    ))
-                    .await?;
-            }
+            retain(stream, &page, &href).await?;
         }
         if body.is_empty() {
             continue;
@@ -125,6 +94,42 @@ pub(super) async fn write(
                 &format!("## Specification\n\n{body}"),
                 ORDER,
             )
+            .await?;
+    }
+    Ok(())
+}
+
+/// Register a link to an edition that is published beside the website.
+pub(crate) async fn retain(
+    stream: &mut ContributionStream,
+    page: &NamedNode,
+    href: &str,
+) -> Result<()> {
+    let reference = identity("specs-data-link", &[page.as_str(), href]);
+    for (subject, predicate, object) in [
+        (
+            page.clone(),
+            term("reference"),
+            Term::from(reference.clone()),
+        ),
+        (
+            reference.clone(),
+            NamedNode::new_unchecked("http://purl.org/dc/terms/identifier"),
+            Literal::new_simple_literal(href).into(),
+        ),
+        (
+            reference,
+            term("url"),
+            Literal::new_simple_literal(href).into(),
+        ),
+    ] {
+        stream
+            .write(Quad::new(
+                subject,
+                predicate,
+                object,
+                GraphName::DefaultGraph,
+            ))
             .await?;
     }
     Ok(())

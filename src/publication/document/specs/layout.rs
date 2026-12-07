@@ -55,6 +55,7 @@ impl Layout {
                         LANDING.to_owned(),
                         label,
                         several,
+                        specifications.ontology_family(),
                     )?,
                     editions: several
                         .iter()

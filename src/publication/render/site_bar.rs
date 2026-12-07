@@ -50,9 +50,14 @@ impl SiteBar {
              class=\"site-bar-title\" \
              href=\"{site_root}index.html\">{logo}<span>{}</span></a><a \
              class=\"site-bar-back\" href=\"{root}{}\">← \
-             Spec</a>{versions}</div></nav>",
+             {chapter}</a>{versions}</div></nav>",
             esc(&self.site),
             esc(&self.specs),
+            chapter = if self.specs.ends_with("/spec/index.html") {
+                "Specs"
+            } else {
+                "Spec"
+            },
             skin = self.skin.css(&site_root),
             logo = self.skin.logo_html(&site_root),
             versions = self.versions_html(root),

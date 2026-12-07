@@ -90,8 +90,8 @@ async fn a_family_lists_one_card_per_ontology() -> Result<()> {
     let built = build("specs-family").await?;
     let site = built.site();
     let landing = page(&site, "spec");
-    assert_eq!(texts(&landing, "main h1"), ["Spec"]);
-    assert_eq!(texts(&landing, "main h3"), [
+    assert_eq!(texts(&landing, "main h1"), ["Specs"]);
+    assert_eq!(texts(&landing, "main .ontology-card h2"), [
         "Finance ontology",
         "Trade ontology"
     ]);
@@ -100,18 +100,21 @@ async fn a_family_lists_one_card_per_ontology() -> Result<()> {
         body.contains("href=\"../spec/finance/fin/index.html\""),
         "a card opens its ontology's page of the edition: {body}"
     );
+    let data = html(&site, "data/ontologies/finance/index.html");
+    assert!(data.contains("spec/finance/fin/"), "{data}");
     assert!(
-        body.contains("Data page"),
-        "a card links the data page: {body}"
+        !data.contains("A record of money held for a party"),
+        "{data}"
     );
+    assert!(!data.contains("RDF content"), "{data}");
     let header = html(&site, "index.html");
     assert!(
-        header.contains("href=\"spec/\">Spec</a>"),
+        header.contains("href=\"spec/\">Specs</a>"),
         "{header}"
     );
     let ontology = html(&site, "spec/finance/fin/index.html");
     assert!(
-        ontology.contains("href=\"../../../spec/index.html\">← Spec</a>"),
+        ontology.contains("href=\"../../../spec/index.html\">← Specs</a>"),
         "the bar links back to the Spec landing page: {ontology}"
     );
     Ok(())
@@ -263,7 +266,7 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
         "{draft}"
     );
     assert!(
-        draft.contains("href=\"../../../spec/index.html\">← Spec</a>"),
+        draft.contains("href=\"../../../spec/index.html\">← Specs</a>"),
         "{draft}"
     );
     Ok(())

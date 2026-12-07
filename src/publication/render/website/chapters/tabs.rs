@@ -103,7 +103,7 @@ impl Chapters {
                     } else {
                         ""
                     },
-                    esc(&chapter.label)
+                    esc(self.label(&chapter.iri))
                 )
             })
             .collect()

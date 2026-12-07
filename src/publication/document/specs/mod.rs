@@ -9,4 +9,9 @@ mod model;
 mod page;
 mod route;
 
-pub(crate) use {document::document, route::EditionRoute};
+pub(crate) use {
+    data_links::retain as retain_link,
+    document::document,
+    model::{OntologyCounts, Specifications},
+    route::EditionRoute,
+};
