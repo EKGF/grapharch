@@ -131,6 +131,10 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
         (HARBOUR).as_ref(),
     )
     .await?;
+    async_fs_io::write_bytes(
+        source.path().join("Cargo.toml"),
+        b"[package]\nname = \"grapharch\"\nversion = \"1.0.0\"\nrepository = \"https://github.com/EKGF/grapharch\"\n".as_slice(),
+    ).await?;
     let collected = website::collect(
         source.path(),
         &definitions,
@@ -234,6 +238,48 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
                 "single-bar row {absent} remains in {route}"
             );
         }
+    }
+    for (route, href) in [
+        ("index.html", "repository/"),
+        ("repository/index.html", "../repository/"),
+        (
+            "repository/releases/index.html",
+            "../../repository/",
+        ),
+    ] {
+        let page = scraper::Html::parse_document(
+            &tokio::fs::read_to_string(publication.directory.join(route))
+                .await?,
+        );
+        let repository = page
+            .select(&selector("header .primary-navigation a"))
+            .find(|link| link.text().collect::<String>() == "Repository")
+            .expect("Repository belongs in primary navigation");
+        assert_eq!(repository.value().attr("href"), Some(href));
+        if route.starts_with("repository/") {
+            assert_eq!(
+                texts(
+                    &page,
+                    ".site-navigation nav[aria-label='Repository'] a"
+                ),
+                [
+                    "Releases",
+                    "Packages & downloads",
+                    "Licensing & copyright",
+                    "Contributing"
+                ]
+            );
+        }
+
+        assert_eq!(
+            repository.value().attr("aria-current"),
+            route.starts_with("repository/").then_some("page")
+        );
+        assert!(
+            page.select(&selector(".repository-topic-links"))
+                .next()
+                .is_none()
+        );
     }
     configured_data_chapter(&publication.directory).await?;
     // A breadcrumb starts at the site, not at a generic documentation root.

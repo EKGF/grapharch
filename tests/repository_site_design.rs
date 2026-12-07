@@ -61,6 +61,11 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
         ("", String::from("Documentation home")),
         ("overview/", String::from("Overview")),
     ]);
+    assert_eq!(
+        doc.select(&sel("footer nav[aria-label='Footer repository']"))
+            .count(),
+        0
+    );
     let article = doc
         .select(&sel("article"))
         .next()

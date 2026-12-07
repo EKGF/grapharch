@@ -41,16 +41,16 @@ impl Header {
         id: &str,
         owner: &str,
         prefix: &str,
+        active: super::chapters::ActiveChapter<'_>,
     ) -> String {
         if !self.chrome.primary_navigation() {
             return String::new();
         }
-        let active = self.active_chapter(id);
         let items = |documentation| {
             self.chapters
                 .tab_links(prefix, active, super::chapters::TabSet {
                     documentation,
-                    repository: false,
+                    repository: self.repository_area.is_some(),
                 })
                 .into_iter()
                 .map(|tab| format!("<li>{tab}</li>"))
@@ -77,23 +77,6 @@ impl Header {
             .as_deref()
             .map(|file| super::super::pdf_download::website_link(prefix, file))
             .unwrap_or_default()
-    }
-
-    /// The Repository topic links.
-    pub(super) fn repository_links(&self, prefix: &str) -> String {
-        if self.repository_area.is_none() {
-            return String::new()
-        }
-        crate::publication::repository::topic::Topic::ALL
-            .into_iter()
-            .map(|topic| {
-                format!(
-                    "<a href=\"{prefix}{}\">{}</a>",
-                    topic.route(),
-                    super::super::markup::html_escape(topic.title())
-                )
-            })
-            .collect()
     }
 
     /// The tab a page belongs to: a chapter report's chapter, else the

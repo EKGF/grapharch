@@ -190,7 +190,26 @@ impl Area {
             id
     }
 
-    pub(super) fn topic(plan: &Plan, id: &str) -> Option<Topic> {
+    pub(super) fn navigation(plan: &Plan, id: &str, prefix: &str) -> String {
+        let topic = Self::topic(plan, id);
+        let mut nav = String::from("<nav aria-label=\"Repository\"><ul>");
+        for item in Topic::ALL {
+            nav.push_str(&format!(
+                "<li><a href=\"{prefix}{}\"{}>{}</a></li>",
+                item.route(),
+                if Some(item) == topic {
+                    " aria-current=\"page\""
+                } else {
+                    ""
+                },
+                esc(item.title())
+            ));
+        }
+        nav.push_str("</ul></nav>");
+        nav
+    }
+
+    fn topic(plan: &Plan, id: &str) -> Option<Topic> {
         Topic::ALL
             .into_iter()
             .find(|topic| Self::id(plan, *topic).as_str() == id)

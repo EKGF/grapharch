@@ -9,7 +9,6 @@ use {
     crate::publication::{
         chapter::ChapterIri,
         render::{markup::html_escape as esc, model::Plan},
-        repository::topic::Topic,
     },
     anyhow::Result,
 };
@@ -20,7 +19,6 @@ pub(super) fn render(
     page: shell::Page<'_>,
 ) -> Result<String> {
     let prefix = page.prefix;
-    let topic = Area::topic(plan, page.id);
     // The full quality-issues report and the Repository chapter's own
     // report join the Repository chapter of a site that has one.
     let report_chapter = header.chapter_issues.report_chapter(page.id);
@@ -34,25 +32,6 @@ pub(super) fn render(
         ActiveChapter::Repository
     } else {
         header.active_chapter(page.id)
-    };
-    let built_in_nav = if repository_page {
-        let mut nav = String::from("<ul>");
-        for item in Topic::ALL {
-            nav.push_str(&format!(
-                "<li><a href=\"{prefix}{}\"{}>{}</a></li>",
-                item.route(),
-                if Some(item) == topic {
-                    " aria-current=\"page\""
-                } else {
-                    ""
-                },
-                esc(item.title())
-            ));
-        }
-        nav.push_str("</ul>");
-        nav
-    } else {
-        page.navigation.into()
     };
     let active = page.navigation_owner.unwrap_or(page.id);
     let follows_tab = header.chrome.sidebar_follows_tab() &&
@@ -78,17 +57,16 @@ pub(super) fn render(
         (!repository_page &&
             (header.navigation.sectioned() || follows_tab) &&
             configured_sidebar.is_none());
+    let navigation = page.navigation;
     let mut nav = if repository_page {
-        format!("<nav aria-label=\"Repository\">{built_in_nav}</nav>")
+        Area::navigation(plan, page.id, prefix)
     } else {
         configured_sidebar.unwrap_or_else(|| {
             // Pages bring their grouped sidebar; a report brings one list.
-            if built_in_nav.starts_with("<ul") {
-                format!(
-                    "<nav aria-label=\"Documentation\">{built_in_nav}</nav>"
-                )
+            if navigation.starts_with("<ul") {
+                format!("<nav aria-label=\"Documentation\">{navigation}</nav>")
             } else {
-                built_in_nav
+                navigation.to_owned()
             }
         })
     };
