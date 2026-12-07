@@ -9,7 +9,7 @@ use {
 const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 const DCT_DESCRIPTION: &str = "http://purl.org/dc/terms/description";
 /// Most chapters a website may declare.
-const MAX_CHAPTERS: usize = 16;
+pub(crate) const MAX_CHAPTERS: usize = 16;
 /// Most sections a website may declare.
 const MAX_SECTIONS: usize = 128;
 

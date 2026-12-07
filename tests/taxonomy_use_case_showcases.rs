@@ -166,9 +166,14 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
                 if asset.path().extension().is_some_and(|e| e == "svg") {
                     let text = tokio::fs::read_to_string(asset.path()).await?;
                     let svg = roxmltree::Document::parse(&text)?;
+                    // Only the current use case is boxed; the other nodes'
+                    // rects are unpainted link hit targets.
                     assert_eq!(
                         svg.descendants()
-                            .filter(|e| e.has_tag_name("rect"))
+                            .filter(|e| {
+                                e.has_tag_name("rect") &&
+                                    e.attribute("fill") != Some("none")
+                            })
                             .count(),
                         1
                     );

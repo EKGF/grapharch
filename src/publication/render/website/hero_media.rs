@@ -82,7 +82,7 @@ mod tests {
              context.</p></div></div>"
         );
         let decorated =
-            HeroMedia { background: None, icon: Some("material/eye") }
+            HeroMedia { background: None, icon: Some("material-eye") }
                 .apply(&body)?;
         assert!(
             decorated.contains(

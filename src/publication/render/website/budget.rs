@@ -5,12 +5,21 @@ pub(super) const PAGES: usize =
 pub(super) const ASSETS: usize = crate::publication::limits::WEBSITE_ASSETS;
 pub(super) const PROJECTIONS: usize = 256;
 pub(super) const ALIASES: usize = 2048;
-// Three base files, five bundled identity/font files, two crawler indexes,
-// three reports (quality, provenance, diagrams), one publication inventory, and
-// two search files.
-// Four canonical repository pages and their sidebar interaction script.
-// At most sixteen retained showcase introduction pages.
-const SHELL: usize = 3 + 5 + 2 + 3 + 1 + 2 + 16 + 4 + 1;
+// Three base files; four bundled font and licence files with the embedded
+// brand mark and favicon; two crawler indexes; three reports (quality,
+// provenance, diagrams) and one quality report per declared chapter; one
+// publication inventory; two search files; at most sixteen retained showcase
+// introduction pages; the repository overview with one page per topic; and
+// the sidebar interaction script.
+const SHELL: usize = 3 +
+    (4 + 2) +
+    2 +
+    (3 + crate::publication::chapter::MAX_CHAPTERS) +
+    1 +
+    2 +
+    16 +
+    (1 + crate::publication::repository::topic::Topic::ALL.len()) +
+    1;
 pub(in crate::publication::render) const MAX_ARTIFACTS: usize =
     // The common publisher adds its icon license and the companion PDF.
     PAGES + ASSETS + PROJECTIONS + ALIASES + SHELL + 2;
@@ -68,6 +77,20 @@ mod tests {
             PAGES + ASSETS + PROJECTIONS + ALIASES + SHELL,
         )?;
         Ok(())
+    }
+    #[test]
+    fn chapter_reports_both_brand_images_and_every_repository_page_fit()
+    -> Result<()> {
+        // GraphArch's own documentation: three base files, four bundled
+        // font and licence files with an embedded mark and favicon, two
+        // crawler indexes, three reports and one per-chapter quality report,
+        // the inventory, two search files, sixteen showcase introductions,
+        // the repository overview with its four topics, and the sidebar
+        // script.
+        let shell = 3 + 6 + 2 + 4 + 1 + 2 + 16 + 5 + 1;
+        ArtifactBudget::new(0, 0, 0)?.validate(0, shell)?;
+        // Every declared chapter may have a quality report of its own.
+        ArtifactBudget::new(0, 0, 0)?.validate(0, SHELL)
     }
     #[test]
     fn every_producer_keeps_its_existing_hard_bound() {

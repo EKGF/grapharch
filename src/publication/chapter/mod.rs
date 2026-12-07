@@ -11,7 +11,7 @@ mod route;
 mod tests;
 
 pub(crate) use {
-    catalogue::{Chapter, ChapterCatalogue, ChapterSection},
+    catalogue::{Chapter, ChapterCatalogue, ChapterSection, MAX_CHAPTERS},
     iri::{ChapterIri, ChapterSectionIri},
     membership::{ChapterInventory, Membership},
     omitted::OmittedChapters,
