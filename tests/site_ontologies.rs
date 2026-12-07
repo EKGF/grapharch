@@ -7,7 +7,7 @@ mod site_fixture;
 
 use {
     anyhow::{Result, ensure},
-    site_fixture::{build_prepared, page, prepare, table, texts},
+    site_fixture::{build_prepared, page, prepare, texts},
     std::{path::Path, process::Command},
 };
 
@@ -90,33 +90,20 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
         "canal page lacks the undeclared-ontology warning"
     );
 
-    // The general page: what the ontology declares, and its counts.
-    let rows: Vec<_> = table(&harbour)
-        .into_iter()
-        .map(|(cells, _)| cells.join(" = "))
-        .take_while(|row| !row.starts_with("rdf:type"))
-        .collect();
-    for row in [
-        "IRI = https://example.test/harbour/",
-        "Version IRI = https://example.test/harbour/1.0/",
-        "Publisher = https://example.test/port-authority",
-        "License = https://creativecommons.org/licenses/by/4.0/",
-        "Imports = https://example.test/vessel/",
-        "Classes = 3",
-        "Properties = 3",
-    ] {
-        assert!(rows.iter().any(|r| r == row), "{row}: {rows:?}");
+    let overview = texts(&harbour, "main").join(" ");
+    for count in ["3 classes", "3 properties"] {
+        assert!(overview.contains(count), "{overview}");
     }
-    // The ontology groups its files: one Overview lists them all.
-    let files = rows
-        .iter()
-        .find(|row| row.starts_with("Source files = "))
-        .expect("source files row");
-    assert!(
-        files.contains("ontology/harbour.ttl") &&
-            files.contains("ontology/harbour-tides.ttl"),
-        "{files}"
-    );
+    for detail in [
+        "Version IRI",
+        "Publisher",
+        "Imports",
+        "Source files",
+        "Distribution",
+        "RDF content",
+    ] {
+        assert!(!overview.contains(detail), "{overview}");
+    }
     let main = texts(&harbour, "main").join(" ");
     assert!(
         main.contains("Berths, vessels and their moorings."),
@@ -135,20 +122,25 @@ async fn ontologies_have_pages_and_specifications_in_one_build() -> Result<()> {
             "Data duplicates {definition}"
         );
     }
-    assert_eq!(texts(&page(&site, "spec"), "main h3"), [
-        "Harbour ontology",
-        "Vessel ontology"
-    ]);
+    assert_eq!(
+        texts(&page(&site, "spec"), "main .ontology-card h2"),
+        ["Harbour ontology", "Vessel ontology"]
+    );
 
     let family = page(&site, "spec");
-    let data_links = family
-        .select(&scraper::Selector::parse("main a").unwrap())
-        .filter(|link| link.text().collect::<String>() == "Data page")
+    assert_eq!(texts(&family, "main h1"), ["Specs"]);
+    let harbour_card =
+        ".ontology-card[data-class-count='3'][data-property-count='3']";
+    assert_eq!(texts(&family, &format!("{harbour_card} p")), [
+        "Berths, vessels and their moorings."
+    ]);
+    let links = family
+        .select(&scraper::Selector::parse("main .ontology-card-link").unwrap())
         .filter_map(|link| link.value().attr("href"))
         .collect::<Vec<_>>();
-    assert_eq!(data_links, [
-        "../data/ontologies/harbour/#overview",
-        "../data/ontologies/vessel/#overview"
+    assert_eq!(links, [
+        "../spec/harbour/index.html",
+        "../spec/vessel/index.html"
     ]);
 
     // The Data link opens the canonical standalone specification.

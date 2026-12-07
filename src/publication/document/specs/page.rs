@@ -163,7 +163,21 @@ pub(super) fn specifications(
     route: String,
     title: &str,
     specifications: &[Specification],
+    ontology_family: bool,
 ) -> Result<CardPage> {
+    if ontology_family {
+        return Ok(CardPage {
+            links: specifications
+                .iter()
+                .map(|specification| {
+                    specification.editions[0].route.href_from(&route)
+                })
+                .collect(),
+            route,
+            title: title.to_owned(),
+            body: format!("# {}\n", text(title)),
+        });
+    }
     let mut cards = Cards::new(route, title, None);
     for specification in specifications {
         let href = match specification.editions.as_slice() {
@@ -177,7 +191,9 @@ pub(super) fn specifications(
                 specification.editions.len()
             ));
         }
-        if let Some(subject) = &specification.subject {
+        if let Some(counts) = specification.counts {
+            meta.push(counts.label());
+        } else if let Some(subject) = &specification.subject {
             meta.push(format!("[Data page](<{}>)", subject.as_str()));
         }
         cards.card(

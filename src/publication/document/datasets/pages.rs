@@ -80,12 +80,21 @@ pub(crate) async fn document(
             distribution,
             page: home.page.clone(),
             homed,
-            body: markdown::detail(
-                distribution,
-                links.as_ref(),
-                &prefixes,
-                homed,
-            )?,
+            body: if homed &&
+                placed
+                    .optional(&home.page, "specificationRoute")
+                    .await?
+                    .is_some()
+            {
+                String::new()
+            } else {
+                markdown::detail(
+                    distribution,
+                    links.as_ref(),
+                    &prefixes,
+                    homed,
+                )?
+            },
         });
     }
     let index_body = if catalog.is_empty() {
@@ -183,15 +192,17 @@ async fn write(
         let distribution = entry.distribution;
         let id = entry.page;
         if entry.homed {
-            topics
-                .add(
-                    stream,
-                    &id,
-                    distribution.path.as_str(),
-                    &entry.body,
-                    HOMED_ORDER,
-                )
-                .await?;
+            if !entry.body.is_empty() {
+                topics
+                    .add(
+                        stream,
+                        &id,
+                        distribution.path.as_str(),
+                        &entry.body,
+                        HOMED_ORDER,
+                    )
+                    .await?;
+            }
         } else {
             page(
                 stream,

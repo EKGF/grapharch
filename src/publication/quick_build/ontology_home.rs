@@ -70,7 +70,6 @@ pub(super) struct WrittenPage {
     /// The file's collector, whose snapshot `view` reads.
     pub(super) view:     RevisionView,
     pub(super) page:     NamedNode,
-    pub(super) title:    String,
     /// Whether the file declares an `owl:Ontology` of its own; a
     /// specification, which documents one ontology, cannot take it in.
     pub(super) declares: bool,

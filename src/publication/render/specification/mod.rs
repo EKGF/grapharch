@@ -29,7 +29,10 @@ use {
     tokio::io::{AsyncWriteExt, BufWriter},
 };
 
-pub(super) const STYLE: &str = include_str!("style.css");
+pub(super) const STYLE: &str = concat!(
+    include_str!("style.css"),
+    include_str!("../ontology_card.css")
+);
 
 pub(super) async fn write(
     plan: &Plan,

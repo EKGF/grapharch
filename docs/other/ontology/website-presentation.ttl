@@ -569,3 +569,23 @@ ga:specificationVersion a owl:ObjectProperty ;
     dct:description "Configures one version of a specification for a zero-configuration build to render."@en ;
     rdfs:domain ga:SiteOverlay ;
     rdfs:range ga:SpecificationVersion .
+
+ga:ontologySummary a owl:DatatypeProperty ;
+    rdfs:label "ontology summary"@en ;
+    rdfs:domain owl:Ontology ;
+    rdfs:range xsd:string .
+
+ga:ontologyClassCount a owl:DatatypeProperty ;
+    rdfs:label "ontology class count"@en ;
+    rdfs:domain owl:Ontology ;
+    rdfs:range xsd:unsignedLong .
+
+ga:ontologyPropertyCount a owl:DatatypeProperty ;
+    rdfs:label "ontology property count"@en ;
+    rdfs:domain owl:Ontology ;
+    rdfs:range xsd:unsignedLong .
+
+ga:generatedSpecification a owl:DatatypeProperty ;
+    rdfs:label "generated specification"@en ;
+    rdfs:domain ga:PublishedSpecification ;
+    rdfs:range xsd:boolean .

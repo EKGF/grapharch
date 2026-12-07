@@ -81,6 +81,7 @@ pub(super) async fn publish(
         return Ok(());
     }
     let snapshot = dataset.snapshot_for(project.as_str()).await?;
+    let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let mut stream = writer
         .begin_stage(
             project.as_str(),
@@ -102,11 +103,54 @@ pub(super) async fn publish(
         for home in ontologies {
             let summary = OntologySummary::read(home).await?;
             let readiness = &home.readiness;
+            let counts = summary.counts();
+            for (predicate, value) in [
+                (
+                    "ontologyClassCount",
+                    Literal::from(counts.classes),
+                ),
+                (
+                    "ontologyPropertyCount",
+                    Literal::from(counts.properties),
+                ),
+            ]
+            .into_iter()
+            .chain(summary.description().map(|description| {
+                (
+                    "ontologySummary",
+                    Literal::new_simple_literal(description),
+                )
+            })) {
+                stream
+                    .write(Quad::new(
+                        home.ontology.clone(),
+                        term(predicate),
+                        value,
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+            }
             let route = match readiness {
                 Readiness::Configured(route) => route.clone(),
                 _ => home.specification_route(),
             };
-            let href = home.specification_href(&route);
+            let href = if matches!(readiness, Readiness::Configured(_)) {
+                let source = view.text(&home.page, "route").await?;
+                let edition =
+                    crate::publication::document::specs::EditionRoute::try_new(
+                        &format!("{route}/"),
+                    )?;
+                let href = edition.href_from(&source);
+                crate::publication::document::specs::retain_link(
+                    &mut stream,
+                    &home.page,
+                    &href,
+                )
+                .await?;
+                href
+            } else {
+                home.specification_href(&route)
+            };
             if readiness.publishes() {
                 stream
                     .write(Quad::new(
@@ -164,7 +208,7 @@ pub(super) async fn publish(
                             }
                         ),
                         note(&home.page).unwrap_or_default(),
-                        summary.markdown(home, specification)?
+                        summary.markdown(specification)?
                     ),
                     0,
                     readiness.publishes().then_some(&home.ontology),
@@ -243,6 +287,11 @@ fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
         ),
         (
             specification.clone(),
+            term("generatedSpecification"),
+            Literal::from(true).into(),
+        ),
+        (
+            specification.clone(),
             term("specifies"),
             home.ontology.clone().into(),
         ),
@@ -276,7 +325,7 @@ fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
     ]
     .into_iter()
     .map(|(s, p, o)| Quad::new(s, p, o, GraphName::DefaultGraph))
-    .collect()) // bounded: eight statements.
+    .collect()) // bounded: nine statements.
 }
 
 /// The date Git last changed `path`, as the collected page revision records.

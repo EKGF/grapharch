@@ -31,7 +31,7 @@ ga:DataChapter a ga:Chapter ;
     ga:chapterRoute "data/" .
 
 ga:SpecsChapter a ga:Chapter ;
-    rdfs:label "Spec"@en ;
+    rdfs:label "Specs"@en ;
     dct:description "Specifications rendered from the repository's publication definitions, one edition per version."@en ;
     ga:sectionOrder 31 ;
     ga:chapterRoute "spec/" .

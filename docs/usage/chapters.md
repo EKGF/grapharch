@@ -16,7 +16,7 @@ chapters, always in this order:
 | **Documentation** | the home page | the README, guides and every other authored page |
 | **Code** | `/code/` | what the source code delivers, such as its module tree |
 | **Data** | `/data/` | data and metadata, such as declared data elements |
-| **Spec** | `/spec/`, or the one edition itself | standalone specifications discovered from OWL ontologies or rendered from [publication definitions](#spec) |
+| **Spec / Specs** | `/spec/`, or the one edition itself | standalone specifications discovered from OWL ontologies or rendered from [publication definitions](#spec) |
 | **Repository** | `/repository/` | releases, packages, licensing and contribution facts |
 
 Each chapter with content has a header tab, a landing page and its own
@@ -279,12 +279,9 @@ they document.
 
 A file homed in Data → Ontologies that declares an `owl:Ontology` is an
 ontology, listed in the sidebar's **Ontologies** group apart from the
-**Datasets**. Its page begins with an **Overview** of what the ontology
-declares about itself: its `dct:description` (or else `rdfs:comment`), IRI,
-`owl:versionIRI`, `dct:publisher`, `dct:license` and `owl:imports`, the
-number of classes and properties it defines, and its source files with a
-link to the **Distribution** section. Nothing is inferred or fetched;
-an annotation the ontology does not make is not shown.
+**Datasets**. Its **Overview** shows the ontology's description, class and
+property counts, and a link to its specification. The description comes from
+`dct:description`, then `rdfs:comment`.
 
 The same build generates the ontology's specification, the standards-style
 reference of the [specification renderer](specification-renderer.md), at
@@ -319,9 +316,12 @@ records the reason's code as `ga:specificationGap`:
 | `ontology-specification-no-defined-terms` | no class or property of the file is `rdfs:isDefinedBy` the ontology |
 | `ontology-specification-no-date` | neither the ontology nor Git dates the file |
 
-The ontology's Data page links to its standalone specification. The
-specification renderer provides the document layout, table of contents,
-search and PDF edition. The Data chapter presents the source and its metadata.
+For one published ontology specification, **Spec** opens the standalone
+document directly. For several ontology specifications, **Specs** opens the
+ontology family overview at `/spec/`. Each card shows the description and
+counts and links to the corresponding document. The standard specification
+renderer provides the document layout, table of contents, search and PDF
+edition.
 
 ### One entry per ontology
 
@@ -331,9 +331,7 @@ none and its terms are `rdfs:isDefinedBy` that ontology. Each ontology has
 one sidebar entry, labelled with its `dct:title`, one Overview and one
 specification, at the route of the file that declares it.
 
-- The Overview lists every member file with a link to its page and counts
-  the classes and properties of all of them that are `rdfs:isDefinedBy`
-  the ontology.
+- The Overview counts the ontology's classes and properties across its files.
 - The specification documents the terms of all member files.
 - A member file keeps its own page, beneath the ontology's at
   `/data/ontologies/<ontology>/<file>/`, which starts with
@@ -341,8 +339,8 @@ specification, at the route of the file that declares it.
   documented in the specification, not on that page, when a configured
   target builds the specification.
 - A file that declares its own ontology stays that ontology's entry; terms
-  it marks `rdfs:isDefinedBy` another declared ontology list it on that
-  ontology's Overview as well.
+  it marks `rdfs:isDefinedBy` another declared ontology contribute to that
+  ontology's counts.
 
 Membership problems are quality issues: they appear on the file's page, in
 the build log and in the Data chapter's quality-issues report, and `--strict` fails the
@@ -634,14 +632,14 @@ project's own website destination keeps its declared place in the site. A
 website target that the definitions publish as its own site, other than the
 project's main website, is published there too. Specification pages carry a
 thin **site bar** above their own layout: the site's name linking home, a
-`← Spec` link back to the Spec landing page (or home, when the chapter has
-none), and a version switcher when the specification has several editions.
+`← Specs` link back to the Specs landing page (or `← Spec` to the
+website home when the tab opens a single edition), and a version switcher when the specification has several editions.
 Links to a specification and its pages open in the same tab; only PDFs open
 in a new one.
 
-The Spec landing page skips any level with a single choice:
+The chapter skips levels with a single choice:
 
-| The site publishes | The Spec tab opens |
+| The site publishes | The tab opens |
 | --- | --- |
 | several specifications, or a paginated family edition with several ontologies | a landing page with one card per specification or ontology |
 | one specification with several editions | a landing page with one version card per edition |
@@ -684,10 +682,9 @@ collectors.
 ### Spec and Data
 
 An ontology has one home: its page in **Data → Ontologies**, under the
-[one-home rule](#one-home-per-file). Spec is a separate publication view of
-the same source, the rendered edition. On the Spec landing page, a card
-links back to the ontology's Data page. The Data overview links to the
-canonical specification and lists any additional editions separately.
+[one-home rule](#one-home-per-file). The Data overview links to the
+specification. The Specs family overview links each card directly to the
+corresponding specification.
 
 ### A project home page
 

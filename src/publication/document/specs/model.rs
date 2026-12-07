@@ -28,6 +28,52 @@ pub(crate) struct Edition {
     pub(crate) order:       Option<u32>,
 }
 
+/// The distinct named classes and properties reported in an ontology overview.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct OntologyCounts {
+    pub(crate) classes:    u64,
+    pub(crate) properties: u64,
+}
+
+impl OntologyCounts {
+    pub(crate) fn label(self) -> String {
+        format!(
+            "{} {}, {} {}",
+            self.classes,
+            if self.classes == 1 {
+                "class"
+            } else {
+                "classes"
+            },
+            self.properties,
+            if self.properties == 1 {
+                "property"
+            } else {
+                "properties"
+            },
+        )
+    }
+
+    async fn read(
+        view: &RevisionView,
+        ontology: &NamedNode,
+    ) -> Result<Option<Self>> {
+        match (
+            view.optional(ontology, "ontologyClassCount").await?,
+            view.optional(ontology, "ontologyPropertyCount").await?,
+        ) {
+            (None, None) => Ok(None),
+            (Some(Term::Literal(classes)), Some(Term::Literal(properties))) => {
+                Ok(Some(Self {
+                    classes:    classes.value().parse()?,
+                    properties: properties.value().parse()?,
+                }))
+            },
+            _ => bail!("incomplete or invalid ontology counts for {ontology}"),
+        }
+    }
+}
+
 /// One specification, with its editions in display order.
 #[derive(Clone, Debug)]
 pub(crate) struct Specification {
@@ -36,6 +82,8 @@ pub(crate) struct Specification {
     pub(crate) title:       String,
     pub(crate) description: Option<String>,
     pub(crate) order:       Option<u32>,
+    pub(crate) counts:      Option<OntologyCounts>,
+    generated:              bool,
     /// The subject the specification documents, such as an `owl:Ontology`,
     /// whose Data page the card links.
     pub(crate) subject:     Option<NamedNode>,
@@ -46,11 +94,7 @@ pub(crate) struct Specification {
 impl Specification {
     /// Whether the build generated this specification beneath its subject's
     /// Data page, rather than from publication definitions.
-    fn generated(&self) -> bool {
-        self.editions
-            .iter()
-            .all(|edition| edition.route.as_str().starts_with("data/"))
-    }
+    fn generated(&self) -> bool { self.generated }
 }
 
 /// Every published specification of a website, in display order.
@@ -70,9 +114,9 @@ impl Specifications {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?s ?slug ?title ?description ?order ?subject WHERE {{ \
-                 {} {} {} OPTIONAL {{ {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} \
-                 }} }} ORDER BY ?s",
+                "SELECT ?s ?slug ?title ?description ?order ?subject \
+                 ?generated WHERE {{ {} {} {} OPTIONAL {{ {} }} OPTIONAL {{ \
+                 {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} }} }} ORDER BY ?s",
                 view.pattern(
                     &format!("?s a {}", term("PublishedSpecification")),
                     0
@@ -82,6 +126,13 @@ impl Specifications {
                 view.pattern(&format!("?s <{DCT}description> ?description"), 3),
                 view.pattern(&format!("?s {} ?order", term("order")), 4),
                 view.pattern(&format!("?s {} ?subject", term("specifies")), 5),
+                view.pattern(
+                    &format!(
+                        "?s {} ?generated",
+                        term("generatedSpecification")
+                    ),
+                    6
+                ),
             ))
             .await?;
         while let Some(row) = rows.next().await? {
@@ -107,6 +158,8 @@ impl Specifications {
                 order: row.get("order").map(order).transpose()?,
                 subject: row.get("subject").map(named).transpose()?,
                 editions: Vec::new(),
+                counts: None,
+                generated: matches!(row.get("generated"), Some(Term::Literal(value)) if value.value() == "true"),
                 id,
             });
         }
@@ -114,6 +167,16 @@ impl Specifications {
         let mut list: Vec<Specification> =
             specifications.into_values().collect(); // bounded: MAX_SPECIFICATIONS.
         for specification in &mut list {
+            if let Some(subject) = &specification.subject {
+                specification.counts =
+                    OntologyCounts::read(view, subject).await?;
+                if let Some(Term::Literal(description)) =
+                    view.optional(subject, "ontologySummary").await?
+                {
+                    specification.description =
+                        Some(description.value().to_owned());
+                }
+            }
             ensure!(
                 !specification.editions.is_empty(),
                 "published specification {} has no ga:SpecificationEdition",
@@ -247,6 +310,30 @@ impl Specifications {
             });
         }
         Ok(())
+    }
+
+    /// The primary edition declared for this ontology.
+    pub(crate) fn ontology_route(&self, ontology: &NamedNode) -> Option<&str> {
+        self.0
+            .iter()
+            .find(|specification| {
+                !specification.generated() &&
+                    specification.subject.as_ref() == Some(ontology)
+            })
+            .map(|specification| {
+                specification.editions[0]
+                    .route
+                    .as_str()
+                    .trim_end_matches('/')
+            })
+    }
+
+    pub(crate) fn ontology_family(&self) -> bool {
+        self.0.len() > 1 &&
+            self.0.iter().all(|specification| {
+                specification.counts.is_some() &&
+                    specification.editions.len() == 1
+            })
     }
 
     pub(crate) fn as_slice(&self) -> &[Specification] { &self.0 }

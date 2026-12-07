@@ -27,12 +27,7 @@ const MAX_VALUES: usize = 32;
 
 /// What an ontology declares about itself and how many terms it defines.
 pub(super) struct OntologySummary {
-    iri:          NamedNode,
     descriptions: Vec<String>,
-    version_iri:  Option<NamedNode>,
-    publishers:   Vec<Term>,
-    licenses:     Vec<Term>,
-    imports:      Vec<Term>,
     classes:      u64,
     properties:   u64,
 }
@@ -48,14 +43,8 @@ impl OntologySummary {
             descriptions =
                 literals(view, iri, &format!("{RDFS}comment")).await?;
         }
-        let version_iri = version_iri(view, iri).await?;
         Ok(Self {
-            iri: iri.clone(),
             descriptions,
-            version_iri,
-            publishers: objects(view, iri, &format!("{DCT}publisher")).await?,
-            licenses: licenses(view, iri).await?,
-            imports: objects(view, iri, &format!("{OWL}imports")).await?,
             classes: Self::aggregate(home, &CLASSES).await?,
             properties: Self::aggregate(home, &PROPERTIES).await?,
         })
@@ -75,10 +64,8 @@ impl OntologySummary {
     /// generated specification, or the reason there is none.
     pub(super) fn markdown(
         &self,
-        home: &OntologyHome,
         specification: Result<&str, &str>,
     ) -> Result<String> {
-        let source = home.relative.as_str();
         let mut body = String::from("## Overview\n\n");
         match specification {
             Ok(href) => {
@@ -89,82 +76,27 @@ impl OntologySummary {
             },
         }
         body.push('\n');
-        for description in &self.descriptions {
-            writeln!(body, "{}\n", description.trim())?;
+        if let Some(description) = self.description() {
+            writeln!(body, "{}\n", PlainText::new(description).prose())?;
         }
-        body.push_str("| Property | Value |\n| --- | --- |\n");
-        writeln!(
-            body,
-            "| IRI | {} |",
-            link(&Term::from(self.iri.clone()))
-        )?;
-        if let Some(version) = &self.version_iri {
-            writeln!(
-                body,
-                "| Version IRI | {} |",
-                link(&version.clone().into())
-            )?;
-        }
-        for (label, values) in [
-            ("Publisher", &self.publishers),
-            ("License", &self.licenses),
-            ("Imports", &self.imports),
-        ] {
-            if !values.is_empty() {
-                writeln!(
-                    body,
-                    "| {label} | {} |",
-                    values.iter().map(link).collect::<Vec<_>>().join("<br>")
-                )?;
-            }
-        }
-        writeln!(body, "| Classes | {} |", self.classes)?;
-        writeln!(body, "| Properties | {} |", self.properties)?;
-        if home.members.is_empty() {
-            writeln!(
-                body,
-                "| Source file | `{}` ([distribution](#distribution)) |",
-                source.replace('`', "'")
-            )?;
-        } else {
-            writeln!(
-                body,
-                "| Source files | `{}` ([distribution](#distribution)){} |",
-                source.replace('`', "'"),
-                home.members
-                    .iter()
-                    .map(|member| {
-                        format!(
-                            "<br>[{}]({}) `{}`",
-                            PlainText::new(&member.title).cell(),
-                            super::ontology_home::source_href(
-                                source,
-                                &member.relative
-                            ),
-                            member.relative.replace('`', "'")
-                        )
-                    })
-                    .collect::<String>()
-            )?;
-        }
+        writeln!(body, "{}", self.counts().label())?;
         Ok(body)
     }
-}
 
-/// A table cell for an IRI or literal value.
-fn link(value: &Term) -> String {
-    match value {
-        Term::NamedNode(iri)
-            if iri.as_str().starts_with("https://") ||
-                iri.as_str().starts_with("http://") =>
-        {
-            format!("<{}>", iri.as_str())
-        },
-        Term::NamedNode(iri) => format!("`{}`", iri.as_str()),
-        Term::Literal(literal) => PlainText::new(literal.value()).cell(),
-        Term::BlankNode(_) => "(anonymous resource)".into(),
-        #[allow(unreachable_patterns)]
-        _ => "(unsupported value)".into(),
+    pub(super) fn description(&self) -> Option<&str> {
+        self.descriptions
+            .iter()
+            .map(|value| value.trim())
+            .find(|value| !value.is_empty())
+    }
+
+    pub(super) fn counts(
+        &self,
+    ) -> crate::publication::document::specs::OntologyCounts {
+        crate::publication::document::specs::OntologyCounts {
+            classes:    self.classes,
+            properties: self.properties,
+        }
     }
 }
 
