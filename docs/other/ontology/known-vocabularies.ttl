@@ -17,8 +17,80 @@ kv:foaf-project rdfs:label "FOAF project" .
 kv:ogc rdfs:label "Open Geospatial Consortium (OGC)" .
 kv:ekgf rdfs:label "Enterprise Knowledge Graph Forum (EKGF), an OMG department" .
 kv:omg rdfs:label "Object Management Group (OMG)" .
-kv:ekg-ontologies rdfs:label "EKGF ontologies" .
-kv:omg-commons rdfs:label "OMG Commons Ontology Library" .
+kv:edm-council rdfs:label "EDM Council" .
+
+kv:ekg-ontologies a ga:VocabularyFamily ;
+    rdfs:label "EKGF ontologies" ;
+    ga:slug "ekg-ontologies" ;
+    dct:description "The ontologies the Enterprise Knowledge Graph Forum publishes for describing enterprise knowledge graphs and their artifacts."@en .
+kv:omg-commons a ga:VocabularyFamily ;
+    rdfs:label "OMG Commons Ontology Library" ;
+    ga:slug "omg-commons" ;
+    dct:description "The OMG Commons Ontology Library: small, general-purpose ontologies for designations, identifiers, collections, quantities, parties and other cross-domain concepts."@en .
+kv:fibo a ga:VocabularyFamily ;
+    rdfs:label "Financial Industry Business Ontology (FIBO)" ;
+    ga:slug "fibo" ;
+    dct:description "The Financial Industry Business Ontology, published by the EDM Council and OMG: the ontologies that define the concepts of financial business applications, organised in modules by domain."@en .
+kv:fibo-fnd a ga:VocabularyModule ;
+    rdfs:label "FIBO Foundations" ;
+    ga:slug "fibo-fnd" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/FND/" ;
+    dct:description "The FIBO Foundations module (FND): the general concepts the other FIBO modules build on, such as agents, relations, accounting, dates and places."@en .
+kv:fibo-be a ga:VocabularyModule ;
+    rdfs:label "FIBO Business Entities" ;
+    ga:slug "fibo-be" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/BE/" ;
+    dct:description "The FIBO Business Entities module (BE): legal entities, corporate bodies, partnerships, trusts, ownership and control."@en .
+kv:fibo-fbc a ga:VocabularyModule ;
+    rdfs:label "FIBO Financial Business and Commerce" ;
+    ga:slug "fibo-fbc" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/FBC/" ;
+    dct:description "The FIBO Financial Business and Commerce module (FBC): financial products and services, financial instruments, regulators and registration authorities."@en .
+kv:fibo-ind a ga:VocabularyModule ;
+    rdfs:label "FIBO Indicators and Indices" ;
+    ga:slug "fibo-ind" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/IND/" ;
+    dct:description "The FIBO Indicators and Indices module (IND): economic indicators, interest rates, foreign exchange and market indices."@en .
+kv:fibo-sec a ga:VocabularyModule ;
+    rdfs:label "FIBO Securities" ;
+    ga:slug "fibo-sec" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/SEC/" ;
+    dct:description "The FIBO Securities module (SEC): equities, debt securities, funds and the identification and classification of securities."@en .
+kv:fibo-der a ga:VocabularyModule ;
+    rdfs:label "FIBO Derivatives" ;
+    ga:slug "fibo-der" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/DER/" ;
+    dct:description "The FIBO Derivatives module (DER): derivative contracts such as options, futures, forwards and swaps."@en .
+kv:fibo-loan a ga:VocabularyModule ;
+    rdfs:label "FIBO Loans" ;
+    ga:slug "fibo-loan" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/LOAN/" ;
+    dct:description "The FIBO Loans module (LOAN): loan contracts, mortgages and other credit agreements."@en .
+kv:fibo-md a ga:VocabularyModule ;
+    rdfs:label "FIBO Market Data" ;
+    ga:slug "fibo-md" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/MD/" ;
+    dct:description "The FIBO Market Data module (MD): prices, yields, analytics and other temporal data about financial instruments."@en .
+kv:fibo-cae a ga:VocabularyModule ;
+    rdfs:label "FIBO Corporate Actions and Events" ;
+    ga:slug "fibo-cae" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/CAE/" ;
+    dct:description "The FIBO Corporate Actions and Events module (CAE): corporate actions, such as dividends and mergers, and events that affect securities."@en .
+kv:fibo-bp a ga:VocabularyModule ;
+    rdfs:label "FIBO Business Process" ;
+    ga:slug "fibo-bp" ;
+    ga:moduleFamily kv:fibo ;
+    ga:moduleNamespace "https://spec.edmcouncil.org/fibo/ontology/BP/" ;
+    dct:description "The FIBO Business Process module (BP): the processes of the securities and loan lifecycles, such as issuance and settlement."@en .
 
 kv:rdf a ga:KnownVocabulary ;
     dct:description "RDF, a vocabulary published by World Wide Web Consortium (W3C), recognised when a repository contains a copy of it."@en ;

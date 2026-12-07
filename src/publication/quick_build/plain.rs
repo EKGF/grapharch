@@ -261,6 +261,9 @@ pub(super) async fn plain(
                     disabled: overlay
                         .map(overlay::SiteOverlay::disabled)
                         .unwrap_or_default(),
+                    pdf:      overlay
+                        .map(overlay::SiteOverlay::pdf)
+                        .unwrap_or_default(),
                 },
                 defined.collected,
             ),

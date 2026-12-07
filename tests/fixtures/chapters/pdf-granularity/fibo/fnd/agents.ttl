@@ -1,0 +1,13 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+<https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/Agents/> a owl:Ontology ; rdfs:label "Agents"@en ;
+    dct:description "Agents, reduced for a test."@en ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    dct:issued "2026-12-01" .
+<https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/Agents/Agent> a owl:Class ; rdfs:label "Agent"@en ;
+    rdfs:comment "A Agent."@en ;
+    rdfs:isDefinedBy <https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/Agents/> .
+<https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/Agents/AutonomousAgent> a owl:Class ; rdfs:label "AutonomousAgent"@en ;
+    rdfs:comment "A AutonomousAgent."@en ;
+    rdfs:isDefinedBy <https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/Agents/> .

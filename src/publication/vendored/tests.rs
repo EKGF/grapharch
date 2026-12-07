@@ -251,3 +251,16 @@ fn a_windows_checkout_with_crlf_literals_is_still_identical() {
         "{decision:?}"
     );
 }
+
+#[test]
+fn fibo_ontologies_are_placed_in_their_module() -> anyhow::Result<()> {
+    let registry = super::Registry::shipped()?;
+    let placement = registry
+        .placement(&oxrdf::NamedNode::new(
+            "https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/",
+        )?)?
+        .expect("FIBO Foundations is a registered module");
+    assert_eq!(placement.family.slug.as_str(), "fibo");
+    assert_eq!(placement.module.2.as_str(), "fibo-fnd");
+    Ok(())
+}

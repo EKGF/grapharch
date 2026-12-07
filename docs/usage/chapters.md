@@ -452,6 +452,38 @@ configured destination, such as `spec/develop/`, which shares the site's
 chrome in the same way, and no second specification is generated. The
 GraphArch documentation does this for its publication ontology.
 
+### Ontology PDFs
+
+GraphArch never publishes one PDF per file. The smallest PDF covers one
+ontology IRI, including every file whose terms belong to it. Ontologies of a
+known vocabulary family are grouped into larger PDFs while the estimated size
+stays within a bound. The estimate is the number of classes and properties
+the ontologies define, and the default bound is 1500 terms.
+
+- If the family's ontologies fit within the bound, they share one PDF, named
+  after the family, such as `pdf/fibo.pdf`.
+- Otherwise, each module whose ontologies fit gets one PDF, such as
+  `pdf/fibo-fnd.pdf`.
+- An ontology in neither kind of group keeps its own `pdf/<slug>.pdf`.
+
+The shipped registry lists the families and their modules. FIBO's modules
+(FND, BE, FBC, IND, SEC, DER, LOAN, MD, CAE, BP) are matched by IRI
+namespace; each vocabulary of the OMG Commons and EKGF families is a module
+of its own. Each grouped ontology's specification links its group's PDF.
+The grouping is recorded in the knowledge graph as a `ga:PdfGroup` with its
+level, members, estimated term count and route. A site overlay can cap the
+grouping or change the bound:
+
+```turtle
+<urn:example:overlay> a ga:SiteOverlay ;
+    ga:pdfGranularity ga:PerModule ;   # ga:PerOntology, ga:PerModule or ga:PerFamily (default)
+    ga:pdfTermBound 800 .
+```
+
+With the PDF opt-out (`ga:disableRenderer ga:TypstRenderer`), the site
+publishes no PDF at all, grouped or not. A group that fails to render is
+logged as `pdf-group-failed`, and its ontologies keep their own PDFs.
+
 ### Omitting a chapter
 
 Every built-in chapter is shown unless the profile omits it:

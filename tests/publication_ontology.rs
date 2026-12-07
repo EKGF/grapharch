@@ -211,7 +211,8 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                  ga:ConformanceLanguage ga:ReferenceKind ga:ReferenceForm \
                  ga:PackageEcosystem ga:Forge ga:Severity ga:ReferenceContext \
                  ga:RepositoryVisibility ga:PageRegion ga:Chapter ga:Section \
-                 ga:ModelingLevel ga:VendoredOntologiesMode }}"
+                 ga:ModelingLevel ga:VendoredOntologiesMode ga:PdfGranularity \
+                 }}"
             ),
         )? {
             missing.push(name);

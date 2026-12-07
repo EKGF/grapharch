@@ -6,6 +6,7 @@
 mod canonical;
 mod classification;
 mod evidence;
+mod family;
 mod overrides;
 mod record;
 mod refresh;
@@ -16,13 +17,14 @@ mod term_digest;
 #[cfg(test)]
 mod tests;
 
-#[cfg(test)]
-pub(crate) use term_digest::TermDigests;
 pub(crate) use {
     classification::{Provenance, ProvenanceInput, VendoredListing},
     evidence::OntologyEvidence,
+    family::FamilyPlacement,
     overrides::{VendoredOntologies, VendoringOverrides},
     record::ProvenanceRecord,
     refresh::refresh,
     registry::Registry,
 };
+#[cfg(test)]
+pub(crate) use {family::VocabularyFamily, term_digest::TermDigests};

@@ -17,6 +17,7 @@ mod ontology_provenance;
 mod ontology_specs;
 mod ontology_summary;
 mod overlay;
+mod pdf_grouping;
 mod permalinks;
 pub(crate) mod pinned;
 mod plain;
@@ -30,7 +31,11 @@ mod rdf_topics;
 mod request;
 mod subject_bound;
 
-pub(crate) use {data_chapter::DataSources, ontology_specs::HostSite};
+pub(crate) use {
+    data_chapter::DataSources,
+    ontology_specs::HostSite,
+    pdf_grouping::PdfPolicy,
+};
 pub use {
     definitions::CompetingDefinitions,
     request::{BuildOptions, BuildRequest},

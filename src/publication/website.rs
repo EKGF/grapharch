@@ -380,7 +380,11 @@ pub(crate) async fn collect_with_configuration(
                     &dataset,
                     &writer,
                     &project_id,
-                    super::quick_build::HostSite { title: &title, disabled },
+                    super::quick_build::HostSite {
+                        title: &title,
+                        disabled,
+                        pdf: super::quick_build::PdfPolicy::default(),
+                    },
                     &[],
                 )
                 .await?;

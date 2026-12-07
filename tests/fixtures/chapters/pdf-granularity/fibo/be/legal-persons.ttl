@@ -1,0 +1,13 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+<https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/> a owl:Ontology ; rdfs:label "Legal persons"@en ;
+    dct:description "Legal persons, reduced for a test."@en ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    dct:issued "2026-12-01" .
+<https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/LegalPerson> a owl:Class ; rdfs:label "LegalPerson"@en ;
+    rdfs:comment "A LegalPerson."@en ;
+    rdfs:isDefinedBy <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/> .
+<https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/BusinessEntity> a owl:Class ; rdfs:label "BusinessEntity"@en ;
+    rdfs:comment "A BusinessEntity."@en ;
+    rdfs:isDefinedBy <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/> .

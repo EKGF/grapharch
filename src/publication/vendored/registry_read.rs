@@ -2,10 +2,16 @@
 use {
     super::{
         canonical::CanonicalHash,
+        family::{VocabularyFamily, VocabularyModule},
         registry::{Distribution, KnownVersion, KnownVocabulary, Registry},
         term_digest::TermDigests,
     },
-    crate::publication::{RDF_TYPE, repository::forge::ForgeRepository, term},
+    crate::publication::{
+        RDF_TYPE,
+        pdf_name::Slug,
+        repository::forge::ForgeRepository,
+        term,
+    },
     anyhow::{Context, Result, bail},
     oxrdf::{Graph, NamedNode, NamedOrBlankNodeRef, Term, TermRef},
     oxrdfio::{RdfFormat, RdfParser},
@@ -39,7 +45,51 @@ impl Registry {
             );
         }
         vocabularies.sort_by(|a, b| a.node.cmp(&b.node));
-        Ok(Self { vocabularies })
+        let mut families = Vec::new();
+        for node in reader.typed(&term("VocabularyFamily")) {
+            families.push(VocabularyFamily {
+                label: reader.required_text(&node, &iri(RDFS_LABEL))?,
+                slug: Slug::from_text(
+                    &reader.required_text(&node, &term("slug"))?,
+                )?,
+                node,
+            });
+        }
+        let mut modules = Vec::new();
+        for node in reader.typed(&term("VocabularyModule")) {
+            modules.push(VocabularyModule {
+                label: reader.required_text(&node, &iri(RDFS_LABEL))?,
+                slug: Slug::from_text(
+                    &reader.required_text(&node, &term("slug"))?,
+                )?,
+                namespace: reader
+                    .required_text(&node, &term("moduleNamespace"))?,
+                family: reader.required_node(&node, &term("moduleFamily"))?,
+                node,
+            });
+        }
+        families.sort_by(|a, b| a.node.cmp(&b.node));
+        modules.sort_by(|a, b| a.node.cmp(&b.node));
+        let registry = Self { vocabularies, families, modules };
+        registry.check_families()?;
+        Ok(registry)
+    }
+}
+
+impl Registry {
+    /// Every module and family-grouped vocabulary names a registered family.
+    fn check_families(&self) -> Result<()> {
+        let families = self
+            .vocabularies
+            .iter()
+            .filter_map(|vocabulary| vocabulary.family.as_ref())
+            .chain(self.modules.iter().map(|module| &module.family));
+        for family in families {
+            if !self.families.iter().any(|known| &known.node == family) {
+                bail!("{family} is not a ga:VocabularyFamily");
+            }
+        }
+        Ok(())
     }
 }
 
