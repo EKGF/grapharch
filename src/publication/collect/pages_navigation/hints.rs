@@ -26,8 +26,9 @@ enum Item {
     Label(BTreeMap<String, String>),
 }
 pub(super) struct Entry {
-    pub path:  PathBuf,
-    pub label: Option<String>,
+    pub path:     PathBuf,
+    pub label:    Option<String>,
+    pub reserved: bool,
 }
 pub(super) struct Directory {
     pub source:   String,
@@ -202,8 +203,9 @@ impl Directory {
                 for name in &available {
                     if !explicit_paths.contains(name) {
                         items.push(Entry {
-                            path:  directory.join(name),
-                            label: None,
+                            path:     directory.join(name),
+                            label:    None,
+                            reserved: false,
                         });
                     }
                 }
@@ -230,6 +232,13 @@ impl Directory {
                 Err(error) => return Err(error.into()),
             };
             if exclusions.excludes(&directory.join(&path), kind) {
+                if kind == EntryKind::File && path.ends_with(".md") {
+                    items.push(Entry {
+                        path:     directory.join(path),
+                        label:    None,
+                        reserved: true,
+                    });
+                }
                 continue;
             }
             ensure!(
@@ -242,7 +251,7 @@ impl Directory {
             {
                 continue;
             }
-            items.push(Entry { path, label });
+            items.push(Entry { path, label, reserved: false });
         }
         ensure!(
             items.len() <= 512,

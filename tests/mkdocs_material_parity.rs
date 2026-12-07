@@ -374,6 +374,12 @@ fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
         .map(|(declarations, _)| declarations)
         .expect("tab and repository sidebar headings share typography");
     assert!(shared_style.contains("text-transform:uppercase"));
+    assert!(shared_style.contains("font-weight:650"));
+    assert!(css.contains(
+        ".sidebar-tree :is(.sidebar-link,.sidebar-label){font-weight:400}"
+    ));
+    assert!(!css.contains("sidebar-label){color:var(--ink);font-weight:650}"));
+    assert!(!css.contains("sidebar-label){font-weight:700;color:var(--ink)}"));
     // The other tabs are not repeated in the sidebar.
     assert!(!sidebar.contains("Manifesto"), "{sidebar}");
     Ok(())

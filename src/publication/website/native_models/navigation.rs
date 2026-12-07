@@ -11,15 +11,16 @@ use {
     anyhow::{Result, ensure},
     oxrdf::{Literal, NamedNode, Term},
 };
-pub(super) struct Placement {
+pub(super) struct Placement<'a> {
+    view:    &'a RevisionView,
     profile: NamedNode,
     primary: Option<NamedNode>,
     parent:  Option<NamedNode>,
     order:   u32,
 }
-impl Placement {
+impl<'a> Placement<'a> {
     pub async fn read(
-        view: &RevisionView,
+        view: &'a RevisionView,
         processor: &NamedNode,
     ) -> Result<Option<Self>> {
         let Some(profile) =
@@ -77,7 +78,13 @@ impl Placement {
             .has_type(&primary, "Navigation")
             .await?
             .then_some(primary);
-        Ok(Some(Self { profile, primary, parent, order }))
+        Ok(Some(Self {
+            view,
+            profile,
+            primary,
+            parent,
+            order,
+        }))
     }
 
     pub async fn write(
@@ -106,13 +113,7 @@ impl Placement {
             q(
                 &entry,
                 "order",
-                Literal::from(
-                    if page.parent.is_none() {
-                        self.order
-                    } else {
-                        page.order
-                    },
-                ),
+                Literal::from(self.page_order(page).await?),
             ),
         ] {
             stream.write(quad).await?;
@@ -131,6 +132,35 @@ impl Placement {
             stream.write(q(&entry, "parentEntry", parent)).await?;
         }
         Ok(())
+    }
+
+    async fn page_order(&self, page: &Page) -> Result<u32> {
+        if page.parent.is_some() {
+            return Ok(page.order);
+        }
+        let route = page.route.trim_end_matches('/');
+        let Some((parent_path, _)) = route.rsplit_once('/') else {
+            return Ok(self.order);
+        };
+        let parent = identity("directory-navigation-entry", &[
+            self.profile.as_str(),
+            parent_path,
+        ]);
+        if self.parent.as_ref() != Some(&parent) {
+            return Ok(self.order);
+        }
+        let source = format!("{route}.md");
+        let slot = identity("directory-navigation-slot", &[
+            self.profile.as_str(),
+            &source,
+        ]);
+        let Some(order) = self.view.optional(&slot, "order").await? else {
+            return Ok(self.order);
+        };
+        crate::publication::validation::unsigned(
+            &order,
+            "directory navigation slot order",
+        )
     }
 
     fn entry(&self, page: &NamedNode) -> NamedNode {

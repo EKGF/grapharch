@@ -119,6 +119,18 @@ impl Collector for PagesNavigation {
                 );
                 let relative =
                     super::page::source_path(&self.root, &item.path)?;
+                if item.reserved {
+                    // A generated page can fill an explicitly listed Markdown
+                    // slot.
+                    let slot = identity("directory-navigation-slot", &[
+                        self.profile.as_str(),
+                        &relative,
+                    ]);
+                    stream
+                        .write(q(&slot, "order", Literal::from(order as u32)))
+                        .await?;
+                    continue;
+                }
                 let entry = identity("directory-navigation-entry", &[
                     self.profile.as_str(),
                     &relative,

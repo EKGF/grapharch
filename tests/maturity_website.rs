@@ -60,10 +60,27 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
         ("nav:\n- index.md\n- intro\n").as_ref(),
     )
     .await?;
+    tokio::fs::write(
+        source.path().join("docs/intro/.pages.yaml"),
+        "nav:\n- index.md\n- executive-summary.md\n- overview.md\n- \
+         personas.md\n",
+    )
+    .await?;
+    for (file, title) in [
+        ("executive-summary.md", "Executive Summary"),
+        ("overview.md", "Legacy Overview"),
+        ("personas.md", "Personas"),
+    ] {
+        tokio::fs::write(
+            source.path().join("docs/intro").join(file),
+            format!("# {title}"),
+        )
+        .await?;
+    }
     let config = source.path().join("project.ttl");
     async_fs_io::write_bytes(&config, (r#"
 @prefix ga:<https://ekgf.org/ontology/grapharch#>.
-<urn:p> a ga:Project; ga:contentSource "docs"; ga:collector <urn:rdf>, <urn:nav>; ga:documentor <urn:maturity>, <urn:overview>; ga:target <urn:t>.
+<urn:p> a ga:Project; ga:contentSource "docs"; ga:excludeSourcePath "intro/overview.md"; ga:collector <urn:rdf>, <urn:nav>; ga:documentor <urn:maturity>, <urn:overview>; ga:target <urn:t>.
 <urn:nav> a ga:CollectorUse; ga:collectorType ga:DocumentationNavigationCollector; ga:source "docs"; ga:navigationProfile <urn:f>.
 <urn:rdf> a ga:CollectorUse; ga:collectorType ga:RdfFileCollector; ga:source "model.ttl".
 <urn:maturity> a ga:DocumentorUse; ga:documentorType ga:MaturityModelDocumentor; ga:source "fragments"; ga:route "pillar/"; ga:navigationProfile <urn:f>; ga:order 20.
@@ -92,6 +109,10 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
         result.directory.join("intro/overview/index.html"),
     )
     .await?;
+    let summary = overview.find(">Executive Summary</a>").expect("summary");
+    let overview_link = overview.find(">Overview</a>").expect("overview");
+    let personas = overview.find(">Personas</a>").expect("personas");
+    assert!(summary < overview_link && overview_link < personas);
     assert!(overview.contains("A.1.1"));
     assert!(overview.contains("Measurable ability"));
     assert!(!overview.contains("<th>Pillar</th>"));
