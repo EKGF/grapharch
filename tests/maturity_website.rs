@@ -69,7 +69,7 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
 <urn:maturity> a ga:DocumentorUse; ga:documentorType ga:MaturityModelDocumentor; ga:source "fragments"; ga:route "pillar/"; ga:navigationProfile <urn:f>; ga:order 20.
 <urn:overview> a ga:DocumentorUse; ga:documentorType ga:MaturityOverviewDocumentor; ga:route "intro/overview/"; ga:navigationProfile <urn:f>; ga:navigationParentPath "intro"; ga:order 5.
 <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site".
-<urn:s> a ga:Scope. <urn:f> a ga:Profile; ga:layout "documentation".
+<urn:s> a ga:Scope. <urn:f> a ga:Profile; ga:layout "documentation"; ga:sidebarFollowsTab true.
 "#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
@@ -109,14 +109,26 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
     assert!(legacy.contains("#introduction"));
     assert!(legacy.contains("location.hash"));
 
+    let intro = scraper::Selector::parse(
+        ".primary-navigation .active-section, .primary-navigation \
+         [aria-current=page]",
+    )
+    .unwrap();
+    let tab_sidebar =
+        scraper::Selector::parse(".site-navigation .tab-sidebar").unwrap();
     let parsed = scraper::Html::parse_document(&overview);
-    let sidebar = parsed
-        .select(&scraper::Selector::parse(".site-navigation").unwrap())
+    let active = parsed
+        .select(&intro)
         .next()
-        .expect("sidebar");
+        .expect("active Introduction tab");
+    assert_eq!(active.text().collect::<String>(), "Introduction");
+    let sidebar = parsed
+        .select(&tab_sidebar)
+        .next()
+        .expect("Introduction sidebar");
     assert!(
-        sidebar.text().any(|text| text.contains("Vision")),
-        "native hierarchy missing from sidebar"
+        !sidebar.text().any(|text| text.contains("Vision")),
+        "the model hierarchy belongs to the model sidebar"
     );
     let capability = tokio::fs::read_to_string(
         result
@@ -124,6 +136,12 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
             .join("pillar/business/strategy/vision/index.html"),
     )
     .await?;
+    let parsed = scraper::Html::parse_document(&capability);
+    let active = parsed.select(&intro).next().expect("active model tab");
+    assert_eq!(active.text().collect::<String>(), "Maturity");
+    let sidebar = parsed.select(&tab_sidebar).next().expect("model sidebar");
+    assert!(sidebar.text().any(|text| text.contains("Vision")));
+    assert!(!sidebar.text().any(|text| text.contains("Introduction")));
     assert!(capability.contains("A.1.1"));
     assert!(capability.contains("Shared goals are recorded"));
     assert!(capability.contains("type=\"checkbox\""));

@@ -1,4 +1,4 @@
-//! Explicit placement of native model pages in a source-selected sidebar.
+//! Explicit placement of native model pages in directory navigation.
 use {
     super::bindings::{page_id, q},
     crate::publication::{
@@ -13,6 +13,7 @@ use {
 };
 pub(super) struct Placement {
     profile: NamedNode,
+    primary: Option<NamedNode>,
     parent:  Option<NamedNode>,
     order:   u32,
 }
@@ -68,7 +69,15 @@ impl Placement {
                 )
             },
         };
-        Ok(Some(Self { profile, parent, order }))
+        let primary = identity("directory-navigation", &[
+            profile.as_str(),
+            "primary",
+        ]);
+        let primary = view
+            .has_type(&primary, "Navigation")
+            .await?
+            .then_some(primary);
+        Ok(Some(Self { profile, primary, parent, order }))
     }
 
     pub async fn write(
@@ -107,6 +116,11 @@ impl Placement {
             ),
         ] {
             stream.write(quad).await?;
+        }
+        if let Some(primary) = &self.primary {
+            stream
+                .write(q(primary, "navigationEntry", entry.clone()))
+                .await?;
         }
         let parent = page
             .parent
