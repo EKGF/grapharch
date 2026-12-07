@@ -103,6 +103,12 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     let site = &publication.directory;
     ontology_modules_are_data(site).await?;
     let home = tokio::fs::read_to_string(site.join("index.html")).await?;
+    assert!(home.contains(
+        "rel=\"canonical\" href=\"https://ekgf.github.io/grapharch/\""
+    ));
+    assert!(!home.contains("name=\"robots\""));
+    let sitemap = tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
+    assert!(sitemap.contains("<loc>https://ekgf.github.io/grapharch/</loc>"));
     let credit_document = scraper::Html::parse_document(&home);
     let credit = credit_document
         .select(

@@ -15,7 +15,7 @@ use {
         model::{Plan, node, title},
     },
     anyhow::{Result, ensure},
-    oxrdf::NamedNode,
+    oxrdf::{NamedNode, Term, vocab::xsd},
     std::{
         collections::{BTreeMap, HashMap, HashSet},
         time::Instant,
@@ -33,6 +33,7 @@ pub(super) struct Page {
     pub asset:            bool,
     pub binary:           bool,
     pub hidden:           bool,
+    pub noindex:          bool,
     pub order:            u32,
     pub parent:           Option<NamedNode>,
     pub parent_title:     Option<String>,
@@ -403,6 +404,17 @@ impl Catalog {
                 .transpose()?;
             (hidden, order, parent_title)
         };
+        let noindex = match plan.source.optional(&owner, "noindex").await? {
+            None => false,
+            Some(Term::Literal(value)) if value.datatype() == xsd::BOOLEAN => {
+                match value.value() {
+                    "true" | "1" => true,
+                    "false" | "0" => false,
+                    _ => anyhow::bail!("{owner} has invalid noindex value"),
+                }
+            },
+            _ => anyhow::bail!("{owner} noindex must be a boolean"),
+        };
         let title = title(&plan.source, &owner).await?;
         self.pages.insert(owner.as_str().into(), Page {
             navigation_label: title.clone(),
@@ -413,6 +425,7 @@ impl Catalog {
             asset,
             binary,
             hidden,
+            noindex,
             order,
             parent: plan
                 .source

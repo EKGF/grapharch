@@ -14,6 +14,8 @@ pub(super) struct PageHints {
     pub nav_order:   Option<u32>,
     #[serde(default)]
     pub nav_exclude: bool,
+    #[serde(default)]
+    pub noindex:     bool,
 }
 
 pub(crate) fn source_path(root: &Path, path: &Path) -> Result<String> {

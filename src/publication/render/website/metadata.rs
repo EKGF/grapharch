@@ -3,7 +3,9 @@ use {
     super::{
         super::{markup::html_escape as esc, model::Plan},
         catalog::{Catalog, Page},
+        repository_area::Area,
     },
+    crate::publication::repository::topic::Topic,
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
     std::path::Path,
@@ -53,13 +55,8 @@ impl Metadata {
         project: &str,
         page: &Page,
     ) -> Result<String> {
-        let mut head = format!(
-            "<meta property=\"og:type\" content=\"website\"><meta \
-             property=\"og:title\" content=\"{}\"><meta \
-             property=\"og:site_name\" content=\"{}\">",
-            esc(&page.title),
-            esc(project)
-        );
+        let mut head =
+            self.route_head(project, &page.title, &page.route, None)?;
         if let Some(description) = plan
             .source
             .optional_by(
@@ -78,50 +75,68 @@ impl Metadata {
                 !value.value().trim().is_empty() && value.value().len() <= 2048,
                 "page description must contain 1–2048 bytes"
             );
-            let value = esc(value.value());
-            head.push_str(&format!(
-                "<meta name=\"description\" content=\"{value}\"><meta \
-                 property=\"og:description\" content=\"{value}\">"
-            ));
+            Self::append_description(&mut head, value.value());
         }
+        if page.noindex {
+            head.push_str("<meta name=\"robots\" content=\"noindex,follow\">");
+        }
+        Ok(head)
+    }
+
+    pub(super) fn route_head(
+        &self,
+        project: &str,
+        title: &str,
+        route: &str,
+        description: Option<&str>,
+    ) -> Result<String> {
+        let mut head = format!(
+            "<meta property=\"og:type\" content=\"website\"><meta \
+             property=\"og:title\" content=\"{}\"><meta \
+             property=\"og:site_name\" content=\"{}\">",
+            esc(title),
+            esc(project)
+        );
         if let Some(base) = &self.base {
-            let canonical = esc(base.join(&page.route)?.as_str());
+            let canonical = esc(base.join(route)?.as_str());
             head.push_str(&format!(
                 "<link rel=\"canonical\" href=\"{canonical}\"><meta \
                  property=\"og:url\" content=\"{canonical}\">"
             ));
         }
-        if page.hidden {
-            head.push_str("<meta name=\"robots\" content=\"noindex,follow\">");
+        if let Some(description) = description {
+            Self::append_description(&mut head, description);
         }
         Ok(head)
+    }
+
+    fn append_description(head: &mut String, description: &str) {
+        let value = esc(description);
+        head.push_str(&format!(
+            "<meta name=\"description\" content=\"{value}\"><meta \
+             property=\"og:description\" content=\"{value}\">"
+        ));
     }
 
     pub async fn indexes(
         &self,
         stage: &Path,
         catalog: &Catalog,
+        repository_area: bool,
         files: &mut Vec<String>,
     ) -> Result<()> {
         let Some(base) = &self.base else {
             return Ok(())
         };
-        let mut sitemap = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-        // bounded: catalog admits at most 256 pages.
-        for page in catalog
-            .pages
-            .values()
-            .filter(|page| !page.asset && !page.hidden)
-        {
-            sitemap.push_str(&format!(
-                "<url><loc>{}</loc></url>",
-                esc(base.join(&page.route)?.as_str())
-            ));
-        }
-        sitemap.push_str("</urlset>");
-        async_fs_io::write_bytes(stage.join("sitemap.xml"), (sitemap).as_ref())
+        let sitemap = Self::sitemap(base, catalog, repository_area)?;
+        if let Some(sitemap) = &sitemap {
+            async_fs_io::write_bytes(
+                stage.join("sitemap.xml"),
+                sitemap.as_bytes(),
+            )
             .await?;
-        files.push("sitemap.xml".into());
+            files.push("sitemap.xml".into());
+        }
         if catalog
             .pages
             .values()
@@ -130,16 +145,57 @@ impl Metadata {
             // An authored robots.txt is published as-is from the source.
             return Ok(());
         }
-        async_fs_io::write_bytes(
-            stage.join("robots.txt"),
-            (format!(
-                "User-agent: *\nAllow: /\nSitemap: {}\n",
+        let mut robots = String::from("User-agent: *\nAllow: /\n");
+        if sitemap.is_some() {
+            robots.push_str(&format!(
+                "Sitemap: {}\n",
                 base.join("sitemap.xml")?
-            ))
-            .as_ref(),
-        )
-        .await?;
+            ));
+        }
+        async_fs_io::write_bytes(stage.join("robots.txt"), robots.as_bytes())
+            .await?;
         files.push("robots.txt".into());
+        Ok(())
+    }
+
+    fn sitemap(
+        base: &url::Url,
+        catalog: &Catalog,
+        repository_area: bool,
+    ) -> Result<Option<String>> {
+        let pages = catalog
+            .pages
+            .values()
+            .filter(|page| !page.asset && !page.noindex);
+        let mut entries = String::new();
+        // bounded: the catalog admits at most 256 pages, plus five repository
+        // routes.
+        for page in pages {
+            Self::sitemap_entry(base, &page.route, &mut entries)?;
+        }
+        if repository_area {
+            Self::sitemap_entry(base, Area::ROUTE, &mut entries)?;
+            for topic in Topic::ALL {
+                Self::sitemap_entry(base, &topic.route(), &mut entries)?;
+            }
+        }
+        if entries.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">{entries}</urlset>"
+        )))
+    }
+
+    fn sitemap_entry(
+        base: &url::Url,
+        route: &str,
+        entries: &mut String,
+    ) -> Result<()> {
+        entries.push_str(&format!(
+            "<url><loc>{}</loc></url>",
+            esc(base.join(route)?.as_str()),
+        ));
         Ok(())
     }
 }

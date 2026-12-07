@@ -1,5 +1,4 @@
 set dotenv-load := true
-set dotenv-required := true
 set fallback := false
 set allow-duplicate-recipes := true
 set allow-duplicate-variables := true

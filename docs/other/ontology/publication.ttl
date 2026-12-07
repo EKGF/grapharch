@@ -1195,6 +1195,14 @@ ga:navigationHidden a owl:DatatypeProperty ;
     rdfs:domain ga:Page ;
     rdfs:range xsd:boolean .
 
+ga:noindex a owl:DatatypeProperty ;
+    rdfs:label "Exclude page from search indexing"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Marks a publicly reachable page for exclusion from search indexes and the sitemap."@en ;
+    dct:description "Marks a publicly reachable page for exclusion from search indexes and the sitemap."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:boolean .
+
 ga:showcasesSource a owl:DatatypeProperty ;
     rdfs:label "Declared showcase source directory"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
@@ -3650,7 +3658,7 @@ ga:projectNavigation a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "States whether project-layout website pages show the generated bar linking the site's pages; the default is true."@en ;
     dct:description "States whether project-layout website pages show the generated bar linking the site's pages; the default is true."@en ;
-    skos:scopeNote "Use false when the site's pages are reached through header links and page content, as on a product landing site. Pages remain in the sitemap, search index and metadata; unlike ga:navigationHidden this does not mark pages noindex."@en ;
+    skos:scopeNote "Use false when the site's pages are reached through header links and page content, as on a product landing site. Pages remain in the sitemap, search index and metadata. Use ga:noindex to exclude individual pages from indexing."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
 

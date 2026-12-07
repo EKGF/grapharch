@@ -533,6 +533,13 @@ impl Collector for MarkdownFile {
                     Literal::from(frontmatter.page.nav_exclude),
                 ),
             ]);
+            if frontmatter.page.noindex {
+                metadata.push(input.quad(
+                    &fragment,
+                    "noindex",
+                    Literal::from(true),
+                ));
+            }
             if let Some(parent) = &frontmatter.page.parent {
                 metadata.push(input.quad(
                     &fragment,

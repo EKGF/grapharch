@@ -107,7 +107,7 @@ async fn append(
     bytes: &mut usize,
     count: &mut usize,
 ) -> Result<()> {
-    if page.asset || page.hidden {
+    if page.asset || page.hidden || page.noindex {
         return Ok(());
     }
     let record = Record {
