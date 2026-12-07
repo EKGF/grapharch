@@ -287,8 +287,9 @@ The value must be an absolute path whose `bin/java` exists. Outside the action,
 The PlantUML JAR itself is still downloaded from its GitHub release and
 checked against the pinned SHA-256.
 
-A build whose profile declares
-`ga:disableRenderer ga:OwlClassDiagramRenderer` (see
-[OWL class diagrams](../features/owl-class-diagrams.md#turn-class-diagrams-off))
-and that has no authored PlantUML source needs neither Java nor PlantUML. Set
-`uml-renderer: 'false'` to skip their setup; `java-home` then must stay unset.
+OWL class neighborhood diagrams need neither Java nor PlantUML: GraphArch draws
+them with the native Rust renderer (see
+[OWL class diagrams](../features/owl-class-diagrams.md)). Java and PlantUML are
+only for [authored PlantUML diagrams](../collectors/plantuml.md). A build without
+authored PlantUML sources can set `uml-renderer: 'false'` to skip their setup;
+`java-home` then must stay unset.
