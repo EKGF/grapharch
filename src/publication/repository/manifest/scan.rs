@@ -47,7 +47,9 @@ impl Manifests {
             }
         }
         if let Some(text) = read(root, "pyproject.toml").await? {
-            packages.extend(pyproject::package(&text, "pyproject.toml")?);
+            packages.extend(
+                pyproject::package(root, &text, "pyproject.toml").await?,
+            );
         }
         if let Some(text) = read(root, "package.json").await? {
             let manifest = PackageJson::parse(&text, "package.json")?;
@@ -87,7 +89,9 @@ impl Manifests {
             Some("package.json") => {
                 PackageJson::parse(&text, relative)?.package(relative)
             },
-            Some("pyproject.toml") => pyproject::package(&text, relative),
+            Some("pyproject.toml") => {
+                pyproject::package(root, &text, relative).await
+            },
             Some("Cargo.toml") => {
                 CargoManifest::parse(&text, relative)?.package(relative, None)
             },
