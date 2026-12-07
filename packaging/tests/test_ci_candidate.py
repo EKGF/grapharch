@@ -99,6 +99,16 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(candidate.test_arguments('sparql'), ['--test', 'sparql_endpoints'])
         self.assertIn('self_documentation', candidate.test_arguments('docs'))
 
+    def test_a_test_partition_runs_one_hash_shard(self):
+        with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
+            candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'remaining', True, 'f', partition='hash:2/3')
+            command = run.call_args.args[0]
+            self.assertEqual(command[command.index('--partition') + 1], 'hash:2/3')
+            candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'remaining', True, 'f')
+            self.assertNotIn('--partition', run.call_args.args[0])
+        with self.assertRaisesRegex(ValueError, 'partition'):
+            candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'remaining', True, 'f', partition='count:1/3')
+
     def test_rejects_wrong_executable_machine_even_with_an_authentic_hash(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):
             root, engine, _, messages, manifest = self.fixture(temporary)

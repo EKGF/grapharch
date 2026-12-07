@@ -105,9 +105,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   linux-tests:
-    name: Linux source tests
+    name: Linux source tests (${{ matrix.shard }})
     needs: [scope, compile]
     if: needs.scope.outputs.suite == 'full' || needs.scope.outputs.sparql == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # The full suite runs in three hash shards; a narrower suite in one.
+        shard: ${{ fromJSON(needs.scope.outputs.suite == 'full' && '["1/3", "2/3", "3/3"]' || '["1/1"]') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -129,6 +134,7 @@ jobs:
           python3 -B packaging/ci_candidate.py test
           --revision "$GRAPHARCH_CI_REVISION" --fingerprint "$GRAPHARCH_CI_FINGERPRINT"
           --group "$GRAPHARCH_CI_GROUP" --split-docs "$GRAPHARCH_CI_SPLIT_DOCS"
+          --partition "hash:${{ matrix.shard }}"
   native-store:
     name: Real SPARQL NativeStore
     needs: [scope, compile]
@@ -212,7 +218,7 @@ jobs:
         with:
           path: output/docs/site
   desktop:
-    name: Format, Lint, Test (${{ matrix.os }})
+    name: Platform tests (${{ matrix.os }})
     needs: scope
     if: needs.scope.outputs.desktop == 'true'
     strategy:
@@ -232,13 +238,12 @@ jobs:
       - name: Bind the generator identity to this actual build
         shell: bash
         run: python3 -B packaging/build_context.py --revision "$GRAPHARCH_CI_REVISION"
-      - name: Format
-        run: cargo fmt --check
-      - name: Lint
-        run: cargo clippy --locked --all-features --all-targets -- -D warnings
+      # Format and Clippy run once, on Linux. Windows and macOS run the unit
+      # tests and the platform-sensitive integration suites; Linux runs all.
+      - uses: ./.github/actions/setup-nextest
       - uses: ./.github/actions/setup-fletcher
-      - name: Test and compile the native CLI
-        run: cargo test --locked --all-features
+      - name: Test the native CLI on this platform
+        run: python3 -B packaging/ci_platform_tests.py
   pages-deploy:
     needs: [scope, docs]
     if: >-

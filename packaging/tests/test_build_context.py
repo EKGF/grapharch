@@ -31,7 +31,7 @@ class ContextTests(unittest.TestCase):
         workflow = (root / '.github/workflows/rust-ci.yml').read_text()
         self.assertEqual(workflow.count('packaging/build_context.py --revision'), 2)
         consumers = workflow[workflow.index('  source-tests:'):] if '  source-tests:' in workflow else workflow[workflow.index('    name: Linux source tests'):]
-        consumers = consumers[:consumers.index('    name: Format, Lint, Test')]
+        consumers = consumers[:consumers.index('    name: Platform tests')]
         self.assertNotIn('packaging/build_context.py', consumers)
         release = (root / '.github/workflows/distribute.yml').read_text()
         self.assertIn('--env GRAPHARCH_BUILD_CONTEXT', release)
