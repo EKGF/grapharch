@@ -274,7 +274,7 @@ pub(super) fn render(
             super::super::diagram_notes::ID
         ),
     );
-    Ok(Content { html, headings })
+    Ok(Content { html: super::card_links::authored(html), headings })
 }
 /// Render broken links as their text: drop each listed link start and its
 /// matching end. Indices are positions of `Event::Start(Tag::Link)`.

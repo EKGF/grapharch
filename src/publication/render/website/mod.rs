@@ -4,6 +4,7 @@ mod artifact;
 mod assets;
 mod back_to_top;
 mod budget;
+mod card_links;
 mod catalog;
 mod chapter_issues;
 mod chapters;

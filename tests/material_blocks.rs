@@ -58,13 +58,20 @@ grapharch:
 
     <div class="grid cards" markdown>
 
-    - <span class="objective-badge" data-letter="1"></span> **Definition**
+    - <span class="objective-badge" data-letter="1"></span> **[Definition](https://example.org/definition)** — business terms
 
-        First card explanation.
+        First card explanation. See [the panel](https://example.org/panel).
 
-    - **Differences**
+        [Learn more](https://example.org/definition)
+
+    - :material-eye: **Differences**
 
         Second card explanation.
+        [:octicons-arrow-right-24: Learn more](https://example.org/differences)
+
+    - **Information**
+
+        This card only supplies an [inline reference](https://example.org/reference).
 
     </div>
 
@@ -119,6 +126,19 @@ grapharch:
     assert!(html.contains("Read this first"));
     assert!(html.contains("class=\"ga-card-group\""));
     assert!(html.contains("First card explanation."));
+    let rendered = scraper::Html::parse_document(&html);
+    let primary =
+        scraper::Selector::parse(".ga-card-group .ga-card-primary").unwrap();
+    assert_eq!(
+        rendered
+            .select(&primary)
+            .map(|anchor| anchor.text().collect::<String>())
+            .collect::<Vec<_>>(),
+        ["Definition", "Differences"],
+    );
+    assert!(!html.contains(">Learn more</a>"));
+    assert!(html.contains(">the panel</a>"));
+    assert!(html.contains(">inline reference</a>"));
     assert_eq!(
         html.matches("class=\"identifier-badge\"").count(),
         2

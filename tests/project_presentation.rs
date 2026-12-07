@@ -43,7 +43,9 @@ The lead.
 
 ### [Stable](https://example.org/stable/)
 
-The frozen one.
+The frozen one. See [release notes](https://example.org/notes/).
+
+[Learn more](https://example.org/stable/)
 
 *`/stable/` · branch `main`*
 
@@ -133,6 +135,21 @@ async fn hints_select_badges_lead_lists_timelines_notes_and_icons() -> Result<()
         ),
         1
     );
+    assert_eq!(
+        count(
+            &html,
+            ".project-card h3#stable > a.ga-card-primary"
+        ),
+        1,
+    );
+    assert_eq!(
+        count(
+            &html,
+            ".project-card p > a[href='https://example.org/notes/']"
+        ),
+        1,
+    );
+    assert!(!html.contains("Learn more"));
     assert_eq!(
         count(
             &html,

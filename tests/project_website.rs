@@ -80,7 +80,9 @@ async fn project_pages_render_source_owned_sections_without_documentation_chrome
         1
     );
     assert_eq!(
-        count(".project-card-action a svg[aria-hidden=\"true\"]"),
+        count(
+            ".project-card-action a.ga-card-primary svg[aria-hidden=\"true\"]"
+        ),
         1
     );
     assert_eq!(count(".project-hero.project-hero-landing"), 1);
