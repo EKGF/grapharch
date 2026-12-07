@@ -10,10 +10,11 @@
 body[data-layout=documentation] .site-layout{--documentation-content-inset:40px;max-width:1440px;margin:auto;gap:40px;grid-template-columns:240px minmax(0,1fr) 200px}
 body[data-layout=documentation] .site-navigation,body[data-layout=documentation] .page-outline{top:140px}
 body[data-layout=documentation] .site-layout main{min-width:0;padding-top:var(--documentation-content-inset)}
-/* Align the first text in both columns using the same inset and line metrics. */
+/* Keep chapter headings on the breadcrumb baseline, including on Umbrella
+   chapter landings where the current primary tab replaces the trail. */
 @media(min-width:1025px){
-body[data-layout=documentation] .site-layout:has(>main>.breadcrumbs)>.site-navigation:has(.tab-sidebar .sidebar-section-title){padding-top:var(--documentation-content-inset)}
-body[data-layout=documentation] .site-layout:has(>main>.breadcrumbs)>.site-navigation .tab-sidebar .sidebar-section-title{font-size:var(--breadcrumb-font-size);line-height:var(--breadcrumb-line-height)}
+body[data-layout=documentation] :is(.site-layout:has(>main>.breadcrumbs),.umbrella-header:has(.primary-navigation .active-section[aria-current=page]) + .site-layout)>.site-navigation:has(.tab-sidebar .sidebar-section-title){padding-top:var(--documentation-content-inset)}
+body[data-layout=documentation] :is(.site-layout:has(>main>.breadcrumbs),.umbrella-header:has(.primary-navigation .active-section[aria-current=page]) + .site-layout)>.site-navigation .tab-sidebar .sidebar-section-title{font-size:var(--breadcrumb-font-size);line-height:var(--breadcrumb-line-height)}
 }
 body[data-layout=documentation] .site-navigation{border-right:0;font-size:.9rem}
 body[data-layout=documentation] .site-layout article h1{font-size:2.2rem;font-weight:400;letter-spacing:-.025em}
