@@ -337,6 +337,7 @@ pub(super) fn render(
         heading
     };
     let trail = if project_page ||
+        (!page.report && prefix.is_empty() && without_sidebar) ||
         !header.chrome.breadcrumbs() ||
         (header.umbrella.is_some() &&
             header.navigation.is_tab_destination(page.id))

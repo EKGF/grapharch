@@ -101,19 +101,30 @@ async (page) => {
   await handle.focus();
   await page.keyboard.press('Enter');
   check(Math.abs((await lines()).b.tab - before.b.tab) <= 1, 'Enter restores the default rail');
+  // The home link replaces the redundant Overview tab.
+  await page.goto(start);
+  const wordmark = page.locator('.site-bar a.site-title');
+  check(await wordmark.isVisible(), 'The wordmark is a direct home link');
+  check(await page.locator('.primary-navigation').getByRole('link', { name: 'Overview', exact: true }).count() === 0, 'The homepage does not have a duplicate Overview tab');
+  await wordmark.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(home);
+  check(await page.locator('.primary-navigation [aria-current]').count() === 0, 'The homepage has no active chapter');
+  await page.goto(new URL('overview/', home).href);
+  check(await page.locator('.site-navigation').getByRole('link', { name: 'Overview', exact: true }).getAttribute('aria-current') === 'page', 'The documentation Overview remains in the sidebar');
   // The project switcher marks the current project and closes on Escape.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(start);
   const switcher = page.locator('.site-bar .umbrella-projects');
-  const title = switcher.locator('summary.site-title');
-  check(await title.isVisible(), 'Site title opens the project switcher');
+  const disclosure = switcher.locator('summary[aria-label="Switch project"]');
+  check(await disclosure.isVisible(), 'The chevron is a separate project switcher');
   check(await page.locator('.umbrella-bar .umbrella-projects').count() === 0, 'The parent strip has no duplicate switcher');
-  await title.focus();
+  await disclosure.focus();
   await page.keyboard.press('Enter');
   check(await switcher.locator('a[aria-current]').count() === 1, 'Exactly one current project');
   await page.keyboard.press('Escape');
   check(!await switcher.evaluate(node => node.open), 'Escape closes the project switcher');
-  check(await title.evaluate(node => node === document.activeElement), 'Escape returns focus to the title');
+  check(await disclosure.evaluate(node => node === document.activeElement), 'Escape returns focus to the chevron');
   // Narrow screens fold the sections and the strip into one drawer.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(start);
@@ -127,11 +138,11 @@ async (page) => {
   await page.keyboard.press('Escape');
   check(await toggle.getAttribute('aria-expanded') === 'false', 'Escape closes the drawer');
   check(await toggle.evaluate(node => node === document.activeElement), 'Escape restores focus to the toggle');
-  await title.click();
-  check(await switcher.locator('li').first().isVisible(), 'Mobile title opens the project list');
+  await disclosure.click();
+  check(await switcher.locator('li').first().isVisible(), 'Mobile chevron opens the project list');
   const menu = await switcher.locator('ul').boundingBox();
   check(menu.x >= 0 && menu.x + menu.width <= 390, 'Project list fits on the mobile screen');
   await page.keyboard.press('Escape');
-  check(await title.evaluate(node => node === document.activeElement), 'Mobile Escape restores focus to the title');
+  check(await disclosure.evaluate(node => node === document.activeElement), 'Mobile Escape restores focus to the chevron');
   return results;
 }

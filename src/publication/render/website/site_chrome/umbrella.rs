@@ -155,7 +155,7 @@ impl Umbrella {
         )
     }
 
-    /// The lower-row site title opens the umbrella's project switcher.
+    /// The lower row pairs a project home link with the umbrella switcher.
     pub fn switcher_html(&self, title: &str, prefix: &str) -> String {
         let members = self
             .members
@@ -166,10 +166,13 @@ impl Umbrella {
             })
             .collect::<String>();
         format!(
-            "<details class=\"umbrella-projects\"><summary \
-             class=\"site-title\"><span>{title}</span></summary><ul \
-             aria-label=\"{umbrella} projects\">{members}</ul></details>",
+            "<div class=\"umbrella-site-brand\"><a class=\"site-title\" \
+             href=\"{home}\">{title}</a><details \
+             class=\"umbrella-projects\"><summary aria-label=\"Switch \
+             project\"></summary><ul aria-label=\"{umbrella} \
+             projects\">{members}</ul></details></div>",
             title = esc(title),
+            home = esc(if prefix.is_empty() { "./" } else { prefix }),
             umbrella = esc(&self.title),
         )
     }

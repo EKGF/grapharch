@@ -130,13 +130,12 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         credit.value().attr("title"),
         Some(env!("GRAPHARCH_BUILD_DETAILS"))
     );
-    assert!(home.contains("Overview"));
     assert_eq!(
         credit_document
             .select(&scraper::Selector::parse(".site-navigation").unwrap())
             .count(),
         0,
-        "Overview is a standalone landing page, not a duplicated sidebar"
+        "The homepage is a standalone landing page"
     );
     assert!(home.contains("section-landing"));
     for removed in [
@@ -193,7 +192,6 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         .map(|link| link.text().collect::<String>())
         .collect();
     assert_eq!(primary, [
-        "Overview",
         "Documentation",
         "Collectors",
         "Renderers",
