@@ -319,6 +319,13 @@ fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
         sidebar.contains("aria-current=\"page\">Pruning</a>"),
         "{sidebar}"
     );
+    let css = page(&site, "style.css");
+    let shared_style = css
+        .split_once(".repository-eyebrow,.sidebar-section-title{")
+        .and_then(|(_, rule)| rule.split_once('}'))
+        .map(|(declarations, _)| declarations)
+        .expect("tab and repository sidebar headings share typography");
+    assert!(shared_style.contains("text-transform:uppercase"));
     // The other tabs are not repeated in the sidebar.
     assert!(!sidebar.contains("Manifesto"), "{sidebar}");
     Ok(())
