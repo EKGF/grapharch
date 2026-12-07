@@ -166,14 +166,14 @@ async fn collected_navigation_separates_documentable_types_from_usage_without_li
 }
 
 /// The navigation a titled sidebar group heads: the list following the
-/// `.repository-eyebrow` heading whose text is `title`.
+/// `.sidebar-heading` heading whose text is `title`.
 fn sidebar_group<'a>(
     document: &'a scraper::Html,
     title: &str,
 ) -> Option<scraper::ElementRef<'a>> {
     document
         .select(
-            &scraper::Selector::parse(".site-navigation .repository-eyebrow")
+            &scraper::Selector::parse(".site-navigation .sidebar-heading")
                 .unwrap(),
         )
         .find(|heading| heading.text().collect::<String>().trim() == title)

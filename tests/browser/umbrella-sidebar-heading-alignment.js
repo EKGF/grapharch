@@ -19,7 +19,7 @@ async (page) => {
           return range.getClientRects()[0].left;
         };
         return {
-          heading: textStart(nav.querySelector('.sidebar-section-title')),
+          heading: textStart(nav.querySelector('.sidebar-heading')),
           link: textStart(nav.querySelector(':scope > ul > li a')),
         };
       });

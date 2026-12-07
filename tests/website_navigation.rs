@@ -418,3 +418,56 @@ async fn navigation_rejects_host_relative_and_unsafe_urls() -> Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn authored_sidebar_uses_the_same_item_and_disclosure_component()
+-> Result<()> {
+    let (_out, site) = render(CONFIG).await?;
+    let html = tokio::fs::read_to_string(site.join("guide/index.html")).await?;
+    let doc = scraper::Html::parse_document(&html);
+    let sidebar = doc
+        .select(&scraper::Selector::parse(".site-navigation").unwrap())
+        .next()
+        .unwrap();
+    let roots = scraper::Selector::parse("nav > ul").unwrap();
+    assert!(sidebar.select(&roots).all(|list| {
+        list.value().classes().any(|class| class == "sidebar-tree")
+    }));
+    for row in sidebar.select(&scraper::Selector::parse("nav li").unwrap()) {
+        assert!(
+            row.value().classes().any(|class| class == "sidebar-item"),
+            "{}",
+            row.html()
+        );
+    }
+    let branch = sidebar
+        .select(&scraper::Selector::parse("details[data-id]").unwrap())
+        .next()
+        .unwrap();
+    assert!(
+        branch.value().attr("open").is_some(),
+        "active ancestor stays expanded"
+    );
+    assert!(
+        branch
+            .select(
+                &scraper::Selector::parse("summary > .sidebar-label").unwrap()
+            )
+            .next()
+            .is_some(),
+        "a non-link group label retains its disclosure role"
+    );
+    assert!(
+        sidebar
+            .select(
+                &scraper::Selector::parse(
+                    "a.sidebar-link[href='https://example.org/']"
+                )
+                .unwrap()
+            )
+            .next()
+            .is_some(),
+        "validated external destinations remain external"
+    );
+    Ok(())
+}

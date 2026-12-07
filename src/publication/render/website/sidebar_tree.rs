@@ -17,11 +17,56 @@ pub(super) struct SidebarLink<'a> {
     pub(super) hint:    Option<&'a str>,
 }
 
+/// A resolved presentation item, independent of its authored/generated model.
+pub(super) struct SidebarItem<'a> {
+    pub(super) id:      &'a str,
+    pub(super) href:    Option<&'a str>,
+    pub(super) label:   &'a str,
+    pub(super) current: bool,
+    pub(super) hint:    Option<&'a str>,
+}
+
 impl SidebarLink<'_> {
-    fn anchor(&self, prefix: &str) -> String {
+    fn item<'a>(&'a self, href: &'a str) -> SidebarItem<'a> {
+        SidebarItem {
+            id:      self.id,
+            href:    Some(href),
+            label:   self.label,
+            current: self.current,
+            hint:    self.hint,
+        }
+    }
+
+    pub(super) fn anchor(&self, prefix: &str) -> String {
+        self.item(&format!("{prefix}{}", self.route)).anchor()
+    }
+
+    pub(super) fn leaf(&self, prefix: &str) -> String {
+        self.item(&format!("{prefix}{}", self.route)).leaf()
+    }
+
+    pub(super) fn branch(
+        &self,
+        prefix: &str,
+        open: bool,
+        items: &str,
+    ) -> String {
+        self.item(&format!("{prefix}{}", self.route))
+            .branch(open, items)
+    }
+}
+
+impl SidebarItem<'_> {
+    pub(super) fn anchor(&self) -> String {
+        let Some(href) = self.href else {
+            return format!(
+                "<span class=\"sidebar-label\">{}</span>",
+                label(self.label)
+            );
+        };
         format!(
-            "<a href=\"{prefix}{}\"{}{}>{}</a>",
-            esc(self.route),
+            "<a class=\"sidebar-link\" href=\"{}\"{}{}>{}</a>",
+            esc(href),
             if self.current {
                 " aria-current=\"page\""
             } else {
@@ -35,30 +80,30 @@ impl SidebarLink<'_> {
     }
 
     /// A leaf item.
-    pub(super) fn leaf(&self, prefix: &str) -> String {
-        format!("<li>{}</li>", self.anchor(prefix))
+    pub(super) fn leaf(&self) -> String {
+        format!(
+            "<li class=\"sidebar-item\">{}</li>",
+            self.anchor()
+        )
     }
 
     /// A branch item whose children are the already rendered `items`.
-    pub(super) fn branch(
-        &self,
-        prefix: &str,
-        open: bool,
-        items: &str,
-    ) -> String {
+    pub(super) fn branch(&self, open: bool, items: &str) -> String {
         format!(
-            "<li><details \
-             data-id=\"{}\"{}><summary>{}</summary>{}</details></li>",
+            "<li class=\"sidebar-item\"><details \
+             data-id=\"{}\"{}><summary>{}</summary><ul \
+             class=\"sidebar-children\">{items}</ul></details></li>",
             esc(self.id),
             if open { " open" } else { "" },
-            self.anchor(prefix),
-            list(items)
+            self.anchor(),
         )
     }
 }
 
 /// A list of rendered items.
-pub(super) fn list(items: &str) -> String { format!("<ul>{items}</ul>") }
+pub(super) fn list(items: &str) -> String {
+    format!("<ul class=\"sidebar-tree\">{items}</ul>")
+}
 
 /// A label that may wrap only after `/` or `-`, never inside a word.
 pub(super) fn label(text: &str) -> String {
@@ -68,9 +113,14 @@ pub(super) fn label(text: &str) -> String {
 /// One titled group: the heading every sidebar uses, over its tree.
 pub(super) fn group(heading: &str, label: &str, items: &str) -> String {
     format!(
-        "<p class=\"repository-eyebrow\">{heading}</p><nav \
-         aria-label=\"{}\">{}</nav>",
+        "<div class=\"sidebar-group\">{}<nav aria-label=\"{}\">{}</nav></div>",
+        self::heading(heading),
         esc(label),
         list(items)
     )
+}
+
+/// The same first-row heading and line box for every sidebar model.
+pub(super) fn heading(content: &str) -> String {
+    format!("<p class=\"sidebar-heading\">{content}</p>")
 }

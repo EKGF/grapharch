@@ -25,7 +25,7 @@ async (page) => {
       wordmark: await textStart('.umbrella-bar .brand-identity span'),
       title: await textStart('.site-bar .site-title'),
       sidebar: await textStart('.site-navigation nav a'),
-      groupHeading: await textStart('.site-navigation .repository-eyebrow'),
+      groupHeading: await textStart('.site-navigation .sidebar-heading'),
       footer: await textStart('.site-footer-inner'),
     },
     b: {
@@ -60,7 +60,7 @@ async (page) => {
       measured.rule = rule;
       aligned(measured.a, `line A, ${kind}, ${width}px`);
       // Each later group heading keeps clear space above it.
-      const crowded = await page.evaluate(() => [...document.querySelectorAll('.site-navigation .repository-eyebrow')]
+      const crowded = await page.evaluate(() => [...document.querySelectorAll('.site-navigation .sidebar-heading')]
         .filter(heading => heading.previousElementSibling)
         .map(heading => heading.getBoundingClientRect().top - heading.previousElementSibling.getBoundingClientRect().bottom)
         .filter(gap => gap < 24));

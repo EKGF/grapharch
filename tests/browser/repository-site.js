@@ -45,7 +45,7 @@ async (page) => {
       check(await page.locator('main h1').count() === 1, `${topic}: one main title`);
       const geometry = await page.evaluate(() => {
         const bounds = selector => document.querySelector(selector).getBoundingClientRect();
-        const article = bounds('main article'), tab = bounds('.repository-tabs a'), sidebar = bounds('.repository-eyebrow'), brand = bounds('.repository-topbar>.repository-wordmark');
+        const article = bounds('main article'), tab = bounds('.repository-tabs a'), sidebar = bounds('.sidebar-heading'), brand = bounds('.repository-topbar>.repository-wordmark');
         const footer = bounds('.repository-footer');
         return { overflow: document.documentElement.scrollWidth > innerWidth, article: article.x, tab: tab.x, sidebar: sidebar.x, brand: brand.x + parseFloat(getComputedStyle(document.querySelector('.repository-wordmark')).paddingLeft), footer: footer.bottom + scrollY, document: document.documentElement.scrollHeight, contentWidth: article.width };
       });

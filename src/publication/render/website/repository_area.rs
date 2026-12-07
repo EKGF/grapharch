@@ -193,21 +193,23 @@ impl Area {
 
     pub(super) fn navigation(plan: &Plan, id: &str, prefix: &str) -> String {
         let topic = Self::topic(plan, id);
-        let mut nav = String::from("<nav aria-label=\"Repository\"><ul>");
+        let mut items = String::new();
         for item in Topic::ALL {
-            nav.push_str(&format!(
-                "<li><a href=\"{prefix}{}\"{}>{}</a></li>",
-                item.route(),
-                if Some(item) == topic {
-                    " aria-current=\"page\""
-                } else {
-                    ""
-                },
-                esc(item.title())
-            ));
+            items.push_str(
+                &super::sidebar_tree::SidebarLink {
+                    id:      Self::id(plan, item).as_str(),
+                    route:   &item.route(),
+                    label:   item.title(),
+                    current: Some(item) == topic,
+                    hint:    None,
+                }
+                .leaf(prefix),
+            );
         }
-        nav.push_str("</ul></nav>");
-        nav
+        format!(
+            "<nav aria-label=\"Repository\">{}</nav>",
+            super::sidebar_tree::list(&items)
+        )
     }
 
     fn topic(plan: &Plan, id: &str) -> Option<Topic> {

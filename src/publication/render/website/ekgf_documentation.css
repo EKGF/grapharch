@@ -1,7 +1,7 @@
 /* EKGF documentation sites: the arrangement of EKGF's Material for MkDocs
    sites. An identity row (logo, centred title, OMG mark), a tab row, a wide
    reading column and the EKGF footer. Colours stay theme tokens. */
-.ekgf-documentation{--content-width:76.25rem;--documentation-gutter:.7rem;--ink:rgba(0,0,0,.87);--muted:rgba(0,0,0,.54);--heading:var(--ink);--line:rgba(0,0,0,.07);--accent:#4051b5;--paper:#fff;--ekgf-orange:#ff9900;font-size:1rem;line-height:1.6}
+.ekgf-documentation{--rail-text-inset:0px;--content-width:76.25rem;--documentation-gutter:.7rem;--ink:rgba(0,0,0,.87);--muted:rgba(0,0,0,.54);--heading:var(--ink);--line:rgba(0,0,0,.07);--accent:#4051b5;--paper:#fff;--ekgf-orange:#ff9900;font-size:1rem;line-height:1.6}
 .ekgf-documentation .site-header{display:block;height:auto;min-height:0;padding:0;background:rgba(255,255,255,.95);border:0;position:sticky;top:0;z-index:3}
 .documentation-identity-row{position:relative;max-width:var(--grid-width);margin:auto;height:3.25rem;padding:0 var(--documentation-gutter) 2px;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
 .documentation-identity-row .brand-identity{font-size:1.875rem;font-weight:900;letter-spacing:-1.5px;gap:0.5rem;color:#333}
@@ -30,7 +30,7 @@ html body.ekgf-documentation .site-navigation,html body.ekgf-documentation .page
 .ekgf-documentation .site-navigation a[aria-current]{box-shadow:none;background:none;color:var(--ekgf-orange)}
 .ekgf-documentation .integrated-outline{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
 .ekgf-documentation .integrated-outline a{padding-left:0.5625rem}
-.sidebar-sections>details>nav>ul>li>:is(a,details>summary){font-weight:700;color:var(--ink)}
+.sidebar-sections :where(.sidebar-tree>.sidebar-item)>:is(.sidebar-link,.sidebar-label),.sidebar-sections :where(.sidebar-tree>.sidebar-item>details>summary)>:is(.sidebar-link,.sidebar-label){font-weight:700;color:var(--ink)}
 /* Material typography: light page titles, plain links. */
 html body.ekgf-documentation .site-layout article h1{font-size:2rem;font-weight:300;letter-spacing:-.01em;line-height:1.3;color:var(--muted);margin:1.5rem 0 2.5rem}
 .ekgf-documentation article h2{font-size:1.5625rem;font-weight:300;letter-spacing:-.01em;line-height:1.4}
@@ -67,27 +67,27 @@ html body.ekgf-documentation article li{margin:0 0 .5em}html body.ekgf-documenta
 html body.ekgf-documentation{min-height:100dvh;display:flex;flex-direction:column}html body.ekgf-documentation>.site-layout{flex:1 0 auto;width:100%}
 /* Tabs-mode sidebar (ga:sidebarFollowsTab): the active section's title, then
    its pages at one indent, flush with the tabs and the content column. */
-html body.ekgf-documentation .site-navigation{padding:1.5rem 0 1rem;font-size:.8rem}
+html body.ekgf-documentation .site-navigation{padding:var(--sidebar-content-inset) 0 1rem;font-size:.8rem}
 @media(min-width:1025px){
 html body.ekgf-documentation .site-layout{--documentation-rail:var(--sidebar-width-preference,12.1rem)}
 html body.ekgf-documentation .site-navigation:has(>.sidebar-resize){overflow:visible;padding-inline-end:14px}
 html body.ekgf-documentation .site-navigation:has(>.sidebar-resize)>details{max-height:100%;overflow:auto}
 }
-html body.ekgf-documentation .tab-sidebar ul{margin:0;padding:0;border:0}
-html body.ekgf-documentation .tab-sidebar ul ul{margin:0 0 0 .6rem;padding:0;border:0}
-html body.ekgf-documentation .tab-sidebar a,html body.ekgf-documentation .tab-sidebar summary>span{display:block;padding:.3rem 0;border-radius:0;color:var(--ink);font-weight:400}
-html body.ekgf-documentation .tab-sidebar summary{display:flex;align-items:center;list-style:none;cursor:pointer;padding:0}
-html body.ekgf-documentation .tab-sidebar summary::before{content:none}
-/* A square with a little inset keeps the rotating chevron inside the rail. */
-html body.ekgf-documentation .tab-sidebar summary::after{content:"›";display:grid;place-items:center;flex:none;width:1.2em;height:1.2em;margin-inline:auto .25em;line-height:1;color:var(--muted);transition:transform .15s}
-html body.ekgf-documentation .tab-sidebar details[open]>summary::after{transform:rotate(90deg)}
-html body.ekgf-documentation .tab-sidebar a[aria-current=page]{color:var(--ekgf-orange);background:none;box-shadow:none}
-html body.ekgf-documentation .tab-sidebar a:hover{color:var(--ekgf-orange);background:none}
+/* This skin styles the canonical sidebar roles, never their content source. */
+html body.ekgf-documentation :is(.sidebar-tree,.sidebar-children){margin:0;padding:0;border:0}
+html body.ekgf-documentation .sidebar-children{margin-left:.6rem}
+html body.ekgf-documentation .sidebar-item>.sidebar-link,html body.ekgf-documentation .sidebar-item>details>summary>:is(.sidebar-link,.sidebar-label){display:block;padding:.15rem 0;border-radius:0;color:var(--ink);font-weight:400}
+html body.ekgf-documentation .sidebar-item>details>summary{display:flex;align-items:center;list-style:none;cursor:pointer;padding:0}
+html body.ekgf-documentation .sidebar-item>details>summary::before{content:none}
+/* A square with an inset keeps the rotating chevron inside the rail. */
+html body.ekgf-documentation .sidebar-item>details>summary::after{content:"›";display:grid;place-items:center;flex:none;width:1.2em;height:1.2em;margin-inline:auto .25em;line-height:1;color:var(--muted);transition:transform .15s}
+html body.ekgf-documentation .sidebar-item>details[open]>summary::after{transform:rotate(90deg)}
+html body.ekgf-documentation .sidebar-link[aria-current=page]{color:var(--ekgf-orange);background:none;box-shadow:none}
+html body.ekgf-documentation .sidebar-link:hover{color:var(--ekgf-orange);background:none}
 @media(max-width:959px){html body.ekgf-documentation .site-navigation>details:not([open])>nav{display:none}html body.ekgf-documentation .site-navigation{border-bottom:1px solid var(--line)}}
-html body.ekgf-documentation .tab-sidebar a,html body.ekgf-documentation .tab-sidebar summary>span{padding:.15rem 0}
-html body.ekgf-documentation .tab-sidebar li+li{margin-top:.15rem}
-html body.ekgf-documentation .tab-sidebar .integrated-outline{margin:.1rem 0 .3rem .6rem;padding:0 0 0 .6rem;border:0;border-left:1px solid var(--ekgf-orange)}
-html body.ekgf-documentation .tab-sidebar .integrated-outline a{padding:.1rem 0;color:var(--muted)}
+html body.ekgf-documentation .sidebar-item+.sidebar-item{margin-top:.15rem}
+html body.ekgf-documentation .sidebar-content .integrated-outline{margin:.1rem 0 .3rem .6rem;padding:0 0 0 .6rem;border:0;border-left:1px solid var(--ekgf-orange)}
+html body.ekgf-documentation .sidebar-content .integrated-outline a{padding:.1rem 0;color:var(--muted)}
 /* Material's root size grows from 1.25rem to 1.375rem at 100em and 1.5rem at 125em,
    scaling type, spacing and the 61rem grid together. The skin's rem (1rem,
    Material's .8rem body size) grows in the same proportion. */

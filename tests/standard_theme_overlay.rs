@@ -103,7 +103,7 @@ impl Built {
             "Repository"
         ]);
         assert_eq!(
-            texts(&home, ".repository-sidebar .repository-eyebrow"),
+            texts(&home, ".repository-sidebar .sidebar-heading"),
             Vec::<String>::new()
         );
         let columns = texts(&home, ".repository-footer-grid > * > h2");

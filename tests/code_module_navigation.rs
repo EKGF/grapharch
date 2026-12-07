@@ -86,7 +86,7 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             .split("data-section=\"https://ekgf.org/ontology/grapharch#CodeChapter\">")
             .nth(1)
             .unwrap()
-            .split("<p class=\"repository-eyebrow\">")
+            .split("<p class=\"sidebar-heading\">")
             .find(|group| group.contains(">Modules</a></p>"))
             .unwrap()
             .split("</nav>")

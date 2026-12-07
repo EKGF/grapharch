@@ -90,19 +90,23 @@ impl Navigations {
         tree.children.get(&Some(root.clone()))?;
         let entry = &tree.entries[root];
         let label = esc(&entry.label);
-        let title = match &entry.href {
-            Some(href) if entry.page.as_deref() != Some(active) => {
-                format!(
-                    "<a href=\"{}\">{label}</a>",
-                    esc(&href.href(prefix))
-                )
-            },
-            _ => label.clone(),
-        };
+        let href = entry
+            .href
+            .as_ref()
+            .filter(|_| entry.page.as_deref() != Some(active))
+            .map(|href| href.href(prefix));
+        let title = super::super::sidebar_tree::SidebarItem {
+            id:      root,
+            href:    href.as_deref(),
+            label:   &entry.label,
+            current: false,
+            hint:    None,
+        }
+        .anchor();
         Some(format!(
             "<nav class=\"sidebar-navigation tab-sidebar\" \
-             aria-label=\"{label}\"><p \
-             class=\"sidebar-section-title\">{title}</p>{}</nav>",
+             aria-label=\"{label}\">{}{}</nav>",
+            super::super::sidebar_tree::heading(&title),
             tree.html(Some(root), active, prefix),
         ))
     }

@@ -171,7 +171,7 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
     let flat = build("docs-only").await?;
     let guide = page(&flat.site(), "docs/guide");
     assert!(
-        texts(&guide, ".repository-sidebar .repository-eyebrow").is_empty(),
+        texts(&guide, ".repository-sidebar .sidebar-heading").is_empty(),
         "a flat set of pages has no heading"
     );
     let folders = build("docs-folders").await?;
@@ -179,7 +179,7 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
     assert_eq!(
         texts(
             &introduction,
-            ".repository-sidebar .repository-eyebrow"
+            ".repository-sidebar .sidebar-heading"
         ),
         ["Operations", "Reference"]
     );
@@ -188,18 +188,12 @@ async fn sidebar_headings_name_real_groupings_only() -> Result<()> {
     let chapters = build("code-and-data").await?;
     let elements = page(&chapters.site(), "data/elements");
     assert_eq!(
-        texts(
-            &elements,
-            ".repository-sidebar .repository-eyebrow"
-        ),
+        texts(&elements, ".repository-sidebar .sidebar-heading"),
         ["Datasets", "Data Elements"]
     );
     let modules = page(&chapters.site(), "code/modules");
     assert_eq!(
-        texts(
-            &modules,
-            ".repository-sidebar .repository-eyebrow"
-        ),
+        texts(&modules, ".repository-sidebar .sidebar-heading"),
         ["Deliverables", "Modules"]
     );
     Ok(())
@@ -235,7 +229,7 @@ async fn architecture_decisions_have_one_documentation_sidebar_group()
     let site = built.site();
     let guide = page(&site, "docs/guide");
     let headings =
-        Selector::parse(".repository-sidebar .repository-eyebrow").unwrap();
+        Selector::parse(".repository-sidebar .sidebar-heading").unwrap();
     let heading = guide
         .select(&headings)
         .find(|group| group.text().collect::<String>() == "ADRs")

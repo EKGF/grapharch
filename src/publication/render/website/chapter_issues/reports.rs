@@ -12,7 +12,7 @@ use {
     crate::publication::{
         chapter::ChapterIri,
         diagnostics::Diagnostic,
-        render::{markup::html_escape as esc, model::Plan},
+        render::model::Plan,
     },
     anyhow::Result,
     std::path::Path,
@@ -119,21 +119,19 @@ impl ChapterIssues {
         let Some(report) = self.report(chapter) else {
             return String::new();
         };
-        let current = report.id.as_str() == page;
+        let title = format!("Quality issues ({})", report.issues.len());
+        let item = super::super::sidebar_tree::SidebarLink {
+            id:      report.id.as_str(),
+            route:   &format!("{}.html", report.slug),
+            label:   &title,
+            current: report.id.as_str() == page,
+            hint:    None,
+        }
+        .leaf(prefix);
         format!(
             "<nav class=\"chapter-quality\" aria-label=\"Quality \
-             issues\"><hr><ul><li><a \
-             href=\"{prefix}{}.html\"{}>{}</a></li></ul></nav>",
-            esc(&report.slug),
-            if current {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
-            esc(&format!(
-                "Quality issues ({})",
-                report.issues.len()
-            ))
+             issues\"><hr>{}</nav>",
+            super::super::sidebar_tree::list(&item)
         )
     }
 
