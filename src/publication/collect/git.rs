@@ -338,6 +338,12 @@ fn scan_remote_selected(
     hints_path: Option<&Path>,
     discover_rdf: bool,
 ) -> Result<(RepositoryScan, Option<hints::PublicationHints>)> {
+    let observed = observed_repository_url(filesystem, url)?;
+    let fetch_url = if observed.scheme() == "file" {
+        observed.as_str()
+    } else {
+        url
+    };
     let reused = filesystem.try_exists(path)?;
     let repo = if reused {
         gix::open(path)?
@@ -355,7 +361,7 @@ fn scan_remote_selected(
     };
     let spec = format!("+{source}:refs/grapharch/source");
     let remote = repo
-        .remote_at(url)?
+        .remote_at(fetch_url)?
         .with_fetch_tags(gix::remote::fetch::Tags::Included)
         .with_refspecs([spec.as_str()], gix::remote::Direction::Fetch)?;
     let outcome = remote
@@ -422,7 +428,7 @@ fn scan_remote_selected(
         !discover_rdf || !entries.is_empty(),
         "repository contains no supported RDF files"
     );
-    let public_origin = public_repository_url(url)?.to_string();
+    let public_origin = observed.to_string();
     let discovered = if project.is_none() {
         Some(
             hints::discover(
@@ -542,6 +548,23 @@ fn public_repository_url(repository: &str) -> Result<url::Url> {
     }
     Ok(url)
 }
+/// Physical local endpoint captured during an actual fetch, distinct from
+/// formatting the declared repository identity without touching its source.
+fn observed_repository_url(
+    filesystem: &async_fs_io::BlockingFs,
+    repository: &str,
+) -> Result<url::Url> {
+    let url = public_repository_url(repository)?;
+    if url.scheme() != "file" {
+        return Ok(url);
+    }
+    let path = url
+        .to_file_path()
+        .map_err(|_| anyhow::anyhow!("invalid file repository URL"))?;
+    url::Url::from_file_path(filesystem.canonicalize(path)?)
+        .map_err(|_| anyhow::anyhow!("invalid observed repository URL"))
+}
+
 fn blob_url(repository: &str, commit: &str, path: &str) -> Result<String> {
     let mut base = public_repository_url(repository)?;
     if base.host_str() == Some("github.com") {
