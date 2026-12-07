@@ -638,14 +638,14 @@ dependencies = [
 
 [[package]]
 name = "console"
-version = "0.16.6"
+version = "0.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e96a4956774c13c126a8b5af4daa79384f4d826534c95a02d76afb39e2ab64e3"
+checksum = "c6d7d7104419e9f286686dbf55e39bcd6671b36c3e3d65eab354be7941b0d03e"
 dependencies = [
  "encode_unicode",
  "libc",
  "unicode-width",
- "windows-sys 0.61.2",
+ "windows-link",
 ]
 
 [[package]]
@@ -933,9 +933,9 @@ checksum = "5c297a1c74b71ae29df00c3e22dd9534821d60eb9af5a0192823fa2acea70c2a"
 
 [[package]]
 name = "datalog-structural-model"
-version = "3.2.2"
+version = "3.2.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90403e39e43aadfd0258571ff6a517e001e4f5f7cd524fa03f12d07e2a8e6b99"
+checksum = "739fe694a779d76e44d3a9ab54fd18a589fb2bb68b63dffbe2e999a8970a8352"
 dependencies = [
  "blake3",
  "rhusky",
@@ -3378,9 +3378,9 @@ checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 
 [[package]]
 name = "inference-engine"
-version = "0.1.0-alpha.18"
+version = "0.1.0-alpha.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4e0dec4cc690a4b29c7fba53a4eb086ad7e1173ed6906e792fe49c726ea999c"
+checksum = "95694e5d63dc62c7fac418cd52362b7f58efa9ff5250f139304a1f99b6a3a8ed"
 dependencies = [
  "datalog-structural-model",
  "rdf-reasoning",
@@ -4780,14 +4780,15 @@ dependencies = [
 
 [[package]]
 name = "rdf-reasoning"
-version = "2.17.5"
+version = "2.17.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b581ac7718f947dc56c47b6dba23bb3135d670f828e518e7918b05430abe2165"
+checksum = "ceea90ac86217cdbeaf43532989f216c1933f3b03369c1d64d714e51fa20bf9e"
 dependencies = [
  "datalog-structural-model",
  "num-bigint 0.5.1",
  "rhusky",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
