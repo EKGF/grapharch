@@ -222,12 +222,14 @@ async fn reader_print_theme_uses_repository_website_chrome() -> Result<()> {
     let html = render("with-facts", Some("ReaderTheme")).await?;
     assert!(html.contains("class=\"repository-site\""));
     assert!(html.contains("name=\"grapharch-theme\" content=\"https://ekgf.org/ontology/grapharch#ReaderTheme\""));
-    for topic in ["releases", "packages", "licensing", "contributing"] {
-        assert!(
-            html.contains(&format!("href=\"repository/{topic}/\"")),
-            "{topic} remains accessible"
-        );
-    }
+    let page = Html::parse_document(&html);
+    let repository =
+        Selector::parse("header .repository-tabs a[href='repository/']")
+            .unwrap();
+    assert_eq!(page.select(&repository).count(), 1);
+    let footer_topics =
+        Selector::parse("footer a[href^='repository/']").unwrap();
+    assert_eq!(page.select(&footer_topics).count(), 0);
     Ok(())
 }
 

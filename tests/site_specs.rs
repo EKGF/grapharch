@@ -282,7 +282,7 @@ async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
     );
     assert_eq!(
         texts(&page(&site, ""), ".primary-navigation a"),
-        ["Finance", "Why Finance?", "Documentation"]
+        ["Finance", "Why Finance?", "Documentation", "Repository"]
     );
     // Project pages use the project layout; generated chapters the sidebar.
     for project in ["index.html", "why/index.html"] {
