@@ -29,7 +29,7 @@ inputs:
     description: Cache verified release binaries
     default: 'true'
   uml-renderer:
-    description: Install Java and the local PlantUML renderer (true); false for a profile that declares ga:disableRenderer ga:OwlClassDiagramRenderer and has no authored PlantUML
+    description: Install Java and the local PlantUML renderer for authored PlantUML diagrams (true); OWL class neighborhood diagrams use the native Rust renderer, so false when the sources contain no PlantUML
     default: 'true'
   java-home:
     description: Absolute path of a preinstalled Java runtime to use instead of downloading Temurin 21 from Adoptium
