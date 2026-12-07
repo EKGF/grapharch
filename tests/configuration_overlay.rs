@@ -131,10 +131,26 @@ async fn an_overlay_keeps_the_generated_header_sidebar_and_footer() -> Result<()
         Vec::<String>::new(),
         "a flat generated sidebar has no generic heading"
     );
+    assert_eq!(
+        hrefs(&home, ".repository-tabs a[href='repository/']"),
+        ["repository/"]
+    );
+    assert_eq!(
+        texts(
+            &page(root.path(), "repository"),
+            ".repository-sidebar nav[aria-label='Repository'] a"
+        ),
+        [
+            "Releases",
+            "Packages & downloads",
+            "Licensing & copyright",
+            "Contributing"
+        ]
+    );
     let columns = texts(&home, ".repository-footer-grid > * > h2");
     assert_eq!(
         columns,
-        vec!["Documentation", "Repository", "Resources", "Related sites"],
+        vec!["Documentation", "Resources", "Related sites"],
         "generated footer columns, then the registered sites"
     );
     Ok(())

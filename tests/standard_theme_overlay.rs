@@ -107,11 +107,8 @@ impl Built {
             Vec::<String>::new()
         );
         let columns = texts(&home, ".repository-footer-grid > * > h2");
-        assert_eq!(&columns[..3], [
-            "Documentation",
-            "Repository",
-            "Resources"
-        ]);
+        assert_eq!(&columns[..2], ["Documentation", "Resources"]);
+        assert!(!columns.iter().any(|column| column == "Repository"));
     }
 }
 
