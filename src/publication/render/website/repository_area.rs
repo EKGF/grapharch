@@ -18,7 +18,9 @@ use {
     std::{collections::BTreeMap, path::Path},
 };
 
+mod authored;
 mod overview;
+mod people;
 
 pub(super) struct Area {
     // bounded: at most 17 conventional documents, each source <=256 KiB.
@@ -44,6 +46,7 @@ impl Area {
             "repository documents exceed budget"
         );
         let mut area = Self { resources, bodies: BTreeMap::new() };
+        authored::read(&mut area, plan, catalog).await?;
         for page in catalog.pages.values_mut() {
             if area.resources.contains_key(&page.route) {
                 page.hidden = true;
@@ -72,6 +75,12 @@ impl Area {
         if let Some(owner) = current {
             area.retain_page(catalog, &owner, &body)?;
         }
+        people::add(
+            plan,
+            &mut area,
+            software.forge().map(|(_, url)| url),
+        )
+        .await?;
         if let Some(home) =
             catalog.pages.values().find(|page| page.route.is_empty())
         {
@@ -157,10 +166,21 @@ impl Area {
                 .html;
         let heading = if topic == Topic::Licensing {
             format!("<h2>{}</h2>", esc(&page.source))
+        } else if let Some(anchor) = authored::biography(&page.route, topic) {
+            format!(
+                "<h2 id=\"{}\">{}</h2>",
+                esc(anchor),
+                esc(&page.title)
+            )
         } else {
             String::new()
         };
-        self.append(topic, &format!("{heading}{body}"))
+        if topic == Topic::Authors && heading.is_empty() {
+            let existing = self.bodies.remove(&topic).unwrap_or_default();
+            self.append(topic, &format!("{body}{existing}"))
+        } else {
+            self.append(topic, &format!("{heading}{body}"))
+        }
     }
 
     fn append(&mut self, topic: Topic, body: &str) -> Result<()> {
@@ -191,10 +211,15 @@ impl Area {
             id
     }
 
-    pub(super) fn navigation(plan: &Plan, id: &str, prefix: &str) -> String {
+    pub(super) fn navigation(
+        &self,
+        plan: &Plan,
+        id: &str,
+        prefix: &str,
+    ) -> String {
         let topic = Self::topic(plan, id);
         let mut items = String::new();
-        for item in Topic::ALL {
+        for item in self.topics() {
             items.push_str(
                 &super::sidebar_tree::SidebarLink {
                     id:      Self::id(plan, item).as_str(),
@@ -226,9 +251,18 @@ impl Area {
     }
 
     pub(super) fn alias(&self, route: &str, prefix: &str) -> Option<String> {
-        self.resources
-            .get(route)
-            .map(|topic| format!("{prefix}{}", topic.route()))
+        self.resources.get(route).map(|topic| {
+            format!("{prefix}{}", authored::destination(route, *topic))
+        })
+    }
+
+    pub(super) fn topics(&self) -> impl Iterator<Item = Topic> + '_ {
+        Topic::ALL.into_iter().filter(|topic| {
+            !matches!(
+                topic,
+                Topic::Authors | Topic::Contributors | Topic::History
+            ) || self.bodies.contains_key(topic)
+        })
     }
 
     pub(super) fn body(
@@ -263,7 +297,7 @@ impl Area {
             .expect("repository area requires software metadata");
         self.write_overview(plan, catalog, header, software, stage, files)
             .await?;
-        for topic in Topic::ALL {
+        for topic in self.topics() {
             let id = Self::id(plan, topic);
             let prefix = "../../";
             let navigation = catalog.report_navigation(&id, prefix);

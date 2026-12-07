@@ -212,7 +212,7 @@ pub(in crate::publication::render) async fn write(
         .indexes(
             stage,
             &catalog,
-            header.repository_area.is_some(),
+            header.repository_area.as_ref(),
             &mut files,
         )
         .await?;

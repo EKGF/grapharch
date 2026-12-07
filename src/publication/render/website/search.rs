@@ -74,7 +74,7 @@ pub(super) async fn write(
     }
     if let Some(area) = &header.repository_area {
         let software = header.software.as_ref().expect("repository metadata");
-        for topic in crate::publication::repository::topic::Topic::ALL {
+        for topic in area.topics() {
             let html = area.body(topic, software)?;
             let text = {
                 let document = scraper::Html::parse_fragment(&html);

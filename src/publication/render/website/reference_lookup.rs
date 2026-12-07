@@ -75,6 +75,23 @@ impl ReferenceLookup for PageLookup<'_> {
                 return Ok(Some(format!("{}{route}", self.prefix())));
             }
         }
+        if !catalog.repository_routes.is_empty() {
+            let base = Url::parse(&format!(
+                "https://grapharch.invalid/{}",
+                page.source
+            ))?;
+            if let Ok(resolved) = base.join(value) &&
+                resolved.host_str() == Some("grapharch.invalid") &&
+                resolved.query().is_none() &&
+                resolved.fragment().is_none() &&
+                let Some(target) =
+                    self.target(resolved.path().trim_start_matches('/')) &&
+                let Some(route) =
+                    catalog.repository_routes.get(target.id.as_str())
+            {
+                return Ok(Some(format!("{}{route}", self.prefix())));
+            }
+        }
         if let Some(href) = catalog
             .targets
             .resolve(value, &format!("{}index.html", page.route))?

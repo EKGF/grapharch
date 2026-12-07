@@ -85,7 +85,13 @@ pub(super) fn render(
         header.active_chapter(page.id)
     };
     let chapter_sidebar = if repository_page {
-        Some(Area::navigation(plan, page.id, prefix))
+        Some(
+            header
+                .repository_area
+                .as_ref()
+                .expect("repository area is present")
+                .navigation(plan, page.id, prefix),
+        )
     } else if header.chapters.contains(page.id) {
         header.chapters.sidebar(page.id, prefix)?
     } else if let Some(chapter) = report_chapter.filter(|chapter| {

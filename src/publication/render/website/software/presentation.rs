@@ -170,6 +170,10 @@ impl Software {
                 );
                 body
             },
+            Topic::Contributors |
+            Topic::Authors |
+            Topic::History |
+            Topic::Overview => String::new(),
             Topic::Contributing => {
                 if self.contributing.is_none() {
                     "<p>No contributing guide was found in the selected \
