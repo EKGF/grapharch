@@ -132,6 +132,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-fs-io"
+version = "0.2.15"
+source = "git+https://github.com/legra-ai/async-fs-io?rev=af0339265f7587c937a07d74314de0c71ea6c7b9#af0339265f7587c937a07d74314de0c71ea6c7b9"
+dependencies = [
+ "fs2",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "async-trait"
 version = "0.1.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2473,7 +2485,7 @@ name = "grapharch"
 version = "0.2.58"
 dependencies = [
  "anyhow",
- "async-fs-io",
+ "async-fs-io 0.2.15 (git+https://github.com/legra-ai/async-fs-io?rev=af0339265f7587c937a07d74314de0c71ea6c7b9)",
  "async-trait",
  "base64 0.23.1",
  "chrono",
@@ -4999,7 +5011,7 @@ version = "2.0.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fde3d1b47010e0fe5743f2f6b79094352327eef03c3ff32c550e6a41a58cff91"
 dependencies = [
- "async-fs-io",
+ "async-fs-io 0.2.15 (registry+https://github.com/rust-lang/crates.io-index)",
  "tokio",
 ]
 

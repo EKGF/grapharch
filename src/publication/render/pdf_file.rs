@@ -59,18 +59,36 @@ impl Publisher {
                 (serde_yaml::to_string(&manifest)?).as_ref(),
             )
             .await?;
-            let record =
-                OwnedFile::new(&coordination, &destination, &name, root)?;
-            let source = record.directory.clone();
             let (from, to) = (stage.clone(), destination.clone());
             let (project, target) =
                 (manifest.project.clone(), manifest.target.clone());
-            tokio::task::spawn_blocking(move || -> Result<()> {
-                let lease = record.lease()?;
-                record.check_owner(&lease, &to, &project, &target)?;
-                record.replace(&lease, &from.join(&name), &from, &to, &files)
-            })
-            .await??;
+            let (coordination, root) = (coordination.clone(), root.to_owned());
+            let source = async_fs_io::with_blocking_fs(
+                move |filesystem| -> Result<PathBuf> {
+                    let record = OwnedFile::new(
+                        filesystem,
+                        &coordination,
+                        &to,
+                        &name,
+                        &root,
+                    )?;
+                    let lease = record.lease(filesystem)?;
+                    record.check_owner(
+                        filesystem, &lease, &to, &project, &target,
+                    )?;
+                    record.replace(
+                        filesystem,
+                        &lease,
+                        &from.join(&name),
+                        &from,
+                        &to,
+                        &files,
+                    )?;
+                    lease.release(filesystem)?;
+                    Ok(record.directory)
+                },
+            )
+            .await?;
             Ok(PublishOutcome::Published(Box::new(Publication {
                 source,
                 directory: destination.clone(),

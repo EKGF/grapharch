@@ -4,10 +4,7 @@
 //! created only to hold contained targets may be replaced by the container.
 use {
     anyhow::{Result, ensure},
-    std::{
-        fs,
-        path::{Path, PathBuf},
-    },
+    std::path::{Path, PathBuf},
 };
 
 /// Contained destinations, relative to the container's destination.
@@ -22,15 +19,19 @@ impl<'a> Nested<'a> {
 
     /// Whether the container has no generation yet and `destination` holds
     /// only contained outputs published before it.
-    pub(super) fn shell(&self, destination: &Path) -> Result<bool> {
+    pub(super) fn shell(
+        &self,
+        filesystem: &async_fs_io::BlockingFs,
+        destination: &Path,
+    ) -> Result<bool> {
         if self.paths.is_empty() ||
-            !destination.try_exists()? ||
-            destination.join("manifest.yaml").try_exists()?
+            !filesystem.try_exists(destination)? ||
+            filesystem.try_exists(destination.join("manifest.yaml"))?
         {
             return Ok(false);
         }
-        for entry in fs::read_dir(destination)? {
-            let name = entry?.file_name();
+        for entry in filesystem.read_dir(destination)? {
+            let name = entry?.name().to_owned();
             let name = name.to_string_lossy();
             ensure!(
                 self.paths.iter().any(|path| {
@@ -50,22 +51,27 @@ impl<'a> Nested<'a> {
     /// Move every contained output, with its publication lock records, from
     /// the `from` generation into `to`. A file the container rendered at a
     /// contained destination is a collision.
-    pub(super) fn carry(&self, from: &Path, to: &Path) -> Result<()> {
+    pub(super) fn carry(
+        &self,
+        filesystem: &async_fs_io::BlockingFs,
+        from: &Path,
+        to: &Path,
+    ) -> Result<()> {
         for path in self.paths {
             for (source, target) in Self::entries(from, to, path) {
-                if !source.try_exists()? {
+                if !filesystem.try_exists(&source)? {
                     continue;
                 }
                 ensure!(
-                    !target.try_exists()?,
+                    !filesystem.try_exists(&target)?,
                     "the container output collides with contained target \
                      destination {path} at {}",
                     target.display()
                 );
                 if let Some(parent) = target.parent() {
-                    fs::create_dir_all(parent)?;
+                    filesystem.ensure_dir(parent)?;
                 }
-                fs::rename(source, target)?;
+                filesystem.rename(source, target)?;
             }
         }
         Ok(())
@@ -73,6 +79,7 @@ impl<'a> Nested<'a> {
 
     fn entries(from: &Path, to: &Path, path: &str) -> Vec<(PathBuf, PathBuf)> {
         let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
+        // bounded: one output plus its two publication records.
         let mut entries = vec![(from.join(path), to.join(path))];
         for record in [
             format!(".grapharch-{name}.lock"),

@@ -20,10 +20,7 @@ use {
     },
     anyhow::{Result, ensure},
     serde::{Deserialize, Serialize},
-    std::{
-        fs,
-        path::{Path, PathBuf},
-    },
+    std::path::{Path, PathBuf},
     uuid::Uuid,
 };
 
@@ -129,12 +126,12 @@ impl Publisher {
             let yaml = serde_yaml::to_string(&manifest)?;
             let (stage, root, to) =
                 (stage.clone(), root.clone(), destination.clone());
-            let manifest = tokio::task::spawn_blocking(move || {
+            let manifest = async_fs_io::with_blocking_fs(move |filesystem| {
                 Promotion { coordination, stage, root, destination: to }
-                    .run(&manifest, &yaml)
+                    .run(filesystem, &manifest, &yaml)
                     .map(|()| manifest)
             })
-            .await??;
+            .await?;
             Ok(PublishOutcome::Published(Box::new(Publication {
                 source: destination.clone(),
                 directory: destination.clone(),
@@ -165,7 +162,12 @@ struct Promotion {
 }
 
 impl Promotion {
-    fn run(&self, manifest: &PublicationManifest, yaml: &str) -> Result<()> {
+    fn run(
+        &self,
+        filesystem: &async_fs_io::BlockingFs,
+        manifest: &PublicationManifest,
+        yaml: &str,
+    ) -> Result<()> {
         let index = RdfPublication::index(&self.root).join(format!(
             "{}.yaml",
             OwnedFile::key(Path::new(&format!(
@@ -173,17 +175,22 @@ impl Promotion {
                 manifest.project, manifest.target
             )))
         ));
-        let previous = match fs::read(&index) {
+        let previous = match filesystem
+            .read_bounded(&index, files::METADATA_LIMIT as usize)
+        {
             Ok(bytes) => {
                 serde_yaml::from_slice::<PublicationManifest>(&bytes)?.files
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) =>
+            {
                 Vec::new()
             },
             Err(error) => return Err(error.into()),
         };
         let owned = |name: &str| {
             OwnedFile::new(
+                filesystem,
                 &self.coordination,
                 &self.destination,
                 name,
@@ -194,8 +201,9 @@ impl Promotion {
         let mut current = Vec::with_capacity(manifest.files.len());
         for name in &manifest.files {
             let file = owned(name)?;
-            let lease = file.lease()?;
+            let lease = file.lease(filesystem)?;
             file.check_owner(
+                filesystem,
                 &lease,
                 &self.destination,
                 &manifest.project,
@@ -209,8 +217,9 @@ impl Promotion {
             .filter(|name| !manifest.files.contains(name))
         {
             let file = owned(name)?;
-            let lease = file.lease()?;
+            let lease = file.lease(filesystem)?;
             file.check_owner(
+                filesystem,
                 &lease,
                 &self.destination,
                 &manifest.project,
@@ -220,9 +229,11 @@ impl Promotion {
         }
         for (name, file, lease) in &current {
             let record = self.stage.join(format!("record-{name}"));
-            fs::create_dir(&record)?;
-            fs::write(record.join("manifest.yaml"), yaml)?;
+            filesystem.create_dir(&record)?;
+            filesystem
+                .write_bytes(record.join("manifest.yaml"), yaml.as_bytes())?;
             file.replace(
+                filesystem,
                 lease,
                 &self.stage.join(name),
                 &record,
@@ -231,12 +242,18 @@ impl Promotion {
             )?;
         }
         for (file, lease) in &withdrawn {
-            file.withdraw(lease, &self.destination)?;
+            file.withdraw(filesystem, lease, &self.destination)?;
         }
-        fs::create_dir_all(index.parent().expect("target index parent"))?;
+        filesystem.ensure_dir(index.parent().expect("target index parent"))?;
         let next = index.with_extension(format!("next-{}", Uuid::new_v4()));
-        fs::write(&next, yaml)?;
-        fs::rename(next, index)?;
+        filesystem.write_bytes(&next, yaml.as_bytes())?;
+        filesystem.rename(next, index)?;
+        for (_, _, lease) in current {
+            lease.release(filesystem)?;
+        }
+        for (_, lease) in withdrawn {
+            lease.release(filesystem)?;
+        }
         Ok(())
     }
 }

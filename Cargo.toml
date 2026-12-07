@@ -11,7 +11,7 @@ repository = "https://github.com/ekgf/grapharch"
 homepage = "https://ekgf.github.io/grapharch/"
 
 [dependencies]
-async-fs-io = "0.2.15"
+async-fs-io = { git = "https://github.com/legra-ai/async-fs-io", rev = "af0339265f7587c937a07d74314de0c71ea6c7b9" }
 owl-uml-class-diagram = { git = "https://github.com/EKGF/owl-uml-class-diagram.git", branch = "main" }
 owl-uml-class-diagram-svg = { git = "https://github.com/EKGF/owl-uml-class-diagram.git", branch = "main" }
 inference-engine = { version = "=0.1.0-alpha.18", default-features = false }
