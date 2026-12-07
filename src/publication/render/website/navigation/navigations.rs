@@ -88,12 +88,22 @@ impl Navigations {
             .iter()
             .find(|id| tree.active(id, active))?;
         tree.children.get(&Some(root.clone()))?;
+        let entry = &tree.entries[root];
+        let label = esc(&entry.label);
+        let title = match &entry.href {
+            Some(href) if entry.page.as_deref() != Some(active) => {
+                format!(
+                    "<a href=\"{}\">{label}</a>",
+                    esc(&href.href(prefix))
+                )
+            },
+            _ => label.clone(),
+        };
         Some(format!(
             "<nav class=\"sidebar-navigation tab-sidebar\" \
              aria-label=\"{label}\"><p \
-             class=\"sidebar-section-title\">{label}</p>{}</nav>",
+             class=\"sidebar-section-title\">{title}</p>{}</nav>",
             tree.html(Some(root), active, prefix),
-            label = esc(&tree.entries[root].label),
         ))
     }
 
