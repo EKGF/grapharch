@@ -94,10 +94,7 @@ html body:has(>.umbrella-header) .site-layout{box-sizing:border-box;max-width:va
 html body:has(>.umbrella-header) .site-layout>main{grid-column:2}
 html body:has(>.umbrella-header) .site-layout>.page-outline{grid-column:3}
 }
-html body:has(>.umbrella-header) .site-navigation a,
-html body:has(>.umbrella-header) .site-navigation .sidebar-section-title{padding-left:var(--rail-text-inset)}
-/* A sidebar group heading starts on line A with the items, with room above it. */
-html body:has(>.umbrella-header) .site-navigation .repository-eyebrow{margin:32px 0 8px}html body:has(>.umbrella-header) .site-navigation .section-sidebar>.repository-eyebrow:first-child{margin-top:0}
+html body:has(>.umbrella-header) .site-navigation :is(.sidebar-link,.sidebar-label){padding-left:var(--rail-text-inset)}
 html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home){display:grid;max-width:var(--grid-max);padding-inline:var(--grid-gutter)}
 html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home)>main{grid-column:2/-1}
 html body:has(>.umbrella-header) .section-landing main>article{margin-inline:0}

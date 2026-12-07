@@ -150,10 +150,15 @@ pub(super) fn render(
     let sidebar_title = if chapter_page {
         String::new()
     } else if repository_page {
-        format!(
-            "<p class=\"repository-eyebrow\"><a href=\"{prefix}{}\">Project \
-             information</a></p>",
-            Area::ROUTE
+        super::sidebar_tree::heading(
+            &super::sidebar_tree::SidebarLink {
+                id:      "repository-information",
+                route:   Area::ROUTE,
+                label:   "Project information",
+                current: false,
+                hint:    None,
+            }
+            .anchor(prefix),
         )
     } else {
         // The Documentation sidebar titles its own groups, if any.
@@ -206,10 +211,11 @@ pub(super) fn render(
     let sidebar = if hidden_sidebar {
         String::new()
     } else {
-        format!(
-            r#"<aside class="site-navigation repository-sidebar" data-project="{project}" data-target="{target}"><div class="repository-sidebar-content">{sidebar_title}{nav}</div><div id="sidebar-resize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="560" aria-valuenow="240" title="Drag to resize. Arrow keys adjust the width; Enter resets it."></div></aside>"#,
-            project = esc(plan.project.as_str()),
-            target = esc(plan.target.as_str())
+        super::sidebar_panel::render(
+            plan,
+            &format!("{sidebar_title}{nav}"),
+            super::sidebar_panel::Layout::Repository,
+            super::sidebar_resize::HANDLE,
         )
     };
     let sidebar_state = if hidden_sidebar {

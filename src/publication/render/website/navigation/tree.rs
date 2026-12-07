@@ -150,40 +150,37 @@ impl Tree {
         active: &str,
         prefix: &str,
     ) -> String {
-        let mut html = String::from("<ul>");
+        super::super::sidebar_tree::list(&self.items(parent, active, prefix))
+    }
+
+    fn items(
+        &self,
+        parent: Option<&str>,
+        active: &str,
+        prefix: &str,
+    ) -> String {
+        let mut html = String::new();
         if let Some(children) = self.children.get(&parent.map(str::to_owned)) {
             for id in children {
                 let entry = &self.entries[id];
-                let current = entry.page.as_deref() == Some(active);
-                let content = if let Some(href) = &entry.href {
-                    format!(
-                        "<a href=\"{}\"{}>{}</a>",
-                        esc(&href.href(prefix)),
-                        if current {
-                            " aria-current=\"page\""
-                        } else {
-                            ""
-                        },
-                        esc(&entry.label)
-                    )
-                } else {
-                    format!("<span>{}</span>", esc(&entry.label))
+                let href = entry.href.as_ref().map(|href| href.href(prefix));
+                let item = super::super::sidebar_tree::SidebarItem {
+                    id,
+                    href: href.as_deref(),
+                    label: &entry.label,
+                    current: entry.page.as_deref() == Some(active),
+                    hint: None,
                 };
                 if self.children.contains_key(&Some(id.clone())) {
-                    html.push_str(&format!(
-                        "<li><details \
-                         data-id=\"{}\"{}><summary>{content}</summary>{}</\
-                         details></li>",
-                        esc(id),
-                        if self.active(id, active) { " open" } else { "" },
-                        self.html(Some(id), active, prefix)
+                    html.push_str(&item.branch(
+                        self.active(id, active),
+                        &self.items(Some(id), active, prefix),
                     ));
                 } else {
-                    html.push_str(&format!("<li>{content}</li>"));
+                    html.push_str(&item.leaf());
                 }
             }
         }
-        html.push_str("</ul>");
         html
     }
 }

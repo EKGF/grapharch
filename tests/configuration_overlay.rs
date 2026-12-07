@@ -127,7 +127,7 @@ async fn an_overlay_keeps_the_generated_header_sidebar_and_footer() -> Result<()
         "generated header tabs"
     );
     assert_eq!(
-        texts(&home, ".repository-sidebar .repository-eyebrow"),
+        texts(&home, ".repository-sidebar .sidebar-heading"),
         Vec::<String>::new(),
         "a flat generated sidebar has no generic heading"
     );
@@ -262,7 +262,7 @@ async fn an_overlay_footer_navigation_replaces_only_the_footer_columns()
         "the header is not declared, so it stays generated"
     );
     assert_eq!(
-        texts(&home, ".repository-sidebar .repository-eyebrow"),
+        texts(&home, ".repository-sidebar .sidebar-heading"),
         Vec::<String>::new()
     );
     assert_eq!(

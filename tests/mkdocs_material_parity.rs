@@ -347,7 +347,7 @@ fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
     let sidebar = &pruning[start..end];
     assert!(
         sidebar.contains(
-            r#"<p class="sidebar-section-title"><a href="../../guide/">Guide</a></p>"#
+            r#"<p class="sidebar-heading"><a class="sidebar-link" href="../../guide/">Guide</a></p>"#
         ),
         "{sidebar}"
     );
@@ -362,14 +362,14 @@ fn tabs_mode_sidebar_lists_only_the_active_tab() -> Result<()> {
         .expect("breadcrumbs");
     assert!(breadcrumbs.contains(r#"<a href="../../guide/">Guide</a>"#));
     let landing = page(&site, "guide/index.html");
-    assert!(landing.contains(r#"<p class="sidebar-section-title">Guide</p>"#));
+    assert!(landing.contains(r#"<p class="sidebar-heading"><span class="sidebar-label">Guide</span></p>"#));
     let glossary = page(&site, "appendix/glossary/index.html");
     assert!(
-        glossary.contains(r#"<p class="sidebar-section-title">appendix</p>"#)
+        glossary.contains(r#"<p class="sidebar-heading"><span class="sidebar-label">appendix</span></p>"#)
     );
     let css = page(&site, "style.css");
     let shared_style = css
-        .split_once(".repository-eyebrow,.sidebar-section-title{")
+        .split_once(".sidebar-heading{")
         .and_then(|(_, rule)| rule.split_once('}'))
         .map(|(declarations, _)| declarations)
         .expect("tab and repository sidebar headings share typography");
@@ -388,7 +388,7 @@ fn tabs_mode_sidebar_links_the_repository_theme_chapter() -> Result<()> {
     let pruning = page(&site, "guide/pruning/index.html");
     assert!(pruning.contains(r#"<body class="theme-repository">"#));
     assert!(pruning.contains(
-        r#"<p class="sidebar-section-title"><a href="../../guide/">Guide</a></p>"#
+        r#"<p class="sidebar-heading"><a class="sidebar-link" href="../../guide/">Guide</a></p>"#
     ));
     Ok(())
 }

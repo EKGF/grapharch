@@ -7,7 +7,6 @@ use {
     crate::publication::render::website::sidebar_tree::{
         SidebarLink,
         group,
-        label,
         list,
     },
     anyhow::Result,
@@ -45,16 +44,14 @@ impl Catalog {
                 );
                 continue;
             }
-            let heading = format!(
-                "<a href=\"{prefix}{}\"{}>{}</a>",
-                crate::publication::render::markup::html_escape(&page.route),
-                if &page.id == active {
-                    " aria-current=\"page\""
-                } else {
-                    ""
-                },
-                label(&page.navigation_label)
-            );
+            let heading = SidebarLink {
+                id:      page.id.as_str(),
+                route:   &page.route,
+                label:   &page.navigation_label,
+                current: &page.id == active,
+                hint:    None,
+            }
+            .anchor(prefix);
             let items =
                 self.nav_items(Some(&page.id), active, prefix, &ancestors);
             groups.push_str(&group(&heading, &page.navigation_label, &items));

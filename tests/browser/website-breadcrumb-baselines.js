@@ -13,7 +13,7 @@ async page => {
         return y;
       };
       const crumb = document.querySelector('.breadcrumbs > :last-child');
-      const heading = document.querySelector('.sidebar-section-title');
+      const heading = document.querySelector('.sidebar-heading');
       const path = document.querySelector('.breadcrumb-home path');
       const stroke = Number(getComputedStyle(path).strokeWidth.replace('px', ''));
       return {

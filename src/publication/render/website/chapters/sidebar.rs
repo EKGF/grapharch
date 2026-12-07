@@ -61,16 +61,14 @@ impl Chapters {
             }
             // The section is the heading, linked to its index page; its
             // pages are the first level beneath it.
-            let heading = format!(
-                "<a href=\"{prefix}{}\"{}>{}</a>",
-                esc(&page.route),
-                if index == active {
-                    " aria-current=\"page\""
-                } else {
-                    ""
-                },
-                esc(&section.label)
-            );
+            let heading = SidebarLink {
+                id:      index,
+                route:   &page.route,
+                label:   &section.label,
+                current: index == active,
+                hint:    None,
+            }
+            .anchor(prefix);
             groups.push_str(&group(&heading, &section.label, &items));
         }
         Ok(format!(

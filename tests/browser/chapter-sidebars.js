@@ -32,7 +32,7 @@ async (page) => {
         const sidebar = document.querySelector('.repository-sidebar');
         const logo = document.querySelector('.repository-topbar .repository-wordmark');
         const footer = document.querySelector('.repository-footer .repository-wordmark');
-        const headings = [...sidebar.querySelectorAll('.repository-eyebrow')].filter(visible);
+        const headings = [...sidebar.querySelectorAll('.sidebar-heading')].filter(visible);
         const items = [...sidebar.querySelectorAll('nav > ul > li > a, nav > ul > li > details > summary > a')].filter(visible);
         const current = sidebar.querySelector('nav a[aria-current="page"]');
         const tab = document.querySelector('.repository-tabs a[aria-current]');

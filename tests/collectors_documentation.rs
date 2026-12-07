@@ -203,14 +203,14 @@ async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
 }
 
 /// The navigation a titled sidebar group heads: the list following the
-/// `.repository-eyebrow` heading whose text is `title`.
+/// `.sidebar-heading` heading whose text is `title`.
 fn sidebar_group<'a>(
     document: &'a scraper::Html,
     title: &str,
 ) -> Option<scraper::ElementRef<'a>> {
     document
         .select(
-            &scraper::Selector::parse(".site-navigation .repository-eyebrow")
+            &scraper::Selector::parse(".site-navigation .sidebar-heading")
                 .unwrap(),
         )
         .find(|heading| heading.text().collect::<String>().trim() == title)

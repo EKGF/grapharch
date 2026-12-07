@@ -253,11 +253,6 @@ pub(super) fn render(
         } else {
             None
         };
-    let sidebar_class = if header.chrome.sidebar_sections() {
-        "site-navigation sidebar-sections"
-    } else {
-        "site-navigation"
-    };
     let resizable_sidebar = header.companion_sidebar_resizable();
     let rail_handle = if resizable_sidebar {
         super::sidebar_resize::HANDLE
@@ -270,16 +265,17 @@ pub(super) fn render(
     {
         String::new()
     } else if let Some(sidebar) = explicit_sidebar {
-        format!(
-            "<aside class=\"{sidebar_class}\" data-project=\"{}\" \
-             data-target=\"{}\"><details open><summary>Browse \
-             documentation</summary>{}</details>{rail_handle}</aside>",
-            esc(plan.project.as_str()),
-            esc(plan.target.as_str()),
-            match &integrated_outline {
-                Some(outline) => outline.place(&sidebar),
-                None => sidebar,
-            } + &quality_item
+        let content = match &integrated_outline {
+            Some(outline) => outline.place(&sidebar),
+            None => sidebar,
+        } + &quality_item;
+        super::sidebar_panel::render(
+            plan,
+            &content,
+            super::sidebar_panel::Layout::Standard {
+                sections: header.chrome.sidebar_sections(),
+            },
+            rail_handle,
         )
     } else if project_page && !header.chrome.project_navigation() {
         String::new()
@@ -289,14 +285,15 @@ pub(super) fn render(
              aria-label=\"Project\">{navigation}</nav>"
         )
     } else {
-        format!(
-            "<aside class=\"site-navigation\" data-project=\"{}\" \
-             data-target=\"{}\"><details open><summary>Browse \
-             documentation</summary><nav \
-             aria-label=\"Documentation\">{navigation}</nav>{quality_item}</\
-             details>{rail_handle}</aside>",
-            esc(plan.project.as_str()),
-            esc(plan.target.as_str())
+        let content = format!(
+            "<nav aria-label=\"Documentation\">{navigation}</\
+             nav>{quality_item}"
+        );
+        super::sidebar_panel::render(
+            plan,
+            &content,
+            super::sidebar_panel::Layout::Standard { sections: false },
+            rail_handle,
         )
     };
     let search_dialog = if header.chrome.search() {

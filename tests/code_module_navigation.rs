@@ -86,16 +86,19 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
             .split("data-section=\"https://ekgf.org/ontology/grapharch#CodeChapter\">")
             .nth(1)
             .unwrap()
-            .split("<p class=\"repository-eyebrow\">")
+            .split("<p class=\"sidebar-heading\">")
             .find(|group| group.contains(">Modules</a></p>"))
             .unwrap()
             .split("</nav>")
             .next()
             .unwrap();
         assert!(
-            tree.starts_with("<a href=") &&
+            tree.starts_with("<a class=\"sidebar-link\" href=") &&
                 tree.contains("code/modules/\"") &&
-                tree.contains("<nav aria-label=\"Modules\"><ul><li>"),
+                tree.contains(
+                    "<nav aria-label=\"Modules\"><ul \
+                     class=\"sidebar-tree\"><li class=\"sidebar-item\">"
+                ),
             "Modules heading must link to overview: {tree}"
         );
         assert_eq!(
