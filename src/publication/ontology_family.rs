@@ -211,16 +211,10 @@ pub async fn collect_discovered_from(
         FamilySource::Directory(path) | FamilySource::LocalRepository(path) => {
             let root = async_fs_io::canonicalize(path).await?;
             let paths = discover(&root).await?;
-            let hint_path = hints_path.map(Path::to_owned);
-            let read_root = root.clone();
-            let hints = tokio::task::spawn_blocking(move || {
-                super::collect::git::hints::discover_files(
-                    &read_root,
-                    &paths,
-                    hint_path.as_deref(),
-                )
-            })
-            .await??;
+            let hints = super::collect::git::hints::discover_files(
+                &root, &paths, hints_path,
+            )
+            .await?;
             let targets = hints.select(selection)?;
             collect_from_optional(
                 dataset,
