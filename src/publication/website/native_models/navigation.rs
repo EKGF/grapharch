@@ -11,15 +11,16 @@ use {
     anyhow::{Result, ensure},
     oxrdf::{Literal, NamedNode, Term},
 };
-pub(super) struct Placement {
+pub(super) struct Placement<'a> {
+    view:    &'a RevisionView,
     profile: NamedNode,
     primary: Option<NamedNode>,
     parent:  Option<NamedNode>,
     order:   u32,
 }
-impl Placement {
+impl<'a> Placement<'a> {
     pub async fn read(
-        view: &RevisionView,
+        view: &'a RevisionView,
         processor: &NamedNode,
     ) -> Result<Option<Self>> {
         let Some(profile) =
@@ -77,7 +78,13 @@ impl Placement {
             .has_type(&primary, "Navigation")
             .await?
             .then_some(primary);
-        Ok(Some(Self { profile, primary, parent, order }))
+        Ok(Some(Self {
+            view,
+            profile,
+            primary,
+            parent,
+            order,
+        }))
     }
 
     pub async fn write(
@@ -85,7 +92,6 @@ impl Placement {
         stream: &mut ContributionStream,
         processor: &NamedNode,
         page: &Page,
-        view: &RevisionView,
     ) -> Result<()> {
         let tree = identity("directory-navigation", &[
             self.profile.as_str(),
@@ -107,7 +113,7 @@ impl Placement {
             q(
                 &entry,
                 "order",
-                Literal::from(self.page_order(page, view).await?),
+                Literal::from(self.page_order(page).await?),
             ),
         ] {
             stream.write(quad).await?;
@@ -128,11 +134,7 @@ impl Placement {
         Ok(())
     }
 
-    async fn page_order(
-        &self,
-        page: &Page,
-        view: &RevisionView,
-    ) -> Result<u32> {
+    async fn page_order(&self, page: &Page) -> Result<u32> {
         if page.parent.is_some() {
             return Ok(page.order);
         }
@@ -152,7 +154,7 @@ impl Placement {
             self.profile.as_str(),
             &source,
         ]);
-        let Some(order) = view.optional(&slot, "order").await? else {
+        let Some(order) = self.view.optional(&slot, "order").await? else {
             return Ok(self.order);
         };
         crate::publication::validation::unsigned(
