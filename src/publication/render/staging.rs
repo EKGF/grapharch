@@ -3,12 +3,20 @@
 use {
     super::file_release::FileRelease,
     anyhow::Result,
-    std::path::{Path, PathBuf},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
     uuid::Uuid,
 };
 
 pub(super) struct Staging {
     pub path: PathBuf,
+    cleanup:  Arc<Cleanup>,
+}
+
+struct Cleanup {
+    path: PathBuf,
 }
 
 impl Staging {
@@ -16,7 +24,27 @@ impl Staging {
         let path = destination
             .with_file_name(format!(".grapharch-stage-{}", Uuid::new_v4()));
         async_fs_io::create_dir(&path).await?;
-        Ok(Self { path })
+        Ok(Self {
+            cleanup: Arc::new(Cleanup { path: path.clone() }),
+            path,
+        })
+    }
+
+    /// Run native work against this stage through the filesystem SDK.
+    pub async fn with_native<T: Send + 'static>(
+        &self,
+        operation: impl FnOnce(&async_fs_io::BlockingFs, &Path) -> Result<T>
+        + Send
+        + 'static,
+    ) -> Result<T> {
+        let cleanup = self.cleanup.clone();
+        async_fs_io::with_blocking_fs(move |filesystem| {
+            // Native work survives cancellation of its awaiter. Keep cleanup
+            // ownership in the job until its last filesystem operation ends.
+            let _cleanup = cleanup;
+            operation(filesystem, &_cleanup.path)
+        })
+        .await
     }
 
     /// Remove whatever remains of the stage after `outcome`, then return
@@ -54,7 +82,7 @@ impl Staging {
     }
 }
 
-impl Drop for Staging {
+impl Drop for Cleanup {
     fn drop(&mut self) {
         let path = self.path.clone();
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
@@ -79,10 +107,14 @@ mod tests {
     #[tokio::test]
     async fn a_failed_cleanup_keeps_the_publication_error_as_the_cause()
     -> Result<()> {
-        let root = tempfile::tempdir()?;
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
         // A file in place of the stage directory cannot be removed as one.
-        let stage = Staging { path: root.path().join("stage") };
-        std::fs::write(&stage.path, b"not a directory")?;
+        let path = root.path().join("stage");
+        let stage = Staging {
+            cleanup: Arc::new(Cleanup { path: path.clone() }),
+            path,
+        };
+        async_fs_io::write_bytes(&stage.path, b"not a directory").await?;
         let error = stage
             .finish::<()>(Err(anyhow::anyhow!("book worker failed")))
             .await
@@ -96,14 +128,84 @@ mod tests {
             format!("{error:#}").contains("cannot remove publication stage"),
             "{error:#}"
         );
+        root.remove().await?;
         Ok(())
     }
 
     #[tokio::test]
     async fn a_promoted_stage_is_already_gone() -> Result<()> {
-        let root = tempfile::tempdir()?;
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
         let stage = Staging::new(&root.path().join("destination")).await?;
-        std::fs::remove_dir(&stage.path)?;
-        stage.finish(Ok(())).await
+        async_fs_io::remove_dir_all(&stage.path).await?;
+        stage.finish(Ok(())).await?;
+        root.remove().await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod cancellation_tests {
+    use super::*;
+
+    async fn wait_until_absent(path: &Path) -> Result<()> {
+        while async_fs_io::try_exists(path).await? {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cancelled_awaiter_keeps_the_stage_until_native_work_finishes()
+    -> Result<()> {
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let stage = Staging::new(&root.path().join("published")).await?;
+        let path = stage.path.clone();
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let (finished_tx, finished_rx) = tokio::sync::oneshot::channel();
+        let (continue_tx, continue_rx) = std::sync::mpsc::channel();
+        let task = tokio::spawn(async move {
+            stage
+                .with_native(move |filesystem, path| {
+                    started_tx.send(()).unwrap();
+                    continue_rx.recv().unwrap();
+                    let result = filesystem
+                        .write_bytes(path.join("completed"), b"complete");
+                    let _ = finished_tx.send(result.is_ok());
+                    result.map_err(Into::into)
+                })
+                .await
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(3), started_rx)
+            .await??;
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        let kept_during_work = tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            wait_until_absent(&path),
+        )
+        .await
+        .is_err();
+        continue_tx.send(())?;
+        let completed = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            finished_rx,
+        )
+        .await??;
+        let removed_after_work = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            wait_until_absent(&path),
+        )
+        .await;
+        root.remove().await?;
+        assert!(
+            kept_during_work,
+            "stage was removed before native work finished"
+        );
+        assert!(
+            completed,
+            "native work lost its staging directory"
+        );
+        removed_after_work??;
+        Ok(())
     }
 }

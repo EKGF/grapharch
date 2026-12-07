@@ -577,7 +577,7 @@ impl Publisher {
             )
             .await?;
             if !files::promote(
-                stage.path.clone(),
+                &stage,
                 destination.clone(),
                 ticket,
                 self.coordination.clone(),
