@@ -123,7 +123,7 @@ async fn layout(
     style: crate::publication::theme::Builtin,
     label: &str,
 ) -> Result<PagedDocument> {
-    let root = tempfile::tempdir()?;
+    let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
     let theme = crate::publication::theme::catalogue_typst(style).await?;
     let source = format!(
         "#let ga-accent = rgb(\"#2b5f9f\")\n{theme}#let ga-title = \"Ribbon \
@@ -133,11 +133,13 @@ async fn layout(
          Chapter\nBody.\n",
         include_str!("../typst/theme.typ")
     );
-    std::fs::write(root.path().join("main.typ"), source)?;
+    async_fs_io::write_bytes(root.path().join("main.typ"), source.as_bytes())
+        .await?;
     let assets = Assets::load().await?;
     let path = root.path().to_owned();
-    tokio::task::spawn_blocking(move || {
+    let document = async_fs_io::with_blocking_fs(move |filesystem| {
         let world = DocumentWorld {
+            filesystem,
             root: path,
             assets,
             main: FileId::new(RootedPath::new(
@@ -151,7 +153,9 @@ async fn layout(
                 anyhow::anyhow!("Typst compilation failed: {diagnostics:?}")
             })
     })
-    .await?
+    .await;
+    root.remove().await?;
+    document
 }
 
 #[tokio::test]
