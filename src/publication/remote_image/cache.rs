@@ -10,10 +10,7 @@ use {
     oxrdf::{Literal, NamedNode, NamedOrBlankNode, Term, Triple},
     oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
     sha2::{Digest, Sha256},
-    std::{
-        ffi::OsString,
-        path::{Path, PathBuf},
-    },
+    std::{ffi::OsString, path::PathBuf},
 };
 
 const DCT: &str = "http://purl.org/dc/terms/";
@@ -150,7 +147,7 @@ impl RemoteImageCache {
         let fetched = Utc::now();
         async_fs_io::ensure_dir(self.dir.join("blobs")).await?;
         async_fs_io::ensure_dir(self.dir.join("sources")).await?;
-        write_atomic(&self.blob(&digest), bytes).await?;
+        async_fs_io::atomic_write(self.blob(&digest), bytes).await?;
         let subject = NamedNode::new(format!("urn:sha256:{digest}"))?;
         let mut serializer = RdfSerializer::from_format(RdfFormat::NTriples)
             .for_writer(Vec::new());
@@ -184,20 +181,14 @@ impl RemoteImageCache {
                 object,
             ))?;
         }
-        write_atomic(&self.record(url), &serializer.finish()?).await?;
+        let record = serializer.finish()?;
+        async_fs_io::atomic_write(self.record(url), record.as_slice()).await?;
         Ok(CachedImage {
             bytes: bytes.to_vec(),
             mime: mime.to_owned(),
             fetched,
         })
     }
-}
-
-async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
-    async_fs_io::write_bytes(&temporary, bytes).await?;
-    async_fs_io::rename(&temporary, path).await?;
-    Ok(())
 }
 
 #[cfg(test)]
@@ -302,6 +293,41 @@ mod tests {
             ),
             "{error:#}"
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn concurrent_writers_can_store_the_same_image() -> anyhow::Result<()>
+    {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let cache = RemoteImageCache::at(directory.path());
+        let url = "https://images.example.test/concurrent.png";
+        let mut writers = tokio::task::JoinSet::new();
+        // bounded: sixteen concurrent writers for one small cache entry.
+        for _ in 0..16 {
+            let cache = cache.clone();
+            writers.spawn(async move {
+                cache
+                    .store(url, b"cached bytes", "image/png")
+                    .await
+                    .map(|_| ())
+            });
+        }
+        // bounded: at most one error per fixture writer.
+        let mut failures = Vec::new();
+        while let Some(result) = writers.join_next().await {
+            if let Err(error) = result? {
+                failures.push(error.to_string());
+            }
+        }
+        let stored = cache.lookup(url).await?;
+        directory.remove().await?;
+        assert!(
+            failures.is_empty(),
+            "concurrent cache writes failed: {failures:?}"
+        );
+        assert_eq!(stored.unwrap().bytes, b"cached bytes");
         Ok(())
     }
 
