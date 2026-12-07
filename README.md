@@ -17,6 +17,7 @@ locally and in CI.
 |---|---|
 | Install GraphArch and build your first publication | [Getting started](https://ekgf.github.io/grapharch/usage/getting-started/) |
 | Build and publish documentation with the GitHub Action | [GitHub Actions](https://ekgf.github.io/grapharch/usage/github-actions/) |
+| Build and publish to GitHub Pages in one step | [EKGF/grapharch-ghpages](https://github.com/EKGF/grapharch-ghpages) |
 | Publish an ontology family | [Ontology families](https://ekgf.github.io/grapharch/usage/ontology-families/) |
 | Publish a specification, companion website, and PDF | [Publication families](https://ekgf.github.io/grapharch/usage/publication-families/) |
 | Generate a documentation website | [Self-hosted documentation](https://ekgf.github.io/grapharch/usage/self-hosting/) |

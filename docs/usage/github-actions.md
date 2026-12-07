@@ -28,11 +28,11 @@ repository without a source commit. After checking out your repository, add:
     output: build/docs
 ```
 
-The action is listed on the GitHub Marketplace as
-[grapharch-ghpages](https://github.com/marketplace/actions/grapharch-ghpages).
-The Marketplace listing shows it as `EKGF/grapharch@<ref>`, which is the
-same action: the `.github/actions/grapharch` path above passes every input to
-`EKGF/grapharch@latest`.
+The one-step build examples use `EKGF/grapharch/.github/actions/grapharch@latest`.
+To build and publish to GitHub Pages in one step, use
+[`EKGF/grapharch-ghpages@v0`](https://github.com/EKGF/grapharch-ghpages#readme),
+listed on the
+[GitHub Marketplace](https://github.com/marketplace/actions/grapharch-ghpages).
 
 Every run resolves the latest published, non-draft, non-prerelease release and
 its exact tag commit independently of the action checkout. The installer verifies

@@ -28,16 +28,10 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertIn("cancel-in-progress: true", header)
 
     def test_shared_action_exposes_the_publication_contract(self):
-        root = WORKFLOW.parents[2]
-        original = (root / "action.yml").read_text()
-        shared = (root / ".github/actions/grapharch/action.yml").read_text()
-        inputs = original.split("inputs:\n", 1)[1].split("outputs:\n", 1)[0]
-        outputs = original.split("outputs:\n", 1)[1].split("branding:\n", 1)[0]
-        self.assertIn(inputs, shared)
-        for name in re.findall(r"(?m)^  ([\w-]+):", inputs):
-            self.assertIn(f"{name}: ${{{{ inputs.{name} }}}}", shared)
-        for name in re.findall(r"(?m)^  ([\w-]+):", outputs):
-            self.assertIn(f"{name}:\n    value: ${{{{ steps.grapharch.outputs.{name} }}}}", shared)
+        shared = (WORKFLOW.parents[1] / "actions/grapharch/action.yml").read_text()
+        outputs = shared.split("outputs:\n", 1)[1].split("runs:\n", 1)[0]
+        for name in ("publication-path", "pdf-path", "kg-path"):
+            self.assertIn(f"{name}:\n    value: ${{{{ steps.build.outputs.{name} }}}}", outputs)
 
     def test_latest_ref_only_advances_from_main_without_force(self):
         workflow = (WORKFLOW.parent / "advance-latest-action.yml").read_text()

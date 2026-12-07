@@ -56,7 +56,8 @@ class ActionCheckout:
 
     @classmethod
     def from_environment(cls):
-        return cls(os.environ['GITHUB_ACTION_PATH'])
+        # The action lives in .github/actions/grapharch; this script's checkout is the root.
+        return cls(Path(__file__).resolve().parents[1])
 
     def version(self):
         manifest = tomllib.loads((self.path / 'Cargo.toml').read_text(encoding='utf-8'))

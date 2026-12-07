@@ -147,7 +147,7 @@ class ActionStep(unittest.TestCase):
             (root / 'Cargo.toml').write_text('[package]\nversion = "0.2.8"\n')
             outputs = root / 'outputs'
             environment = {
-                'GITHUB_ACTION_PATH': str(root), 'GITHUB_OUTPUT': str(outputs),
+                'GITHUB_OUTPUT': str(outputs),
                 'GRAPHARCH_SOURCE_REVISION': ''}
             with patch.dict(os.environ, environment), patch.object(selection.EngineSelection, 'resolve',
                     return_value=selection.EngineSelection('release', '0.2.99', RELEASE)):
@@ -156,16 +156,21 @@ class ActionStep(unittest.TestCase):
                              f'kind=release\nversion=0.2.99\nrevision={RELEASE}\n')
 
 
+    def test_checkout_is_the_repository_root_of_the_script_not_the_action_path(self):
+        with patch.dict(os.environ, {'GITHUB_ACTION_PATH': str(ROOT / '.github/actions/grapharch')}):
+            self.assertEqual(selection.ActionCheckout.from_environment().path, ROOT)
+
+
 class ActionMetadata(unittest.TestCase):
     def steps(self):
-        action = (ROOT / 'action.yml').read_text()
+        action = (ROOT / '.github/actions/grapharch/action.yml').read_text()
         body = action.split('\nruns:\n', 1)[1].split('\n  steps:\n', 1)[1]
         # Comment lines between steps belong to no step.
         body = re.sub(r'(?m)^ *#.*\n', '', body)
         return [step for step in re.split(r'(?m)^    - ', body) if step.strip()]
 
     def test_release_install_uses_the_fresh_selection_and_has_no_version_pin_input(self):
-        action = (ROOT / 'action.yml').read_text()
+        action = (ROOT / '.github/actions/grapharch/action.yml').read_text()
         inputs = action.split('\noutputs:\n', 1)[0]
         self.assertNotIn('  version:', inputs)
         self.assertNotIn('  expected-revision:', inputs)
@@ -176,11 +181,22 @@ class ActionMetadata(unittest.TestCase):
         self.assertIn('GRAPHARCH_EXPECTED_REVISION: ${{ steps.select.outputs.revision }}', install)
 
     def test_action_scripts_never_write_bytecode_into_the_identified_checkout(self):
-        action = (ROOT / 'action.yml').read_text()
+        action = (ROOT / '.github/actions/grapharch/action.yml').read_text()
         invocations = re.findall(r'python[^\n]*\$GITHUB_ACTION_PATH', action)
         self.assertTrue(invocations)
         for invocation in invocations:
             self.assertTrue(invocation.startswith('python -B "'), invocation)
+
+    def test_scripts_resolve_from_the_repository_root_and_the_action_is_not_a_listing(self):
+        action = (ROOT / '.github/actions/grapharch/action.yml').read_text()
+        self.assertFalse((ROOT / 'action.yml').exists())
+        self.assertTrue(action.startswith('name: GraphArch\n'))
+        self.assertNotIn('branding:', action)
+        scripts = re.findall(r'\$GITHUB_ACTION_PATH/([^"]+)"', action)
+        self.assertTrue(scripts)
+        for script in scripts:
+            self.assertTrue(script.startswith('../../../packaging/'), script)
+            self.assertTrue((ROOT / '.github/actions/grapharch' / script).resolve().is_file(), script)
 
 
 if __name__ == '__main__':
