@@ -1,0 +1,13 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+<https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/> a owl:Ontology ; rdfs:label "Relations"@en ;
+    dct:description "Relations, reduced for a test."@en ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    dct:issued "2026-12-01" .
+<https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/Relation> a owl:Class ; rdfs:label "Relation"@en ;
+    rdfs:comment "A Relation."@en ;
+    rdfs:isDefinedBy <https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/> .
+<https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/Role> a owl:Class ; rdfs:label "Role"@en ;
+    rdfs:comment "A Role."@en ;
+    rdfs:isDefinedBy <https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/> .

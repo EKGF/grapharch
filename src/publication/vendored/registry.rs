@@ -1,7 +1,11 @@
 //! The known vocabularies GraphArch recognises, as the shipped registry data
 //! describes them.
 use {
-    super::{canonical::CanonicalHash, term_digest::TermDigests},
+    super::{
+        canonical::CanonicalHash,
+        family::{VocabularyFamily, VocabularyModule},
+        term_digest::TermDigests,
+    },
     crate::publication::{
         reference::{
             NamespaceTarget,
@@ -26,6 +30,10 @@ pub(super) const DIGESTS: &str =
 pub(crate) struct Registry {
     // bounded: the shipped registry.
     pub(super) vocabularies: Vec<KnownVocabulary>,
+    // bounded: the shipped registry.
+    pub(super) families:     Vec<VocabularyFamily>,
+    // bounded: the shipped registry.
+    pub(super) modules:      Vec<VocabularyModule>,
 }
 
 /// One well-known vocabulary.

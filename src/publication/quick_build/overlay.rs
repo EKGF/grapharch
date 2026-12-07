@@ -14,6 +14,7 @@ use {
     crate::publication::{
         disabled_renderers::DisabledRenderers,
         document::class_diagram::ClassDiagrams,
+        quick_build::pdf_grouping::PdfPolicy,
         theme::{Builtin, Lineage},
         view::RevisionView,
         website::exclusions::SourceExclusions,
@@ -33,6 +34,7 @@ pub(super) struct SiteOverlay {
     exclusions:     SourceExclusions,
     class_diagrams: ClassDiagrams,
     disabled:       DisabledRenderers,
+    pdf:            PdfPolicy,
     /// The `ga:maxReferenceSubjects` bound, when the overlay sets one.
     subjects:       super::subject_bound::SubjectBound,
     /// The overlay's `dct:title`, replacing the discovered site title.
@@ -143,6 +145,7 @@ impl SiteOverlay {
             exclusions: SourceExclusions::read(root, view, node).await?,
             class_diagrams: ClassDiagrams::for_profile(view, node).await?,
             disabled: DisabledRenderers::read(view, node).await?,
+            pdf: PdfPolicy::read(view, node).await?,
             subjects: super::subject_bound::SubjectBound::read(view, node)
                 .await?,
         })
@@ -177,6 +180,9 @@ impl SiteOverlay {
     /// The renderers the overlay turns off, for the generated website and
     /// every specification it generates.
     pub(super) fn disabled(&self) -> DisabledRenderers { self.disabled }
+
+    /// How the site groups its ontology PDFs.
+    pub(super) fn pdf(&self) -> PdfPolicy { self.pdf }
 
     pub(super) fn subjects(&self) -> super::subject_bound::SubjectBound {
         self.subjects

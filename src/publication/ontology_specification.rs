@@ -30,7 +30,10 @@ mod dependencies;
 mod policy;
 mod structure;
 use structure::{placement, q};
-pub(crate) use {artifacts::RenderedSpecification, policy::SourcePolicy};
+pub(crate) use {
+    artifacts::{PdfDestination, RenderedSpecification},
+    policy::SourcePolicy,
+};
 
 /// Build every configured specification. `members` gives, for an
 /// `ga:ontologySource` path, the other files whose terms belong to its
@@ -114,7 +117,14 @@ async fn build(
     )
     .text(target, "destination")
     .await?;
-    rendered.retain(project, &destination, None, writer).await
+    rendered
+        .retain(
+            project,
+            &destination,
+            PdfDestination::Beside,
+            writer,
+        )
+        .await
 }
 
 /// One ontology specification documented and rendered from an already

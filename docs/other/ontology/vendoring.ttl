@@ -196,6 +196,34 @@ ga:Publish a owl:NamedIndividual , ga:VendoredOntologiesMode ;
     skos:definition "Vendored ontologies are still listed apart, and the site also republishes each with a specification at spec/<slug>/ and a PDF at pdf/<slug>.pdf, marked as republished from its publisher; their terms link to the republished copy."@en ;
     dct:description "Vendored ontologies are still listed apart, and the site also republishes each with a specification at spec/<slug>/ and a PDF at pdf/<slug>.pdf, marked as republished from its publisher; their terms link to the republished copy."@en .
 
+ga:VocabularyFamily a owl:Class ;
+    rdfs:label "Vocabulary family"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A published library of related vocabularies, such as FIBO or the OMG Commons ontology library, whose ontologies a site can publish in one PDF."@en ;
+    dct:description "A published library of related vocabularies, such as FIBO or the OMG Commons ontology library, whose ontologies a site can publish in one PDF."@en .
+
+ga:VocabularyModule a owl:Class ;
+    rdfs:label "Vocabulary module"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A module of a vocabulary family, such as FIBO Foundations, identified by the IRI namespace its ontologies share."@en ;
+    dct:description "A module of a vocabulary family, such as FIBO Foundations, identified by the IRI namespace its ontologies share."@en .
+
+ga:moduleNamespace a owl:DatatypeProperty ;
+    rdfs:label "Module namespace"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the IRI prefix shared by every ontology of a vocabulary module."@en ;
+    dct:description "Gives the IRI prefix shared by every ontology of a vocabulary module."@en;
+    rdfs:domain ga:VocabularyModule ;
+    rdfs:range xsd:string .
+
+ga:moduleFamily a owl:ObjectProperty ;
+    rdfs:label "Module family"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the vocabulary family a module belongs to."@en ;
+    dct:description "Gives the vocabulary family a module belongs to."@en;
+    rdfs:domain ga:VocabularyModule ;
+    rdfs:range ga:VocabularyFamily .
+
 ga:vendoredOntologies a owl:ObjectProperty ;
     rdfs:label "Vendored ontologies"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

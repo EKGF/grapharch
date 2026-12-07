@@ -1,0 +1,13 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+<https://example.test/harbour/> a owl:Ontology ; rdfs:label "Harbour ontology"@en ;
+    dct:description "Harbour ontology, reduced for a test."@en ;
+    dct:license <https://opensource.org/licenses/MIT> ;
+    dct:issued "2026-12-01" .
+<https://example.test/harbour/Vessel> a owl:Class ; rdfs:label "Vessel"@en ;
+    rdfs:comment "A Vessel."@en ;
+    rdfs:isDefinedBy <https://example.test/harbour/> .
+<https://example.test/harbour/Berth> a owl:Class ; rdfs:label "Berth"@en ;
+    rdfs:comment "A Berth."@en ;
+    rdfs:isDefinedBy <https://example.test/harbour/> .

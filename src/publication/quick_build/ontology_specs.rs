@@ -14,6 +14,7 @@ use {
         },
         ontology_membership::PageNote,
         ontology_summary::{OntologySummary, date},
+        pdf_grouping::{PdfPolicy, SitePdfs},
     },
     crate::publication::{
         RDF_TYPE,
@@ -21,7 +22,11 @@ use {
         dataset::{Dataset, Stage, identity},
         disabled_renderers::DisabledRenderers,
         document::generated_topic::GeneratedTopics,
-        ontology_specification::{SourcePolicy, SpecificationBuild},
+        ontology_specification::{
+            PdfDestination,
+            SourcePolicy,
+            SpecificationBuild,
+        },
         pdf_name::Slug,
         reference::{
             NamespaceTarget,
@@ -29,6 +34,7 @@ use {
             TermNamespace,
             TermPage,
         },
+        stable_route::PdfRoute,
         term,
         view::RevisionView,
         writer::GraphWriter,
@@ -56,6 +62,8 @@ pub(crate) struct HostSite<'a> {
     /// The renderers the site's overlay turns off, which the specification
     /// turns off too.
     pub(crate) disabled: DisabledRenderers,
+    /// How the site groups its ontology PDFs.
+    pub(crate) pdf:      PdfPolicy,
 }
 
 /// Summarise each discovered ontology on its page and publish the
@@ -198,13 +206,20 @@ pub(super) async fn publish(
     }
     stream.complete().await?;
     let term_targets = Arc::new(term_targets(ontologies)?);
-    for home in ontologies {
+    // Grouped PDFs are rendered first: a member's specification links its
+    // group's PDF only once the group has one.
+    let mut pdfs = SitePdfs::decide(ontologies, site).await?;
+    pdfs.render(project.as_str(), writer, ontologies, site)
+        .await?;
+    pdfs.record(dataset, writer, project).await?;
+    for (index, home) in ontologies.iter().enumerate() {
         if let Readiness::Ready(metadata) = &home.readiness {
             DiscoveredSpecification {
                 home,
                 metadata,
                 site,
                 term_targets: &term_targets,
+                group_pdf: pdfs.group_route(index),
             }
             .publish(project.as_str(), writer)
             .await?;
@@ -344,6 +359,8 @@ struct DiscoveredSpecification<'a> {
     metadata:     &'a SpecificationMetadata,
     site:         HostSite<'a>,
     term_targets: &'a Arc<NamespaceTargets>,
+    /// The grouped PDF that covers the ontology, instead of one of its own.
+    group_pdf:    Option<PdfRoute>,
 }
 
 impl DiscoveredSpecification<'_> {
@@ -413,7 +430,7 @@ impl DiscoveredSpecification<'_> {
                     target:       &target,
                     collector:    &source,
                     policy:       SourcePolicy::Discovered { status: &status },
-                    pdf_link:     Some(self.home.pdf_href()),
+                    pdf_link:     Some(self.pdf_href()),
                     term_targets: Some(self.term_targets),
                 }
                 .render(),
@@ -423,14 +440,32 @@ impl DiscoveredSpecification<'_> {
         .await;
         drop(writer);
         worker.await??;
+        let own_pdf = self.home.pdf_route();
         result?
             .retain(
                 site,
                 &self.home.specification_route(),
-                Some(&self.home.pdf_route()),
+                match &self.group_pdf {
+                    // The group's PDF replaces the ontology's own.
+                    Some(_) => PdfDestination::Omitted,
+                    None => PdfDestination::Route(&own_pdf),
+                },
                 site_writer,
             )
             .await
+    }
+
+    /// The link to the PDF edition from the specification's pages: its
+    /// group's PDF, else its own.
+    fn pdf_href(&self) -> String {
+        match &self.group_pdf {
+            Some(route) => {
+                let depth =
+                    self.home.specification_route().matches('/').count() + 1;
+                route.href(&"../".repeat(depth))
+            },
+            None => self.home.pdf_href(),
+        }
     }
 
     /// The specification target's definitions: the publication metadata the
