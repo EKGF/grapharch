@@ -86,9 +86,11 @@ source. Exclude the legacy generated overview Markdown from collection when
 replacing it at the same route; the authoritative RDF remains the only source
 for the taxonomy facts.
 
-Native documentors participate in a sidebar only when they explicitly declare
-`ga:navigationProfile`. The model retains its parent hierarchy; `ga:order`
-positions the root after or among authored entries (default: 1000000).
+Native documentors participate in navigation when they explicitly declare
+`ga:navigationProfile`. When directory navigation supplies primary tabs for
+that profile, the model joins both the primary and sidebar trees. Its nested
+pages activate the model tab directly. The model retains its parent hierarchy;
+`ga:order` positions the root after or among authored entries (default: 1000000).
 For an overview within an existing Introduction section, use
 `ga:navigationParentPath "intro"` with the same profile as the directory
 navigation collector. This references the collected section entry, not a
