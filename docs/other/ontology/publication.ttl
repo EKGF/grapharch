@@ -3767,7 +3767,7 @@ ga:Umbrella a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A family of projects whose websites are grouped under one parent site, such as a community or suite, with the parent's identity and the list of its member projects."@en ;
     dct:description "A family of projects whose websites are grouped under one parent site, such as a community or suite, with the parent's identity and the list of its member projects."@en ;
-    skos:scopeNote "An umbrella has a dct:title, exactly one ga:brandLogo, optional ga:headerLink entries and up to four ga:identityMark partner badges, and one to twenty-four ga:umbrellaMember projects. A website selecting it shows a two-level header: a slim parent strip with the brand, links, a project switcher and the badges, above the site's own bar with its title, sections and controls. Missing or invalid umbrella data fails the build; nothing is defaulted."@en .
+    skos:scopeNote "An umbrella has a dct:title, exactly one ga:brandLogo, optional ga:headerLink entries and up to four ga:identityMark partner badges, and one to twenty-four ga:umbrellaMember projects. A website selecting it shows a two-level header: a slim parent strip with the brand, links and badges, above the site's own bar where its title opens the project switcher alongside its sections and controls. Missing or invalid umbrella data fails the build; nothing is defaulted."@en .
 
 ga:umbrella a owl:ObjectProperty ;
     rdfs:label "Website umbrella"@en ;

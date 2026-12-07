@@ -134,8 +134,7 @@ impl Umbrella {
         Ok(members)
     }
 
-    /// The slim parent strip: the umbrella's brand, its links, the project
-    /// switcher with the publishing project marked, and its partner marks.
+    /// The parent strip carries the shared brand, links and partner marks.
     pub fn strip_html(&self, prefix: &str) -> String {
         let title = esc(&self.title);
         let links = self.links.html(prefix);
@@ -147,6 +146,17 @@ impl Umbrella {
                  aria-label=\"{title}\">{links}</nav>"
             )
         };
+        format!(
+            "<div class=\"umbrella-bar\"><div \
+             class=\"header-grid\">{brand}{links}<div \
+             class=\"umbrella-marks\">{marks}</div></div></div>",
+            brand = self.identity.brand_html(prefix),
+            marks = self.identity.marks_html(prefix),
+        )
+    }
+
+    /// The lower-row site title opens the umbrella's project switcher.
+    pub fn switcher_html(&self, title: &str, prefix: &str) -> String {
         let members = self
             .members
             .iter()
@@ -156,15 +166,11 @@ impl Umbrella {
             })
             .collect::<String>();
         format!(
-            "<div class=\"umbrella-bar\"><div \
-             class=\"header-grid\">{brand}{links}<div \
-             class=\"umbrella-tools\"><details \
-             class=\"umbrella-projects\"><summary>{title} \
-             projects</summary><ul aria-label=\"{title} \
-             projects\">{members}</ul></details><div \
-             class=\"umbrella-marks\">{marks}</div></div></div></div>",
-            brand = self.identity.brand_html(prefix),
-            marks = self.identity.marks_html(prefix),
+            "<details class=\"umbrella-projects\"><summary \
+             class=\"site-title\"><span>{title}</span></summary><ul \
+             aria-label=\"{umbrella} projects\">{members}</ul></details>",
+            title = esc(title),
+            umbrella = esc(&self.title),
         )
     }
 

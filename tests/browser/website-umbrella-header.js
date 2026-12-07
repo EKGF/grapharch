@@ -104,11 +104,16 @@ async (page) => {
   // The project switcher marks the current project and closes on Escape.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(start);
-  const switcher = page.locator('.umbrella-projects');
-  await switcher.locator('summary').click();
+  const switcher = page.locator('.site-bar .umbrella-projects');
+  const title = switcher.locator('summary.site-title');
+  check(await title.isVisible(), 'Site title opens the project switcher');
+  check(await page.locator('.umbrella-bar .umbrella-projects').count() === 0, 'The parent strip has no duplicate switcher');
+  await title.focus();
+  await page.keyboard.press('Enter');
   check(await switcher.locator('a[aria-current]').count() === 1, 'Exactly one current project');
   await page.keyboard.press('Escape');
   check(!await switcher.evaluate(node => node.open), 'Escape closes the project switcher');
+  check(await title.evaluate(node => node === document.activeElement), 'Escape returns focus to the title');
   // Narrow screens fold the sections and the strip into one drawer.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(start);
@@ -117,10 +122,16 @@ async (page) => {
   await toggle.focus();
   await page.keyboard.press('Enter');
   check(await toggle.getAttribute('aria-expanded') === 'true', 'Drawer toggle reports its state');
-  check(await page.locator('.umbrella-projects li').first().isVisible(), 'Drawer lists the member projects');
+  check(!await switcher.locator('li').first().isVisible(), 'The project list stays separate from site navigation');
   check(await page.locator('.site-bar .primary-navigation a').first().isVisible(), 'Drawer lists the sections');
   await page.keyboard.press('Escape');
   check(await toggle.getAttribute('aria-expanded') === 'false', 'Escape closes the drawer');
   check(await toggle.evaluate(node => node === document.activeElement), 'Escape restores focus to the toggle');
+  await title.click();
+  check(await switcher.locator('li').first().isVisible(), 'Mobile title opens the project list');
+  const menu = await switcher.locator('ul').boundingBox();
+  check(menu.x >= 0 && menu.x + menu.width <= 390, 'Project list fits on the mobile screen');
+  await page.keyboard.press('Escape');
+  check(await title.evaluate(node => node === document.activeElement), 'Mobile Escape restores focus to the title');
   return results;
 }

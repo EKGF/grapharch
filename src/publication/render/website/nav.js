@@ -101,17 +101,19 @@
     else delete header.dataset.drawer;
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    // The drawer lists every member project; the desktop switcher is a menu.
-    if (projects) projects.open = open && narrow.matches;
+    if (open && projects) projects.open = false;
   };
   toggle.addEventListener('click', () => setDrawer(header.dataset.drawer !== 'open'));
+  projects?.querySelector('summary')?.addEventListener('click', () => {
+    if (header.dataset.drawer === 'open') setDrawer(false);
+  });
   narrow.addEventListener('change', () => { if (!narrow.matches) setDrawer(false); });
   addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    if (projects?.open && !narrow.matches) { projects.open = false; projects.querySelector('summary').focus(); }
+    if (projects?.open) { projects.open = false; projects.querySelector('summary').focus(); }
     else if (header.dataset.drawer === 'open') { setDrawer(false); toggle.focus(); }
   });
   addEventListener('click', event => {
-    if (projects?.open && !narrow.matches && !projects.contains(event.target)) projects.open = false;
+    if (projects?.open && !projects.contains(event.target)) projects.open = false;
   });
 })();
