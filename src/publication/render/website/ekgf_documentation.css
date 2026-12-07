@@ -77,7 +77,8 @@ html body.ekgf-documentation .tab-sidebar ul ul{margin:0 0 0 .6rem;padding:0;bor
 html body.ekgf-documentation .tab-sidebar a,html body.ekgf-documentation .tab-sidebar summary>span{display:block;padding:.3rem 0;border-radius:0;color:var(--ink);font-weight:400}
 html body.ekgf-documentation .tab-sidebar summary{display:flex;align-items:center;list-style:none;cursor:pointer;padding:0}
 html body.ekgf-documentation .tab-sidebar summary::before{content:none}
-html body.ekgf-documentation .tab-sidebar summary::after{content:"›";margin-left:auto;padding:0 .4rem;color:var(--muted);transition:transform .15s}
+/* A square with a little inset keeps the rotating chevron inside the rail. */
+html body.ekgf-documentation .tab-sidebar summary::after{content:"›";display:grid;place-items:center;flex:none;width:1.2em;height:1.2em;margin-inline:auto .25em;line-height:1;color:var(--muted);transition:transform .15s}
 html body.ekgf-documentation .tab-sidebar details[open]>summary::after{transform:rotate(90deg)}
 html body.ekgf-documentation .tab-sidebar a[aria-current=page]{color:var(--ekgf-orange);background:none;box-shadow:none}
 html body.ekgf-documentation .tab-sidebar a:hover{color:var(--ekgf-orange);background:none}
