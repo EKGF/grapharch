@@ -54,14 +54,46 @@ impl HeroMedia<'_> {
         html.push_str(&background);
         html.push('>');
         let rest = &body[start + HERO.len()..];
-        match rest.strip_prefix(CONTAINER) {
-            Some(after) => {
-                html.push_str(&icon);
-                html.push_str(CONTAINER);
-                html.push_str(after);
-            },
-            None => html.push_str(rest),
+        if !icon.is_empty() &&
+            let Some(heading) = rest.strip_prefix(CONTAINER) &&
+            heading.starts_with("<h1") &&
+            let Some((opening, text)) = heading.split_once('>')
+        {
+            html.push_str(CONTAINER);
+            html.push_str(opening);
+            html.push('>');
+            html.push_str(&icon);
+            html.push_str(text);
+        } else {
+            html.push_str(rest);
         }
         Ok(html)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CONTAINER, HERO, HeroMedia};
+
+    #[test]
+    fn introduction_icon_stays_with_the_title() -> anyhow::Result<()> {
+        let body = format!(
+            "{HERO}{CONTAINER}<h1 id=\"guide\">Guide</h1><p>Some \
+             context.</p></div></div>"
+        );
+        let decorated =
+            HeroMedia { background: None, icon: Some("material/eye") }
+                .apply(&body)?;
+        assert!(
+            decorated.contains(
+                "<h1 id=\"guide\"><span class=\"project-hero-icon\">"
+            )
+        );
+        assert!(decorated.contains("</span>Guide</h1><p>Some context.</p>"));
+        assert_eq!(
+            HeroMedia { background: None, icon: None }.apply(&body)?,
+            body
+        );
+        Ok(())
     }
 }

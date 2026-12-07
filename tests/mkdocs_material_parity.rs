@@ -467,8 +467,16 @@ fn material_ekgf_hero_images_load_from_the_mapped_allowlist() -> Result<()> {
         ),
         "{guide}"
     );
-    assert!(guide.contains("class=\"project-hero-icon\""));
-    assert!(guide.contains("data-icon=\"material-eye\""));
+    let document = scraper::Html::parse_document(&guide);
+    let selector = scraper::Selector::parse(
+        ".project-hero-introduction h1 .project-hero-icon \
+         svg[data-icon='material-eye']",
+    )
+    .unwrap();
+    assert!(
+        document.select(&selector).next().is_some(),
+        "the authored icon belongs inside the heading: {guide}"
+    );
     Ok(())
 }
 

@@ -83,6 +83,8 @@ html[data-color-scheme="dark"] .project-card-icon-accent{color:#ff9b4d}
 /* Interior introductions and shared reading rhythm; landing heroes opt in. */
 .project-hero-introduction{padding:7rem 1.5rem;text-align:left}
 .project-hero-introduction h1{font-size:3.75rem;line-height:1;letter-spacing:-.05em}
+.project-hero-introduction h1>.project-hero-icon{display:inline-flex;margin-inline-end:.24em;vertical-align:-.06em}
+.project-hero-introduction h1>.project-hero-icon svg{display:block;width:.78em;height:.78em}
 .project-hero-introduction p:last-child{margin-bottom:0}
 .project-hero-introduction img{display:block;margin:2rem auto 0}
 .project-section-heading{display:flex;align-items:flex-start;gap:1rem;margin-bottom:1.5rem}
