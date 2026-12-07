@@ -24,7 +24,8 @@ html body.ekgf-documentation .site-layout:has(>.page-outline){grid-template-colu
 html body.ekgf-documentation .site-layout:has(>.site-navigation):has(>.page-outline){grid-template-columns:var(--documentation-rail) minmax(0,1fr) 12.1rem}
 html body.ekgf-documentation .site-layout.section-landing,html body.ekgf-documentation .site-layout.gallery-home{display:grid;max-width:var(--grid-width);padding-inline:var(--documentation-gutter)}
 html body.ekgf-documentation .section-landing main>article{max-width:none}
-html body.ekgf-documentation .site-layout main{padding:1.25rem 0 1rem}
+html body.ekgf-documentation .site-layout{--documentation-content-inset:1.25rem}
+html body.ekgf-documentation .site-layout main{padding:var(--documentation-content-inset) 0 1rem}
 html body.ekgf-documentation .site-navigation,html body.ekgf-documentation .page-outline{top:6.75rem;height:calc(100dvh - 6.75rem);border:0}
 .ekgf-documentation .site-navigation a[aria-current]{box-shadow:none;background:none;color:var(--ekgf-orange)}
 .ekgf-documentation .integrated-outline{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
