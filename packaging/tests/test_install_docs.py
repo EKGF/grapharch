@@ -8,9 +8,11 @@ TOOL = 'grapharch'
 
 
 class InstallDocsTests(unittest.TestCase):
-    def test_readme_recommends_uv_before_pip(self):
+    def test_readme_links_install_and_action_topics(self):
         text = (ROOT / 'README.md').read_text()
-        self.assertLess(text.index(f"uv tool install {TOOL}"), text.index(f"python -m pip install {TOOL}"))
+        self.assertIn(f"https://ekgf.github.io/{TOOL}/usage/getting-started/", text)
+        self.assertIn(f"https://ekgf.github.io/{TOOL}/usage/github-actions/", text)
+        self.assertNotIn(f"pip install {TOOL}", text)
 
     def test_installation_channels_are_complete_and_uv_first(self):
         text = PAGE.read_text()

@@ -1,4 +1,4 @@
-name: Publish documentation with GraphArch
+name: GraphArch
 description: Build documentation with the latest verified GraphArch release
 inputs:
   source-revision:
@@ -36,32 +36,94 @@ inputs:
     required: false
 outputs:
   version:
-    value: ${{ steps.grapharch.outputs.version }}
+    value: ${{ steps.install.outputs.version || steps.source-install.outputs.version }}
   revision:
-    value: ${{ steps.grapharch.outputs.revision }}
+    value: ${{ steps.install.outputs.revision || steps.source-install.outputs.revision }}
   binary-path:
-    value: ${{ steps.grapharch.outputs.binary-path }}
+    value: ${{ steps.install.outputs.binary-path || steps.source-install.outputs.binary-path }}
   publication-path:
-    value: ${{ steps.grapharch.outputs.publication-path }}
+    value: ${{ steps.build.outputs.publication-path }}
   pdf-path:
-    value: ${{ steps.grapharch.outputs.pdf-path }}
+    value: ${{ steps.build.outputs.pdf-path }}
   kg-path:
-    value: ${{ steps.grapharch.outputs.kg-path }}
+    value: ${{ steps.build.outputs.kg-path }}
 runs:
   using: composite
   steps:
-    - id: grapharch
-      uses: EKGF/grapharch@latest
+    - uses: actions/setup-python@v7
       with:
-        source-revision: ${{ inputs.source-revision }}
-        mode: ${{ inputs.mode }}
-        source: ${{ inputs.source }}
-        source-kind: ${{ inputs.source-kind }}
-        definitions: ${{ inputs.definitions }}
-        project: ${{ inputs.project }}
-        target: ${{ inputs.target }}
-        edition: ${{ inputs.edition }}
-        output: ${{ inputs.output }}
-        cache: ${{ inputs.cache }}
-        uml-renderer: ${{ inputs.uml-renderer }}
-        java-home: ${{ inputs.java-home }}
+        python-version: '3.12'
+    - id: select
+      name: Select the generator
+      shell: bash
+      env:
+        GRAPHARCH_SOURCE_REVISION: ${{ inputs.source-revision }}
+        GRAPHARCH_GITHUB_TOKEN: ${{ github.token }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/action_selection.py"
+    - name: Validate publication inputs
+      shell: bash
+      env:
+        GRAPHARCH_MODE: ${{ inputs.mode }}
+        GRAPHARCH_SOURCE: ${{ inputs.source }}
+        GRAPHARCH_SOURCE_KIND: ${{ inputs.source-kind }}
+        GRAPHARCH_DEFINITIONS: ${{ inputs.definitions }}
+        GRAPHARCH_PROJECT: ${{ inputs.project }}
+        GRAPHARCH_TARGET: ${{ inputs.target }}
+        GRAPHARCH_OUTPUT: ${{ inputs.output }}
+        GRAPHARCH_EDITION: ${{ inputs.edition }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/build_action.py" validate
+    - id: uml
+      name: Select the local UML renderer
+      shell: bash
+      env:
+        GRAPHARCH_UML_RENDERER: ${{ inputs.uml-renderer }}
+        GRAPHARCH_JAVA_HOME: ${{ inputs.java-home }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/setup_plantuml.py" select
+    - uses: actions/setup-java@v6
+      if: steps.uml.outputs.install == 'true' && steps.uml.outputs.java == 'temurin'
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Set up local UML renderer
+      if: steps.uml.outputs.install == 'true'
+      shell: bash
+      env:
+        GRAPHARCH_JAVA_HOME: ${{ inputs.java-home }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/setup_plantuml.py"
+    - id: platform
+      if: steps.select.outputs.kind == 'release'
+      shell: bash
+      env:
+        GRAPHARCH_VERSION: ${{ steps.select.outputs.version }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/setup_action.py" identify
+    - uses: actions/cache@v6
+      if: steps.select.outputs.kind == 'release' && inputs.cache == 'true'
+      with:
+        path: ${{ runner.tool_cache }}/grapharch/${{ steps.select.outputs.version }}/${{ steps.platform.outputs.target }}
+        key: grapharch-release-${{ steps.select.outputs.version }}-${{ steps.platform.outputs.target }}-v1
+    - id: install
+      if: steps.select.outputs.kind == 'release'
+      shell: bash
+      env:
+        GRAPHARCH_VERSION: ${{ steps.select.outputs.version }}
+        GRAPHARCH_EXPECTED_REVISION: ${{ steps.select.outputs.revision }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/setup_action.py" install
+    - id: source-install
+      if: steps.select.outputs.kind == 'source'
+      shell: bash
+      env:
+        GRAPHARCH_SOURCE_REVISION: ${{ steps.select.outputs.revision }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/source_action.py" install
+    - id: build
+      shell: bash
+      env:
+        GRAPHARCH_MODE: ${{ inputs.mode }}
+        GRAPHARCH_BINARY: ${{ steps.install.outputs.binary-path || steps.source-install.outputs.binary-path }}
+        GRAPHARCH_SOURCE: ${{ inputs.source }}
+        GRAPHARCH_SOURCE_KIND: ${{ inputs.source-kind }}
+        GRAPHARCH_DEFINITIONS: ${{ inputs.definitions }}
+        GRAPHARCH_PROJECT: ${{ inputs.project }}
+        GRAPHARCH_TARGET: ${{ inputs.target }}
+        GRAPHARCH_OUTPUT: ${{ inputs.output }}
+        GRAPHARCH_EDITION: ${{ inputs.edition }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/build_action.py"

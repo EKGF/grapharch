@@ -56,7 +56,7 @@ def main():
     if sys.argv[1:] != ['install']:
         raise ValueError('expected install')
     revision = exact_revision(os.environ.get('GRAPHARCH_SOURCE_REVISION', ''))
-    install(Path(os.environ['GITHUB_ACTION_PATH']), revision)
+    install(Path(__file__).resolve().parents[1], revision)
 
 
 if __name__ == '__main__':

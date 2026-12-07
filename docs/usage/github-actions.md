@@ -28,6 +28,12 @@ repository without a source commit. After checking out your repository, add:
     output: build/docs
 ```
 
+The one-step build examples use `EKGF/grapharch/.github/actions/grapharch@latest`.
+To build and publish to GitHub Pages in one step, use
+[`EKGF/grapharch-ghpages@v0`](https://github.com/EKGF/grapharch-ghpages#readme),
+listed on the
+[GitHub Marketplace](https://github.com/marketplace/actions/grapharch-ghpages).
+
 Every run resolves the latest published, non-draft, non-prerelease release and
 its exact tag commit independently of the action checkout. The installer verifies
 the archive checksum, version, platform and source provenance, including on cache

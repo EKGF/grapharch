@@ -31,7 +31,7 @@ The main implementation and reference locations are:
 | Authoritative documentation sources | `docs/` |
 | Executable examples and showcases | `examples/` |
 | Regression tests and browser acceptance scripts | `tests/`, `tests/browser/` |
-| CLI distribution and installer checks | `packaging/`, `action.yml` |
+| CLI distribution and installer checks | `packaging/`, `.github/actions/grapharch/` |
 | CI and publication entry points | `.github/workflows/` |
 
 The [ontology guide](../ontology/README.md) describes the vocabulary. Keep term
