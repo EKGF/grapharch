@@ -33,7 +33,8 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
     async_fs_io::write_bytes(
         source.path().join("docs/use-case/customer/identity.md"),
         ("---\ntitle: Identity\nsummary: 'Verify identity.'\nis-part-of: \
-          ['..']\nis-used-in: []\n---\n\nUnique canonical identity prose.\n")
+          ['..']\nis-used-in: []\n---\n\n# Verify identity\n\nUnique \
+          canonical identity prose.\n")
             .as_ref(),
     )
     .await?;
@@ -88,7 +89,31 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
         identity.matches("Unique canonical identity prose.").count(),
         1
     );
-    assert!(customer.contains("Use-case relationships"));
+    assert!(customer.contains(
+        "<h2 id=\"use-case-relationships\">Use-case relationships</h2>"
+    ));
+    for (page, prose) in [
+        (&customer, "Unique canonical customer prose."),
+        (&identity, "Unique canonical identity prose."),
+    ] {
+        let article = page.split_once("<article>").expect("use-case article").1;
+        let after_title =
+            article.split_once("</h1>").expect("use-case title").1;
+        assert!(
+            after_title
+                .trim_start()
+                .starts_with("<div class=\"page-lead-diagram\""),
+            "the interactive use-case diagram should follow the title directly"
+        );
+        assert!(
+            after_title.find("page-lead-diagram").unwrap() <
+                after_title.find(prose).unwrap()
+        );
+        assert_eq!(
+            article.matches("class=\"interactive-svg\"").count(),
+            1
+        );
+    }
     assert!(
         customer.contains("<object class=\"interactive-svg\""),
         "native use-case diagram must retain clickable node labels"
