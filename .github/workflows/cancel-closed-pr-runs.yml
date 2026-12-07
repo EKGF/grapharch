@@ -1,0 +1,48 @@
+name: Cancel closed pull request runs
+# A merged or closed pull request's branch runs no longer decide anything:
+# the merge commit gets its own main run. Cancel the branch's queued and
+# running pull request runs so they free their runners.
+on:
+  pull_request_target:
+    types: [closed]
+permissions:
+  actions: write
+concurrency:
+  group: cancel-closed-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    steps:
+      # No checkout: only the pull request's number and branch are used.
+      - name: Cancel the pull request's unfinished runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -u
+          failed=0
+          for status in queued in_progress waiting pending requested; do
+            if ! runs=$(gh run list --branch "$BRANCH" --status "$status" \
+                --limit 100 --json databaseId,event,workflowName \
+                --jq '.[] | select(.event == "pull_request" or .event == "pull_request_target") | "\(.databaseId) \(.workflowName)"'); then
+              printf '::error::listing %s runs of %s failed\n' "$status" "$BRANCH" >&2
+              failed=1
+              continue
+            fi
+            while read -r id name; do
+              [ -n "$id" ] || continue
+              if [ "$id" = "$GITHUB_RUN_ID" ]; then
+                continue
+              fi
+              if gh run cancel "$id"; then
+                printf 'Cancelled %s (%s) of #%s\n' "$id" "$name" "$NUMBER"
+              else
+                # A run that finished meanwhile cannot be cancelled.
+                printf '::warning::could not cancel run %s (%s)\n' "$id" "$name"
+              fi
+            done <<< "$runs"
+          done
+          exit "$failed"
