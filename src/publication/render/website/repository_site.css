@@ -21,7 +21,6 @@
 @media print{.repository-header,.repository-sidebar,.repository-footer,.page-outline{display:none!important}.repository-frame,.repository-content{display:block;padding:0}.repository-content h1{font-size:28pt}}
 
 /* Other named skins retain access to canonical repository topics. */
-.repository-topic-links{display:flex;flex-wrap:wrap;gap:16px 24px;max-width:1440px;margin:auto;padding:24px 40px;font-size:14px;border-top:1px solid var(--line)}
 
 /* Named themes preserve authored navigation and intentional hidden rails. */
 .repository-tabs>.primary-navigation{min-width:0;align-self:stretch;display:flex;align-items:stretch}

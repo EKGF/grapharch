@@ -1,8 +1,10 @@
 //! Shared companion website shell for authored pages and generated reports.
 use super::{
     super::{markup::html_escape as esc, model::Plan},
+    chapters::ActiveChapter,
     header::Header,
     navigation::NavigationRegion,
+    repository_area::Area,
 };
 
 pub(super) struct Page<'a> {
@@ -71,7 +73,20 @@ pub(super) fn render(
         !header.chapters.contains(page.id) &&
         !hero_card;
     let report_chapter = header.chapter_issues.report_chapter(page.id);
-    let chapter_sidebar = if header.chapters.contains(page.id) {
+    let repository_page = header.repository_area.is_some() &&
+        (Area::contains(plan, page.id) ||
+            report_chapter ==
+                Some(
+                    &crate::publication::chapter::ChapterIri::repository(),
+                ));
+    let active_chapter = if repository_page {
+        ActiveChapter::Repository
+    } else {
+        header.active_chapter(page.id)
+    };
+    let chapter_sidebar = if repository_page {
+        Some(Area::navigation(plan, page.id, prefix))
+    } else if header.chapters.contains(page.id) {
         header.chapters.sidebar(page.id, prefix)?
     } else if let Some(chapter) = report_chapter.filter(|chapter| {
         **chapter != crate::publication::chapter::ChapterIri::documentation() &&
@@ -162,19 +177,21 @@ pub(super) fn render(
         format!("{project_brand}{header_links}")
     };
     let product_controls = if community_row { "" } else { &header_links };
+    let primary_navigation =
+        header.primary_navigation(page.id, active, prefix, active_chapter);
     let header_content = if let Some(umbrella) = &header.umbrella {
         super::umbrella_header::UmbrellaHeader {
             header,
             umbrella,
             prefix,
-            tabs: &header.primary_navigation(page.id, active, prefix),
+            tabs: &primary_navigation,
         }
         .html()
     } else if header.theme.documentation_identity() {
         super::documentation_header::DocumentationHeader {
             header,
             prefix,
-            tabs: &header.primary_navigation(page.id, active, prefix),
+            tabs: &primary_navigation,
         }
         .html()
     } else {
@@ -205,13 +222,7 @@ pub(super) fn render(
     };
     let explicit_sidebar = chapter_sidebar;
     // The chapter's quality-issues report is the sidebar's last item.
-    let quality_item = header.quality_item(
-        page.id,
-        header.repository_area.is_some() &&
-            super::repository_area::Area::contains(plan, page.id),
-        prefix,
-    );
-    let primary_navigation = header.primary_navigation(page.id, active, prefix);
+    let quality_item = header.quality_item(page.id, repository_page, prefix);
     let primary_navigation =
         if header.theme.documentation_identity() || header.umbrella.is_some() {
             String::new()
@@ -236,15 +247,6 @@ pub(super) fn render(
         .navigation
         .html(NavigationRegion::Footer, active, prefix)
         .unwrap_or_default();
-    let footer_navigation = if header.repository_area.is_some() {
-        format!(
-            "{footer_navigation}<nav class=\"repository-topic-links\" \
-             aria-label=\"Repository\"><strong>Repository</strong>{}</nav>",
-            header.repository_links(prefix)
-        )
-    } else {
-        footer_navigation
-    };
     let integrated_outline =
         if header.chrome.outline_in_sidebar() && !page.hidden.outline() {
             super::integrated_outline::IntegratedOutline::of(page_outline)

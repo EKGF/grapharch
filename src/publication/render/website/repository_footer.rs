@@ -1,4 +1,4 @@
-//! The generated repository footer: brand, documentation, repository and
+//! The generated repository footer: brand, documentation and
 //! resource columns, then the profile's additions and the generator credit.
 //! A `ga:siteFooter` replaces all of it; a footer navigation replaces only the
 //! generated columns.
@@ -32,16 +32,7 @@ impl RepositoryFooter<'_> {
         } else {
             String::new()
         };
-        let repo_links = header.repository_links(prefix);
         let docs_links = header.documentation_links(prefix);
-        let repository_nav = if header.repository_area.is_some() {
-            format!(
-                "<nav aria-label=\"Footer \
-                 repository\"><h2>Repository</h2>{repo_links}</nav>"
-            )
-        } else {
-            String::new()
-        };
         let resources = if header.repository_resources.is_empty() {
             String::new()
         } else {
@@ -80,7 +71,7 @@ impl RepositoryFooter<'_> {
                     "<nav aria-label=\"Footer \
                      documentation\"><h2>Documentation</h2><a \
                      href=\"{prefix}\">Documentation \
-                     home</a>{docs_links}</nav>{repository_nav}{resources}"
+                     home</a>{docs_links}</nav>{resources}"
                 )
             },
         };
