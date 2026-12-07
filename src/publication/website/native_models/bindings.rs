@@ -84,7 +84,9 @@ pub(super) async fn write(
     for composed in pages {
         let page = composed.page;
         if let Some(navigation) = &navigation {
-            navigation.write(&mut stream, processor, &page).await?;
+            navigation
+                .write(&mut stream, processor, &page, &view)
+                .await?;
         }
         let id = page_id(processor, &page.subject);
         let header = identity("maturity-page-heading", &[id.as_str()]);

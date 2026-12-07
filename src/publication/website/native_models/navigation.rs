@@ -85,6 +85,7 @@ impl Placement {
         stream: &mut ContributionStream,
         processor: &NamedNode,
         page: &Page,
+        view: &RevisionView,
     ) -> Result<()> {
         let tree = identity("directory-navigation", &[
             self.profile.as_str(),
@@ -106,13 +107,7 @@ impl Placement {
             q(
                 &entry,
                 "order",
-                Literal::from(
-                    if page.parent.is_none() {
-                        self.order
-                    } else {
-                        page.order
-                    },
-                ),
+                Literal::from(self.page_order(page, view).await?),
             ),
         ] {
             stream.write(quad).await?;
@@ -131,6 +126,39 @@ impl Placement {
             stream.write(q(&entry, "parentEntry", parent)).await?;
         }
         Ok(())
+    }
+
+    async fn page_order(
+        &self,
+        page: &Page,
+        view: &RevisionView,
+    ) -> Result<u32> {
+        if page.parent.is_some() {
+            return Ok(page.order);
+        }
+        let route = page.route.trim_end_matches('/');
+        let Some((parent_path, _)) = route.rsplit_once('/') else {
+            return Ok(self.order);
+        };
+        let parent = identity("directory-navigation-entry", &[
+            self.profile.as_str(),
+            parent_path,
+        ]);
+        if self.parent.as_ref() != Some(&parent) {
+            return Ok(self.order);
+        }
+        let source = format!("{route}.md");
+        let slot = identity("directory-navigation-slot", &[
+            self.profile.as_str(),
+            &source,
+        ]);
+        let Some(order) = view.optional(&slot, "order").await? else {
+            return Ok(self.order);
+        };
+        crate::publication::validation::unsigned(
+            &order,
+            "directory navigation slot order",
+        )
     }
 
     fn entry(&self, page: &NamedNode) -> NamedNode {
