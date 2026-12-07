@@ -148,5 +148,8 @@ impl DocumentationGenerator {
 /// DocumentationModel
 pub trait Generator {
     /// Generate documentation from the given DocumentationModel
-    fn generate(&mut self, doc_model: Arc<Model>) -> anyhow::Result<()>;
+    fn generate(
+        self,
+        doc_model: Arc<Model>,
+    ) -> impl std::future::Future<Output = anyhow::Result<()>> + Send;
 }

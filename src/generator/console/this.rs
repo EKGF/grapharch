@@ -13,7 +13,7 @@ use {
 
 /// A generator that outputs documentation to the console using ANSI colors
 pub struct ConsoleGenerator {
-    writer: Box<dyn Write>,
+    writer: Box<dyn Write + Send>,
 }
 
 impl std::fmt::Debug for ConsoleGenerator {
@@ -93,8 +93,8 @@ impl ConsoleGenerator {
     }
 }
 
-impl Generator for ConsoleGenerator {
-    fn generate(&mut self, doc_model: Arc<Model>) -> anyhow::Result<()> {
+impl ConsoleGenerator {
+    fn generate_native(&mut self, doc_model: Arc<Model>) -> anyhow::Result<()> {
         info!("Generating console output");
 
         // Get all books using the type-safe API
@@ -117,5 +117,12 @@ impl Generator for ConsoleGenerator {
 
         info!("Console output generation completed");
         Ok(())
+    }
+}
+
+impl Generator for ConsoleGenerator {
+    async fn generate(mut self, doc_model: Arc<Model>) -> anyhow::Result<()> {
+        tokio::task::spawn_blocking(move || self.generate_native(doc_model))
+            .await?
     }
 }

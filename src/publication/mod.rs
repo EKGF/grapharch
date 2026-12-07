@@ -23,7 +23,7 @@ pub mod hosting;
 mod href;
 pub(crate) mod issue_severity;
 mod language_range;
-mod limits;
+pub(crate) mod limits;
 mod markdown;
 pub(crate) mod markdown_outline;
 mod mcp;
