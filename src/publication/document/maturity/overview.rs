@@ -64,6 +64,7 @@ impl MaturityModelDocumentor {
                 route: route.into(),
                 parent: None,
                 companion_directory: None,
+                navigation_hidden: false,
                 order: 0,
             },
             body,
