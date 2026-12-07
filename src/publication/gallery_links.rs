@@ -25,6 +25,7 @@ use {
         collections::BTreeSet,
         io::Read,
         path::PathBuf,
+        sync::Arc,
     },
 };
 
@@ -45,24 +46,35 @@ impl PublishedOutput {
     /// Fail when a relative reference on a published HTML page does not name
     /// a file of this output.
     pub(super) async fn verify_links(self) -> Result<()> {
-        tokio::task::spawn_blocking(move || {
-            let mut broken = BrokenLinks::default();
-            for page in self.files.iter().filter(|file| file.ends_with(".html"))
-            {
-                self.verify_page(page, &mut broken)?;
-            }
-            broken.ensure_none()
-        })
-        .await?
+        let output = Arc::new(self);
+        let mut broken = BrokenLinks::default();
+        for page in output.files.iter().filter(|file| file.ends_with(".html")) {
+            let file = async_fs_io::AsyncFile::open(output.root.join(page))
+                .await
+                .with_context(|| {
+                    format!("cannot read published page {page}")
+                })?;
+            ensure!(
+                file.metadata().await?.len() <= limits::ARTIFACT_BYTES,
+                "{page} exceeds the artifact byte budget"
+            );
+            let (output, page) = (output.clone(), page.to_owned());
+            broken = file
+                .with_blocking_io(move |file| -> Result<BrokenLinks> {
+                    output.verify_page(&page, file, &mut broken)?;
+                    Ok(broken)
+                })
+                .await?;
+        }
+        broken.ensure_none()
     }
 
-    fn verify_page(&self, page: &str, broken: &mut BrokenLinks) -> Result<()> {
-        let mut file = std::fs::File::open(self.root.join(page))
-            .with_context(|| format!("cannot read published page {page}"))?;
-        ensure!(
-            file.metadata()?.len() <= limits::ARTIFACT_BYTES,
-            "{page} exceeds the artifact byte budget"
-        );
+    fn verify_page(
+        &self,
+        page: &str,
+        file: &mut impl Read,
+        broken: &mut BrokenLinks,
+    ) -> Result<()> {
         let tokenizer =
             Tokenizer::new(References::default(), TokenizerOpts::default());
         let queue = BufferQueue::default();
