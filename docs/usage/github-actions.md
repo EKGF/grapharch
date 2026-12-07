@@ -28,6 +28,12 @@ repository without a source commit. After checking out your repository, add:
     output: build/docs
 ```
 
+The action is listed on the GitHub Marketplace as
+[Publish documentation with GraphArch](https://github.com/marketplace/actions/publish-documentation-with-grapharch).
+The Marketplace listing shows it as `EKGF/grapharch@<ref>`, which is the
+same action: the `.github/actions/grapharch` path above passes every input to
+`EKGF/grapharch@latest`.
+
 Every run resolves the latest published, non-draft, non-prerelease release and
 its exact tag commit independently of the action checkout. The installer verifies
 the archive checksum, version, platform and source provenance, including on cache

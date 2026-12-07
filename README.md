@@ -3,6 +3,7 @@
 [![Docs CI](https://github.com/EKGF/grapharch/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/EKGF/grapharch/actions/workflows/pages.yml)
 [![Build](https://github.com/EKGF/grapharch/actions/workflows/rust-ci.yml/badge.svg?branch=main)](https://github.com/EKGF/grapharch/actions/workflows/rust-ci.yml)
 [![GraphArch](https://img.shields.io/badge/GraphArch-2563eb)](https://ekgf.github.io/grapharch/)
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Publish%20documentation%20with%20GraphArch-2563eb?logo=github)](https://github.com/marketplace/actions/publish-documentation-with-grapharch)
 [![License](https://img.shields.io/github/license/EKGF/grapharch)](LICENSE)
 
 Turn authored text, ontologies, shapes, and related RDF into a documentation
@@ -38,6 +39,8 @@ The moving action installs the latest published GraphArch release on every run,
 verifying its checksum and source provenance. Scheduled builds refresh documentation
 with new generator features even when your source repository has not changed.
 
+The action is listed on the GitHub Marketplace as
+[Publish documentation with GraphArch](https://github.com/marketplace/actions/publish-documentation-with-grapharch).
 See [GitHub Actions](https://ekgf.github.io/grapharch/usage/github-actions/)
 for configuration and Pages publication.
 
