@@ -378,14 +378,14 @@ pub(super) fn discover(
     }
     index.finish()
 }
-pub(crate) fn discover_files(
+pub(crate) async fn discover_files(
     root: &Path,
     paths: &[PathBuf],
     selected: Option<&Path>,
 ) -> Result<PublicationHints> {
     let selected = if let Some(path) = selected {
         relative(path)?;
-        let path = root.join(path).canonicalize()?;
+        let path = async_fs_io::canonicalize(root.join(path)).await?;
         ensure!(
             path.starts_with(root) && paths.contains(&path),
             "publication hints file is not a supported RDF source beneath the \
@@ -400,21 +400,23 @@ pub(crate) fn discover_files(
         if selected.as_ref().is_some_and(|selected| selected != path) {
             continue;
         }
-        ensure!(
-            std::fs::metadata(path)?.len() <= MAX_RDF_BYTES,
-            "publication hints RDF file exceeds byte budget: {}",
-            path.display()
-        );
-        let bytes = std::fs::read(path)?;
-        ensure!(
-            bytes.len() as u64 <= MAX_RDF_BYTES,
-            "publication hints RDF file exceeds byte budget: {}",
-            path.display()
-        );
+        let bytes = async_fs_io::read_bounded(path, MAX_RDF_BYTES as usize)
+            .await
+            .with_context(|| {
+                format!(
+                    "read publication hints RDF file {}",
+                    path.display()
+                )
+            })?;
         let base = url::Url::from_file_path(path).map_err(|_| {
             anyhow::anyhow!("invalid publication hints file URI")
         })?;
-        parse(&mut index, &bytes, path, base.as_str())?;
+        let path = path.to_owned();
+        index = tokio::task::spawn_blocking(move || -> Result<Index> {
+            parse(&mut index, &bytes, &path, base.as_str())?;
+            Ok(index)
+        })
+        .await??;
     }
     index.finish()
 }
