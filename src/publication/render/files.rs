@@ -15,7 +15,7 @@ use {
     uuid::Uuid,
 };
 
-pub(super) const METADATA_LIMIT: u64 = 64 * 1024 * 1024;
+pub(super) const METADATA_LIMIT: u64 = super::PublicationManifest::MAX_BYTES;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Ticket {

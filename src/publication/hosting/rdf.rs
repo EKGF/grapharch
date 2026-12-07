@@ -81,7 +81,11 @@ impl RdfRoutes {
         }
         names.sort();
         for path in names {
-            let bytes = tokio::fs::read(&path).await?;
+            let bytes = async_fs_io::read_bounded(
+                &path,
+                PublicationManifest::MAX_BYTES as usize,
+            )
+            .await?;
             let manifest: PublicationManifest = serde_yaml::from_slice(&bytes)
                 .with_context(|| {
                     format!("RDF target manifest {}", path.display())
@@ -181,5 +185,35 @@ impl RdfRoutes {
             }));
         }
         routes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn hosting_rejects_oversized_manifests_before_yaml_parsing()
+    -> Result<()> {
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let index = RdfPublication::index(root.path());
+        async_fs_io::ensure_dir(&index).await?;
+        let file = async_fs_io::AsyncFile::create(index.join("oversized.yaml"))
+            .await?;
+        file.set_len(PublicationManifest::MAX_BYTES + 1).await?;
+        drop(file);
+        let result = RdfRoutes::default()
+            .read_tree(root.path(), "", &BTreeSet::new())
+            .await;
+        root.remove().await?;
+        let error = result.expect_err("oversized manifest was accepted");
+        assert!(
+            matches!(
+                error.downcast_ref::<async_fs_io::FsError>(),
+                Some(async_fs_io::FsError::InvalidRequest(_))
+            ),
+            "manifest was parsed before enforcing its byte budget: {error:#}"
+        );
+        Ok(())
     }
 }
