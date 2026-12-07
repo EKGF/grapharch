@@ -90,9 +90,9 @@ carries the parent's identity and its member projects:
 ```
 
 A website in a family has a two-level header. A slim, muted strip shows the
-parent's brand, links, a project switcher and badges; the member whose
-`ga:repository` is the publishing project's is marked as current. Below it,
-the site's own bar shows the project's `dct:title` as the site title, its
+parent's brand, links and badges. Below it, the project's `dct:title`
+opens the project switcher. The member whose `ga:repository` matches the
+publishing project is marked as current. The same row shows the project
 sections and the profile's `ga:headerLink` entries, then search, the colour
 scheme toggle and the repository link. Both rows align with the page content.
 The parent's brand, the site title, the sidebar text and the footer's first
@@ -104,6 +104,7 @@ without it the logo's outer box starts there. Dragging the sidebar's edge moves
 the second line everywhere at once; the saved width applies before the page is
 first shown and holds across the family's sites on the same origin.
 On narrow screens the sections and the parent strip fold into one menu.
+The site title still opens the project switcher.
 Breadcrumbs start at the site and are omitted on the pages the sections open.
 Without an umbrella the single-bar header is unchanged.
 

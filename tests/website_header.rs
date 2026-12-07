@@ -203,8 +203,11 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
         // The project switcher lists the EKGF members; only this one is
         // current.
         assert_eq!(
-            texts(&document, "header .umbrella-projects summary"),
-            ["EKGF projects"]
+            texts(
+                &document,
+                "header .site-bar .umbrella-projects summary.site-title"
+            ),
+            ["GraphArch"]
         );
         assert_eq!(
             texts(
@@ -219,6 +222,15 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
                 "header .umbrella-projects a[aria-current=true]                  .umbrella-project-title"
             ),
             ["GraphArch"]
+        );
+        assert!(
+            document
+                .select(&selector(
+                    "header .umbrella-bar .umbrella-projects"
+                ))
+                .next()
+                .is_none(),
+            "project switcher must be in the site bar"
         );
         for selector_text in [
             "header.umbrella-header .umbrella-bar .brand-identity",
@@ -471,8 +483,11 @@ async fn profile_umbrella_replaces_the_theme_family_and_marks_the_current_member
     ))
     .await??;
     assert_eq!(
-        texts(&document, "header .umbrella-projects summary"),
-        ["Example projects"]
+        texts(
+            &document,
+            "header .site-bar .umbrella-projects summary.site-title"
+        ),
+        ["Tool"]
     );
     assert_eq!(
         texts(
