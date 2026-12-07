@@ -161,6 +161,30 @@ async fn python_distributions_and_console_scripts() {
 }
 
 #[tokio::test]
+async fn uv_virtual_project_is_not_a_python_distribution() {
+    let root = tempfile::tempdir().unwrap();
+    async_fs_io::write_bytes(
+        root.path().join("pyproject.toml"),
+        b"[project]\nname='documentation'\nversion='1.0.0'\n\
+          dependencies=['mkdocs']\n[tool.uv]\npackage=false\n",
+    )
+    .await
+    .unwrap();
+    let manifests = Manifests::read(root.path()).await.unwrap();
+    let project = manifests.primary().expect("project metadata");
+    assert_eq!(project.name.as_str(), "documentation");
+    assert!(project.registry_page().is_none());
+    let found = Deliverables::discover(root.path(), &manifests, None)
+        .await
+        .unwrap();
+    assert!(
+        found
+            .iter()
+            .all(|item| item.kind != DeliverableKind::PythonDistribution)
+    );
+}
+
+#[tokio::test]
 async fn nested_python_projects_are_found_through_their_publish_step() {
     let root = tempfile::tempdir().unwrap();
     write(
