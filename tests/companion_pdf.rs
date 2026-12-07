@@ -12,6 +12,11 @@ mod site_fixture;
 
 use {
     anyhow::{Context, Result, ensure},
+    grapharch::publication::{
+        pdf_name::Edition,
+        render::{PublishOutcome, Publisher},
+        website,
+    },
     pdf_pages::{PageText, PdfPages},
     site_fixture::{Built, build_prepared, page, prepare},
     std::{path::Path, process::Command},
@@ -254,6 +259,68 @@ async fn an_overlay_tagline_then_description_outranks_the_manifest()
         let title = lines(&pages(&built)?[0]).join("\n");
         assert!(title.contains(expected), "{title}");
         assert!(!title.contains("Beacons that keep"), "{title}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn configured_website_pdf_uses_target_or_project_title() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let source = fixture.path();
+    async_fs_io::write_bytes(
+        source.join("index.md"),
+        b"# Welcome\n\nThe project documentation.\n",
+    )
+    .await?;
+    let project = "urn:test:companion";
+    let target = "urn:test:companion:site";
+    for (name, title, property) in [
+        ("default", "Project title", ""),
+        (
+            "explicit",
+            "Explicit PDF title",
+            " ; dct:title \"Explicit PDF title\"",
+        ),
+    ] {
+        let defs = source.join("project.ttl");
+        let data = format!(
+            "@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+             @prefix \
+             dct: <http://purl.org/dc/terms/> .
+             <{project}> a ga:Project ; dct:title \"Project title\" ;
+                 ga:target <{target}> .
+             <{target}> a ga:Target ; ga:scope <urn:test:scope> ;
+                 ga:profile <urn:test:profile> ; ga:renderer \
+             ga:WebsiteRenderer ;
+                 ga:destination \"site\"{property} .
+             <urn:test:scope> a ga:Scope .
+             <urn:test:profile> a ga:Profile ."
+        );
+        async_fs_io::write_bytes(&defs, data.as_bytes()).await?;
+        let built = website::collect(source, &defs, project, target, 2).await?;
+        let output = tempfile::tempdir()?;
+        let PublishOutcome::Published(result) = Publisher::new(built.dataset)
+            .with_edition(Edition::Default)
+            .render(&built.plan, output.path())
+            .await?
+        else {
+            anyhow::bail!("configured website did not publish");
+        };
+        let name_in_manifest =
+            result.manifest.pdf.as_ref().context("no companion PDF")?;
+        let pdf = PdfPages::read(
+            tokio::fs::read(result.directory.join(name_in_manifest)).await?,
+        )?;
+        let first = pdf.text(0)?;
+        let cover = lines(&first);
+        assert!(
+            cover.iter().any(|line| line == title),
+            "{name}: {cover:?}"
+        );
+        assert!(
+            !cover.iter().any(|line| line == target),
+            "{name}: {cover:?}"
+        );
     }
     Ok(())
 }

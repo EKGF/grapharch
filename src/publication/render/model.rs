@@ -179,7 +179,13 @@ impl Plan {
                 source.text(&target, "destination").await? == destination,
             "plan does not match its pinned target definition"
         );
-        let title = title(&source, &target).await?;
+        let title = match declared_title(&source, &target).await? {
+            Some(title) => title,
+            None if renderer == crate::publication::Renderer::Website => {
+                title(&source, &project).await?
+            },
+            None => target.as_str().to_owned(),
+        };
         let conformance =
             super::normative::Conformance::read(&source, &target).await?;
         let (quality, quality_evidence) =
@@ -393,10 +399,19 @@ pub(crate) async fn title(
     view: &RevisionView,
     subject: &NamedNode,
 ) -> Result<String> {
+    Ok(declared_title(view, subject)
+        .await?
+        .unwrap_or_else(|| subject.as_str().to_owned()))
+}
+
+async fn declared_title(
+    view: &RevisionView,
+    subject: &NamedNode,
+) -> Result<Option<String>> {
     let predicate = NamedNode::new("http://purl.org/dc/terms/title")?;
     match view.optional_by(subject, &predicate).await? {
-        Some(Term::Literal(title)) => Ok(title.value().to_owned()),
-        None => Ok(subject.as_str().to_owned()),
+        Some(Term::Literal(title)) => Ok(Some(title.value().to_owned())),
+        None => Ok(None),
         _ => anyhow::bail!("{subject} title must be a literal"),
     }
 }
