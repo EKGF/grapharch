@@ -22,9 +22,13 @@ env:
   CARGO_PROFILE_DEV_DEBUG: '0'
   GRAPHARCH_BUILD_REVISION: ${{ github.sha }}
   GRAPHARCH_CI_REVISION: ${{ github.sha }}
+# A newer push replaces an older run, except on main: a running main run
+# finishes, so main gets a verdict and the automatic release a verified
+# revision while merges keep landing; only the queued run in between is
+# replaced by the newest.
 concurrency:
   group: candidate-${{ github.ref }}-${{ inputs.scope || 'candidate' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   scope:
     runs-on: ubuntu-24.04
