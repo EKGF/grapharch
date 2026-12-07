@@ -212,7 +212,8 @@ fn origin_url(repo: &gix::Repository, root: &Path) -> Result<String> {
     let public = if url.scheme == gix::url::Scheme::File &&
         !configured.starts_with("file:")
     {
-        let path = root.join(std::str::from_utf8(&url.path)?);
+        let path =
+            lexically_normal(&root.join(std::str::from_utf8(&url.path)?));
         public_repository_url(
             path.to_str().context("local Git origin is not UTF-8")?,
         )?
@@ -220,6 +221,25 @@ fn origin_url(repo: &gix::Repository, root: &Path) -> Result<String> {
         public_repository_url(&configured)?
     };
     Ok(public.to_string())
+}
+
+/// `path` with `.` and `..` resolved by its components alone, without
+/// reading the filesystem: a relative origin names its repository from the
+/// checkout, not through it.
+fn lexically_normal(path: &Path) -> PathBuf {
+    let mut normal = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {},
+            std::path::Component::ParentDir => {
+                if !normal.pop() {
+                    normal.push(component);
+                }
+            },
+            other => normal.push(other),
+        }
+    }
+    normal
 }
 
 /// Discover the enclosing clone while preserving non-Git directory sources.

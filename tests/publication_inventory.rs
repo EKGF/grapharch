@@ -169,10 +169,19 @@ async fn version_cards_are_whole_card_links_without_repeated_chrome()
     let first = cards[0].select(&title).next().unwrap();
     assert_eq!(first.value().attr("href"), Some("../spec/main/"));
     assert_eq!(first.text().collect::<String>(), "DPROD 1.0");
+    // The title is the card's primary destination, whose link stretches
+    // over the card and shows a focus ring.
+    assert!(
+        first
+            .value()
+            .classes()
+            .any(|class| class == "ga-card-primary"),
+        "the title link is the card's primary destination"
+    );
     let style = tokio::fs::read_to_string(directory.join("style.css")).await?;
     assert!(
-        style.contains(".project-card-linked h3 a::after") &&
-            style.contains(".project-card-linked:has(a:focus-visible)"),
+        style.contains(".ga-card-primary::after") &&
+            style.contains(".ga-card-primary:focus-visible::after"),
         "the title link stretches over the card and shows a focus ring"
     );
     Ok(())
