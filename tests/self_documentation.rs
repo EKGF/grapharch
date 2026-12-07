@@ -910,20 +910,13 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
         );
     }
     // A module whose terms the publication ontology defines is one of its
-    // files, listed on its Overview rather than in the sidebar.
+    // files: it has no sidebar entry of its own, and its page, beneath the
+    // ontology's, names the ontology. The Overview counts its terms.
     assert!(
         !listed
             .iter()
             .any(|label| label.contains("website-presentation")),
         "{listed:?}"
-    );
-    let overview = publication
-        .select(&selector("main"))
-        .map(|main| main.text().collect::<String>())
-        .collect::<String>();
-    assert!(
-        overview.contains("other/ontology/website-presentation.ttl"),
-        "the Overview lists the module"
     );
     let module =
         read("data/ontologies/ga/other/ontology/website-presentation.ttl")
