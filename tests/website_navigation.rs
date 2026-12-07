@@ -259,6 +259,36 @@ async fn sectioned_navigation_scopes_pages_after_source_removal() -> Result<()>
 }
 
 #[tokio::test]
+async fn sectioned_homepage_can_stand_outside_the_chapter_tabs() -> Result<()> {
+    let config = CONFIG
+        .replace(
+            "ga:layout \"documentation\"",
+            "ga:layout \"sectioned\"",
+        )
+        .replace(
+            "ga:navigation <urn:tabs>, <urn:sidebar>",
+            "ga:navigation <urn:tabs>",
+        )
+        .replace("<urn:start>, <urn:learn>", "<urn:learn>");
+    let (_out, site) = render(&config).await?;
+    let home = tokio::fs::read_to_string(site.join("index.html")).await?;
+    let doc = scraper::Html::parse_document(&home);
+    let tabs = scraper::Selector::parse(".primary-navigation a").unwrap();
+    assert_eq!(
+        doc.select(&tabs)
+            .map(|link| link.text().collect::<String>())
+            .collect::<Vec<_>>(),
+        ["Learn"]
+    );
+    let absent = scraper::Selector::parse(
+        ".primary-navigation [aria-current], .site-navigation, .breadcrumbs",
+    )
+    .unwrap();
+    assert!(doc.select(&absent).next().is_none());
+    Ok(())
+}
+
+#[tokio::test]
 async fn section_with_multiple_sidebar_roots_preserves_its_groups() -> Result<()>
 {
     let config = CONFIG

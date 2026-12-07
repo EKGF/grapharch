@@ -63,6 +63,10 @@ impl Sections {
                     .map(|parent| catalog.page(parent))
                     .transpose()?;
             }
+            // The publication root has its own link in the site header.
+            if owner.is_none() && page.route.is_empty() {
+                continue;
+            }
             let owner = owner.ok_or_else(|| {
                 anyhow::anyhow!(
                     "page has no primary navigation section: {}",

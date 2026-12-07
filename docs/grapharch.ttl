@@ -94,11 +94,9 @@ doc:contributor-seale-tony a prov:Person ; rdfs:label "Tony Seale" .
 # Chapters select existing page identities; URLs and content stay unchanged.
 doc:profile ga:layout "sectioned" ; ga:navigation doc:sections .
 doc:sections a ga:Navigation ; dct:title "GraphArch sections" ;
-    ga:navigationRegion "primary" ; ga:navigationEntry doc:overview-section,
+    ga:navigationRegion "primary" ; ga:navigationEntry
         doc:documentation-section, doc:gallery-section, doc:things-section,
         doc:features-section, doc:collectors-section, doc:renderers-section, doc:other-section, doc:overview-guide .
-doc:overview-section a ga:NavigationEntry ; dct:title "Overview" ; ga:order 1 ;
-    ga:page <urn:grapharch:docs:topic:index> .
 doc:documentation-section a ga:NavigationEntry ; dct:title "Documentation" ; ga:order 2 ;
     ga:page <urn:grapharch:docs:topic:usage> .
 doc:gallery-section a ga:NavigationEntry ; dct:title "Gallery" ; ga:order 5 ;
