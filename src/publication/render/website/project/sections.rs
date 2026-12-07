@@ -18,27 +18,56 @@ pub(in crate::publication::render::website) fn sections(
     panels: &[String],
     presentation: &Presentation,
 ) -> Result<String> {
+    let fragment = Html::parse_fragment(body);
+    let root = fragment.root_element();
+    let hero_figure = if presentation.landing {
+        root.child_elements()
+            .take_while(|element| {
+                !matches!(element.value().name(), "h2" | "h3")
+            })
+            .last()
+            .filter(|element| {
+                element.value().name() == "figure" &&
+                    element
+                        .value()
+                        .classes()
+                        .any(|class| class == "ga-figure")
+            })
+            .map(|element| element.id())
+    } else {
+        None
+    };
     let mut builder = Builder {
         panels,
         presentation,
         output: format!(
-            "<div class=\"project-hero project-hero-{}\"><div \
-             class=\"project-container\">",
+            "<div class=\"project-hero project-hero-{}{illustrated}\"><div \
+             class=\"project-container\">{copy}",
             if presentation.landing {
                 "landing"
             } else {
                 "introduction"
-            }
+            },
+            illustrated = if hero_figure.is_some() {
+                " project-hero-illustrated"
+            } else {
+                ""
+            },
+            copy = if hero_figure.is_some() {
+                "<div class=\"project-hero-copy\">"
+            } else {
+                ""
+            },
         ),
         title: None,
         section: None,
         card: None,
     };
-    let fragment = Html::parse_fragment(body);
-    for node in fragment.root_element().children() {
-        if let Some(element) = ElementRef::wrap(node) {
-            builder.element(element)?;
+    for element in root.child_elements() {
+        if Some(element.id()) == hero_figure {
+            builder.output.push_str("</div>");
         }
+        builder.element(element)?;
     }
     Ok(builder.finish())
 }

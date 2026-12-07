@@ -557,6 +557,11 @@ header and footer; other pages retain their documentation navigation. Existing
 hints select how ordinary Markdown sections are presented. No second theme or
 copy of the page's prose is needed.
 
+A landing hero can place an [illustration](../collectors/images.md) next to its
+copy. Put one semantic figure after the title, introduction and actions, just
+before the first section heading. At narrow widths the figure follows the
+copy. The figure can use a retained [Fletcher diagram](../collectors/fletcher.md).
+
 `hero_image` gives the hero a background image URL, for example
 `grapharch: {hero: introduction, hero_image: https://images.example.org/a.jpg}`.
 The image is subject to the [remote image allowlist](../collectors/images.md#remote-images).

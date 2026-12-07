@@ -25,7 +25,7 @@ async fn project_pages_render_source_owned_sections_without_documentation_chrome
          panel_sections: [benefits]\n  feature_sections: [benefits]\n  resource_sections: [next-steps]\n  \
          card_icons:\n    first-benefit: {name: network, tone: primary}\n    \
          second-benefit: {name: shield, tone: accent}\n    article: {name: book-open, tone: primary}\n---\n# Example \
-         project\n\nAn introduction.\n\n[Get started](guide.md)\n\n## \
+         project\n\nAn introduction.\n\n[Get started](guide.md)\n\n<figure markdown>\n\n![The publication flow](flow.svg)\n\n<figcaption>From source to site</figcaption>\n</figure>\n\n## \
          Benefits\n\n### First benefit\n\nA source-owned explanation.\n\n### \
          Second benefit\n\nAnother explanation.\n\n## Next steps\n\n### Article\n\nArticle summary.\n\n[Read the \
          guide](https://example.org/article)\n").as_ref())
@@ -33,6 +33,11 @@ async fn project_pages_render_source_owned_sections_without_documentation_chrome
     async_fs_io::write_bytes(
         input.path().join("guide.md"), ("---\ntitle: Guide\npermalink: /guide/\ngrapharch:\n  subject: \
          urn:guide\n  card_icons:\n    step: {name: rocket, tone: primary}\n---\n[Home](index.md)\n\n## Step\n\nGuide text.\n\n[Read more](https://example.org/more)\n").as_ref())
+    .await?;
+    async_fs_io::write_bytes(
+        input.path().join("flow.svg"),
+        br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><path d="M0 0h20v10H0z"/></svg>"#,
+    )
     .await?;
     let collected = website::collect(
         input.path(),
@@ -79,6 +84,24 @@ async fn project_pages_render_source_owned_sections_without_documentation_chrome
         1
     );
     assert_eq!(count(".project-hero.project-hero-landing"), 1);
+    assert_eq!(
+        count(
+            ".project-hero-illustrated > .project-container > \
+             .project-hero-copy h1"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            ".project-hero-illustrated > .project-container > .ga-figure \
+             figcaption"
+        ),
+        1
+    );
+    assert_eq!(
+        count(r#".project-hero-copy .project-actions a[href="guide/"]"#),
+        1
+    );
     assert_eq!(count(".project-identity-row"), 0);
     assert_eq!(count(".project-section"), 2);
     assert_eq!(count(".project-section-panel"), 1);
