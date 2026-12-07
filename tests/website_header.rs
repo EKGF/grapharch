@@ -282,17 +282,24 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
         );
     }
     configured_data_chapter(&publication.directory).await?;
-    // A breadcrumb starts at the site, not at a generic documentation root.
+    // The breadcrumb icon links to the website home from a nested page.
     let nested = scraper::Html::parse_document(
         &tokio::fs::read_to_string(
             publication.directory.join("guide/nested/index.html"),
         )
         .await?,
     );
-    assert_eq!(
-        texts(&nested, ".breadcrumbs a").first().map(String::as_str),
-        Some("GraphArch")
-    );
+    let home = nested
+        .select(&selector(".breadcrumbs a"))
+        .next()
+        .expect("first breadcrumb");
+    assert_eq!(home.value().attr("href"), Some("../../"));
+    assert_eq!(home.value().attr("aria-label"), Some("Home"));
+    let icon = home
+        .select(&selector("svg[aria-hidden=true]"))
+        .next()
+        .expect("decorative home icon");
+    assert_eq!(icon.value().attr("viewBox"), Some("0 1.5 24 24"));
     // The EKGF brand opts into hanging its symbol left of the rail's text
     // line through ga:edgeAnchor; the rail is resizable before first paint.
     assert!(
