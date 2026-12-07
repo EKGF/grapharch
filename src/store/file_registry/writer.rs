@@ -16,7 +16,7 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, NamedOrBlankNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::path::PathBuf,
-    tokio::{fs, io::AsyncReadExt, time::Instant},
+    tokio::time::Instant,
 };
 
 /// The `FileReqistryWriter` registers a file in the given
@@ -83,28 +83,29 @@ impl<'a> FileRegistryWriter<'a> {
     }
 
     pub async fn register(&self) -> anyhow::Result<(String, NamedNode)> {
-        // Open the file asynchronously
-        let mut file = fs::File::open(&self.file_name).await?;
-
-        // Read the file content asynchronously into a String
-        let mut file_content_str = String::new();
-        file.read_to_string(&mut file_content_str).await?;
-
-        // Compute the SHA-256 hash of the file content string
-        let mut hasher = Sha256::new();
-        hasher.update(file_content_str.as_bytes());
-        let hash_result = hasher.finalize();
-        let file_hash = hex::encode(hash_result);
-
-        // Create a NamedNode for the file content using the hash
+        let file_name_node = NamedNode::new(
+            url::Url::from_file_path(self.file_name)
+                .map_err(|_| {
+                    anyhow::anyhow!(
+                        "file registry requires an absolute file path"
+                    )
+                })?
+                .to_string(),
+        )?;
+        let file = async_fs_io::AsyncFile::open(self.file_name).await?;
+        let (file_content_str, file_hash, metadata) = file
+            .with_blocking_io(|file| {
+                let content = file.read_string_bounded(
+                    crate::publication::limits::ARTIFACT_BYTES as usize,
+                )?;
+                let metadata = file.metadata()?;
+                let hash = hex::encode(Sha256::digest(content.as_bytes()));
+                Ok::<_, anyhow::Error>((content, hash, metadata))
+            })
+            .await?;
         let file_content_node =
-            NamedNode::new(format!("urn:sha256:{}", file_hash))?;
+            NamedNode::new(format!("urn:sha256:{file_hash}"))?;
 
-        // Create a NamedNode for the file path
-        let file_name_node = NamedNode::new(format!(
-            "urn:file:{}",
-            self.file_name.to_string_lossy()
-        ))?;
         self.insert_node_of_type(
             file_name_node.clone(),
             OXI_CLASS_FILE_REGISTRY_FILE.clone(),
@@ -123,9 +124,6 @@ impl<'a> FileRegistryWriter<'a> {
             Literal::new_simple_literal(&*self.file_name.to_string_lossy()),
         )
         .await?;
-
-        // Collect file stats
-        let metadata = file.metadata().await?;
 
         // Register file stats as triples
         let file_stats = vec![
@@ -169,5 +167,73 @@ impl<'a> FileRegistryWriter<'a> {
         );
 
         Ok((file_content_str, file_content_node))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn file_paths_with_spaces_have_valid_rdf_identifiers()
+    -> anyhow::Result<()> {
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = root.path().join("document with spaces.md");
+        async_fs_io::write_bytes(&path, b"A document.").await?;
+        let store = LoaderStore::new_in_memory()?;
+        let graph = GraphName::DefaultGraph;
+        let result = FileRegistryWriter::new(&store, &graph, &path)
+            .register()
+            .await;
+        root.remove().await?;
+        let (text, _) = result?;
+        assert_eq!(text, "A document.");
+        let statement = store
+            .store()
+            .quads_for_pattern(
+                None,
+                Some(OXI_FILE_REGISTRY_IS_CONTENT_FOR_FILE.as_ref()),
+                None,
+                None,
+            )
+            .next()
+            .expect("file identity statement")?;
+        assert_eq!(
+            statement.object,
+            Term::NamedNode(NamedNode::new(
+                url::Url::from_file_path(&path).unwrap().to_string()
+            )?)
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn file_registry_rejects_content_beyond_the_artifact_budget()
+    -> anyhow::Result<()> {
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = root.path().join("oversized.txt");
+        let file = async_fs_io::AsyncFile::create(&path).await?;
+        file.set_len(crate::publication::limits::ARTIFACT_BYTES + 1)
+            .await?;
+        drop(file);
+        let store = LoaderStore::new_in_memory()?;
+        let graph = GraphName::DefaultGraph;
+        let result = FileRegistryWriter::new(&store, &graph, &path)
+            .register()
+            .await;
+        root.remove().await?;
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("oversized content was registered"),
+        };
+        assert!(
+            matches!(
+                error.downcast_ref::<async_fs_io::FsError>(),
+                Some(async_fs_io::FsError::InvalidRequest(_))
+            ),
+            "content was processed without enforcing its byte budget: \
+             {error:#}"
+        );
+        Ok(())
     }
 }
