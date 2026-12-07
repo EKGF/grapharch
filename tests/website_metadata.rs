@@ -15,7 +15,7 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
     async_fs_io::write_bytes(&settings, (r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
-<urn:project> a ga:Project; dct:title "Example project"; ga:scope <urn:scope>; ga:target <urn:target> .
+<urn:project> a ga:Project; dct:title "Example project"; ga:excludeSourcePattern "excluded.md"; ga:scope <urn:scope>; ga:target <urn:target> .
 <urn:scope> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfProjectTheme .
 <urn:target> a ga:Target; dct:title "Project website"; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>; ga:destination "site"; ga:thisVersion <https://example.org/project/> .
@@ -23,8 +23,8 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
     async_fs_io::write_bytes(
         input.path().join("index.md"),
         ("---\ntitle: Home\ndescription: A project & its \
-          purpose.\npermalink: /\ngrapharch:\n  subject: urn:home\n---\n# \
-          Example project\n\nAn introduction.\n\n[Get \
+          purpose.\npermalink: /\nnav_exclude: true\ngrapharch:\n  subject: \
+          urn:home\n---\n# Example project\n\nAn introduction.\n\n[Get \
           started](guide.md)\n\n## Benefits\n\n### First benefit\n\nA \
           source-owned explanation.\n\n### Second benefit\n\nAnother \
           explanation.\n\n## Next steps\n\n[Read the guide](guide.md)\n")
@@ -40,11 +40,22 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
     .await?;
     async_fs_io::write_bytes(
         input.path().join("hidden.md"),
-        ("---\ntitle: Hidden\npermalink: /hidden/\nnav_exclude: \
+        ("---\ntitle: Hidden\npermalink: /hidden/\nnoindex: \
           true\ngrapharch:\n  subject: urn:hidden\n---\n# Hidden\n")
             .as_ref(),
     )
     .await?;
+    for (name, contents) in [
+        (".gitignore", "git-ignored.md\n"),
+        (".grapharchignore", "grapharch-ignored.md\n"),
+        ("git-ignored.md", "# Git ignored"),
+        ("grapharch-ignored.md", "# GraphArch ignored"),
+        ("excluded.md", "# Explicitly excluded"),
+        (".env", "DEMO=test"),
+    ] {
+        async_fs_io::write_bytes(input.path().join(name), contents.as_bytes())
+            .await?;
+    }
     let collected = website::collect(
         input.path(),
         &settings,
@@ -94,6 +105,15 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
         tokio::fs::read_to_string(publication.directory.join("sitemap.xml"))
             .await?;
     assert!(sitemap.contains("<loc>https://example.org/project/guide/</loc>"));
+    assert!(sitemap.contains("<loc>https://example.org/project/</loc>"));
+    assert!(!html.contains("noindex"));
+    for excluded in ["git-ignored", "grapharch-ignored", "excluded", ".env"] {
+        assert!(!sitemap.contains(excluded));
+        assert!(
+            !async_fs_io::try_exists(publication.directory.join(excluded))
+                .await?
+        );
+    }
     assert!(!sitemap.contains("provenance"));
     assert!(!sitemap.contains("/hidden/"));
     let hidden = tokio::fs::read_to_string(
@@ -101,6 +121,15 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
     )
     .await?;
     assert!(hidden.contains("name=\"robots\" content=\"noindex,follow\""));
+    let search_index = tokio::fs::read_to_string(
+        publication.directory.join("search-index.json"),
+    )
+    .await?;
+    assert!(!search_index.contains("hidden/"));
+    let error_page =
+        tokio::fs::read_to_string(publication.directory.join("404.html"))
+            .await?;
+    assert!(error_page.contains("name=\"robots\" content=\"noindex,follow\""));
     assert!(!sitemap.contains("lastmod"));
     let robots =
         tokio::fs::read_to_string(publication.directory.join("robots.txt"))

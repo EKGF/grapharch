@@ -7,6 +7,7 @@
 @prefix cmns-pts: <https://www.omg.org/spec/Commons/PartiesAndSituations/> .
 @prefix cmns-rlcmp: <https://www.omg.org/spec/Commons/RolesAndCompositions/> .
 <urn:grapharch:docs> a ga:Project ; dct:title "GraphArch" ;
+    dct:description "Generate documentation websites and specifications from Markdown, RDF, OWL, SHACL, and other sources with GraphArch." ;
     ga:repository <https://github.com/EKGF/grapharch> ;
     dct:contributor doc:contributor-coates-anthony-b,
         doc:contributor-froehlich-marcel, doc:contributor-mattocks-carl,
@@ -27,7 +28,8 @@ doc:homepage-flow-dark a ga:CollectorUse ;
 doc:scope a ga:Scope .
 doc:website a ga:Target ; dct:title "GraphArch documentation" ;
     ga:scope doc:scope ; ga:profile doc:profile ;
-    ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ; ga:destination "site" .
+    ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ;
+    ga:thisVersion <https://ekgf.github.io/grapharch/> ; ga:destination "site" .
 doc:profile a ga:Profile ; ga:theme ga:EkgfTheme .
 
 # This specification is generated from the actual vocabulary, not its overview page.

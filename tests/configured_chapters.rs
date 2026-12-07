@@ -99,6 +99,7 @@ fn fixture(profile: &str, extra: &str) -> Result<tempfile::TempDir> {
              ga:scope <urn:scope>; ga:target <urn:target> .\n<urn:scope> a \
              ga:Scope .\n<urn:target> a ga:Target; ga:scope <urn:scope>; \
              ga:profile <urn:profile>; ga:renderer ga:WebsiteRenderer; \
+             ga:thisVersion <https://example.org/harbour/>; \
              ga:destination \"site\" .\n<urn:profile> a ga:Profile {profile} \
              .\n{extra}"
         ),
@@ -178,6 +179,23 @@ async fn a_configured_website_has_every_built_in_chapter() -> Result<()> {
         "repository/index.html",
     ] {
         assert!(site.join(landing).is_file(), "{landing}");
+    }
+    let sitemap = tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
+    for route in [
+        "repository/",
+        "repository/releases/",
+        "repository/packages/",
+        "repository/licensing/",
+        "repository/contributing/",
+    ] {
+        let expected = format!("https://example.org/harbour/{route}");
+        let html =
+            tokio::fs::read_to_string(site.join(route).join("index.html"))
+                .await?;
+        assert!(
+            html.contains(&format!("rel=\"canonical\" href=\"{expected}\""))
+        );
+        assert!(sitemap.contains(&format!("<loc>{expected}</loc>")));
     }
     assert_eq!(tabs(&read(site, "index.html")), [
         "Documentation",

@@ -47,6 +47,7 @@ impl Area {
         for page in catalog.pages.values_mut() {
             if area.resources.contains_key(&page.route) {
                 page.hidden = true;
+                page.noindex = true;
             }
         }
         let mut entries = Entries::new(plan).await?;
@@ -265,12 +266,19 @@ impl Area {
             let prefix = "../../";
             let navigation = catalog.report_navigation(&id, prefix);
             let body = self.body(topic, software)?;
+            let route = topic.route();
+            let metadata = header.metadata.route_head(
+                &header.title,
+                topic.title(),
+                &route,
+                Some(&self.summary(topic, software)),
+            )?;
             let html = shell::render(plan, header, shell::Page {
                 report: true,
                 hero_background: None,
                 panels: &[],
                 presentation: &project::Presentation::default(),
-                extra_head: "",
+                extra_head: &metadata,
                 title: topic.title(),
                 id: id.as_str(),
                 navigation_owner: None,
@@ -287,7 +295,7 @@ impl Area {
                 outline: "",
                 hidden: Default::default(),
             })?;
-            let route = format!("{}index.html", topic.route());
+            let route = format!("{route}index.html");
             let output = stage.join(&route);
             async_fs_io::ensure_dir(output.parent().ok_or_else(|| {
                 anyhow::anyhow!("repository page has no parent")

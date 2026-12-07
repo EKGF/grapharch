@@ -195,7 +195,7 @@ Every website layout includes the same search button and keyboard shortcut,
 Control-K or Command-K. Search covers titles and retained page text, with links
 and matching excerpts. It runs entirely in the browser from a generated local
 `search-index.json`; no service or framework is required. Hidden pages, assets,
-redirects, and generated publication reports are omitted.
+redirects, pages marked `noindex`, and generated publication reports are omitted.
 
 The index is generated from the pinned publication graph and remains usable
 when the original Markdown and RDF files are unavailable. The renderer streams
@@ -218,14 +218,29 @@ For a public website, give its target an absolute directory IRI:
 The renderer combines that base with each page's route to emit canonical and
 Open Graph URLs, `sitemap.xml`, and `robots.txt`. Canonicals deliberately retain
 the configured public domain when the same artifact is deployed as a preview.
-Only visible HTML pages enter the sitemap. Hidden pages and generated provenance
-or quality reports use `noindex,follow`; assets are omitted. No modification dates
-are invented. Invalid canonical bases fail publication.
+Imported MkDocs projects use `site_url` for this setting. Builds without a
+public URL leave out canonical URLs and the generated sitemap and robots file.
+Invalid public URLs fail publication.
 
-When a project is mounted below an existing domain (for example `/project/`),
-the domain's root `robots.txt` must reference the generated sitemap. Crawlers
-read robots rules at the origin root; the project's nested copy does not replace
-that host configuration.
+The sitemap lists indexable HTML pages, including pages hidden from navigation
+with `nav_exclude: true`. To keep a page reachable by direct link while leaving
+it out of search, set `noindex: true` in its Markdown frontmatter or
+`ga:noindex true` on its RDF page. This emits `noindex,follow` and omits the page
+from the sitemap and the built-in search index. Redirects, generated reports,
+and the error page also carry a noindex directive. Assets are omitted from the
+sitemap.
+
+To leave a source out of the published site entirely, use `.grapharchignore`
+with Git ignore syntax, the existing repository ignore files, or project
+exclusions such as `ga:excludeSourcePath` and `ga:excludeSourcePattern`.
+Do not publish private files. Pages using `noindex` must stay crawlable for
+search engines to see that directive.
+
+GraphArch preserves an authored `robots.txt`. When hosted at the origin root,
+the generated default permits crawling and advertises the sitemap. For a site
+mounted below the origin (for example `/project/`), advertise the sitemap in
+the origin's root `robots.txt` or submit it directly in Google Search Console.
+Crawlers read robots rules at the origin root.
 
 ## Feature cards
 

@@ -255,7 +255,8 @@ ga:PageShape a sh:NodeShape ;
     sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:route ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:topic ; sh:class ga:Topic ; sh:minCount 1 ] ;
-    sh:property [ sh:path ga:navigationHidden ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path ga:navigationHidden ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:noindex ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
 ga:TopicShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:Topic."@en ;
     sh:name "Topic shape"@en ; sh:targetClass ga:Topic ; sh:nodeKind sh:IRI ;

@@ -107,7 +107,7 @@ pub(in crate::publication::render) async fn write(
     async_fs_io::write_bytes(
         stage.join("404.html"),
         ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta \
-          name=\"viewport\" \
+          name=\"robots\" content=\"noindex,follow\"><meta name=\"viewport\" \
           content=\"width=device-width,initial-scale=1\"><title>Page not \
           found</title><h1>Page not found</h1><p>Use the documentation \
           navigation to find this topic.</p></html>")
@@ -204,7 +204,15 @@ pub(in crate::publication::render) async fn write(
         .await?;
         files.push("sidebar-resize.js".into());
     }
-    header.metadata.indexes(stage, &catalog, &mut files).await?;
+    header
+        .metadata
+        .indexes(
+            stage,
+            &catalog,
+            header.repository_area.is_some(),
+            &mut files,
+        )
+        .await?;
     let pages = PageWriter { plan, stage, catalog: &catalog, header: &header };
     let mut diagrams = false;
     let mut entries = Entries::new(plan).await?;

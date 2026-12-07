@@ -29,7 +29,7 @@ impl Area {
         ])
     }
 
-    fn summary(&self, topic: Topic, software: &Software) -> String {
+    pub(super) fn summary(&self, topic: Topic, software: &Software) -> String {
         match topic {
             Topic::Releases => {
                 software.version.as_ref().map_or_else(
@@ -81,13 +81,19 @@ impl Area {
         );
         let id = Self::overview_id(plan);
         let title = header.chapters.repository_label();
+        let metadata = header.metadata.route_head(
+            &header.title,
+            title,
+            Self::ROUTE,
+            None,
+        )?;
         let navigation = catalog.report_navigation(&id, prefix);
         let html = shell::render(plan, header, shell::Page {
             report: true,
             hero_background: None,
             panels: &[],
             presentation: &project::Presentation::default(),
-            extra_head: "",
+            extra_head: &metadata,
             title,
             id: id.as_str(),
             navigation_owner: None,

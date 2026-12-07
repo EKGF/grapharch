@@ -87,6 +87,7 @@ mod tests {
             asset:            false,
             binary:           false,
             hidden:           false,
+            noindex:          false,
             order:            500,
             parent:           None,
             parent_title:     None,
