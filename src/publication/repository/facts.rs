@@ -8,6 +8,7 @@ use {
         git_facts::GitFacts,
         manifest::Manifests,
         package::{CodePackage, PackageVersion, SpdxExpression},
+        profile::ProfileAudit,
         readme_summary::ReadmeSummary,
     },
     url::Url,
@@ -29,6 +30,8 @@ pub(crate) enum DiagnosticCode {
     /// A CI workflow or POM could not be read, so its deliverables are
     /// unknown.
     DeliverableSourceInvalid,
+    ProfileUnverified,
+    ProfileMismatch,
 }
 
 impl DiagnosticCode {
@@ -41,7 +44,9 @@ impl DiagnosticCode {
             Self::ManifestInvalid |
             Self::GitUnreadable |
             Self::ReadmeUnreadable |
-            Self::DeliverableSourceInvalid => Severity::Warning,
+            Self::DeliverableSourceInvalid |
+            Self::ProfileUnverified |
+            Self::ProfileMismatch => Severity::Warning,
         }
     }
 
@@ -53,6 +58,13 @@ impl DiagnosticCode {
                  --offline"
             },
             Self::ForgeOffline => "Build without --offline to read the forge",
+            Self::ProfileUnverified => {
+                "Check the profile declaration, policy, or available GitHub \
+                 evidence"
+            },
+            Self::ProfileMismatch => {
+                "Align GitHub settings with the declared repository profile"
+            },
             Self::ManifestInvalid => "Fix the package manifest's syntax",
             Self::GitUnreadable => "Check that the Git repository is readable",
             Self::ReadmeUnreadable => "Check that the README is readable UTF-8",
@@ -66,6 +78,8 @@ impl DiagnosticCode {
         match self {
             Self::ForgeUnavailable => "repository-forge-unavailable",
             Self::ForgeOffline => "repository-forge-offline",
+            Self::ProfileUnverified => "repository-profile-unverified",
+            Self::ProfileMismatch => "repository-profile-mismatch",
             Self::ManifestInvalid => "repository-manifest-invalid",
             Self::GitUnreadable => "repository-git-unreadable",
             Self::ReadmeUnreadable => "repository-readme-unreadable",
@@ -86,15 +100,16 @@ pub(crate) struct RepositoryDiagnostic {
 /// Facts of one repository: Git, forge and manifests.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RepositoryFacts {
-    pub(crate) git:          Option<GitFacts>,
-    pub(crate) forge:        Option<ForgeRepository>,
-    pub(crate) metadata:     Option<ForgeMetadata>,
-    pub(crate) manifests:    Manifests,
+    pub(crate) git:           Option<GitFacts>,
+    pub(crate) forge:         Option<ForgeRepository>,
+    pub(crate) metadata:      Option<ForgeMetadata>,
+    pub(crate) manifests:     Manifests,
     /// The README's opening summary.
-    pub(crate) readme:       Option<ReadmeSummary>,
-    pub(crate) deliverables: Deliverables,
-    pub(crate) diagnostics:  Vec<RepositoryDiagnostic>, /* bounded: one per
-                                                         * source. */
+    pub(crate) readme:        Option<ReadmeSummary>,
+    pub(crate) deliverables:  Deliverables,
+    pub(crate) profile_audit: Option<ProfileAudit>,
+    pub(crate) diagnostics:   Vec<RepositoryDiagnostic>, /* bounded: one per
+                                                          * source. */
 }
 
 impl RepositoryFacts {

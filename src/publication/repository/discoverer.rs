@@ -117,6 +117,13 @@ impl RepositoryDiscoverer {
             },
         }
         self.forge(&mut facts).await;
+        super::profile::collect(
+            root,
+            &mut facts,
+            self.access,
+            &*self.environment,
+        )
+        .await;
         facts
     }
 

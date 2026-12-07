@@ -140,3 +140,98 @@ async fn an_unreachable_forge_is_an_error_the_discoverer_can_degrade() {
         .is_err()
     );
 }
+
+#[tokio::test]
+async fn repository_profile_records_drift_and_missing_settings_from_fresh_github_evidence()
+ {
+    use crate::publication::repository::{
+        RepositoryFacts,
+        facts::DiagnosticCode,
+        forge_api::ForgeAccess,
+        profile,
+    };
+
+    let (base, count) = serve(HashMap::from([(
+        "/api/repos/o/r",
+        r#"{"full_name":"o/r","visibility":"public","fork":false,"archived":false,"allow_merge_commit":true,"has_issues":true}"#,
+    )]))
+    .await;
+    let checkout = tempfile::tempdir().unwrap();
+    let inputs = tempfile::tempdir().unwrap();
+    let declaration = checkout.path().join(".github");
+    tokio::fs::create_dir(&declaration).await.unwrap();
+    tokio::fs::write(
+        declaration.join("repository-profile.toml"),
+        "profile = 'o/public'\n",
+    )
+    .await
+    .unwrap();
+    let policy = inputs.path().join("policy.toml");
+    let contents = r#"
+[profiles."o/public"]
+owner = "o"
+fork = false
+[profiles."o/public".settings]
+allow_merge_commit = false
+has_wiki = false
+has_issues = true
+"#;
+    tokio::fs::write(&policy, contents).await.unwrap();
+    let mut facts = RepositoryFacts {
+        forge: ForgeRepository::from_remote("https://github.com/o/r").unwrap(),
+        ..RepositoryFacts::default()
+    };
+    let environment = |key: &str| {
+        match key {
+            "GITHUB_API_URL" => Some(base.clone()),
+            "GRAPHARCH_REPOSITORY_PROFILES" => {
+                Some(policy.to_str().unwrap().to_owned())
+            },
+            _ => None,
+        }
+    };
+    profile::collect(
+        checkout.path(),
+        &mut facts,
+        ForgeAccess::Online,
+        &environment,
+    )
+    .await;
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+    let audit = facts.profile_audit.as_ref().unwrap();
+    assert_eq!(audit.profile, "o/public");
+    assert_eq!(audit.policy_sha256.len(), 64);
+    assert_eq!(audit.settings.len(), 3);
+    assert_eq!(facts.diagnostics.len(), 2);
+    assert!(facts.diagnostics.iter().any(|d| {
+        d.code == DiagnosticCode::ProfileMismatch &&
+            d.message.contains("allow_merge_commit")
+    }));
+    assert!(facts.diagnostics.iter().any(|d| {
+        d.code == DiagnosticCode::ProfileUnverified &&
+            d.message.contains("has_wiki")
+    }));
+
+    tokio::fs::write(
+        &policy,
+        contents.replace("fork = false", "fork = true"),
+    )
+    .await
+    .unwrap();
+    facts.profile_audit = None;
+    facts.diagnostics.clear();
+    profile::collect(
+        checkout.path(),
+        &mut facts,
+        ForgeAccess::Online,
+        &environment,
+    )
+    .await;
+    assert_eq!(count.load(Ordering::SeqCst), 2);
+    assert!(facts.profile_audit.is_none());
+    assert_eq!(
+        facts.diagnostics[0].code,
+        DiagnosticCode::ProfileUnverified
+    );
+    assert!(facts.diagnostics[0].message.contains("fork status"));
+}
