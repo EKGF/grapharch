@@ -90,12 +90,13 @@ impl RemoteImageCache {
         url: &str,
     ) -> Result<Option<CachedImage>> {
         let record = self.record(url);
-        let text = match tokio::fs::read_to_string(&record).await {
-            Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(None);
-            },
-            Err(error) => return Err(error.into()),
+        let Some(text) = async_fs_io::read_string_bounded_if_exists(
+            &record,
+            crate::publication::collect::MAX_RDF_BYTES.try_into()?,
+        )
+        .await?
+        else {
+            return Ok(None);
         };
         let (mut mime, mut digest, mut fetched) = (None, None, None);
         for triple in RdfParser::from_format(RdfFormat::NTriples)
@@ -126,7 +127,11 @@ impl RemoteImageCache {
                 record.display()
             )
         };
-        let bytes = tokio::fs::read(self.blob(&digest)).await?;
+        let bytes = async_fs_io::read_bounded(
+            self.blob(&digest),
+            crate::publication::image_assets::MAX_IMAGE_BYTES,
+        )
+        .await?;
         ensure!(
             hex::encode(Sha256::digest(&bytes)) == digest,
             "cached remote image {url} does not match its digest"
@@ -251,8 +256,60 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn oversized_cached_images_are_rejected_while_reading()
+    -> anyhow::Result<()> {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let cache = RemoteImageCache::at(directory.path());
+        let url = "https://images.example.test/oversized.png";
+        cache.store(url, b"small", "image/png").await?;
+        let digest =
+            hex::encode(<sha2::Sha256 as sha2::Digest>::digest(b"small"));
+        // bounded: one byte beyond the existing single-image budget.
+        let bytes =
+            vec![0; crate::publication::image_assets::MAX_IMAGE_BYTES + 1];
+        async_fs_io::write_bytes(cache.blob(&digest), &bytes).await?;
+        let error = cache.lookup(url).await.unwrap_err();
+        directory.remove().await?;
+        assert!(
+            matches!(
+                error.downcast_ref::<async_fs_io::FsError>(),
+                Some(async_fs_io::FsError::InvalidRequest(_))
+            ),
+            "{error:#}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn oversized_cache_records_are_rejected_while_reading()
+    -> anyhow::Result<()> {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let cache = RemoteImageCache::at(directory.path());
+        let url = "https://images.example.test/record.png";
+        cache.store(url, b"small", "image/png").await?;
+        // bounded: one byte beyond the existing RDF input budget.
+        let bytes =
+            vec![b' '; crate::publication::collect::MAX_RDF_BYTES as usize + 1];
+        async_fs_io::write_bytes(cache.record(url), &bytes).await?;
+        let error = cache.lookup(url).await.unwrap_err();
+        directory.remove().await?;
+        assert!(
+            matches!(
+                error.downcast_ref::<async_fs_io::FsError>(),
+                Some(async_fs_io::FsError::InvalidRequest(_))
+            ),
+            "{error:#}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn stored_images_return_with_their_provenance() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = async_fs_io::TempDir::create(std::env::temp_dir())
+            .await
+            .unwrap();
         let cache = RemoteImageCache::at(dir.path());
         let url = "https://images.example.org/a.png?w=1200&q=80";
         assert!(cache.lookup(url).await.unwrap().is_none());
@@ -263,8 +320,13 @@ mod tests {
         let digest =
             hex::encode(<sha2::Sha256 as sha2::Digest>::digest(b"bytes"));
         // A tampered blob is rejected.
-        std::fs::write(dir.path().join("blobs").join(&digest), b"other")
-            .unwrap();
+        async_fs_io::write_bytes(
+            dir.path().join("blobs").join(&digest),
+            b"other",
+        )
+        .await
+        .unwrap();
         assert!(cache.lookup(url).await.is_err());
+        dir.remove().await.unwrap();
     }
 }
