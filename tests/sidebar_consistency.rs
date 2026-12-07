@@ -50,5 +50,7 @@ async fn documentation_code_data_and_repository_share_sidebar_rows()
     assert!(css.contains(
         "--sidebar-content-inset:var(--documentation-content-inset)"
     ));
+    assert!(css.contains("--repository-content-inset:56px"));
+    assert!(css.contains("padding:var(--repository-content-inset) 24px"));
     Ok(())
 }
