@@ -124,3 +124,17 @@ impl ForgeApi for GitHub {
         })
     }
 }
+
+/// Collect fresh settings independently of commit-pinned forge metadata.
+pub(crate) async fn github_settings(
+    repository: &ForgeRepository,
+    environment: &(dyn Fn(&str) -> Option<String> + Sync),
+) -> Result<crate::publication::repository::profile::GitHubSettings> {
+    let (api, client) = super::client::resolve(repository, environment)?;
+    let path = format!("repos/{}", repository.path());
+    let body = client
+        .get(below(api.base(), &path)?, HEADERS)
+        .await?
+        .context("GitHub repository settings not found")?;
+    serde_json::from_slice(&body).context("GitHub repository settings response")
+}

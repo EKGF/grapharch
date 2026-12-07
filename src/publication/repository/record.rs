@@ -290,6 +290,9 @@ impl RepositoryRecord {
             },
             &mut put,
         );
+        if let Some(audit) = &facts.profile_audit {
+            profile_quads(&mut put, &software, audit);
+        }
         for (index, diagnostic) in facts.diagnostics.iter().enumerate() {
             diagnostic_quads(&mut put, &software, index, diagnostic);
         }
@@ -383,6 +386,54 @@ fn package_quads(
             schema("applicationCategory"),
             text(category),
         );
+    }
+}
+
+fn profile_quads(
+    put: &mut impl FnMut(&NamedNode, NamedNode, Term),
+    software: &NamedNode,
+    audit: &super::profile::ProfileAudit,
+) {
+    let report = identity("repository-profile-audit", &[software.as_str()]);
+    put(
+        software,
+        term("repositoryProfileAudit"),
+        report.clone().into(),
+    );
+    put(&report, term("profileName"), text(&audit.profile));
+    put(
+        &report,
+        term("policySha256"),
+        text(&audit.policy_sha256),
+    );
+    put(
+        &report,
+        NamedNode::new_unchecked("http://www.w3.org/ns/prov#generatedAtTime"),
+        typed(audit.observed_at.to_rfc3339(), "dateTime"),
+    );
+    for item in &audit.settings {
+        let setting = identity("repository-setting-observation", &[
+            report.as_str(),
+            item.key,
+        ]);
+        put(
+            &report,
+            term("settingObservation"),
+            setting.clone().into(),
+        );
+        put(&setting, term("settingKey"), text(item.key));
+        put(
+            &setting,
+            term("expectedSettingValue"),
+            Literal::from(item.expected).into(),
+        );
+        if let Some(value) = item.observed {
+            put(
+                &setting,
+                term("observedSettingValue"),
+                Literal::from(value).into(),
+            );
+        }
     }
 }
 

@@ -14,6 +14,7 @@ mod git_facts;
 mod manifest;
 pub(crate) mod package;
 pub(crate) mod page_revisions;
+mod profile;
 mod readme_summary;
 mod record;
 mod release_tags;

@@ -1121,3 +1121,45 @@ ga:apiMountPrefix a owl:DatatypeProperty ;
     dct:description "The statically known route prefix applied before an imported router target, excluding prefixes already present in the target operation declaration."@en ;
     rdfs:domain ga:ApiMount ;
     rdfs:range xsd:string .
+
+ga:repositoryProfileAudit a owl:ObjectProperty ;
+    rdfs:label "Repository profile audit"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links the software project to the observed audit of its declared repository profile."@en ;
+    dct:description "Links the software project to the observed audit of its declared repository profile."@en .
+
+ga:profileName a owl:DatatypeProperty ;
+    rdfs:label "Profile name"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the repository profile selected for the audit."@en ;
+    dct:description "Names the repository profile selected for the audit."@en .
+
+ga:policySha256 a owl:DatatypeProperty ;
+    rdfs:label "Policy SHA-256"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the SHA-256 digest of the policy evaluated in the audit."@en ;
+    dct:description "Records the SHA-256 digest of the policy evaluated in the audit."@en .
+
+ga:settingObservation a owl:ObjectProperty ;
+    rdfs:label "Setting observation"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a repository profile audit to a setting it evaluated."@en ;
+    dct:description "Links a repository profile audit to a setting it evaluated."@en .
+
+ga:settingKey a owl:DatatypeProperty ;
+    rdfs:label "Setting key"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the GitHub setting that was evaluated."@en ;
+    dct:description "Names the GitHub setting that was evaluated."@en .
+
+ga:expectedSettingValue a owl:DatatypeProperty ;
+    rdfs:label "Expected setting value"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the boolean value required by the selected profile."@en ;
+    dct:description "Records the boolean value required by the selected profile."@en .
+
+ga:observedSettingValue a owl:DatatypeProperty ;
+    rdfs:label "Observed setting value"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Records the boolean value returned by GitHub, when available."@en ;
+    dct:description "Records the boolean value returned by GitHub, when available."@en .

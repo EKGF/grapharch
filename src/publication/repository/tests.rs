@@ -224,3 +224,22 @@ fn the_forge_description_follows_the_manifest_and_precedes_the_readme() {
         Some("From the forge")
     );
 }
+
+#[tokio::test]
+async fn a_declared_profile_reports_that_offline_settings_are_unverified() {
+    let root = repository();
+    let github = root.path().join(".github");
+    tokio::fs::create_dir(&github).await.unwrap();
+    tokio::fs::write(
+        github.join("repository-profile.toml"),
+        "profile = 'o/public'\n",
+    )
+    .await
+    .unwrap();
+    let facts = offline().discover(root.path()).await;
+    assert!(
+        facts.diagnostics.iter().any(|item| {
+            item.code.as_str() == "repository-profile-unverified"
+        })
+    );
+}

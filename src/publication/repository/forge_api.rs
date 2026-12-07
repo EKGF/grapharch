@@ -8,6 +8,7 @@ mod metadata;
 pub(crate) use {
     cache::ForgeCache,
     client::{ForgeAccess, ForgeApi},
+    github::github_settings,
     metadata::{ForgeMetadata, ForgeRelease, Visibility},
 };
 

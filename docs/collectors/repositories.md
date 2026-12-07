@@ -137,3 +137,41 @@ to the usual discovery exclusions. It records source paths and the
 names and line numbers of top-level functions, classes and class
 methods. GraphArch never executes the Python it collects. The same
 Packages page renders the code components from the retained graph.
+
+## GitHub repository profiles
+
+To audit repository features and pull-request settings, add
+`.github/repository-profile.toml` at the repository root.
+
+```toml
+profile = "example/public-rust"
+```
+
+Set `GRAPHARCH_REPOSITORY_PROFILES` to the path of a trusted TOML policy file
+provided by the build environment. The repository declaration selects a
+profile and the policy file supplies its expected values.
+
+```toml
+[profiles."example/public-rust"]
+owner = "example"
+fork = false
+
+[profiles."example/public-rust".settings]
+has_issues = true
+allow_squash_merge = true
+allow_merge_commit = false
+delete_branch_on_merge = true
+```
+
+The boolean settings are `has_issues`, `has_projects`, `has_wiki`,
+`has_discussions`, `allow_squash_merge`, `allow_merge_commit`,
+`allow_rebase_merge`, `allow_auto_merge`, `delete_branch_on_merge`,
+and `allow_update_branch`. Omitted settings are outside the profile.
+
+An online audit reads current settings for the public, non-archived GitHub
+repository at the checkout's origin. It checks the repository owner and fork
+status against the selected profile. GraphArch records the policy digest,
+observation time, and expected and observed values in the knowledge graph.
+The Repository chapter's quality report lists mismatches and unavailable
+evidence. Offline builds with a declaration report that the profile could
+not be verified.

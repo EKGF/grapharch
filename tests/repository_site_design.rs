@@ -20,6 +20,12 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
         ("CONTRIBUTING.md", "# Contributing\n\nRun the pet tests before submitting.\n\n## Development setup\n\nInstall the tools.\n\n## Tests\n\nRun cargo test.\n"),
         ("LICENSE-MIT", "MIT License\n\nCopyright the pet authors.\n"),
     ] { async_fs_io::write_bytes(source.path().join(path), (text).as_ref()).await?; }
+    tokio::fs::create_dir(source.path().join(".github")).await?;
+    tokio::fs::write(
+        source.path().join(".github/repository-profile.toml"),
+        "profile = 'example/public'\n",
+    )
+    .await?;
     let out = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
@@ -38,6 +44,13 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
     else {
         panic!("publication required")
     };
+    let issues = tokio::fs::read_to_string(
+        site.directory.join("quality-issues-repository.html"),
+    )
+    .await?;
+    assert!(
+        issues.contains("Repository settings were not checked in offline mode")
+    );
     let home =
         tokio::fs::read_to_string(site.directory.join("index.html")).await?;
     let doc = Html::parse_document(&home);
