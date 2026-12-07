@@ -106,15 +106,12 @@ html body.ekgf-documentation{--grid-width:var(--content-width)}
 html body.ekgf-documentation[data-content-edge-rule]>:is(.site-layout,.project-layout){position:relative}
 html body.ekgf-documentation[data-content-edge-rule]>:is(.site-layout,.project-layout)::after{content:"";position:absolute;inset-block:0;right:var(--documentation-gutter);border-right:1px solid var(--line);pointer-events:none}
 }
-/* Material grid cards: a large numbered disc, an accent title, the card's
-   trailing link stretched over the whole card as its target. */
+/* Material grid cards use a numbered disc and an accent title. */
 html body.ekgf-documentation .ga-card-group>ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,17.5rem),1fr));gap:.8rem}
 html body.ekgf-documentation .ga-card-group>ul>li{position:relative;padding:1rem;border:1px solid var(--line);border-radius:0.625rem;box-shadow:none;transition:box-shadow .25s,border-color .25s}
 html body.ekgf-documentation .ga-card-group>ul>li:hover{border-color:transparent;box-shadow:0 .2rem .5rem rgba(0,0,0,.1),0 0 .05rem rgba(0,0,0,.25)}
 html body.ekgf-documentation .ga-card-group .identifier-badge{display:inline-flex;align-items:center;justify-content:center;width:3.75rem;height:3.75rem;border-radius:50%;padding:0;margin-bottom:.4rem;background:var(--accent);color:#fff;font-size:1.875rem;font-weight:700;line-height:1}
 html body.ekgf-documentation .ga-card-group>ul>li>p:first-child strong{display:block;font-size:1.1875rem;color:var(--accent)}
-html body.ekgf-documentation .ga-card-group>ul>li>p:last-child>a:last-child:has(>svg.inline-icon){position:absolute;inset:0;font-size:0;color:transparent;border-radius:0.625rem}
-html body.ekgf-documentation .ga-card-group>ul>li>p:last-child>a:last-child:has(>svg.inline-icon) svg{display:none}
 /* Material draws no abbreviation underline in headings. */
 html body.ekgf-documentation :is(h1,h2,h3,h4,h5,h6) abbr{text-decoration:none;border-bottom:0;cursor:inherit}
 /* An introduction hero is Material's theme card banner: a dark, 120px band

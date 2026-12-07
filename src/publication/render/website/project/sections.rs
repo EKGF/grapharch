@@ -69,7 +69,9 @@ pub(in crate::publication::render::website) fn sections(
         }
         builder.element(element)?;
     }
-    Ok(builder.finish())
+    Ok(super::super::card_links::project(
+        builder.finish(),
+    ))
 }
 
 /// How the current section presents its cards.
