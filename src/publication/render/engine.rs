@@ -57,13 +57,14 @@ impl Assets {
     }
 }
 
-struct DocumentWorld {
-    root:   PathBuf,
-    assets: Arc<Assets>,
-    main:   FileId,
+struct DocumentWorld<'fs> {
+    filesystem: &'fs async_fs_io::BlockingFs,
+    root:       PathBuf,
+    assets:     Arc<Assets>,
+    main:       FileId,
 }
 
-impl DocumentWorld {
+impl DocumentWorld<'_> {
     /// Resolves a project file below the publication root. Packages are never
     /// fetched: the rendered source is self-contained.
     fn path(&self, id: FileId) -> std::result::Result<PathBuf, FileError> {
@@ -78,7 +79,7 @@ impl DocumentWorld {
     }
 }
 
-impl World for DocumentWorld {
+impl World for DocumentWorld<'_> {
     fn library(&self) -> &LazyHash<Library> { &self.assets.library }
 
     fn book(&self) -> &LazyHash<FontBook> { self.assets.fonts.book() }
@@ -87,16 +88,24 @@ impl World for DocumentWorld {
 
     fn source(&self, id: FileId) -> std::result::Result<Source, FileError> {
         let path = self.path(id)?;
-        std::fs::read_to_string(&path)
+        self.filesystem
+            .read_string_bounded(
+                &path,
+                crate::publication::limits::TYPST_SOURCE_BYTES as usize,
+            )
             .map(|source| Source::new(id, source))
-            .map_err(|error| FileError::from_io(error, &path))
+            .map_err(|error| FileError::from_io(error.into(), &path))
     }
 
     fn file(&self, id: FileId) -> std::result::Result<Bytes, FileError> {
         let path = self.path(id)?;
-        std::fs::read(&path)
+        self.filesystem
+            .read_bounded(
+                &path,
+                crate::publication::limits::ARTIFACT_BYTES as usize,
+            )
             .map(Bytes::new)
-            .map_err(|error| FileError::from_io(error, &path))
+            .map_err(|error| FileError::from_io(error.into(), &path))
     }
 
     fn font(&self, index: usize) -> Option<Font> {
@@ -121,9 +130,10 @@ pub(super) async fn compile_file(
     slots: Arc<tokio::sync::Semaphore>,
 ) -> Result<Vec<u8>> {
     let permit = slots.acquire_owned().await?;
-    tokio::task::spawn_blocking(move || {
+    async_fs_io::with_blocking_fs(move |filesystem| {
         let _permit = permit;
         let world = DocumentWorld {
+            filesystem,
             root,
             assets,
             main: FileId::new(RootedPath::new(
@@ -171,7 +181,7 @@ pub(super) async fn compile_file(
         );
         Ok(pdf)
     })
-    .await?
+    .await
 }
 
 #[cfg(test)]
@@ -181,8 +191,40 @@ mod ribbon_tests;
 mod tests {
     use super::*;
     #[tokio::test]
+    async fn native_file_callbacks_reject_oversized_artifacts() -> Result<()> {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = directory.path().join("asset.bin");
+        let mut file = async_fs_io::AsyncFile::create(&path).await?;
+        file.seek(std::io::SeekFrom::Start(
+            crate::publication::limits::ARTIFACT_BYTES,
+        ))
+        .await?;
+        file.write_all(b"x").await?;
+        file.flush().await?;
+        drop(file);
+        let root = directory.path().to_owned();
+        let assets = Assets::load().await?;
+        let rejected = async_fs_io::with_blocking_fs(move |filesystem| {
+            let main = FileId::new(RootedPath::new(
+                VirtualRoot::Project,
+                VirtualPath::new("asset.bin").unwrap(),
+            ));
+            let world = DocumentWorld { filesystem, root, assets, main };
+            Ok::<_, anyhow::Error>(world.file(main).is_err())
+        })
+        .await?;
+        directory.remove().await?;
+        assert!(
+            rejected,
+            "native renderer read an artifact beyond its byte budget"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn running_headers_accept_formatted_chapter_titles() -> Result<()> {
-        let root = tempfile::tempdir()?;
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
         let theme = crate::publication::theme::catalogue_typst(
             crate::publication::theme::Builtin::Specification,
         )
@@ -218,6 +260,7 @@ Chapter continuation.
         )
         .await?;
         assert!(pdf.starts_with(b"%PDF-"));
+        root.remove().await?;
         Ok(())
     }
 
@@ -226,7 +269,7 @@ Chapter continuation.
                 --lib large_book_running_headers -- --ignored"]
     async fn large_book_running_headers_complete_without_per_page_chapter_scans()
     -> Result<()> {
-        let root = tempfile::tempdir()?;
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
         let theme = crate::publication::theme::catalogue_typst(
             crate::publication::theme::Builtin::Specification,
         )
@@ -243,7 +286,11 @@ Chapter continuation.
              pagebreak() }}",
             include_str!("typst/theme.typ")
         );
-        std::fs::write(root.path().join("main.typ"), source)?;
+        async_fs_io::write_bytes(
+            root.path().join("main.typ"),
+            source.as_bytes(),
+        )
+        .await?;
         let assets = Assets::load().await?;
         let pdf = tokio::time::timeout(
             std::time::Duration::from_secs(30),
@@ -260,6 +307,7 @@ Chapter continuation.
             )
         })??;
         assert!(pdf.starts_with(b"%PDF-"));
+        root.remove().await?;
         Ok(())
     }
 }
