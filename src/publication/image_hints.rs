@@ -62,6 +62,9 @@ pub(crate) struct ImageHints {
     pub height:          Option<CssLength>,
     #[serde(default)]
     pub interactive_svg: bool,
+    /// Put a standalone interactive SVG directly after the website page title.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub page_lead:       bool,
     #[serde(default)]
     pub color_scheme:    Option<ColorScheme>,
     /// A numbered figure captioned with the image's alternative text.
@@ -94,6 +97,10 @@ impl ImageHints {
                         "duplicate image interaction hint"
                     );
                     hints.interactive_svg = true;
+                },
+                "page-lead" => {
+                    ensure!(!hints.page_lead, "duplicate page lead image hint");
+                    hints.page_lead = true;
                 },
                 "figure" => {
                     ensure!(!hints.figure, "duplicate image figure hint");

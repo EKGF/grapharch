@@ -171,7 +171,8 @@ pub(super) fn render(
                         asset.route
                     )
                 };
-                if projection.is_some() ||
+                if hints.page_lead ||
+                    projection.is_some() ||
                     hints.color_scheme.is_some() ||
                     hints.width.is_some() ||
                     hints.height.is_some()
@@ -208,15 +209,41 @@ pub(super) fn render(
             _ => {},
         }
     }
-    unlink(&mut events, &unlinked);
+    let mut lead = None;
     for (index, projection, path, hints) in image_presentations {
-        super::interactive_svg::replace(
+        if let Some(diagram) = super::interactive_svg::replace(
             &mut events,
             index,
             projection.as_ref(),
             &path,
             &hints,
-        )?;
+        )? {
+            ensure!(
+                lead.replace(diagram).is_none(),
+                "only one page lead diagram is allowed"
+            );
+        }
+    }
+    unlink(&mut events, &unlinked);
+    if let Some(diagram) = lead {
+        let insertion =
+            if headings.first().is_some_and(|heading| heading.level == 1) {
+                events
+                    .iter()
+                    .position(|event| {
+                        matches!(
+                            event,
+                            Event::End(TagEnd::Heading(
+                                pulldown_cmark::HeadingLevel::H1
+                            ))
+                        )
+                    })
+                    .expect("an indexed page title has a closing heading tag") +
+                    1
+            } else {
+                0
+            };
+        events.insert(insertion, diagram);
     }
     let events = super::super::class_diagram::resolve(events, |iri| {
         link(iri, page, catalog)?.ok_or_else(|| {

@@ -97,8 +97,9 @@ pub(crate) async fn document(
             anyhow::anyhow!("authored use-case summary missing: {subject}")
         })?;
         let mut body = format!(
-            "## Use-case relationships\n\n![Use-case neighborhood for \
-             {}]({asset} \"grapharch:interactive-svg\")\n\n{summary}\n\nSolid \
+            "\n\n## Use-case relationships\n\n![Use-case neighborhood for \
+             {}]({asset} \
+             \"grapharch:interactive-svg;page-lead\")\n\n{summary}\n\nSolid \
              lines show ownership; dashed lines show reuse. The current use \
              case is boxed.\n\n**Ownership parent:** ",
             escape(&node.label)

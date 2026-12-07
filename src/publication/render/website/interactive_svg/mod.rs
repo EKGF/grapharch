@@ -10,7 +10,7 @@ use {
         model::Plan,
     },
     anyhow::{Result, ensure},
-    pulldown_cmark::{Event, TagEnd},
+    pulldown_cmark::{Event, Tag, TagEnd},
     sha2::{Digest, Sha256},
     std::{collections::BTreeSet, path::Path},
 };
@@ -18,6 +18,7 @@ use {
 pub(super) struct Projection {
     pub route:  String,
     pub aspect: String,
+    pub width:  f64,
     /// The diagram as inline markup, unless it carries a stylesheet.
     pub inline: Option<inline::InlineSvg>,
 }
@@ -88,6 +89,7 @@ pub(super) async fn prepare(
         catalog.projections.insert(asset, Projection {
             route,
             aspect: projection.aspect,
+            width: projection.width,
             inline,
         });
     }
@@ -99,7 +101,7 @@ pub(super) fn replace<'a>(
     projection: Option<&Projection>,
     path: &str,
     hints: &crate::publication::image_hints::ImageHints,
-) -> Result<()> {
+) -> Result<Option<Event<'a>>> {
     let title = hints.title.as_deref();
     let scheme = hints.color_scheme;
     let mut alt = String::new();
@@ -121,6 +123,21 @@ pub(super) fn replace<'a>(
          bytes"
     );
     let end = end.ok_or_else(|| anyhow::anyhow!("unclosed SVG image"))?;
+    let paragraph = index.saturating_sub(1)..=end + 1;
+    if hints.page_lead {
+        ensure!(
+            projection.is_some() &&
+                matches!(
+                    events.get(*paragraph.start()),
+                    Some(Event::Start(Tag::Paragraph))
+                ) &&
+                matches!(
+                    events.get(*paragraph.end()),
+                    Some(Event::End(TagEnd::Paragraph))
+                ),
+            "page lead requires a standalone interactive SVG"
+        );
+    }
     let title = title
         .map(|value| format!(" title=\"{}\"", esc(value)))
         .unwrap_or_default();
@@ -133,20 +150,27 @@ pub(super) fn replace<'a>(
     let attributes = scheme
         .map(|value| format!(" data-image-scheme=\"{value}\""))
         .unwrap_or_default();
-    let size = [
-        hints
-            .width
-            .as_ref()
-            .map(|width| format!("width:{};max-width:100%", width.css())),
-        hints
-            .height
-            .as_ref()
-            .map(|height| format!("height:{}", height.css())),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(";");
+    let size = if hints.page_lead {
+        format!(
+            "width:{}px",
+            projection.expect("validated lead diagram").width
+        )
+    } else {
+        [
+            hints
+                .width
+                .as_ref()
+                .map(|width| format!("width:{};max-width:100%", width.css())),
+            hints
+                .height
+                .as_ref()
+                .map(|height| format!("height:{}", height.css())),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(";")
+    };
     let html = match projection {
         Some(Projection { inline: Some(svg), .. }) => {
             let size = if size.is_empty() {
@@ -200,11 +224,24 @@ pub(super) fn replace<'a>(
             )
         },
     };
+    if hints.page_lead {
+        for event in &mut events[paragraph] {
+            *event = Event::Text("".into());
+        }
+        return Ok(Some(Event::Html(
+            format!(
+                "<div class=\"page-lead-diagram\" tabindex=\"0\" \
+                 role=\"region\" aria-label=\"{}\">{html}</div>",
+                esc(&alt),
+            )
+            .into(),
+        )));
+    }
     events[index] = Event::InlineHtml(html.into());
     for event in &mut events[index + 1..=end] {
         *event = Event::InlineHtml("".into());
     }
-    Ok(())
+    Ok(None)
 }
 pub(super) fn path(page: &Page, projection: &Projection) -> String {
     format!(
