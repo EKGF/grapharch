@@ -32,6 +32,7 @@ mod repository_layout;
 mod repository_path;
 mod search;
 mod shell;
+mod sidebar_resize;
 pub(super) mod sidebar_tree;
 mod site;
 mod site_bar_skin;

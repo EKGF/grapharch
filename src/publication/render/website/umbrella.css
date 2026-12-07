@@ -119,16 +119,6 @@ html body:has(>.umbrella-header) .site-footer-inner{box-sizing:border-box;max-wi
 .umbrella-tools .umbrella-projects{margin-left:0}
 @media(max-width:1024px){.umbrella-tools{display:contents}}
 
-/* The rail resizer (sidebar-resize.js) sets --sidebar-width-preference on the
-   document root; every column edge above follows it. */
-.site-navigation>.sidebar-resize{position:absolute;right:0;top:0;bottom:0;width:14px;cursor:col-resize;touch-action:none;z-index:3;display:flex;align-items:center;justify-content:center;outline:none}
-.site-navigation>.sidebar-resize::before{content:"";width:3px;height:100%;background:transparent;transition:background .12s}
-.site-navigation>.sidebar-resize::after{content:"";position:absolute;top:100px;width:5px;height:28px;border-left:1px solid var(--muted);border-right:1px solid var(--muted);opacity:.55}
-.site-navigation>.sidebar-resize:hover::before,.site-navigation>.sidebar-resize:focus-visible::before,html[data-sidebar-resizing] .site-navigation>.sidebar-resize::before{background:var(--accent)}
-.site-navigation>.sidebar-resize:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
-html[data-sidebar-resizing]{cursor:col-resize;user-select:none}
-@media(max-width:1024px){.site-navigation>.sidebar-resize{display:none}}
-@media(prefers-reduced-motion:reduce){.site-navigation>.sidebar-resize::before{transition:none}}
 /* The footer's first column holds line A, the second starts on line B. */
 @media(min-width:1025px){
 html body:has(>.umbrella-header) .site-footer-inner{padding-inline:var(--grid-gutter)}
