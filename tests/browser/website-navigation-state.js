@@ -52,23 +52,19 @@ async (page) => {
   await toggle('Other');
   await page.goBack();
   check(!await branch('Other').evaluate(node => node.open), 'Back navigation restored stale expanded state');
-  // Exercise both desktop sidebar scrolling and the independently scrolling mobile nav.
-  for (const width of [1600, 390]) {
-    await page.setViewportSize({ width, height: 600 });
-    await page.locator('.site-navigation > details').evaluate(node => { node.open = true; });
-    await navigation().locator('details').evaluateAll(nodes => nodes.forEach(node => { node.open = true; }));
-    const scroller = width > 760 ? page.locator('.site-navigation') : navigation();
-    await scroller.evaluate(node => { node.scrollTop = 125; });
-    const scroll = await scroller.evaluate(node => node.scrollTop);
-    check(scroll > 0, 'Fixture must overflow its sidebar scroll container');
-    await page.reload();
-    check(Math.abs(await scroller.evaluate(node => node.scrollTop) - scroll) < 1, `Sidebar scroll lost on reload at ${width}px`);
-  }
+  // The compact Browse panel retains its own scrolling.
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.locator('.site-navigation > details').evaluate(node => { node.open = true; });
+  await navigation().evaluate(node => { node.scrollTop = 125; });
+  const scroll = await navigation().evaluate(node => node.scrollTop);
+  check(scroll > 0, 'Fixture must overflow the mobile nav');
+  await page.reload();
+  check(Math.abs(await navigation().evaluate(node => node.scrollTop) - scroll) < 1, 'Mobile sidebar scroll lost on reload');
   await page.locator('.site-navigation > details > summary').click();
   check(!await page.locator('.site-navigation > details').evaluate(node => node.open), 'Mobile browse control must close');
   await page.setViewportSize({ width: 1600, height: 900 });
   await navigation().waitFor({ state: 'visible' });
   check(await navigation().isVisible(), 'Resizing from closed mobile navigation must reveal desktop navigation');
   await page.close();
-  return { keyboard: true, responsive: true, freshDeepLink: true, branchPersistence: true, closedState: true, geometry: true, arrow: true, desktopScroll: true, mobileScroll: true };
+  return { keyboard: true, responsive: true, freshDeepLink: true, branchPersistence: true, closedState: true, geometry: true, arrow: true, mobileScroll: true };
 }

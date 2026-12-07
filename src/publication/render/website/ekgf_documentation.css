@@ -26,7 +26,8 @@ html body.ekgf-documentation .site-layout.section-landing,html body.ekgf-documen
 html body.ekgf-documentation .section-landing main>article{max-width:none}
 html body.ekgf-documentation .site-layout{--documentation-content-inset:1.25rem}
 html body.ekgf-documentation .site-layout main{padding:var(--documentation-content-inset) 0 1rem}
-html body.ekgf-documentation .site-navigation,html body.ekgf-documentation .page-outline{top:6.75rem;height:calc(100dvh - 6.75rem);border:0}
+html body.ekgf-documentation .site-navigation{border:0}
+html body.ekgf-documentation .page-outline{top:6.75rem;height:calc(100dvh - 6.75rem);border:0}
 .ekgf-documentation .site-navigation a[aria-current]{box-shadow:none;background:none;color:var(--ekgf-orange)}
 .ekgf-documentation .integrated-outline{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
 .ekgf-documentation .integrated-outline a{padding-left:0.5625rem}
@@ -70,8 +71,7 @@ html body.ekgf-documentation{min-height:100dvh;display:flex;flex-direction:colum
 html body.ekgf-documentation .site-navigation{padding:var(--sidebar-content-inset) 0 1rem;font-size:.8rem}
 @media(min-width:1025px){
 html body.ekgf-documentation .site-layout{--documentation-rail:var(--sidebar-width-preference,12.1rem)}
-html body.ekgf-documentation .site-navigation:has(>.sidebar-resize){overflow:visible;padding-inline-end:14px}
-html body.ekgf-documentation .site-navigation:has(>.sidebar-resize)>details{max-height:100%;overflow:auto}
+html body.ekgf-documentation .site-navigation:has(>.sidebar-resize){padding-inline-end:14px}
 }
 /* This skin styles the canonical sidebar roles, never their content source. */
 html body.ekgf-documentation :is(.sidebar-tree,.sidebar-children){margin:0;padding:0;border:0}
