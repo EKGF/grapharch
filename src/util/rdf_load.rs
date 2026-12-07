@@ -5,8 +5,8 @@ use {
     oxrdf::{GraphName, GraphNameRef},
     oxrdfio::{RdfFormat, RdfParser},
     reqwest::Client,
-    std::{path::Path, sync::Arc},
-    tokio::{fs::File as AsyncFile, io::AsyncReadExt, task},
+    std::sync::Arc,
+    tokio::task,
     tracing::info,
     url::Url,
 };
@@ -107,21 +107,11 @@ async fn rdf_load_from_file(
         file_path
     );
 
-    let path = Path::new(&file_path);
-    if !path.exists() {
-        return Err(anyhow::Error::msg(format!(
-            "File not found: {}",
-            file_path
-        )));
-    }
-    let mut file = AsyncFile::open(path).await?;
-    let mut buffer = Vec::new();
-    file.read_to_end(&mut buffer).await?;
+    let file = async_fs_io::AsyncFile::open(file_path).await?;
 
     let base_iri = base_iri.clone();
     let graph = GraphName::from(graph);
-    task::spawn_blocking(move || -> anyhow::Result<()> {
-        let reader = std::io::Cursor::new(buffer);
+    file.with_blocking_io(move |reader| -> anyhow::Result<()> {
         store
             .load_from_reader(
                 RdfParser::from_format(RdfFormat::Turtle)
@@ -134,7 +124,7 @@ async fn rdf_load_from_file(
             .map_err(anyhow::Error::msg)?;
         Ok(())
     })
-    .await??;
+    .await?;
 
     info!(
         "{}",
@@ -142,4 +132,59 @@ async fn rdf_load_from_file(
     );
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn missing_rdf_files_preserve_the_filesystem_error()
+    -> anyhow::Result<()> {
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = root.path().join("missing.ttl").to_str().unwrap().to_owned();
+        let store = Arc::new(Store::new()?);
+        let result = rdf_load_from_file(
+            store,
+            &path,
+            "https://example.org/".into(),
+            GraphNameRef::DefaultGraph,
+        )
+        .await;
+        root.remove().await?;
+        let error = result.expect_err("missing RDF file was accepted");
+        assert_eq!(
+            error
+                .downcast_ref::<async_fs_io::FsError>()
+                .and_then(async_fs_io::FsError::kind),
+            Some(std::io::ErrorKind::NotFound),
+            "filesystem error kind was lost: {error:#}"
+        );
+        Ok(())
+    }
+    #[tokio::test]
+    async fn rdf_files_stream_into_the_requested_graph() -> anyhow::Result<()> {
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = root.path().join("ontology.ttl");
+        async_fs_io::write_bytes(&path, b"<item> <urn:predicate> \"value\" .")
+            .await?;
+        let store = Arc::new(Store::new()?);
+        let graph = oxrdf::NamedNode::new("urn:requested-graph")?;
+        rdf_load_from_file(
+            store.clone(),
+            &path.to_str().unwrap().to_owned(),
+            "https://example.org/".into(),
+            GraphNameRef::NamedNode(graph.as_ref()),
+        )
+        .await?;
+        root.remove().await?;
+        assert_eq!(store.len()?, 1);
+        let quad = store.iter().next().expect("parsed RDF statement")?;
+        assert_eq!(quad.graph_name, GraphName::NamedNode(graph));
+        assert_eq!(
+            quad.subject.to_string(),
+            "<https://example.org/item>"
+        );
+        Ok(())
+    }
 }

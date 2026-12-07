@@ -88,18 +88,19 @@ impl RDFLoader {
         let parser = self.get_parser(file_name_clone.as_path())?;
         let file_source_clone = file_source.clone();
 
-        let documentors_result = tokio::spawn(async move {
-            let store = loader_store.store();
-            let file_name_x = file_name_clone.as_path();
-            let reader = std::fs::File::open(file_name_x)?;
-            load_bulk_rdf(&store, parser, reader)?;
-            info!(
-                "Successfully loaded RDF data from {}",
-                file_name_x.display()
-            );
+        let reader = async_fs_io::AsyncFile::open(&file_name_clone).await?;
+        let documentors_result = reader
+            .with_blocking_io(move |reader| {
+                let store = loader_store.store();
+                let file_name_x = file_name_clone.as_path();
+                load_bulk_rdf(&store, parser, reader)?;
+                info!(
+                    "Successfully loaded RDF data from {}",
+                    file_name_x.display()
+                );
 
-            // Check if this is an OWL ontology
-            let query = r#"
+                // Check if this is an OWL ontology
+                let query = r#"
                 PREFIX owl: <http://www.w3.org/2002/07/owl#>
                 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                 ASK WHERE {
@@ -109,29 +110,29 @@ impl RDFLoader {
                 }
             "#;
 
-            let is_ontology = match oxigraph::sparql::SparqlEvaluator::new()
-                .parse_query(query)?
-                .on_store(&store)
-                .execute()?
-            {
-                oxigraph::sparql::QueryResults::Boolean(b) => b,
-                _ => false,
-            };
-            info!("Is OWL ontology: {}", is_ontology);
+                let is_ontology = match oxigraph::sparql::SparqlEvaluator::new()
+                    .parse_query(query)?
+                    .on_store(&store)
+                    .execute()?
+                {
+                    oxigraph::sparql::QueryResults::Boolean(b) => b,
+                    _ => false,
+                };
+                info!("Is OWL ontology: {}", is_ontology);
 
-            let mut documentors: Vec<DocumentorImplementor> = vec![];
-            let documentor = DocumentorImplementor::new(
-                DocumentorVariant::OWLOntology,
-                Some(file_source_clone),
-                Some(file_name_clone.as_path()),
-                loader_store,
-                doc_model,
-            );
-            documentors.push(documentor);
+                let mut documentors: Vec<DocumentorImplementor> = vec![];
+                let documentor = DocumentorImplementor::new(
+                    DocumentorVariant::OWLOntology,
+                    Some(file_source_clone),
+                    Some(file_name_clone.as_path()),
+                    loader_store,
+                    doc_model,
+                );
+                documentors.push(documentor);
 
-            Ok::<Vec<DocumentorImplementor>, anyhow::Error>(documentors)
-        })
-        .await??;
+                Ok::<Vec<DocumentorImplementor>, anyhow::Error>(documentors)
+            })
+            .await?;
 
         Ok(documentors_result)
     }
