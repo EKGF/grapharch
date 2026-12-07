@@ -20,7 +20,6 @@
       if (Object.hasOwn(saved.branches, branch.dataset.id)) branch.open = saved.branches[branch.dataset.id];
     }
     if (browse) browse.open = !mobile() || mobileOpen;
-    sidebar.scrollTop = saved.desktopScroll;
     navigation.scrollTop = saved.mobileScroll;
   };
   restore();
@@ -30,7 +29,6 @@
     sessionStorage.setItem(key, JSON.stringify({
       branches: Object.fromEntries(branches.map(branch => [branch.dataset.id, branch.open])),
       mobileOpen,
-      desktopScroll: sidebar.scrollTop,
       mobileScroll: navigation.scrollTop,
     }));
   };
@@ -39,7 +37,6 @@
   for (const branch of branches) branch.addEventListener('toggle', save);
   browse?.addEventListener('toggle', save);
   breakpoint.addEventListener('change', () => { if (browse) browse.open = !mobile() || mobileOpen; });
-  sidebar.addEventListener('scroll', save, { passive: true });
   navigation.addEventListener('scroll', save, { passive: true });
   navigation.addEventListener('click', event => {
     if (event.target.closest('a')) save();
