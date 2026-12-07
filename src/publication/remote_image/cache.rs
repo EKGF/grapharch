@@ -10,10 +10,7 @@ use {
     oxrdf::{Literal, NamedNode, NamedOrBlankNode, Term, Triple},
     oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
     sha2::{Digest, Sha256},
-    std::{
-        ffi::OsString,
-        path::{Path, PathBuf},
-    },
+    std::{ffi::OsString, path::PathBuf},
 };
 
 const DCT: &str = "http://purl.org/dc/terms/";
@@ -90,12 +87,13 @@ impl RemoteImageCache {
         url: &str,
     ) -> Result<Option<CachedImage>> {
         let record = self.record(url);
-        let text = match tokio::fs::read_to_string(&record).await {
-            Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(None);
-            },
-            Err(error) => return Err(error.into()),
+        let Some(text) = async_fs_io::read_string_bounded_if_exists(
+            &record,
+            crate::publication::collect::MAX_RDF_BYTES.try_into()?,
+        )
+        .await?
+        else {
+            return Ok(None);
         };
         let (mut mime, mut digest, mut fetched) = (None, None, None);
         for triple in RdfParser::from_format(RdfFormat::NTriples)
@@ -126,7 +124,11 @@ impl RemoteImageCache {
                 record.display()
             )
         };
-        let bytes = tokio::fs::read(self.blob(&digest)).await?;
+        let bytes = async_fs_io::read_bounded(
+            self.blob(&digest),
+            crate::publication::image_assets::MAX_IMAGE_BYTES,
+        )
+        .await?;
         ensure!(
             hex::encode(Sha256::digest(&bytes)) == digest,
             "cached remote image {url} does not match its digest"
@@ -145,7 +147,7 @@ impl RemoteImageCache {
         let fetched = Utc::now();
         async_fs_io::ensure_dir(self.dir.join("blobs")).await?;
         async_fs_io::ensure_dir(self.dir.join("sources")).await?;
-        write_atomic(&self.blob(&digest), bytes).await?;
+        async_fs_io::atomic_write(self.blob(&digest), bytes).await?;
         let subject = NamedNode::new(format!("urn:sha256:{digest}"))?;
         let mut serializer = RdfSerializer::from_format(RdfFormat::NTriples)
             .for_writer(Vec::new());
@@ -179,20 +181,14 @@ impl RemoteImageCache {
                 object,
             ))?;
         }
-        write_atomic(&self.record(url), &serializer.finish()?).await?;
+        let record = serializer.finish()?;
+        async_fs_io::atomic_write(self.record(url), record.as_slice()).await?;
         Ok(CachedImage {
             bytes: bytes.to_vec(),
             mime: mime.to_owned(),
             fetched,
         })
     }
-}
-
-async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
-    async_fs_io::write_bytes(&temporary, bytes).await?;
-    async_fs_io::rename(&temporary, path).await?;
-    Ok(())
 }
 
 #[cfg(test)]
@@ -251,8 +247,95 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn oversized_cached_images_are_rejected_while_reading()
+    -> anyhow::Result<()> {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let cache = RemoteImageCache::at(directory.path());
+        let url = "https://images.example.test/oversized.png";
+        cache.store(url, b"small", "image/png").await?;
+        let digest =
+            hex::encode(<sha2::Sha256 as sha2::Digest>::digest(b"small"));
+        // bounded: one byte beyond the existing single-image budget.
+        let bytes =
+            vec![0; crate::publication::image_assets::MAX_IMAGE_BYTES + 1];
+        async_fs_io::write_bytes(cache.blob(&digest), &bytes).await?;
+        let error = cache.lookup(url).await.unwrap_err();
+        directory.remove().await?;
+        assert!(
+            matches!(
+                error.downcast_ref::<async_fs_io::FsError>(),
+                Some(async_fs_io::FsError::InvalidRequest(_))
+            ),
+            "{error:#}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn oversized_cache_records_are_rejected_while_reading()
+    -> anyhow::Result<()> {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let cache = RemoteImageCache::at(directory.path());
+        let url = "https://images.example.test/record.png";
+        cache.store(url, b"small", "image/png").await?;
+        // bounded: one byte beyond the existing RDF input budget.
+        let bytes =
+            vec![b' '; crate::publication::collect::MAX_RDF_BYTES as usize + 1];
+        async_fs_io::write_bytes(cache.record(url), &bytes).await?;
+        let error = cache.lookup(url).await.unwrap_err();
+        directory.remove().await?;
+        assert!(
+            matches!(
+                error.downcast_ref::<async_fs_io::FsError>(),
+                Some(async_fs_io::FsError::InvalidRequest(_))
+            ),
+            "{error:#}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn concurrent_writers_can_store_the_same_image() -> anyhow::Result<()>
+    {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let cache = RemoteImageCache::at(directory.path());
+        let url = "https://images.example.test/concurrent.png";
+        let mut writers = tokio::task::JoinSet::new();
+        // bounded: sixteen concurrent writers for one small cache entry.
+        for _ in 0..16 {
+            let cache = cache.clone();
+            writers.spawn(async move {
+                cache
+                    .store(url, b"cached bytes", "image/png")
+                    .await
+                    .map(|_| ())
+            });
+        }
+        // bounded: at most one error per fixture writer.
+        let mut failures = Vec::new();
+        while let Some(result) = writers.join_next().await {
+            if let Err(error) = result? {
+                failures.push(error.to_string());
+            }
+        }
+        let stored = cache.lookup(url).await?;
+        directory.remove().await?;
+        assert!(
+            failures.is_empty(),
+            "concurrent cache writes failed: {failures:?}"
+        );
+        assert_eq!(stored.unwrap().bytes, b"cached bytes");
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn stored_images_return_with_their_provenance() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = async_fs_io::TempDir::create(std::env::temp_dir())
+            .await
+            .unwrap();
         let cache = RemoteImageCache::at(dir.path());
         let url = "https://images.example.org/a.png?w=1200&q=80";
         assert!(cache.lookup(url).await.unwrap().is_none());
@@ -263,8 +346,13 @@ mod tests {
         let digest =
             hex::encode(<sha2::Sha256 as sha2::Digest>::digest(b"bytes"));
         // A tampered blob is rejected.
-        std::fs::write(dir.path().join("blobs").join(&digest), b"other")
-            .unwrap();
+        async_fs_io::write_bytes(
+            dir.path().join("blobs").join(&digest),
+            b"other",
+        )
+        .await
+        .unwrap();
         assert!(cache.lookup(url).await.is_err());
+        dir.remove().await.unwrap();
     }
 }
