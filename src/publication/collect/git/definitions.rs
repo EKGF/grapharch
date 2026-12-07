@@ -53,10 +53,10 @@ impl CommittedDefinitions {
         );
         let (commit, project) = (commit.to_owned(), project.to_owned());
         let (root, revision, relative) =
-            tokio::task::spawn_blocking(move || {
-                verify(&file, &bytes, &commit, &project)
+            async_fs_io::with_blocking_fs(move |filesystem| {
+                verify(filesystem, &file, &bytes, &commit, &project)
             })
-            .await??;
+            .await?;
         Self::pinned(root, revision, Path::new(&relative)).await
     }
 
@@ -106,6 +106,7 @@ impl CommittedDefinitions {
 }
 
 fn verify(
+    filesystem: &async_fs_io::BlockingFs,
     file: &Path,
     bytes: &[u8],
     commit: &str,
@@ -114,10 +115,10 @@ fn verify(
     let parent = file.parent().context("definitions file has no parent")?;
     let repo = gix::discover(parent)
         .context("definitions must be inside a controlling Git checkout")?;
-    let root = repo
-        .workdir()
-        .context("controlling checkout must have a working tree")?
-        .canonicalize()?;
+    let root = filesystem.canonicalize(
+        repo.workdir()
+            .context("controlling checkout must have a working tree")?,
+    )?;
     let relative = file
         .strip_prefix(&root)
         .context("definitions must be inside the controlling checkout")?;

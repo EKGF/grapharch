@@ -20,6 +20,7 @@ use {
 
 mod blob;
 mod build_run;
+mod cache;
 mod code;
 mod definitions;
 mod documentation;
@@ -263,10 +264,21 @@ pub async fn remote_repository(
         cache.to_owned(),
         project.to_owned(),
     );
-    tokio::task::spawn_blocking(move || {
-        scan_remote(&url, &reference, &cache, &project)
+    let cache = cache::CacheLease::acquire(&cache, &url).await?;
+    async_fs_io::with_blocking_fs(move |filesystem| {
+        let result = scan_remote_selected(
+            filesystem,
+            &url,
+            &reference,
+            cache.path(),
+            Some(&project),
+            None,
+            true,
+        )
+        .map(|(scan, _)| scan);
+        cache.finish(filesystem, result)
     })
-    .await?
+    .await
 }
 /// Fetch once and discover upstream-owned publication hints from that pinned
 /// tree, resolving the selected targets against the targets they register.
@@ -288,15 +300,18 @@ pub async fn remote_publication(
         hints_path.map(Path::to_owned),
     );
     let selection = selection.clone();
-    tokio::task::spawn_blocking(move || {
-        let (scan, hints) = scan_remote_selected(
+    let cache = cache::CacheLease::acquire(&cache, &url).await?;
+    async_fs_io::with_blocking_fs(move |filesystem| {
+        let result = scan_remote_selected(
+            filesystem,
             &url,
             &reference,
-            &cache,
+            cache.path(),
             None,
             hints_path.as_deref(),
             true,
-        )?;
+        );
+        let (scan, hints) = cache.finish(filesystem, result)?;
         let hints = hints.ok_or_else(|| {
             anyhow::anyhow!(
                 "publication hint discovery did not return identities"
@@ -312,50 +327,22 @@ pub async fn remote_publication(
         })?;
         Ok(DiscoveredRepository { scan, project: hints.project, targets })
     })
-    .await?
+    .await
 }
-
-fn scan_remote(
-    url: &str,
-    reference: &str,
-    cache: &Path,
-    project: &str,
-) -> Result<RepositoryScan> {
-    Ok(
-        scan_remote_selected(url, reference, cache, Some(project), None, true)?
-            .0,
-    )
-}
-
 fn scan_remote_selected(
+    filesystem: &async_fs_io::BlockingFs,
     url: &str,
     reference: &str,
-    cache: &Path,
+    path: &Path,
     project: Option<&str>,
     hints_path: Option<&Path>,
     discover_rdf: bool,
 ) -> Result<(RepositoryScan, Option<hints::PublicationHints>)> {
-    use fs2::FileExt;
-    std::fs::create_dir_all(cache)?;
-    let key = identity("git-cache", &[url])
-        .as_str()
-        .rsplit(':')
-        .next()
-        .unwrap()
-        .to_owned();
-    let lock = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(cache.join(format!("{key}.lock")))?;
-    lock.lock_exclusive()?;
-    let path = cache.join(&key);
-    let reused = path.exists();
+    let reused = filesystem.try_exists(path)?;
     let repo = if reused {
-        gix::open(&path)?
+        gix::open(path)?
     } else {
-        gix::init_bare(&path)?
+        gix::init_bare(path)?
     };
     ensure!(repo.is_bare(), "Git cache must be bare");
     let source = if reference == "HEAD" ||
@@ -491,7 +478,7 @@ fn scan_remote_selected(
             source,
             base,
             relative,
-            repository: path.clone(),
+            repository: path.to_owned(),
             blob,
             revision: revision.clone(),
             retain: false,
@@ -500,7 +487,7 @@ fn scan_remote_selected(
     tracing::info!(commit=%revision.commit, files=files.len(), cache_reused=reused, "Git repository pinned");
     Ok((
         RepositoryScan {
-            root: path,
+            root: path.to_owned(),
             commit: revision.commit.clone(),
             files,
             provenance: Arc::new(revision.clone()),
@@ -519,7 +506,7 @@ pub(super) fn supported(path: &Path) -> bool {
 fn public_repository_url(repository: &str) -> Result<url::Url> {
     let path = Path::new(repository);
     if path.is_absolute() {
-        return url::Url::from_file_path(path.canonicalize()?)
+        return url::Url::from_file_path(path)
             .map_err(|_| anyhow::anyhow!("invalid local repository URL"));
     }
     let remote = gix::url::parse(repository)?;
@@ -540,7 +527,7 @@ fn public_repository_url(repository: &str) -> Result<url::Url> {
             } else {
                 PathBuf::from(std::str::from_utf8(&remote.path)?)
             };
-            url::Url::from_file_path(path.canonicalize()?)
+            url::Url::from_file_path(path)
                 .map_err(|_| anyhow::anyhow!("invalid local repository URL"))?
         },
         _ => url::Url::parse(repository)?,
@@ -686,6 +673,20 @@ impl Collector for GitRdfFile {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn file_repository_url_identity_survives_source_removal()
+    -> anyhow::Result<()> {
+        let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        let path = root.path().join("repository with spaces");
+        async_fs_io::ensure_dir(&path).await?;
+        let expected = url::Url::from_file_path(&path).unwrap();
+        root.remove().await?;
+        for input in [path.to_str().unwrap(), expected.as_str()] {
+            assert_eq!(super::public_repository_url(input)?, expected);
+        }
+        Ok(())
+    }
+
     #[test]
     fn file_repository_urls_preserve_spaces_and_native_path_identity()
     -> anyhow::Result<()> {

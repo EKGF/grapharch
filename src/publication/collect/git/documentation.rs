@@ -9,11 +9,7 @@ pub async fn documentation_source(
     relative: &Path,
 ) -> Result<String> {
     validate_path(relative)?;
-    let repository = repository.to_owned();
-    let origin = tokio::task::spawn_blocking(move || {
-        public_repository_url(&repository).map(|url| url.to_string())
-    })
-    .await??;
+    let origin = public_repository_url(repository)?.to_string();
     Ok(identity("git-file", &[
         &origin,
         relative.to_str().context("Git path must be UTF-8")?,
@@ -39,18 +35,21 @@ pub async fn remote_documentation(
         cache.to_owned(),
         project.to_owned(),
     );
-    tokio::task::spawn_blocking(move || {
-        Ok(scan_remote_selected(
+    let cache = cache::CacheLease::acquire(&cache, &url).await?;
+    async_fs_io::with_blocking_fs(move |filesystem| {
+        let result = scan_remote_selected(
+            filesystem,
             &url,
             &reference,
-            &cache,
+            cache.path(),
             Some(&project),
             None,
             false,
-        )?
-        .0)
+        )
+        .map(|(scan, _)| scan);
+        cache.finish(filesystem, result)
     })
-    .await?
+    .await
 }
 
 fn validate_path(path: &Path) -> Result<()> {
