@@ -299,7 +299,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
         .select(&selector("svg[aria-hidden=true]"))
         .next()
         .expect("decorative home icon");
-    assert_eq!(icon.value().attr("viewBox"), Some("0 1.5 24 24"));
+    assert_eq!(icon.value().attr("viewBox"), Some("0 2 24 20"));
     // The EKGF brand opts into hanging its symbol left of the rail's text
     // line through ga:edgeAnchor; the rail is resizable before first paint.
     assert!(
