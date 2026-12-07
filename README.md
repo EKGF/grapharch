@@ -3,7 +3,7 @@
 [![Docs CI](https://github.com/EKGF/grapharch/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/EKGF/grapharch/actions/workflows/pages.yml)
 [![Build](https://github.com/EKGF/grapharch/actions/workflows/rust-ci.yml/badge.svg?branch=main)](https://github.com/EKGF/grapharch/actions/workflows/rust-ci.yml)
 [![GraphArch](https://img.shields.io/badge/GraphArch-2563eb)](https://ekgf.github.io/grapharch/)
-[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-GraphArch-2563eb?logo=github)](https://github.com/marketplace/actions/publish-documentation-with-grapharch)
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-grapharch--ghpages-2563eb?logo=github)](https://github.com/marketplace/actions/grapharch-ghpages)
 [![License](https://img.shields.io/github/license/EKGF/grapharch)](https://github.com/EKGF/grapharch/blob/main/LICENSE)
 
 Turn authored text, ontologies, shapes, and related RDF into a documentation

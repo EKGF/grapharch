@@ -1,4 +1,4 @@
-name: Publish documentation with GraphArch
+name: grapharch-ghpages
 description: Build documentation with the latest verified GraphArch release
 inputs:
   source-revision:

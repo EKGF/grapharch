@@ -29,7 +29,7 @@ repository without a source commit. After checking out your repository, add:
 ```
 
 The action is listed on the GitHub Marketplace as
-[Publish documentation with GraphArch](https://github.com/marketplace/actions/publish-documentation-with-grapharch).
+[grapharch-ghpages](https://github.com/marketplace/actions/grapharch-ghpages).
 The Marketplace listing shows it as `EKGF/grapharch@<ref>`, which is the
 same action: the `.github/actions/grapharch` path above passes every input to
 `EKGF/grapharch@latest`.
