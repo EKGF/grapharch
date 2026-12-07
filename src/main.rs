@@ -107,8 +107,8 @@ async fn run() -> anyhow::Result<()> {
                     !markdown.is_some() &&
                     !html.is_some())
             {
-                let mut console_gen = ConsoleGenerator::new();
-                console_gen.generate(doc_model.clone())?;
+                let console_gen = ConsoleGenerator::new();
+                console_gen.generate(doc_model.clone()).await?;
             }
 
             // Handle Typst/PDF generation
@@ -124,12 +124,12 @@ async fn run() -> anyhow::Result<()> {
                     .cloned()
                     .unwrap_or_else(|| default_pdf_path.clone());
 
-                let mut typst_gen = if let Some(dir) = typst_dir {
+                let typst_gen = if let Some(dir) = typst_dir {
                     TypstGenerator::new(dir.clone(), pdf_path)
                 } else {
-                    TypstGenerator::with_temp_dir(pdf_path)?
+                    TypstGenerator::with_temp_dir(pdf_path)
                 };
-                typst_gen.generate(doc_model.clone())?;
+                typst_gen.generate(doc_model.clone()).await?;
             }
 
             if let Some(output_dir) = markdown {
