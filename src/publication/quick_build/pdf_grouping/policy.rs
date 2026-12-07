@@ -10,18 +10,17 @@ use {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::publication::quick_build) enum PdfGranularity {
     /// One PDF per ontology IRI (`ga:PerOntology`).
-    PerOntology,
+    Ontology,
     /// Up to one PDF per module (`ga:PerModule`).
-    PerModule,
+    Module,
     /// Up to one PDF per family (`ga:PerFamily`), the default.
     #[default]
-    PerFamily,
+    Family,
 }
 
 impl PdfGranularity {
     fn from_term(value: &Term) -> Result<Self> {
-        for granularity in [Self::PerOntology, Self::PerModule, Self::PerFamily]
-        {
+        for granularity in [Self::Ontology, Self::Module, Self::Family] {
             if *value == Term::from(granularity.node()) {
                 return Ok(granularity);
             }
@@ -35,9 +34,9 @@ impl PdfGranularity {
     /// The granularity's individual in the GraphArch vocabulary.
     pub(in crate::publication::quick_build) fn node(self) -> NamedNode {
         term(match self {
-            Self::PerOntology => "PerOntology",
-            Self::PerModule => "PerModule",
-            Self::PerFamily => "PerFamily",
+            Self::Ontology => "PerOntology",
+            Self::Module => "PerModule",
+            Self::Family => "PerFamily",
         })
     }
 }

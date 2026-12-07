@@ -55,7 +55,7 @@ impl PdfPlan {
         candidates: &[Candidate],
     ) -> Self {
         let mut plan = Self::default();
-        if policy.granularity == PdfGranularity::PerOntology {
+        if policy.granularity == PdfGranularity::Ontology {
             return plan;
         }
         // bounded: one entry per candidate.
@@ -78,12 +78,12 @@ impl PdfPlan {
                 .expect("grouped by placement")
                 .family;
             let total = terms(&members);
-            if policy.granularity == PdfGranularity::PerFamily &&
+            if policy.granularity == PdfGranularity::Family &&
                 total <= policy.bound
             {
                 if members.len() > 1 {
                     plan.groups.push(PdfGroup {
-                        level: PdfGranularity::PerFamily,
+                        level: PdfGranularity::Family,
                         node: family.node.clone(),
                         title: family.label.clone(),
                         slug: family.slug.clone(),
@@ -111,7 +111,7 @@ impl PdfPlan {
                     .expect("placed")
                     .module;
                 plan.groups.push(PdfGroup {
-                    level: PdfGranularity::PerModule,
+                    level: PdfGranularity::Module,
                     node: node.clone(),
                     title: title.clone(),
                     slug: slug.clone(),
