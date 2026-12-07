@@ -27,6 +27,8 @@ use {
     std::{path::PathBuf, sync::Arc},
 };
 
+mod references;
+
 /// Build ordinary source files without requiring publication definitions.
 #[derive(Args)]
 pub struct BuildRequest {
@@ -133,18 +135,7 @@ impl BuildRequest {
         let references = publication
             .directory
             .join(crate::publication::reference::RECORD_FILE);
-        if async_fs_io::try_exists(&references).await? {
-            let mut file = async_fs_io::OpenOptions::new()
-                .append(true)
-                .open(&graph)
-                .await?;
-            tokio::io::AsyncWriteExt::write_all(
-                &mut file,
-                &tokio::fs::read(&references).await?,
-            )
-            .await?;
-            tokio::io::AsyncWriteExt::flush(&mut file).await?;
-        }
+        references::append(&graph, &references).await?;
         println!(
             "Open {}",
             async_fs_io::canonicalize(publication.directory.join("index.html"))
