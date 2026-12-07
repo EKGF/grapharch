@@ -16,6 +16,7 @@ use {
     oxrdf::{Literal, NamedNode, Term},
     serde::Deserialize,
     std::path::{Path, PathBuf},
+    tokio::io::{AsyncRead, AsyncReadExt},
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-project-home";
@@ -93,7 +94,16 @@ impl ProjectHome {
     }
 
     async fn claims_root(path: &Path) -> Result<bool> {
-        let bytes = tokio::fs::read(path).await?;
+        Self::claims_root_from(async_fs_io::AsyncFile::open(path).await?).await
+    }
+
+    async fn claims_root_from(source: impl AsyncRead + Unpin) -> Result<bool> {
+        // bounded: only the documented frontmatter prefix, never the body.
+        let mut bytes = Vec::new();
+        source
+            .take(MAX_FRONTMATTER as u64)
+            .read_to_end(&mut bytes)
+            .await?;
         let text =
             String::from_utf8_lossy(&bytes[..bytes.len().min(MAX_FRONTMATTER)]);
         let Some(rest) = text
@@ -283,5 +293,22 @@ impl ProjectHome {
     /// [`README_ROUTE`].
     pub(super) fn moves_readme(relative: &str) -> bool {
         relative.eq_ignore_ascii_case("README.md")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_FRONTMATTER, ProjectHome};
+
+    #[tokio::test]
+    async fn home_discovery_does_not_read_beyond_frontmatter_budget()
+    -> anyhow::Result<()> {
+        // bounded: a fixture just beyond the documented frontmatter budget.
+        let mut bytes = b"---\npermalink: /\n---\n# Home\n".to_vec();
+        bytes.resize(MAX_FRONTMATTER + 4096, b'x');
+        let mut source = std::io::Cursor::new(bytes);
+        assert!(ProjectHome::claims_root_from(&mut source).await?);
+        assert_eq!(source.position(), MAX_FRONTMATTER as u64);
+        Ok(())
     }
 }
