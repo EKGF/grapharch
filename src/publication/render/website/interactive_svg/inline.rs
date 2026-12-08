@@ -1,6 +1,7 @@
 //! Inline markup for a projected SVG: the root element only, with every
 //! document-local ID namespaced so several diagrams can share one page.
 use {
+    super::super::super::markup::html_escape,
     anyhow::{Result, ensure},
     std::ops::Range,
 };
@@ -69,7 +70,7 @@ impl InlineSvg {
                 "overlapping inline SVG edits"
             );
             markup.push_str(&source[offset..edit.start]);
-            markup.push_str(&super::super::super::markup::html_escape(&value));
+            markup.push_str(&html_escape(&value));
             offset = edit.end;
         }
         markup.push_str(&source[offset..range.end]);
@@ -80,16 +81,44 @@ impl InlineSvg {
         Ok(Some(Self { markup, width }))
     }
 
-    /// The root element with an accessible name.
+    /// The root element with an accessible name and page-relative links.
     pub(in crate::publication::render::website) fn html(
         &self,
         label: &str,
-    ) -> String {
-        format!(
-            "<svg role=\"img\" aria-label=\"{}\" width=\"100%\"{}",
-            super::super::super::markup::html_escape(label),
-            &self.markup[4..]
-        )
+        page_prefix: &str,
+    ) -> Result<String> {
+        let mut html = format!(
+            "<svg role=\"img\" aria-label=\"{}\" width=\"100%\"",
+            html_escape(label)
+        );
+        let document = roxmltree::Document::parse(&self.markup)?;
+        let mut offset = 4;
+        for anchor in document.descendants().filter(roxmltree::Node::is_element)
+        {
+            if anchor.tag_name().name() != "a" {
+                continue;
+            }
+            for attribute in
+                anchor.attributes().filter(|attr| attr.name() == "href")
+            {
+                // Projection resolved document links from the assets directory.
+                // Rebase that single parent step onto the page containing this
+                // SVG.
+                if let Some(target) = attribute.value().strip_prefix("../") {
+                    let range = attribute.range_value();
+                    html.push_str(&self.markup[offset..range.start]);
+                    if page_prefix.is_empty() && target.is_empty() {
+                        html.push_str("./");
+                    } else {
+                        html.push_str(page_prefix);
+                        html.push_str(&html_escape(target));
+                    }
+                    offset = range.end;
+                }
+            }
+        }
+        html.push_str(&self.markup[offset..]);
+        Ok(html)
     }
 }
 
@@ -101,7 +130,7 @@ mod tests {
     fn ids_are_namespaced_and_stylesheets_stay_isolated() {
         let source = r##"<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="80px" height="40px" style="width:80px" viewBox="0 0 80 40"><defs><linearGradient id="g"/></defs><g id="a"><rect fill="url(#g)"/><a xlink:href="#a" href="/x/"><text>X</text></a></g></svg>"##;
         let inline = InlineSvg::try_new(source, "p1-", 80.0).unwrap().unwrap();
-        let html = inline.html("A \"diagram\"");
+        let html = inline.html("A \"diagram\"", "../../").unwrap();
         assert!(
             html.starts_with(
                 "<svg role=\"img\" aria-label=\"A &quot;diagram&quot;\""
