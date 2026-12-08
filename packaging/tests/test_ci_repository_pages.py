@@ -53,6 +53,10 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertEqual(upload_paths, ["${{ runner.temp }}/grapharch-output/site"] * 2)
         self.assertIn('if-no-files-found: error', workflow)
 
+    def test_repository_build_uses_default_collector_network_policy(self):
+        build = self.job(WORKFLOW.read_text(), "build")
+        self.assertNotIn('"--offline"', build)
+
     def test_pages_uses_an_explicitly_public_default_branch_event(self):
         workflow = WORKFLOW.read_text()
         self.assertRegex(workflow, r"(?m)^      deploy:\n(?:        .+\n)*        default: false$")
