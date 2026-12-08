@@ -100,6 +100,8 @@ fn read_items(items: &[Item], depth: usize) -> Result<Vec<ItemFact>> {
     for item in items {
         if let Item::Use(import) = item {
             imports::read(import, &import.tree, "", &mut facts, 0)?;
+        } else if let Item::Verbatim(tokens) = item {
+            imports::read_verbatim(tokens, &mut facts)?;
         } else if let Item::Mod(module) = item {
             let path =
                 attr_string(&module.attrs, "path").next().map(PathBuf::from);
