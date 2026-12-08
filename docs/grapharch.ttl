@@ -26,7 +26,7 @@ doc:homepage-flow-dark a ga:CollectorUse ;
     ga:source "assets/publication-flow-dark.typ" ;
     ga:destination "assets/publication-flow-dark.svg" .
 doc:scope a ga:Scope .
-doc:website a ga:Target ; dct:title "GraphArch documentation" ;
+doc:website a ga:Target ; dct:title "GraphArch" ;
     ga:scope doc:scope ; ga:profile doc:profile ;
     ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ;
     ga:thisVersion <https://ekgf.github.io/grapharch/> ; ga:destination "site" .
