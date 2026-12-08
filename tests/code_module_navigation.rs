@@ -258,8 +258,7 @@ async fn ambiguous_semantic_urls_fail_instead_of_getting_numeric_suffixes()
     write(
         source.path(),
         "src/lib.rs",
-        "#[cfg(feature=\"a\")]\npub struct \
-         Token;\n#[cfg(not(feature=\"a\"))]\npub struct Token;\n",
+        "pub struct Token;\npub struct Token;\n",
     )
     .await?;
     let output = tempfile::tempdir()?;
@@ -275,6 +274,66 @@ async fn ambiguous_semantic_urls_fail_instead_of_getting_numeric_suffixes()
         String::from_utf8_lossy(&result.stderr)
             .contains("ambiguous code reference URL")
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn conditional_items_and_module_members_get_distinct_routes() -> Result<()>
+{
+    let source = tempfile::tempdir()?;
+    write(
+        source.path(),
+        "Cargo.toml",
+        "[package]\nname='catalog'\nversion='0.1.0'\n",
+    )
+    .await?;
+    write(source.path(), "README.md", "# Catalog\n").await?;
+    write(
+        source.path(),
+        "src/lib.rs",
+        r#"
+        #[cfg(feature = "a")]
+        pub mod imp { pub fn value() {} }
+        #[cfg(not(feature = "a"))]
+        pub mod imp { pub fn value() {} }
+        pub struct Token;
+        impl Token {
+            #[cfg(feature = "a")]
+            pub fn new() -> Self { Self }
+            #[cfg(not(feature = "a"))]
+            pub fn new() -> Self { Self }
+        }
+    "#,
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path())
+        .output()
+        .await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let modules = output
+        .path()
+        .join("site/code/rust/catalog/library/modules/catalog");
+    let mut variants = tokio::fs::read_dir(modules).await?;
+    let mut count = 0;
+    while let Some(entry) = variants.next_entry().await? {
+        if !entry.file_name().to_string_lossy().starts_with("imp--cfg-") {
+            continue;
+        }
+        let html =
+            tokio::fs::read_to_string(entry.path().join("index.html")).await?;
+        assert!(html.contains("value--cfg-"), "{html}");
+        count += 1;
+    }
+    assert_eq!(count, 2);
     Ok(())
 }
 

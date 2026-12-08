@@ -5,6 +5,8 @@ use {
     anyhow::{Context, Result, ensure},
     oxigraph::sparql::QuerySolution,
     oxrdf::{NamedNode, Term},
+    sha2::{Digest, Sha256},
+    std::collections::BTreeSet,
 };
 fn text<'a>(row: &'a QuerySolution, name: &str) -> Result<&'a str> {
     match row.get(name) {
@@ -21,6 +23,10 @@ fn optional(row: &QuerySolution, name: &str) -> Result<String> {
 }
 pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
     let mut routes = std::collections::BTreeMap::new(); // bounded by MAX_PAGES observations.
+    let conditions = view.pattern(
+        &format!("?item {} ?condition", term("rustCondition")),
+        2,
+    );
     let packages = view.pattern(&format!("?software {} ?package . ?package <http://usefulinc.com/ns/doap#name> ?packageName", term("codePackage")), 0);
     let structure = view.pattern(
         &format!(
@@ -30,7 +36,7 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
              ?file {commit} ?commit }} OPTIONAL {{ ?item {status} ?status }} \
              OPTIONAL {{ ?item {sig} ?signature }} OPTIONAL {{ ?item {doc} \
              ?itemDoc }} OPTIONAL {{ ?item {body} ?body . ?body {doc} \
-             ?fileDoc }} OPTIONAL {{ ?memberOwner {d} ?item }} \
+             ?fileDoc }} OPTIONAL {{ ?memberOwner ({m}|{d}) ?item }} \
              BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc)",
             m = term("rustModule"),
             d = term("rustDeclaration"),
@@ -51,9 +57,11 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
         .dataset()
         .select(format!(
             "SELECT DISTINCT ?item ?packageName ?rootName ?target ?name ?kind \
-             ?path ?line ?signature ?doc ?commit ?status ?memberOwner WHERE \
-             {{ {packages} {structure} }} ORDER BY ?packageName ?target ?name \
-             ?kind LIMIT {limit}",
+             ?path ?line ?signature ?doc ?commit ?status ?memberOwner \
+             ?conditions WHERE {{ {packages} {structure} OPTIONAL {{ SELECT \
+             ?item (GROUP_CONCAT(DISTINCT ?condition; SEPARATOR=\"\\n\") AS \
+             ?conditions) WHERE {{ {conditions} }} GROUP BY ?item }} }} ORDER \
+             BY ?packageName ?target ?name ?kind LIMIT {limit}",
             limit = super::MAX_PAGES + 1
         ))
         .await?;
@@ -86,34 +94,45 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
         } else {
             segment(kind)?
         };
-        let route = format!("{base}{category}/{qualified}/");
-        let parent = if name == text(&row, "rootName")? {
-            "code/modules/".into()
+        let (parent, mut guards) = if name == text(&row, "rootName")? {
+            ("code/modules/".into(), BTreeSet::new())
         } else {
-            let (parent, _) = name
-                .rsplit_once("::")
-                .context("Rust member has no qualified parent")?;
-            let path = parent
-                .split("::")
-                .map(segment)
-                .collect::<Result<Vec<_>>>()?
-                .join("/"); // bounded by a collected qualified name.
-            if matches!(
-                kind,
-                "method" |
-                    "associated constant" |
-                    "associated type" |
-                    "variant"
-            ) {
-                routes
-                    .get(&(base.clone(), iri(&row, "memberOwner")?))
-                    .cloned()
-                    .context("Rust associated item has no collected owner")?
-            } else {
-                format!("{base}modules/{path}/")
-            }
+            routes
+                .get(&(base.clone(), iri(&row, "memberOwner")?))
+                .cloned()
+                .context("Rust code item has no collected owner")?
         };
-        routes.insert((base, iri(&row, "item")?), route.clone());
+        let own = optional(&row, "conditions")?;
+        guards.extend(
+            own.lines()
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned),
+        );
+        // Stable semantic identity comes from the lexical guard set, including
+        // implicit guards on enclosing modules and implementations.
+        let conditions = guards
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let suffix = if guards.is_empty() {
+            String::new()
+        } else {
+            let hash = hex::encode(Sha256::digest(conditions.as_bytes()));
+            format!("--cfg-{}", &hash[..16])
+        };
+        let route = format!("{base}{category}/{qualified}{suffix}/");
+        routes.insert(
+            (base, iri(&row, "item")?),
+            (route.clone(), guards),
+        );
+        let condition_note = if conditions.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "Rust configuration conditions:\n\n```rust\n{conditions}\n```"
+            )
+        };
         index.insert(Node {
             route,
             observation: Some(iri(&row, "item")?),
@@ -133,11 +152,15 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
             source: format!("{}:{}", text(&row, "path")?, text(&row, "line")?),
             commit: optional(&row, "commit")?,
             signature: optional(&row, "signature")?,
-            doc: [optional(&row, "doc")?, optional(&row, "status")?]
-                .into_iter()
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join("\n\n"), // bounded: two observed text fields.
+            doc: [
+                optional(&row, "doc")?,
+                optional(&row, "status")?,
+                condition_note,
+            ]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n"), // bounded: two observed text fields.
             module,
             ..Node::default()
         })?;
