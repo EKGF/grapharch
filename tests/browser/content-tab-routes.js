@@ -25,7 +25,10 @@ async page => {
   await expectSelected('Ontology');
   await page.goto(visit('term/business-and-management-audience/'));
   await expectSelected('Business & Management Audience');
+  await page.goto(visit('concept/ontology/#ontology'));
+  await page.waitForURL(matches('concept/ontology/'));
+  await expectSelected('Ontology');
   await page.goto(visit('concept/#ontology'));
-  await page.waitForURL(matches('concept/ontology/#ontology'));
+  await page.waitForURL(matches('concept/ontology/'));
   await expectSelected('Ontology');
 }

@@ -52,6 +52,7 @@ pub(in crate::publication::render) struct Catalog {
     pub(super) sources:            HashMap<String, String>,
     pub(super) subjects:           HashMap<String, (String, String)>,
     pub(super) routes:             HashMap<String, String>,
+    pub(super) tab_links: HashMap<String, Vec<super::tab_routes::Link>>,
     pub(super) repository_routes:  HashMap<String, String>,
     pub(super) relocated_sections: HashMap<(String, String), String>,
     pub(super) references:
@@ -83,6 +84,33 @@ pub(in crate::publication::render) struct Catalog {
         crate::publication::remote_image::RemoteImagePolicy,
 }
 impl Catalog {
+    async fn index_page(
+        &mut self,
+        plan: &Plan,
+        id: &NamedNode,
+        first: NamedNode,
+        last: NamedNode,
+        body: &str,
+    ) -> Result<()> {
+        let page = self.pages.get_mut(id.as_str()).expect("selected page");
+        if page.asset {
+            return Ok(());
+        }
+        page.headings = super::markdown::headings(body)
+            .into_iter()
+            .map(|heading| heading.anchor)
+            .collect();
+        retain_anchors(&mut page.headings, body)?;
+        let contextual =
+            super::super::content_blocks::enclosing(plan, &first, &last, body)
+                .await?;
+        let tabs = super::tab_routes::links(&contextual)?;
+        if !tabs.is_empty() {
+            self.tab_links.insert(page.route.clone(), tabs);
+        }
+        Ok(())
+    }
+
     pub async fn read(plan: &Plan) -> Result<Self> {
         let started = Instant::now();
         let mut catalog = Self {
@@ -96,6 +124,7 @@ impl Catalog {
             sources:            HashMap::new(),
             subjects:           HashMap::new(),
             routes:             HashMap::new(),
+            tab_links:          HashMap::new(),
             references:         HashMap::new(),
             relocated_sections: HashMap::new(),
             repository_routes:  HashMap::new(),
@@ -130,6 +159,8 @@ impl Catalog {
         let mut rows = plan.entries().await?;
         let mut current: Option<NamedNode> = None;
         let mut page_body = String::new();
+        let mut first = None;
+        let mut last = None;
         let mut bytes = 0;
         let mut heading_counts: HashMap<String, usize> = HashMap::new();
         while let Some(row) = rows.next().await? {
@@ -151,18 +182,21 @@ impl Catalog {
             );
             if current.as_ref().is_some_and(|id| id != &owner) {
                 let previous = current.take().unwrap();
-                let page = catalog.pages.get_mut(previous.as_str()).unwrap();
-                if !page.asset {
-                    page.headings = super::markdown::headings(&page_body)
-                        .into_iter()
-                        .map(|heading| heading.anchor)
-                        .collect();
-                }
-                retain_anchors(&mut page.headings, &page_body)?;
+                catalog
+                    .index_page(
+                        plan,
+                        &previous,
+                        first.take().unwrap(),
+                        last.take().unwrap(),
+                        &page_body,
+                    )
+                    .await?;
                 page_body.clear();
                 heading_counts.clear();
             }
             current = Some(owner.clone());
+            first.get_or_insert_with(|| fragment.clone());
+            last = Some(fragment.clone());
             let mut first_anchor = None;
             for heading in super::markdown::headings(&body) {
                 let slug =
@@ -220,14 +254,15 @@ impl Catalog {
             "website requires a home page at /"
         );
         if let Some(id) = current {
-            let page = catalog.pages.get_mut(id.as_str()).unwrap();
-            if !page.asset {
-                page.headings = super::markdown::headings(&page_body)
-                    .into_iter()
-                    .map(|heading| heading.anchor)
-                    .collect();
-                retain_anchors(&mut page.headings, &page_body)?;
-            }
+            catalog
+                .index_page(
+                    plan,
+                    &id,
+                    first.unwrap(),
+                    last.unwrap(),
+                    &page_body,
+                )
+                .await?;
         }
         tracing::debug!(
             phase = "website-catalog-fragments",

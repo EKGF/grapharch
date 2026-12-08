@@ -138,15 +138,16 @@ impl Containers {
                     "<section class=\"ga-tabs\">\n".into()
                 },
                 Boundary::Alternative { title, slug } => {
-                    let slug = slug.unwrap_or_else(|| {
-                        crate::publication::content_blocks::tab_slug(&title)
-                    });
+                    let anchor =
+                        crate::publication::content_blocks::tab_slug(&title);
+                    let slug = slug.unwrap_or_else(|| anchor.clone());
                     format!(
                         "<section class=\"ga-tab\" data-title=\"{}\" \
-                         data-slug=\"{}\"><p \
+                         data-slug=\"{}\" data-tab-anchor=\"{}\"><p \
                          class=\"ga-tab-title\"><strong>{}</strong></p>\n",
                         escape(&title),
                         escape(&slug),
+                        escape(&anchor),
                         escape(&title)
                     )
                 },

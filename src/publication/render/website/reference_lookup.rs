@@ -44,6 +44,93 @@ impl PageLookup<'_> {
             })
             .and_then(|id| catalog.pages.get(id))
     }
+
+    fn tab_href(&self, value: &str) -> Result<Option<String>> {
+        if self.catalog.tab_links.is_empty() {
+            return Ok(None);
+        }
+        let local = if let Ok(url) = Url::parse(value) {
+            self.catalog.bases.localize(&url)
+        } else {
+            let base = Url::parse(&format!(
+                "https://grapharch.invalid/{}",
+                self.page.source
+            ))?;
+            base.join(value)
+                .ok()
+                .filter(|url| {
+                    url.host_str() == Some("grapharch.invalid") &&
+                        url.query().is_none()
+                })
+                .map(|url| {
+                    format!(
+                        "{}{}",
+                        url.path(),
+                        url.fragment()
+                            .map(|fragment| format!("#{fragment}"))
+                            .unwrap_or_default()
+                    )
+                })
+        };
+        let Some(local) = local else { return Ok(None) };
+        let (path, fragment) = local
+            .split_once('#')
+            .map_or((local.as_str(), None), |(path, fragment)| {
+                (path, Some(fragment))
+            });
+        let path = path.trim_start_matches('/');
+        if let Some(page) = self.target(path) &&
+            let Some(fragment) = fragment &&
+            let Some(tabs) = self.catalog.tab_links.get(&page.route) &&
+            let Some(tab) = tabs
+                .iter()
+                .find(|tab| tab.anchor == fragment || tab.slug == fragment)
+        {
+            return Ok(Some(format!(
+                "{}{}{}/",
+                self.prefix(),
+                page.route,
+                tab.slug
+            )));
+        }
+        let Some((parent, slug)) =
+            path.trim_end_matches('/').rsplit_once('/').or_else(|| {
+                (!path.is_empty()).then_some(("", path.trim_end_matches('/')))
+            })
+        else {
+            return Ok(None);
+        };
+        let parent = if parent.is_empty() {
+            String::new()
+        } else {
+            format!("{parent}/")
+        };
+        let Some(tab) = self
+            .catalog
+            .tab_links
+            .get(&parent)
+            .and_then(|tabs| tabs.iter().find(|tab| tab.slug == slug))
+        else {
+            return Ok(None);
+        };
+        let heading = fragment.filter(|fragment| {
+            *fragment != tab.anchor && *fragment != tab.slug
+        });
+        if heading.is_some_and(|heading| {
+            !self
+                .target(&parent)
+                .is_some_and(|page| page.headings.contains(heading))
+        }) {
+            return Ok(None);
+        }
+        let anchor = heading
+            .map(|heading| format!("#{heading}"))
+            .unwrap_or_default();
+        Ok(Some(format!(
+            "{}{parent}{slug}/{anchor}",
+            self.prefix()
+        )))
+    }
 }
 
 impl ReferenceLookup for PageLookup<'_> {
@@ -57,6 +144,9 @@ impl ReferenceLookup for PageLookup<'_> {
     }
 
     fn semantic(&self, value: &str) -> Result<Option<String>> {
+        if let Some(href) = self.tab_href(value)? {
+            return Ok(Some(href));
+        }
         let (page, catalog) = (self.page, self.catalog);
         if !catalog.relocated_sections.is_empty() {
             let base = Url::parse(&format!(
