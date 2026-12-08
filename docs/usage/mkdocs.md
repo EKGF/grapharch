@@ -52,8 +52,6 @@ The GraphArch theme follows a mapping table in RDF,
 tokens such as `ga:contentWidth`. A listed plugin's mapping wins over the theme's.
 The importer declares a theme for the website that refines the mapped theme with
 those tokens and the palette's primary colour (`ga:MaterialColor`).
-`material-ekgf` selects `ga:EkgfDocumentationTheme`: the EKGF logo, the centred
-site title, the OMG mark, top tabs and the EKGF documentation footer.
 
 Material's presentation options become profile switches and footer content:
 
@@ -73,7 +71,6 @@ Material's presentation options become profile switches and footer content:
 | `extra.social` | `ga:socialLink` icons in a footer group with `ga:socialLinks` |
 | `copyright` | `dct:rights` of the profile, shown in the footer |
 | `pymdownx.smartsymbols`, `mdx_emdash`, `smarty` | `ga:smartSymbols true`: `---` and `--` as em and en dashes, arrows, ©, ®, ™, ±, ≠ and fractions outside code |
-| Mapped theme's image hosts | `ga:remoteImageSource` of the website's theme; `material-ekgf` allows `images.unsplash.com` |
 | Page `icon` | `ga:heroIcon`: the bundled icon shown in the page's hero |
 | Page `hide: [navigation, toc]` | `ga:hiddenRegion` of the page: no sidebar or no outline on that page |
 
@@ -106,7 +103,6 @@ plugin never fails the import and is never executed:
 | `include-markdown` | Bounded include collector |
 | `exclude` | Each `glob` becomes a `ga:excludeSourcePattern`; `regex` is a warning |
 | `build_plantuml` | One `ga:PlantUmlFileCollector` use per `.puml` file under `diagram_root`/`input_folder`, written to the plugin's `output_folder`; rendering is local, no server is contacted. With `theme_enabled`, the same use also renders `<name>_dark.svg` with the `theme_light` include replaced by `theme_dark` (`ga:darkDestination`, `ga:lightThemeInclude`, `ga:darkThemeInclude`) |
-| `material-ekgf` | The EKGF documentation theme, through the mapping table; plugin options are warnings |
 | `git-revision-date-localized` | Git provenance; display options are warnings |
 | `exclude-search`, `kroki`, `gen-files`, `redirects`, `social`, `tags`, unknown plugins | Warnings (`mkdocs-native-equivalent`, `mkdocs-not-executed`, `mkdocs-presentation-substitution`) |
 

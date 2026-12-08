@@ -69,18 +69,6 @@ ga:screenColor a owl:DatatypeProperty ;
     ga:mkdocsTheme "material" ;
     ga:contentWidth "76.25rem" .
 
-# EKGF's Material customisation: identity, header and footer of the EKGF
-# documentation sites.
-<https://ekgf.org/ontology/grapharch/mkdocs#material-ekgf> a ga:MkDocsMapping ;
-    ga:mkdocsPlugin "material-ekgf" ;
-    ga:mappedTheme ga:EkgfDocumentationTheme ;
-    ga:remoteImageSource <https://ekgf.org/ontology/grapharch/mkdocs#unsplash> .
-
-# The only image host material-ekgf's stylesheet loads from: the theme card
-# photos. (Its other URLs are links, not images.)
-<https://ekgf.org/ontology/grapharch/mkdocs#unsplash> a ga:RemoteImageSource ;
-    ga:hostPattern "images.unsplash.com" .
-
 # Material for MkDocs primary colours (--md-primary-fg-color).
 <https://ekgf.org/ontology/grapharch/mkdocs#red> a ga:MaterialColor ; ga:mkdocsColor "red" ; ga:screenColor "#ef5552" .
 <https://ekgf.org/ontology/grapharch/mkdocs#pink> a ga:MaterialColor ; ga:mkdocsColor "pink" ; ga:screenColor "#e92063" .

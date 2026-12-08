@@ -68,7 +68,6 @@ extra:
 extra_javascript:
   - "https://cdn.jsdelivr.net/gh/rod2ik/cdn@main/mkdocs/javascripts/mkdocs-graphviz.js"
 plugins:
-  - material-ekgf
   - include-markdown
   - git-revision-date-localized:
       enable_creation_date: true

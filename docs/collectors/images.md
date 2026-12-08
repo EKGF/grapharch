@@ -178,5 +178,4 @@ theme of its lineage, lists the hosts it allows, like Next.js
   does not draw such nested remote images.
 
 An MkDocs import allows the hosts its mapped theme uses, declared in the
-[MkDocs mapping table](../usage/mkdocs.md). `material-ekgf` allows
-`images.unsplash.com`, the host of its theme card photos.
+[MkDocs mapping table](../usage/mkdocs.md).

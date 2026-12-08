@@ -78,8 +78,6 @@ hooks:
   - docs/main.py
 
 plugins:
-  - material-ekgf:
-      social_cards: true
   - include-markdown
   - git-revision-date-localized:
       enable_creation_date: true

@@ -184,16 +184,10 @@ mod tests {
     use super::Mappings;
 
     #[test]
-    fn material_ekgf_maps_to_the_ekgf_documentation_theme() {
+    fn maps_material_content_width_and_palette_colors() {
         let table = Mappings::embedded().unwrap();
-        let selection = table.select(Some("material"), &[
-            "search".into(),
-            "material-ekgf".into(),
-        ]);
-        assert_eq!(
-            selection.theme.unwrap(),
-            crate::publication::term("EkgfDocumentationTheme")
-        );
+        let selection = table.select(Some("material"), &["search".into()]);
+        assert!(selection.theme.is_none());
         assert!(
             selection
                 .tokens
@@ -201,11 +195,6 @@ mod tests {
                 .any(|(p, _)| p == &crate::publication::term("contentWidth"))
         );
         assert!(table.select(Some("mkdocs"), &[]).theme.is_none());
-        // material-ekgf's stylesheet loads its theme photos from Unsplash.
-        assert!(selection.resources.iter().any(|(_, p, o)| {
-            p == &crate::publication::term("hostPattern") &&
-                matches!(o, oxrdf::Term::Literal(l) if l.value() == "images.unsplash.com")
-        }));
         assert_eq!(table.color("deep-orange"), Some("#ff6e42"));
         assert_eq!(table.color("Indigo"), Some("#4051b5"));
         assert_eq!(table.color("custom"), None);
