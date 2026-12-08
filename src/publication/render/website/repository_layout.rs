@@ -120,19 +120,7 @@ pub(super) fn render(
         page.heading
     };
     let body = presented.as_deref().unwrap_or(page.body);
-    let trail = if chapter_page &&
-        header.chrome.breadcrumbs() &&
-        !page.breadcrumbs.is_empty()
-    {
-        format!(
-            "<nav class=\"breadcrumbs code-breadcrumbs\" \
-             aria-label=\"Breadcrumb\">{}{}</nav>",
-            page.breadcrumbs,
-            esc(page.trail_label.unwrap_or(page.title))
-        )
-    } else {
-        String::new()
-    };
+    let trail = page.breadcrumb(header);
     let neighbors =
         if header.chrome.page_neighbors() && !page.previous_next.is_empty() {
             format!(

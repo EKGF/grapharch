@@ -22,7 +22,7 @@ async (page) => {
   await page.locator('main').getByRole('link',{name:'catalog::parser::Token',exact:true}).click();
   if (!page.url().endsWith('/code/rust/catalog/library/struct/catalog/parser/Token/')) throw new Error('unstable item URL');
   if (!await page.locator('h1').filter({hasText:'catalog::parser::Token'}).isVisible()) throw new Error('item title missing');
-  if (!await page.locator('.code-breadcrumbs').isVisible()) throw new Error('module breadcrumbs missing');
+  if (!await page.getByRole('navigation', { name: 'Breadcrumb', exact: true }).isVisible()) throw new Error('module breadcrumbs missing');
   const widths=[];
   for (const width of [2560,1440,900,390]) {
     await page.setViewportSize({width,height:1000});

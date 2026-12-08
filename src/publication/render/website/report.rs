@@ -38,6 +38,7 @@ impl Report<'_> {
         let content = std::str::from_utf8(body)?;
         let html = shell::render(plan, header, shell::Page {
             report: true,
+            home: false,
             hidden: super::page_regions::PageRegions::default(),
             hero_background: None,
             panels: &[],
