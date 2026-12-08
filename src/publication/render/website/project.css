@@ -60,6 +60,7 @@
 /* Explicit feature sections use the publication's shared card presentation. */
 .project-section-features>.project-container{max-width:var(--content-width);gap:1.5rem}
 .project-section-features h2{text-align:center;font-size:1.875rem;line-height:2.25rem;font-weight:700;margin-bottom:1rem}
+.project-section-features:not(:has(.project-card))>.project-container>p{text-align:center}
 .project-section-features .project-card{padding:1.5rem;border-radius:.75rem;box-shadow:0 1px 3px #0000001a,0 1px 2px #0000000f}
 .project-section-features .project-card h3{font-size:1rem;line-height:1.25rem;font-weight:600;letter-spacing:0;margin:0 0 .75rem}
 .project-section-features .project-card p{color:var(--muted);font-size:1rem;line-height:1.5rem}
