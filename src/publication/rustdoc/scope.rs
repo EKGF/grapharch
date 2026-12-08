@@ -257,7 +257,10 @@ impl Symbols {
                     symbols.iter().any(|symbol| symbol.kind == "module")
                 })
         {
-            self.lookup(root, &module, rest, None, kind, search)?;
+            // A concrete module binds the first segment. Looking through
+            // globs in its parent again can repeatedly prepend module paths
+            // when re-exports form a cycle.
+            return self.lookup(root, &module, rest, None, kind, search);
         }
 
         for alias in [first, "*"] {
@@ -297,4 +300,60 @@ struct Search {
     // candidates.
     visited: BTreeSet<(String, String, String)>,
     found:   BTreeMap<String, Target>,
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::{Context, Symbols},
+        anyhow::Result,
+    };
+
+    #[test]
+    fn cyclic_glob_reexports_resolve_without_growing_paths() -> Result<()> {
+        let root = "crate-root";
+        let mut symbols = Symbols::default();
+        symbols.root(root.into(), "example".into(), "library".into())?;
+        for module in ["first", "second"] {
+            symbols.symbol(
+                root.into(),
+                format!("example::{module}"),
+                "module".into(),
+                module.into(),
+            )?;
+        }
+        symbols.symbol(
+            root.into(),
+            "example::second::Item".into(),
+            "struct".into(),
+            "item".into(),
+        )?;
+        symbols.import(
+            root.into(),
+            "example".into(),
+            "*".into(),
+            "first".into(),
+        )?;
+        symbols.import(
+            root.into(),
+            "example::first".into(),
+            "*".into(),
+            "crate::second".into(),
+        )?;
+        symbols.import(
+            root.into(),
+            "example::second".into(),
+            "*".into(),
+            "crate::first".into(),
+        )?;
+        let context = Context {
+            root:      root.into(),
+            scope:     "example".into(),
+            self_type: None,
+        };
+        let target = symbols.resolve("Item", &context)?.unwrap();
+        assert_eq!(target.id, "item");
+        assert!(symbols.resolve("Missing", &context)?.is_none());
+        Ok(())
+    }
 }
