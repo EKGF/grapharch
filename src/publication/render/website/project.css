@@ -7,6 +7,8 @@
 .project-hero{padding:9rem 1.5rem;background:linear-gradient(135deg,#4051b50d,#fff 75%);border-bottom:1px solid var(--line);text-align:center}
 .project-container{max-width:var(--content-width);margin:auto}
 .project-hero .project-container{max-width:var(--content-width)}
+.project-hero-landing .project-container>p:has(>img[data-image-viewport]){max-width:64rem;margin-bottom:0}
+.project-hero-landing img[data-image-viewport]{max-width:100%;height:auto}
 .project-hero-illustrated{text-align:left}
 .project-hero-illustrated>.project-container{display:grid;align-items:center;gap:clamp(1.5rem,4vw,3.5rem)}
 .project-hero-illustrated .project-hero-copy{min-width:0}

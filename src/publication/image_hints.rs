@@ -10,6 +10,13 @@ pub(crate) enum ColorScheme {
     Light,
     Dark,
 }
+/// The screen sizes on which an image alternative is displayed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Viewport {
+    Wide,
+    Narrow,
+}
 /// An authored width or height: a number with an optional `px`, `em`, `rem`
 /// or `%` unit, as HTML attributes and Material attribute lists write it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +74,8 @@ pub(crate) struct ImageHints {
     pub page_lead:       bool,
     #[serde(default)]
     pub color_scheme:    Option<ColorScheme>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewport:        Option<Viewport>,
     /// A numbered figure captioned with the image's alternative text.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub figure:          bool,
@@ -106,6 +115,19 @@ impl ImageHints {
                     ensure!(!hints.figure, "duplicate image figure hint");
                     hints.figure = true;
                 },
+                "wide" | "narrow" => {
+                    ensure!(
+                        hints.viewport.is_none(),
+                        "conflicting image viewport hints"
+                    );
+                    hints.viewport = Some(
+                        if token == "wide" {
+                            Viewport::Wide
+                        } else {
+                            Viewport::Narrow
+                        },
+                    );
+                },
                 "only-light" | "only-dark" => {
                     ensure!(
                         hints.color_scheme.is_none(),
@@ -140,7 +162,7 @@ impl ImageHints {
 }
 #[cfg(test)]
 mod tests {
-    use super::{ColorScheme, ImageHints};
+    use super::{ColorScheme, ImageHints, Viewport};
     #[test]
     fn image_hints_keep_titles_and_compose_presentation_axes() {
         let mut hints = ImageHints::parse("Original copyright title").unwrap();
@@ -155,6 +177,14 @@ mod tests {
         assert!(shorthand.interactive_svg);
         assert_eq!(shorthand.color_scheme, Some(ColorScheme::Light));
         assert!(ImageHints::parse("grapharch:only-light;only-dark").is_err());
+        let narrow = ImageHints::parse("grapharch:only-dark;narrow").unwrap();
+        assert_eq!(narrow.color_scheme, Some(ColorScheme::Dark));
+        assert_eq!(narrow.viewport, Some(Viewport::Narrow));
+        assert_eq!(
+            ImageHints::parse(&narrow.encoded().unwrap()).unwrap(),
+            narrow
+        );
+        assert!(ImageHints::parse("grapharch:wide;narrow").is_err());
         let figure = ImageHints::parse("grapharch:figure;only-light").unwrap();
         assert!(figure.figure && figure.title.is_none());
         assert_eq!(

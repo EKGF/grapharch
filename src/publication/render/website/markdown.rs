@@ -191,6 +191,7 @@ fn render_content(
                 if hints.page_lead ||
                     projection.is_some() ||
                     hints.color_scheme.is_some() ||
+                    hints.viewport.is_some() ||
                     hints.width.is_some() ||
                     hints.height.is_some()
                 {

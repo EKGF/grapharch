@@ -1,6 +1,6 @@
-//! Print projects authored image alternatives onto a light paper background.
+//! Print keeps the light, wide alternatives of authored images.
 use {
-    crate::publication::image_hints::{ColorScheme, ImageHints},
+    crate::publication::image_hints::{ColorScheme, ImageHints, Viewport},
     anyhow::Result,
     pulldown_cmark::{Event, Tag, TagEnd},
 };
@@ -15,11 +15,14 @@ pub(super) fn print_events<'a>(events: &[Event<'a>]) -> Result<Vec<Event<'a>>> {
             }
             continue;
         }
-        if let Event::Start(Tag::Image { title, .. }) = event &&
-            ImageHints::parse(title)?.color_scheme == Some(ColorScheme::Dark)
-        {
-            hiding = true;
-            continue;
+        if let Event::Start(Tag::Image { title, .. }) = event {
+            let hints = ImageHints::parse(title)?;
+            if hints.color_scheme == Some(ColorScheme::Dark) ||
+                hints.viewport == Some(Viewport::Narrow)
+            {
+                hiding = true;
+                continue;
+            }
         }
         if matches!(event, Event::Start(Tag::Paragraph)) {
             paragraph = Some(output.len());
@@ -50,10 +53,12 @@ mod tests {
         pulldown_cmark::{Event, Parser, Tag},
     };
     #[test]
-    fn print_keeps_light_images_and_text_without_empty_dark_paragraphs() {
+    fn print_keeps_light_wide_images_without_empty_alternative_paragraphs() {
         let source = "![Light](light.svg \
-                      \"grapharch:only-light\")\n\n![Dark](dark.svg \
-                      \"grapharch:only-dark\")\n\nText ![Inline \
+                      \"grapharch:only-light;wide\")\n\n![Narrow \
+                      light](narrow.svg \
+                      \"grapharch:only-light;narrow\")\n\n![Dark](dark.svg \
+                      \"grapharch:only-dark;wide\")\n\nText ![Inline \
                       dark](dark.svg \"grapharch:only-dark\") remains.";
         let events = Parser::new(source).collect::<Vec<_>>();
         let print = print_events(&events).unwrap();

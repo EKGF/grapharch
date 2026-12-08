@@ -34,7 +34,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             &std::fs::read_to_string(&definitions)?,
             &["showcasesSource", "collector", "include"],
             None,
-        )? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow>, <urn:grapharch:docs:homepage-flow-dark> .\n",
+        )? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow>, <urn:grapharch:docs:homepage-flow-dark>, <urn:grapharch:docs:homepage-flow-vertical>, <urn:grapharch:docs:homepage-flow-vertical-dark> .\n",
     )?;
     let built = recorded_images::collect_site(
         &docs,
@@ -62,6 +62,8 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     diagram_sources.sort();
     assert_eq!(diagram_sources, [
         "\"assets/publication-flow-dark.typ\"",
+        "\"assets/publication-flow-vertical-dark.typ\"",
+        "\"assets/publication-flow-vertical.typ\"",
         "\"assets/publication-flow.typ\"",
     ],);
     std::fs::remove_dir_all(sources.path())?;
@@ -137,8 +139,9 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         0,
         "The homepage is a standalone landing page"
     );
-    assert!(home.contains("section-landing"));
-    let paragraphs = scraper::Selector::parse("main article > p").unwrap();
+    assert!(home.contains("class=\"project-layout\""));
+    let paragraphs =
+        scraper::Selector::parse(".project-hero-landing p").unwrap();
     assert!(
         credit_document.select(&paragraphs).any(|paragraph| {
             paragraph.text().collect::<String>() ==
@@ -166,10 +169,17 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             "removed homepage copy: {removed}"
         );
     }
-    let mut variants = Vec::new();
-    for scheme in ["light", "dark"] {
+    let mut variants = std::collections::BTreeSet::new();
+    for (viewport, scheme) in [
+        ("wide", "light"),
+        ("wide", "dark"),
+        ("narrow", "light"),
+        ("narrow", "dark"),
+    ] {
         let selector = scraper::Selector::parse(&format!(
-            "img[alt*='PDFs, datasets'][data-image-scheme='{scheme}']"
+            "img[alt*='PDFs, \
+             datasets'][data-image-scheme='{scheme}'][data-image-viewport='\
+             {viewport}']"
         ))
         .unwrap();
         let mut images = credit_document.select(&selector);
@@ -191,9 +201,11 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             }),
             "the diagram canvas must be transparent"
         );
-        variants.push(svg);
+        assert!(
+            variants.insert(svg),
+            "distinct diagram for {viewport} {scheme}"
+        );
     }
-    assert_ne!(variants[0], variants[1]);
 
     let primary: Vec<_> = credit_document
         .select(&scraper::Selector::parse(".primary-navigation a").unwrap())
