@@ -3,6 +3,8 @@ title: Import mdBook books
 parent: Usage
 nav_order: 24
 permalink: /usage/mdbook/
+grapharch:
+  subject: urn:grapharch:docs:usage:mdbook
 ---
 # Import mdBook books
 

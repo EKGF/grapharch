@@ -3,6 +3,8 @@ title: Import MkDocs sites
 parent: Usage
 nav_order: 23
 permalink: /usage/mkdocs/
+grapharch:
+  subject: urn:grapharch:docs:usage:mkdocs
 ---
 # Import MkDocs sites
 

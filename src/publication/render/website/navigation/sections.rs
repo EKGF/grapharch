@@ -25,7 +25,9 @@ impl Sections {
                     root = parent;
                 }
                 ensure!(
-                    configured.insert(page.clone(), root.to_owned()).is_none(),
+                    configured
+                        .insert(page.as_str(), (id.as_str(), root))
+                        .is_none(),
                     "section navigation assigns a page more than once: {page}"
                 );
             }
@@ -48,13 +50,15 @@ impl Sections {
                     depth <= 32,
                     "section page ancestry exceeds depth budget"
                 );
-                if let Some(section) = configured.get(candidate.id.as_str()) {
+                if let Some((_, section)) =
+                    configured.get(candidate.id.as_str())
+                {
                     ensure!(
-                        owner.as_ref().is_none_or(|prior| prior == section),
+                        owner.as_deref().is_none_or(|prior| prior == *section),
                         "page ancestry crosses navigation sections: {}",
                         page.id
                     );
-                    owner = Some(section.clone());
+                    owner = Some((*section).to_owned());
                     anchor = Some(candidate.id.as_str().to_owned());
                 }
                 current = candidate
@@ -85,12 +89,24 @@ impl Sections {
                     children: BTreeMap::new(),
                 }
             });
+            let placement =
+                configured.get(page.id.as_str()).and_then(|(entry, _)| {
+                    tree.place_in_group(primary, entry, &owner)
+                });
+            let (parent, order) = placement
+                .map(|(group, order)| (Some(group), order))
+                .unwrap_or_else(|| {
+                    (
+                        page.parent.as_ref().map(|p| p.as_str().to_owned()),
+                        page.order,
+                    )
+                });
             tree.entries.insert(page.id.as_str().to_owned(), Entry {
-                label:  page.title.clone(),
-                parent: page.parent.as_ref().map(|p| p.as_str().to_owned()),
-                order:  page.order,
-                href:   Some(SiteLink::page(page.route.clone())),
-                page:   Some(page.id.as_str().to_owned()),
+                label: page.title.clone(),
+                parent,
+                order,
+                href: Some(SiteLink::page(page.route.clone())),
+                page: Some(page.id.as_str().to_owned()),
             });
         }
         for (owner, tree) in &mut sidebars {
@@ -102,6 +118,21 @@ impl Sections {
                     .filter(|parent| tree.entries.contains_key(parent));
                 tree.entries.get_mut(&id).unwrap().parent = parent.clone();
                 tree.children.entry(parent).or_default().push(id);
+            }
+            // A sidebar combines authored groups and selected page ancestry.
+            // Bound the composed tree as well as each source tree.
+            for id in tree.entries.keys() {
+                let mut current = Some(id.as_str());
+                let mut depth = 0;
+                while let Some(id) = current {
+                    depth += 1;
+                    ensure!(
+                        depth <= 48,
+                        "sidebar ancestry exceeds depth 48 or contains a \
+                         cycle: {id}"
+                    );
+                    current = tree.entries[id].parent.as_deref();
+                }
             }
             // The primary tab already links to a sole section home. Promote
             // its children rather than repeating that destination as a branch.
@@ -143,5 +174,44 @@ impl Sections {
             .get(page)
             .and_then(|owner| self.sidebars.get(owner))
             .filter(|tree| !tree.entries.is_empty())
+    }
+}
+
+impl Tree {
+    /// Project authored category labels onto an otherwise page-derived tree.
+    fn place_in_group(
+        &mut self,
+        primary: &Self,
+        entry: &str,
+        section: &str,
+    ) -> Option<(String, u32)> {
+        let parent = primary.entries[entry].parent.as_deref()?;
+        let is_group =
+            |id: &str| id != section && primary.entries[id].href.is_none();
+        if !is_group(parent) {
+            return None;
+        }
+
+        let mut group = parent;
+        while !self.entries.contains_key(group) {
+            let authored = &primary.entries[group];
+            let ancestor = authored.parent.as_deref();
+            let next = ancestor.filter(|id| is_group(id));
+            let parent = next.map(str::to_owned).or_else(|| {
+                ancestor.and_then(|id| primary.entries[id].page.clone())
+            });
+            self.entries.insert(group.to_owned(), Entry {
+                label: authored.label.clone(),
+                parent,
+                order: authored.order,
+                href: None,
+                page: None,
+            });
+            let Some(next) = next else {
+                break;
+            };
+            group = next;
+        }
+        Some((parent.to_owned(), primary.entries[entry].order))
     }
 }

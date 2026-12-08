@@ -3,6 +3,8 @@ title: SHACL constraints in class diagrams
 parent: Usage
 nav_order: 24
 permalink: /usage/shacl-class-views/
+grapharch:
+  subject: urn:grapharch:docs:usage:shacl-class-views
 ---
 # SHACL constraints in class diagrams
 
