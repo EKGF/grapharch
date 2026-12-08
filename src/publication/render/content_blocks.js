@@ -2,80 +2,107 @@
   if (window.grapharchContentBlocks) return;
   window.grapharchContentBlocks = true;
   function initialize() {
+    const group = document.querySelector('.ga-tabs');
+    if (!group) return;
+    const panels = Array.from(group.children).filter(panel => panel.classList.contains('ga-tab'));
+    const root = document.querySelector('meta[name="grapharch-tab-base"]');
+    const base = root && new URL(root.content, location.href);
     const linked = document.body.hasAttribute('data-link-content-tabs');
     const target = document.querySelector('meta[name="grapharch-target"]')?.content;
     const key = 'grapharch:content-tabs:' + target;
-    const limit = 32;
-    let recent = linked ? JSON.parse(localStorage.getItem(key) ?? '[]') : [];
-    const groups = [];
-    document.querySelectorAll('.ga-tabs').forEach((group, groupIndex) => {
-      const panels = Array.from(group.children).filter(node => node.classList.contains('ga-tab'));
-      if (!panels.length) return;
-      const list = document.createElement('div');
-      list.className = 'ga-tab-list';
-      list.setAttribute('role', 'tablist');
-      list.setAttribute('aria-label', 'Content views');
-      const buttons = panels.map((panel, index) => {
-        const button = document.createElement('button');
-        const base = `ga-content-${groupIndex}-${index}`;
-        button.type = 'button';
-        button.id = `${base}-tab`;
-        button.textContent = panel.dataset.title;
-        button.setAttribute('role', 'tab');
-        button.setAttribute('aria-controls', `${base}-panel`);
-        panel.id = `${base}-panel`;
-        panel.setAttribute('role', 'tabpanel');
-        panel.setAttribute('aria-labelledby', button.id);
-        panel.tabIndex = 0;
-        panel.querySelector(':scope > .ga-tab-title').hidden = true;
-        list.append(button);
-        return button;
-      });
-      function select(index, focus) {
-        panels.forEach((panel, i) => {
-          panel.hidden = i !== index;
-          buttons[i].setAttribute('aria-selected', String(i === index));
-          buttons[i].tabIndex = i === index ? 0 : -1;
-        });
-        if (focus) buttons[index].focus();
-      }
-      const titles = panels.map(panel => panel.dataset.title);
-      const selectLabel = label => {
-        const index = titles.indexOf(label);
-        if (index >= 0) select(index, false);
-      };
-      if (linked) groups.push(selectLabel);
-      function choose(index, focus) {
-        select(index, focus);
-        if (!linked) return;
-        const label = titles[index];
-        recent = [label, ...recent.filter(previous => previous !== label)].slice(0, limit);
-        localStorage.setItem(key, JSON.stringify(recent));
-        for (const group of groups) {
-          if (group !== selectLabel) group(label);
+    const slugs = panels.map(panel => panel.dataset.slug);
+
+    function remembered() {
+      if (!linked) return -1;
+      try {
+        const label = localStorage.getItem(key + ':label');
+        return panels.findIndex(panel => panel.dataset.title === label);
+      } catch { return -1; }
+    }
+
+    function hashPanel() {
+      let fragment;
+      try { fragment = decodeURIComponent(location.hash.slice(1)); } catch { return -1; }
+      if (!fragment) return -1;
+      const heading = document.getElementById(fragment);
+      const match = panels.findIndex(panel => panel.contains(heading));
+      return match === -1 ? slugs.indexOf(fragment) : match;
+    }
+
+    function tabURL(index) {
+      const url = new URL(slugs[index] + '/', base);
+      url.search = location.search;
+      return url;
+    }
+
+    const routeIndex = base && root.content === '../'
+      ? slugs.indexOf(location.pathname.replace(/\/(?:index\.html)?$/, '').split('/').pop())
+      : -1;
+    const fromHash = hashPanel();
+    const saved = remembered();
+    const selected = fromHash >= 0 ? fromHash : routeIndex >= 0 ? routeIndex : Math.max(0, saved);
+    if (base && selected !== routeIndex) {
+      const url = tabURL(selected);
+      url.hash = location.hash;
+      location.replace(url);
+      return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'ga-tab-list';
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', 'Content views');
+    const tabs = panels.map((panel, index) => {
+      const tab = document.createElement(base ? 'a' : 'button');
+      if (base) tab.href = tabURL(index);
+      else tab.type = 'button';
+      tab.id = `ga-content-${index}-tab`;
+      tab.textContent = panel.dataset.title;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', `ga-content-${index}-panel`);
+      panel.id = `ga-content-${index}-panel`;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      panel.tabIndex = 0;
+      panel.querySelector(':scope > .ga-tab-title').hidden = true;
+      tab.addEventListener('click', () => {
+        if (linked) {
+          try { localStorage.setItem(key + ':label', panel.dataset.title); } catch {}
         }
-      }
-      buttons.forEach((button, index) => {
-        button.addEventListener('click', () => choose(index, false));
-        button.addEventListener('keydown', event => {
-          const next = event.key === 'ArrowRight' ? (index + 1) % buttons.length
-            : event.key === 'ArrowLeft' ? (index + buttons.length - 1) % buttons.length
-            : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : null;
-          if (next !== null) { event.preventDefault(); choose(next, true); }
-        });
+        if (!base) select(index);
       });
-      function revealHash() {
-        let target;
-        try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return; }
-        if (!target) return;
-        const index = panels.findIndex(panel => panel.contains(target));
-        if (index >= 0) select(index, false);
-      }
-      group.prepend(list);
-      const previous = recent.find(label => titles.includes(label));
-      select(previous === undefined ? 0 : titles.indexOf(previous), false);
-      revealHash();
-      window.addEventListener('hashchange', revealHash);
+      tab.addEventListener('keydown', event => {
+        if (event.key === ' ' && base) {
+          event.preventDefault();
+          tab.click();
+          return;
+        }
+        const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+          : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+          : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
+        if (next !== null) { event.preventDefault(); tabs[next].focus(); }
+      });
+      list.append(tab);
+      return tab;
+    });
+
+    function select(index) {
+      panels.forEach((panel, i) => {
+        panel.hidden = i !== index;
+        tabs[i].setAttribute('aria-selected', String(i === index));
+        tabs[i].tabIndex = i === index ? 0 : -1;
+      });
+    }
+
+    group.prepend(list);
+    select(selected);
+    window.addEventListener('hashchange', () => {
+      const index = hashPanel();
+      if (index < 0 || index === selected) return;
+      if (!base) { select(index); return; }
+      const url = tabURL(index);
+      url.hash = location.hash;
+      location.replace(url);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize);

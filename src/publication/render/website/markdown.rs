@@ -55,6 +55,23 @@ pub(super) fn render(
     catalog: &Catalog,
     smart_symbols: bool,
 ) -> Result<Content> {
+    render_content(body, page, catalog, smart_symbols, true)
+}
+pub(super) fn render_tab(
+    body: &str,
+    page: &Page,
+    catalog: &Catalog,
+    smart_symbols: bool,
+) -> Result<Content> {
+    render_content(body, page, catalog, smart_symbols, false)
+}
+fn render_content(
+    body: &str,
+    page: &Page,
+    catalog: &Catalog,
+    smart_symbols: bool,
+    record: bool,
+) -> Result<Content> {
     let body = catalog.abbreviations.clean(body)?;
     let body = crate::publication::footnotes::complete(&body, &body)?;
     let mut events = crate::publication::mermaid::events(
@@ -88,7 +105,7 @@ pub(super) fn render(
                     )
                     .is_none()
                 {
-                    match link(dest_url, page, catalog)? {
+                    match resolve_link(dest_url, page, catalog, record)? {
                         Some(href) => *dest_url = href.into(),
                         None => unlinked.push(index),
                     }
@@ -248,7 +265,7 @@ pub(super) fn render(
         events.insert(insertion, diagram);
     }
     let events = super::super::class_diagram::resolve(events, |iri| {
-        link(iri, page, catalog)?.ok_or_else(|| {
+        resolve_link(iri, page, catalog, record)?.ok_or_else(|| {
             anyhow::anyhow!("{}: unresolved diagram link {iri}", page.source)
         })
     })?;
@@ -316,6 +333,14 @@ pub(super) fn link(
     page: &Page,
     catalog: &Catalog,
 ) -> Result<Option<String>> {
+    resolve_link(value, page, catalog, true)
+}
+fn resolve_link(
+    value: &str,
+    page: &Page,
+    catalog: &Catalog,
+    record: bool,
+) -> Result<Option<String>> {
     // Recorded references were decided before rendering; only references
     // generated from the graph itself (diagram and SVG IRIs) decide here.
     let classification =
@@ -336,14 +361,19 @@ pub(super) fn link(
                     super::reference_lookup::PageLookup { page, catalog };
                 let classification = ReferenceClassifier::new(&lookup)
                     .classify(value, &page.source, &page.route, false)?;
-                if let Some(issue) = classification.issue(value, &page.source) {
+                if record &&
+                    let Some(issue) =
+                        classification.issue(value, &page.source)
+                {
                     catalog.issues.report(issue)?;
                 }
                 classification
             },
         };
-    catalog
-        .recorder
-        .record(&page.source, value, &classification)?;
+    if record {
+        catalog
+            .recorder
+            .record(&page.source, value, &classification)?;
+    }
     Ok(classification.href)
 }

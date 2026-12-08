@@ -28,9 +28,32 @@ fn quoted(value: &str) -> Result<String> {
 }
 fn header(line: &str) -> Result<Option<Boundary>> {
     if let Some(rest) = line.strip_prefix("=== ") {
-        return Ok(Some(Boundary::Alternative {
-            title: quoted(rest)?,
-        }));
+        let mut tokens =
+            serde_json::Deserializer::from_str(rest).into_iter::<String>();
+        let title = tokens
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("missing content tab title"))??;
+        let suffix = rest[tokens.byte_offset()..].trim();
+        let slug = if suffix.is_empty() {
+            None
+        } else {
+            let slug = suffix
+                .strip_prefix("{#")
+                .and_then(|suffix| suffix.strip_suffix('}'))
+                .ok_or_else(|| {
+                    anyhow::anyhow!("content tab slug must use {{#slug}}",)
+                })?;
+            ensure!(
+                crate::publication::content_blocks::valid_tab_slug(slug),
+                "invalid content tab slug {slug:?}"
+            );
+            Some(slug.to_owned())
+        };
+        ensure!(
+            title.len() <= 512,
+            "Material title exceeds 512 bytes"
+        );
+        return Ok(Some(Boundary::Alternative { title, slug }));
     }
     let (rest, collapsible, expanded) =
         if let Some(rest) = line.strip_prefix("!!! ") {

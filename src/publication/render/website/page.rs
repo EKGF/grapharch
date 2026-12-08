@@ -33,6 +33,7 @@ impl PageWriter<'_> {
         body: &str,
         fragments: &[NamedNode],
         files: &mut Vec<String>,
+        tab_files: &mut usize,
     ) -> Result<()> {
         let Self { plan, stage, catalog, header } = self;
         let page = catalog.page(id)?;
@@ -82,192 +83,254 @@ impl PageWriter<'_> {
                     plan, first, last, body,
                 )
                 .await?;
-            let mut content = markdown::render(
+            let content = markdown::render(
                 &contextual,
                 page,
                 catalog,
                 header.chrome.smart_symbols(),
             )
             .with_context(|| format!("failed to render {}", page.source))?;
-            if page.route == crate::publication::stable_route::SPECIFICATIONS &&
-                id == &crate::publication::dataset::identity(
-                    "section-landing",
-                    &[
-                        plan.project.as_str(),
-                        crate::publication::chapter::ChapterIri::specs()
-                            .as_named_node()
-                            .as_str(),
-                    ],
-                )
-            {
-                super::specs_family::render(
-                    plan,
-                    &page.route,
-                    &mut content.html,
+            let tabs = super::tab_routes::slugs(&content.html)
+                .with_context(|| page.source.clone())?;
+            self.write_document(
+                page,
+                page,
+                content,
+                fragments.len(),
+                (!tabs.is_empty()).then_some("./"),
+                files,
+            )
+            .await?;
+            for slug in tabs {
+                let mut variant = page.clone();
+                variant.route = format!("{}{slug}/", page.route);
+                let path = format!("{}index.html", variant.route);
+                ensure!(
+                    !catalog.routes.contains_key(&variant.route) &&
+                        !files.iter().any(|file| file == &path),
+                    "inline tab route collides with a published artifact: \
+                     {path}"
+                );
+                ensure!(
+                    *tab_files < super::budget::ALIASES,
+                    "website exceeds the inline tab route budget"
+                );
+                let output = stage.join(&path);
+                async_fs_io::ensure_dir(
+                    output.parent().expect("tab output parent"),
                 )
                 .await?;
-            }
-            let prefix = "../".repeat(page.route.matches('/').count());
-            // The repository layout titles real groupings only; other
-            // layouts keep their one tree.
-            let navigation = if header.theme.repository() {
-                catalog.grouped_navigation(id, &prefix)?
-            } else {
-                catalog.navigation(id, &prefix)?
-            };
-            let gallery = gallery::render(plan, catalog, id, &prefix).await?;
-            for detail in &gallery.details {
-                let route = format!("{}.html", detail.slug);
-                ensure!(
-                    !files.contains(&route) &&
-                        !catalog.pages.values().any(|p| p.route == route),
-                    "showcase detail route collision: {route}"
-                );
-                Report {
-                    slug:             &detail.slug,
-                    title:            &detail.title,
-                    body:             detail.body.as_bytes(),
-                    navigation_owner: Some(id.as_str()),
-                    breadcrumb_root:  Some((
-                        "Showcase",
-                        &catalog.page(id)?.route,
-                    )),
-                }
-                .write(plan, stage, catalog, header)
-                .await?;
-                files.push(route);
-            }
-            let mut outline = String::new();
-            for heading in &content.headings {
-                if heading.level > 1 && heading.level <= 3 {
-                    outline.push_str(&format!(
-                        "<a class=\"depth-{}\" href=\"#{}\">{}</a>",
-                        heading.level,
-                        esc(&heading.anchor),
-                        esc(&heading.title)
-                    ));
-                }
-            }
-            let page_outline = if outline.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    "<aside class=\"page-outline\"><nav aria-label=\"On this \
-                     page\"><strong>On this \
-                     page</strong>{outline}</nav></aside>"
+                let content = markdown::render_tab(
+                    &contextual,
+                    &variant,
+                    catalog,
+                    header.chrome.smart_symbols(),
+                )?;
+                self.write_document(
+                    page,
+                    &variant,
+                    content,
+                    fragments.len(),
+                    Some("../"),
+                    files,
                 )
-            };
-            let mut breadcrumbs = String::new();
-            for ancestor in catalog.ancestors(id)? {
-                breadcrumbs.push_str(&format!(
-                    "<a href=\"{prefix}{}\">{}</a><span \
-                     aria-hidden=\"true\">/</span>",
-                    esc(&ancestor.route),
-                    esc(&ancestor.title)
-                ));
+                .await?;
+                files.push(path);
+                *tab_files += 1;
             }
-            let previous_next = if !catalog.chapters.contains(id.as_str()) &&
-                let Some((authored_breadcrumbs, neighbors)) =
-                    header.navigation.context(id.as_str(), &prefix)
-            {
-                breadcrumbs = authored_breadcrumbs;
-                neighbors
-            } else {
-                catalog.previous_next(id, &prefix)?
-            };
-            let heading =
-                if content.headings.first().is_some_and(|h| h.level == 1) {
-                    String::new()
-                } else {
-                    format!("<h1>{}</h1>", esc(&page.title))
-                };
-            let extra_head =
-                header.metadata.head(plan, &header.title, page).await?;
-            let panels = project::panels(plan, id).await?;
-            let presentation = project::Presentation::read(plan, id).await?;
-            for anchor in
-                presentation.features.iter().chain(&presentation.timelines)
-            {
-                ensure!(
-                    content
-                        .headings
-                        .iter()
-                        .any(|h| h.level == 2 && h.anchor == *anchor),
-                    "presentation section {anchor} is not a level-two heading"
-                );
-            }
-            // The page title's anchor selects the cards after the introduction.
-            for anchor in &presentation.resources {
-                ensure!(
-                    content.headings.iter().any(|h| {
-                        matches!(h.level, 1 | 2) && h.anchor == *anchor
-                    }),
-                    "resource section {anchor} is not the page title or a \
-                     level-two heading"
-                );
-            }
-            for anchor in presentation.icons.keys() {
-                ensure!(
-                    content.headings.iter().any(|h| {
-                        matches!(h.level, 2 | 3) && h.anchor == *anchor
-                    }),
-                    "card icon {anchor} is not a level-two or level-three \
-                     heading"
-                );
-            }
-            for anchor in &panels {
-                ensure!(
-                    content.headings.iter().any(|heading| {
-                        heading.level == 2 && heading.anchor == *anchor
-                    }),
-                    "panel section {anchor} is not a level-two page heading"
-                );
-            }
-            let hidden =
-                super::page_regions::PageRegions::read(plan, id).await?;
-            let hero_background = match &presentation.hero_image {
-                Some(image) => {
-                    super::remote_images::RemoteImageUse::href(
-                        image, page, catalog, &prefix,
-                    )?
-                },
-                None => None,
-            };
-            let html = shell::render(plan, header, shell::Page {
-                hidden,
-                hero_background: hero_background.as_deref(),
-                panels: &panels,
-                presentation: &presentation,
-                extra_head: &extra_head,
-                report: false,
-                home: page.route.is_empty(),
-                title: &page.title,
-                id: id.as_str(),
-                navigation_owner: page
-                    .parent
-                    .as_ref()
-                    .filter(|_| page.hidden)
-                    .map(NamedNode::as_str),
-                breadcrumb_root: None,
-                fragment_count: fragments.len(),
-                prefix: &prefix,
-                navigation: &navigation,
-                breadcrumbs: &breadcrumbs,
-                trail_label: None,
-                heading: &heading,
-                body: &match self.catalog.last_updated.get(&page.source) {
-                    Some(date) => {
-                        format!("{}{}", content.html, date.html())
-                    },
-                    None => content.html.clone(),
-                },
-                gallery: &gallery.html,
-                previous_next: &previous_next,
-                outline: &page_outline,
-            })?;
-            async_fs_io::write_bytes(output, (html).as_ref()).await?;
         }
         files.push(path);
+        Ok(())
+    }
+
+    async fn write_document(
+        self,
+        canonical: &super::catalog::Page,
+        page: &super::catalog::Page,
+        mut content: markdown::Content,
+        fragment_count: usize,
+        tab_base: Option<&str>,
+        files: &mut Vec<String>,
+    ) -> Result<()> {
+        let Self { plan, stage, catalog, header } = self;
+        let id = &page.id;
+        if page.route == crate::publication::stable_route::SPECIFICATIONS &&
+            id == &crate::publication::dataset::identity(
+                "section-landing",
+                &[
+                    plan.project.as_str(),
+                    crate::publication::chapter::ChapterIri::specs()
+                        .as_named_node()
+                        .as_str(),
+                ],
+            )
+        {
+            super::specs_family::render(plan, &page.route, &mut content.html)
+                .await?;
+        }
+        let prefix = "../".repeat(page.route.matches('/').count());
+        // The repository layout titles real groupings only; other
+        // layouts keep their one tree.
+        let navigation = if header.theme.repository() {
+            catalog.grouped_navigation(id, &prefix)?
+        } else {
+            catalog.navigation(id, &prefix)?
+        };
+        let gallery = gallery::render(plan, catalog, id, &prefix).await?;
+        for detail in gallery
+            .details
+            .iter()
+            .filter(|_| page.route == canonical.route)
+        {
+            let route = format!("{}.html", detail.slug);
+            ensure!(
+                !files.contains(&route) &&
+                    !catalog.pages.values().any(|p| p.route == route),
+                "showcase detail route collision: {route}"
+            );
+            Report {
+                slug:             &detail.slug,
+                title:            &detail.title,
+                body:             detail.body.as_bytes(),
+                navigation_owner: Some(id.as_str()),
+                breadcrumb_root:  Some(("Showcase", &catalog.page(id)?.route)),
+            }
+            .write(plan, stage, catalog, header)
+            .await?;
+            files.push(route);
+        }
+        let mut outline = String::new();
+        for heading in &content.headings {
+            if heading.level > 1 && heading.level <= 3 {
+                outline.push_str(&format!(
+                    "<a class=\"depth-{}\" href=\"#{}\">{}</a>",
+                    heading.level,
+                    esc(&heading.anchor),
+                    esc(&heading.title)
+                ));
+            }
+        }
+        let page_outline = if outline.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<aside class=\"page-outline\"><nav aria-label=\"On this \
+                 page\"><strong>On this page</strong>{outline}</nav></aside>"
+            )
+        };
+        let mut breadcrumbs = String::new();
+        for ancestor in catalog.ancestors(id)? {
+            breadcrumbs.push_str(&format!(
+                "<a href=\"{prefix}{}\">{}</a><span \
+                 aria-hidden=\"true\">/</span>",
+                esc(&ancestor.route),
+                esc(&ancestor.title)
+            ));
+        }
+        let previous_next = if !catalog.chapters.contains(id.as_str()) &&
+            let Some((authored_breadcrumbs, neighbors)) =
+                header.navigation.context(id.as_str(), &prefix)
+        {
+            breadcrumbs = authored_breadcrumbs;
+            neighbors
+        } else {
+            catalog.previous_next(id, &prefix)?
+        };
+        let heading = if content.headings.first().is_some_and(|h| h.level == 1)
+        {
+            String::new()
+        } else {
+            format!("<h1>{}</h1>", esc(&page.title))
+        };
+        let mut extra_head =
+            header.metadata.head(plan, &header.title, canonical).await?;
+        if let Some(base) = tab_base {
+            extra_head.push_str(&format!(
+                "<meta name=\"grapharch-tab-base\" content=\"{base}\">"
+            ));
+        }
+        let panels = project::panels(plan, id).await?;
+        let presentation = project::Presentation::read(plan, id).await?;
+        for anchor in
+            presentation.features.iter().chain(&presentation.timelines)
+        {
+            ensure!(
+                content
+                    .headings
+                    .iter()
+                    .any(|h| h.level == 2 && h.anchor == *anchor),
+                "presentation section {anchor} is not a level-two heading"
+            );
+        }
+        // The page title's anchor selects the cards after the introduction.
+        for anchor in &presentation.resources {
+            ensure!(
+                content.headings.iter().any(|h| {
+                    matches!(h.level, 1 | 2) && h.anchor == *anchor
+                }),
+                "resource section {anchor} is not the page title or a \
+                 level-two heading"
+            );
+        }
+        for anchor in presentation.icons.keys() {
+            ensure!(
+                content.headings.iter().any(|h| {
+                    matches!(h.level, 2 | 3) && h.anchor == *anchor
+                }),
+                "card icon {anchor} is not a level-two or level-three heading"
+            );
+        }
+        for anchor in &panels {
+            ensure!(
+                content.headings.iter().any(|heading| {
+                    heading.level == 2 && heading.anchor == *anchor
+                }),
+                "panel section {anchor} is not a level-two page heading"
+            );
+        }
+        let hidden = super::page_regions::PageRegions::read(plan, id).await?;
+        let hero_background = match &presentation.hero_image {
+            Some(image) => {
+                super::remote_images::RemoteImageUse::href(
+                    image, page, catalog, &prefix,
+                )?
+            },
+            None => None,
+        };
+        let html = shell::render(plan, header, shell::Page {
+            hidden,
+            hero_background: hero_background.as_deref(),
+            panels: &panels,
+            presentation: &presentation,
+            extra_head: &extra_head,
+            report: false,
+            home: canonical.route.is_empty(),
+            title: &page.title,
+            id: id.as_str(),
+            navigation_owner: page
+                .parent
+                .as_ref()
+                .filter(|_| page.hidden)
+                .map(NamedNode::as_str),
+            breadcrumb_root: None,
+            fragment_count,
+            prefix: &prefix,
+            navigation: &navigation,
+            breadcrumbs: &breadcrumbs,
+            trail_label: None,
+            heading: &heading,
+            body: &match self.catalog.last_updated.get(&page.source) {
+                Some(date) => {
+                    format!("{}{}", content.html, date.html())
+                },
+                None => content.html.clone(),
+            },
+            gallery: &gallery.html,
+            previous_next: &previous_next,
+            outline: &page_outline,
+        })?;
+        let output = stage.join(format!("{}index.html", page.route));
+        async_fs_io::write_bytes(output, html.as_ref()).await?;
         Ok(())
     }
 }

@@ -16,8 +16,7 @@ const OUTLINE_IN_SIDEBAR: Flag<'static> = Flag::new("outlineInSidebar", false);
 const SIDEBAR_SECTIONS: Flag<'static> = Flag::new("sidebarSections", false);
 const SIDEBAR_FOLLOWS_TAB: Flag<'static> =
     Flag::new("sidebarFollowsTab", false);
-const LINKED_CONTENT_TABS: Flag<'static> =
-    Flag::new("linkedContentTabs", false);
+const LINKED_CONTENT_TABS: Flag<'static> = Flag::new("linkedContentTabs", true);
 const SMART_SYMBOLS: Flag<'static> = Flag::new("smartSymbols", false);
 
 #[derive(Clone, Copy)]

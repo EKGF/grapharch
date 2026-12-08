@@ -48,7 +48,7 @@ grapharch:
 
         Nested information.
 
-=== "Technical"
+=== "Technical" {#engineering}
 
     ## Technical details
 
@@ -123,6 +123,14 @@ grapharch:
         1,
         "a page must retain one original tab group"
     );
+    for slug in ["business-and-management", "engineering"] {
+        let view = tokio::fs::read_to_string(
+            result.directory.join(slug).join("index.html"),
+        )
+        .await?;
+        assert!(view.contains("href=\"../detail/\""), "{view}");
+        assert!(view.contains(&format!("data-slug=\"{slug}\"")));
+    }
     assert!(html.contains("Read this first"));
     assert!(html.contains("class=\"ga-card-group\""));
     assert!(html.contains("First card explanation."));

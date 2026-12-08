@@ -58,7 +58,7 @@ Material's presentation options become profile switches and footer content:
 | Material option | GraphArch behavior |
 | --- | --- |
 | `navigation.tabs` | Primary navigation as header tabs, and `ga:sidebarFollowsTab true`: the sidebar lists only the active tab's section under its title; without it `ga:primaryNavigation false` |
-| `content.tabs.link` | `ga:linkedContentTabs true`: choosing a tab also selects that label in other groups and remembers the choice across pages. |
+| `content.tabs.link` | `ga:linkedContentTabs true`: remembers the selected tab label across pages, which is also the website default. |
 | `navigation.sections` | `ga:sidebarSections true`: top-level sidebar entries as expanded sections |
 | `navigation.indexes` | Section index pages (GraphArch's default) |
 | `toc.integrate` | `ga:outlineInSidebar true`: the page outline ends the sidebar |
@@ -166,3 +166,16 @@ to a GraphArch presentation are retained with an explicit warning. The original
 configuration and its content digest are kept in the graph; successful import
 warnings are also graph records. A successful import is not a claim of arbitrary
 MkDocs plugin compatibility or pixel-identical theme reproduction.
+
+
+## Inline content tab URLs
+
+A website page can contain one inline tab group. GraphArch publishes each tab
+at a child path of the page, using the tab label in kebab case. For example,
+`Business & Management Audience` becomes `business-and-management-audience/`.
+To choose a different slug, write `=== "Business & Management Audience" {#business}`.
+Slugs must be unique on the page and cannot collide with an authored route.
+
+GraphArch remembers the label a reader selects. When they follow a link to
+another page with that label, the page opens at that tab's URL. An explicit
+tab URL or a link to a heading within a tab takes precedence.
