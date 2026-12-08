@@ -218,6 +218,32 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         "The source-to-publications guide remains in Documentation"
     );
 
+    let usage_children = scraper::Selector::parse(
+        ".site-navigation details[data-id='urn:grapharch:docs:topic:usage'] > \
+         ul > li",
+    )
+    .unwrap();
+    let usage_label =
+        scraper::Selector::parse(":scope > a, :scope > details > summary")
+            .unwrap();
+    let labels: Vec<_> = document
+        .select(&usage_children)
+        .map(|item| {
+            item.select(&usage_label)
+                .next()
+                .expect("Usage sidebar item needs a label")
+                .text()
+                .collect::<String>()
+        })
+        .collect();
+    assert_eq!(labels, [
+        "Getting Started",
+        "Publishing and deployment",
+        "Site layout and navigation",
+        "Specifications and ontologies",
+        "Sources and integrations",
+    ]);
+
     let goals = scraper::Selector::parse(
         ".site-navigation nav \
          details[data-id='urn:grapharch:docs:topic:other'] \

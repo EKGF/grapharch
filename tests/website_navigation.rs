@@ -318,6 +318,49 @@ async fn section_with_multiple_sidebar_roots_preserves_its_groups() -> Result<()
 }
 
 #[tokio::test]
+async fn sectioned_navigation_retains_authored_labels_around_pages()
+-> Result<()> {
+    let config = CONFIG
+        .replace(
+            "ga:layout \"documentation\"",
+            "ga:layout \"sectioned\"",
+        )
+        .replace(
+            "ga:navigation <urn:tabs>, <urn:sidebar>",
+            "ga:navigation <urn:tabs>",
+        ) +
+        "\n<urn:tabs> ga:navigationEntry <urn:grouped>, \
+         <urn:advanced-entry> .\n
+         <urn:grouped> a ga:NavigationEntry; ga:parentEntry <urn:learn>;
+            dct:title \"Publishing\"; ga:order 10 .
+         <urn:advanced-entry> a ga:NavigationEntry; ga:parentEntry \
+         <urn:grouped>;
+            ga:page <urn:advanced>; ga:order 1 .";
+    let (_out, site) = render(&config).await?;
+    let html =
+        tokio::fs::read_to_string(site.join("advanced/index.html")).await?;
+    let document = scraper::Html::parse_document(&html);
+    for selector in [
+        ".site-navigation details[data-id='urn:grouped'][open] > summary > \
+         span",
+        ".site-navigation details[data-id='urn:grouped'] \
+         a[aria-current=page][href='../advanced/']",
+        ".primary-navigation .active-section[aria-current=location]",
+        ".breadcrumbs span",
+    ] {
+        assert!(
+            document
+                .select(&scraper::Selector::parse(selector).unwrap())
+                .next()
+                .is_some(),
+            "missing {selector}"
+        );
+    }
+    assert!(html.contains("Publishing"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn sectioned_navigation_rejects_unassigned_and_duplicate_pages()
 -> Result<()> {
     let config = CONFIG

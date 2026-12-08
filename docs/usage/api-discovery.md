@@ -1,6 +1,8 @@
 ---
 title: API discovery
 parent: Usage
+grapharch:
+  subject: urn:grapharch:docs:usage:api-discovery
 ---
 # API discovery
 

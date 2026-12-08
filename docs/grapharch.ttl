@@ -114,3 +114,94 @@ doc:other-section a ga:NavigationEntry ; ga:order 5 ; ga:parentEntry doc:documen
 
 doc:overview-guide a ga:NavigationEntry ; ga:order 0 ; ga:parentEntry doc:documentation-section ;
     ga:page <urn:grapharch:docs:topic:overview> .
+
+# The Usage sidebar groups existing guides by task. The guides keep their routes.
+doc:sections ga:navigationEntry
+    doc:usage-publish, doc:usage-publish-publication-pipeline, doc:usage-publish-build-policy,
+    doc:usage-publish-publication-versions, doc:usage-publish-github-actions, doc:usage-publish-static-hosting,
+    doc:usage-publish-self-hosting, doc:usage-publish-showcase-publishing, doc:usage-publish-quality-review,
+    doc:usage-publish-provenance, doc:usage-site, doc:usage-site-site-overlays,
+    doc:usage-site-standard-theme, doc:usage-site-chapters, doc:usage-site-theme-style-guide,
+    doc:usage-site-project-websites, doc:usage-site-content-groups, doc:usage-site-code-highlighting,
+    doc:usage-site-abbreviations, doc:usage-site-examples, doc:usage-spec,
+    doc:usage-spec-specification-renderer, doc:usage-spec-publication-families, doc:usage-spec-ontology-families,
+    doc:usage-spec-shacl-class-views, doc:usage-spec-migrate-from-lode, doc:usage-spec-reasoning,
+    doc:usage-spec-maturity-models, doc:usage-integrate, doc:usage-integrate-mkdocs,
+    doc:usage-integrate-mdbook, doc:usage-integrate-repositories, doc:usage-integrate-sparql-endpoints,
+    doc:usage-integrate-api-discovery, doc:usage-integrate-code-reference, doc:usage-integrate-bookshelves .
+
+doc:usage-publish a ga:NavigationEntry ; dct:title "Publishing and deployment" ;
+    ga:parentEntry doc:documentation-section ; ga:order 10 .
+doc:usage-publish-publication-pipeline a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 1 ; ga:page <urn:grapharch:docs:topic:usage:publication-pipeline> .
+doc:usage-publish-build-policy a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 2 ; ga:page <urn:grapharch:docs:topic:build-policy> .
+doc:usage-publish-publication-versions a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 3 ; ga:page <urn:grapharch:docs:usage:publication-versions> .
+doc:usage-publish-github-actions a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 4 ; ga:page <urn:grapharch:docs:topic:usage:github-actions> .
+doc:usage-publish-static-hosting a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 5 ; ga:page <urn:grapharch:docs:usage:static-hosting> .
+doc:usage-publish-self-hosting a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 6 ; ga:page <urn:grapharch:docs:topic:self-hosting> .
+doc:usage-publish-showcase-publishing a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 7 ; ga:page <urn:grapharch:docs:topic:usage:showcase-publishing> .
+doc:usage-publish-quality-review a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 8 ; ga:page <urn:grapharch:docs:topic:quality-review> .
+doc:usage-publish-provenance a ga:NavigationEntry ; ga:parentEntry doc:usage-publish ;
+    ga:order 9 ; ga:page <urn:grapharch:docs:usage:provenance> .
+
+doc:usage-site a ga:NavigationEntry ; dct:title "Site layout and navigation" ;
+    ga:parentEntry doc:documentation-section ; ga:order 20 .
+doc:usage-site-site-overlays a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 1 ; ga:page <urn:grapharch:docs:usage:site-overlays> .
+doc:usage-site-standard-theme a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 2 ; ga:page <urn:grapharch:docs:usage:standard-theme> .
+doc:usage-site-chapters a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 3 ; ga:page <urn:grapharch:docs:usage:chapters> .
+doc:usage-site-theme-style-guide a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 4 ; ga:page <urn:grapharch:docs:usage:theme-style-guide> .
+doc:usage-site-project-websites a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 5 ; ga:page <urn:grapharch:docs:usage:project-websites> .
+doc:usage-site-content-groups a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 6 ; ga:page <urn:grapharch:docs:topic:usage:content-groups> .
+doc:usage-site-code-highlighting a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 7 ; ga:page <urn:grapharch:docs:usage:code-highlighting> .
+doc:usage-site-abbreviations a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 8 ; ga:page <urn:grapharch:docs:topic:usage:abbreviations> .
+doc:usage-site-examples a ga:NavigationEntry ; ga:parentEntry doc:usage-site ;
+    ga:order 9 ; ga:page <urn:grapharch:docs:topic:examples> .
+
+doc:usage-spec a ga:NavigationEntry ; dct:title "Specifications and ontologies" ;
+    ga:parentEntry doc:documentation-section ; ga:order 30 .
+doc:usage-spec-specification-renderer a ga:NavigationEntry ; ga:parentEntry doc:usage-spec ;
+    ga:order 1 ; ga:page <urn:grapharch:docs:topic:usage:specification-renderer> .
+doc:usage-spec-publication-families a ga:NavigationEntry ; ga:parentEntry doc:usage-spec ;
+    ga:order 2 ; ga:page <urn:grapharch:docs:topic:publication-families> .
+doc:usage-spec-ontology-families a ga:NavigationEntry ; ga:parentEntry doc:usage-spec ;
+    ga:order 3 ; ga:page <urn:grapharch:docs:topic:ontology-families> .
+doc:usage-spec-shacl-class-views a ga:NavigationEntry ; ga:parentEntry doc:usage-spec ;
+    ga:order 4 ; ga:page <urn:grapharch:docs:usage:shacl-class-views> .
+doc:usage-spec-migrate-from-lode a ga:NavigationEntry ; ga:parentEntry doc:usage-spec ;
+    ga:order 5 ; ga:page <urn:grapharch:docs:topic:usage:migrate-from-lode> .
+doc:usage-spec-reasoning a ga:NavigationEntry ; ga:parentEntry doc:usage-spec ;
+    ga:order 6 ; ga:page <urn:grapharch:docs:topic:usage:reasoning> .
+doc:usage-spec-maturity-models a ga:NavigationEntry ; ga:parentEntry doc:usage-spec ;
+    ga:order 7 ; ga:page <urn:grapharch:docs:topic:usage:maturity-models> .
+
+doc:usage-integrate a ga:NavigationEntry ; dct:title "Sources and integrations" ;
+    ga:parentEntry doc:documentation-section ; ga:order 40 .
+doc:usage-integrate-mkdocs a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 1 ; ga:page <urn:grapharch:docs:usage:mkdocs> .
+doc:usage-integrate-mdbook a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 2 ; ga:page <urn:grapharch:docs:usage:mdbook> .
+doc:usage-integrate-repositories a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 3 ; ga:page <urn:grapharch:docs:collectors:repositories> .
+doc:usage-integrate-sparql-endpoints a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 4 ; ga:page <urn:grapharch:docs:topic:sparql-endpoints> .
+doc:usage-integrate-api-discovery a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 5 ; ga:page <urn:grapharch:docs:usage:api-discovery> .
+doc:usage-integrate-code-reference a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 6 ; ga:page <urn:grapharch:docs:usage:code-reference> .
+doc:usage-integrate-bookshelves a ga:NavigationEntry ; ga:parentEntry doc:usage-integrate ;
+    ga:order 7 ; ga:page <urn:grapharch:docs:topic:usage:bookshelves> .
