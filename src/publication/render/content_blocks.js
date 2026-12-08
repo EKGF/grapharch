@@ -20,13 +20,16 @@
       } catch { return -1; }
     }
 
+    function hashName() {
+      try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; }
+    }
+
     function hashPanel() {
-      let fragment;
-      try { fragment = decodeURIComponent(location.hash.slice(1)); } catch { return -1; }
+      const fragment = hashName();
       if (!fragment) return -1;
       const heading = document.getElementById(fragment);
       const match = panels.findIndex(panel => panel.contains(heading));
-      return match === -1 ? slugs.indexOf(fragment) : match;
+      return match === -1 ? panels.findIndex(panel => panel.dataset.slug === fragment || panel.dataset.tabAnchor === fragment) : match;
     }
 
     function tabURL(index) {
@@ -41,12 +44,17 @@
     const fromHash = hashPanel();
     const saved = remembered();
     const selected = fromHash >= 0 ? fromHash : routeIndex >= 0 ? routeIndex : Math.max(0, saved);
+    const tabHash = index => {
+      const hash = hashName();
+      return hash && (hash === slugs[index] || hash === panels[index].dataset.tabAnchor);
+    };
     if (base && selected !== routeIndex) {
       const url = tabURL(selected);
-      url.hash = location.hash;
+      if (!tabHash(selected)) url.hash = location.hash;
       location.replace(url);
       return;
     }
+    if (base && tabHash(selected)) history.replaceState(history.state, '', tabURL(selected));
 
     const list = document.createElement('div');
     list.className = 'ga-tab-list';
@@ -98,10 +106,11 @@
     select(selected);
     window.addEventListener('hashchange', () => {
       const index = hashPanel();
-      if (index < 0 || index === selected) return;
+      if (index < 0 || (index === selected && !tabHash(index))) return;
       if (!base) { select(index); return; }
+      if (index === selected) { history.replaceState(history.state, '', tabURL(index)); return; }
       const url = tabURL(index);
-      url.hash = location.hash;
+      if (!tabHash(index)) url.hash = location.hash;
       location.replace(url);
     });
   }

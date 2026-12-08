@@ -86,7 +86,9 @@ grapharch:
     .await?;
     async_fs_io::write_bytes(
         input.path().join("detail.md"),
-        ("---\ntitle: Detail\n---\n# Detail\n").as_ref(),
+        ("---\ntitle: Detail\n---\n# Detail\n\n[Open \
+          Technical](/#technical)\n")
+            .as_ref(),
     )
     .await?;
     let built =
@@ -131,6 +133,19 @@ grapharch:
         assert!(view.contains("href=\"../detail/\""), "{view}");
         assert!(view.contains(&format!("data-slug=\"{slug}\"")));
     }
+    let detail =
+        tokio::fs::read_to_string(result.directory.join("detail/index.html"))
+            .await?;
+    assert!(
+        detail.contains("href=\"../engineering/\">Open Technical"),
+        "{detail}"
+    );
+    assert!(
+        detail.contains(
+            "href=\"../engineering/#technical-details\">Read details"
+        ),
+        "{detail}"
+    );
     assert!(html.contains("Read this first"));
     assert!(html.contains("class=\"ga-card-group\""));
     assert!(html.contains("First card explanation."));
