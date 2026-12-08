@@ -13,7 +13,7 @@ use {
 
 fn svg(label: &str) -> String {
     format!(
-        r##"<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="300px" height="100px" style="width:300px" viewBox="0 0 300 100"><g id="ent0001"><a href="/topic/"><rect width="300" height="100"/><text x="10" y="50">{label}</text></a></g></svg>"##
+        r##"<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="300px" height="100px" style="width:300px" viewBox="0 0 300 100"><g id="ent0001"><a href="/topic/#overview"><rect width="300" height="100"/><text x="10" y="50">{label}</text></a></g></svg>"##
     )
 }
 
@@ -58,7 +58,18 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
     .await?;
     async_fs_io::write_bytes(
         source.path().join("topic.md"),
-        ("---\ntitle: Topic\npermalink: /topic/\n---\n# Topic\n").as_ref(),
+        ("---\ntitle: Topic\npermalink: /topic/\n---\n# Topic\n\n## \
+          Overview\n")
+            .as_ref(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        source.path().join("nested.md"),
+        ("---\ntitle: Nested\npermalink: /concept/details/\n---\n# \
+          Nested\n\n<figure markdown>\n<object \
+          data=\"out/life.svg#darkable\" \
+          type=\"image/svg+xml\">Lifecycle</object>\n</figure>\n")
+            .as_ref(),
     )
     .await?;
     let collected = website::collect(
@@ -130,10 +141,20 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
         "IDs are namespaced per diagram: {ids:?}"
     );
     assert!(html.contains("DARK") && html.contains("LIGHT"));
-    assert!(
-        select("a[href='topic/'], a[href='../topic/'], a[href*='topic']").len() >=
-            2
+    assert_eq!(
+        select(".inline-svg-frame svg a[href='topic/#overview']").len(),
+        2
     );
+    let nested = tokio::fs::read_to_string(
+        publication.directory.join("concept/details/index.html"),
+    )
+    .await?;
+    let nested = Html::parse_document(&nested);
+    let links = Selector::parse(
+        ".inline-svg-frame svg a[href='../../topic/#overview']",
+    )
+    .unwrap();
+    assert_eq!(nested.select(&links).count(), 2);
     let images = select("img.image-color-variant");
     let schemes = images
         .iter()

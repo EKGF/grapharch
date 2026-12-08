@@ -101,6 +101,7 @@ pub(super) fn replace<'a>(
     projection: Option<&Projection>,
     path: &str,
     hints: &crate::publication::image_hints::ImageHints,
+    page_prefix: &str,
 ) -> Result<Option<Event<'a>>> {
     let title = hints.title.as_deref();
     let scheme = hints.color_scheme;
@@ -183,7 +184,7 @@ pub(super) fn replace<'a>(
                 esc(&size),
                 attributes,
                 title,
-                svg.html(&alt)
+                svg.html(&alt, page_prefix)?
             )
         },
         Some(projection) => {
