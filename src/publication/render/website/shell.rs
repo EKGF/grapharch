@@ -9,6 +9,7 @@ use super::{
 
 pub(super) struct Page<'a> {
     pub report:           bool,
+    pub home:             bool,
     pub panels:           &'a [String],
     pub presentation:     &'a super::project::Presentation,
     pub extra_head:       &'a str,
@@ -32,6 +33,41 @@ pub(super) struct Page<'a> {
     pub hero_background:  Option<&'a str>,
 }
 
+impl Page<'_> {
+    pub(super) fn breadcrumb(&self, header: &Header) -> String {
+        if self.home || !header.chrome.breadcrumbs() {
+            return String::new();
+        }
+        let root = match self.breadcrumb_root {
+            Some((label, route)) => {
+                format!("<a href=\"{}\">{}</a>", esc(route), esc(label))
+            },
+            None => {
+                format!(
+                    "<a class=\"breadcrumb-home\" href=\"{}\" \
+                     aria-label=\"Home\"><svg aria-hidden=\"true\" \
+                     focusable=\"false\" viewBox=\"0 2 24 20\" fill=\"none\" \
+                     stroke=\"currentColor\" stroke-width=\"2\" \
+                     stroke-linecap=\"round\" stroke-linejoin=\"round\"><path \
+                     d=\"m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 \
+                     21v-7h6v7\"/></svg></a>",
+                    esc(if self.prefix.is_empty() {
+                        "./"
+                    } else {
+                        self.prefix
+                    })
+                )
+            },
+        };
+        format!(
+            "<nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\">{root}<span \
+             aria-hidden=\"true\">/</span>{breadcrumbs}<span>{}</span></nav>",
+            esc(self.trail_label.unwrap_or(self.title)),
+            breadcrumbs = self.breadcrumbs,
+        )
+    }
+}
+
 pub(super) fn render(
     plan: &Plan,
     header: &Header,
@@ -51,7 +87,6 @@ pub(super) fn render(
     let Page {
         prefix,
         navigation,
-        breadcrumbs,
         heading,
         gallery,
         previous_next,
@@ -336,37 +371,7 @@ pub(super) fn render(
     } else {
         heading
     };
-    let trail = if project_page ||
-        (!page.report && prefix.is_empty() && without_sidebar) ||
-        !header.chrome.breadcrumbs() ||
-        (header.umbrella.is_some() &&
-            header.navigation.is_tab_destination(page.id))
-    {
-        String::new()
-    } else {
-        let root = match page.breadcrumb_root {
-            Some((label, route)) => {
-                format!("<a href=\"{}\">{}</a>", esc(route), esc(label))
-            },
-            None => {
-                format!(
-                    "<a class=\"breadcrumb-home\" href=\"{}\" \
-                     aria-label=\"Home\"><svg aria-hidden=\"true\" \
-                     focusable=\"false\" viewBox=\"0 2 24 20\" fill=\"none\" \
-                     stroke=\"currentColor\" stroke-width=\"2\" \
-                     stroke-linecap=\"round\" stroke-linejoin=\"round\"><path \
-                     d=\"m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 \
-                     21v-7h6v7\"/></svg></a>",
-                    esc(prefix)
-                )
-            },
-        };
-        format!(
-            "<nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\">{root}<span \
-             aria-hidden=\"true\">/</span>{breadcrumbs}<span>{}</span></nav>",
-            esc(page.trail_label.unwrap_or(page.title))
-        )
-    };
+    let trail = page.breadcrumb(header);
     let neighbors = if project_page || !header.chrome.page_neighbors() {
         String::new()
     } else {

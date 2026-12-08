@@ -34,7 +34,6 @@
 .showcase-detail>.showcase-tags{margin:20px 0}.showcase-detail>.showcase-actions{margin:24px 0}
 /* A gallery is an exploration destination rather than a documentation chapter. */
 body[data-layout=documentation] .gallery-home main{padding-top:clamp(32px,5vw,72px)}
-.gallery-home .breadcrumbs{display:none}
 body[data-layout=documentation] .gallery-home article>h1{font-size:clamp(2.5rem,5vw,4.5rem);font-weight:750;line-height:1.08;letter-spacing:-.045em;margin:0 0 20px}
 .gallery-home main>article>p{max-width:680px;font-size:1.1rem;line-height:1.65;color:var(--muted);margin:0 0 32px}
 .gallery-home .showcase-discovery{margin:0 0 32px;padding:24px;border-radius:16px}

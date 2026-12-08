@@ -97,6 +97,7 @@ impl Area {
         let navigation = catalog.report_navigation(&id, prefix);
         let html = shell::render(plan, header, shell::Page {
             report: true,
+            home: false,
             hero_background: None,
             panels: &[],
             presentation: &project::Presentation::default(),
