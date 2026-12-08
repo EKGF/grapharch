@@ -223,6 +223,7 @@ pub(in crate::publication::render) async fn write(
     let mut body = String::new();
     let mut current = None;
     let mut fragments = Vec::new();
+    let mut tab_files = 0;
     let mut seen = HashMap::new();
     while let Some(entry) = entries.next(plan).await? {
         diagrams |= crate::publication::render::diagram_notes::contains(
@@ -232,7 +233,15 @@ pub(in crate::publication::render) async fn write(
         let owner = catalog.owner(&entry.fragment)?;
         if current.as_ref().is_some_and(|page| page != &owner) {
             let page = current.take().unwrap();
-            pages.write(&page, &body, &fragments, &mut files).await?;
+            pages
+                .write(
+                    &page,
+                    &body,
+                    &fragments,
+                    &mut files,
+                    &mut tab_files,
+                )
+                .await?;
             body.clear();
             fragments.clear();
         }
@@ -251,7 +260,15 @@ pub(in crate::publication::render) async fn write(
         );
     }
     if let Some(page) = current {
-        pages.write(&page, &body, &fragments, &mut files).await?;
+        pages
+            .write(
+                &page,
+                &body,
+                &fragments,
+                &mut files,
+                &mut tab_files,
+            )
+            .await?;
     }
     if let Some(area) = &header.repository_area {
         area.write(plan, &catalog, &header, stage, &mut files)
@@ -357,7 +374,10 @@ pub(in crate::publication::render) async fn write(
     files.push(crate::publication::reference::RECORD_FILE.into());
     let before_aliases = files.len();
     redirects::write(plan, stage, &catalog, &mut files).await?;
-    artifacts.validate(files.len() - before_aliases, files.len())?;
+    artifacts.validate(
+        files.len() - before_aliases + tab_files,
+        files.len(),
+    )?;
     tracing::debug!(
         phase = "website-complete",
         elapsed_ms = started.elapsed().as_millis(),

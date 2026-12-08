@@ -137,11 +137,16 @@ impl Containers {
                     self.tabs = true;
                     "<section class=\"ga-tabs\">\n".into()
                 },
-                Boundary::Alternative { title } => {
+                Boundary::Alternative { title, slug } => {
+                    let slug = slug.unwrap_or_else(|| {
+                        crate::publication::content_blocks::tab_slug(&title)
+                    });
                     format!(
-                        "<section class=\"ga-tab\" data-title=\"{}\"><p \
+                        "<section class=\"ga-tab\" data-title=\"{}\" \
+                         data-slug=\"{}\"><p \
                          class=\"ga-tab-title\"><strong>{}</strong></p>\n",
                         escape(&title),
+                        escape(&slug),
                         escape(&title)
                     )
                 },
@@ -271,7 +276,7 @@ impl Containers {
                     "[".into()
                 },
                 Boundary::Alternatives | Boundary::CardGroup => String::new(),
-                Boundary::Alternative { title } => {
+                Boundary::Alternative { title, .. } => {
                     format!(
                         "#block(sticky: true, above: 12pt, below: \
                          6pt)[#text(weight: \"bold\", {})]\n",

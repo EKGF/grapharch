@@ -45,6 +45,7 @@ mod site_registry;
 mod smart_symbols;
 mod software;
 mod specs_family;
+mod tab_routes;
 mod theme;
 mod umbrella_header;
 

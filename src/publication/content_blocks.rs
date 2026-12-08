@@ -17,6 +17,8 @@ pub(crate) enum Boundary {
     Caption,
     Alternative {
         title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slug:  Option<String>,
     },
     Admonition {
         category:    String,
@@ -59,6 +61,26 @@ pub(crate) fn table_reference(destination: &str) -> Option<&str> {
         .strip_prefix(TABLE_REFERENCE)
         .filter(|label| crate::publication::anchor::valid(label))
 }
+pub(crate) fn tab_slug(title: &str) -> String {
+    let title = title.replace('&', " and ");
+    title
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>() // bounded: words of a validated tab title.
+        .join("-")
+}
+
+pub(crate) fn valid_tab_slug(slug: &str) -> bool {
+    !slug.is_empty() &&
+        slug.len() <= 220 &&
+        slug.split('-').all(|word| {
+            !word.is_empty() &&
+                word.bytes()
+                    .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit())
+        })
+}
+
 impl Boundary {
     pub fn markdown(&self) -> Result<String> {
         Ok(format!(
@@ -80,11 +102,17 @@ impl Boundary {
                     "figure width must be 1–2048 pixels"
                 )
             },
-            Self::Alternative { title } => {
+            Self::Alternative { title, slug } => {
                 ensure!(
                     !title.is_empty() && title.len() <= 512,
                     "invalid alternative title"
-                )
+                );
+                if let Some(slug) = slug {
+                    ensure!(
+                        valid_tab_slug(slug),
+                        "invalid content tab slug {slug:?}"
+                    );
+                }
             },
             Self::Admonition { category, title, .. } => {
                 ensure!(

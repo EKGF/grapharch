@@ -169,7 +169,7 @@ fn text(body: &str) -> Result<String> {
             },
             Event::Text(value) if boundary => {
                 match Boundary::parse(&value)? {
-                    Boundary::Alternative { title } |
+                    Boundary::Alternative { title, .. } |
                     Boundary::Admonition { title, .. } => {
                         result.push_str(&title);
                         result.push(' ');
