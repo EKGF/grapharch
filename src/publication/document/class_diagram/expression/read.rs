@@ -2,8 +2,8 @@
 //!
 //! Every anonymous node must use exactly one recognised OWL constructor.
 //! Unknown predicates, repeated constructors, malformed counts, lists or
-//! inverse properties make the expression [`Reading::Malformed`]; nesting
-//! or size beyond the diagram budget makes it [`Reading::OverBudget`].
+//! inverse properties make the expression `Unreadable::Malformed`; nesting
+//! or size beyond the diagram budget makes it `Unreadable::OverBudget`.
 use {
     super::{
         model::{

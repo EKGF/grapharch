@@ -6,7 +6,7 @@
 //! files (read from the files, since a parser keeps none in the graph), and
 //! the well-known vocabularies. A conflict within one level withdraws the
 //! prefix, so its IRIs are shown in full, and is reported as a
-//! [`PrefixConflict`] quality issue ([`NamespaceBindings::conflicts`]).
+//! `PrefixConflict` quality issue (`NamespaceBindings::conflicts`).
 use {
     super::source_prefixes::{PrefixConflicts, SourcePrefixes},
     crate::publication::{dataset::Dataset, view::RevisionView},

@@ -2,7 +2,7 @@
 //!
 //! RDF4J reads statements by a pattern carried in the request URI, which the
 //! HTTP client caps at 64 KiB. A pattern term longer than
-//! [`StatementPattern::TERM_IN_URI_LIMIT`], such as a long literal, is
+//! `StatementPattern::TERM_IN_URI_LIMIT`, such as a long literal, is
 //! matched against the statements of the rest of the pattern instead of
 //! being sent.
 use {

@@ -7,8 +7,8 @@
 //! outline maps each heading to the depth of its nearest shallower ancestor
 //! plus one. Raw HTML has no representation in the shared PDF and website
 //! Markdown and is dropped, keeping its Markdown content. Planning reports
-//! both as quality issues ([`MarkdownFindings`]); rendering only applies the
-//! fallback ([`map_outline`]).
+//! both as quality issues (`MarkdownFindings`); rendering only applies the
+//! fallback (`map_outline`).
 use {
     crate::publication::diagnostics::{Diagnostic, Severity},
     anyhow::Result,

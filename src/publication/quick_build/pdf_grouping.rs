@@ -2,7 +2,7 @@
 //! IRI with all of its files; the ontologies of a known vocabulary family
 //! are grouped up to their module, then their family, while the group's
 //! estimated size stays within a bound. The decision is pure
-//! ([`PdfPlan::decide`]); the grouped editions are rendered elsewhere.
+//! (`PdfPlan::decide`); the grouped editions are rendered elsewhere.
 mod edition;
 mod plan;
 mod policy;
