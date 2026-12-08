@@ -138,6 +138,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         "The homepage is a standalone landing page"
     );
     assert!(home.contains("section-landing"));
+    let paragraphs = scraper::Selector::parse("main article > p").unwrap();
+    assert!(
+        credit_document.select(&paragraphs).any(|paragraph| {
+            paragraph.text().collect::<String>() ==
+                "Generate a thorough documentation website and professional \
+                 PDF for your git repo"
+        })
+    );
     for removed in [
         "GraphArch can support any number of collector and renderer types.",
         "Get started",
