@@ -174,6 +174,10 @@ async fn project_pages_render_source_owned_sections_without_documentation_chrome
         tokio::fs::read_to_string(publication.directory.join("style.css"))
             .await?;
     assert!(styles.contains(".project-section-features h2{text-align:center"));
+    assert!(styles.contains(
+        ".project-section-features:not(:has(.project-card))>.\
+         project-container>p{text-align:center}"
+    ));
     assert!(
         tokio::fs::read_to_string(
             publication.directory.join("brand/LUCIDE-LICENSE.txt")
