@@ -495,7 +495,10 @@ impl Catalog {
         self.issues.issues()
     }
 
-    pub(super) fn owner(&self, fragment: &NamedNode) -> Result<NamedNode> {
+    pub(in crate::publication::render) fn owner(
+        &self,
+        fragment: &NamedNode,
+    ) -> Result<NamedNode> {
         self.owners.get(fragment).cloned().ok_or_else(|| {
             anyhow::anyhow!(
                 "fragment is absent from the selected website owner index: \

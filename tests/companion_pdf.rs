@@ -90,6 +90,90 @@ fn entry<'a>(contents: &'a [String], title: &str) -> Option<&'a String> {
 }
 
 #[tokio::test]
+async fn printed_contents_only_include_shallow_rust_modules() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    tokio::fs::create_dir_all(source.join("src")).await?;
+    async_fs_io::write_bytes(
+        source.join("Cargo.toml"),
+        b"[package]\nname = 'catalogue'\nversion = '0.1.0'\n",
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        source.join("README.md"),
+        b"# Catalogue Guide\n\n## Ordinary section\n\nA handbook.\n",
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        source.join("src/lib.rs"),
+        br#"//! Catalogue crate.
+pub mod parser {
+    pub mod lexer {
+        /// A declaration in a deep module.
+        pub struct Token;
+    }
+}
+"#,
+    )
+    .await?;
+    let built = build_prepared(root, source).await?;
+    let pdf = PdfPages::read(
+        tokio::fs::read(built.site().join("catalogue-0.1.0.pdf")).await?,
+    )?;
+    let pages = (0..pdf.len())
+        .map(|index| pdf.text(index))
+        .collect::<Result<Vec<_>>>()?;
+    let listed = contents(&pages);
+    for title in [
+        "Ordinary section",
+        "catalogue (library)",
+        "catalogue::parser",
+    ] {
+        assert!(
+            entry(&listed, title).is_some(),
+            "{title}: {listed:?}"
+        );
+    }
+    for title in [
+        "catalogue::parser::lexer",
+        "catalogue::parser::lexer::Token",
+        "struct",
+    ] {
+        assert!(
+            entry(&listed, title).is_none(),
+            "{title}: {listed:?}"
+        );
+    }
+    assert_eq!(
+        listed
+            .iter()
+            .filter(|line| line.contains(" Modules "))
+            .count(),
+        1,
+        "only the Modules index belongs in the printed contents: {listed:?}"
+    );
+    let bookmarks = pdf.outline()?;
+    for title in [
+        "catalogue::parser::lexer",
+        "catalogue::parser::lexer::Token",
+    ] {
+        assert!(
+            bookmarks
+                .iter()
+                .any(|bookmark| bookmark.title.ends_with(title)),
+            "missing bookmark for {title}: {bookmarks:?}"
+        );
+    }
+    assert!(
+        pages
+            .iter()
+            .flat_map(lines)
+            .any(|line| line.contains("A declaration in a deep module."))
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn header_icon_opens_the_pdf_and_a_separate_control_downloads_it()
 -> Result<()> {
     let built = build(None).await?;
