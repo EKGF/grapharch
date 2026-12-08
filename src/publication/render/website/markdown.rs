@@ -210,6 +210,7 @@ pub(super) fn render(
         }
     }
     let mut lead = None;
+    let page_prefix = "../".repeat(page.route.matches('/').count());
     for (index, projection, path, hints) in image_presentations {
         if let Some(diagram) = super::interactive_svg::replace(
             &mut events,
@@ -217,6 +218,7 @@ pub(super) fn render(
             projection.as_ref(),
             &path,
             &hints,
+            &page_prefix,
         )? {
             ensure!(
                 lead.replace(diagram).is_none(),
