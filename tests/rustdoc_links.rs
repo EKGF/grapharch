@@ -25,6 +25,16 @@ async fn rustdoc_shortcuts_imports_and_methods_survive_source_deletion()
         r#"//! See [`StoreIri`].
 pub use types::StoreIri;
 pub use types::StoreIri as Address;
+#[cfg(unix)]
+pub struct Platform {
+    /// Unix value.
+    pub value: u32,
+}
+#[cfg(windows)]
+pub struct Platform {
+    /// Windows value.
+    pub value: String,
+}
 pub mod child {
     use super::types::StoreIri as Alias;
     /// See [`Alias`] and [`super::types::StoreIri`].
@@ -36,11 +46,15 @@ pub mod types {
         /// See [`Self::new()`] and [`crate::StoreIri`] and [root type][root].
         ///
         /// [root]: crate::StoreIri
-        pub struct StoreIri;
+        pub struct StoreIri {
+            /// A stored value.
+            pub value: u32,
+            private_value: u32,
+        }
         pub struct r#type;
         impl StoreIri {
-            /// Create a [`Self`].
-            pub fn new() -> Self { Self }
+            /// Create a [`Self`] with [`StoreIri::value`].
+            pub fn new() -> Self { Self { value: 0, private_value: 0 } }
         }
     }
     mod writer;
@@ -111,6 +125,47 @@ impl LocalType {
     assert!(item.contains("<code>Self::new()</code></a>"));
     assert!(item.contains("<code>crate::StoreIri</code></a>"));
     assert!(item.contains(">root type</a>"));
+    let constructor = fs::read_to_string(site.directory.join(
+        "code/rust/catalog/library/method/catalog/types/inner/StoreIri/new/\
+         index.html",
+    ))
+    .await?;
+    assert!(constructor.contains("<code>StoreIri::value</code></a>"));
+    let field = fs::read_to_string(site.directory.join(
+        "code/rust/catalog/library/field/catalog/types/inner/StoreIri/value/\
+         index.html",
+    ))
+    .await?;
+    assert!(field.contains("A stored value."));
+    assert!(
+        !site
+            .directory
+            .join(
+                "code/rust/catalog/library/field/catalog/types/inner/StoreIri/\
+                 private_value/",
+            )
+            .exists()
+    );
+    let mut conditional_fields = fs::read_dir(
+        site.directory
+            .join("code/rust/catalog/library/field/catalog/Platform"),
+    )
+    .await?;
+    let mut conditional_docs = Vec::new();
+    while let Some(entry) = conditional_fields.next_entry().await? {
+        let page = fs::read_to_string(entry.path().join("index.html")).await?;
+        assert!(
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("value--cfg-")
+        );
+        conditional_docs.push(page);
+    }
+    assert_eq!(conditional_docs.len(), 2);
+    for message in ["Unix value.", "Windows value."] {
+        assert!(conditional_docs.iter().any(|page| page.contains(message)));
+    }
     let writer = fs::read_to_string(site.directory.join(
         "code/rust/catalog/library/method/catalog/types/inner/StoreIri/write/\
          index.html",

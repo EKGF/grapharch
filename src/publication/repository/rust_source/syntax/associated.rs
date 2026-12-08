@@ -5,6 +5,32 @@ pub(super) fn attach(items: &[Item], facts: &mut Vec<ItemFact>) {
     let mut pending = Vec::new(); // bounded by the parsed source file.
     for item in items {
         match item {
+            Item::Struct(block) => {
+                // Conditional declarations may share a name, but each
+                // field belongs to its lexical struct declaration.
+                let origin = block.ident.span().start();
+                let Some(fact) = facts.iter_mut().find(|fact| {
+                    fact.kind == "struct" &&
+                        fact.line == origin.line as u32 &&
+                        fact.column == origin.column as u32 + 1
+                }) else {
+                    continue;
+                };
+                for field in &block.fields {
+                    let Some(name) = &field.ident else { continue };
+                    if !matches!(field.vis, Visibility::Public(_)) {
+                        continue;
+                    }
+                    fact.members.push(ItemFact::new(
+                        name.unraw().to_string(),
+                        "field",
+                        name,
+                        &field.vis,
+                        &field.attrs,
+                        field.to_token_stream().to_string(),
+                    ));
+                }
+            },
             Item::Enum(block) => {
                 let Some(fact) = facts.iter_mut().find(|fact| {
                     block.ident.unraw() == fact.name && fact.kind == "enum"
