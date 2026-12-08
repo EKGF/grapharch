@@ -4,10 +4,9 @@ mod inline;
 mod projection;
 use {
     super::catalog::{Catalog, Page},
-    crate::publication::render::{
-        image_data,
-        markup::html_escape as esc,
-        model::Plan,
+    crate::publication::{
+        image_hints::Viewport,
+        render::{image_data, markup::html_escape as esc, model::Plan},
     },
     anyhow::{Result, ensure},
     pulldown_cmark::{Event, Tag, TagEnd},
@@ -148,9 +147,15 @@ pub(super) fn replace<'a>(
             crate::publication::image_hints::ColorScheme::Dark => "dark",
         }
     });
-    let attributes = scheme
+    let mut attributes = scheme
         .map(|value| format!(" data-image-scheme=\"{value}\""))
         .unwrap_or_default();
+    if let Some(viewport) = hints.viewport {
+        attributes.push_str(match viewport {
+            Viewport::Wide => " data-image-viewport=\"wide\"",
+            Viewport::Narrow => " data-image-viewport=\"narrow\"",
+        });
+    }
     let size = if hints.page_lead {
         format!(
             "width:{}px",

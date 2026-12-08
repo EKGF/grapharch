@@ -150,10 +150,10 @@ pub(super) fn render(
         chapter_sidebar.is_none();
     let layout = if without_sidebar && !gallery.is_empty() {
         "site-layout gallery-layout gallery-home"
-    } else if without_sidebar {
-        "site-layout section-landing"
     } else if project_page {
         "project-layout"
+    } else if without_sidebar {
+        "site-layout section-landing"
     } else if page.report {
         "site-layout report-layout"
     } else if gallery.is_empty() {

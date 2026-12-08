@@ -4,6 +4,7 @@ layout: home
 nav_exclude: true
 grapharch:
   subject: urn:grapharch:docs:topic:index
+  hero: landing
 permalink: /
 ---
 
@@ -11,6 +12,7 @@ permalink: /
 
 Generate a thorough documentation website and professional PDF for your git repo
 
-![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow.svg){.only-light}
-
-![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow-dark.svg){.only-dark}
+![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow.svg "grapharch:only-light;wide")
+![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow-dark.svg "grapharch:only-dark;wide")
+![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow-vertical.svg "grapharch:only-light;narrow")
+![Collectors bring sources into the GraphArch knowledge graph. Renderers publish documentation, specifications, PDFs, datasets, and spreadsheets.](assets/publication-flow-vertical-dark.svg "grapharch:only-dark;narrow")

@@ -16,7 +16,8 @@
     ga:scope doc:scope ; ga:target doc:website, doc:ontology-spec ;
     ga:collector doc:governance-source, doc:party-role-source,
         doc:role-composition-source, doc:dublin-core-source, doc:provenance-source,
-        doc:homepage-flow, doc:homepage-flow-dark .
+        doc:homepage-flow, doc:homepage-flow-dark,
+        doc:homepage-flow-vertical, doc:homepage-flow-vertical-dark .
 doc:homepage-flow a ga:CollectorUse ;
     ga:collectorType ga:FletcherFileCollector ;
     ga:source "assets/publication-flow.typ" ;
@@ -25,6 +26,14 @@ doc:homepage-flow-dark a ga:CollectorUse ;
     ga:collectorType ga:FletcherFileCollector ;
     ga:source "assets/publication-flow-dark.typ" ;
     ga:destination "assets/publication-flow-dark.svg" .
+doc:homepage-flow-vertical a ga:CollectorUse ;
+    ga:collectorType ga:FletcherFileCollector ;
+    ga:source "assets/publication-flow-vertical.typ" ;
+    ga:destination "assets/publication-flow-vertical.svg" .
+doc:homepage-flow-vertical-dark a ga:CollectorUse ;
+    ga:collectorType ga:FletcherFileCollector ;
+    ga:source "assets/publication-flow-vertical-dark.typ" ;
+    ga:destination "assets/publication-flow-vertical-dark.svg" .
 doc:scope a ga:Scope .
 doc:website a ga:Target ; dct:title "GraphArch" ;
     ga:scope doc:scope ; ga:profile doc:profile ;
