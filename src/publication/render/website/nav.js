@@ -7,18 +7,30 @@
   // A chapter landing page can have a rail without a navigation tree.
   if (!navigation) return;
   const browse = sidebar.querySelector(':scope > details');
-  const branches = [...navigation.querySelectorAll('details[data-id]')];
-  const key = 'grapharch:navigation:v1:' + JSON.stringify([sidebar.dataset.project, sidebar.dataset.target]);
+  const scope = [sidebar.dataset.project, sidebar.dataset.target];
+  const key = 'grapharch:navigation:v1:' + JSON.stringify(scope);
+  const branches = [...navigation.querySelectorAll('details[data-id]')].map(branch => ({
+    branch,
+    key: 'grapharch:navigation-branch:v1:' + JSON.stringify([...scope, branch.dataset.id]),
+    observedOpen: branch.open,
+  }));
+  const saveBranch = state => {
+    if (state.branch.open === state.observedOpen) return;
+    localStorage.setItem(state.key, String(state.branch.open));
+    state.observedOpen = state.branch.open;
+  };
   const breakpoint = matchMedia('(max-width:760px)');
   const mobile = () => breakpoint.matches;
   let mobileOpen = !sidebar.closest('.gallery-layout');
   const restore = () => {
+    for (const state of branches) {
+      const saved = localStorage.getItem(state.key);
+      if (saved !== null) state.branch.open = saved === 'true';
+      state.observedOpen = state.branch.open;
+    }
     const saved = JSON.parse(sessionStorage.getItem(key));
     if (saved === null) return;
     mobileOpen = saved.mobileOpen;
-    for (const branch of branches) {
-      if (Object.hasOwn(saved.branches, branch.dataset.id)) branch.open = saved.branches[branch.dataset.id];
-    }
     if (browse) browse.open = !mobile() || mobileOpen;
     navigation.scrollTop = saved.mobileScroll;
   };
@@ -27,21 +39,23 @@
   const save = () => {
     if (browse && mobile()) mobileOpen = browse.open;
     sessionStorage.setItem(key, JSON.stringify({
-      branches: Object.fromEntries(branches.map(branch => [branch.dataset.id, branch.open])),
       mobileOpen,
       mobileScroll: navigation.scrollTop,
     }));
   };
-  // Snapshot every branch, including closed ones, before the next page replaces
-  // this document. Identity follows the graph subject, not a label or route.
-  for (const branch of branches) branch.addEventListener('toggle', save);
+  // Each tab writes only the branches changed in that tab.
+  for (const state of branches) state.branch.addEventListener('toggle', () => saveBranch(state));
   browse?.addEventListener('toggle', save);
   breakpoint.addEventListener('change', () => { if (browse) browse.open = !mobile() || mobileOpen; });
   navigation.addEventListener('scroll', save, { passive: true });
   navigation.addEventListener('click', event => {
     if (event.target.closest('a')) save();
   });
-  addEventListener('pagehide', save);
+  addEventListener('pagehide', () => {
+    // A pending native toggle event may not run before the document is hidden.
+    branches.forEach(saveBranch);
+    save();
+  });
   addEventListener('pageshow', event => { if (event.persisted) restore(); });
   save();
 })();
