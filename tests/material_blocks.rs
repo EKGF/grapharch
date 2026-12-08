@@ -87,7 +87,8 @@ grapharch:
     async_fs_io::write_bytes(
         input.path().join("detail.md"),
         ("---\ntitle: Detail\n---\n# Detail\n\n[Open \
-          Technical](/#technical)\n")
+          Technical](/#technical)\n\n[Read \
+          details](/engineering/#technical-details)\n")
             .as_ref(),
     )
     .await?;
