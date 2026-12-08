@@ -135,6 +135,7 @@ impl Index {
                 "method" |
                     "associated constant" |
                     "associated type" |
+                    "field" |
                     "variant"
             ) {
                 (
