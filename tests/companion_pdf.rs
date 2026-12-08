@@ -3,7 +3,9 @@
 //! discovered description, version and last-modified date; the contents list
 //! two heading levels unless RDF asks for more; and the licence is the last
 //! appendix, typeset as justified notice text rather than a code block.
-// This test uses page text only, not the shared module's other inspectors.
+#[allow(dead_code)]
+#[path = "support/pdf.rs"]
+mod pdf;
 #[allow(dead_code, unused_imports)]
 #[path = "support/pdf_pages/mod.rs"]
 mod pdf_pages;
@@ -17,6 +19,7 @@ use {
         render::{PublishOutcome, Publisher},
         website,
     },
+    pdf::PdfFacts,
     pdf_pages::{PageText, PdfPages},
     site_fixture::{Built, build_prepared, page, prepare},
     std::{path::Path, process::Command},
@@ -274,12 +277,32 @@ async fn configured_website_pdf_uses_target_or_project_title() -> Result<()> {
     .await?;
     let project = "urn:test:companion";
     let target = "urn:test:companion:site";
+    let definitions =
+        oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
+            .for_slice(include_bytes!("../docs/grapharch.ttl"))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+    let grapharch_title = definitions
+        .into_iter()
+        .find(|quad| {
+            matches!(
+                quad.subject.as_ref(),
+                oxrdf::NamedOrBlankNodeRef::NamedNode(subject)
+                    if subject.as_str() == "urn:grapharch:docs:website"
+            ) && quad.predicate.as_str() == "http://purl.org/dc/terms/title"
+        })
+        .context("the published GraphArch website must declare a title")?;
+    let grapharch_property = format!(" ; dct:title {}", grapharch_title.object);
     for (name, title, property) in [
         ("default", "Project title", ""),
         (
             "explicit",
             "Explicit PDF title",
             " ; dct:title \"Explicit PDF title\"",
+        ),
+        (
+            "grapharch",
+            "GraphArch",
+            grapharch_property.as_str(),
         ),
     ] {
         let defs = source.join("project.ttl");
@@ -308,9 +331,11 @@ async fn configured_website_pdf_uses_target_or_project_title() -> Result<()> {
         };
         let name_in_manifest =
             result.manifest.pdf.as_ref().context("no companion PDF")?;
-        let pdf = PdfPages::read(
-            tokio::fs::read(result.directory.join(name_in_manifest)).await?,
-        )?;
+        let bytes =
+            tokio::fs::read(result.directory.join(name_in_manifest)).await?;
+        let metadata = PdfFacts::read(bytes.clone())?;
+        assert_eq!(metadata.title.as_deref(), Some(title), "{name}");
+        let pdf = PdfPages::read(bytes)?;
         let first = pdf.text(0)?;
         let cover = lines(&first);
         assert!(
