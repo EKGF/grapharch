@@ -27,6 +27,13 @@ const CONFIG: &str = r#"
 async fn render(
     config: &str,
 ) -> Result<(tempfile::TempDir, std::path::PathBuf)> {
+    render_with_extra_pages(config, 0).await
+}
+
+async fn render_with_extra_pages(
+    config: &str,
+    extra_pages: usize,
+) -> Result<(tempfile::TempDir, std::path::PathBuf)> {
     let source = tempfile::tempdir()?;
     let out = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
@@ -62,6 +69,23 @@ async fn render(
             ("---\ntitle: Advanced\nparent: Guide\ngrapharch:\n  subject: \
               urn:advanced\n---\n# Advanced\n\nNested content.\n")
                 .as_ref(),
+        )
+        .await?;
+    }
+    if extra_pages != 0 {
+        async_fs_io::write_bytes(
+            source.path().join("Cargo.toml"),
+            b"[package]\nname = 'navigation-fixture'\nversion = '0.1.0'\n"
+                .as_slice(),
+        )
+        .await?;
+        tokio::fs::create_dir(source.path().join("src")).await?;
+        let declarations: String = (0..extra_pages)
+            .map(|i| format!("pub fn unlinked_{i:04}() {{}}\n"))
+            .collect();
+        async_fs_io::write_bytes(
+            source.path().join("src/lib.rs"),
+            declarations.as_bytes(),
         )
         .await?;
     }
@@ -180,7 +204,7 @@ async fn source_path_navigation_resolves_to_collected_page_identity()
             "ga:page <urn:guide>",
             "ga:sourcePath \"guide.md\"",
         );
-    let (_out, site) = render(&config).await?;
+    let (_out, site) = render_with_extra_pages(&config, 1024).await?;
     let html = tokio::fs::read_to_string(site.join("guide/index.html")).await?;
     assert!(html.contains("href=\"../guide/#details\""));
     assert!(html.contains("Use cases"));

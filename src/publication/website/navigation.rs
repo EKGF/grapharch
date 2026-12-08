@@ -8,8 +8,8 @@ use {
         writer::GraphWriter,
     },
     anyhow::{Result, ensure},
-    oxrdf::{GraphName, Quad, Term},
-    std::collections::BTreeMap,
+    oxrdf::{GraphName, Literal, Quad, Term},
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 pub(super) async fn bind(
@@ -60,9 +60,19 @@ pub(super) async fn bind(
         dataset.clone(),
         dataset.snapshot_for(project).await?,
     );
+    let requested = pending
+        .iter()
+        .map(|(_, path)| path.as_str())
+        .collect::<BTreeSet<_>>(); // bounded by the pending bindings.
+    let values = requested
+        .iter()
+        .map(|path| Literal::new_simple_literal(*path).to_string())
+        .collect::<Vec<_>>() // bounded by the distinct requested paths.
+        .join(" ");
     let mut rows = dataset
         .select(format!(
-            "SELECT DISTINCT ?page ?path WHERE {{ {} }}",
+            "SELECT DISTINCT ?page ?path WHERE {{ VALUES ?path {{ {values} }} \
+             {} }}",
             pages_view.pattern(
                 &format!(
                     "?page a {} ; {} ?path",
@@ -73,12 +83,8 @@ pub(super) async fn bind(
             )
         ))
         .await?;
-    let mut pages = BTreeMap::new(); // bounded: website page discovery limit.
+    let mut pages = BTreeMap::new(); // bounded by the distinct requested paths.
     while let Some(row) = rows.next().await? {
-        ensure!(
-            pages.len() < 1024,
-            "navigation page index exceeds 1024 pages"
-        );
         let (Term::NamedNode(page), Term::Literal(path)) =
             (&row["page"], &row["path"])
         else {
