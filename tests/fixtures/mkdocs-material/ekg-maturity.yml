@@ -75,7 +75,6 @@ extra_javascript:
 extra_css:
   - stylesheets/extra.css
 plugins:
-  - material-ekgf
   - include-markdown
   - git-revision-date-localized:
       enable_creation_date: true

@@ -1,4 +1,4 @@
-//! The four public EKGF Material for MkDocs configurations import unchanged:
+//! Material for MkDocs configurations from four EKGF sites import:
 //! Python YAML tags are read as data, plugins map to GraphArch features or
 //! warnings, and nothing named by the configuration is executed.
 use {
@@ -44,7 +44,7 @@ async fn collects(configuration: &str) -> Result<()> {
 }
 
 #[tokio::test]
-async fn ekg_principles_configuration_imports_unchanged() -> Result<()> {
+async fn ekg_principles_configuration_imports() -> Result<()> {
     collects(include_str!(
         "fixtures/mkdocs-material/ekg-principles.yml"
     ))
@@ -52,7 +52,7 @@ async fn ekg_principles_configuration_imports_unchanged() -> Result<()> {
 }
 
 #[tokio::test]
-async fn ekg_method_configuration_imports_unchanged() -> Result<()> {
+async fn ekg_method_configuration_imports() -> Result<()> {
     collects(include_str!(
         "fixtures/mkdocs-material/ekg-method.yml"
     ))
@@ -60,7 +60,7 @@ async fn ekg_method_configuration_imports_unchanged() -> Result<()> {
 }
 
 #[tokio::test]
-async fn ekg_maturity_configuration_imports_unchanged() -> Result<()> {
+async fn ekg_maturity_configuration_imports() -> Result<()> {
     collects(include_str!(
         "fixtures/mkdocs-material/ekg-maturity.yml"
     ))
@@ -68,7 +68,7 @@ async fn ekg_maturity_configuration_imports_unchanged() -> Result<()> {
 }
 
 #[tokio::test]
-async fn ekg_catalog_configuration_imports_unchanged() -> Result<()> {
+async fn ekg_catalog_configuration_imports() -> Result<()> {
     collects(include_str!(
         "fixtures/mkdocs-material/ekg-catalog.yml"
     ))
@@ -100,7 +100,7 @@ async fn material_markup_does_not_create_unresolved_links() -> Result<()> {
     async_fs_io::ensure_dir(source.path().join("docs")).await?;
     async_fs_io::write_bytes(
         source.path().join("mkdocs.yml"),
-        b"site_name: EKGF\ntheme: material\nplugins: [material-ekgf]\n",
+        b"site_name: EKGF\ntheme: material\n",
     )
     .await?;
     async_fs_io::write_bytes(

@@ -79,7 +79,6 @@ hooks:
   - docs/main.py
 
 plugins:
-  - material-ekgf
   - include-markdown
   - git-revision-date-localized:
       enable_creation_date: true

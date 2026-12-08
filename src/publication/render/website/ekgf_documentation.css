@@ -133,8 +133,7 @@ html body.ekgf-documentation .project-hero-landing h1{font-size:clamp(2.25rem,4v
 html body.ekgf-documentation .project-hero-landing p{font-size:1.125rem;line-height:1.6}
 html[data-color-scheme] body.ekgf-documentation .site-footer{background:var(--soft);padding-inline:0}
 html body.ekgf-documentation .site-footer .site-footer-inner{max-width:var(--grid-width);padding:2.5rem var(--documentation-gutter) 2rem;box-sizing:border-box}
-/* A hero image fills the banner behind a light tint, as material-ekgf's
-   theme cards; the icon precedes the title. */
+/* A hero image fills the banner behind a light tint. The icon precedes the title. */
 html body.ekgf-documentation .project-hero-introduction{gap:1rem;position:relative;isolation:isolate;overflow:hidden}
 html body.ekgf-documentation .project-hero-introduction[data-hero-image]{background-size:cover;background-position:center 40%;background-repeat:no-repeat}
 html body.ekgf-documentation .project-hero-introduction[data-hero-image]::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,rgba(48,63,159,.15),rgba(25,118,210,.1))}

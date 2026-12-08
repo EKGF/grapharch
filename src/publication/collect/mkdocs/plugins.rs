@@ -13,7 +13,6 @@ pub(super) enum Plugin {
     Search,
     AwesomePages,
     IncludeMarkdown,
-    MaterialEkgf,
     GitRevisionDate,
     Exclude,
     ExcludeSearch,
@@ -30,7 +29,6 @@ impl Plugin {
             "search" | "material/search" => Self::Search,
             "awesome-pages" => Self::AwesomePages,
             "include-markdown" => Self::IncludeMarkdown,
-            "material-ekgf" => Self::MaterialEkgf,
             "git-revision-date-localized" => Self::GitRevisionDate,
             "exclude" => Self::Exclude,
             "exclude-search" => Self::ExcludeSearch,
@@ -64,13 +62,6 @@ impl Plugin {
             },
             Self::AwesomePages => awesome_pages(options, warnings)?,
             Self::IncludeMarkdown => {},
-            Self::MaterialEkgf => {
-                warnings.push(ImportWarning::native(format!(
-                    "{name}: presented with GraphArch's EKGF documentation \
-                     theme; plugin options such as social cards are not \
-                     reproduced"
-                )))
-            },
             Self::GitRevisionDate => {
                 warnings.push(ImportWarning::native(format!(
                     "{name}: page dates come from GraphArch's Git provenance; \
