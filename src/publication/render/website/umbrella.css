@@ -92,8 +92,11 @@ html body:has(>.umbrella-header) .site-layout>main{grid-column:2}
 html body:has(>.umbrella-header) .site-layout>.page-outline{grid-column:3}
 }
 html body:has(>.umbrella-header) .site-navigation :is(.sidebar-link,.sidebar-label){padding-left:var(--rail-text-inset)}
-html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home){display:grid;max-width:var(--grid-max);padding-inline:var(--grid-gutter)}
+html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home){max-width:var(--grid-max);padding-inline:var(--grid-gutter)}
+@media(min-width:901px){
+html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home){display:grid}
 html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home)>main{grid-column:2/-1}
+}
 html body:has(>.umbrella-header) .section-landing main>article{margin-inline:0}
 .umbrella-header .header-grid{max-width:var(--grid-max);padding-inline:var(--grid-gutter)}
 html body:has(>.umbrella-header) .site-footer{padding-inline:0}
