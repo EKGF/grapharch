@@ -80,7 +80,7 @@ jobs:
               raise ValueError("GraphArch checkout does not match the workflow revision")
           output = Path(os.environ["RUNNER_TEMP"]) / "grapharch-output"
           subprocess.run(
-              [os.environ["GRAPHARCH"], "build", "--offline", "--output", str(output), "--", str(source)],
+              [os.environ["GRAPHARCH"], "build", "--output", str(output), "--", str(source)],
               cwd=root, check=True,
           )
           site = output / "site"
