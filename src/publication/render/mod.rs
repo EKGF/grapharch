@@ -10,6 +10,7 @@ mod callouts;
 mod class_diagram;
 mod code;
 mod collected_images;
+mod companion_contents;
 mod companion_headings;
 mod content;
 mod content_blocks;

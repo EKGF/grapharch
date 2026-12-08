@@ -1,5 +1,6 @@
 use {
     super::{
+        companion_contents::{CompanionContents, Contents},
         html,
         markup::Markdown,
         model::{Plan, node, title},
@@ -18,6 +19,7 @@ const MAX_CONTENT_BYTES: u64 =
 
 pub(super) struct Entry {
     pub fragment:     NamedNode,
+    pub contents:     Contents,
     pub placement:    NamedNode,
     pub title:        String,
     pub kind:         String,
@@ -172,6 +174,7 @@ impl Entries {
             body,
             kind,
             first,
+            contents: Contents::All,
         };
         ensure!(
             entry.depth == 1 || entry.format != "text/html",
@@ -328,7 +331,16 @@ pub(super) async fn write_typst(
     let mut open = false;
     let mut main_started = false;
     let mut headings = super::companion_headings::CompanionHeadings::default();
+    let contents = if site.is_some() {
+        CompanionContents::read(plan).await?
+    } else {
+        CompanionContents::default()
+    };
     while let Some(mut entry) = entries.next(plan).await? {
+        if let Some(catalog) = site {
+            entry.contents =
+                contents.for_page(&catalog.owner(&entry.fragment)?);
+        }
         diagrams |= class_diagrams &&
             super::diagram_notes::contains(&entry.body, &entry.format);
         if entry.first {

@@ -1,6 +1,7 @@
 //! One placement's heading and fragment body in the Typst source of a PDF.
 use {
     super::{
+        companion_contents::Contents,
         content::Entry,
         markup::{Markdown, quote},
         model::Plan,
@@ -97,8 +98,13 @@ pub(super) async fn entry(
             },
             None => entry.title.clone(),
         };
+        let contents = if entry.contents == Contents::None {
+            ", outlined: false, bookmarked: true"
+        } else {
+            ""
+        };
         let heading = format!(
-            "#heading(level: {}{numbering})[#text({})]#label({})",
+            "#heading(level: {}{numbering}{contents})[#text({})]#label({})",
             entry.depth,
             quote(&heading_title),
             quote(&plan.anchor(&entry.placement, None))
@@ -156,6 +162,10 @@ pub(super) async fn entry(
         } else {
             file.write_all(b"#block(breakable: true)[").await?;
         }
+    }
+    if entry.contents != Contents::All {
+        file.write_all(b"\n#set heading(outlined: false, bookmarked: true)\n")
+            .await?;
     }
     // bounded: a title anchor and two fragment anchors.
     let mut aliases = entry.title_anchor.iter().cloned().collect::<Vec<_>>();
