@@ -1,8 +1,8 @@
 //! Where the terms of an IRI namespace are documented: one model for every
 //! source of such knowledge. A registered sibling website's
-//! `ga:termNamespace` adds a [`TermPage::Site`]; a registry of known
-//! vocabularies adds its own [`TermPage`] kind, such as a specification URL
-//! with a term-anchor pattern, to the same [`NamespaceTargets`].
+//! `ga:termNamespace` adds a `TermPage::Site`; a registry of known
+//! vocabularies adds its own `TermPage` kind, such as a specification URL
+//! with a term-anchor pattern, to the same `NamespaceTargets`.
 use {
     crate::publication::stable_route::{IriSlug, TermAnchor, namespace},
     anyhow::{Result, ensure},

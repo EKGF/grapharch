@@ -2,7 +2,7 @@
 //! display bindings below each ontology's preferred namespace. They are read
 //! from the files themselves: a parser keeps no prefix in the collected
 //! graph. Two files binding one prefix to different namespaces is a
-//! [`PrefixConflict`], never resolved by picking one: the prefix binds
+//! `PrefixConflict`, never resolved by picking one: the prefix binds
 //! nothing and the conflict is a quality issue.
 use {
     crate::publication::diagnostics::{Diagnostic, Severity},

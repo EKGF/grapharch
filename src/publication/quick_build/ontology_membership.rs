@@ -8,7 +8,7 @@
 //! defined by an ontology no collected file declares, a member file whose
 //! terms belong to several ontologies, a second declaration of one ontology
 //! (the first file declares it) and a file naming more than
-//! [`MAX_DEFINERS`] defining ontologies (the first are used) are quality
+//! `MAX_DEFINERS` defining ontologies (the first are used) are quality
 //! issues.
 use {
     super::{

@@ -1,8 +1,8 @@
 //! Vendored ontologies: the known vocabularies GraphArch ships as RDF data
-//! ([`Registry`]), the canonical content hash that recognises an identical
-//! copy whatever its formatting ([`CanonicalHash`]), and the pure decision
+//! (`Registry`), the canonical content hash that recognises an identical
+//! copy whatever its formatting (`CanonicalHash`), and the pure decision
 //! whether an ontology found in a repository is vendored or the project's
-//! own ([`Provenance`]), which [`ProvenanceRecord`] publishes as RDF.
+//! own (`Provenance`), which `ProvenanceRecord` publishes as RDF.
 mod canonical;
 mod classification;
 mod evidence;

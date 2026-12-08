@@ -2,9 +2,9 @@
 //! `docs/usage/chapters.md#stable-routes`.
 //!
 //! - A page named by an IRI, an ontology or a SKOS concept scheme, is routed by
-//!   its readable slug, [`OntologySlug`].
-//! - Any other file page mirrors the file's path: [`SourcePath`].
-//! - A term is anchored on its page by its IRI's local name: [`TermAnchor`].
+//!   its readable slug, `OntologySlug`.
+//! - Any other file page mirrors the file's path: `SourcePath`.
+//! - A term is anchored on its page by its IRI's local name: `TermAnchor`.
 //!
 //! Every encoding is injective, escaping other bytes as `~hh`, so two
 //! distinct inputs never share a route.
