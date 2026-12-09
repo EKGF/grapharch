@@ -533,3 +533,82 @@ async fn configured_website_pdf_uses_target_or_project_title() -> Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn companion_pdf_groups_terms_below_the_configured_chapter() -> Result<()>
+{
+    let input = tempfile::tempdir()?;
+    let output = tempfile::tempdir()?;
+    tokio::fs::create_dir(input.path().join("glos")).await?;
+    for (path, content) in [
+        (
+            "glos/index.md",
+            "---\ntitle: Glossary\n---\n# Glossary\n\n[API](api.md)\n",
+        ),
+        (
+            "glos/api.md",
+            "---\ntitle: API\n---\n# API\n\nAn interface between \
+             applications.\n",
+        ),
+        (
+            "index.md",
+            "---\ntitle: Guide\n---\n# Guide\n\nUse the guide.\n",
+        ),
+    ] {
+        async_fs_io::write_bytes(input.path().join(path), content.as_bytes())
+            .await?;
+    }
+    let definitions = input.path().join("project.ttl");
+    async_fs_io::write_bytes(
+        &definitions,
+        br#"
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+<urn:p> a ga:Project; dct:title "Catalog"; ga:target <urn:t> .
+<urn:t> a ga:Target; ga:scope <urn:s>; ga:profile <urn:profile>;
+    ga:renderer ga:WebsiteRenderer; ga:tocDepth 1;
+    ga:pdfChapterPath "glos/index.md"; ga:destination "site" .
+<urn:s> a ga:Scope .
+<urn:profile> a ga:Profile .
+"#
+        .as_ref(),
+    )
+    .await?;
+    let built =
+        website::collect(input.path(), &definitions, "urn:p", "urn:t", 2)
+            .await?;
+    let PublishOutcome::Published(result) = Publisher::new(built.dataset)
+        .with_edition(Edition::Default)
+        .render(&built.plan, output.path())
+        .await?
+    else {
+        anyhow::bail!("catalog did not publish");
+    };
+    assert!(result.directory.join("glos/api/index.html").is_file());
+    let home = page(&result.directory, "glos");
+    let selector = scraper::Selector::parse("a[href$='api/']").unwrap();
+    assert!(home.select(&selector).next().is_some());
+    let selector = scraper::Selector::parse("a.site-pdf-download").unwrap();
+    let path = page(&result.directory, "")
+        .select(&selector)
+        .next()
+        .context("missing PDF link")?
+        .value()
+        .attr("href")
+        .context("missing PDF href")?
+        .to_owned();
+    let pdf =
+        PdfPages::read(tokio::fs::read(result.directory.join(path)).await?)?;
+    let pages = (0..pdf.len())
+        .map(|index| pdf.text(index))
+        .collect::<Result<Vec<_>>>()?;
+    let listed = contents(&pages);
+    assert!(entry(&listed, "Glossary").is_some());
+    assert!(entry(&listed, "API").is_none());
+    assert!(pages.iter().any(|page| {
+        let body = lines(page).join("\n");
+        body.contains("Glossary") &&
+            body.contains("An interface between applications.")
+    }));
+    Ok(())
+}
