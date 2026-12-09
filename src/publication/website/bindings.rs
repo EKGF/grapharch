@@ -10,7 +10,7 @@ use {
         writer::GraphWriter,
     },
     anyhow::{Result, ensure},
-    oxrdf::{GraphName, Literal, NamedNode, Quad},
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
 
 /// The section role of a repository licence page's placement: a website
@@ -83,6 +83,35 @@ pub(crate) async fn bind(
     );
     let scope = view.node(&target, "scope").await?;
     let profile = view.node(&target, "profile").await?;
+    let chapter = match view.optional(&target, "pdfChapterPath").await? {
+        Some(Term::Literal(path)) => {
+            let path = path.value().to_owned();
+            let directory = path
+                .strip_suffix("/index.md")
+                .filter(|directory| !directory.is_empty())
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "pdfChapterPath must name a directory index.md"
+                    )
+                })?
+                .to_owned();
+            Some((path, format!("{directory}/")))
+        },
+        Some(_) => {
+            anyhow::bail!("pdfChapterPath must be a source path literal")
+        },
+        None => None,
+    };
+    let path_order = chapter.as_ref().map_or_else(
+        || "?path".to_owned(),
+        |(path, directory)| {
+            format!(
+                "IF(?path = {}, {}, ?path)",
+                Literal::new_simple_literal(path),
+                Literal::new_simple_literal(directory),
+            )
+        },
+    );
     let pattern = view.pattern(
         &format!("?fragment a ?kind ; {} ?path", term("sourcePath")),
         0,
@@ -93,7 +122,7 @@ pub(crate) async fn bind(
              WHERE {{ VALUES ?kind {{ {} {} {} }} {pattern} OPTIONAL {{ \
              {generated} BIND(true AS ?generated) }} OPTIONAL {{ {sectioned} \
              BIND(true AS ?sectioned) }} OPTIONAL {{ {licence} BIND(true AS \
-             ?licence) }} }} ORDER BY (BOUND(?licence)) ?path",
+             ?licence) }} }} ORDER BY (BOUND(?licence)) ({path_order}) ?path",
             term("Page"),
             term("TextAsset"),
             term("BinaryAsset"),
@@ -126,6 +155,7 @@ pub(crate) async fn bind(
         .await?;
     let mut order = 0u32;
     let mut authored = 0u32;
+    let mut chapter_placement = None;
     while let Some(row) = rows.next().await? {
         let oxrdf::Term::NamedNode(fragment) = &row["fragment"] else {
             anyhow::bail!("website fragment must be an IRI")
@@ -238,6 +268,35 @@ pub(crate) async fn bind(
                 .await?;
         }
         if view.has_type(fragment, "Page").await? {
+            if let Some((index, directory)) = &chapter {
+                let Term::Literal(path) = &row["path"] else {
+                    anyhow::bail!("website source path must be a literal");
+                };
+                if path.value() == index {
+                    ensure!(
+                        chapter_placement.replace(placement.clone()).is_none(),
+                        "ambiguous PDF chapter source path {index}"
+                    );
+                } else if path.value().starts_with(directory) &&
+                    row.get("licence").is_none()
+                {
+                    let parent =
+                        chapter_placement.as_ref().ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "PDF chapter source path must identify a \
+                                 collected page: {index}"
+                            )
+                        })?;
+                    stream
+                        .write(Quad::new(
+                            placement.clone(),
+                            term("parentPlacement"),
+                            parent.clone(),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
+                }
+            }
             let mut topics = view.objects(fragment, "topic").await?;
             while let Some(row) = topics.next().await? {
                 let oxrdf::Term::NamedNode(topic) = &row["value"] else {
@@ -294,6 +353,10 @@ pub(crate) async fn bind(
                 .await?;
         }
     }
+    ensure!(
+        chapter.is_none() || chapter_placement.is_some(),
+        "pdfChapterPath must identify a collected page"
+    );
     stream.complete().await
 }
 
