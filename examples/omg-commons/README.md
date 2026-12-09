@@ -1,34 +1,42 @@
 # OMG Commons Ontology Library
 
-This showcase collects the published [OMG Commons Ontology Library](https://www.omg.org/spec/Commons)
-from its authoritative RDF document URLs. It includes `AboutCommons.rdf` and the
-22 ontologies explicitly imported by the Commons 1.3 convenience ontology,
-plus the separately published mapping to OWL-Time,
+This showcase collects the published [OMG Commons Ontology Library](https://www.omg.org/spec/Commons):
+`AboutCommons.rdf` and the 22 ontologies explicitly imported by the Commons 1.3
+convenience ontology, plus the separately published mapping to OWL-Time,
 covering names, identifiers, roles, organizations, collections, dates, quantities
 and units, and other reusable patterns.
 
-[`showcase.ttl`](showcase.ttl) declares every source as a `ga:rdfDocument` with its `ga:format` media type,
-using OMG's versioned 1.3 URLs (each module's `owl:versionIRI` date, for
-example `https://www.omg.org/spec/Commons/20250801/AboutCommons.rdf`), so the
-edition does not change when OMG publishes a later release. On 2026-11-12 the
-versioned documents had the same content as the unversioned URLs, apart from the
-line endings of `Classifiers.rdf` and `MappingDatesAndTimesToOWLTime.rdf`.
+[`showcase.ttl`](showcase.ttl) declares every source as a `ga:rdfDocument` with its
+`ga:format` media type, using OMG's versioned 1.3 URLs (each module's
+`owl:versionIRI` date, for example
+`https://www.omg.org/spec/Commons/20250801/AboutCommons.rdf`), so the edition does
+not change when OMG publishes a later release.
 [`project.ttl`](project.ttl) contains the publication settings, collection
 membership, the native ontology namespace/prefix declarations, and the OMG
 edition: house-style theme, cover, notices, preface, Annex A and release
-metadata. The collection annotates
-`ga:collectionTerm "library"`, so its overview, navigation, search and PDF use
-“library” consistently while retaining the existing collection identity and membership. No ontology files are
-copied into this repository. We found no official public Commons Git repository;
-using OMG's own published documents avoids treating a third-party mirror as the
-authoritative source.
+metadata. The collection annotates `ga:collectionTerm "library"`, so its
+overview, navigation, search and PDF use “library” consistently while retaining
+the existing collection identity and membership.
 
-Every gallery build fetches the content at the declared OMG URLs. The RDF
-URL Collector retains the URL and SHA-256 content revision in the documentation
-KG. This is an HTTP-source example, so there is no invented Git commit, tag, or
-committer for these published inputs. External `owl:imports` are recorded, not
-silently fetched: the declared list is the collection boundary. Network, syntax,
-and publication failures fail the showcase and CI.
+## Pinned copies
+
+`www.omg.org` refuses non-browser clients (HTTP 403), and OMG keeps the Commons
+sources in a private repository, so builds cannot fetch the documents.
+[`sources/`](sources/) holds a copy of each document, fetched from its URL on
+2026-12-09 and kept byte-for-byte (`.gitattributes` disables line-ending
+conversion). `showcase.ttl` records each copy as a `ga:copiedSource` with the
+URL it was copied from (`ga:copiedFrom`) and its SHA-256 `ga:contentDigest`.
+
+The RDF URL Collector reads a document's copy instead of the network once its
+digest verifies; a copy that does not match its digest fails the showcase. The
+document keeps its URL as its identity and base IRI, and the documentation KG
+records the URL and the content revision, as it does for fetched documents.
+External `owl:imports` are recorded, not fetched: the declared list is the
+collection boundary.
+
+The documents are MIT-licensed by the EDM Council (see each document's
+`dct:license`). To refresh the copies, download each URL in a browser, replace
+the file under `sources/<version date>/`, and update its digest.
 
 ## The OMG edition
 

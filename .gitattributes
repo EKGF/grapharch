@@ -14,3 +14,4 @@ docs/other/ontology/*.ttl text eol=lf
 # RDF; multi-line literals would change with CRLF checkouts. Keep the copies'
 # upstream bytes on every platform.
 tests/fixtures/chapters/vendored/vocabularies/** -text -whitespace
+examples/omg-commons/sources/** -text -whitespace

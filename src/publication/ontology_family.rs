@@ -84,6 +84,9 @@ pub enum FamilySource<'a> {
 pub struct RdfUrlFamilyCollector {
     pub url:        String,
     pub media_type: String,
+    /// A verified local copy read instead of fetching `url`.
+    #[serde(skip)]
+    pub copy:       Option<std::path::PathBuf>,
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -307,12 +310,16 @@ async fn collect_from_optional(
                     );
                     let collector =
                         identity("family-rdf-url", &[project, &config.url]);
-                    inputs.push(Arc::new(super::collect::RdfUrl::new(
+                    let document = super::collect::RdfUrl::new(
                         project,
                         collector.as_str(),
                         &config.url,
                         &config.media_type,
-                    )?));
+                    )?;
+                    inputs.push(Arc::new(match &config.copy {
+                        Some(copy) => document.with_copy(copy.clone()),
+                        None => document,
+                    }));
                 }
                 inputs
             },

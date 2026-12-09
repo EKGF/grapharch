@@ -2,7 +2,7 @@
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# The published OMG Commons ontologies, read from their authoritative URLs.
+# The published OMG Commons ontologies, identified by their authoritative URLs.
 <urn:grapharch:showcase:commons> a ga:Showcase ;
     ga:definitionsPath "project.ttl" ;
     ga:showcaseProject <urn:omg-commons:project> ;
@@ -56,3 +56,32 @@
 <https://www.omg.org/spec/Commons/20250801/StructuredCollections.rdf> ga:format "application/rdf+xml" .
 <https://www.omg.org/spec/Commons/20221101/TextDatatype.rdf> ga:format "application/rdf+xml" .
 <https://www.omg.org/spec/Commons/20220501/MappingDatesAndTimesToOWLTime.rdf> ga:format "application/rdf+xml" .
+
+# www.omg.org refuses non-browser clients (HTTP 403), so the showcase reads
+# these pinned copies of the documents above, fetched on 2026-12-09. Each keeps
+# its authoritative URL (ga:copiedFrom) and is verified by its SHA-256 digest.
+<urn:grapharch:showcase:commons> ga:copiedSource
+    [ ga:localPath "sources/20220501/MappingDatesAndTimesToOWLTime.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20220501/MappingDatesAndTimesToOWLTime.rdf> ; ga:contentDigest "71b21f7aedf7d20ccde33bdda5a5c4795e650a821b28eb6eb074d0deb6d64811" ],
+    [ ga:localPath "sources/20221101/CodesAndCodeSets.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20221101/CodesAndCodeSets.rdf> ; ga:contentDigest "272ea377f588ed30759c37a2b0455a8b04643c8114ebf35ad31656c039d09150" ],
+    [ ga:localPath "sources/20221101/Collections.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20221101/Collections.rdf> ; ga:contentDigest "44450edbe870cad6fa406319ecb21fed6a27824904e865b1d683f8bfd2a03553" ],
+    [ ga:localPath "sources/20221101/ContextualIdentifiers.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20221101/ContextualIdentifiers.rdf> ; ga:contentDigest "c26dd75874f66ca5a7dcfff0285b0f0cb8f2c66f0de56190e7f1220c702a28f7" ],
+    [ ga:localPath "sources/20221101/Identifiers.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20221101/Identifiers.rdf> ; ga:contentDigest "c5ed5f3551ff4d0a711bd50ff6a7388383a1cf33a27bc1661e54f6bf7a75987a" ],
+    [ ga:localPath "sources/20221101/TextDatatype.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20221101/TextDatatype.rdf> ; ga:contentDigest "d29a6e24bffb67fd6a4fe9955880fb9e8bd2f858a12d3e846fc45fd571bd8314" ],
+    [ ga:localPath "sources/20230801/RolesAndCompositions.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20230801/RolesAndCompositions.rdf> ; ga:contentDigest "81d40576c2afa3f1a9fabd0b08f67a31e1a82bead9467782d8450d7b331275fc" ],
+    [ ga:localPath "sources/20240801/Classifiers.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20240801/Classifiers.rdf> ; ga:contentDigest "5ea15f7a1bf46be22c5f2a5b53bff602e1ccfb1c193019ad77d2f1c1d5aa08db" ],
+    [ ga:localPath "sources/20240801/QuantitiesAndUnits.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20240801/QuantitiesAndUnits.rdf> ; ga:contentDigest "b1fbe90e6c4b23cd7c7485fbe06b94d373b598ece83f074c05b82b8bcc399d7f" ],
+    [ ga:localPath "sources/20250801/AboutCommons.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/AboutCommons.rdf> ; ga:contentDigest "e4cc092d034bdda6ab255b24de028089aa85a3081cc00512067b3bd235625422" ],
+    [ ga:localPath "sources/20250801/AnnotationVocabulary.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/AnnotationVocabulary.rdf> ; ga:contentDigest "0f31efad729e9c5dc260d4cca8cb92c69ec25a4554ead4c866903f652e3789f7" ],
+    [ ga:localPath "sources/20250801/BusinessAuthorizations.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/BusinessAuthorizations.rdf> ; ga:contentDigest "603b9985b7553c49cd5e9adfd055dab8c4fb1b3d88a6db51e031d6df9cef12d3" ],
+    [ ga:localPath "sources/20250801/ContextualDesignators.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/ContextualDesignators.rdf> ; ga:contentDigest "aa1c6c1d403a79b04b5f1cf65d1cd993b64d87aee51b9f7a3889ea06f01a96a8" ],
+    [ ga:localPath "sources/20250801/DatesAndTimes.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/DatesAndTimes.rdf> ; ga:contentDigest "29f48874c004475893202d0359ca1deb9e44e87d6e1a382e12e57c0fc86f90e7" ],
+    [ ga:localPath "sources/20250801/Designators.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/Designators.rdf> ; ga:contentDigest "6475c00a66050560c11560c91e824118aaa4f13f9e0d62e8eddaf2eb6a447eca" ],
+    [ ga:localPath "sources/20250801/Documents.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/Documents.rdf> ; ga:contentDigest "958264c82c7011097cf6da6352464dc094a9d1cada1d37a41ff26ed763f91a5c" ],
+    [ ga:localPath "sources/20250801/Languages.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/Languages.rdf> ; ga:contentDigest "5c2a08e01e24f84cba64aebfa3e6ed21e9ef6daa6a8e22c7e6b902b8c4673a2f" ],
+    [ ga:localPath "sources/20250801/Locations.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/Locations.rdf> ; ga:contentDigest "0d6a8eedb4461f4256ea61f03506e882bdadc8b1ca2024493eb6585b3e574c31" ],
+    [ ga:localPath "sources/20250801/Organizations.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/Organizations.rdf> ; ga:contentDigest "3a1ab7e936b656fff8aa8beb44d30ddc02aaa6f6eac5353d4157e355ef164eb7" ],
+    [ ga:localPath "sources/20250801/PartiesAndSituations.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/PartiesAndSituations.rdf> ; ga:contentDigest "1c207e4f04e51fee7d06bbee1e5c53ae90f04374da3568e0470699d8f20cc1f3" ],
+    [ ga:localPath "sources/20250801/RegistrationAuthorities.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/RegistrationAuthorities.rdf> ; ga:contentDigest "38562388ef6790635abc5b09eee644a60a659544520b1f93a333ed3e50460991" ],
+    [ ga:localPath "sources/20250801/RegulatoryAgencies.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/RegulatoryAgencies.rdf> ; ga:contentDigest "cd309406734bb8ba01a5626d1af7b5c8dc6bb3ab3a275e3faac791e5dd460d55" ],
+    [ ga:localPath "sources/20250801/SitesAndFacilities.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/SitesAndFacilities.rdf> ; ga:contentDigest "9c4672f52a8a6e1ce743af6110a0e3cd8229cd5120e8e21936f253d786fb72ac" ],
+    [ ga:localPath "sources/20250801/StructuredCollections.rdf" ; ga:copiedFrom <https://www.omg.org/spec/Commons/20250801/StructuredCollections.rdf> ; ga:contentDigest "288c3d5f047ccda3ee1c48c81ac462829182aa943f83003317b4038714a29430" ] .

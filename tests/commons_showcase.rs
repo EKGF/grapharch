@@ -9,6 +9,13 @@ use {
     tokio::{io::AsyncWriteExt, net::TcpListener},
 };
 
+/// The ontology document of the HTTP family fixture.
+const FAMILY_ONTOLOGY: &str = r##"@prefix owl:<http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:<http://purl.org/dc/terms/> .
+<https://www.omg.org/spec/Commons/Classifiers/> a owl:Ontology; rdfs:label "Example ontology"@en; dct:description "Remote source example."@en .
+<https://www.omg.org/spec/Commons/Classifiers/Thing> a owl:Class; rdfs:label "Example thing"@en; dct:description "A documented thing."@en; rdfs:isDefinedBy <https://www.omg.org/spec/Commons/Classifiers/> ."##;
+
 #[tokio::test]
 async fn http_family_showcase_renders_after_sources_disappear() -> Result<()> {
     let (html, _) = family_publication("").await?;
@@ -100,11 +107,7 @@ async fn family_publication(extra: &str) -> Result<(String, String)> {
     let server = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await?;
         http::read_request_headers(&mut stream).await?;
-        let body = r##"@prefix owl:<http://www.w3.org/2002/07/owl#> .
-@prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
-@prefix dct:<http://purl.org/dc/terms/> .
-<https://www.omg.org/spec/Commons/Classifiers/> a owl:Ontology; rdfs:label "Example ontology"@en; dct:description "Remote source example."@en .
-<https://www.omg.org/spec/Commons/Classifiers/Thing> a owl:Class; rdfs:label "Example thing"@en; dct:description "A documented thing."@en; rdfs:isDefinedBy <https://www.omg.org/spec/Commons/Classifiers/> ."##;
+        let body = FAMILY_ONTOLOGY;
         stream
             .write_all(
                 format!(
@@ -119,23 +122,11 @@ async fn family_publication(extra: &str) -> Result<(String, String)> {
         anyhow::Ok(())
     });
     let source = tempfile::tempdir()?;
-    async_fs_io::write_bytes(source.path().join("project.ttl"), (format!(r##"
-@prefix ga:<https://ekgf.org/ontology/grapharch#> .
-@prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
-@prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
-@prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
-@prefix dct:<http://purl.org/dc/terms/> .
-@prefix sh:<http://www.w3.org/ns/shacl#> .
-<urn:http:project> a ga:Project; dct:title "HTTP family"; ga:target <urn:http:target>, <urn:http:review> .
-<urn:http:scope> a ga:Scope .
-<urn:http:profile> a ga:Profile; pub:publishesFamily <urn:http:family> .
-<urn:http:family> a gov:Family; rdfs:label "HTTP family" .
-<urn:http:target> a ga:Target; dct:title "HTTP family"; dct:description "A remotely collected ontology reference."; rdfs:comment "Unofficial test preview."; ga:scope <urn:http:scope>; ga:profile <urn:http:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "target"; ga:destination "specification"; ga:publisher <urn:http:publisher>; ga:publicationStatus "Documentation Preview"; ga:publicationDate "2026-10-31"^^<http://www.w3.org/2001/XMLSchema#date>; ga:thisVersion <https://example.org/reference/>; ga:latestVersion <https://example.org/reference/>; ga:license <https://opensource.org/licenses/MIT> .
-<urn:http:review> a ga:Target; dct:title "HTTP family"; dct:description "A remotely collected ontology reference."; rdfs:comment "Unofficial test preview."; ga:scope <urn:http:scope>; ga:profile <urn:http:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "review"; ga:destination "review"; ga:publisher <urn:http:publisher>; ga:publicationStatus "Documentation Preview"; ga:publicationDate "2026-10-31"^^<http://www.w3.org/2001/XMLSchema#date>; ga:thisVersion <https://example.org/reference/>; ga:latestVersion <https://example.org/reference/>; ga:license <https://opensource.org/licenses/MIT> .
-<urn:http:publisher> a gov:Authority ; <https://ekgf.org/ontology/grapharch#slug> "example"; rdfs:label "Example publisher"; ga:shortName "Example"; ga:url "https://example.org/"; ga:accentColor "#2b5f9f" .
-<https://www.omg.org/spec/Commons/Classifiers/> gov:inFamily <urn:http:family>; sh:declare [sh:prefix "cmns-cls"; sh:namespace "https://www.omg.org/spec/Commons/Classifiers/"] .
-{extra}
-"##)).as_ref()).await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        family_definitions(extra).as_bytes(),
+    )
+    .await?;
     let mut png = std::io::Cursor::new(Vec::new());
     image::RgbImage::from_pixel(8, 4, image::Rgb([200, 220, 240]))
         .write_to(&mut png, image::ImageFormat::Png)?;
@@ -193,8 +184,10 @@ async fn family_publication(extra: &str) -> Result<(String, String)> {
 }
 
 #[tokio::test]
-async fn published_commons_inventory_uses_authoritative_urls_without_a_copied_corpus()
+async fn published_commons_inventory_is_a_verified_pinned_copy_of_the_omg_urls()
 -> Result<()> {
+    // www.omg.org refuses non-browser clients, so the showcase reads pinned
+    // copies; each keeps its authoritative URL and a SHA-256 digest.
     let documents =
         showcase_rdf::documents("examples/omg-commons/showcase.ttl")?;
     assert_eq!(documents.len(), 24);
@@ -205,7 +198,77 @@ async fn published_commons_inventory_uses_authoritative_urls_without_a_copied_co
         );
         assert_eq!(format, "application/rdf+xml");
     }
-    assert!(!async_fs_io::try_exists("examples/omg-commons/sources").await?);
+    let copies = showcases::verify_copied_sources(std::path::Path::new(
+        "examples/omg-commons/showcase.ttl",
+    ))
+    .await?;
+    assert_eq!(copies.len(), 24);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_recorded_copy_replaces_the_network_for_its_rdf_document()
+-> Result<()> {
+    // The URL is unroutable: the family must read the verified copy.
+    let url = "https://omg.invalid/spec/Commons/20250801/Example.ttl";
+    let body = FAMILY_ONTOLOGY;
+    let digest = {
+        use sha2::{Digest, Sha256};
+        hex::encode(Sha256::digest(body.as_bytes()))
+    };
+    let source = tempfile::tempdir()?;
+    async_fs_io::ensure_dir(source.path().join("sources")).await?;
+    async_fs_io::write_bytes(
+        source.path().join("sources/Example.ttl"),
+        body.as_bytes(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        source.path().join("project.ttl"),
+        family_definitions("").as_bytes(),
+    )
+    .await?;
+    async_fs_io::write_bytes(
+        source.path().join("showcase.ttl"),
+        (format!(
+            "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
+             .\n<urn:test:showcase> a ga:Showcase ; ga:definitionsPath \
+             \"project.ttl\" ; ga:showcaseProject <urn:http:project> ; \
+             ga:showcaseTargets ( <urn:http:target> <urn:http:review> ) ; \
+             ga:rdfDocument <{url}> ; ga:copiedSource [ ga:localPath \
+             \"sources/Example.ttl\" ; ga:copiedFrom <{url}> ; \
+             ga:contentDigest \"{digest}\" ] .\n<{url}> ga:format \
+             \"text/turtle\" .\n"
+        ))
+        .as_bytes(),
+    )
+    .await?;
+    let cache = tempfile::tempdir()?;
+    let (dataset, plans) =
+        showcases::family(&source.path().join("showcase.ttl"), cache.path())
+            .await?;
+    assert_eq!(plans.len(), 2);
+    let output = tempfile::tempdir()?;
+    let archive = output.path().join("documentation.nq");
+    dataset.export(archive.clone()).await?;
+    let graph = tokio::fs::read_to_string(&archive).await?;
+    assert!(
+        graph.contains(url),
+        "the copy keeps its document URL"
+    );
+    // A copy whose bytes no longer match its digest is refused.
+    async_fs_io::write_bytes(
+        source.path().join("sources/Example.ttl"),
+        format!("{body}# edited\n").as_bytes(),
+    )
+    .await?;
+    let refused =
+        showcases::family(&source.path().join("showcase.ttl"), cache.path())
+            .await;
+    assert!(
+        refused.is_err(),
+        "an edited copy must not be collected"
+    );
     Ok(())
 }
 
@@ -347,4 +410,28 @@ fn only_pdf(directory: &std::path::Path) -> std::path::PathBuf {
         directory.display()
     );
     pdfs.remove(0)
+}
+
+/// The publication definitions of the HTTP family fixture, with `extra`
+/// statements appended.
+fn family_definitions(extra: &str) -> String {
+    format!(
+        r##"
+@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+@prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
+@prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
+@prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:<http://purl.org/dc/terms/> .
+@prefix sh:<http://www.w3.org/ns/shacl#> .
+<urn:http:project> a ga:Project; dct:title "HTTP family"; ga:target <urn:http:target>, <urn:http:review> .
+<urn:http:scope> a ga:Scope .
+<urn:http:profile> a ga:Profile; pub:publishesFamily <urn:http:family> .
+<urn:http:family> a gov:Family; rdfs:label "HTTP family" .
+<urn:http:target> a ga:Target; dct:title "HTTP family"; dct:description "A remotely collected ontology reference."; rdfs:comment "Unofficial test preview."; ga:scope <urn:http:scope>; ga:profile <urn:http:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "target"; ga:destination "specification"; ga:publisher <urn:http:publisher>; ga:publicationStatus "Documentation Preview"; ga:publicationDate "2026-10-31"^^<http://www.w3.org/2001/XMLSchema#date>; ga:thisVersion <https://example.org/reference/>; ga:latestVersion <https://example.org/reference/>; ga:license <https://opensource.org/licenses/MIT> .
+<urn:http:review> a ga:Target; dct:title "HTTP family"; dct:description "A remotely collected ontology reference."; rdfs:comment "Unofficial test preview."; ga:scope <urn:http:scope>; ga:profile <urn:http:profile>; ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "review"; ga:destination "review"; ga:publisher <urn:http:publisher>; ga:publicationStatus "Documentation Preview"; ga:publicationDate "2026-10-31"^^<http://www.w3.org/2001/XMLSchema#date>; ga:thisVersion <https://example.org/reference/>; ga:latestVersion <https://example.org/reference/>; ga:license <https://opensource.org/licenses/MIT> .
+<urn:http:publisher> a gov:Authority ; <https://ekgf.org/ontology/grapharch#slug> "example"; rdfs:label "Example publisher"; ga:shortName "Example"; ga:url "https://example.org/"; ga:accentColor "#2b5f9f" .
+<https://www.omg.org/spec/Commons/Classifiers/> gov:inFamily <urn:http:family>; sh:declare [sh:prefix "cmns-cls"; sh:namespace "https://www.omg.org/spec/Commons/Classifiers/"] .
+{extra}
+"##
+    )
 }
