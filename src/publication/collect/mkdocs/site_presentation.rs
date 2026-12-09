@@ -91,6 +91,11 @@ impl SitePresentation<'_> {
         let mut quads = vec![
             q(
                 profile,
+                "mkdocsHeadingAnchors",
+                Literal::from(true),
+            ),
+            q(
+                profile,
                 "breadcrumbs",
                 Literal::from(material.has(Feature::Path)),
             ),
