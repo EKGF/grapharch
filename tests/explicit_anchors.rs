@@ -60,12 +60,26 @@ async fn explicit_anchors_survive_source_deletion_inside_tabs() -> Result<()> {
     };
     let home =
         tokio::fs::read_to_string(site.directory.join("index.html")).await?;
-    let detail =
-        tokio::fs::read_to_string(site.directory.join("detail/index.html"))
-            .await?;
-    assert!(home.contains("href=\"detail/#ontology\""));
-    assert_eq!(detail.matches("id=\"ontology\"").count(), 1);
-    assert!(detail.contains("href=\"#ontology\""));
+    // The anchor lives in the "Ontology" tab, which is published at its own
+    // child URL (#399); a link to the anchor opens that tab's page (#402).
+    let detail = tokio::fs::read_to_string(
+        site.directory.join("detail/ontology/index.html"),
+    )
+    .await?;
+    assert!(
+        home.contains("href=\"detail/ontology/\""),
+        "{home}"
+    );
+    assert_eq!(
+        detail.matches("id=\"ontology\"").count(),
+        1,
+        "{detail}"
+    );
+    // A link to the anchor from inside its own tab names the tab's URL.
+    assert!(
+        detail.contains("<a href=\"../../detail/ontology/\">Return</a>"),
+        "{detail}"
+    );
     assert!(!detail.contains("urn:grapharch:anchor:"));
     let PublishOutcome::Published(pdf) = Publisher::new(restored)
         .with_edition(grapharch::publication::pdf_name::Edition::Default)

@@ -7,15 +7,15 @@ use {
             BlendMode,
             ClipPath,
             Device,
-            GlyphDrawMode,
+            DrawMode,
+            DrawProps,
             Image,
-            Paint,
-            PathDrawMode,
+            ImageDrawProps,
             SoftMask,
-            font::Glyph,
+            font::{Glyph, GlyphRun},
             hayro_cmap::BfString,
         },
-        vello_cpu::kurbo::{Affine, BezPath, Point},
+        kurbo::{Affine, BezPath, Point},
     },
 };
 
@@ -40,38 +40,9 @@ impl GlyphRecorder {
     pub fn new(limit: usize) -> Self { Self { glyphs: Vec::new(), limit } }
 }
 
-impl<'a> Device<'a> for GlyphRecorder {
-    fn set_soft_mask(&mut self, _: Option<SoftMask<'a>>) {}
-
-    fn set_blend_mode(&mut self, _: BlendMode) {}
-
-    fn draw_path(
-        &mut self,
-        _: &BezPath,
-        _: Affine,
-        _: &Paint<'a>,
-        _: &PathDrawMode,
-    ) {
-    }
-
-    fn push_clip_path(&mut self, _: &ClipPath) {}
-
-    fn push_transparency_group(
-        &mut self,
-        _: f32,
-        _: Option<SoftMask<'a>>,
-        _: BlendMode,
-    ) {
-    }
-
-    fn draw_glyph(
-        &mut self,
-        glyph: &Glyph<'a>,
-        transform: Affine,
-        glyph_transform: Affine,
-        _: &Paint<'a>,
-        _: &GlyphDrawMode,
-    ) {
+impl GlyphRecorder {
+    /// Record one glyph painted with `placed`, the glyph-to-page transform.
+    fn record(&mut self, glyph: &Glyph<'_>, placed: Affine) {
         if self.glyphs.len() >= self.limit {
             return;
         }
@@ -84,9 +55,8 @@ impl<'a> Device<'a> for GlyphRecorder {
             return;
         };
         // Outlines are in units of a 1000-unit em.
-        let placed = transform * glyph_transform;
         let origin = placed * Point::ORIGIN;
-        let [_, _, c, d, _, _] = placed.as_coeffs();
+        let [a, b, c, d, _, _] = placed.as_coeffs();
         let (font, advance) = match glyph {
             Glyph::Outline(outline) => {
                 (
@@ -99,7 +69,6 @@ impl<'a> Device<'a> for GlyphRecorder {
             },
             Glyph::Type3(_) => (None, 0.0),
         };
-        let [a, b, ..] = placed.as_coeffs();
         self.glyphs.push(PlacedGlyph {
             x: origin.x,
             y: origin.y,
@@ -109,10 +78,35 @@ impl<'a> Device<'a> for GlyphRecorder {
             font,
         });
     }
+}
 
-    fn draw_image(&mut self, _: Image<'a, '_>, _: Affine) {}
+impl<'a> Device<'a> for GlyphRecorder {
+    fn draw_path(&mut self, _: &BezPath, _: DrawProps<'a>, _: &DrawMode) {}
 
-    fn pop_clip_path(&mut self) {}
+    fn push_clip_path(&mut self, _: &ClipPath) {}
+
+    fn push_transparency_group(
+        &mut self,
+        _: f32,
+        _: Option<SoftMask<'a>>,
+        _: BlendMode,
+    ) {
+    }
+
+    fn draw_glyph_run(
+        &mut self,
+        glyph_run: &GlyphRun<'_, 'a>,
+        props: DrawProps<'a>,
+        _: &DrawMode,
+    ) {
+        for glyph in glyph_run.glyphs() {
+            self.record(glyph, props.transform * glyph.transform());
+        }
+    }
+
+    fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {}
+
+    fn pop_clip(&mut self) {}
 
     fn pop_transparency_group(&mut self) {}
 }

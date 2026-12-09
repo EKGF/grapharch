@@ -1,20 +1,43 @@
 name: dependabot-auto-merge
-
-on: pull_request_target
+# Merge a Dependabot update only after Rust CI passed for its exact head
+# commit. main requires no status checks, so enabling auto-merge merged
+# immediately, red or green; this workflow waits for the CI verdict instead.
+on:
+  workflow_run:
+    workflows: ['Rust CI']
+    types: [completed]
 
 permissions:
   contents: write
   pull-requests: write
 
 jobs:
-  auto-merge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch Dependabot metadata
-        uses: dependabot/fetch-metadata@v3
-      - name: Enable auto-merge
-        run: gh pr merge --auto --squash "$PR_URL"
+      - name: Merge the update CI verified
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -u -o pipefail
+          if ! number=$(gh pr list --head "$BRANCH" --state open --json number,author \
+              --jq '.[] | select(.author.login == "app/dependabot") | .number'); then
+            printf '::error::listing the pull request of %s failed\n' "$BRANCH" >&2
+            exit 1
+          fi
+          if [ -z "$number" ]; then
+            printf 'No open Dependabot pull request for %s; nothing to merge\n' "$BRANCH"
+            exit 0
+          fi
+          # A newer push has its own CI run; merge only the commit CI tested.
+          if ! gh pr merge "$number" --squash --match-head-commit "$HEAD_SHA"; then
+            printf '::error::merging #%s at %s failed\n' "$number" "$HEAD_SHA" >&2
+            exit 1
+          fi

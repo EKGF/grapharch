@@ -163,12 +163,14 @@ async fn decision_records_form_the_last_appendix_and_list_only_titles()
             position(record) < position(second_record),
         "{listed:?}"
     );
+    // Every appendix is lettered in order, the generated ones included.
     assert!(licence.starts_with("A "), "{licence}");
-    assert!(provenance.starts_with("B "), "{provenance}");
-    assert!(index.starts_with("C "), "{index}");
-    assert!(record.starts_with("C.1 "), "{record}");
+    assert!(quality.starts_with("B "), "{quality}");
+    assert!(provenance.starts_with("C "), "{provenance}");
+    assert!(index.starts_with("D "), "{index}");
+    assert!(record.starts_with("D.1 "), "{record}");
     assert!(
-        second_record.starts_with("C.2 "),
+        second_record.starts_with("D.2 "),
         "{second_record}"
     );
     assert!(entry(&listed, "Routine procedure").is_some());
