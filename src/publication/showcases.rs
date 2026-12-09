@@ -48,6 +48,7 @@ const FAMILY_SETTINGS: &[&str] = &[
     "gitRef",
     "hintsPath",
     "rdfDocument",
+    "copiedSource",
     "definitionsPath",
     "showcaseProject",
     "showcaseTargets",
@@ -168,15 +169,28 @@ pub(super) async fn family_configured(
                 "RDF URL family requires definitions, project and target"
             );
         };
-        let documents = documents
-            .iter()
-            .map(|document| {
-                Ok(super::ontology_family::RdfUrlFamilyCollector {
-                    url:        document.as_str().to_owned(),
-                    media_type: configuration.text_of(document, "format")?,
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
+        // A recorded copy of a document replaces the network once its
+        // digest verifies; the document keeps its URL as its identity.
+        let copies = configuration.copied_sources()?;
+        let mut collectors = Vec::with_capacity(documents.len()); // bounded: the showcase's documents.
+        for document in &documents {
+            let copy = match copies
+                .iter()
+                .find(|copy| copy.origin() == Some(document))
+            {
+                Some(copy) => {
+                    copy.verify().await?;
+                    Some(copy.path().to_owned())
+                },
+                None => None,
+            };
+            collectors.push(super::ontology_family::RdfUrlFamilyCollector {
+                url: document.as_str().to_owned(),
+                media_type: configuration.text_of(document, "format")?,
+                copy,
+            });
+        }
+        let documents = collectors;
         let built = super::ontology_family::collect_from(
             Dataset::memory()?,
             super::ontology_family::FamilySource::RdfUrls(&documents),

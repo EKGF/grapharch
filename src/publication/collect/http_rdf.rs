@@ -26,6 +26,8 @@ pub struct RdfUrl {
     processor: NamedNode,
     url:       url::Url,
     format:    RdfFormat,
+    /// A verified local copy of the document, read instead of fetching it.
+    copy:      Option<std::path::PathBuf>,
 }
 
 fn checked_url(value: &str) -> Result<url::Url> {
@@ -57,21 +59,26 @@ impl RdfUrl {
             processor: NamedNode::new(processor)?,
             url: checked_url(source)?,
             format,
-        })
-    }
-}
-
-#[async_trait]
-impl Collector for RdfUrl {
-    fn identity(&self) -> Result<SourceIdentity<'_>> {
-        Ok(SourceIdentity {
-            project:   self.project.as_str(),
-            processor: self.processor.as_str(),
-            source:    self.url.as_str(),
+            copy: None,
         })
     }
 
-    async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
+    /// Read the document from `copy`, a verified copy of the URL's content,
+    /// instead of fetching it. The document keeps its URL as identity and
+    /// base IRI.
+    pub fn with_copy(mut self, copy: std::path::PathBuf) -> Self {
+        self.copy = Some(copy);
+        self
+    }
+
+    /// The fetched response body as a byte stream, and the base IRI it
+    /// resolves against after redirects.
+    async fn fetch(
+        &self,
+    ) -> Result<(
+        url::Url,
+        futures::stream::BoxStream<'static, Result<Vec<u8>>>,
+    )> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
@@ -119,6 +126,46 @@ impl Collector for RdfUrl {
             "RDF URL uses unsupported content encoding"
         );
         let base = checked_url(response.url().as_str())?;
+        let body = response
+            .bytes_stream()
+            .map(|chunk| {
+                chunk
+                    .map(|chunk| chunk.to_vec())
+                    .map_err(anyhow::Error::from)
+            })
+            .boxed();
+        Ok((base, body))
+    }
+
+    /// The copy's bytes as a stream; its base IRI is the document URL.
+    async fn read_copy(
+        &self,
+        copy: &std::path::Path,
+    ) -> Result<(
+        url::Url,
+        futures::stream::BoxStream<'static, Result<Vec<u8>>>,
+    )> {
+        let bytes = async_fs_io::read_bounded(copy, MAX_BYTES as usize).await?;
+        let body = futures::stream::once(async move { Ok(bytes) }).boxed();
+        Ok((self.url.clone(), body))
+    }
+}
+
+#[async_trait]
+impl Collector for RdfUrl {
+    fn identity(&self) -> Result<SourceIdentity<'_>> {
+        Ok(SourceIdentity {
+            project:   self.project.as_str(),
+            processor: self.processor.as_str(),
+            source:    self.url.as_str(),
+        })
+    }
+
+    async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
+        let (base, mut body) = match &self.copy {
+            Some(copy) => self.read_copy(copy).await?,
+            None => self.fetch().await?,
+        };
         let spool =
             async_fs_io::AsyncFile::anonymous(std::env::temp_dir()).await?;
         let mut spool = BufWriter::new(spool);
@@ -128,7 +175,6 @@ impl Collector for RdfUrl {
             self.url, self.format
         ));
         let mut size = 0u64;
-        let mut body = response.bytes_stream();
         while let Some(chunk) = body.next().await {
             let chunk = chunk?;
             size += chunk.len() as u64;
