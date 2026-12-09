@@ -317,6 +317,13 @@ impl Plan {
     }
 
     pub async fn entries(&self) -> Result<Rows> {
+        self.ordered_entries(false).await
+    }
+
+    pub(super) async fn ordered_entries(
+        &self,
+        companion_pdf: bool,
+    ) -> Result<Rows> {
         let entries = Dataset::logical_pattern(
             &self.handle.snapshot,
             &format!("{} {} ?entry", self.handle.id, term("entry")),
@@ -335,13 +342,38 @@ impl Plan {
             ),
             1,
         );
+        let (rank, classification) = if companion_pdf {
+            ("?sectionRank", self.companion_order())
+        } else {
+            ("", String::new())
+        };
         self.dataset
             .select(format!(
                 "SELECT ?entry ?fragment ?component ?placement ?order \
-                 ?fragmentOrder WHERE {{ {entries} {fields} }} ORDER BY \
-                 ?order ?fragmentOrder ?entry"
+                 ?fragmentOrder {rank} WHERE {{ {entries} {fields} \
+                 {classification} }}
+                 ORDER BY {rank} ?order ?fragmentOrder ?entry"
             ))
             .await
+    }
+
+    fn companion_order(&self) -> String {
+        use crate::publication::collect::adr::{INDEX_CLASS, RECORD_CLASS};
+        let owner = self
+            .source
+            .pattern(&format!("?fragment {} ?page", term("partOf")), 3);
+        let index = self
+            .source
+            .pattern(&format!("?page a {}", term(INDEX_CLASS)), 4);
+        let record = self
+            .source
+            .pattern(&format!("?page a {}", term(RECORD_CLASS)), 5);
+        // Preserve existing appendices and then append the ADR index and
+        // records.
+        format!(
+            "BIND(IF(EXISTS {{ {index} {owner} }}, 2,
+                 IF(EXISTS {{ {record} {owner} }}, 3, 0)) AS ?sectionRank)"
+        )
     }
 
     pub async fn assets(&self) -> Result<Rows> {

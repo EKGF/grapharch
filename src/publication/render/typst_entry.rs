@@ -78,6 +78,10 @@ pub(super) async fn entry(
             )
             .await?;
         }
+        if entry.kind == "adr-record" {
+            file.write_all(b"#set heading(numbering: \"A.1\")\n")
+                .await?;
+        }
         file.write_all(format!("#ga-section({})[", entry.depth).as_bytes())
             .await?;
         let labelled = annex.then_some(style.annex_label.as_ref()).flatten();
@@ -110,27 +114,31 @@ pub(super) async fn entry(
             quote(&plan.anchor(&entry.placement, None))
         );
         let normativity = if annex && style.normativity {
-            match plan
-                .source
-                .optional(&entry.placement, "normativity")
-                .await?
-            {
-                Some(oxrdf::Term::Literal(value)) => {
-                    format!(
-                        "#block(below: 18pt)[#text(font: \
-                         ga-theme.heading_font, size: \
-                         ga-theme.heading_2_size)[#text({})]]",
-                        quote(&format!("({})", value.value()))
-                    )
-                },
-                None => {
-                    anyhow::bail!(
-                        "annex placement {} requires ga:normativity",
-                        entry.placement
-                    )
-                },
-                _ => anyhow::bail!("ga:normativity must be a literal"),
-            }
+            let label = if entry.adr_index {
+                "informative".to_owned()
+            } else {
+                match plan
+                    .source
+                    .optional(&entry.placement, "normativity")
+                    .await?
+                {
+                    Some(oxrdf::Term::Literal(value)) => {
+                        value.value().to_owned()
+                    },
+                    None => {
+                        anyhow::bail!(
+                            "annex placement {} requires ga:normativity",
+                            entry.placement
+                        )
+                    },
+                    _ => anyhow::bail!("ga:normativity must be a literal"),
+                }
+            };
+            format!(
+                "#block(below: 18pt)[#text(font: ga-theme.heading_font, size: \
+                 ga-theme.heading_2_size)[#text({})]]",
+                quote(&format!("({label})")),
+            )
         } else {
             String::new()
         };
@@ -162,6 +170,9 @@ pub(super) async fn entry(
         } else {
             file.write_all(b"#block(breakable: true)[").await?;
         }
+    }
+    if entry.adr_index {
+        file.write_all(b"\n#set heading(numbering: none)\n").await?;
     }
     if entry.contents != Contents::All {
         file.write_all(b"\n#set heading(outlined: false, bookmarked: true)\n")

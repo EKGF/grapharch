@@ -18,6 +18,8 @@ use {
 const PROCESSOR: &str = "urn:grapharch:adr-collector";
 const INDEX_ROUTE: &str = "adrs/";
 const MAX_RECORDS: usize = 1024;
+pub(crate) const RECORD_CLASS: &str = "ArchitectureDecisionRecord";
+pub(crate) const INDEX_CLASS: &str = "ArchitectureDecisionRecordIndex";
 
 struct Page {
     id:       NamedNode,
@@ -162,12 +164,20 @@ pub(crate) async fn collect(
                 index
             },
         };
+        stream
+            .write(Quad::new(
+                index.clone(),
+                NamedNode::new_unchecked(RDF_TYPE),
+                term(INDEX_CLASS),
+                GraphName::DefaultGraph,
+            ))
+            .await?;
         for record in records {
             stream
                 .write(Quad::new(
                     record.id.clone(),
                     NamedNode::new_unchecked(RDF_TYPE),
-                    term("ArchitectureDecisionRecord"),
+                    term(RECORD_CLASS),
                     GraphName::DefaultGraph,
                 ))
                 .await?;
