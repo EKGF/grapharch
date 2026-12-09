@@ -41,8 +41,11 @@ pub(crate) struct HeadingIds {
 }
 
 impl HeadingIds {
+    /// The next unique anchor for a heading whose text is `title`. Leading and
+    /// trailing whitespace is not title text: a heading badge leaves only a
+    /// separating space before the title.
     pub(crate) fn next(&mut self, title: &str, rule: HeadingRule) -> String {
-        let base = rule.base(title);
+        let base = rule.base(title.trim());
         let mut anchor = base.clone();
         while self.used.contains_key(&anchor) {
             let count = self.used.get_mut(&base).expect("base occupied");
@@ -51,5 +54,21 @@ impl HeadingIds {
         }
         self.used.insert(anchor.clone(), 0);
         anchor
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HeadingIds, HeadingRule};
+
+    #[test]
+    fn a_heading_badge_is_not_part_of_its_anchor() {
+        // A badge renders before the title and leaves only a separating space
+        // in the heading's text; the anchor is the title's.
+        for rule in [HeadingRule::Github, HeadingRule::Collapsed] {
+            let mut ids = HeadingIds::default();
+            assert_eq!(ids.next(" Detail", rule), "detail");
+            assert_eq!(ids.next("Detail", rule), "detail-1");
+        }
     }
 }

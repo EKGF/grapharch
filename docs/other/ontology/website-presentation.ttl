@@ -606,5 +606,6 @@ ga:mkdocsHeadingAnchors a owl:DatatypeProperty ;
     rdfs:label "MkDocs heading anchors"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Selects collapsed heading slugs for imported MkDocs websites. Other websites use GitHub-style heading anchors."@en ;
+    dct:description "Selects collapsed heading slugs for imported MkDocs websites. Other websites use GitHub-style heading anchors."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
