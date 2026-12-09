@@ -1055,7 +1055,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1896,7 +1896,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7518b930f6aeb75e871d32ce873c2ae46e35cef19b5a0b039d4337f651d897cd"
 dependencies = [
  "bstr",
- "hashbrown 0.17.1",
+ "hashbrown 0.16.1",
 ]
 
 [[package]]
@@ -4051,7 +4051,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4119,7 +4119,8 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 [[package]]
 name = "owl-uml-class-diagram"
 version = "0.0.2"
-source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#eba5cd552105ce1db3e3ae50bd617f919931c53e"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f55c36c7380db1cedafa4ddaf501f28fb483b8294f75fd6d89c8d38d7eecd1f"
 dependencies = [
  "anyhow",
  "futures",
@@ -4137,7 +4138,8 @@ dependencies = [
 [[package]]
 name = "owl-uml-class-diagram-svg"
 version = "0.0.2"
-source = "git+https://github.com/EKGF/owl-uml-class-diagram.git?branch=main#eba5cd552105ce1db3e3ae50bd617f919931c53e"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d02d76ddf933b2e8faa59c2932d1d5d772f3e61366bff7c0c7296cf8b05887a1"
 dependencies = [
  "owl-uml-class-diagram",
  "thiserror",
@@ -4761,7 +4763,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5239,7 +5241,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5306,7 +5308,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6050,7 +6052,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
