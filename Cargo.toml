@@ -12,8 +12,8 @@ homepage = "https://ekgf.github.io/grapharch/"
 
 [dependencies]
 async-fs-io = "0.2.17"
-owl-uml-class-diagram = "0.0.2"
-owl-uml-class-diagram-svg = "0.0.2"
+owl-uml-class-diagram = "0.0.3"
+owl-uml-class-diagram-svg = "0.0.3"
 inference-engine = { version = "=0.1.0-alpha.21", default-features = false }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }

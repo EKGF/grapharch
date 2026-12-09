@@ -1869,7 +1869,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7518b930f6aeb75e871d32ce873c2ae46e35cef19b5a0b039d4337f651d897cd"
 dependencies = [
  "bstr",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.1",
 ]
 
 [[package]]
@@ -4017,9 +4017,9 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "owl-uml-class-diagram"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f55c36c7380db1cedafa4ddaf501f28fb483b8294f75fd6d89c8d38d7eecd1f"
+checksum = "482920aa6d30b2c3f3d48051e46c1bafc7d7bf65fa1511fc89e7e8eeae39f28a"
 dependencies = [
  "anyhow",
  "futures",
@@ -4036,9 +4036,9 @@ dependencies = [
 
 [[package]]
 name = "owl-uml-class-diagram-svg"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d02d76ddf933b2e8faa59c2932d1d5d772f3e61366bff7c0c7296cf8b05887a1"
+checksum = "b0c02a55a5db2788f9cc95b6c9c002e242ae1f0c6d80f15832f7a6fd16a52844"
 dependencies = [
  "owl-uml-class-diagram",
  "thiserror",
