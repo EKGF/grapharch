@@ -2,7 +2,7 @@
 //! layout distance between two pages.
 use {
     anyhow::{Result, anyhow},
-    hayro::vello_cpu::Pixmap,
+    hayro::vello_cpu::{Pixmap, peniko::ImageAlphaType},
     image::{GrayImage, Rgba, RgbaImage, imageops},
 };
 
@@ -12,11 +12,7 @@ pub struct PageImage(RgbaImage);
 impl PageImage {
     pub(super) fn from_pixmap(pixmap: Pixmap) -> Result<Self> {
         let (width, height) = (pixmap.width().into(), pixmap.height().into());
-        let bytes = pixmap
-            .take_unpremultiplied()
-            .into_iter()
-            .flat_map(|pixel| [pixel.r, pixel.g, pixel.b, pixel.a])
-            .collect();
+        let bytes = pixmap.take_rgba8(ImageAlphaType::Alpha);
         RgbaImage::from_raw(width, height, bytes)
             .map(Self)
             .ok_or_else(|| anyhow!("pixmap size does not match its data"))

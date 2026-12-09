@@ -3,6 +3,7 @@ use {
     super::{glyphs::GlyphRecorder, lines::PageText, raster::PageImage},
     anyhow::{Result, anyhow, ensure},
     hayro::{
+        PixmapSettings,
         RenderCache,
         RenderSettings,
         hayro_interpret::{
@@ -82,11 +83,11 @@ impl PdfPages {
             page,
             &RenderCache::new(),
             &InterpreterSettings::default(),
-            &RenderSettings {
-                x_scale: scale,
-                y_scale: scale,
+            &RenderSettings::default(),
+            &PixmapSettings {
+                x_scale:  scale,
+                y_scale:  scale,
                 bg_color: WHITE,
-                ..Default::default()
             },
         );
         PageImage::from_pixmap(pixmap)
