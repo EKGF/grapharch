@@ -286,7 +286,13 @@ mod tests {
         body.push_str("[^shared]: ");
         body.push_str(&"e".repeat(60 * 1024));
         body.push('\n');
-        let result = describe(&input, &page, &body, &BTreeMap::new());
+        let result = describe(
+            &input,
+            &page,
+            &body,
+            &BTreeMap::new(),
+            HeadingRule::Github,
+        );
         assert!(
             result.is_err(),
             "repeated definitions must obey the aggregate source budget"
