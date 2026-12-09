@@ -39,3 +39,11 @@ pub(super) use {
     umbrella::Umbrella,
     umbrella_error::UmbrellaError,
 };
+
+pub(super) async fn mkdocs_heading_anchors(
+    plan: &crate::publication::render::model::Plan,
+) -> anyhow::Result<bool> {
+    flag::Flag::new("mkdocsHeadingAnchors", false)
+        .read(plan, &plan.profile)
+        .await
+}

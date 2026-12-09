@@ -14,6 +14,7 @@ use {
         markup::html_escape as esc,
         model::{Plan, node, title},
     },
+    crate::publication::markdown::heading_ids::{HeadingIds, HeadingRule},
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term, vocab::xsd},
     std::{
@@ -79,6 +80,7 @@ pub(in crate::publication::render) struct Catalog {
     pub(super) decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
     pub(super) last_updated:       HashMap<String, revisions::PageDates>,
+    pub(super) heading_rule:       HeadingRule,
     /// The remote image allowlist and delivery of the target's profile.
     pub(super) remote_images:
         crate::publication::remote_image::RemoteImagePolicy,
@@ -96,10 +98,14 @@ impl Catalog {
         if page.asset {
             return Ok(());
         }
-        page.headings = super::markdown::headings(body)
-            .into_iter()
-            .map(|heading| heading.anchor)
-            .collect();
+        page.headings = super::markdown::headings(
+            body,
+            self.heading_rule,
+            &mut HeadingIds::default(),
+        )
+        .into_iter()
+        .map(|heading| heading.anchor)
+        .collect();
         retain_anchors(&mut page.headings, body)?;
         let contextual =
             super::super::content_blocks::enclosing(plan, &first, &last, body)
@@ -114,6 +120,15 @@ impl Catalog {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let started = Instant::now();
         let mut catalog = Self {
+            heading_rule:       if super::site_chrome::mkdocs_heading_anchors(
+                plan,
+            )
+            .await?
+            {
+                HeadingRule::Collapsed
+            } else {
+                HeadingRule::Github
+            },
             rustdoc:            Default::default(),
             chapters:           Default::default(),
             abbreviations:      plan.abbreviations.clone(),
@@ -162,7 +177,7 @@ impl Catalog {
         let mut first = None;
         let mut last = None;
         let mut bytes = 0;
-        let mut heading_counts: HashMap<String, usize> = HashMap::new();
+        let mut heading_ids = HeadingIds::default();
         while let Some(row) = rows.next().await? {
             let fragment = node(&row["fragment"])?;
             let metadata = metadata::Fragment::read(plan, fragment).await?;
@@ -192,27 +207,20 @@ impl Catalog {
                     )
                     .await?;
                 page_body.clear();
-                heading_counts.clear();
+                heading_ids = HeadingIds::default();
             }
             current = Some(owner.clone());
             first.get_or_insert_with(|| fragment.clone());
             last = Some(fragment.clone());
-            let mut first_anchor = None;
-            for heading in super::markdown::headings(&body) {
-                let slug =
-                    crate::publication::collect::page::slug(&heading.title);
-                let count = heading_counts.entry(slug.clone()).or_default();
-                let anchor = if *count == 0 {
-                    slug
-                } else {
-                    format!("{slug}-{count}")
-                };
-                *count += 1;
-                if first_anchor.is_none() {
-                    first_anchor = Some(anchor);
-                }
-            }
-            if let Some(anchor) = first_anchor {
+            if let Some(heading) = super::markdown::headings(
+                &body,
+                catalog.heading_rule,
+                &mut heading_ids,
+            )
+            .into_iter()
+            .next()
+            {
+                let anchor = heading.anchor;
                 ensure!(
                     catalog.fragment_anchors.len() <
                         crate::publication::limits::LINK_INDEX_ENTRIES,

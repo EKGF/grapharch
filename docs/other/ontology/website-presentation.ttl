@@ -601,3 +601,10 @@ ga:generatedSpecification a owl:DatatypeProperty ;
     dct:description "Marks a published specification that a zero-configuration build generated from an ontology rather than from authored specification definitions."@en ;
     rdfs:domain ga:PublishedSpecification ;
     rdfs:range xsd:boolean .
+
+ga:mkdocsHeadingAnchors a owl:DatatypeProperty ;
+    rdfs:label "MkDocs heading anchors"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Selects collapsed heading slugs for imported MkDocs websites. Other websites use GitHub-style heading anchors."@en ;
+    rdfs:domain ga:Profile ;
+    rdfs:range xsd:boolean .

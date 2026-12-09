@@ -251,6 +251,11 @@ The import does not evaluate JavaScript or TypeScript configuration, so it
 does not apply custom docs paths, sidebar scripts, plugins or slug overrides.
 MDX documents are reported as unsupported.
 
+Repository Markdown and Docusaurus use GitHub-style heading anchors.
+For example, `Gap 3 — Café` becomes `#gap-3--café`. Each space contributes
+a hyphen, and repeated headings receive numbered suffixes. Imported MkDocs
+sites keep GraphArch's existing collapsed anchors.
+
 A root `grapharch.ttl`, `project.ttl`, or `.grapharch/project.ttl` is read as
 configuration. If it declares only a `ga:SiteOverlay`, its theme, site
 registry, exclusions and disabled renderers are layered on this generated

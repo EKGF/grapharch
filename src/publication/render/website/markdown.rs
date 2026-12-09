@@ -1,53 +1,19 @@
 use {
     super::catalog::{Catalog, Page},
-    crate::publication::{collect::page::slug, reference::ReferenceClassifier},
+    crate::publication::{
+        markdown::heading_ids::HeadingIds,
+        reference::ReferenceClassifier,
+    },
     anyhow::{Result, ensure},
-    pulldown_cmark::{Event, Parser, Tag, TagEnd},
-    std::collections::HashMap,
+    pulldown_cmark::{Event, Tag, TagEnd},
 };
 
-pub(super) struct Heading {
-    pub title:  String,
-    pub anchor: String,
-    pub level:  usize,
-}
+mod heading_ids;
+pub(super) use heading_ids::{Heading, headings};
+
 pub(super) struct Content {
     pub html:     String,
     pub headings: Vec<Heading>,
-}
-pub(super) fn headings(body: &str) -> Vec<Heading> {
-    let events: Vec<_> =
-        Parser::new_ext(body, crate::publication::markdown::options())
-            .collect();
-    index(&events)
-}
-fn index(events: &[Event<'_>]) -> Vec<Heading> {
-    let mut headings = Vec::new();
-    let mut occurrences = HashMap::new();
-    for (i, event) in events.iter().enumerate() {
-        if let Event::Start(Tag::Heading { level, .. }) = event {
-            let mut title = String::new();
-            for event in &events[i + 1..] {
-                match event {
-                    Event::End(TagEnd::Heading(_)) => break,
-                    Event::Text(text) | Event::Code(text) => {
-                        title.push_str(text)
-                    },
-                    _ => {},
-                }
-            }
-            let base = slug(&title);
-            let occurrence = occurrences.entry(base.clone()).or_insert(0usize);
-            let anchor = if *occurrence == 0 {
-                base
-            } else {
-                format!("{base}-{occurrence}")
-            };
-            *occurrence += 1;
-            headings.push(Heading { title, anchor, level: *level as usize });
-        }
-    }
-    headings
 }
 pub(super) fn render(
     body: &str,
@@ -83,10 +49,14 @@ fn render_content(
         ),
         &|asset| catalog.pages.contains_key(asset),
     )?;
+    let headings = heading_ids::index(
+        &events,
+        catalog.heading_rule,
+        &mut HeadingIds::default(),
+    );
     if smart_symbols {
         super::smart_symbols::SmartSymbols::apply(&mut events);
     }
-    let headings = index(&events);
     let mut heading_index = 0;
     let mut image_presentations = Vec::new(); // bounded: one capped Markdown page.
     let mut unlinked = Vec::new(); // bounded: links of one capped Markdown page.

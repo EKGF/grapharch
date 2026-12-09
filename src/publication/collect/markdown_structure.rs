@@ -1,11 +1,15 @@
 //! Identify logical sections and examples in one Markdown document.
 use {
     super::source::FileInput,
-    crate::publication::{dataset::identity, term},
+    crate::publication::{
+        dataset::identity,
+        markdown::heading_ids::{HeadingIds, HeadingRule},
+        term,
+    },
     anyhow::{Result, ensure},
     oxrdf::{Literal, NamedNode, Quad},
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
-    std::collections::{BTreeMap, HashMap, HashSet},
+    std::collections::{BTreeMap, HashSet},
 };
 
 pub(super) fn fragment_hints(
@@ -38,6 +42,7 @@ pub(super) fn describe(
     page: &NamedNode,
     body: &str,
     fragments: &BTreeMap<String, NamedNode>,
+    heading_rule: HeadingRule,
 ) -> Result<Vec<Quad>> {
     let events: Vec<_> =
         Parser::new_ext(body, crate::publication::markdown::options())
@@ -49,7 +54,7 @@ pub(super) fn describe(
         0usize,
         String::from("introduction"),
     )];
-    let mut slugs = HashMap::new();
+    let mut slugs = HeadingIds::default();
     for (index, (event, range)) in events.iter().enumerate() {
         if let Event::Start(Tag::Heading { level, .. }) = event {
             let mut title = String::new();
@@ -62,14 +67,7 @@ pub(super) fn describe(
                     _ => {},
                 }
             }
-            let base = super::page::slug(&title);
-            let occurrence = slugs.entry(base.clone()).or_insert(0usize);
-            let slug = if *occurrence == 0 {
-                base
-            } else {
-                format!("{base}-{occurrence}")
-            };
-            *occurrence += 1;
+            let slug = slugs.next(&title, heading_rule);
             let start = if body[..range.start].trim().is_empty() {
                 sections.clear();
                 0

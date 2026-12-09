@@ -394,11 +394,17 @@ impl Collector for MarkdownFile {
         metadata.extend(repository_sections);
         if self.1.is_some() || !fragments.is_empty() {
             let page = subject.clone().unwrap_or_else(|| input.fragment_id());
+            let heading_rule = if self.7 || self.1.is_none() {
+                crate::publication::markdown::heading_ids::HeadingRule::Collapsed
+            } else {
+                crate::publication::markdown::heading_ids::HeadingRule::Github
+            };
             metadata.extend(super::markdown_structure::describe(
                 &input,
                 &page,
                 &display_body,
                 &fragments,
+                heading_rule,
             )?);
         }
         if let Some(root) = &self.1 {
