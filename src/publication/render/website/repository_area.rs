@@ -303,12 +303,17 @@ impl Area {
             let navigation = catalog.report_navigation(&id, prefix);
             let body = self.body(topic, software)?;
             let route = topic.route();
-            let metadata = header.metadata.route_head(
-                &header.title,
-                topic.title(),
-                &route,
-                Some(&self.summary(topic, software)),
-            )?;
+            let metadata = header
+                .metadata
+                .route_head(
+                    &header.title,
+                    topic.title(),
+                    &route,
+                    Some(&self.summary(topic, software)),
+                    stage,
+                    files,
+                )
+                .await?;
             let html = shell::render(plan, header, shell::Page {
                 report: true,
                 home: false,

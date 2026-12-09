@@ -4,6 +4,7 @@ use {
         super::{markup::html_escape as esc, model::Plan},
         catalog::{Catalog, Page},
         repository_area::Area,
+        social_card,
     },
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
@@ -53,9 +54,19 @@ impl Metadata {
         plan: &Plan,
         project: &str,
         page: &Page,
+        stage: &Path,
+        files: &mut Vec<String>,
     ) -> Result<String> {
-        let mut head =
-            self.route_head(project, &page.title, &page.route, None)?;
+        let mut head = self
+            .route_head(
+                project,
+                &page.title,
+                &page.route,
+                None,
+                stage,
+                files,
+            )
+            .await?;
         if let Some(description) = plan
             .source
             .optional_by(
@@ -82,12 +93,14 @@ impl Metadata {
         Ok(head)
     }
 
-    pub(super) fn route_head(
+    pub(super) async fn route_head(
         &self,
         project: &str,
         title: &str,
         route: &str,
         description: Option<&str>,
+        stage: &Path,
+        files: &mut Vec<String>,
     ) -> Result<String> {
         let mut head = format!(
             "<meta property=\"og:type\" content=\"website\"><meta \
@@ -102,6 +115,9 @@ impl Metadata {
                 "<link rel=\"canonical\" href=\"{canonical}\"><meta \
                  property=\"og:url\" content=\"{canonical}\">"
             ));
+            head.push_str(
+                &social_card::write(stage, base, project, title, files).await?,
+            );
         }
         if let Some(description) = description {
             Self::append_description(&mut head, description);

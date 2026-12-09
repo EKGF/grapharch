@@ -18,13 +18,23 @@ const SHELL: usize = 3 +
     1 +
     2 +
     16 +
-    (1 + crate::publication::repository::topic::Topic::ALL.len()) +
+    REPOSITORY_PAGES +
     1;
+const REPOSITORY_PAGES: usize =
+    1 + crate::publication::repository::topic::Topic::ALL.len();
 pub(in crate::publication::render) const MAX_ARTIFACTS: usize =
     // The common publisher adds its icon license and the companion PDF.
-    PAGES + ASSETS + PROJECTIONS + ALIASES + SHELL + 2;
+    PAGES +
+        ASSETS +
+        PROJECTIONS +
+        ALIASES +
+        SHELL +
+        PAGES +
+        REPOSITORY_PAGES +
+        2;
 pub(super) struct ArtifactBudget {
     selected: usize,
+    pages:    usize,
 }
 impl ArtifactBudget {
     pub fn new(
@@ -44,15 +54,24 @@ impl ArtifactBudget {
             projections <= PROJECTIONS,
             "website exceeds {PROJECTIONS}-projection budget"
         );
-        Ok(Self { selected: pages + assets + projections })
+        Ok(Self { selected: pages + assets + projections, pages })
     }
 
-    pub fn validate(&self, aliases: usize, total: usize) -> Result<()> {
+    pub fn validate(
+        &self,
+        aliases: usize,
+        cards: usize,
+        total: usize,
+    ) -> Result<()> {
+        ensure!(
+            cards <= self.pages + REPOSITORY_PAGES,
+            "website exceeds its social card budget"
+        );
         ensure!(
             aliases <= ALIASES,
             "website exceeds {ALIASES} route aliases"
         );
-        let semantic = self.selected + aliases;
+        let semantic = self.selected + aliases + cards;
         let shell = total.checked_sub(semantic).ok_or_else(|| {
             anyhow::anyhow!("website artifact inventory omits selected content")
         })?;
@@ -70,11 +89,21 @@ mod tests {
     fn retained_and_projected_representations_have_distinct_allowances()
     -> Result<()> {
         // The real Catalog has 210 authored pages and 193 interactive diagrams.
-        ArtifactBudget::new(210, 193, 193)?
-            .validate(0, 210 + 193 + 193 + SHELL)?;
+        ArtifactBudget::new(210, 193, 193)?.validate(
+            0,
+            0,
+            210 + 193 + 193 + SHELL,
+        )?;
         ArtifactBudget::new(PAGES, ASSETS, PROJECTIONS)?.validate(
             ALIASES,
-            PAGES + ASSETS + PROJECTIONS + ALIASES + SHELL,
+            PAGES + REPOSITORY_PAGES,
+            PAGES +
+                ASSETS +
+                PROJECTIONS +
+                ALIASES +
+                SHELL +
+                PAGES +
+                REPOSITORY_PAGES,
         )?;
         Ok(())
     }
@@ -88,9 +117,9 @@ mod tests {
         // the repository overview with its four topics, and the sidebar
         // script.
         let shell = 3 + 6 + 2 + 4 + 1 + 2 + 16 + 5 + 1;
-        ArtifactBudget::new(0, 0, 0)?.validate(0, shell)?;
+        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, shell)?;
         // Every declared chapter may have a quality report of its own.
-        ArtifactBudget::new(0, 0, 0)?.validate(0, SHELL)
+        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, SHELL)
     }
     #[test]
     fn every_producer_keeps_its_existing_hard_bound() {
@@ -98,8 +127,8 @@ mod tests {
         assert!(ArtifactBudget::new(0, ASSETS + 1, 0).is_err());
         assert!(ArtifactBudget::new(0, 0, PROJECTIONS + 1).is_err());
         let budget = ArtifactBudget::new(1, 1, 1).unwrap();
-        assert!(budget.validate(ALIASES + 1, ALIASES + 4).is_err());
-        assert!(budget.validate(0, 3 + SHELL + 1).is_err());
-        assert!(budget.validate(0, 2).is_err());
+        assert!(budget.validate(ALIASES + 1, 0, ALIASES + 4).is_err());
+        assert!(budget.validate(0, 0, 3 + SHELL + 1).is_err());
+        assert!(budget.validate(0, 0, 2).is_err());
     }
 }

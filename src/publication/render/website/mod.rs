@@ -43,6 +43,7 @@ mod site_chrome;
 mod site_link;
 mod site_registry;
 mod smart_symbols;
+mod social_card;
 mod software;
 mod specs_family;
 mod tab_routes;

@@ -203,7 +203,7 @@ when the original Markdown and RDF files are unavailable. The renderer streams
 one page at a time and rejects an index exceeding 32 MiB or 10,000 pages. Search
 results show at most 20 pages. Failed index loading is reported in the dialog.
 
-## Search metadata
+## Search metadata and social cards
 
 Use a short `description` in each Markdown page's frontmatter. The collector
 records it as `dct:description` in the documentation graph; HTML renders it as
@@ -222,6 +222,14 @@ the configured public domain when the same artifact is deployed as a preview.
 Imported MkDocs projects use `site_url` for this setting. Builds without a
 public URL leave out canonical URLs and the generated sitemap and robots file.
 Invalid public URLs fail publication.
+
+With a public URL configured, GraphArch also generates a 1200 × 630 PNG
+for each website page and adds an absolute `og:image` URL to its HTML.
+The image shows the project and page titles. Inline tab views share their
+canonical page's card. Publish the complete website output, including
+`social-cards/`, to GitHub Pages or another static host. Use the public HTTPS
+address, including the repository path for a GitHub Pages project site, so
+messaging clients can fetch both the page and its image.
 
 The sitemap lists indexable HTML pages, including pages hidden from navigation
 with `nav_exclude: true`. To keep a page reachable by direct link while leaving
