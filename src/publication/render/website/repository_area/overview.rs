@@ -88,12 +88,17 @@ impl Area {
         );
         let id = Self::overview_id(plan);
         let title = header.chapters.repository_label();
-        let metadata = header.metadata.route_head(
-            &header.title,
-            title,
-            Self::ROUTE,
-            None,
-        )?;
+        let metadata = header
+            .metadata
+            .route_head(
+                &header.title,
+                title,
+                Self::ROUTE,
+                None,
+                stage,
+                files,
+            )
+            .await?;
         let navigation = catalog.report_navigation(&id, prefix);
         let html = shell::render(plan, header, shell::Page {
             report: true,

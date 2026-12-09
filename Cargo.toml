@@ -62,6 +62,7 @@ typst-kit = { version = "0.15.1", default-features = false, features = ["embedde
 regex = "1.11.1"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 base64 = "0.23"
+resvg = { version = "0.47.0", default-features = false, features = ["text"] }
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 scraper = "0.29"
 html5ever = "0.40.1"

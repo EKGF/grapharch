@@ -88,6 +88,10 @@ pub(super) async fn write(
     }
     for (route, destination) in aliases {
         let file = format!("{route}index.html");
+        ensure!(
+            !super::social_card::owns(&route),
+            "route alias collides with reserved artifact directory: {route}"
+        );
         super::super::files::validate_artifact_path(&file)?;
         for other in files
             .iter()

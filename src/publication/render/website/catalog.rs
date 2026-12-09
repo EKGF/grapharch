@@ -397,14 +397,16 @@ impl Catalog {
         };
         super::super::files::validate_artifact_path(&artifact)?;
         ensure!(
-            !matches!(
-                artifact.as_str(),
-                "style.css" |
-                    "manifest.yaml" |
-                    "404.html" |
-                    ".nojekyll" |
-                    "sitemap.xml"
-            ) && !(artifact == "robots.txt" && !asset),
+            !super::social_card::owns(&artifact) &&
+                !matches!(
+                    artifact.as_str(),
+                    "style.css" |
+                        "manifest.yaml" |
+                        "404.html" |
+                        ".nojekyll" |
+                        "sitemap.xml"
+                ) &&
+                !(artifact == "robots.txt" && !asset),
             "website route collides with reserved artifact {artifact}"
         );
         ensure!(

@@ -92,12 +92,16 @@ impl PageWriter<'_> {
             .with_context(|| format!("failed to render {}", page.source))?;
             let tabs = super::tab_routes::slugs(&content.html)
                 .with_context(|| page.source.clone())?;
+            let metadata = header
+                .metadata
+                .head(plan, &header.title, page, stage, files)
+                .await?;
             self.write_document(
                 page,
                 page,
                 content,
                 fragments.len(),
-                (!tabs.is_empty()).then_some("./"),
+                &Self::tab_head(&metadata, (!tabs.is_empty()).then_some("./")),
                 files,
             )
             .await?;
@@ -106,7 +110,8 @@ impl PageWriter<'_> {
                 variant.route = format!("{}{slug}/", page.route);
                 let path = format!("{}index.html", variant.route);
                 ensure!(
-                    !catalog.routes.contains_key(&variant.route) &&
+                    !super::social_card::owns(&variant.route) &&
+                        !catalog.routes.contains_key(&variant.route) &&
                         !files.iter().any(|file| file == &path),
                     "inline tab route collides with a published artifact: \
                      {path}"
@@ -131,7 +136,7 @@ impl PageWriter<'_> {
                     &variant,
                     content,
                     fragments.len(),
-                    Some("../"),
+                    &Self::tab_head(&metadata, Some("../")),
                     files,
                 )
                 .await?;
@@ -143,13 +148,23 @@ impl PageWriter<'_> {
         Ok(())
     }
 
+    fn tab_head(metadata: &str, tab_base: Option<&str>) -> String {
+        let mut extra_head = metadata.to_owned();
+        if let Some(base) = tab_base {
+            extra_head.push_str(&format!(
+                "<meta name=\"grapharch-tab-base\" content=\"{base}\">"
+            ));
+        }
+        extra_head
+    }
+
     async fn write_document(
         self,
         canonical: &super::catalog::Page,
         page: &super::catalog::Page,
         mut content: markdown::Content,
         fragment_count: usize,
-        tab_base: Option<&str>,
+        extra_head: &str,
         files: &mut Vec<String>,
     ) -> Result<()> {
         let Self { plan, stage, catalog, header } = self;
@@ -242,13 +257,6 @@ impl PageWriter<'_> {
         } else {
             format!("<h1>{}</h1>", esc(&page.title))
         };
-        let mut extra_head =
-            header.metadata.head(plan, &header.title, canonical).await?;
-        if let Some(base) = tab_base {
-            extra_head.push_str(&format!(
-                "<meta name=\"grapharch-tab-base\" content=\"{base}\">"
-            ));
-        }
         let panels = project::panels(plan, id).await?;
         let presentation = project::Presentation::read(plan, id).await?;
         for anchor in
@@ -302,7 +310,7 @@ impl PageWriter<'_> {
             hero_background: hero_background.as_deref(),
             panels: &panels,
             presentation: &presentation,
-            extra_head: &extra_head,
+            extra_head,
             report: false,
             home: canonical.route.is_empty(),
             title: &page.title,

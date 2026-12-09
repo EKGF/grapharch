@@ -33,8 +33,9 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
     .await?;
     async_fs_io::write_bytes(
         input.path().join("guide.md"),
-        ("---\ntitle: Guide\ndescription: Practical guidance.\npermalink: \
-          /guide/\ngrapharch:\n  subject: urn:guide\n---\n[Home](index.md)\n")
+        ("---\ntitle: Guide & reference\ndescription: Practical \
+          guidance.\npermalink: /guide/\ngrapharch:\n  subject: \
+          urn:guide\n---\n[Home](index.md)\n")
             .as_ref(),
     )
     .await?;
@@ -101,6 +102,36 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
     assert!(guide.contains(
         "property=\"og:url\" content=\"https://example.org/project/guide/\""
     ));
+    assert!(guide.contains(
+        "property=\"og:image:alt\" content=\"Guide &amp; reference\""
+    ));
+    let mut cards = Vec::new();
+    for page in [&html, &guide] {
+        let head = page.split_once("</head>").unwrap().0;
+        let image = head
+            .split_once(
+                "property=\"og:image\" content=\"https://example.org/project/",
+            )
+            .expect("absolute social image in initial HTML")
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        assert!(image.starts_with("social-cards/"));
+        assert!(publication.manifest.files.iter().any(|file| file == image));
+        assert!(head.contains("property=\"og:image:alt\""));
+        let bytes = tokio::fs::read(publication.directory.join(image)).await?;
+        let png = image::load_from_memory_with_format(
+            &bytes,
+            image::ImageFormat::Png,
+        )?;
+        assert_eq!((png.width(), png.height()), (1200, 630));
+        cards.push(bytes);
+    }
+    assert_ne!(
+        cards[0], cards[1],
+        "page titles must change the image"
+    );
     let sitemap =
         tokio::fs::read_to_string(publication.directory.join("sitemap.xml"))
             .await?;

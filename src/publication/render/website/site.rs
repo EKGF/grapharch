@@ -374,8 +374,13 @@ pub(in crate::publication::render) async fn write(
     files.push(crate::publication::reference::RECORD_FILE.into());
     let before_aliases = files.len();
     redirects::write(plan, stage, &catalog, &mut files).await?;
+    let cards = files
+        .iter()
+        .filter(|file| super::social_card::owns(file))
+        .count();
     artifacts.validate(
         files.len() - before_aliases + tab_files,
+        cards,
         files.len(),
     )?;
     tracing::debug!(
