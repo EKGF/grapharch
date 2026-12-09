@@ -243,6 +243,14 @@ For an existing MkDocs repository, the same command reads `mkdocs.yml` or
 See [Import MkDocs sites](mkdocs.md) for supported constructs, explicit diagnostics,
 and the distinction between content import and theme reproduction.
 
+For a Docusaurus repository, `grapharch build` recognizes a root
+`docusaurus.config` file with a `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or
+`.cts` extension. It imports Markdown and local images from the
+conventional `docs/` directory and derives navigation from the files.
+The import does not evaluate JavaScript or TypeScript configuration, so it
+does not apply custom docs paths, sidebar scripts, plugins or slug overrides.
+MDX documents are reported as unsupported.
+
 A root `grapharch.ttl`, `project.ttl`, or `.grapharch/project.ttl` is read as
 configuration. If it declares only a `ga:SiteOverlay`, its theme, site
 registry, exclusions and disabled renderers are layered on this generated

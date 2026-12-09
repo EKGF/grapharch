@@ -105,6 +105,40 @@ impl Inventory {
         } else {
             std::env::current_dir()?.join(output)
         };
+        if let Some(docs) = docusaurus_docs(source).await? {
+            ensure!(
+                overlay.is_none(),
+                "a Docusaurus project cannot use ga:SiteOverlay; configure a \
+                 ga:Project"
+            );
+            let files = SourceWalk::new(&docs, |path| {
+                path.extension()
+                    .is_some_and(|ext| ext == "md" || ext == "mdx") ||
+                    crate::publication::collect::LocalImageFile::supported(
+                        path,
+                    )
+            })
+            .skipping(excluded)
+            .with_budget(budget)
+            .files()
+            .await?;
+            if let Some(path) = files
+                .iter()
+                .find(|path| path.extension().is_some_and(|ext| ext == "mdx"))
+            {
+                anyhow::bail!(
+                    "Docusaurus MDX is unsupported: {}",
+                    path.display()
+                );
+            }
+            return Ok(Self {
+                root: source.to_owned(),
+                files,
+                mkdocs: None,
+                mdbook: None,
+                python: false,
+            });
+        }
         let collect_python =
             match async_fs_io::symlink_metadata(source.join("pyproject.toml"))
                 .await
@@ -157,6 +191,47 @@ impl Inventory {
         })
     }
 }
+async fn docusaurus_docs(source: &Path) -> Result<Option<PathBuf>> {
+    let mut found = None;
+    for name in [
+        "docusaurus.config.js",
+        "docusaurus.config.ts",
+        "docusaurus.config.mts",
+        "docusaurus.config.cts",
+        "docusaurus.config.mjs",
+        "docusaurus.config.cjs",
+    ] {
+        let path = source.join(name);
+        match async_fs_io::symlink_metadata(&path).await {
+            Ok(metadata) => {
+                ensure!(
+                    metadata.is_file(),
+                    "Docusaurus configuration must be a regular file: {}",
+                    path.display()
+                );
+                ensure!(
+                    found.is_none(),
+                    "multiple Docusaurus configuration files exist"
+                );
+                found = Some(path);
+            },
+            Err(error)
+                if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
+            Err(error) => return Err(error.into()),
+        }
+    }
+    if found.is_none() {
+        return Ok(None);
+    }
+    let docs = source.join("docs");
+    ensure!(
+        async_fs_io::try_exists(&docs).await? &&
+            async_fs_io::symlink_metadata(&docs).await?.is_dir(),
+        "Docusaurus import requires a docs/ directory at the project root"
+    );
+    Ok(Some(docs))
+}
+
 /// The configuration file at a conventional location of `source`, if any.
 pub(super) async fn configuration(
     source: &Path,
