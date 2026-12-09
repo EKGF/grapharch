@@ -23,6 +23,7 @@ pub(super) struct Entry {
     pub placement:    NamedNode,
     pub title:        String,
     pub kind:         String,
+    pub adr_index:    bool,
     pub body:         String,
     pub format:       String,
     pub first:        bool,
@@ -47,22 +48,27 @@ pub(super) struct Entries {
 
 impl Entries {
     pub async fn new(plan: &Plan) -> Result<Self> {
-        Ok(Self {
-            rows:     plan.entries().await?,
+        Ok(Self::with_rows(plan.entries().await?))
+    }
+
+    fn with_rows(rows: crate::publication::dataset::Rows) -> Self {
+        Self {
+            rows,
             previous: None,
-            count:    0,
-            bytes:    0,
-            depths:   Default::default(),
+            count: 0,
+            bytes: 0,
+            depths: Default::default(),
             appendix: 0,
-            quality:  true,
-            omitted:  Vec::new(),
-        })
+            quality: true,
+            omitted: Vec::new(),
+        }
     }
 
     /// Entries for a PDF edition, which omits inline quality warnings when the
     /// profile turns its quality appendix off.
-    pub async fn for_pdf(plan: &Plan) -> Result<Self> {
-        let mut entries = Self::new(plan).await?;
+    pub async fn for_pdf(plan: &Plan, companion_pdf: bool) -> Result<Self> {
+        let mut entries =
+            Self::with_rows(plan.ordered_entries(companion_pdf).await?);
         entries.quality = plan.profile_flag("qualityAppendix").await?;
         use crate::publication::ontology_family::arrangement::{
             COVERAGE,
@@ -129,25 +135,42 @@ impl Entries {
             MAX_CONTENT_BYTES
         );
         let first = self.previous.as_ref() != Some(&placement);
-        let kind = plan.section_kind(&placement).await?;
+        let rank = match row.get("sectionRank") {
+            Some(oxrdf::Term::Literal(rank)) => rank.value().parse::<u8>()?,
+            None => 0,
+            _ => anyhow::bail!("invalid companion PDF section rank"),
+        };
+        let adr_index = rank == 2;
+        let adr_record = rank == 3;
+        let kind = match (adr_index, adr_record) {
+            (true, _) => "appendix".to_owned(),
+            (_, true) => "adr-record".to_owned(),
+            _ => plan.section_kind(&placement).await?,
+        };
         let depth = if first {
-            let depth = match plan
-                .source
-                .optional(&placement, "parentPlacement")
-                .await?
-            {
-                None => 1,
-                Some(oxrdf::Term::NamedNode(parent)) => {
-                    self.depths.get(&parent).ok_or_else(|| {
-                        anyhow::anyhow!(
-                            "parent placement must precede its selected \
-                             child: {parent}"
+            let depth = if adr_record {
+                2
+            } else {
+                match plan
+                    .source
+                    .optional(&placement, "parentPlacement")
+                    .await?
+                {
+                    None => 1,
+                    Some(oxrdf::Term::NamedNode(parent)) => {
+                        self.depths.get(&parent).ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "parent placement must precede its selected \
+                                 child: {parent}"
+                            )
+                        })? + 1
+                    },
+                    Some(_) => {
+                        anyhow::bail!(
+                            "parentPlacement must identify a placement"
                         )
-                    })? + 1
-                },
-                Some(_) => {
-                    anyhow::bail!("parentPlacement must identify a placement")
-                },
+                    },
+                }
             };
             ensure!(
                 depth <= 8,
@@ -174,7 +197,12 @@ impl Entries {
             body,
             kind,
             first,
-            contents: Contents::All,
+            contents: if adr_index || adr_record {
+                Contents::PlacementOnly
+            } else {
+                Contents::All
+            },
+            adr_index,
         };
         ensure!(
             entry.depth == 1 || entry.format != "text/html",
@@ -324,11 +352,17 @@ pub(super) async fn write_typst(
     let style = super::typst_entry::EntryStyle::read(plan).await?;
     let body_numbering = typst::body_numbering(plan).await?;
     let mut diagrams = false;
-    let mut entries = Entries::for_pdf(plan).await?;
+    let mut entries = Entries::for_pdf(plan, site.is_some()).await?;
     let quality = plan.profile_flag("qualityAppendix").await?;
+    let provenance = plan.show_pdf_provenance().await?;
+    let quality_appendices = u32::from(quality && !plan.quality.is_empty());
+    let generated_appendices = quality_appendices + u32::from(provenance);
+    let adr_tail = stage.join("adr-tail.typ");
+    let mut tail = None;
     let diagram_note = plan.profile_flag("diagramNote").await?;
     let class_diagrams = plan.profile_flag("classDiagrams").await?;
     let mut open = false;
+    let mut previous_adr_index = false;
     let mut main_started = false;
     let mut headings = super::companion_headings::CompanionHeadings::default();
     let contents = if site.is_some() {
@@ -337,19 +371,43 @@ pub(super) async fn write_typst(
         CompanionContents::default()
     };
     while let Some(mut entry) = entries.next(plan).await? {
-        if let Some(catalog) = site {
+        if let Some(catalog) = site &&
+            entry.contents == Contents::All
+        {
             entry.contents =
                 contents.for_page(&catalog.owner(&entry.fragment)?);
         }
         diagrams |= class_diagrams &&
             super::diagram_notes::contains(&entry.body, &entry.format);
+        if entry.first && entry.adr_index {
+            typst::end(&mut file, open).await?;
+            open = false;
+            tail = Some(BufWriter::new(File::create(&adr_tail).await?));
+        }
+        let appendix = entries.appendix +
+            if tail.is_some() {
+                generated_appendices
+            } else {
+                0
+            };
+        let output = tail.as_mut().unwrap_or(&mut file);
         if entry.first {
             if open {
-                typst::close(&mut file).await?;
+                typst::close(output).await?;
+            }
+            if previous_adr_index && !entry.adr_index {
+                // An authored index can have its own level-two headings.
+                // Start record numbering from the first slot in the appendix.
+                output
+                    .write_all(
+                        format!("#counter(heading).update(({appendix}, 0))\n")
+                            .as_bytes(),
+                    )
+                    .await?;
             }
             if entry.kind == "section" && !main_started {
-                file.write_all(body_numbering.as_bytes()).await?;
-                file.write_all(b"#counter(heading).update(0)\n").await?;
+                output.write_all(body_numbering.as_bytes()).await?;
+                output.write_all(b"#counter(heading).update(0)\n").await?;
                 main_started = true;
             }
             open = true;
@@ -382,21 +440,23 @@ pub(super) async fn write_typst(
             None
         };
         super::typst_entry::entry(
-            &mut file,
+            output,
             plan,
             &entry,
             &anchor,
             markdown.as_ref(),
-            (entries.appendix, &style),
+            (appendix, &style),
             diagnostics,
         )
         .await?;
+        previous_adr_index = entry.adr_index;
     }
-    typst::end(&mut file, open).await?;
+    typst::end(tail.as_mut().unwrap_or(&mut file), open).await?;
+    let authored_appendices = entries.appendix - u32::from(tail.is_some());
     super::quality::typst(
         &mut file,
         if quality { &plan.quality } else { &[] },
-        entries.appendix,
+        authored_appendices,
         &plan.quality_evidence,
     )
     .await?;
@@ -427,19 +487,25 @@ pub(super) async fn write_typst(
             .await?;
         }
     }
-    if plan.show_pdf_provenance().await? {
+    if provenance {
         plan.provenance
             .typst(
                 &mut file,
-                Some(
-                    entries.appendix +
-                        u32::from(quality && !plan.quality.is_empty()),
-                ),
+                Some(authored_appendices + quality_appendices),
             )
             .await?;
     }
     super::diagram_notes::append_typst(&mut file, diagrams && diagram_note)
         .await?;
+    // Diagram discovery includes ADRs, so append the deferred section only
+    // after all generated back matter has been written.
+    if let Some(mut tail) = tail {
+        tail.flush().await?;
+        drop(tail);
+        let mut section = File::open(&adr_tail).await?;
+        tokio::io::copy(&mut section, &mut file).await?;
+        async_fs_io::remove_file(&adr_tail).await?;
+    }
     file.flush().await?;
     Ok(())
 }

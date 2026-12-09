@@ -50,17 +50,21 @@ async fn build(overlay: Option<&str>) -> Result<Built> {
         std::fs::create_dir_all(source.join(".grapharch"))?;
         std::fs::write(source.join(".grapharch/project.ttl"), overlay)?;
     }
-    git(&source, &["init", "--quiet"])?;
-    git(&source, &["add", "."])?;
-    git(&source, &[
+    commit_fixture(&source)?;
+    build_prepared(root, source).await
+}
+
+fn commit_fixture(source: &Path) -> Result<()> {
+    git(source, &["init", "--quiet"])?;
+    git(source, &["add", "."])?;
+    git(source, &[
         "commit",
         "--quiet",
         "-m",
         "Light the lamp",
         "--date",
         "2026-05-04T10:00:00Z",
-    ])?;
-    build_prepared(root, source).await
+    ])
 }
 
 fn pages(built: &Built) -> Result<Vec<PageText>> {
@@ -90,6 +94,100 @@ fn entry<'a>(contents: &'a [String], title: &str) -> Option<&'a String> {
             .join(" ") ==
             title
     })
+}
+
+#[tokio::test]
+async fn decision_records_form_the_last_appendix_and_list_only_titles()
+-> Result<()> {
+    let (root, source) = prepare("companion-pdf")?;
+    tokio::fs::create_dir_all(source.join("adrs")).await?;
+    for (path, body) in [
+        (
+            "guide.md",
+            "# User guide\n\n## Routine procedure\n\nUse the guide.\n",
+        ),
+        (
+            "adrs/index.md",
+            "# Architecture decisions\n\n## Decision introduction\n\nThe \
+             decisions follow.\n",
+        ),
+        (
+            "adrs/0001-record.md",
+            "# Record a decision\n\n## Decision context\n\nDetailed decision \
+             text.\n",
+        ),
+        (
+            "adrs/0002-later.md",
+            "# Finish the job\n\n## Consequences\n\nThe second decision stays \
+             in the final part.\n",
+        ),
+    ] {
+        async_fs_io::write_bytes(source.join(path), body.as_bytes()).await?;
+    }
+    commit_fixture(&source)?;
+    let built = build_prepared(root, source).await?;
+    let home = page(&built.site(), "");
+    let selector = scraper::Selector::parse("a.site-pdf-download").unwrap();
+    let path = home
+        .select(&selector)
+        .next()
+        .context("missing PDF link")?
+        .value()
+        .attr("href")
+        .context("missing PDF href")?;
+    let pdf = PdfPages::read(tokio::fs::read(built.site().join(path)).await?)?;
+    let pages = (0..pdf.len())
+        .map(|index| pdf.text(index))
+        .collect::<Result<Vec<_>>>()?;
+    let listed = contents(&pages);
+    let guide = entry(&listed, "User guide").context("missing guide")?;
+    let licence =
+        entry(&listed, "LICENSE").context("missing licence appendix")?;
+    let quality = entry(&listed, "Quality issues")
+        .context("missing generated quality appendix")?;
+    let provenance = entry(&listed, "Document provenance")
+        .context("missing generated provenance appendix")?;
+    let index = entry(&listed, "Architecture decisions")
+        .context("missing ADR index")?;
+    let record =
+        entry(&listed, "Record a decision").context("missing decision")?;
+    let second_record =
+        entry(&listed, "Finish the job").context("missing second decision")?;
+    let position = |line| listed.iter().position(|item| item == line);
+    assert!(
+        position(guide) < position(licence) &&
+            position(licence) < position(quality) &&
+            position(quality) < position(provenance) &&
+            position(provenance) < position(index) &&
+            position(index) < position(record) &&
+            position(record) < position(second_record),
+        "{listed:?}"
+    );
+    assert!(licence.starts_with("A "), "{licence}");
+    assert!(provenance.starts_with("B "), "{provenance}");
+    assert!(index.starts_with("C "), "{index}");
+    assert!(record.starts_with("C.1 "), "{record}");
+    assert!(
+        second_record.starts_with("C.2 "),
+        "{second_record}"
+    );
+    assert!(entry(&listed, "Routine procedure").is_some());
+    assert!(entry(&listed, "Decision introduction").is_none());
+    assert!(entry(&listed, "Decision context").is_none());
+    assert!(entry(&listed, "Consequences").is_none());
+    assert!(
+        pdf.outline()?
+            .iter()
+            .any(|bookmark| bookmark.title.ends_with("Decision context"))
+    );
+    assert!(
+        lines(pages.last().context("missing final decision page")?)
+            .iter()
+            .any(|line| {
+                line.contains("The second decision stays in the final part.")
+            })
+    );
+    Ok(())
 }
 
 #[tokio::test]
