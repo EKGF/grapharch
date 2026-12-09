@@ -14,6 +14,7 @@ use {
         markup::html_escape as esc,
         model::{Plan, node, title},
     },
+    crate::publication::markdown::heading_ids::{HeadingIds, HeadingRule},
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term, vocab::xsd},
     std::{
@@ -79,7 +80,7 @@ pub(in crate::publication::render) struct Catalog {
     pub(super) decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
     pub(super) last_updated:       HashMap<String, revisions::PageDates>,
-    pub(super) heading_rule:       super::markdown::HeadingRule,
+    pub(super) heading_rule:       HeadingRule,
     /// The remote image allowlist and delivery of the target's profile.
     pub(super) remote_images:
         crate::publication::remote_image::RemoteImagePolicy,
@@ -99,8 +100,8 @@ impl Catalog {
         }
         page.headings = super::markdown::headings(
             body,
-            &self.heading_rule,
-            &mut super::markdown::HeadingIds::default(),
+            self.heading_rule,
+            &mut HeadingIds::default(),
         )
         .into_iter()
         .map(|heading| heading.anchor)
@@ -124,9 +125,9 @@ impl Catalog {
             )
             .await?
             {
-                super::markdown::HeadingRule::MkDocs
+                HeadingRule::Collapsed
             } else {
-                super::markdown::HeadingRule::github()?
+                HeadingRule::Github
             },
             rustdoc:            Default::default(),
             chapters:           Default::default(),
@@ -176,7 +177,7 @@ impl Catalog {
         let mut first = None;
         let mut last = None;
         let mut bytes = 0;
-        let mut heading_ids = super::markdown::HeadingIds::default();
+        let mut heading_ids = HeadingIds::default();
         while let Some(row) = rows.next().await? {
             let fragment = node(&row["fragment"])?;
             let metadata = metadata::Fragment::read(plan, fragment).await?;
@@ -206,14 +207,14 @@ impl Catalog {
                     )
                     .await?;
                 page_body.clear();
-                heading_ids = super::markdown::HeadingIds::default();
+                heading_ids = HeadingIds::default();
             }
             current = Some(owner.clone());
             first.get_or_insert_with(|| fragment.clone());
             last = Some(fragment.clone());
             if let Some(heading) = super::markdown::headings(
                 &body,
-                &catalog.heading_rule,
+                catalog.heading_rule,
                 &mut heading_ids,
             )
             .into_iter()

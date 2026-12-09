@@ -1,4 +1,6 @@
 //! Shared GitHub-flavoured Markdown parsing options for authored documentation.
+pub(crate) mod heading_ids;
+
 use pulldown_cmark::{Event, Options, Tag, TagEnd};
 
 pub(crate) fn options() -> Options {

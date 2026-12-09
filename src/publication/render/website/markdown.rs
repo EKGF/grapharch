@@ -1,12 +1,15 @@
 use {
     super::catalog::{Catalog, Page},
-    crate::publication::reference::ReferenceClassifier,
+    crate::publication::{
+        markdown::heading_ids::HeadingIds,
+        reference::ReferenceClassifier,
+    },
     anyhow::{Result, ensure},
     pulldown_cmark::{Event, Tag, TagEnd},
 };
 
 mod heading_ids;
-pub(super) use heading_ids::{Heading, HeadingIds, HeadingRule, headings};
+pub(super) use heading_ids::{Heading, headings};
 
 pub(super) struct Content {
     pub html:     String,
@@ -48,7 +51,7 @@ fn render_content(
     )?;
     let headings = heading_ids::index(
         &events,
-        &catalog.heading_rule,
+        catalog.heading_rule,
         &mut HeadingIds::default(),
     );
     if smart_symbols {
