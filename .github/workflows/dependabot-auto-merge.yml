@@ -1,43 +1,59 @@
 name: dependabot-auto-merge
 # Merge a Dependabot update only after Rust CI passed for its exact head
 # commit. main requires no status checks, so enabling auto-merge merged
-# immediately, red or green; this workflow waits for the CI verdict instead.
-on:
-  workflow_run:
-    workflows: ['Rust CI']
-    types: [completed]
+# immediately, red or green, and run-completion events may not trigger
+# workflows in this organisation; this job waits for the pull request's own CI.
+on: pull_request_target
 
+# actions: read lets the job read the pull request's Rust CI verdict.
 permissions:
+  actions: read
   contents: write
   pull-requests: write
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   merge:
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.actor.login == 'dependabot[bot]'
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
-      - name: Merge the update CI verified
+      # No checkout: only the pull request's number and head commit are used.
+      - name: Merge once Rust CI passed for the head commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -u -o pipefail
-          if ! number=$(gh pr list --head "$BRANCH" --state open --json number,author \
-              --jq '.[] | select(.author.login == "app/dependabot") | .number'); then
-            printf '::error::listing the pull request of %s failed\n' "$BRANCH" >&2
-            exit 1
-          fi
-          if [ -z "$number" ]; then
-            printf 'No open Dependabot pull request for %s; nothing to merge\n' "$BRANCH"
-            exit 0
-          fi
-          # A newer push has its own CI run; merge only the commit CI tested.
-          if ! gh pr merge "$number" --squash --match-head-commit "$HEAD_SHA"; then
-            printf '::error::merging #%s at %s failed\n' "$number" "$HEAD_SHA" >&2
-            exit 1
-          fi
+          # Rust CI usually starts within seconds; finishes within the hour.
+          for _ in $(seq 1 110); do
+            if ! verdict=$(gh run list --workflow "Rust CI" --commit "$HEAD_SHA" \
+                --event pull_request --limit 1 --json status,conclusion \
+                --jq '.[0] | "\(.status) \(.conclusion)"'); then
+              printf '::error::reading the Rust CI run of %s failed\n' "$HEAD_SHA" >&2
+              exit 1
+            fi
+            case "$verdict" in
+              'completed success')
+                if ! gh pr merge "$NUMBER" --squash --match-head-commit "$HEAD_SHA"; then
+                  printf '::error::merging #%s at %s failed\n' "$NUMBER" "$HEAD_SHA" >&2
+                  exit 1
+                fi
+                exit 0
+                ;;
+              completed\ *)
+                printf 'Rust CI for %s ended %s; not merging #%s\n' "$HEAD_SHA" "$verdict" "$NUMBER"
+                exit 0
+                ;;
+            esac
+            sleep 60
+          done
+          printf '::error::Rust CI for %s did not finish in time\n' "$HEAD_SHA" >&2
+          exit 1
