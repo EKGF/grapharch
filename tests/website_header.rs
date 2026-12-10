@@ -225,7 +225,16 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
                 &document,
                 "header .umbrella-projects li .umbrella-project-title"
             ),
-            ["GraphArch", "DPROD", "Triplify", "EKG Ontologies"]
+            [
+                "GraphArch",
+                "DPROD",
+                "Triplify",
+                "EKG Ontologies",
+                "Method",
+                "Catalog",
+                "Maturity Model",
+                "Principles"
+            ]
         );
         assert_eq!(
             texts(

@@ -232,7 +232,7 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
     ga:brandLogo <https://ekgf.org/ontology/grapharch/theme/ekgf#brand> ;
     ga:identityMark <https://ekgf.org/ontology/grapharch/theme/ekgf#omg> ;
     ga:headerLink <https://ekgf.org/ontology/grapharch/theme/ekgf#about>, <https://ekgf.org/ontology/grapharch/theme/ekgf#quadrants>, <https://ekgf.org/ontology/grapharch/theme/ekgf#resources>, <https://ekgf.org/ontology/grapharch/theme/ekgf#membership>, <https://ekgf.org/ontology/grapharch/theme/ekgf#contact>  ;
-    ga:umbrellaMember <https://ekgf.org/ontology/grapharch/theme/ekgf#member-grapharch>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-dprod>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-triplify>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-ekg-ontologies> .
+    ga:umbrellaMember <https://ekgf.org/ontology/grapharch/theme/ekgf#member-grapharch>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-dprod>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-triplify>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-ekg-ontologies>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-method>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-catalog>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-maturity>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-principles> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-grapharch> a ga:UmbrellaMember ; dct:title "GraphArch" ; ga:order 1 ;
     dct:description "Documentation, specification and PDF publishing from knowledge graphs" ;
     ga:url "https://ekgf.github.io/grapharch/" ; ga:repository <https://github.com/EKGF/grapharch> .
@@ -245,6 +245,18 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-ekg-ontologies> a ga:UmbrellaMember ; dct:title "EKG Ontologies" ; ga:order 4 ;
     dct:description "Ontologies for organising Enterprise Knowledge Graph use cases" ;
     ga:url "https://ekgf.github.io/ekg-ontologies/" ; ga:repository <https://github.com/EKGF/ekg-ontologies> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#member-method> a ga:UmbrellaMember ; dct:title "Method" ; ga:order 5 ;
+    dct:description "The Use Case Tree Method for designing and delivering enterprise knowledge graphs" ;
+    ga:url "https://method.ekgf.org/" ; ga:repository <https://github.com/EKGF/ekg-method> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#member-catalog> a ga:UmbrellaMember ; dct:title "Catalog" ; ga:order 6 ;
+    dct:description "A catalog of enterprise knowledge graph use cases" ;
+    ga:url "https://catalog.ekgf.org/use-case/client-360/" ; ga:repository <https://github.com/EKGF/ekg-catalog> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#member-maturity> a ga:UmbrellaMember ; dct:title "Maturity Model" ; ga:order 7 ;
+    dct:description "Assess and advance enterprise knowledge graph maturity" ;
+    ga:url "https://maturity.ekgf.org/" ; ga:repository <https://github.com/EKGF/ekg-maturity> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#member-principles> a ga:UmbrellaMember ; dct:title "Principles" ; ga:order 8 ;
+    dct:description "The principles behind enterprise knowledge graphs" ;
+    ga:url "https://principles.ekgf.org/principle/#10-principles" ; ga:repository <https://github.com/EKGF/ekg-principles> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#about> dct:title "About" ; ga:url "https://ekgf.org/about/" ; ga:order 1 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#quadrants> dct:title "Quadrants" ; ga:url "https://ekgf.org/quadrants/" ; ga:order 2 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#resources> dct:title "Resources" ; ga:url "https://ekgf.org/resources/" ; ga:order 3 .
