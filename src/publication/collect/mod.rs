@@ -50,6 +50,7 @@ mod source;
 pub(crate) mod source_checkout;
 mod tabular;
 mod text_asset;
+pub(crate) mod umbrella_source;
 mod w3c;
 
 use {

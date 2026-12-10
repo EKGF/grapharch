@@ -48,6 +48,29 @@ impl ChromeSources {
         Ok(None)
     }
 
+    /// The most specific subject declaring any of `properties`.
+    pub async fn nearest_of(
+        &self,
+        plan: &Plan,
+        properties: &[&str],
+    ) -> Result<Option<&NamedNode>> {
+        for subject in std::iter::once(&self.profile).chain(&self.themes) {
+            for property in properties {
+                if plan
+                    .source
+                    .objects(subject, property)
+                    .await?
+                    .next()
+                    .await?
+                    .is_some()
+                {
+                    return Ok(Some(subject));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     /// The most specific theme declaring `property`, ignoring the profile.
     pub async fn nearest_theme(
         &self,

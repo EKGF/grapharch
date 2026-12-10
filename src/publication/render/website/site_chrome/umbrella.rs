@@ -2,7 +2,8 @@
 //! identity, links and partner marks, and the member projects offered by the
 //! header's project switcher. The profile's `ga:umbrella`, else that of the
 //! nearest theme of its lineage, applies; a website without one keeps the
-//! single-bar header.
+//! single-bar header. A `ga:umbrellaSource` there instead names a hub's
+//! published umbrella document, which collection fetched and resolved.
 use {
     super::{
         chrome_sources::ChromeSources,
@@ -44,18 +45,49 @@ impl Umbrella {
         plan: &Plan,
         sources: &ChromeSources,
     ) -> Result<Option<Self>> {
-        let Some(subject) = sources.nearest(plan, "umbrella").await? else {
+        let Some(subject) = sources
+            .nearest_of(plan, &["umbrella", "umbrellaSource"])
+            .await?
+        else {
             return Ok(None);
         };
-        let mut rows = plan.source.objects(subject, "umbrella").await?;
-        let row = rows.next().await?.expect("declared umbrella");
+        let direct = Self::single(plan, subject, "umbrella").await?;
+        let umbrella = match (
+            direct,
+            Self::single(plan, subject, "umbrellaSource").await?,
+        ) {
+            (Some(_), Some(_)) => {
+                return Err(UmbrellaError::SelectedTwice(subject.clone()).into());
+            },
+            (Some(umbrella), None) => umbrella,
+            (None, Some(reference)) => {
+                // The umbrella source collector names the umbrella it read.
+                Self::single(plan, &reference, "umbrella")
+                    .await?
+                    .ok_or(UmbrellaError::SourceNotCollected(reference))?
+            },
+            (None, None) => unreachable!("the subject declares one of both"),
+        };
+        Self::of(plan, &umbrella).await.map(Some)
+    }
+
+    /// The subject's only IRI value of `property`, if it declares one.
+    async fn single(
+        plan: &Plan,
+        subject: &NamedNode,
+        property: &str,
+    ) -> Result<Option<NamedNode>> {
+        let mut rows = plan.source.objects(subject, property).await?;
+        let Some(row) = rows.next().await? else {
+            return Ok(None);
+        };
         if rows.next().await?.is_some() {
             return Err(UmbrellaError::Ambiguous(subject.clone()).into());
         }
-        let Term::NamedNode(umbrella) = &row["value"] else {
-            return Err(UmbrellaError::NotIdentified.into());
-        };
-        Self::of(plan, umbrella).await.map(Some)
+        match &row["value"] {
+            Term::NamedNode(node) => Ok(Some(node.clone())),
+            _ => Err(UmbrellaError::NotIdentified.into()),
+        }
     }
 
     async fn of(plan: &Plan, umbrella: &NamedNode) -> Result<Self> {

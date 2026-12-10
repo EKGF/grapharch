@@ -419,6 +419,22 @@ ga:UmbrellaMemberShape a sh:NodeShape ;
     sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
     sh:property [ sh:path ga:repository ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
 
+ga:UmbrellaSourceShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:UmbrellaSource."@en ;
+    sh:name "Umbrella source shape"@en ;
+    sh:targetClass ga:UmbrellaSource ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ;
+        sh:description "An http or https URL, or a path relative to the project source root without traversal."@en ] ;
+    sh:property [ sh:path ga:contentDigest ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ] ;
+    sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+
+ga:UmbrellaSourceSelectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:umbrellaSource."@en ;
+    sh:name "Umbrella source selection shape"@en ;
+    sh:targetSubjectsOf ga:umbrellaSource ;
+    sh:property [ sh:path ga:umbrellaSource ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:UmbrellaSource ] .
+
 ga:UmbrellaSelectionShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:umbrella."@en ;
     sh:name "Umbrella selection shape"@en ;

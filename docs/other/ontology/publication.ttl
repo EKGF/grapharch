@@ -1474,7 +1474,7 @@ ga:contentDigest a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
     dct:description "Records the lowercase hexadecimal SHA-256 digest of the complete observed source or decoded artifact bytes."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:RustSourceFile ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:CopiedSource ga:RustSourceFile ga:UmbrellaSource ) ] ;
     rdfs:range xsd:string .
 
 ga:contentSize a owl:DatatypeProperty ;
@@ -3785,9 +3785,26 @@ ga:umbrella a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Places a website in the project family whose parent strip and project switcher top its header."@en ;
     dct:description "Places a website in the project family whose parent strip and project switcher top its header."@en ;
-    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one, applies; a subject declares at most one. Declare the family once, on a shared theme, so member repositories do not copy it. Without an umbrella the website keeps its single-bar header. The EKGF and EKGF project skins support it; other skins reject it."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
+    skos:scopeNote "The profile's umbrella, else that of the nearest theme of its lineage declaring one or a ga:umbrellaSource, applies; a subject declares at most one, and not together with a ga:umbrellaSource. Declare the family once, on a shared theme or in a hub's published umbrella document, so member repositories do not copy it. Without an umbrella the website keeps its single-bar header. The EKGF and EKGF project skins support it; other skins reject it. On a ga:UmbrellaSource it names the umbrella read from the document: stated, it selects one of several; otherwise collection records the document's only umbrella."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ga:UmbrellaSource ) ] ;
     rdfs:range ga:Umbrella .
+
+ga:UmbrellaSource a owl:Class ;
+    rdfs:label "Umbrella source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A Turtle document, published by a family's hub site or kept in the project, that holds the ga:Umbrella its member websites show."@en ;
+    dct:description "A Turtle document, published by a family's hub site or kept in the project, that holds the ga:Umbrella its member websites show."@en ;
+    skos:scopeNote "Its ga:source is an http or https URL, fetched at every website build, or a path relative to the project source root without traversal. The document must declare exactly one ga:Umbrella unless the source names one with ga:umbrella, and may only describe that umbrella and the brand marks, header links and members it presents; at most 2 MiB and 4096 statements are read. An optional ga:contentDigest pins the document's SHA-256 digest. A failed fetch, a non-2xx response, invalid Turtle, a digest mismatch or invalid umbrella data fails the build; no built-in umbrella is substituted. The contribution's revision records the digest, and an unpinned source records it as ga:contentDigest."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:profile> a ga:Profile ; ga:theme ga:EkgfProjectTheme ;\n    ga:umbrellaSource <urn:example:family-source> .\n<urn:example:family-source> a ga:UmbrellaSource ;\n    ga:source \"https://hub.example/grapharch/umbrella.ttl\" ."@en .
+
+ga:umbrellaSource a owl:ObjectProperty ;
+    rdfs:label "Website umbrella source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Places a website in the project family described by an umbrella document a hub site publishes."@en ;
+    dct:description "Places a website in the project family described by an umbrella document a hub site publishes."@en ;
+    skos:scopeNote "It takes the place of ga:umbrella and follows the same precedence: the profile's, else that of the nearest theme of its lineage declaring either, applies. Only the umbrella data comes from the document; colours, fonts and layout remain those of the selected theme."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
+    rdfs:range ga:UmbrellaSource .
 
 ga:UmbrellaMember a owl:Class ;
     rdfs:label "Umbrella member"@en ;

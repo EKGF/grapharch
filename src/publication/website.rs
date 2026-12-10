@@ -286,6 +286,14 @@ pub(crate) async fn collect_with_configuration(
             concurrency,
         )
         .await?;
+        super::collect::umbrella_source::collect(
+            &source,
+            &dataset,
+            &writer,
+            project,
+            concurrency,
+        )
+        .await?;
 
         super::document::plantuml::document(&dataset, project, &writer).await?;
         let content = discovery::content_root(
