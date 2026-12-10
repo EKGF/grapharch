@@ -1691,6 +1691,7 @@ ga:pdfWorkers a owl:DatatypeProperty ; rdfs:label "PDF workers"@en ; rdfs:isDefi
 
 ga:pdfChapterPath a owl:DatatypeProperty ; rdfs:label "Companion PDF chapter path"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; rdfs:domain ga:Target ; rdfs:range xsd:string ;
+    skos:definition "Names a directory index.md relative to the website content root. The companion PDF places the directory's pages beneath that index."@en ;
     dct:description "Names a directory index.md relative to the website content root. The companion PDF places the directory's pages beneath that index."@en .
 
 ga:pdfTocDepth a owl:DatatypeProperty ; rdfs:label "Book PDF contents depth"@en ;
