@@ -30,7 +30,7 @@ pub struct RdfUrl {
     copy:      Option<std::path::PathBuf>,
 }
 
-fn checked_url(value: &str) -> Result<url::Url> {
+pub(super) fn checked_url(value: &str) -> Result<url::Url> {
     let url = url::Url::parse(value)?;
     ensure!(
         matches!(url.scheme(), "http" | "https") &&
@@ -41,6 +41,74 @@ fn checked_url(value: &str) -> Result<url::Url> {
         "RDF URL requires credential-free HTTP(S) without a fragment"
     );
     Ok(url)
+}
+
+/// GET one RDF document of `format` from a checked HTTP(S) URL: the
+/// response body as a byte stream, and the base IRI it resolves against after
+/// redirects. Callers bound the bytes they read from the stream.
+pub(super) async fn get(
+    url: &url::Url,
+    format: RdfFormat,
+) -> Result<(
+    url::Url,
+    futures::stream::BoxStream<'static, Result<Vec<u8>>>,
+)> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 3 {
+                attempt.error("RDF URL redirect limit exceeded")
+            } else if checked_url(attempt.url().as_str()).is_err() {
+                attempt.error("unsafe RDF URL redirect")
+            } else {
+                attempt.follow()
+            }
+        }))
+        .build()?;
+    let response = client
+        .get(url.clone())
+        .header(reqwest::header::ACCEPT, format.media_type())
+        .send()
+        .await?
+        .error_for_status()?;
+    ensure!(
+        response
+            .content_length()
+            .is_none_or(|size| size <= MAX_BYTES),
+        "RDF URL exceeds 8 MiB byte limit"
+    );
+    let mime = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .ok_or_else(|| {
+            anyhow::anyhow!("RDF URL response requires Content-Type")
+        })?
+        .to_str()?;
+    ensure!(
+        RdfFormat::from_media_type(mime) == Some(format) ||
+            matches!(
+                mime.split(';').next().unwrap_or(mime).trim(),
+                "text/plain" | "application/octet-stream"
+            ),
+        "RDF URL Content-Type disagrees with configured format"
+    );
+    ensure!(
+        response
+            .headers()
+            .get(reqwest::header::CONTENT_ENCODING)
+            .is_none_or(|value| value == "identity"),
+        "RDF URL uses unsupported content encoding"
+    );
+    let base = checked_url(response.url().as_str())?;
+    let body = response
+        .bytes_stream()
+        .map(|chunk| {
+            chunk
+                .map(|chunk| chunk.to_vec())
+                .map_err(anyhow::Error::from)
+        })
+        .boxed();
+    Ok((base, body))
 }
 
 impl RdfUrl {
@@ -71,70 +139,13 @@ impl RdfUrl {
         self
     }
 
-    /// The fetched response body as a byte stream, and the base IRI it
-    /// resolves against after redirects.
     async fn fetch(
         &self,
     ) -> Result<(
         url::Url,
         futures::stream::BoxStream<'static, Result<Vec<u8>>>,
     )> {
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(30))
-            .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                if attempt.previous().len() >= 3 {
-                    attempt.error("RDF URL redirect limit exceeded")
-                } else if checked_url(attempt.url().as_str()).is_err() {
-                    attempt.error("unsafe RDF URL redirect")
-                } else {
-                    attempt.follow()
-                }
-            }))
-            .build()?;
-        let response = client
-            .get(self.url.clone())
-            .header(reqwest::header::ACCEPT, self.format.media_type())
-            .send()
-            .await?
-            .error_for_status()?;
-        ensure!(
-            response
-                .content_length()
-                .is_none_or(|size| size <= MAX_BYTES),
-            "RDF URL exceeds 8 MiB byte limit"
-        );
-        let mime = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .ok_or_else(|| {
-                anyhow::anyhow!("RDF URL response requires Content-Type")
-            })?
-            .to_str()?;
-        ensure!(
-            RdfFormat::from_media_type(mime) == Some(self.format) ||
-                matches!(
-                    mime.split(';').next().unwrap_or(mime).trim(),
-                    "text/plain" | "application/octet-stream"
-                ),
-            "RDF URL Content-Type disagrees with configured format"
-        );
-        ensure!(
-            response
-                .headers()
-                .get(reqwest::header::CONTENT_ENCODING)
-                .is_none_or(|value| value == "identity"),
-            "RDF URL uses unsupported content encoding"
-        );
-        let base = checked_url(response.url().as_str())?;
-        let body = response
-            .bytes_stream()
-            .map(|chunk| {
-                chunk
-                    .map(|chunk| chunk.to_vec())
-                    .map_err(anyhow::Error::from)
-            })
-            .boxed();
-        Ok((base, body))
+        get(&self.url, self.format).await
     }
 
     /// The copy's bytes as a stream; its base IRI is the document URL.

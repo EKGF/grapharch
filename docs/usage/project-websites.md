@@ -115,6 +115,87 @@ and EKGF project skins present umbrellas; selecting one with another skin is
 an error. `ga:EkgfTheme` declares the EKGF family this way in the
 [theme catalogue](../other/ontology/themes.ttl).
 
+### A family published by its hub
+
+When the members of a family live in several repositories, keep the umbrella
+in one place: the family's hub site publishes it as a Turtle document, and
+every member website references that document with `ga:umbrellaSource`.
+Adding or renaming a member then means editing the hub's file. No member
+repository and no GraphArch release has to change.
+
+The hub's `umbrella.ttl` holds the umbrella exactly as above, with absolute
+IRIs:
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<https://hub.example/family#umbrella> a ga:Umbrella ; dct:title "Example" ;
+    ga:brandLogo <https://hub.example/family#brand> ;
+    ga:umbrellaMember <https://hub.example/family#tool>,
+        <https://hub.example/family#guide> .
+<https://hub.example/family#brand> a ga:BrandMark ; dct:title "Example" ;
+    ga:wordmark "Example" ; ga:url "https://hub.example/" ;
+    ga:image "https://hub.example/brand.svg" .
+<https://hub.example/family#tool> a ga:UmbrellaMember ; dct:title "Tool" ;
+    ga:order 1 ; dct:description "The example command-line tool" ;
+    ga:url "https://hub.example/tool/" ;
+    ga:repository <https://github.com/example/tool> .
+<https://hub.example/family#guide> a ga:UmbrellaMember ; dct:title "Guide" ;
+    ga:order 2 ; dct:description "How the example tools fit together" ;
+    ga:url "https://hub.example/guide/" ;
+    ga:repository <https://github.com/example/guide> .
+```
+
+Each member's profile names a `ga:UmbrellaSource` instead of a `ga:umbrella`:
+
+```turtle
+<urn:example:profile> a ga:Profile ; ga:theme ga:EkgfProjectTheme ;
+    ga:umbrellaSource <urn:example:family-source> .
+<urn:example:family-source> a ga:UmbrellaSource ;
+    ga:source "https://hub.example/grapharch/umbrella.ttl" .
+```
+
+The rules are:
+
+- `ga:source` is an `http` or `https` URL, fetched at every build, or a path
+  relative to the source root without `..`, such as
+  `".grapharch/umbrella.ttl"`, for offline builds and tests. Keep a local copy
+  in a hidden directory such as `.grapharch/`, so it is not also collected as
+  ordinary site data.
+- The document must declare exactly one `ga:Umbrella`. A hub publishing
+  several families in one document is supported if the reference names the
+  one it wants with `ga:umbrella <…>`.
+- The document may describe only its umbrellas and the brand marks, header
+  links and members they present. A statement about anything else, such as
+  the member's project or profile, fails the build rather than being dropped.
+  It is read up to 2 MiB and 4096 statements.
+- `ga:contentDigest "<sha256 hex>"` on the reference pins the document; a
+  different document fails the build. Without a pin the member follows the
+  hub's latest file.
+- Only the umbrella data comes from the document. Colours, fonts and layout
+  remain those of the profile's theme, and the member is still marked as
+  current through its project's `ga:repository`.
+- `ga:umbrellaSource` follows the same precedence as `ga:umbrella`, so a
+  profile's source replaces the umbrella of its theme, such as the EKGF
+  family of `ga:EkgfTheme`. Declaring both on one profile or theme is an
+  error.
+
+A failed download, a non-2xx response, invalid Turtle, a document without
+an umbrella, a digest mismatch or invalid umbrella data fails the build.
+GraphArch never falls back to a built-in umbrella. The build's knowledge
+graph records the document as a contribution of the reference. Its source is
+the URL or path, and its revision is `umbrella-source-v1:sha256:<digest>`.
+An unpinned reference also records the digest as `ga:contentDigest`, which
+an exported graph shows when choosing a pin. Exact-revision builds of
+[publication versions](publication-versions.md) do not fetch umbrella sources;
+a website referencing one fails there because no umbrella was collected.
+
+The hub publishes the file like any other static file of its site. For
+example, its deployment workflow can copy `.grapharch/umbrella.ttl` into the
+published `grapharch/` directory. The hub's own website can reference the same
+file by its local path.
+
 Use ordinary Markdown and the same page frontmatter as a documentation site.
 The content before the first level-two heading forms the hero. Level-two headings
 start sections; level-three headings within a section start cards. Deeper headings,
