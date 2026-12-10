@@ -14,7 +14,7 @@ homepage = "https://ekgf.github.io/grapharch/"
 async-fs-io = "0.2.17"
 owl-uml-class-diagram = "0.0.3"
 owl-uml-class-diagram-svg = "0.0.3"
-inference-engine = { version = "=0.1.0-alpha.24", default-features = false }
+inference-engine = { version = "=0.1.0-alpha.28", default-features = false }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
 oxrdfio = { version = "0.2.2", features = ["async-tokio"] }
@@ -62,7 +62,7 @@ typst-kit = { version = "0.15.1", default-features = false, features = ["embedde
 regex = "1.11.1"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 base64 = "0.23"
-resvg = { version = "0.47.0", default-features = false, features = ["text"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text"] }
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 scraper = "0.29"
 html5ever = "0.40.1"
