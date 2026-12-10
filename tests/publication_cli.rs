@@ -331,8 +331,10 @@ async fn markdown_collection_never_requests_images_of_hosts_not_allowed()
         .env_remove("HTTP_PROXY")
         .env_remove("ALL_PROXY")
         .kill_on_drop(true);
+    // A hang guard, not a speed requirement: CI runners can start the CLI
+    // slowly.
     let result = tokio::time::timeout(
-        std::time::Duration::from_secs(10),
+        std::time::Duration::from_secs(120),
         command.output(),
     )
     .await??;

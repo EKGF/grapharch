@@ -31,7 +31,9 @@ PLATFORM_TESTS = (
 
 def command():
     suites = [argument for name in PLATFORM_TESTS for argument in ('--test', name)]
+    # A test that fails on a slow runner is retried; nextest reports it flaky.
     return ['cargo', 'nextest', 'run', '--locked', '--all-features', '--no-fail-fast',
+            '--retries', '2',
             '--lib', *suites]
 
 

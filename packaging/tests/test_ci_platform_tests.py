@@ -22,6 +22,8 @@ class PlatformTests(unittest.TestCase):
         self.assertIn('--all-features', command)
         self.assertIn('--lib', command)
         self.assertIn('--no-fail-fast', command)
+        # A slow runner's timeout is retried, and reported as flaky.
+        self.assertEqual(command[command.index('--retries') + 1], '2')
         suites = [command[i + 1] for i, part in enumerate(command) if part == '--test']
         self.assertEqual(suites, list(platform.PLATFORM_TESTS))
 

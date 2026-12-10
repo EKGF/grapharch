@@ -104,6 +104,7 @@ class CandidateTests(unittest.TestCase):
             candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'remaining', True, 'f', partition='hash:2/3')
             command = run.call_args.args[0]
             self.assertEqual(command[command.index('--partition') + 1], 'hash:2/3')
+            self.assertEqual(command[command.index('--retries') + 1], '2')
             candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'remaining', True, 'f')
             self.assertNotIn('--partition', run.call_args.args[0])
         with self.assertRaisesRegex(ValueError, 'partition'):
