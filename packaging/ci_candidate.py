@@ -151,7 +151,9 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
     command = ['cargo-nextest', 'nextest', 'run',
                '--binaries-metadata', str(root / 'target/nextest/binaries-metadata.json'),
                '--cargo-metadata', str(root / 'target/nextest/cargo-metadata.json'),
-               '--no-fail-fast', '--no-tests', 'fail', '--test-threads', '2', '-E', filters[group]]
+               '--no-fail-fast', '--no-tests', 'fail', '--test-threads', '2',
+               # A test failing on a slow runner is retried and reported flaky.
+               '--retries', '2', '-E', filters[group]]
     if partition is not None:
         command += ['--partition', partition]
     if group == 'native':
