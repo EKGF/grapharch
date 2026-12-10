@@ -64,19 +64,24 @@ doc:ontology-profile a ga:Profile .
 
 # Explicit reference sources for the selected reused terms above.
 # Each build records the actual upstream commit or response digest in its KG.
+# www.omg.org refuses non-browser clients, so the OMG Commons ontologies come
+# from the pinned copies of the OMG Commons showcase, at the commit that added
+# them.
 doc:governance-source a ga:CollectorUse ;
     ga:collectorType ga:GitRdfFileCollector ;
     ga:source "https://github.com/EKGF/ekg-ontologies.git" ;
     ga:sourcePath "ekgf-artifact-governance.ttl" ;
     ga:gitRef "HEAD" .
 doc:party-role-source a ga:CollectorUse ;
-    ga:collectorType ga:RdfUrlCollector ;
-    ga:source "https://www.omg.org/spec/Commons/PartiesAndSituations/" ;
-    ga:format "application/rdf+xml" .
+    ga:collectorType ga:GitRdfFileCollector ;
+    ga:source "https://github.com/EKGF/grapharch.git" ;
+    ga:sourcePath "examples/omg-commons/sources/20250801/PartiesAndSituations.rdf" ;
+    ga:gitRef "a1e372d93770791ae3aa146893a888b6603b2b34" .
 doc:role-composition-source a ga:CollectorUse ;
-    ga:collectorType ga:RdfUrlCollector ;
-    ga:source "https://www.omg.org/spec/Commons/RolesAndCompositions/" ;
-    ga:format "application/rdf+xml" .
+    ga:collectorType ga:GitRdfFileCollector ;
+    ga:source "https://github.com/EKGF/grapharch.git" ;
+    ga:sourcePath "examples/omg-commons/sources/20230801/RolesAndCompositions.rdf" ;
+    ga:gitRef "a1e372d93770791ae3aa146893a888b6603b2b34" .
 doc:dublin-core-source a ga:CollectorUse ;
     ga:collectorType ga:RdfUrlCollector ;
     ga:source "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_terms.rdf" ;
