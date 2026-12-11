@@ -15,6 +15,9 @@ pub(super) enum Theme {
     EkgfProject,
     /// EKGF's documentation sites: identity row, tabs, EKGF footer.
     EkgfDocumentation,
+    /// The ekgf.org apex: the Repository shell with the EKGF identity, its
+    /// brand logo and identity marks in one header row.
+    EkgfSite,
 }
 
 impl Theme {
@@ -30,11 +33,25 @@ impl Theme {
             Builtin::Ekgf => Self::Ekgf,
             Builtin::EkgfProject => Self::EkgfProject,
             Builtin::EkgfDocumentation => Self::EkgfDocumentation,
+            Builtin::EkgfSite => Self::EkgfSite,
         };
         Ok((theme, lineage.selected().clone()))
     }
 
-    pub fn repository(self) -> bool { self == Self::Repository }
+    /// Whether the skin uses the Repository layout.
+    pub fn repository(self) -> bool {
+        matches!(self, Self::Repository | Self::EkgfSite)
+    }
+
+    /// Whether the Repository layout shows the organization identity in the
+    /// top bar, the brand logo in place of the wordmark and the identity
+    /// marks after the controls, instead of a row of its own.
+    pub fn inline_identity(self) -> bool { self == Self::EkgfSite }
+
+    /// Whether the skin bundles the Roboto font and the icon licenses.
+    fn bundles_brand(self) -> bool {
+        self.community() || self == Self::EkgfSite
+    }
 
     /// The selector of the skin's root, where theme tokens apply.
     pub fn root(self) -> &'static str {
@@ -68,6 +85,13 @@ impl Theme {
     pub fn css(self) -> &'static str {
         match self {
             Self::Repository => include_str!("project.css"),
+            Self::EkgfSite => {
+                concat!(
+                    include_str!("project.css"),
+                    "\n",
+                    include_str!("ekgf_site.css")
+                )
+            },
             Self::Ekgf => {
                 concat!(
                     include_str!("ekgf.css"),
@@ -124,6 +148,7 @@ impl Theme {
     pub fn body_attribute(self) -> &'static str {
         match self {
             Self::Repository => " class=\"theme-repository\"",
+            Self::EkgfSite => " class=\"theme-repository ekgf-site\"",
             Self::Ekgf => " class=\"theme-ekgf\"",
             Self::EkgfProject => " class=\"theme-ekgf project-website\"",
             Self::EkgfDocumentation => {
@@ -166,7 +191,7 @@ impl Theme {
         stage: &Path,
         files: &mut Vec<String>,
     ) -> Result<()> {
-        if !self.community() {
+        if !self.bundles_brand() {
             return Ok(());
         }
         async_fs_io::ensure_dir(stage.join("brand")).await?;

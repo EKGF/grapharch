@@ -59,6 +59,9 @@ beside the pages, or an image URL following the header link rules.
 
 A documentation site without identity or header links keeps its title,
 sections, search and repository link on one row.
+`ga:EkgfSiteTheme`, the ekgf.org website, keeps that single row with its
+identity: the brand logo and wordmark replace the title and the identity marks
+follow the controls.
 
 ## Project families
 
@@ -363,7 +366,7 @@ Select `grapharch.resource_sections: [articles-talks]` to present a level-two se
 
 Project pages use a left-aligned introduction by default. A campaign landing page opts into `grapharch.hero: landing`; `introduction` is the other supported value. These are semantic roles, with widths and typography supplied by the shared theme. All ordinary card grids share the same title, muted prose, padding, border and elevation system as feature cards. Resource lists retain their horizontal composition. Plain prose uses a narrower reading measure than card grids.
 
-`card_icons` can also identify a level-two section heading, for example an adoption step or a concept panel. Supported icons include the original network, file-json, git-branch, shield and book-open icons, plus triangle-alert, search, plug, users, megaphone, layers, store, cloud, rocket, folder-open, quote, package, database, file-box, sparkles, vote, circle-check, archive, clock, circle, github and arrow-right. Tones are `primary`, `accent` or `muted`. Decorative icons are bundled with their license and remain explicit source metadata.
+`card_icons` can also identify a level-two section heading, for example an adoption step or a concept panel. Supported icons include the original network, file-json, git-branch, shield and book-open icons, plus triangle-alert, search, plug, users, megaphone, layers, store, cloud, rocket, folder-open, quote, package, database, file-box, sparkles, vote, circle-check, archive, clock, circle, github, arrow-right, history, clock-plus, trending-up and lightbulb. Tones are `primary`, `accent` or `muted`. Decorative icons are bundled with their license and remain explicit source metadata.
 
 A card presentation may add `badge: Frozen` to show a short status badge beside the card title in the icon's tone. Naming the page title's anchor in `resource_sections` presents the cards directly after the introduction as a resource list. In a resource list, a card whose title is one link gets a trailing arrow and acts as that link, and a paragraph that is wholly emphasized becomes the card's small metadata line.
 
@@ -378,7 +381,7 @@ timeline_statuses:
 
 An undeclared status fails the build.
 
-Three more section presentations are selected by heading anchor. `callout_sections: [join-us]` presents a section as a call-to-action band on the accent colour, keeping its heading, prose, list and links-only action row; the first actions are solid and a final one of several is outlined. `term_sections: [standards]` presents a section's level-three cards as a term/definition list: each heading is a term in its card presentation's tone, a following wholly strong paragraph is its expansion, and the rest of the card is the definition beside it; a term heading that is one link makes the row that link. `compact_sections: [step-1, step-2]` gives sections a smaller heading and a tighter rhythm, so consecutive compact sections read as one section of steps. A section takes one of the callout, term, feature, resource or timeline presentations; compact combines with any of them. Links in a section's action row are marked as leading to another page or away from the site, as in cards.
+Three more section presentations are selected by heading anchor. `callout_sections: [join-us]` presents a section as a call-to-action band on the accent colour, keeping its heading, prose, list and links-only action row; the first actions are solid and a final one of several is outlined. `term_sections: [standards]` presents a section's level-three cards as a term/definition list: each heading is a term in its card presentation's tone, a following wholly strong paragraph is its expansion, and the rest of the card is the definition beside it; a term heading that is one link makes the row that link. `testimonial_sections: [testimonials]` presents a section's level-three cards as testimonials: each card opens with a quotation mark (the bundled `quote` icon, or the icon its `card_icons` entry names), then its block quotation, a rule, the person's heading and the attribution paragraph. `closing_sections: [what-is-it]` presents a section as the page's closing statement, its heading and prose centred in a reading measure on a tinted band; themes that do not style it keep it as an ordinary section. `compact_sections: [step-1, step-2]` gives sections a smaller heading and a tighter rhythm, so consecutive compact sections read as one section of steps. A section takes one of the callout, term, testimonial, closing, feature, resource or timeline presentations; compact combines with any of them. Links in a section's action row are marked as leading to another page or away from the site, as in cards.
 
 A publication inventory may declare its website root with `dcat:landingPage`. Versions beneath it then show their path relative to that root, such as `/spec/main`, while their links stay relative and correct.
 

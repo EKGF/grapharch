@@ -218,7 +218,10 @@ pub(super) fn render(
     let footer =
         super::repository_footer::RepositoryFooter { header, prefix }.html()?;
     let header_links = header.links.html(prefix);
-    let organization = if header.identity.is_empty() && header_links.is_empty()
+    let inline_identity =
+        header.theme.inline_identity() && !header.identity.is_empty();
+    let organization = if (inline_identity || header.identity.is_empty()) &&
+        header_links.is_empty()
     {
         String::new()
     } else {
@@ -226,16 +229,25 @@ pub(super) fn render(
             "<div class=\"repository-identity-row\">{brand}<nav \
              aria-label=\"{label}\">{header_links}</nav><div \
              class=\"identity-marks\">{marks}</div></div>",
-            brand = header.identity.brand_html(prefix),
+            brand = if inline_identity {
+                String::new()
+            } else {
+                header.identity.brand_html(prefix)
+            },
             label = esc(header.identity.organization().unwrap_or("Site")),
-            marks = header.identity.marks_html(prefix),
+            marks = if inline_identity {
+                String::new()
+            } else {
+                header.identity.marks_html(prefix)
+            },
         )
     };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{pdf}{source}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{pdf}{source}{marks}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),
         wordmark = match header.tagline.as_deref() {
+            _ if inline_identity => header.identity.brand_html(prefix),
             Some(tagline) =>
                 format!(
                     "<span class=\"repository-title\"><a \
@@ -258,6 +270,14 @@ pub(super) fn render(
         target = esc(plan.target.as_str()),
         extra = page.extra_head,
         source = header.repository,
+        marks = if inline_identity {
+            format!(
+                "<span class=\"identity-marks\">{}</span>",
+                header.identity.marks_html(prefix)
+            )
+        } else {
+            String::new()
+        },
         decorations = header.decorations.body_attributes(),
         linked_tabs = header.chrome.content_tabs_attribute(),
         pdf = header.pdf_download(prefix),

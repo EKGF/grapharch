@@ -483,7 +483,7 @@ ga:ProjectCardPresentationShape a sh:NodeShape ;
     sh:name "Project card presentation shape"@en ;
     sh:targetObjectsOf ga:cardPresentation ;
     sh:property [ sh:path ga:headingAnchor ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
-    sh:property [ sh:path ga:iconName ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("network" "file-json" "git-branch" "shield" "book-open" "triangle-alert" "search" "plug" "users" "megaphone" "layers" "store" "cloud" "rocket" "folder-open" "quote" "package" "database" "file-box" "sparkles" "vote" "circle-check") ] ;
+    sh:property [ sh:path ga:iconName ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("network" "file-json" "git-branch" "shield" "book-open" "triangle-alert" "search" "plug" "users" "megaphone" "layers" "store" "cloud" "rocket" "folder-open" "quote" "package" "database" "file-box" "sparkles" "vote" "circle-check" "archive" "clock" "circle" "github" "arrow-right" "history" "clock-plus" "twitter" "linkedin" "youtube" "trending-up" "lightbulb") ] ;
     sh:property [ sh:path ga:iconTone ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("primary" "accent") ] .
 
 ga:PageResourceSectionShape a sh:NodeShape ;
@@ -500,6 +500,16 @@ ga:PageTermSectionShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:termSection."@en ;
     sh:name "Page term section shape"@en ; sh:targetSubjectsOf ga:termSection ;
     sh:property [ sh:path ga:termSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageTestimonialSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:testimonialSection."@en ;
+    sh:name "Page testimonial section shape"@en ; sh:targetSubjectsOf ga:testimonialSection ;
+    sh:property [ sh:path ga:testimonialSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageClosingSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:closingSection."@en ;
+    sh:name "Page closing section shape"@en ; sh:targetSubjectsOf ga:closingSection ;
+    sh:property [ sh:path ga:closingSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
 
 ga:PageCompactSectionShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:compactSection."@en ;

@@ -210,6 +210,11 @@ ga:EkgfDocumentationTheme a ga:Theme ;
     dct:description "EKGF community identity for a documentation website in the arrangement of EKGF's Material for MkDocs sites: the EKGF logo, a centred site title, the OMG mark, top-level tabs and the EKGF documentation footer; PDF tokens are those of the reader theme."@en ;
     ga:baseTheme ga:ReaderTheme .
 
+ga:EkgfSiteTheme a ga:Theme ;
+    rdfs:label "EKGF site"@en ;
+    dct:description "The ekgf.org website itself: the EKGF logo and wordmark, the site's sections and the OMG mark in one header row, a gradient landing hero, Roboto, icon resource cards, testimonial cards, a closing statement band and the EKGF footer."@en ;
+    ga:baseTheme ga:ReaderTheme .
+
 ga:EkgfProjectTheme a ga:Theme ;
     rdfs:label "EKGF project"@en ;
     dct:description "EKGF community identity for a project website with project navigation."@en ;
@@ -292,6 +297,12 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
     dct:description "An initiative of the [Enterprise Knowledge Graph Forum (EKGF)](https://ekgf.org/), a Managed Community of the [Object Management Group (OMG)](https://www.omg.org/)." .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-credits> ga:order 2 ;
     dct:description "[Documentation home](./) · [EKGF identity credits](brand/NOTICE.txt) · [GraphArch license](https://github.com/EKGF/grapharch/blob/main/LICENSE)" .
+
+# The ekgf.org website shows the community identity in its single header row;
+# its sections are the site's own pages rather than the umbrella's links.
+ga:EkgfSiteTheme ga:brandLogo <https://ekgf.org/ontology/grapharch/theme/ekgf#brand> ;
+    ga:identityMark <https://ekgf.org/ontology/grapharch/theme/ekgf#omg> ;
+    ga:siteFooter <https://ekgf.org/ontology/grapharch/theme/ekgf#footer> .
 
 # EKGF documentation sites (principles, method, maturity, catalog) share the
 # community identity without the ekgf.org header links; their footer lists

@@ -18,6 +18,12 @@ pub(in crate::publication::render::website) struct Presentation {
     pub callouts:      Vec<String>,
     /// Sections whose cards are presented as a term/definition list.
     pub terms:         Vec<String>,
+    /// Sections whose cards are presented as testimonials: a quotation
+    /// mark, the quotation, then the person it is attributed to.
+    pub testimonials:  Vec<String>,
+    /// Sections presented as the page's closing statement: centred prose on
+    /// a tinted band.
+    pub closings:      Vec<String>,
     /// Sections sharing one tighter rhythm with adjacent compact sections.
     pub compacts:      Vec<String>,
     pub statuses:      BTreeMap<String, Marker>,
@@ -37,7 +43,34 @@ impl Presentation {
             self.resources.is_empty() &&
             self.timelines.is_empty() &&
             self.callouts.is_empty() &&
-            self.terms.is_empty())
+            self.terms.is_empty() &&
+            self.testimonials.is_empty() &&
+            self.closings.is_empty())
+    }
+
+    /// Fail when a section selects more than one of the exclusive
+    /// presentations; compact combines with any of them.
+    fn exclusive(&self) -> Result<()> {
+        // bounded: seven presentations of at most 32 sections each.
+        let mut seen = std::collections::BTreeSet::new();
+        for anchor in [
+            &self.features,
+            &self.resources,
+            &self.timelines,
+            &self.callouts,
+            &self.terms,
+            &self.testimonials,
+            &self.closings,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            ensure!(
+                seen.insert(anchor),
+                "section {anchor} has conflicting presentations"
+            );
+        }
+        Ok(())
     }
 }
 
@@ -83,6 +116,12 @@ impl Tone {
 }
 
 impl Marker {
+    /// The quotation mark a testimonial card shows unless its card
+    /// presentation names another icon.
+    pub fn quotation() -> Self {
+        Self { icon: "quote".to_owned(), tone: Tone::Primary }
+    }
+
     async fn read(plan: &Plan, binding: &NamedNode) -> Result<Self> {
         let icon = plan.source.text(binding, "iconName").await?;
         ensure!(
@@ -210,21 +249,16 @@ impl Presentation {
             anchors(plan, page, "calloutSection", "callout section").await?;
         value.terms =
             anchors(plan, page, "termSection", "term section").await?;
-        for anchor in value.callouts.iter().chain(&value.terms) {
-            ensure!(
-                !value.features.contains(anchor) &&
-                    !value.resources.contains(anchor) &&
-                    !value.timelines.contains(anchor),
-                "section {anchor} has conflicting presentations"
-            );
-        }
-        if let Some(anchor) = value
-            .callouts
-            .iter()
-            .find(|anchor| value.terms.contains(anchor))
-        {
-            anyhow::bail!("section {anchor} has conflicting presentations")
-        }
+        value.testimonials = anchors(
+            plan,
+            page,
+            "testimonialSection",
+            "testimonial section",
+        )
+        .await?;
+        value.closings =
+            anchors(plan, page, "closingSection", "closing section").await?;
+        value.exclusive()?;
         value.compacts =
             anchors(plan, page, "compactSection", "compact section").await?;
         let mut rows = plan.source.objects(page, "timelineStatus").await?;
@@ -311,6 +345,8 @@ pub(in crate::publication::render::website) fn icon_svg(
         "youtube" => Some(include_str!("icons/youtube.svg")),
         "history" => Some(include_str!("icons/history.svg")),
         "clock-plus" => Some(include_str!("icons/clock-plus.svg")),
+        "trending-up" => Some(include_str!("icons/trending-up.svg")),
+        "lightbulb" => Some(include_str!("icons/lightbulb.svg")),
         _ => None,
     }
 }

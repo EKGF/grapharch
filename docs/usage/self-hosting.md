@@ -54,6 +54,7 @@ A profile needs only the theme IRI to choose a bundled design:
 | --- | --- |
 | `ga:RepositoryTheme` — Repository | The dotenvage design: aligned header, resizable sidebar, wide responsive frame and shared footer. Works with or without software-project facts. |
 | `ga:EkgfDocumentationTheme` — EKGF documentation | EKGF and OMG identity, documentation tabs and the EKGF footer. |
+| `ga:EkgfSiteTheme` — EKGF site | The ekgf.org website: EKGF logo, sections and OMG mark in one header row, a gradient landing hero, Roboto and the EKGF footer. |
 | `ga:EkgfProjectTheme` — EKGF project | EKGF project and landing-page presentation. |
 | `ga:EkgfTheme` — EKGF | EKGF community presentation. |
 

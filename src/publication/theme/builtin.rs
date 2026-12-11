@@ -12,11 +12,12 @@ pub(crate) enum Builtin {
     Ekgf,
     EkgfProject,
     EkgfDocumentation,
+    EkgfSite,
 }
 
 impl Builtin {
     // bounded: the fixed catalogue.
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Reader,
         Self::Repository,
         Self::Specification,
@@ -24,6 +25,7 @@ impl Builtin {
         Self::Ekgf,
         Self::EkgfProject,
         Self::EkgfDocumentation,
+        Self::EkgfSite,
     ];
 
     fn local(self) -> &'static str {
@@ -35,6 +37,7 @@ impl Builtin {
             Self::Ekgf => "EkgfTheme",
             Self::EkgfProject => "EkgfProjectTheme",
             Self::EkgfDocumentation => "EkgfDocumentationTheme",
+            Self::EkgfSite => "EkgfSiteTheme",
         }
     }
 
@@ -47,7 +50,8 @@ impl Builtin {
                 Self::Repository |
                 Self::Ekgf |
                 Self::EkgfProject |
-                Self::EkgfDocumentation
+                Self::EkgfDocumentation |
+                Self::EkgfSite
         )
     }
 
