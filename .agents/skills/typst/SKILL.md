@@ -36,8 +36,7 @@ metadata, and style separate. Preserve source strings as data through the
 existing quoting boundary; do not evaluate collected text as Typst code.
 
 For Grapharch work, change maintained renderer/template/profile sources and
-regenerate. Generated `.typ` files and `typst_debug/` copies are evidence or
-scratch material, not the authoritative fix. A scratch document is useful for
+regenerate. Generated `.typ` files are evidence or scratch material, not the authoritative fix. A scratch document is useful for
 isolating a language issue, but must not replace native pipeline validation.
 
 ## Prove the result
