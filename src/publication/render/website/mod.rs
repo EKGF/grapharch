@@ -9,6 +9,7 @@ mod catalog;
 mod chapter_issues;
 mod chapters;
 mod documentation_header;
+mod external_redirects;
 mod footer_additions;
 mod gallery;
 mod header;

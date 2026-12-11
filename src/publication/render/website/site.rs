@@ -4,6 +4,7 @@ use {
     super::{
         budget,
         catalog::Catalog,
+        external_redirects,
         header::Header,
         header_links,
         interactive_svg,
@@ -374,6 +375,7 @@ pub(in crate::publication::render) async fn write(
     files.push(crate::publication::reference::RECORD_FILE.into());
     let before_aliases = files.len();
     redirects::write(plan, stage, &catalog, &mut files).await?;
+    external_redirects::write(plan, stage, &catalog, &mut files).await?;
     let cards = files
         .iter()
         .filter(|file| super::social_card::owns(file))

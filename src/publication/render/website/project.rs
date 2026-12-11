@@ -2,6 +2,7 @@
 //! headings.
 mod panels;
 mod presentation;
+mod section_style;
 mod sections;
 mod timeline;
 

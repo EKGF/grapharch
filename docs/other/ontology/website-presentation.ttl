@@ -60,12 +60,30 @@ ga:OutlineRegion a owl:NamedIndividual , ga:PageRegion ;
     skos:definition "The outline of the page's headings."@en ;
     dct:description "The outline of the page's headings."@en .
 
+ga:BreadcrumbRegion a owl:NamedIndividual , ga:PageRegion ;
+    rdfs:label "Breadcrumb trail"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The trail of links from the home page to the page."@en ;
+    dct:description "The trail of links from the home page to the page."@en .
+
+ga:PageDatesRegion a owl:NamedIndividual , ga:PageRegion ;
+    rdfs:label "Page dates"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The source dates shown at the end of the page."@en ;
+    dct:description "The source dates shown at the end of the page."@en .
+
+ga:NeighborsRegion a owl:NamedIndividual , ga:PageRegion ;
+    rdfs:label "Adjacent pages"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The links to the previous and next pages."@en ;
+    dct:description "The links to the previous and next pages."@en .
+
 ga:hiddenRegion a owl:ObjectProperty ;
     rdfs:label "Hidden region"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Hides a generated region on one website page."@en ;
     dct:description "Hides a generated region on one website page."@en ;
-    skos:scopeNote "Collected from the hide list of Markdown frontmatter, as written for Material for MkDocs: navigation and toc select ga:NavigationRegion and ga:OutlineRegion."@en ;
+    skos:scopeNote "Collected from the hide list of Markdown frontmatter, as written for Material for MkDocs: navigation, toc, path and footer select ga:NavigationRegion, ga:OutlineRegion, ga:BreadcrumbRegion and ga:NeighborsRegion. A page frame hides the regions it omits."@en ;
     rdfs:domain ga:Page ;
     rdfs:range ga:PageRegion .
 

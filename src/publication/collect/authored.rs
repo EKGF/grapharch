@@ -491,6 +491,16 @@ impl Collector for MarkdownFile {
             )? {
                 metadata.push(input.quad(&fragment, "heroIcon", icon));
             }
+            if let Some(frame) = frontmatter.grapharch.frame {
+                metadata.push(input.quad(&fragment, "pageFrame", frame.term()));
+                for region in frame.hidden_regions() {
+                    metadata.push(input.quad(
+                        &fragment,
+                        "hiddenRegion",
+                        region,
+                    ));
+                }
+            }
             for region in &frontmatter.hide {
                 if let Some(region) = region.term() {
                     metadata.push(input.quad(

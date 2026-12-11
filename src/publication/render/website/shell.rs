@@ -35,7 +35,8 @@ pub(super) struct Page<'a> {
 
 impl Page<'_> {
     pub(super) fn breadcrumb(&self, header: &Header) -> String {
-        if self.home || !header.chrome.breadcrumbs() {
+        if self.home || !header.chrome.breadcrumbs() || self.hidden.breadcrumb()
+        {
             return String::new();
         }
         let root = match self.breadcrumb_root {

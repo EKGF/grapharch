@@ -28,11 +28,9 @@ impl HiddenRegion {
         match self {
             Self::Navigation => Some(term("NavigationRegion")),
             Self::Toc => Some(term("OutlineRegion")),
-            Self::Title |
-            Self::Footer |
-            Self::Path |
-            Self::Tags |
-            Self::Feedback => None,
+            Self::Path => Some(term("BreadcrumbRegion")),
+            Self::Footer => Some(term("NeighborsRegion")),
+            Self::Title | Self::Tags | Self::Feedback => None,
         }
     }
 }

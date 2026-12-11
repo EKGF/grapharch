@@ -9,6 +9,7 @@
 use {
     super::{
         presentation::{Marker, Presentation},
+        section_style::Arrangement,
         timeline,
     },
     anyhow::Result,
@@ -65,6 +66,9 @@ pub(in crate::publication::render::website) fn sections(
         title: None,
         section: None,
         testimonial: false,
+        prose: false,
+        marked_links: false,
+        lead: None,
         card: None,
     };
     for element in root.child_elements() {
@@ -87,10 +91,11 @@ enum Kind {
     Terms,
 }
 
-/// The open card; a linked resource card closes with a trailing arrow.
+/// The open card; a linked resource card closes with a trailing arrow, and a
+/// linked card of a section with marked links with its link's icon.
 struct Card {
     resource: bool,
-    arrow:    bool,
+    arrow:    Option<&'static str>,
     /// A term row; `definition` once its definition column has opened.
     term:     Option<TermRow>,
 }
@@ -112,6 +117,12 @@ struct Builder<'a> {
     section:      Option<Kind>,
     /// Whether the open section presents its cards as testimonials.
     testimonial:  bool,
+    /// Whether the open section keeps level-three headings as prose.
+    prose:        bool,
+    /// Whether the open section marks its linked cards with the link's icon.
+    marked_links: bool,
+    /// Cards opened in a lead section, whose later cards share an aside.
+    lead:         Option<usize>,
     card:         Option<Card>,
 }
 
@@ -128,6 +139,19 @@ impl Builder<'_> {
                 {
                     self.output.push_str(&format!(
                         "<div class=\"project-section-heading\">{}{}</div>",
+                        style.marker.html(),
+                        element.html()
+                    ));
+                    return Ok(());
+                }
+            },
+            "h3" if self.prose => {},
+            "h4" => {
+                if let Some(style) =
+                    id.and_then(|id| self.presentation.icons.get(id))
+                {
+                    self.output.push_str(&format!(
+                        "<div class=\"project-subheading\">{}{}</div>",
                         style.marker.html(),
                         element.html()
                     ));
@@ -204,6 +228,7 @@ impl Builder<'_> {
     }
 
     fn open_section(&mut self, id: Option<&str>) {
+        self.close_aside();
         self.output.push_str(
             if self.section.is_some() {
                 "</div></section>"
@@ -242,6 +267,10 @@ impl Builder<'_> {
         if selected(&self.presentation.compacts) {
             classes.push_str(" project-section-compact");
         }
+        let style = id.and_then(|id| self.presentation.styles.get(id));
+        if let Some(style) = style {
+            classes.push_str(&style.classes());
+        }
         classes.push_str(match kind {
             Kind::Resources => " project-section-resources",
             Kind::Timeline => " project-section-timeline",
@@ -253,6 +282,19 @@ impl Builder<'_> {
         ));
         self.section = Some(kind);
         self.testimonial = selected(&self.presentation.testimonials);
+        self.prose = style
+            .is_some_and(|style| style.arrangement() == Arrangement::Prose);
+        self.marked_links = style.is_some_and(|style| style.marked_links());
+        self.lead = style
+            .is_some_and(|style| style.arrangement() == Arrangement::Lead)
+            .then_some(0);
+    }
+
+    /// Close the aside of a lead section's later cards, if open.
+    fn close_aside(&mut self) {
+        if self.lead.take().is_some_and(|cards| cards > 1) {
+            self.output.push_str("</div>");
+        }
     }
 
     fn open_card(&mut self, heading: ElementRef) {
@@ -275,7 +317,7 @@ impl Builder<'_> {
             ));
             self.card = Some(Card {
                 resource: false,
-                arrow:    false,
+                arrow:    None,
                 term:     Some(TermRow {
                     definition: false,
                     icon:       title_link(heading).then(|| link_icon(heading)),
@@ -285,13 +327,23 @@ impl Builder<'_> {
         }
         let linked = title_link(heading);
         let resource = self.section == Some(Kind::Resources);
-        self.output.push_str(
-            if linked {
-                "<div class=\"project-card project-card-linked\">"
-            } else {
-                "<div class=\"project-card\">"
-            },
-        );
+        if let Some(cards) = self.lead.as_mut() {
+            *cards += 1;
+            if *cards == 2 {
+                self.output
+                    .push_str("<div class=\"project-section-aside\">");
+            }
+        }
+        let surface = heading
+            .value()
+            .attr("id")
+            .and_then(|id| self.presentation.styles.get(id))
+            .map(|style| style.classes())
+            .unwrap_or_default();
+        self.output.push_str(&format!(
+            "<div class=\"project-card{}{surface}\">",
+            if linked { " project-card-linked" } else { "" }
+        ));
         match style {
             Some(style) => self.output.push_str(&style.marker.html()),
             None if self.testimonial => {
@@ -311,8 +363,25 @@ impl Builder<'_> {
             },
             None => self.output.push_str(&heading.html()),
         }
-        self.card =
-            Some(Card { resource, arrow: resource && linked, term: None });
+        self.card = Some(Card {
+            resource,
+            arrow: self.card_arrow(heading),
+            term: None,
+        });
+    }
+
+    /// The trailing icon of a card whose title is one link: an arrow in a
+    /// resource list, the link's own icon where the section marks links.
+    fn card_arrow(&self, heading: ElementRef) -> Option<&'static str> {
+        if !title_link(heading) {
+            None
+        } else if self.section == Some(Kind::Resources) {
+            Some(include_str!("icons/arrow-right.svg"))
+        } else if self.marked_links {
+            Some(link_icon(heading))
+        } else {
+            None
+        }
     }
 
     fn close_card(&mut self) {
@@ -331,11 +400,10 @@ impl Builder<'_> {
         if card.resource {
             self.output.push_str("</div>");
         }
-        if card.arrow {
+        if let Some(icon) = card.arrow {
             self.output.push_str(&format!(
                 "<span class=\"project-card-arrow\" \
-                 aria-hidden=\"true\">{}</span>",
-                include_str!("icons/arrow-right.svg")
+                 aria-hidden=\"true\">{icon}</span>"
             ));
         }
         self.output.push_str("</div>");
@@ -343,6 +411,7 @@ impl Builder<'_> {
 
     fn finish(mut self) -> String {
         self.close_card();
+        self.close_aside();
         self.output.push_str(
             if self.section.is_some() {
                 "</div></section>"

@@ -74,7 +74,7 @@ Material's presentation options become profile switches and footer content:
 | `copyright` | `dct:rights` of the profile, shown in the footer |
 | `pymdownx.smartsymbols`, `mdx_emdash`, `smarty` | `ga:smartSymbols true`: `---` and `--` as em and en dashes, arrows, ©, ®, ™, ±, ≠ and fractions outside code |
 | Page `icon` | `ga:heroIcon`: the bundled icon shown in the page's hero |
-| Page `hide: [navigation, toc]` | `ga:hiddenRegion` of the page: no sidebar or no outline on that page |
+| Page `hide: [navigation, toc, path, footer]` | `ga:hiddenRegion` of the page: no sidebar, outline, breadcrumb trail or previous/next links on that page |
 
 Other features are reported as warnings. Every page collected from Git shows
 its last update and creation as relative times, with the date in a tooltip. Theme options that

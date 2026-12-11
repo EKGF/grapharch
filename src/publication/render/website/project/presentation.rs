@@ -27,6 +27,8 @@ pub(in crate::publication::render::website) struct Presentation {
     /// Sections sharing one tighter rhythm with adjacent compact sections.
     pub compacts:      Vec<String>,
     pub statuses:      BTreeMap<String, Marker>,
+    /// Explicit section layouts by heading anchor.
+    pub styles:        BTreeMap<String, super::section_style::SectionStyle>,
     /// The hero's background image URL, as written.
     pub hero_image:    Option<String>,
     /// The hero's bundled icon shortcode.
@@ -45,7 +47,8 @@ impl Presentation {
             self.callouts.is_empty() &&
             self.terms.is_empty() &&
             self.testimonials.is_empty() &&
-            self.closings.is_empty())
+            self.closings.is_empty() &&
+            self.styles.is_empty())
     }
 
     /// Fail when a section selects more than one of the exclusive
@@ -261,6 +264,8 @@ impl Presentation {
         value.exclusive()?;
         value.compacts =
             anchors(plan, page, "compactSection", "compact section").await?;
+        value.styles =
+            super::section_style::SectionStyle::read_all(plan, page).await?;
         let mut rows = plan.source.objects(page, "timelineStatus").await?;
         while let Some(row) = rows.next().await? {
             ensure!(
@@ -347,6 +352,16 @@ pub(in crate::publication::render::website) fn icon_svg(
         "clock-plus" => Some(include_str!("icons/clock-plus.svg")),
         "trending-up" => Some(include_str!("icons/trending-up.svg")),
         "lightbulb" => Some(include_str!("icons/lightbulb.svg")),
+        "building-2" => Some(include_str!("icons/building-2.svg")),
+        "target" => Some(include_str!("icons/target.svg")),
+        "handshake" => Some(include_str!("icons/handshake.svg")),
+        "file-text" => Some(include_str!("icons/file-text.svg")),
+        "download" => Some(include_str!("icons/download.svg")),
+        "briefcase" => Some(include_str!("icons/briefcase.svg")),
+        "graduation-cap" => Some(include_str!("icons/graduation-cap.svg")),
+        "mail" => Some(include_str!("icons/mail.svg")),
+        "map-pin" => Some(include_str!("icons/map-pin.svg")),
+        "external-link" => Some(include_str!("icons/external-link.svg")),
         _ => None,
     }
 }
