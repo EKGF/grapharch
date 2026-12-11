@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+PDF_CONTROL_EXEMPT = frozenset({'EkgfSiteTheme'})
 THEMES = (
     ('repository', 'RepositoryTheme'), ('reader', 'ReaderTheme'),
     ('specification', 'SpecificationTheme'), ('overview', 'OverviewTheme'),
@@ -62,7 +63,8 @@ def build(output, engine, selected=None):
             with (site / pdf).open('rb') as stream:
                 if stream.read(5) != b'%PDF-':
                     raise ValueError(f'{theme}: missing valid PDF edition')
-            if pdf not in (site / 'index.html').read_text():
+            # The EKGF site theme reproduces ekgf.org, whose header has no PDF control.
+            if theme not in PDF_CONTROL_EXEMPT and pdf not in (site / 'index.html').read_text():
                 raise ValueError(f'{theme}: website does not link to its PDF')
             if not (destination / 'documentation.nq').is_file():
                 raise ValueError(f'{theme}: missing retained documentation graph')
