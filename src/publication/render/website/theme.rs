@@ -48,6 +48,32 @@ impl Theme {
     /// marks after the controls, instead of a row of its own.
     pub fn inline_identity(self) -> bool { self == Self::EkgfSite }
 
+    /// Whether the skin offers the light/dark colour scheme toggle.
+    pub fn color_scheme(self) -> bool {
+        self.community() || self == Self::EkgfSite
+    }
+
+    /// Whether the header offers the companion PDF; a marketing website
+    /// keeps its header to the site's sections.
+    pub fn pdf_control(self) -> bool { self != Self::EkgfSite }
+
+    /// Whether the footer may show the generator credit and build string.
+    pub fn generator_credit(self) -> bool { self != Self::EkgfSite }
+
+    /// Whether narrow windows fold the primary navigation into a menu
+    /// button.
+    pub fn navigation_menu(self) -> bool { self == Self::EkgfSite }
+
+    /// The separator between the page title and the site title in the
+    /// document title.
+    pub fn title_separator(self) -> &'static str {
+        if self == Self::EkgfSite {
+            " | "
+        } else {
+            " · "
+        }
+    }
+
     /// Whether the skin bundles the Roboto font and the icon licenses.
     fn bundles_brand(self) -> bool {
         self.community() || self == Self::EkgfSite
@@ -88,6 +114,8 @@ impl Theme {
             Self::EkgfSite => {
                 concat!(
                     include_str!("project.css"),
+                    "\n",
+                    include_str!("color_scheme.css"),
                     "\n",
                     include_str!("ekgf_site.css")
                 )
@@ -135,7 +163,7 @@ impl Theme {
     }
 
     pub fn prepaint(self) -> String {
-        if !self.community() {
+        if !self.color_scheme() {
             return String::new();
         }
         format!(
@@ -179,7 +207,11 @@ impl Theme {
                 )
             )
         };
-        let toggle = if self.community() { COLOR_TOGGLE } else { "" };
+        let toggle = if self.color_scheme() {
+            COLOR_TOGGLE
+        } else {
+            ""
+        };
         format!(
             "{menu}<div class=\"site-links\">{}{toggle}{}{}</div>",
             controls.search, controls.repository, controls.marks

@@ -1,4 +1,5 @@
-//! The generated regions one page hides, such as its sidebar or outline.
+//! The generated regions one page hides, such as its sidebar or outline, and
+//! the page frame it selects.
 use {
     crate::publication::{render::model::Plan, term},
     anyhow::{Result, bail},
@@ -9,6 +10,10 @@ use {
 pub(super) struct PageRegions {
     navigation: bool,
     outline:    bool,
+    breadcrumb: bool,
+    dates:      bool,
+    neighbors:  bool,
+    marketing:  bool,
 }
 
 impl PageRegions {
@@ -16,16 +21,29 @@ impl PageRegions {
         let mut regions = Self::default();
         let mut rows = plan.source.objects(page, "hiddenRegion").await?;
         while let Some(row) = rows.next().await? {
-            match &row["value"] {
-                Term::NamedNode(region)
-                    if *region == term("NavigationRegion") =>
-                {
-                    regions.navigation = true;
+            let Term::NamedNode(region) = &row["value"] else {
+                bail!("{page} hides a page region that is not a resource")
+            };
+            let flag = [
+                ("NavigationRegion", &mut regions.navigation),
+                ("OutlineRegion", &mut regions.outline),
+                ("BreadcrumbRegion", &mut regions.breadcrumb),
+                ("PageDatesRegion", &mut regions.dates),
+                ("NeighborsRegion", &mut regions.neighbors),
+            ]
+            .into_iter()
+            .find(|(name, _)| *region == term(name));
+            match flag {
+                Some((_, flag)) => *flag = true,
+                None => bail!("{page} hides unknown page region {region}"),
+            }
+        }
+        if let Some(frame) = plan.source.optional(page, "pageFrame").await? {
+            match &frame {
+                Term::NamedNode(frame) if *frame == term("MarketingFrame") => {
+                    regions.marketing = true;
                 },
-                Term::NamedNode(region) if *region == term("OutlineRegion") => {
-                    regions.outline = true;
-                },
-                other => bail!("{page} hides unknown page region {other}"),
+                other => bail!("{page} selects unknown page frame {other}"),
             }
         }
         Ok(regions)
@@ -36,4 +54,22 @@ impl PageRegions {
 
     /// Whether the page hides its outline of headings.
     pub(super) fn outline(self) -> bool { self.outline }
+
+    /// Whether the page hides its breadcrumb trail.
+    pub(super) fn breadcrumb(self) -> bool { self.breadcrumb }
+
+    /// Whether the page hides its source dates.
+    pub(super) fn dates(self) -> bool { self.dates }
+
+    /// Whether the page hides its previous and next page links.
+    pub(super) fn neighbors(self) -> bool { self.neighbors }
+
+    /// The body attribute of the page's frame, if it selects one.
+    pub(super) fn frame_attribute(self) -> &'static str {
+        if self.marketing {
+            " data-page-frame=\"marketing\""
+        } else {
+            ""
+        }
+    }
 }

@@ -302,7 +302,26 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
 # its sections are the site's own pages rather than the umbrella's links.
 ga:EkgfSiteTheme ga:brandLogo <https://ekgf.org/ontology/grapharch/theme/ekgf#brand> ;
     ga:identityMark <https://ekgf.org/ontology/grapharch/theme/ekgf#omg> ;
-    ga:siteFooter <https://ekgf.org/ontology/grapharch/theme/ekgf#footer> .
+    ga:siteFooter <https://ekgf.org/ontology/grapharch/theme/ekgf#site-footer> .
+# The ekgf.org footer: the site's documentation (without the generator), its
+# pages with the GitHub organization, the social icons, the content licence
+# and the copyright of the EDM Association.
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-footer> a ga:SiteFooter ;
+    ga:footerGroup <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-about>, <https://ekgf.org/ontology/grapharch/theme/ekgf#documentation-sites>, <https://ekgf.org/ontology/grapharch/theme/ekgf#site-resources>, <https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect> ;
+    ga:footerLicense <https://ekgf.org/ontology/grapharch/theme/ekgf#cc-by-sa> ;
+    ga:footerNote <https://ekgf.org/ontology/grapharch/theme/ekgf#site-copyright>, <https://ekgf.org/ontology/grapharch/theme/ekgf#site-initiative> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-resources> dct:title "Resources" ; ga:order 3 ;
+    ga:footerLink <https://ekgf.org/ontology/grapharch/theme/ekgf#res-about>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-membership>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-team>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-resources>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-contact>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-github> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#res-github> dct:title "GitHub" ; ga:url "https://github.com/EKGF" ; ga:iconName "github" ; ga:order 6 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect> dct:title "Connect" ; ga:order 4 ;
+    ga:footerLink <https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect-twitter>, <https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect-linkedin>, <https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect-github> .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect-twitter> dct:title "Twitter" ; ga:url "https://twitter.com/EKG_Foundation" ; ga:iconName "twitter" ; ga:order 1 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect-linkedin> dct:title "LinkedIn" ; ga:url "https://www.linkedin.com/company/EKGF" ; ga:iconName "linkedin" ; ga:order 2 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-connect-github> dct:title "GitHub" ; ga:url "https://github.com/EKGF" ; ga:iconName "github" ; ga:order 3 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-copyright> ga:order 1 ;
+    dct:description "Copyright © 2026 EDMCouncil Inc., d/b/a Enterprise Data Management Association (\"EDMA\")" .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#site-initiative> ga:order 2 ;
+    dct:description "An initiative of the Enterprise Knowledge Graph Forum (EKGF), a Managed Community of the Object Management Group (OMG)" .
 
 # EKGF documentation sites (principles, method, maturity, catalog) share the
 # community identity without the ekgf.org header links; their footer lists

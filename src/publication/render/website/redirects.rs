@@ -13,6 +13,50 @@ struct Destination {
     owner:  NamedNode,
     anchor: Option<String>,
 }
+/// The artifact file of a redirect at `route`, once it is known not to
+/// collide with a published artifact.
+pub(super) fn free_file(route: &str, files: &[String]) -> Result<String> {
+    let file = format!("{route}index.html");
+    ensure!(
+        !super::social_card::owns(route),
+        "route alias collides with reserved artifact directory: {route}"
+    );
+    super::super::files::validate_artifact_path(&file)?;
+    for other in files
+        .iter()
+        .map(String::as_str)
+        .chain(std::iter::once("manifest.yaml"))
+    {
+        ensure!(
+            file != other &&
+                !file.starts_with(&format!("{other}/")) &&
+                !other.starts_with(&format!("{file}/")),
+            "route alias collides with publication artifact: {file}"
+        );
+    }
+    Ok(file)
+}
+
+/// A static page that sends its reader to `target`, keeping the query and
+/// fragment, with a refresh and a link for readers without scripts.
+pub(super) fn page_html(target: &str, title: &str) -> Result<String> {
+    let quoted = serde_json::to_string(target)?;
+    let escaped = esc(target);
+    Ok(format!(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta \
+         name=\"viewport\" \
+         content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" \
+         content=\"noindex\"><title>Page moved</title><link rel=\"canonical\" \
+         href=\"{escaped}\"><script>const target=new \
+         URL({quoted},location.href);if(location.hash)target.hash=location.\
+         hash;if(location.search)target.search=location.search;location.\
+         replace(target.href);</script><meta http-equiv=\"refresh\" \
+         content=\"1;url={escaped}\"></head><body><p>This content has moved. \
+         <a href=\"{escaped}\">Continue to {}</a>.</p></body></html>",
+        esc(title)
+    ))
+}
+
 pub(super) async fn write(
     plan: &Plan,
     stage: &Path,
@@ -87,24 +131,7 @@ pub(super) async fn write(
         }
     }
     for (route, destination) in aliases {
-        let file = format!("{route}index.html");
-        ensure!(
-            !super::social_card::owns(&route),
-            "route alias collides with reserved artifact directory: {route}"
-        );
-        super::super::files::validate_artifact_path(&file)?;
-        for other in files
-            .iter()
-            .map(String::as_str)
-            .chain(std::iter::once("manifest.yaml"))
-        {
-            ensure!(
-                file != other &&
-                    !file.starts_with(&format!("{other}/")) &&
-                    !other.starts_with(&format!("{file}/")),
-                "route alias collides with publication artifact: {file}"
-            );
-        }
+        let file = free_file(&route, files)?;
         let page = &catalog.pages[destination.owner.as_str()];
         ensure!(
             !page.asset,
@@ -127,24 +154,7 @@ pub(super) async fn write(
                 .map(|anchor| format!("#{anchor}"))
                 .unwrap_or_default()
         );
-        let quoted = serde_json::to_string(&target)?;
-        let escaped = esc(&target);
-        let html = format!(
-            "<!doctype html><html lang=\"en\"><head><meta \
-             charset=\"utf-8\"><meta name=\"viewport\" \
-             content=\"width=device-width,initial-scale=1\"><meta \
-             name=\"robots\" content=\"noindex\"><title>Page \
-             moved</title><link rel=\"canonical\" \
-             href=\"{escaped}\"><script>const target=new \
-             URL({quoted},location.href);if(location.hash)target.\
-             hash=location.hash;if(location.search)target.search=location.\
-             search;location.replace(target.href);</script><meta \
-             http-equiv=\"refresh\" \
-             content=\"1;url={escaped}\"></head><body><p>This content has \
-             moved. <a href=\"{escaped}\">Continue to \
-             {}</a>.</p></body></html>",
-            esc(&page.title)
-        );
+        let html = page_html(&target, &page.title)?;
         let path = stage.join(&file);
         async_fs_io::ensure_dir(path.parent().expect("alias file has parent"))
             .await?;

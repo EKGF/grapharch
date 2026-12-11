@@ -13,6 +13,16 @@ use {
     anyhow::Result,
 };
 
+/// The button that shows the primary navigation in a narrow window; the
+/// theme's stylesheet hides it where the sections fit in the header.
+const NAVIGATION_MENU: &str =
+    "<button class=\"navigation-menu-toggle\" type=\"button\" \
+     aria-label=\"Site navigation\" aria-expanded=\"false\" \
+     onclick=\"this.setAttribute('aria-expanded',this.getAttribute('\
+     aria-expanded')!=='true')\"><svg viewBox=\"0 0 24 24\" fill=\"none\" \
+     stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" \
+     aria-hidden=\"true\"><path d=\"M4 6h16M4 12h16M4 18h16\"/></svg></button>";
+
 pub(super) fn render(
     plan: &Plan,
     header: &Header,
@@ -121,16 +131,18 @@ pub(super) fn render(
     };
     let body = presented.as_deref().unwrap_or(page.body);
     let trail = page.breadcrumb(header);
-    let neighbors =
-        if header.chrome.page_neighbors() && !page.previous_next.is_empty() {
-            format!(
-                "<nav class=\"page-neighbors\" aria-label=\"Adjacent \
-                 pages\">{}</nav>",
-                page.previous_next
-            )
-        } else {
-            String::new()
-        };
+    let neighbors = if header.chrome.page_neighbors() &&
+        !page.hidden.neighbors() &&
+        !page.previous_next.is_empty()
+    {
+        format!(
+            "<nav class=\"page-neighbors\" aria-label=\"Adjacent \
+             pages\">{}</nav>",
+            page.previous_next
+        )
+    } else {
+        String::new()
+    };
     let outline = if page.hidden.outline() || header.chrome.outline_in_sidebar()
     {
         ""
@@ -243,8 +255,23 @@ pub(super) fn render(
         )
     };
     Ok(format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title} · {title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{pdf}{source}{marks}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}{title_separator}{title}</title><meta name="generator" content="GraphArch"><meta name="grapharch-theme" content="{theme_iri}"><meta name="grapharch-page" content="{id}"><meta name="grapharch-revision" content="{revision}"><meta name="grapharch-target" content="{target}"><meta name="grapharch-fragment-count" content="{fragment_count}">{prepaint}{extra}<link rel="stylesheet" href="{prefix}style.css">{favicon}</head><body{body_attr}{frame_attribute}{band_attribute}{linked_tabs}{decorations}>{status_band}<div class="repository-site" data-repository-project="{project}" data-sidebar-width-property="--sidebar-width"{sidebar_state}><a class="skip-link" href="#main-content">Skip to content</a><header class="repository-header">{organization}<div class="repository-topbar">{wordmark}{primary_navigation}<div class="repository-controls">{search}{toggle}{pdf}{source}{marks}{menu}</div></div></header><div class="repository-frame">{sidebar}<div class="repository-content"><main id="main-content" tabindex="-1"><article>{trail}{heading}{body}</article>{gallery}{neighbors}</main>{outline}</div></div>{footer}{dialog}</div><script>{navigation_script}</script>{back_to_top}<script src="{prefix}sidebar-resize.js" defer></script></body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
+        title_separator = header.theme.title_separator(),
+        prepaint = header.theme.prepaint(),
+        frame_attribute = page.hidden.frame_attribute(),
+        toggle = if header.theme.color_scheme() {
+            super::theme::COLOR_TOGGLE
+        } else {
+            ""
+        },
+        menu = if header.theme.navigation_menu() &&
+            !primary_navigation.is_empty()
+        {
+            NAVIGATION_MENU
+        } else {
+            ""
+        },
         favicon = header.favicon.html(prefix),
         wordmark = match header.tagline.as_deref() {
             _ if inline_identity => header.identity.brand_html(prefix),
@@ -280,7 +307,11 @@ pub(super) fn render(
         },
         decorations = header.decorations.body_attributes(),
         linked_tabs = header.chrome.content_tabs_attribute(),
-        pdf = header.pdf_download(prefix),
+        pdf = if header.theme.pdf_control() {
+            header.pdf_download(prefix)
+        } else {
+            String::new()
+        },
         gallery = page.gallery,
         back_to_top = super::back_to_top::BackToTop::html(),
         navigation_script = include_str!("nav.js")

@@ -280,12 +280,23 @@ impl PageWriter<'_> {
                  level-two heading"
             );
         }
+        // A level-three anchor styles that card's surface.
+        for anchor in presentation.styles.keys() {
+            ensure!(
+                content.headings.iter().any(|h| {
+                    matches!(h.level, 1..=3) && h.anchor == *anchor
+                }),
+                "section style {anchor} is not the page title or a level-two \
+                 or level-three heading"
+            );
+        }
         for anchor in presentation.icons.keys() {
             ensure!(
                 content.headings.iter().any(|h| {
-                    matches!(h.level, 2 | 3) && h.anchor == *anchor
+                    matches!(h.level, 2..=4) && h.anchor == *anchor
                 }),
-                "card icon {anchor} is not a level-two or level-three heading"
+                "card icon {anchor} is not a level-two, level-three or \
+                 level-four heading"
             );
         }
         for anchor in &panels {
@@ -327,14 +338,23 @@ impl PageWriter<'_> {
             breadcrumbs: &breadcrumbs,
             trail_label: None,
             heading: &heading,
-            body: &match self.catalog.last_updated.get(&page.source) {
+            body: &match self
+                .catalog
+                .last_updated
+                .get(&page.source)
+                .filter(|_| !hidden.dates())
+            {
                 Some(date) => {
                     format!("{}{}", content.html, date.html())
                 },
                 None => content.html.clone(),
             },
             gallery: &gallery.html,
-            previous_next: &previous_next,
+            previous_next: if hidden.neighbors() {
+                ""
+            } else {
+                &previous_next
+            },
             outline: &page_outline,
         })?;
         let output = stage.join(format!("{}index.html", page.route));

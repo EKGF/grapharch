@@ -29,6 +29,9 @@ pub(super) struct Hints {
     pub fragments:        BTreeMap<String, String>,
     #[serde(default)]
     pub showcase_gallery: bool,
+    /// The page frame, such as `marketing`: full width, without the
+    /// generated sidebar, outline, breadcrumb, dates or adjacent pages.
+    pub frame:            Option<PageFrame>,
     #[serde(default)]
     panel_sections:       Vec<String>,
     #[serde(default)]
@@ -51,6 +54,65 @@ pub(super) struct Hints {
     card_icons:           BTreeMap<String, CardIcon>,
     #[serde(default)]
     timeline_statuses:    BTreeMap<String, Marker>,
+    #[serde(default)]
+    section_styles:       BTreeMap<String, SectionStyle>,
+}
+
+/// A page frame a page may select.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum PageFrame {
+    /// A full-width marketing page: no sidebar, outline, breadcrumb, page
+    /// dates or adjacent-page links.
+    Marketing,
+}
+
+impl PageFrame {
+    /// The `ga:PageFrame` individual.
+    pub(super) fn term(self) -> NamedNode {
+        match self {
+            Self::Marketing => crate::publication::term("MarketingFrame"),
+        }
+    }
+
+    /// The generated regions the frame omits.
+    pub(super) fn hidden_regions(self) -> [NamedNode; 5] {
+        match self {
+            Self::Marketing => {
+                [
+                    "NavigationRegion",
+                    "OutlineRegion",
+                    "BreadcrumbRegion",
+                    "PageDatesRegion",
+                    "NeighborsRegion",
+                ]
+                .map(crate::publication::term)
+            },
+        }
+    }
+}
+
+/// The layout of one heading-identified section; every field is optional
+/// and validated by the website renderer.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SectionStyle {
+    /// Card columns on wide screens, 1–4.
+    columns:      Option<u8>,
+    /// `plain` or `disc` list markers inside the section's cards.
+    lists:        Option<String>,
+    /// `grid`, `lead` (the first card spans two columns beside the others)
+    /// or `prose` (level-three headings stay headings).
+    arrangement:  Option<String>,
+    /// `buttons`, full-width `block` buttons or `links` for link-only
+    /// paragraphs in cards.
+    card_actions: Option<String>,
+    /// `muted` panel or `accent` gradient callout.
+    surface:      Option<String>,
+    /// On the page title's section: a `narrow` or `centered` introduction.
+    intro:        Option<String>,
+    /// `marked`: linked cards end with their link's icon.
+    card_links:   Option<String>,
 }
 
 /// The icon, tone and optional badge of one heading-identified card.
@@ -135,6 +197,35 @@ impl Hints {
             ];
             if let Some(badge) = &icon.badge {
                 values.push(("badgeLabel", badge.as_str()));
+            }
+            Self::literals(input, &binding, &mut quads, &values);
+        }
+        ensure!(
+            self.section_styles.len() <= BINDINGS,
+            "page exceeds {BINDINGS} section styles"
+        );
+        for (anchor, style) in &self.section_styles {
+            let binding = Self::binding(
+                input,
+                fragment,
+                &mut quads,
+                ("section-style", "sectionStyle"),
+                anchor,
+            );
+            let columns = style.columns.map(|columns| columns.to_string());
+            let mut values = vec![("headingAnchor", anchor.as_str())];
+            for (predicate, value) in [
+                ("columnCount", columns.as_deref()),
+                ("listMarker", style.lists.as_deref()),
+                ("cardArrangement", style.arrangement.as_deref()),
+                ("cardActionStyle", style.card_actions.as_deref()),
+                ("sectionSurface", style.surface.as_deref()),
+                ("introductionMeasure", style.intro.as_deref()),
+                ("cardLinkMarker", style.card_links.as_deref()),
+            ] {
+                if let Some(value) = value {
+                    values.push((predicate, value));
+                }
             }
             Self::literals(input, &binding, &mut quads, &values);
         }
