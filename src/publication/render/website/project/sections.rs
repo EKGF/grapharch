@@ -7,7 +7,10 @@
 //! section; naming the page title's anchor as a resource section presents
 //! them as a resource list.
 use {
-    super::{presentation::Presentation, timeline},
+    super::{
+        presentation::{Marker, Presentation},
+        timeline,
+    },
     anyhow::Result,
     scraper::{ElementRef, Html},
 };
@@ -61,6 +64,7 @@ pub(in crate::publication::render::website) fn sections(
         ),
         title: None,
         section: None,
+        testimonial: false,
         card: None,
     };
     for element in root.child_elements() {
@@ -106,6 +110,8 @@ struct Builder<'a> {
     /// The page title's anchor, once seen.
     title:        Option<String>,
     section:      Option<Kind>,
+    /// Whether the open section presents its cards as testimonials.
+    testimonial:  bool,
     card:         Option<Card>,
 }
 
@@ -227,6 +233,12 @@ impl Builder<'_> {
         if selected(&self.presentation.callouts) {
             classes.push_str(" project-section-callout");
         }
+        if selected(&self.presentation.testimonials) {
+            classes.push_str(" project-section-testimonials");
+        }
+        if selected(&self.presentation.closings) {
+            classes.push_str(" project-section-closing");
+        }
         if selected(&self.presentation.compacts) {
             classes.push_str(" project-section-compact");
         }
@@ -240,6 +252,7 @@ impl Builder<'_> {
             "<section class=\"{classes}\"><div class=\"project-container\">"
         ));
         self.section = Some(kind);
+        self.testimonial = selected(&self.presentation.testimonials);
     }
 
     fn open_card(&mut self, heading: ElementRef) {
@@ -279,8 +292,12 @@ impl Builder<'_> {
                 "<div class=\"project-card\">"
             },
         );
-        if let Some(style) = style {
-            self.output.push_str(&style.marker.html());
+        match style {
+            Some(style) => self.output.push_str(&style.marker.html()),
+            None if self.testimonial => {
+                self.output.push_str(&Marker::quotation().html())
+            },
+            None => {},
         }
         if resource {
             self.output.push_str("<div class=\"project-card-content\">");

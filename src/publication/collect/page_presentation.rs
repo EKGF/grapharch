@@ -42,6 +42,10 @@ pub(super) struct Hints {
     #[serde(default)]
     term_sections:        Vec<String>,
     #[serde(default)]
+    testimonial_sections: Vec<String>,
+    #[serde(default)]
+    closing_sections:     Vec<String>,
+    #[serde(default)]
     compact_sections:     Vec<String>,
     #[serde(default)]
     card_icons:           BTreeMap<String, CardIcon>,
@@ -96,6 +100,8 @@ impl Hints {
             ("timelineSection", &self.timeline_sections),
             ("calloutSection", &self.callout_sections),
             ("termSection", &self.term_sections),
+            ("testimonialSection", &self.testimonial_sections),
+            ("closingSection", &self.closing_sections),
             ("compactSection", &self.compact_sections),
         ] {
             ensure!(

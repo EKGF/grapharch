@@ -1,0 +1,64 @@
+/* EKGF site: the ekgf.org website on the Repository shell. One header row
+   carries the EKGF brand, the site's sections and the OMG mark; landing pages
+   open with the EKGF gradient hero. Brand marks: see brand/NOTICE.txt. */
+@font-face{font-family:Roboto;src:url("brand/roboto.ttf") format("truetype");font-weight:100 900;font-display:swap}
+body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Arial,sans-serif}
+
+/* One header row: brand, sections, controls and identity marks. */
+.ekgf-site .repository-topbar{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;min-height:5rem;height:auto;column-gap:clamp(1.25rem,3vw,3rem)}
+.ekgf-site .repository-topbar .brand-identity{display:inline-flex;align-items:center;gap:.55rem;color:var(--ink);font-size:1.8rem;font-weight:900;letter-spacing:-.06em;text-decoration:none}
+.ekgf-site .repository-topbar .brand-identity img{display:block;width:1.7rem;height:1.7rem}
+.ekgf-site .repository-tabs .primary-navigation>ul{align-items:center;gap:clamp(.85rem,2vw,2rem)}
+.ekgf-site .repository-tabs .primary-navigation li+li{margin-top:0}
+.ekgf-site .repository-tabs .primary-navigation a{padding-block:.65rem;border:0;line-height:1.25;font-weight:500;color:var(--ink)}
+.ekgf-site .repository-controls .identity-marks{display:none}
+.ekgf-site .repository-controls .identity-mark img{display:block;width:12rem;height:1.65rem;object-fit:contain}
+@media(min-width:1050px){.ekgf-site .repository-controls .identity-marks{display:flex;align-items:center}}
+
+/* A landing page spans the window, its hero on the EKGF gradient. */
+.ekgf-site .repository-frame:has(.project-hero-landing){display:block;max-width:none;padding-inline:0}
+.ekgf-site .repository-frame:has(.project-hero-landing) .repository-content{padding-top:0}
+.ekgf-site .project-hero-landing{padding:clamp(4rem,8vw,8rem) 1.5rem;background:linear-gradient(to top,#fff8,transparent 49%),linear-gradient(135deg,#303f9f,#4051b5 65%,#5c6bc0)}
+.ekgf-site .repository-content .project-hero-landing h1{color:#fff;font-size:clamp(2.5rem,5.5vw,4.5rem);font-weight:800;letter-spacing:-.025em;margin-bottom:1.5rem}
+.ekgf-site .project-hero-landing p{color:#fff;font-size:clamp(1.1rem,2vw,1.35rem);max-width:57rem;margin-inline:auto}
+.ekgf-site .project-hero-landing p:first-of-type{font-weight:650;margin-bottom:.75rem}
+.ekgf-site .project-hero-landing .project-actions>a:first-child{background:#ff6f00;color:#fff;font-weight:700}
+.ekgf-site .project-hero-landing .project-actions>a+a{background:transparent;border-color:#fff;color:#fff;font-weight:700}
+.ekgf-site .repository-content:has(.project-hero-landing) .project-section>.project-container{max-width:74rem}
+
+/* Feature and testimonial sections: a centred heading and lead. */
+.ekgf-site .repository-content .project-section:is(.project-section-features,.project-section-testimonials)>.project-container,.ekgf-site .repository-content:has(.project-hero-landing) .project-section:is(.project-section-features,.project-section-testimonials)>.project-container{max-width:93rem}
+.ekgf-site .project-section:is(.project-section-features,.project-section-testimonials) h2{text-align:center;font-size:clamp(1.875rem,3vw,2.25rem);line-height:1.2;margin-bottom:0}
+.ekgf-site .project-section:is(.project-section-features,.project-section-testimonials) .project-container>p{text-align:center;max-width:42rem;margin-inline:auto;margin-bottom:1.5rem;color:var(--muted);font-size:1.125rem;line-height:1.55}
+
+/* Feature cards: an icon tile, then the title; a linked title links the card. */
+.ekgf-site .project-section-features .project-card{position:relative;border:2px solid var(--line)}
+.ekgf-site .project-section-features .project-card h3,.ekgf-site .project-section-features .project-card h3 a{color:var(--ink);font-size:1.25rem;line-height:1.35;text-decoration:none}
+.ekgf-site .project-section-features .project-card h3 a::after{content:"";position:absolute;inset:0}
+.ekgf-site .project-section-features .project-card-icon{display:grid;place-items:center;width:3rem;height:3rem;margin-bottom:1.5rem;border-radius:.5rem;background:linear-gradient(135deg,#4051b5,#303f9f);color:#fff}
+.ekgf-site .project-section-features .project-card-icon svg{width:1.5rem;height:1.5rem}
+@media(min-width:1250px){.ekgf-site .project-section-features>.project-container:has(>.project-card:nth-of-type(5)){grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* Testimonials: quotation mark, quotation, rule, then the attribution. */
+.ekgf-site .project-section:is(.project-section-testimonials,.project-section-closing){background:#f8f8f9}
+.ekgf-site .project-section-testimonials .project-card{display:flex;flex-direction:column;padding:1.5rem}
+.ekgf-site .project-section-testimonials .project-card-icon{order:-2;width:1.5rem;height:1.5rem;margin:0 0 1rem;color:#5963ae}
+.ekgf-site .project-section-testimonials blockquote{order:-1;margin:0 0 1.25rem;padding:0 0 1.25rem;border:0;border-bottom:1px solid #dedee4;border-radius:0;background:transparent}
+.ekgf-site .project-section-testimonials .project-card blockquote p{color:var(--ink);line-height:1.625}
+.ekgf-site .project-section-testimonials .project-card>p{font-size:.875rem;line-height:1.65}
+@media(min-width:1000px){.ekgf-site .project-section-testimonials>.project-container{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* The closing statement: centred prose on the tinted band. */
+.ekgf-site .project-section-closing{text-align:center}
+.ekgf-site .project-section-closing p{max-width:48rem;margin-inline:auto;color:var(--muted);font-size:1.125rem;line-height:1.55;text-wrap:pretty}
+.ekgf-site .project-section-closing a{font-weight:700;text-decoration:none}
+.ekgf-site .project-section-closing a:hover{text-decoration:underline}
+
+/* The EKG quadrants diagram: linked quadrants, centred introduction. */
+.ekgf-site .ekgf-quadrants{width:100%;height:auto;max-width:80rem;text-anchor:middle}
+.ekgf-site .ekgf-quadrants text{stroke:none;pointer-events:none}
+.ekgf-site .ekgf-quadrants a:is(:hover,:focus) rect{fill:#eef0fb}
+.ekgf-site .ekgf-quadrants a:is(:hover,:focus) .quadrant-title{fill:#4051b5}
+.ekgf-site .repository-frame:has(.ekgf-quadrants){max-width:86rem}
+.ekgf-site .repository-content:has(.ekgf-quadrants)>main>article>:is(h1,h2,p,ul){max-width:50rem;margin-inline:auto}
+.ekgf-site .repository-content:has(.ekgf-quadrants)>main>article>:is(h1,h1+p){text-align:center}

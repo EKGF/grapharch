@@ -11,6 +11,7 @@ THEMES = (
     ('repository', 'RepositoryTheme'), ('reader', 'ReaderTheme'),
     ('specification', 'SpecificationTheme'), ('overview', 'OverviewTheme'),
     ('ekgf', 'EkgfTheme'), ('ekgf-documentation', 'EkgfDocumentationTheme'),
+    ('ekgf-site', 'EkgfSiteTheme'),
     ('ekgf-project', 'EkgfProjectTheme'),
 )
 
