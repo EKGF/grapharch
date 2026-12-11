@@ -1,24 +1,10 @@
-use {
-    super::Commands,
-    clap::{CommandFactory, Parser},
-    std::path::PathBuf,
-    tracing::debug,
-};
+use {super::Commands, clap::Parser, tracing::debug};
 
 #[derive(Parser)]
 #[command(version, long_version = concat!(env!("GRAPHARCH_BUILD_LABEL"), "\n", env!("GRAPHARCH_BUILD_DETAILS")), about, long_about = None)]
 pub struct Cli {
     #[command(flatten)]
     pub verbose: clap_verbosity_flag::Verbosity,
-
-    /// In case you have one particular input file, such as an OWL ontology,
-    /// specify the path to the file
-    #[arg(short, long, value_name = "FILE")]
-    pub file: Option<PathBuf>,
-
-    /// Sets a custom config file (not yet implemented)
-    #[arg(short, long, value_name = "FILE")]
-    pub config: Option<PathBuf>,
 
     /// Build everything, then exit nonzero when a quality issue is at or
     /// above SEVERITY (error, or warning with `--strict=warning`).
@@ -39,7 +25,7 @@ pub struct Cli {
     pub fail_fast: bool,
 
     #[command(subcommand)]
-    pub command: Option<Commands>,
+    pub command: Commands,
 }
 
 impl Cli {
@@ -56,23 +42,6 @@ impl Cli {
         if self.verbose.is_present() {
             debug!("The user specified the verbose or silent flag");
             debug!("log level: {:?}", self.verbose.log_level());
-        }
-        // You can check the value provided by positional arguments, or option
-        // arguments
-        if let Some(file) = self.file.as_deref() {
-            debug!("Input file specified: {}", file.display());
-        }
-
-        if let Some(config_path) = self.config.as_deref() {
-            debug!("Value for config: {}", config_path.display());
-        }
-    }
-
-    /// Show help and exit if no command is provided
-    pub fn check_for_help(&self) {
-        if self.command.is_none() {
-            let _ = <Self as CommandFactory>::command().print_help();
-            std::process::exit(0);
         }
     }
 }

@@ -75,7 +75,7 @@ not claims that an autonomous-agent benchmark has passed:
 
 1. “The first overview chapter heading is too close to its body.” Trace the
    current generated container and theme; add a layout regression and inspect the
-   affected PDF pages. Do not patch a generated `typst_debug/` copy.
+   affected PDF pages. Do not patch a generated `.typ` file.
 2. “Use this 0.15 documentation example in our PDF.” Check the resolved embedded
    compiler and its API before adopting it. A newer local CLI is insufficient
    evidence; a compiler upgrade requires its own authorized scope.
