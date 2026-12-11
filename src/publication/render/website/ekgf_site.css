@@ -164,7 +164,8 @@ html[data-color-scheme="dark"] .ekgf-site .repository-header .repository-topbar>
 /* Footer parity: the page's container, the Connect icons in one row. */
 .ekgf-site .site-footer-inner{max-width:93rem;padding-inline:1.5rem}
 .ekgf-site .site-footer-group:last-child ul{display:flex;gap:1rem}
-.ekgf-site .site-footer-group:last-child li a{font-size:0}
+.ekgf-site .site-footer-group:last-child li a{display:inline-flex;font-size:0;line-height:1}
+.ekgf-site .site-footer-group:last-child .site-footer-icon{margin:0}
 .ekgf-site .site-footer-group:last-child .site-footer-icon svg{width:1.25rem;height:1.25rem}
 .ekgf-site .site-footer-icon{display:inline-flex;vertical-align:-.15em;margin-right:.4rem}
 .ekgf-site .site-footer-icon svg{width:1rem;height:1rem}
