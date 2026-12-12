@@ -14,7 +14,7 @@ homepage = "https://ekgf.github.io/grapharch/"
 async-fs-io = "0.2.17"
 owl-uml-class-diagram = "0.0.3"
 owl-uml-class-diagram-svg = "0.0.3"
-inference-engine = { version = "=0.1.0-alpha.28", default-features = false }
+inference-engine = { version = "=0.1.0-alpha.31", default-features = false }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
 oxrdfio = { version = "0.2.2", features = ["async-tokio"] }
@@ -87,11 +87,11 @@ disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
 # Parses generated PDFs in tests; the same release Typst uses for PDF images.
-hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"] }
+hayro-syntax = { version = "0.10.0", default-features = false, features = ["std"] }
 # Extracts text and renders pages of the OMG reference PDF and of the Commons
 # edition for the acceptance comparison. Keep the renderer on the 0.7 API
 # used by the PDF comparison test device.
-hayro = { version = "=0.9.0", default-features = false, features = ["embed-fonts"] }
+hayro = { version = "=0.10.0", default-features = false, features = ["embed-fonts"] }
 
 [build-dependencies]
 serde = { version = "1.0", features = ["derive"] }
