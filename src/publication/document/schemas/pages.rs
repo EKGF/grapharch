@@ -114,9 +114,7 @@ pub(crate) async fn document(
         .await?;
     if let Err(error) = write(
         &mut stream,
-        pages,
-        project,
-        &revision,
+        &SectionPages { markdown: pages, project, revision: &revision },
         &schemas,
         &labels,
         bodies,
@@ -131,29 +129,20 @@ pub(crate) async fn document(
 
 async fn write(
     stream: &mut ContributionStream,
-    pages: &dyn GeneratedMarkdown,
-    project: &str,
-    revision: &str,
+    pages: &SectionPages<'_>,
     schemas: &Schemas,
     labels: &crate::publication::document::file_labels::FileLabels,
     bodies: Vec<String>,
 ) -> Result<()> {
+    let project = pages.project;
     let mut bodies = bodies.into_iter();
     let Some(index_body) = bodies.next() else {
         return Ok(())
     };
     let index = identity("schemas-index", &[project]);
-    page(
-        stream,
-        pages,
-        project,
-        revision,
-        &index,
-        "Schemas",
-        INDEX_ROUTE,
-        index_body,
-    )
-    .await?;
+    pages
+        .write(stream, &index, "Schemas", INDEX_ROUTE, index_body)
+        .await?;
     fact(
         stream,
         &index,
@@ -164,17 +153,15 @@ async fn write(
     for (schema, body) in schemas.schemas.values().zip(bodies) {
         let id = identity("schema-page", &[project, schema.iri.as_str()]);
         let title = labels.label(&schema.path);
-        page(
-            stream,
-            pages,
-            project,
-            revision,
-            &id,
-            title,
-            &route::under(INDEX_ROUTE, &schema.path)?,
-            body,
-        )
-        .await?;
+        pages
+            .write(
+                stream,
+                &id,
+                title,
+                &route::under(INDEX_ROUTE, &schema.path)?,
+                body,
+            )
+            .await?;
         fact(
             stream,
             &id,
@@ -207,35 +194,42 @@ async fn write(
     Ok(())
 }
 
-async fn page(
-    stream: &mut ContributionStream,
-    pages: &dyn GeneratedMarkdown,
-    project: &str,
-    revision: &str,
-    id: &NamedNode,
-    title: &str,
-    route: &str,
-    body: String,
-) -> Result<()> {
-    pages
-        .page(project, PROCESSOR, GeneratedPage {
-            source: id.as_str(),
+/// Generated Markdown pages of this section's one contribution.
+struct SectionPages<'a> {
+    markdown: &'a dyn GeneratedMarkdown,
+    project:  &'a str,
+    revision: &'a str,
+}
+
+impl SectionPages<'_> {
+    async fn write(
+        &self,
+        stream: &mut ContributionStream,
+        id: &NamedNode,
+        title: &str,
+        route: &str,
+        body: String,
+    ) -> Result<()> {
+        self.markdown
+            .page(self.project, PROCESSOR, GeneratedPage {
+                source: id.as_str(),
+                id,
+                path: &format!("{route}index.md"),
+                title,
+                route,
+                body,
+                revision: self.revision.to_owned(),
+            })?
+            .produce(stream)
+            .await?;
+        fact(
+            stream,
             id,
-            path: &format!("{route}index.md"),
-            title,
-            route,
-            body,
-            revision: revision.to_owned(),
-        })?
-        .produce(stream)
-        .await?;
-    fact(
-        stream,
-        id,
-        term("section"),
-        term("SchemasSection").into(),
-    )
-    .await
+            term("section"),
+            term("SchemasSection").into(),
+        )
+        .await
+    }
 }
 
 async fn fact(
