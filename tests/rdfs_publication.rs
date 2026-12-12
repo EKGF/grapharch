@@ -222,7 +222,7 @@ async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
         .await?;
     addition.complete().await?;
     ensure!(
-        restored.snapshot_for("urn:p").await.is_err(),
+        restored.snapshot().await.is_err(),
         "stale inference remained current"
     );
     restored

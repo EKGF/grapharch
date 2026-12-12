@@ -211,7 +211,7 @@ async fn successful_inference_survives_export_and_recomputes_after_deletion()
     );
     assert!(restored.contains(&published, consequence.clone()).await?);
     restored.remove("urn:p", "urn:c", "source").await?;
-    assert!(restored.snapshot_for("urn:p").await.is_err());
+    assert!(restored.snapshot().await.is_err());
     let rerun = restored
         .reason_subclasses(
             "urn:p",
@@ -467,7 +467,8 @@ async fn scratch_cleanup_failure_does_not_promote_reasoning()
     )
     .await;
     assert!(result.is_err());
-    let snapshot = dataset.snapshot_for("urn:p").await?;
+    // The unscoped snapshot runs no Reason stage of its own.
+    let snapshot = dataset.snapshot().await?;
     assert!(
         !dataset
             .contains(
@@ -795,7 +796,7 @@ async fn new_source_contribution_invalidates_reasoning_input()
         .complete()
         .await?;
     assert!(
-        dataset.snapshot_for("urn:p").await.is_err(),
+        dataset.snapshot().await.is_err(),
         "new collected owner was absent from the Reason input"
     );
     let input = dataset.snapshot_collected_for("urn:p").await?;

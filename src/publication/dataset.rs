@@ -65,6 +65,7 @@ pub struct CommittedContribution {
 pub struct Dataset {
     pub(crate) store:        Arc<BackendStore>,
     coordination:            Arc<Mutex<()>>,
+    reasoning:               reasoning::ReasonStage,
     #[cfg(test)]
     pub(crate) select_calls: Arc<std::sync::atomic::AtomicUsize>,
 }
@@ -79,6 +80,7 @@ impl Dataset {
             ),
             store:                     Arc::new(BackendStore::memory()?),
             coordination:              Arc::new(Mutex::new(())),
+            reasoning:                 reasoning::ReasonStage::default(),
         })
     }
 
@@ -91,6 +93,7 @@ impl Dataset {
                 std::sync::atomic::AtomicUsize::new(0),
             ),
             coordination:              Arc::new(Mutex::new(())),
+            reasoning:                 reasoning::ReasonStage::default(),
             store:                     Arc::new(
                 tokio::task::spawn_blocking(move || BackendStore::open(path))
                     .await??,
@@ -109,6 +112,7 @@ impl Dataset {
         Ok(Self {
             store:                     Arc::new(BackendStore::Remote(remote)),
             coordination:              Arc::new(Mutex::new(())),
+            reasoning:                 reasoning::ReasonStage::default(),
             #[cfg(test)]
             select_calls:              Arc::new(
                 std::sync::atomic::AtomicUsize::new(0),

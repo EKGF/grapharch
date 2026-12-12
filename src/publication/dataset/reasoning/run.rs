@@ -67,7 +67,7 @@ impl Dataset {
         let attempt = self
             .begin_stage(
                 project,
-                "urn:grapharch:reason:rdfs-subclass",
+                super::stage::PROCESSOR,
                 &selected,
                 revision.as_str(),
                 Stage::Reason,

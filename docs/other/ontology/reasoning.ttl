@@ -9,7 +9,7 @@
 
 <https://ekgf.org/ontology/grapharch/reasoning> a owl:Ontology ;
     dct:title "GraphArch reasoning provenance"@en ;
-    dct:description "Execution identity and statement evidence retained by the optional Reason stage."@en ;
+    dct:description "Execution identity and statement evidence retained by the Reason stage."@en ;
     dct:license <https://spdx.org/licenses/MIT> .
 
 # Retained reasoning provenance
