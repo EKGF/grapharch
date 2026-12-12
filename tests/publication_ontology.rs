@@ -254,7 +254,9 @@ async fn collected_dataset_uses_declared_property_kinds() -> Result<()> {
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/dprod"),
     )?;
     let (dataset, _) = fixture
-        .collect(grapharch::publication::revision_build::TargetSelection::All)
+        .collect(
+            grapharch::publication::app::revision_build::TargetSelection::All,
+        )
         .await?;
     let store = ontology()?;
     let mut rows = dataset.select(

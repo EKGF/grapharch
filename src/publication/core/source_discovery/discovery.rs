@@ -1,8 +1,8 @@
 //! Bounded filesystem discovery with source-owned project exclusions.
 use {
     super::exclusions::SourceExclusions,
-    crate::publication::{
-        core::source_format,
+    crate::publication::core::{
+        source_format,
         source_walk::SourceWalk,
         view::RevisionView,
     },

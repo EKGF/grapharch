@@ -1,5 +1,5 @@
 //! The engine-owned theme catalogue in `docs/other/ontology/themes.ttl`.
-use {crate::publication::term, oxrdf::NamedNode};
+use {crate::publication::core::namespace::term, oxrdf::NamedNode};
 
 /// A catalogue theme. Its identity also selects the bundled HTML and website
 /// skins; consumer themes inherit the skin of their nearest catalogue ancestor.

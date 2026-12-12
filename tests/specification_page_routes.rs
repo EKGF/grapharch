@@ -6,8 +6,8 @@ mod definitions;
 use {
     anyhow::Result,
     grapharch::publication::{
-        render::{Publication, PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{Publication, PublishOutcome, Publisher},
     },
 };
 
@@ -32,7 +32,7 @@ async fn publish(
     source.close()?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {

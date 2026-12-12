@@ -1,9 +1,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        ontology_family,
-        render::{PublishOutcome, Publisher},
+        app::ontology_family,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     std::path::Path,
 };
@@ -49,7 +49,7 @@ async fn ekgf_family_publishes_documented_terms_from_restored_kg() -> Result<()>
         "the updated EKGF corpus must have no missing definitions"
     );
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -196,7 +196,7 @@ fn copy(source: &Path, target: &Path) -> Result<()> {
 
 #[tokio::test]
 async fn missing_annotation_warning_is_not_a_failed_operation() -> Result<()> {
-    use grapharch::publication::{
+    use grapharch::publication::core::{
         diagnostics::{Diagnostic, Severity},
         writer::GraphWriter,
     };
@@ -268,10 +268,11 @@ async fn unavailable_registered_member_fails_instead_of_publishing_a_partial_fam
 #[tokio::test]
 async fn family_fixture_native_sources_match_the_pinned_manifest() -> Result<()>
 {
-    let verified = grapharch::publication::showcases::verify_copied_sources(
-        Path::new("examples/ekg-ontologies/showcase.ttl"),
-    )
-    .await?;
+    let verified =
+        grapharch::publication::app::showcases::verify_copied_sources(
+            Path::new("examples/ekg-ontologies/showcase.ttl"),
+        )
+        .await?;
     assert!(verified.iter().all(|path| {
         path.starts_with(
             std::fs::canonicalize("examples/ekg-ontologies/sources").unwrap(),
@@ -288,7 +289,7 @@ async fn family_fixture_native_sources_match_the_pinned_manifest() -> Result<()>
 #[tokio::test]
 async fn source_diagnostic_retains_the_observed_revision_when_project_heads_advance()
 -> Result<()> {
-    use grapharch::publication::{
+    use grapharch::publication::core::{
         diagnostics::{Diagnostic, Severity, SourceContext},
         writer::GraphWriter,
     };

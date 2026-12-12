@@ -4,8 +4,8 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        quick_build::{BuildOptions, BuildRequest},
+        app::quick_build::{BuildOptions, BuildRequest},
+        core::dataset::Dataset,
     },
     std::path::{Path, PathBuf},
     tokio::{fs, process::Command},

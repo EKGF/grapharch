@@ -1,9 +1,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
 };
 
@@ -75,7 +75,7 @@ async fn website_metadata_survives_kg_restore_and_indexes_visible_pages()
     restored.import(export.path().join("kg.nq")).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&collected.plan, output.path())
         .await?
     else {
@@ -210,10 +210,10 @@ async fn malformed_canonical_bases_fail_publication() -> Result<()> {
         assert!(
             Publisher::new(collected.dataset)
                 .with_edition(
-                    grapharch::publication::pdf_name::Edition::Default
+                    grapharch::publication::core::pdf_name::Edition::Default
                 )
                 .with_edition(
-                    grapharch::publication::pdf_name::Edition::Default
+                    grapharch::publication::core::pdf_name::Edition::Default
                 )
                 .render(&collected.plan, output.path())
                 .await

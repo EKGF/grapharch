@@ -2,9 +2,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     scraper::{Html, Selector},
 };
@@ -52,7 +52,7 @@ async fn interactive_svg_keeps_original_bytes_and_projects_validated_links_after
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&collected.plan, output.path())
         .await?
     else {
@@ -141,9 +141,9 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
     .await?;
     let output = tempfile::tempdir()?;
     let error = match Publisher::new(collected.dataset.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .with_policy(
-            grapharch::publication::build_policy::BuildPolicy::FailFast,
+            grapharch::publication::core::build_policy::BuildPolicy::FailFast,
         )
         .render(&collected.plan, output.path())
         .await
@@ -156,11 +156,12 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
         !async_fs_io::try_exists(output.path().join("site/index.html")).await?
     );
     // A lenient build publishes the complete site and reports the link.
-    let grapharch::publication::render::PublishOutcome::Published(site) =
-        Publisher::new(collected.dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
-            .render(&collected.plan, output.path())
-            .await?
+    let grapharch::publication::renderers::registry::PublishOutcome::Published(
+        site,
+    ) = Publisher::new(collected.dataset)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .render(&collected.plan, output.path())
+        .await?
     else {
         panic!("published")
     };

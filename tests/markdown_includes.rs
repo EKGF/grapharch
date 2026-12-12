@@ -1,13 +1,11 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        assembly::Assembler,
-        collect::{Collector, MarkdownFile},
-        dataset::Dataset,
-        plan::TargetPlanner,
-        render::{PublishOutcome, Publisher},
-        website,
-        writer::GraphWriter,
+        app::website,
+        collectors::markdown::MarkdownFile,
+        core::{Collector, dataset::Dataset, writer::GraphWriter},
+        planner::{assembly::Assembler, plan::TargetPlanner},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     oxrdf::NamedNode,
 };
@@ -76,7 +74,7 @@ permalink: /
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -95,7 +93,7 @@ permalink: /
     assert!(detail.contains("class=\"identifier-badge\""));
     assert!(detail.contains("id=\"detail\""));
     let PublishOutcome::Published(pdf) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&pdf_plan, output.path())
         .await?
     else {

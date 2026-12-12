@@ -1,11 +1,15 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        collect::{Collector, RdfFile},
-        dataset::Dataset,
-        document::{Documentor, MaturityModelDocumentor},
-        view::RevisionView,
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{
+            Collector,
+            dataset::Dataset,
+            documentor::Documentor,
+            view::RevisionView,
+            writer::GraphWriter,
+        },
+        documentors::maturity::MaturityModelDocumentor,
     },
     oxrdf::NamedNode,
 };

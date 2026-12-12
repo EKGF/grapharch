@@ -1,13 +1,10 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        assembly::Assembler,
-        dataset::Dataset,
-        plan::TargetPlanner,
-        render::{PublishOutcome, Publisher},
-        view::RevisionView,
-        website,
-        writer::GraphWriter,
+        app::website,
+        core::{dataset::Dataset, view::RevisionView, writer::GraphWriter},
+        planner::{assembly::Assembler, plan::TargetPlanner},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     oxrdf::{Literal, NamedNode},
 };
@@ -118,7 +115,7 @@ async fn dictionary_source_and_skos_meanings_survive_source_deletion()
         Literal::new_simple_literal("abbreviations.md").into()
     );
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let PublishOutcome::Published(site) =
         publisher.render(&built.plan, output.path()).await?
     else {

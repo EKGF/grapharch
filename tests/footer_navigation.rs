@@ -4,9 +4,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
 };
 
@@ -64,7 +64,7 @@ async fn render(config: &str) -> Result<(tempfile::TempDir, String)> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, out.path())
         .await?
     else {

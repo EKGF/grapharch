@@ -15,9 +15,9 @@ mod site_fixture;
 use {
     anyhow::{Context, Result, ensure},
     grapharch::publication::{
-        pdf_name::Edition,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::pdf_name::Edition,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     pdf::PdfFacts,
     pdf_pages::{PageText, PdfPages},

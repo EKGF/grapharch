@@ -4,9 +4,9 @@ mod definitions_fixture;
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     std::path::Path,
 };
@@ -51,7 +51,7 @@ async fn ontology_spec_is_published_with_the_companion_site_from_a_restored_grap
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

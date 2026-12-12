@@ -4,8 +4,8 @@ mod definitions;
 use {
     anyhow::Result,
     grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{PublishOutcome, Publisher},
     },
 };
 
@@ -30,14 +30,14 @@ async fn authored_example_and_notes_survive_kg_restore_in_html_and_pdf()
     let saved = tempfile::tempdir()?;
     dataset.export(saved.path().join("source.nq")).await?;
     source.close()?;
-    let restored = grapharch::publication::dataset::Dataset::memory()?;
+    let restored = grapharch::publication::core::dataset::Dataset::memory()?;
     restored.import(saved.path().join("source.nq")).await?;
     let output = std::env::var_os("GRAPHARCH_EXAMPLE_PREVIEW")
         .map(std::path::PathBuf::from);
     let temporary = tempfile::tempdir()?;
     let root = output.as_deref().unwrap_or(temporary.path());
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], root)
         .await?
     else {
@@ -86,14 +86,14 @@ async fn multilingual_showcase_renders_from_restored_graph_without_sources()
     let saved = tempfile::tempdir()?;
     dataset.export(saved.path().join("source.nq")).await?;
     source.close()?;
-    let restored = grapharch::publication::dataset::Dataset::memory()?;
+    let restored = grapharch::publication::core::dataset::Dataset::memory()?;
     restored.import(saved.path().join("source.nq")).await?;
     let preview = std::env::var_os("GRAPHARCH_CODE_PREVIEW")
         .map(std::path::PathBuf::from);
     let temporary = tempfile::tempdir()?;
     let root = preview.as_deref().unwrap_or(temporary.path());
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], root)
         .await?
     else {

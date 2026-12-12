@@ -4,10 +4,9 @@ mod http;
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        view::RevisionView,
-        website,
+        app::website,
+        core::{dataset::Dataset, view::RevisionView},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     oxrdf::{Literal, NamedNode},
     tokio::{io::AsyncWriteExt, net::TcpListener},
@@ -175,7 +174,9 @@ async fn configured_local_git_and_http_rdf_are_native_sources_before_publication
     restored.import(archive).await?;
     assert!(matches!(
         Publisher::new(restored)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default
+            )
             .render(&built.plan, output.path())
             .await?,
         PublishOutcome::Published(_)
@@ -212,8 +213,8 @@ async fn failed_http_dependency_prevents_website_assembly() -> Result<()> {
 async fn rdf_url_rejects_unsupported_protocol_mismatched_format_invalid_rdf_and_oversize()
 -> Result<()> {
     use grapharch::publication::{
-        collect::{Collector, RdfUrl},
-        writer::GraphWriter,
+        collectors::rdf::RdfUrl,
+        core::{Collector, writer::GraphWriter},
     };
     for source in [
         "file:///tmp/terms.ttl",

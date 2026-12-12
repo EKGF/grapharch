@@ -1,7 +1,7 @@
 //! The collector contract: one source adapter streams normalized assertions
 //! into the shared GraphArch KG, never choosing publication placement.
 use {
-    crate::publication::writer::{ContributionStream, GraphWriter},
+    crate::publication::core::writer::{ContributionStream, GraphWriter},
     anyhow::{Result, ensure},
     async_trait::async_trait,
     std::sync::Arc,
@@ -45,8 +45,8 @@ pub trait Collector: Send + Sync {
                     .context(format!("failed to collect {}", identity.source));
                 stream.abort().await?;
                 let diagnostic =
-                    crate::publication::diagnostics::Diagnostic::new(
-                        crate::publication::diagnostics::Severity::Error,
+                    crate::publication::core::diagnostics::Diagnostic::new(
+                        crate::publication::core::diagnostics::Severity::Error,
                         "collection-failed",
                         format!("{error:#}"),
                         identity.source,

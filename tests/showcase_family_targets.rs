@@ -7,8 +7,8 @@ mod family_repository;
 use {
     anyhow::Result,
     grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     std::path::Path,
 };
@@ -138,12 +138,12 @@ fn showcase(
 }
 
 async fn destinations(
-    dataset: grapharch::publication::dataset::Dataset,
-    plans: &[grapharch::publication::plan::ResolvedPlan],
+    dataset: grapharch::publication::core::dataset::Dataset,
+    plans: &[grapharch::publication::core::resolved_plan::ResolvedPlan],
     output: &Path,
 ) -> Result<Vec<String>> {
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let mut published = Vec::new();
     for plan in plans {
         let PublishOutcome::Published(publication) =
@@ -257,9 +257,12 @@ async fn family_showcase_selects_targets_explicitly_and_rejects_unbuildable_ones
 #[tokio::test]
 async fn single_target_discovery_names_every_registered_target() -> Result<()> {
     use grapharch::publication::{
-        collect::git::TargetSelection,
-        dataset::Dataset,
-        ontology_family::{self, FamilySource},
+        app::ontology_family::{
+            FamilySource,
+            {self},
+        },
+        collectors::scanner::git::TargetSelection,
+        core::dataset::Dataset,
     };
     let root = tempfile::tempdir()?;
     repository(root.path(), Site::Absent)?;
@@ -304,7 +307,7 @@ async fn family_showcase_builds_a_website_from_the_declared_page_source()
         ["pdf", "review", "spec/main"]
     );
     let PublishOutcome::Published(site) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&website[0], &output)
         .await?
     else {
@@ -380,7 +383,7 @@ async fn a_pdf_edition_with_its_own_family_profile_is_bound_too() -> Result<()>
     std::fs::create_dir(&output)?;
     let output = output.canonicalize()?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     for plan in &plans {
         let PublishOutcome::Published(_) =
             publisher.render(plan, &output).await?

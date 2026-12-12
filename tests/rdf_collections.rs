@@ -1,6 +1,6 @@
 use {
     anyhow::Result,
-    grapharch::publication::ontology_family,
+    grapharch::publication::app::ontology_family,
     std::path::Path,
 };
 

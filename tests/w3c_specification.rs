@@ -2,12 +2,10 @@
 mod specification_assertions;
 
 use grapharch::publication::{
-    assembly::Assembler,
-    collect::{Collector, W3cSpecificationFile},
-    dataset::Dataset,
-    plan::TargetPlanner,
-    render::{PublishOutcome, Publisher},
-    writer::GraphWriter,
+    collectors::w3c::W3cSpecificationFile,
+    core::{Collector, dataset::Dataset, writer::GraphWriter},
+    planner::{assembly::Assembler, plan::TargetPlanner},
+    renderers::registry::{PublishOutcome, Publisher},
 };
 
 #[tokio::test]
@@ -53,10 +51,11 @@ async fn unsupported_published_markup_cannot_replace_a_collected_revision()
 #[tokio::test]
 async fn reference_inputs_match_their_recorded_digests() -> anyhow::Result<()> {
     use base64::{Engine, engine::general_purpose::STANDARD};
-    let verified = grapharch::publication::showcases::verify_copied_sources(
-        std::path::Path::new("examples/w3c-rdf12-n-triples/showcase.ttl"),
-    )
-    .await?;
+    let verified =
+        grapharch::publication::app::showcases::verify_copied_sources(
+            std::path::Path::new("examples/w3c-rdf12-n-triples/showcase.ttl"),
+        )
+        .await?;
     let names: std::collections::BTreeSet<_> = verified
         .iter()
         .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
@@ -117,9 +116,9 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
     restored.import(archive).await?;
     let source_revision = restored.snapshot_for(project).await?;
     let strict = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .with_policy(
-            grapharch::publication::build_policy::BuildPolicy::FailFast,
+            grapharch::publication::core::build_policy::BuildPolicy::FailFast,
         )
         .render(&plan, temp.path())
         .await;
@@ -131,8 +130,10 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
         .contains("must-signal-errors")
     );
     let outcome = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
-        .with_policy(grapharch::publication::build_policy::BuildPolicy::Lenient)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_policy(
+            grapharch::publication::core::build_policy::BuildPolicy::Lenient,
+        )
         .render(&plan, temp.path())
         .await?;
     let PublishOutcome::Published(publication) = outcome else {

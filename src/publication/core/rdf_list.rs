@@ -1,6 +1,6 @@
 //! Bounded reading of RDF collections from one pinned view.
 use {
-    crate::publication::view::RevisionView,
+    crate::publication::core::view::RevisionView,
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::HashSet,

@@ -1,12 +1,16 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        collect::{Collector, RdfFile},
-        dataset::Dataset,
-        document::{AnnotatedTermDocumentor, Documentor},
-        term,
-        view::RevisionView,
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{
+            Collector,
+            dataset::Dataset,
+            documentor::Documentor,
+            namespace::term,
+            view::RevisionView,
+            writer::GraphWriter,
+        },
+        documentors::vocabulary::AnnotatedTermDocumentor,
     },
     oxrdf::{NamedNode, Term},
     std::{

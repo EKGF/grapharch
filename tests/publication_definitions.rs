@@ -1,5 +1,5 @@
 use {
-    grapharch::publication::validate,
+    grapharch::publication::core::validate,
     oxigraph::{io::RdfFormat, store::Store},
 };
 
@@ -56,7 +56,7 @@ fn unresolved_component_reference_is_rejected() -> anyhow::Result<()> {
 fn target_domain_interface_preserves_independent_scope_and_profile()
 -> anyhow::Result<()> {
     use {
-        grapharch::publication::{Renderer, Target},
+        grapharch::publication::core::definitions::{Renderer, Target},
         oxigraph::model::NamedNode,
     };
     let store = fixture()?;

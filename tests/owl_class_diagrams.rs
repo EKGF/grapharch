@@ -1,10 +1,14 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        collect::{Collector, RdfFile},
-        dataset::Dataset,
-        document::{AnnotatedTermDocumentor, Documentor},
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{
+            Collector,
+            dataset::Dataset,
+            documentor::Documentor,
+            writer::GraphWriter,
+        },
+        documentors::vocabulary::AnnotatedTermDocumentor,
     },
     oxrdf::NamedNode,
     std::{
@@ -125,8 +129,8 @@ ex:Other a owl:Class ; rdfs:subClassOf ex:Core .
 async fn website_diagrams_link_classes_and_survive_export_without_sources()
 -> Result<()> {
     use grapharch::publication::{
-        quick_build::BuildRequest,
-        render::{PublishOutcome, Publisher},
+        app::quick_build::BuildRequest,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
@@ -145,7 +149,8 @@ ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comm
     let request = BuildRequest {
         source:  source.path().into(),
         output:  output.path().join("before"),
-        options: grapharch::publication::quick_build::BuildOptions::offline(),
+        options:
+            grapharch::publication::app::quick_build::BuildOptions::offline(),
     };
     let (dataset, plan) = request.collect().await?;
     let archive = output.path().join("graph.nq");
@@ -154,7 +159,7 @@ ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comm
     let restored = Dataset::memory()?;
     restored.import(archive.clone()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plan, &output.path().join("after"))
         .await?
     else {

@@ -1,9 +1,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     scraper::{Html, Selector},
 };
@@ -49,7 +49,7 @@ async fn render(extra: &str) -> Result<(String, String)> {
     dataset.import(export.path().join("graph.nq")).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {

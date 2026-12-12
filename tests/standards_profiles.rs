@@ -1,15 +1,14 @@
 use grapharch::publication::{
-    assembly::Assembler,
-    collect::{Collector, RdfFile},
-    dataset::Dataset,
-    plan::TargetPlanner,
-    writer::GraphWriter,
+    collectors::rdf::RdfFile,
+    core::{Collector, dataset::Dataset, writer::GraphWriter},
+    planner::{assembly::Assembler, plan::TargetPlanner},
 };
 
 async fn resolve(
     extra: &str,
-) -> anyhow::Result<anyhow::Result<grapharch::publication::plan::ResolvedPlan>>
-{
+) -> anyhow::Result<
+    anyhow::Result<grapharch::publication::core::resolved_plan::ResolvedPlan>,
+> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
     async_fs_io::write_bytes(
@@ -111,8 +110,8 @@ ex:hidden-fragment a ga:Fragment ; ga:subject ex:internal ; ga:format "text/mark
 async fn release_identity_survives_source_removal_and_appears_in_html_and_pdf()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -131,7 +130,7 @@ async fn release_identity_survives_source_removal_and_appears_in_html_and_pdf()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -163,8 +162,8 @@ async fn release_identity_survives_source_removal_and_appears_in_html_and_pdf()
 async fn omg_specification_cover_does_not_duplicate_its_status_metadata()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -183,7 +182,7 @@ async fn omg_specification_cover_does_not_duplicate_its_status_metadata()
     source.close()?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -201,8 +200,8 @@ async fn omg_specification_cover_does_not_duplicate_its_status_metadata()
 async fn omg_typst_target_retains_supplied_editor_and_version_metadata()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -220,7 +219,7 @@ async fn omg_typst_target_retains_supplied_editor_and_version_metadata()
     source.close()?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {

@@ -3,7 +3,7 @@ mod support;
 
 use {
     clap::Parser,
-    grapharch::publication::render::Publisher,
+    grapharch::publication::renderers::registry::Publisher,
     std::path::{Path, PathBuf},
 };
 
@@ -35,7 +35,7 @@ struct Arguments {
         default_missing_value = "error",
         conflicts_with = "fail_fast"
     )]
-    strict:        Option<grapharch::publication::diagnostics::Severity>,
+    strict:        Option<grapharch::publication::core::diagnostics::Severity>,
     /// Stop at the first error instead of reporting it as a quality issue.
     #[arg(long, conflicts_with = "strict")]
     fail_fast:     bool,
@@ -60,13 +60,14 @@ async fn main() -> anyhow::Result<()> {
     } else {
         support::authored(Path::new("examples/showcase/project.ttl")).await?
     };
-    let policy = grapharch::publication::build_policy::BuildPolicy::from_flags(
-        arguments.strict,
-        arguments.fail_fast,
-    );
+    let policy =
+        grapharch::publication::core::build_policy::BuildPolicy::from_flags(
+            arguments.strict,
+            arguments.fail_fast,
+        );
     let root = arguments.output_root();
     let publisher = Publisher::new(dataset.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .with_policy(policy);
     let publications = support::publish(&publisher, &plans, &root).await?;
     dataset.export(root.join("documentation.nq")).await?;

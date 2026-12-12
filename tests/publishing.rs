@@ -1,15 +1,18 @@
-use grapharch::publication::render::typst_source;
+use grapharch::publication::renderers::registry::typst_source;
 #[path = "support/definitions.rs"]
 mod definitions;
 
 use {
     grapharch::publication::{
-        assembly::Assembler,
-        collect::{Collector, RdfFile},
-        dataset::Dataset,
-        plan::{ResolvedPlan, TargetPlanner},
-        render::{PublishOutcome, Publisher},
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{
+            Collector,
+            dataset::Dataset,
+            resolved_plan::ResolvedPlan,
+            writer::GraphWriter,
+        },
+        planner::{assembly::Assembler, plan::TargetPlanner},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     oxrdf::{Literal, NamedNode},
     std::path::Path,
@@ -100,7 +103,7 @@ async fn html_and_typst_pdf_publish_the_same_pinned_content_without_original_sou
     let (dataset, html, pdf) = plans("Shared prose with **emphasis**, `code`, and a [reference](https://example.org/spec).\n\n| Term | Meaning |\n| --- | --- |\n| Data product | A governed collection |\n", &source).await?;
     async_fs_io::remove_file(&source).await?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let html_dir = directory(publisher.render(&html, temp.path()).await?)?;
     let page = tokio::fs::read_to_string(html_dir.join("index.html")).await?;
     assert!(
@@ -155,7 +158,9 @@ async fn unowned_output_directories_are_not_replaced() -> anyhow::Result<()> {
     .await?;
     assert!(
         Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default
+            )
             .render(&html, temp.path())
             .await
             .is_err()
@@ -175,7 +180,9 @@ async fn unsupported_markdown_does_not_replace_the_last_successful_output()
         plans("Valid prose.", &temp.path().join("good.ttl")).await?;
     let target = directory(
         Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&good, temp.path())
             .await?,
     )?;
@@ -188,9 +195,9 @@ async fn unsupported_markdown_does_not_replace_the_last_successful_output()
     // A run that stops never replaces the last successful output.
     assert!(
         Publisher::new(dataset.clone())
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
             .with_policy(
-                grapharch::publication::build_policy::BuildPolicy::FailFast,
+                grapharch::publication::core::build_policy::BuildPolicy::FailFast,
             )
             .render(&bad, temp.path())
             .await
@@ -203,7 +210,7 @@ async fn unsupported_markdown_does_not_replace_the_last_successful_output()
     // A lenient run publishes a complete generation: the HTML is dropped,
     // never rendered, and reported.
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&bad, temp.path())
         .await?
     else {
@@ -229,7 +236,7 @@ async fn later_requests_win_even_when_render_futures_are_polled_in_reverse_order
     let (dataset, old, _) = plans("Old prose.", &source).await?;
     let (dataset, new, _) = plans_in(dataset, "New prose.", &source).await?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let target = directory(publisher.render(&old, temp.path()).await?)?;
     let old_page = tokio::fs::read_to_string(target.join("index.html")).await?;
     let old_future = publisher.render(&old, temp.path());
@@ -264,7 +271,7 @@ async fn extra_unowned_files_inside_a_publication_are_preserved()
     )
     .await?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let target = directory(publisher.render(&plan, temp.path()).await?)?;
     async_fs_io::write_bytes(
         target.join("user.txt"),
@@ -290,7 +297,9 @@ async fn missing_local_heading_links_fail_before_publication()
     .await?;
     assert!(
         Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default
+            )
             .render(&plan, temp.path())
             .await
             .is_err()
@@ -311,7 +320,7 @@ async fn publication_jobs_are_recorded_in_the_shared_graph_without_changing_sour
     .await?;
     let before = Assembler::new(dataset.clone()).assemble(project).await?;
     let outcome = Publisher::new(dataset.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plan, temp.path())
         .await?;
     let PublishOutcome::Published(publication) = outcome else {
@@ -344,7 +353,9 @@ async fn markdown_heading_depth_is_relative_to_its_component_without_numbering_g
     .await?;
     let target = directory(
         Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&plan, temp.path())
             .await?,
     )?;
@@ -367,9 +378,9 @@ async fn skipped_heading_levels_stop_a_fail_fast_build_instead_of_publishing_zer
     )
     .await?;
     let error = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .with_policy(
-            grapharch::publication::build_policy::BuildPolicy::FailFast,
+            grapharch::publication::core::build_policy::BuildPolicy::FailFast,
         )
         .render(&plan, temp.path())
         .await
@@ -395,7 +406,9 @@ async fn skipped_heading_levels_publish_with_a_well_formed_outline_and_an_issue(
     .await?;
     let target = directory(
         Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&plan, temp.path())
             .await?,
     )?;
@@ -437,7 +450,7 @@ async fn shared_html_and_pdf_render_gfm_callouts_without_literal_markers()
     )
     .await?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let PublishOutcome::Published(html) =
         publisher.render(&html, temp.path()).await?
     else {

@@ -2,11 +2,15 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        collect::{Collector, RdfFile},
-        dataset::Dataset,
-        document::{AnnotatedTermDocumentor, Documentor},
-        view::RevisionView,
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{
+            Collector,
+            dataset::Dataset,
+            documentor::Documentor,
+            view::RevisionView,
+            writer::GraphWriter,
+        },
+        documentors::vocabulary::AnnotatedTermDocumentor,
     },
     oxrdf::NamedNode,
     std::{

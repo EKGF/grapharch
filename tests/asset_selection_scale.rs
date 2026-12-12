@@ -1,11 +1,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        assembly::Assembler,
-        collect::{Collector, RdfFile, collect_all},
-        dataset::Dataset,
-        plan::TargetPlanner,
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{Collector, collect_all, dataset::Dataset, writer::GraphWriter},
+        planner::{assembly::Assembler, plan::TargetPlanner},
     },
     oxrdf::NamedNode,
     std::{collections::BTreeSet, sync::Arc, time::Instant},

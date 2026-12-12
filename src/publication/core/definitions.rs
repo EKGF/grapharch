@@ -1,5 +1,5 @@
 use {
-    crate::publication::term,
+    crate::publication::core::namespace::term,
     anyhow::{Result, bail, ensure},
     oxigraph::store::Store,
     oxrdf::{NamedNode, Term},

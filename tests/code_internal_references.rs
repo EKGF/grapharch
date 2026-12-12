@@ -3,17 +3,17 @@
 use {anyhow::Result, std::path::Path, tokio::fs};
 
 const MODULES: &[&str] = &[
-    "dataset/backend/remote/quads",
-    "document/class_diagram/expression/read",
-    "document/namespace_bindings",
-    "document/source_prefixes",
-    "markdown_outline",
-    "quick_build/ontology_membership",
-    "quick_build/pdf_grouping",
-    "reference",
-    "reference/namespace_target",
-    "stable_route",
-    "vendored",
+    "core/dataset/backend/remote/quads",
+    "core/class_diagram/expression/read",
+    "documentors/support/namespace_bindings",
+    "documentors/support/source_prefixes",
+    "core/markdown_outline",
+    "app/quick_build/ontology_membership",
+    "app/quick_build/pdf_grouping",
+    "core/reference",
+    "core/reference/namespace_target",
+    "core/stable_route",
+    "core/vendored",
 ];
 
 /// Use the repository's own module-level documentation. The notes refer to

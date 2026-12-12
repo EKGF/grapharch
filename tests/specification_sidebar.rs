@@ -1,4 +1,4 @@
-use grapharch::publication::{render::Publisher, showcases};
+use grapharch::publication::{app::showcases, renderers::registry::Publisher};
 
 #[tokio::test]
 async fn specification_has_an_accessible_sidebar_resize_control()
@@ -9,8 +9,9 @@ async fn specification_has_an_accessible_sidebar_resize_control()
     .await?;
     let output = tempfile::tempdir()?;
     showcases::publish(
-        &Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(dataset).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans,
         output.path(),
     )
@@ -54,8 +55,9 @@ async fn specification_navigation_has_search_and_collapsible_sections()
     .await?;
     let output = tempfile::tempdir()?;
     showcases::publish(
-        &Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(dataset).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans,
         output.path(),
     )
@@ -101,8 +103,9 @@ async fn sidebar_classification_accepts_fragments_with_multiple_subjects()
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     showcases::publish(
-        &Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(dataset).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans,
         output.path(),
     )

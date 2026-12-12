@@ -17,7 +17,7 @@ pub struct Cli {
         default_missing_value = "error",
         conflicts_with = "fail_fast"
     )]
-    pub strict: Option<crate::publication::diagnostics::Severity>,
+    pub strict: Option<crate::publication::core::diagnostics::Severity>,
 
     /// Stop at the first content or source error instead of reporting it as
     /// a quality issue.
@@ -31,8 +31,10 @@ pub struct Cli {
 impl Cli {
     /// What content and source errors do to this run. Without `--strict` or
     /// `--fail-fast` they become quality issues and the run succeeds.
-    pub fn policy(&self) -> crate::publication::build_policy::BuildPolicy {
-        crate::publication::build_policy::BuildPolicy::from_flags(
+    pub fn policy(
+        &self,
+    ) -> crate::publication::core::build_policy::BuildPolicy {
+        crate::publication::core::build_policy::BuildPolicy::from_flags(
             self.strict,
             self.fail_fast,
         )

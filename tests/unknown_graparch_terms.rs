@@ -3,10 +3,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        assembly::Assembler,
-        collect::{Collector, RdfFile, collect_all},
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{Collector, collect_all, dataset::Dataset, writer::GraphWriter},
+        planner::assembly::Assembler,
     },
     std::sync::Arc,
 };

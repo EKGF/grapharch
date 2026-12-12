@@ -4,8 +4,8 @@ mod definitions;
 use {
     anyhow::Result,
     grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{PublishOutcome, Publisher},
     },
 };
 
@@ -89,16 +89,18 @@ async fn render(
         attempt.push(quads).await?;
         attempt.complete().await?;
     }
-    let revision =
-        grapharch::publication::assembly::Assembler::new(dataset.clone())
-            .assemble("urn:specification:project")
-            .await?;
-    let (writer, worker) = grapharch::publication::writer::GraphWriter::spawn(
+    let revision = grapharch::publication::planner::assembly::Assembler::new(
         dataset.clone(),
-        8,
-        1024 * 1024,
-    )?;
-    let plan = grapharch::publication::plan::TargetPlanner::new(
+    )
+    .assemble("urn:specification:project")
+    .await?;
+    let (writer, worker) =
+        grapharch::publication::core::writer::GraphWriter::spawn(
+            dataset.clone(),
+            8,
+            1024 * 1024,
+        )?;
+    let plan = grapharch::publication::planner::plan::TargetPlanner::new(
         dataset.clone(),
         revision,
     )
@@ -113,11 +115,11 @@ async fn render(
     let export = tempfile::tempdir()?;
     dataset.export(export.path().join("source.nq")).await?;
     source.close()?;
-    let restored = grapharch::publication::dataset::Dataset::memory()?;
+    let restored = grapharch::publication::core::dataset::Dataset::memory()?;
     restored.import(export.path().join("source.nq")).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {

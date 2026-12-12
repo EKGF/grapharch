@@ -2,13 +2,11 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        assembly::Assembler,
-        collect::{Collector, LocalImageFile},
-        dataset::Dataset,
-        plan::TargetPlanner,
-        render::{PublishOutcome, Publisher},
-        website,
-        writer::GraphWriter,
+        app::website,
+        collectors::image::LocalImageFile,
+        core::{Collector, dataset::Dataset, writer::GraphWriter},
+        planner::{assembly::Assembler, plan::TargetPlanner},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     image::ImageEncoder,
 };
@@ -79,7 +77,7 @@ async fn photographic_size_png_survives_chunked_collection_and_restored_render()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let PublishOutcome::Published(publication) =
         publisher.render(&collected.plan, output.path()).await?
     else {

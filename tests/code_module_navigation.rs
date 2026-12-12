@@ -119,9 +119,9 @@ async fn code_modules_and_items_have_semantic_routes() -> Result<()> {
 #[tokio::test]
 async fn source_moves_preserve_urls_and_source_free_rendering() -> Result<()> {
     use grapharch::publication::{
-        dataset::Dataset,
-        quick_build::{BuildOptions, BuildRequest},
-        render::{PublishOutcome, Publisher},
+        app::quick_build::{BuildOptions, BuildRequest},
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let root = tempfile::tempdir()?;
     write(
@@ -340,9 +340,9 @@ async fn conditional_items_and_module_members_get_distinct_routes() -> Result<()
 #[tokio::test]
 async fn configured_themes_keep_code_outside_authored_sections() -> Result<()> {
     use grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     for theme in [
         "RepositoryTheme",

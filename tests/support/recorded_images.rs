@@ -3,8 +3,12 @@ use {
     anyhow::Result,
     base64::{Engine, engine::general_purpose::STANDARD},
     grapharch::publication::{
-        collect::{Collector, HttpImageRequest, RdfFile},
-        website::{self, CollectedWebsite},
+        app::website::{
+            CollectedWebsite,
+            {self},
+        },
+        collectors::{image::HttpImageRequest, rdf::RdfFile},
+        core::Collector,
     },
     oxrdf::Literal,
     sha2::{Digest, Sha256},

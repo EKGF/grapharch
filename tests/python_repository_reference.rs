@@ -2,9 +2,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        quick_build::{BuildOptions, BuildRequest},
-        render::{PublishOutcome, Publisher},
+        app::quick_build::{BuildOptions, BuildRequest},
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
 };
 
@@ -156,7 +156,7 @@ async fn mkdocs_build_environment_does_not_enter_the_repository_code_graph()
     }
 
     let output = tempfile::tempdir()?;
-    let collected = grapharch::publication::website::collect(
+    let collected = grapharch::publication::app::website::collect(
         source.path(),
         &source.path().join("grapharch.ttl"),
         "urn:docs",
@@ -192,7 +192,7 @@ async fn mkdocs_build_environment_does_not_enter_the_repository_code_graph()
         if evidence.is_empty() {
             tokio::fs::write(&module, "def main():\n    pass\n").await?;
         }
-        let packaged = grapharch::publication::website::collect(
+        let packaged = grapharch::publication::app::website::collect(
             source.path(),
             &source.path().join("grapharch.ttl"),
             "urn:docs",

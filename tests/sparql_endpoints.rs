@@ -3,9 +3,8 @@ mod support;
 use {
     anyhow::Result,
     grapharch::publication::{
-        collect::{Collector, SparqlEndpointSource, SparqlSourceConfig},
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::rdf::{SparqlEndpointSource, SparqlSourceConfig},
+        core::{Collector, dataset::Dataset, writer::GraphWriter},
     },
     oxrdf::{GraphName, NamedNode, Quad},
 };
