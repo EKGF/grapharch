@@ -1,6 +1,6 @@
 //! Bounded GitHub/Vercel metadata requests; credentials never enter the graph.
 use {
-    crate::publication::document::publication_inventory::model::Version,
+    crate::publication::core::publication_inventory::model::Version,
     anyhow::{Result, ensure},
     futures::StreamExt,
     serde::Deserialize,

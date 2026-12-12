@@ -24,7 +24,7 @@ impl ExternalRedirect {
         };
         let route = plan.source.text(redirect, "redirectRoute").await?;
         let route =
-            crate::publication::collect::page::route("index.md", Some(&route))?;
+            crate::publication::core::page::route("index.md", Some(&route))?;
         ensure!(
             !route.is_empty(),
             "external redirect cannot replace the home page"

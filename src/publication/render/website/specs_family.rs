@@ -1,7 +1,7 @@
 //! Render the Specs chapter's ontology family cards from its pinned revision.
 use {
     crate::publication::{
-        document::specs::Specifications,
+        core::specs::Specifications,
         render::{model::Plan, ontology_card},
     },
     anyhow::Result,

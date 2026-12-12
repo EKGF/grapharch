@@ -5,7 +5,7 @@ use {
         route::INDEX_ROUTE,
     },
     crate::publication::{
-        document::plain_text::PlainText,
+        core::plain_text::PlainText,
         source_link::SourceLinks,
     },
     anyhow::Result,

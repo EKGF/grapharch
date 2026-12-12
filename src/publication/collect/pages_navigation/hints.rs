@@ -1,6 +1,9 @@
 //! Bounded reading of .pages.yaml and its directory membership.
 use {
-    crate::publication::website::exclusions::{EntryKind, SourceExclusions},
+    crate::publication::core::source_discovery::exclusions::{
+        EntryKind,
+        SourceExclusions,
+    },
     anyhow::{Result, ensure},
     serde::Deserialize,
     sha2::{Digest, Sha256},

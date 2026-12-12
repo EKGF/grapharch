@@ -1,7 +1,6 @@
 //! Discover a Markdown documentation tree, collect independent files in
 //! parallel, and assemble a website plan. Rendering only reads that pinned KG.
-pub(crate) mod discovery;
-pub(crate) mod exclusions;
+use super::core::source_discovery::discovery;
 mod native_models;
 mod pages;
 pub(crate) use pages::SitePages;
@@ -9,7 +8,7 @@ mod bindings;
 mod custom_chapters;
 mod data_chapter;
 mod navigation;
-pub(crate) use bindings::{LICENCE_ROLE, bind};
+pub(crate) use bindings::bind;
 use {
     super::{
         assembly::Assembler,

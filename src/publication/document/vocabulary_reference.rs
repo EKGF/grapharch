@@ -8,10 +8,10 @@ use {
         Documentor,
         class_diagram::ClassDiagrams,
         namespace_bindings::NamespaceBindings,
-        scope_inclusion,
         skos::SchemeArrangement,
     },
     crate::publication::{
+        core::scope_inclusion,
         dataset::{Dataset, Stage},
         limits::FAMILY_RESOURCES,
         term,

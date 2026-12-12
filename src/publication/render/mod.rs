@@ -85,7 +85,6 @@ use {
     },
     anyhow::{Result, ensure},
     files::Ticket,
-    model::Plan,
     staging::Staging,
     std::{
         future::Future,
@@ -99,7 +98,7 @@ use {
     uuid::Uuid,
 };
 pub(crate) use {
-    model::title as page_title,
+    model::{Plan, title as page_title},
     pdf_standard::PdfStandard,
     rdf_file::RdfPublication,
 };
@@ -509,7 +508,7 @@ impl Publisher {
                     .conformance
                     .css(
                         plan,
-                        crate::publication::theme::Builtin::Specification,
+                        crate::publication::core::theme_builtin::Builtin::Specification,
                     )
                     .await?;
                 async_fs_io::write_bytes(

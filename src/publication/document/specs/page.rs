@@ -3,7 +3,7 @@
 //! version pages use.
 use {
     super::model::{Edition, Specification},
-    crate::publication::collect::page::slug,
+    crate::publication::core::page::slug,
     anyhow::Result,
     serde::Serialize,
     std::collections::{BTreeMap, HashMap},

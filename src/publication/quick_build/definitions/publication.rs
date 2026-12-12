@@ -11,7 +11,7 @@ use {
         selection::DefinitionSelection,
         version::VersionDeclaration,
     },
-    crate::publication::{collect::page::slug, document::specs::EditionRoute},
+    crate::publication::core::{page::slug, specs::EditionRoute},
     anyhow::{Result, ensure},
     oxrdf::NamedNode,
     std::path::{Path, PathBuf},

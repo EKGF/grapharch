@@ -248,7 +248,7 @@ impl Declarations<'_> {
             .await?;
         let derived = format!(
             "{}/",
-            crate::publication::collect::page::slug(label).trim_matches('-')
+            crate::publication::core::page::slug(label).trim_matches('-')
         );
         let mut candidate = match declared.as_slice() {
             [route]

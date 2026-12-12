@@ -10,8 +10,8 @@ pub mod cli;
 pub mod collect;
 mod collection;
 mod content_blocks;
+pub(crate) mod core;
 pub mod dataset;
-mod definitions;
 mod diagnostic_graph;
 pub mod diagnostics;
 pub(crate) mod disabled_renderers;
@@ -64,7 +64,7 @@ pub mod website;
 pub mod writer;
 
 pub use {
-    definitions::{Renderer, Target},
+    self::core::definitions::{Renderer, Target},
     validation::validate,
 };
 

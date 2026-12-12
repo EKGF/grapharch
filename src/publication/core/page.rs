@@ -6,7 +6,7 @@ use {
 };
 
 #[derive(Default, Deserialize)]
-pub(super) struct PageHints {
+pub(crate) struct PageHints {
     pub permalink:   Option<String>,
     #[serde(default)]
     pub aliases:     Vec<String>,

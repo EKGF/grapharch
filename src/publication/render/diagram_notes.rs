@@ -8,7 +8,7 @@ use {
 pub(super) const ID: &str = "grapharch-diagram-note";
 pub(super) const ROUTE: &str = "diagram-notes.html";
 pub(super) fn contains(body: &str, format: &str) -> bool {
-    format == "text/markdown" && Parser::new_ext(body, crate::publication::markdown::options()).any(|event| matches!(event, Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) if matches!(info.as_ref(), crate::publication::document::class_diagram::LANGUAGE)))
+    format == "text/markdown" && Parser::new_ext(body, crate::publication::markdown::options()).any(|event| matches!(event, Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) if matches!(info.as_ref(), crate::publication::core::class_diagram_legend::LANGUAGE)))
 }
 pub(super) fn reference_html() -> &'static str {
     "<sup><a role=\"doc-noteref\" aria-label=\"Diagram interpretation note\" \
@@ -24,7 +24,7 @@ pub(super) fn html() -> String {
          aria-labelledby=\"{ID}-title\"><h2 id=\"{ID}-title\">Diagram \
          interpretation</h2><p>{}</p></section>\n",
         super::markup::html_escape(
-            crate::publication::document::class_diagram::LEGEND
+            crate::publication::core::class_diagram_legend::LEGEND
         )
     )
 }
@@ -47,7 +47,7 @@ pub(super) async fn append_typst(
                 "\n#heading(level: 1, numbering: none)[Diagram \
                  interpretation] <{ID}>\n#text({})\n",
                 super::markup::quote(
-                    crate::publication::document::class_diagram::LEGEND
+                    crate::publication::core::class_diagram_legend::LEGEND
                 )
             )
             .as_bytes(),

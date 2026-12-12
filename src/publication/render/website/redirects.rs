@@ -89,7 +89,7 @@ pub(super) async fn write(
                     value.value().len() <= 2048,
                     "route alias exceeds 2048 bytes"
                 );
-                let route = crate::publication::collect::page::route(
+                let route = crate::publication::core::page::route(
                     "index.md",
                     Some(value.value()),
                 )?;

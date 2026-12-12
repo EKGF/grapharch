@@ -12,41 +12,43 @@ use {
     std::collections::HashMap,
 };
 
-pub(super) struct Plan {
-    pub dataset:          Dataset,
-    pub handle:           ResolvedPlan,
-    pub source:           RevisionView,
-    pub project:          NamedNode,
-    pub target:           NamedNode,
-    pub revision:         NamedNode,
-    pub scope:            NamedNode,
-    pub profile:          NamedNode,
-    pub renderer:         crate::publication::Renderer,
-    pub destination:      String,
-    pub title:            String,
-    link_index:           HashMap<NamedNode, String>,
-    pub abbreviations:    std::sync::Arc<super::abbreviations::Abbreviations>,
-    pub conformance:      super::normative::Conformance,
+pub(crate) struct Plan {
+    pub(super) dataset:          Dataset,
+    pub(super) handle:           ResolvedPlan,
+    pub(super) source:           RevisionView,
+    pub(super) project:          NamedNode,
+    pub(super) target:           NamedNode,
+    pub(super) revision:         NamedNode,
+    pub(super) scope:            NamedNode,
+    pub(super) profile:          NamedNode,
+    pub(super) renderer:         crate::publication::Renderer,
+    pub(super) destination:      String,
+    pub(super) title:            String,
+    link_index:                  HashMap<NamedNode, String>,
+    pub(super) abbreviations:
+        std::sync::Arc<super::abbreviations::Abbreviations>,
+    pub(super) conformance:      super::normative::Conformance,
     /// What quality issues found while rendering do to the publication.
-    pub policy:           crate::publication::build_policy::BuildPolicy,
+    pub(super) policy:           crate::publication::build_policy::BuildPolicy,
     /// The severities the project declares per issue code.
-    pub issue_severities: crate::publication::issue_severity::SeverityOverrides,
-    pub images:           super::collected_images::Images,
-    pub quality_evidence: super::quality::EvidenceIndex,
-    pub quality:          Vec<crate::publication::diagnostics::Diagnostic>,
-    pub provenance:       super::provenance::Provenance,
+    pub(super) issue_severities:
+        crate::publication::issue_severity::SeverityOverrides,
+    pub(super) images:           super::collected_images::Images,
+    pub(super) quality_evidence: super::quality::EvidenceIndex,
+    pub(super) quality: Vec<crate::publication::diagnostics::Diagnostic>,
+    pub(super) provenance:       super::provenance::Provenance,
     /// Entry files of the project's targets, for links by target IRI.
-    pub targets:          crate::publication::target_links::TargetLinks,
+    pub(super) targets:          crate::publication::target_links::TargetLinks,
     /// Named PDF edition of a PDF-producing renderer.
-    pub pdf_file:         Option<String>,
+    pub(super) pdf_file:         Option<String>,
     /// Where pages link the PDF edition when the website that embeds them
     /// moves it elsewhere; else they link `pdf_file`.
-    pub pdf_link:         Option<String>,
+    pub(super) pdf_link:         Option<String>,
     /// Whether a website compiles its companion PDF (`ga:pairedPdf`).
-    pub companion_pdf:    bool,
+    pub(super) companion_pdf:    bool,
     /// The website bar atop an embedded specification edition.
-    pub site_bar:         Option<super::site_bar::SiteBar>,
-    pub term_targets:
+    pub(super) site_bar:         Option<super::site_bar::SiteBar>,
+    pub(super) term_targets:
         Option<std::sync::Arc<crate::publication::reference::NamespaceTargets>>,
 }
 
@@ -358,7 +360,10 @@ impl Plan {
     }
 
     fn companion_order(&self) -> String {
-        use crate::publication::collect::adr::{INDEX_CLASS, RECORD_CLASS};
+        use crate::publication::core::{
+            ADR_INDEX_CLASS as INDEX_CLASS,
+            ADR_RECORD_CLASS as RECORD_CLASS,
+        };
         let owner = self
             .source
             .pattern(&format!("?fragment {} ?page", term("partOf")), 3);
@@ -651,41 +656,5 @@ impl Plan {
             "unsupported section kind {kind}"
         );
         Ok(kind)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[tokio::test]
-    async fn repeated_internal_links_do_not_repeat_graph_queries() -> Result<()>
-    {
-        let (dataset, plans) = crate::publication::showcases::specification(
-            std::path::Path::new("examples/specification/project.ttl"),
-        )
-        .await?;
-        let plan = Plan::read(dataset.clone(), plans[0].clone()).await?;
-        let before = dataset
-            .select_calls
-            .load(std::sync::atomic::Ordering::Relaxed);
-        let mut previous = None;
-        for _ in 0..100 {
-            let link =
-                plan.link("urn:specification:subject", "section").await?;
-            assert!(link.starts_with('#'));
-            if let Some(previous) = &previous {
-                assert_eq!(previous, &link);
-            }
-            previous = Some(link);
-        }
-        assert_eq!(
-            dataset
-                .select_calls
-                .load(std::sync::atomic::Ordering::Relaxed),
-            before,
-            "links to pinned plan subjects must use the bounded index rather \
-             than re-querying the whole plan"
-        );
-        Ok(())
     }
 }

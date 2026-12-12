@@ -2,7 +2,6 @@
 //! with `ga:theme`; a theme can refine another with `ga:baseTheme`, and every
 //! chain ends at a built-in catalogue theme. Tokens are declarative values that
 //! the renderer maps to Typst; supplied text is never evaluated as source.
-mod builtin;
 mod cover;
 mod keyword_style;
 mod lineage;
@@ -11,7 +10,7 @@ mod tokens;
 mod values;
 
 pub(crate) use {
-    builtin::Builtin,
+    super::core::theme_builtin::Builtin,
     cover::{CoverBlock, CoverElement, DateFormat},
     keyword_style::KeywordStyle,
     lineage::Lineage,

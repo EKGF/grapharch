@@ -110,11 +110,12 @@ impl Collector for MdBook {
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let body = Self::read(&self.path, MAX_CONFIG_BYTES).await?;
         let config = BookConfig::parse(&body)?;
-        let docs = crate::publication::website::discovery::directory(
-            &self.root,
-            &config.source,
-        )
-        .await?;
+        let docs =
+            crate::publication::core::source_discovery::discovery::directory(
+                &self.root,
+                &config.source,
+            )
+            .await?;
         ensure!(
             docs != self.root,
             "book.toml src must be a child directory of the book"

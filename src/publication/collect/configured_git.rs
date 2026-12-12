@@ -10,7 +10,7 @@ use {
         kind::CollectorKind,
     },
     crate::publication::{
-        document::scope_inclusion,
+        core::scope_inclusion,
         limits::AUTHORED_ASSETS,
         view::RevisionView,
         writer::GraphWriter,
@@ -20,8 +20,7 @@ use {
     std::{collections::HashSet, path::Path, sync::Arc},
 };
 
-/// Maximum collector uses one project may configure over a Git tree.
-pub const COLLECTOR_USES: usize = 64;
+pub use crate::publication::core::COLLECTOR_USES;
 
 /// Build the configured existing collectors over `tree` and run them with
 /// bounded concurrency. `definitions` must be a definitions-only view.

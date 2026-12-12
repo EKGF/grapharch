@@ -59,8 +59,7 @@ impl PublishedArtifactFile {
     }
 
     pub(crate) fn is_pdf(path: &std::path::Path) -> bool {
-        path.extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+        crate::publication::core::source_format::is_pdf(path)
     }
 
     pub(crate) fn pdf(

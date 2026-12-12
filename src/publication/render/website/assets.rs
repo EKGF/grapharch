@@ -81,9 +81,9 @@ impl PageWriter<'_> {
             }
             files.push(asset.route.clone());
         }
-        if let Some(job) = crate::publication::document::publication_inventory::model::configured_job(&plan.dataset, &plan.source, &plan.project).await? {
+        if let Some(job) = crate::publication::core::publication_inventory::model::configured_job(&plan.dataset, &plan.source, &plan.project).await? {
             ensure!(!files.iter().any(|path| path == "publication-versions.json"), "publication inventory artifact collides with authored content");
-            let inventory = crate::publication::document::publication_inventory::model::Inventory::read(&plan.dataset, &plan.source, &job.subject).await?;
+            let inventory = crate::publication::core::publication_inventory::model::Inventory::read(&plan.dataset, &plan.source, &job.subject).await?;
             async_fs_io::write_bytes(stage.join("publication-versions.json"), (serde_json::to_vec_pretty(&inventory)?).as_ref()).await?;
             files.push("publication-versions.json".into());
         }

@@ -67,7 +67,7 @@ impl ChapterIssues {
         for report in &mut reports {
             let base = format!(
                 "quality-issues-{}",
-                crate::publication::collect::page::slug(&report.label)
+                crate::publication::core::page::slug(&report.label)
                     .trim_matches('-')
             );
             let mut slug = base.clone();

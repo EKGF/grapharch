@@ -120,7 +120,7 @@ impl Ribbon {
 }
 
 async fn layout(
-    style: crate::publication::theme::Builtin,
+    style: crate::publication::core::theme_builtin::Builtin,
     label: &str,
 ) -> Result<PagedDocument> {
     let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
@@ -168,9 +168,9 @@ async fn ribbon_label_is_anchored_to_the_top_end_like_the_website() -> Result<()
          review documentation preview for implementing organizations",
     ];
     for style in [
-        crate::publication::theme::Builtin::Specification,
-        crate::publication::theme::Builtin::Reader,
-        crate::publication::theme::Builtin::Overview,
+        crate::publication::core::theme_builtin::Builtin::Specification,
+        crate::publication::core::theme_builtin::Builtin::Reader,
+        crate::publication::core::theme_builtin::Builtin::Overview,
     ] {
         for label in labels {
             let document = layout(style, label).await?;

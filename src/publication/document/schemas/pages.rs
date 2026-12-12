@@ -3,9 +3,9 @@ use {
     super::read::{DataSchema, Schemas},
     crate::publication::{
         RDF_TYPE,
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage, plain_text::PlainText},
         dataset::{Dataset, Stage, identity},
-        document::{datasets::route, plain_text::PlainText},
+        document::datasets::route,
         term,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -77,6 +77,7 @@ fn detail(schema: &DataSchema) -> Result<String> {
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
 ) -> Result<()> {
     let view = RevisionView::new(
@@ -113,8 +114,7 @@ pub(crate) async fn document(
         .await?;
     if let Err(error) = write(
         &mut stream,
-        project,
-        &revision,
+        &SectionPages { markdown: pages, project, revision: &revision },
         &schemas,
         &labels,
         bodies,
@@ -129,27 +129,20 @@ pub(crate) async fn document(
 
 async fn write(
     stream: &mut ContributionStream,
-    project: &str,
-    revision: &str,
+    pages: &SectionPages<'_>,
     schemas: &Schemas,
     labels: &crate::publication::document::file_labels::FileLabels,
     bodies: Vec<String>,
 ) -> Result<()> {
+    let project = pages.project;
     let mut bodies = bodies.into_iter();
     let Some(index_body) = bodies.next() else {
         return Ok(())
     };
     let index = identity("schemas-index", &[project]);
-    page(
-        stream,
-        project,
-        revision,
-        &index,
-        "Schemas",
-        INDEX_ROUTE,
-        index_body,
-    )
-    .await?;
+    pages
+        .write(stream, &index, "Schemas", INDEX_ROUTE, index_body)
+        .await?;
     fact(
         stream,
         &index,
@@ -160,16 +153,15 @@ async fn write(
     for (schema, body) in schemas.schemas.values().zip(bodies) {
         let id = identity("schema-page", &[project, schema.iri.as_str()]);
         let title = labels.label(&schema.path);
-        page(
-            stream,
-            project,
-            revision,
-            &id,
-            title,
-            &route::under(INDEX_ROUTE, &schema.path)?,
-            body,
-        )
-        .await?;
+        pages
+            .write(
+                stream,
+                &id,
+                title,
+                &route::under(INDEX_ROUTE, &schema.path)?,
+                body,
+            )
+            .await?;
         fact(
             stream,
             &id,
@@ -202,33 +194,42 @@ async fn write(
     Ok(())
 }
 
-async fn page(
-    stream: &mut ContributionStream,
-    project: &str,
-    revision: &str,
-    id: &NamedNode,
-    title: &str,
-    route: &str,
-    body: String,
-) -> Result<()> {
-    MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
-        source: id.as_str(),
-        id,
-        path: &format!("{route}index.md"),
-        title,
-        route,
-        body,
-        revision: revision.to_owned(),
-    })?
-    .produce(stream)
-    .await?;
-    fact(
-        stream,
-        id,
-        term("section"),
-        term("SchemasSection").into(),
-    )
-    .await
+/// Generated Markdown pages of this section's one contribution.
+struct SectionPages<'a> {
+    markdown: &'a dyn GeneratedMarkdown,
+    project:  &'a str,
+    revision: &'a str,
+}
+
+impl SectionPages<'_> {
+    async fn write(
+        &self,
+        stream: &mut ContributionStream,
+        id: &NamedNode,
+        title: &str,
+        route: &str,
+        body: String,
+    ) -> Result<()> {
+        self.markdown
+            .page(self.project, PROCESSOR, GeneratedPage {
+                source: id.as_str(),
+                id,
+                path: &format!("{route}index.md"),
+                title,
+                route,
+                body,
+                revision: self.revision.to_owned(),
+            })?
+            .produce(stream)
+            .await?;
+        fact(
+            stream,
+            id,
+            term("section"),
+            term("SchemasSection").into(),
+        )
+        .await
+    }
 }
 
 async fn fact(

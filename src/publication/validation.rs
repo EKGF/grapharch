@@ -1,5 +1,5 @@
 use {
-    super::{RDF_TYPE, definitions::objects, term},
+    super::{RDF_TYPE, core::definitions::objects, term},
     anyhow::{Result, bail, ensure},
     oxigraph::store::Store,
     oxrdf::{NamedNode, NamedNodeRef, Term},
@@ -147,7 +147,7 @@ impl Field {
             )?;
         }
         if self.name == "documentorType" {
-            crate::publication::document::kind::DocumentorKind::from_node(
+            crate::publication::core::documentor_kind::DocumentorKind::from_node(
                 value,
             )?;
         }
@@ -301,7 +301,7 @@ pub fn validate(store: &Store) -> Result<()> {
             }
             if class == "Target" {
                 layout.check(crate::publication::Renderer::from_node(
-                    &crate::publication::definitions::node(
+                    &crate::publication::core::definitions::node(
                         store, &subject, "renderer",
                     )?,
                 )?)?;

@@ -184,7 +184,7 @@ impl Entries {
         let legal = matches!(
             plan.source.optional(&placement, "sectionRole").await?,
             Some(oxrdf::Term::Literal(role))
-                if role.value() == crate::publication::website::LICENCE_ROLE
+                if role.value() == crate::publication::core::LICENCE_ROLE
         );
         let entry = Entry {
             depth,

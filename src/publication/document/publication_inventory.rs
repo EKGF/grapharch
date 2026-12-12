@@ -1,7 +1,7 @@
 //! Publication version pages are generated from retained inventory assertions.
 use {
     crate::publication::{
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage},
         dataset::{Dataset, Stage},
         view::RevisionView,
         writer::GraphWriter,
@@ -10,15 +10,17 @@ use {
     oxrdf::NamedNode,
 };
 
-pub(crate) mod model;
 mod page;
-mod version;
-use model::{Inventory, configured_job};
+use {
+    crate::publication::core::publication_inventory::model,
+    model::{Inventory, configured_job},
+};
 
 pub(crate) async fn document(
     dataset: &Dataset,
     project: &str,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_document_input_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -49,16 +51,15 @@ pub(crate) async fn document(
     }
     .markdown()?;
     let revision = format!("publication-inventory-v1:{snapshot}");
-    let page =
-        MarkdownFile::generated(project, job.id.as_str(), GeneratedPage {
-            source: job.subject.as_str(),
-            id: &job.page,
-            path: &job.path,
-            title: &job.title,
-            route: &job.route,
-            body,
-            revision: revision.clone(),
-        })?;
+    let page = pages.page(project, job.id.as_str(), GeneratedPage {
+        source: job.subject.as_str(),
+        id: &job.page,
+        path: &job.path,
+        title: &job.title,
+        route: &job.route,
+        body,
+        revision: revision.clone(),
+    })?;
     let mut stream = writer
         .begin_stage(
             project,

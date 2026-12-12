@@ -124,19 +124,7 @@ impl LocalImageFile {
     pub fn id(&self) -> NamedNode { self.id.clone() }
 
     fn mime(path: &Path) -> Result<&'static str> {
-        match path
-            .extension()
-            .and_then(|value| value.to_str())
-            .map(str::to_ascii_lowercase)
-            .as_deref()
-        {
-            Some("svg") => Ok("image/svg+xml"),
-            Some("png") => Ok("image/png"),
-            Some("jpg" | "jpeg") => Ok("image/jpeg"),
-            _ => {
-                anyhow::bail!("local Markdown image must be SVG, PNG, or JPEG")
-            },
-        }
+        crate::publication::core::source_format::image_mime(path)
     }
 
     pub(crate) fn supported(path: &Path) -> bool { Self::mime(path).is_ok() }

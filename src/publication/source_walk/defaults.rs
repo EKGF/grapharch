@@ -5,7 +5,10 @@
 //! skipped by default; `ga:includeSourcePattern` brings any of them back, and
 //! `ga:excludeSourcePattern` adds more.
 use {
-    crate::publication::website::exclusions::{EntryKind, SourcePattern},
+    crate::publication::core::source_discovery::exclusions::{
+        EntryKind,
+        SourcePattern,
+    },
     anyhow::Result,
 };
 

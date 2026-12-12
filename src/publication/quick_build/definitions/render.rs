@@ -3,7 +3,7 @@
 use {
     super::placement::{PlacedBuild, SPECS_FOLDER},
     crate::publication::{
-        document::specs::EditionRoute,
+        core::specs::EditionRoute,
         pdf_name::Edition,
         render::{
             PublishOutcome,

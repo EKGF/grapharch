@@ -2,7 +2,10 @@
 mod links;
 mod palette;
 use {
-    crate::publication::document::class_diagram::{LANGUAGE, Projection, svg},
+    crate::publication::{
+        core::class_diagram_legend::LANGUAGE,
+        document::class_diagram::{Projection, svg},
+    },
     anyhow::Result,
     pulldown_cmark::{CodeBlockKind, Event, Tag, TagEnd},
     std::collections::HashMap,

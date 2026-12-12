@@ -2,7 +2,7 @@
 use {
     super::Documentor,
     crate::publication::{
-        collect::ImageAsset,
+        core::ImageAsset,
         dataset::{Dataset, Stage, identity},
         term,
         view::RevisionView,

@@ -31,7 +31,6 @@ mod material_blocks;
 pub(crate) mod mdbook;
 pub(crate) mod mkdocs;
 mod module_hints;
-pub(crate) mod page;
 mod page_presentation;
 mod page_regions;
 mod pages_navigation;
@@ -53,20 +52,8 @@ mod text_asset;
 pub(crate) mod umbrella_source;
 mod w3c;
 
-use {
-    super::writer::{ContributionStream, GraphWriter},
-    anyhow::{Result, ensure},
-    async_trait::async_trait,
-    std::sync::Arc,
-    tokio::task::JoinSet,
-};
-pub(crate) use {
-    authored::{GeneratedPage, RepositoryInput},
-    image::ImageAsset,
-    markdown_images::{cached_http_image, default_http_image_factory},
-    source::MAX_RDF_BYTES,
-};
 pub use {
+    crate::publication::core::{Collector, SourceIdentity, collect_all},
     authored::{MarkdownFile, SparqlFile},
     endpoint::{SparqlEndpointSource, SparqlSourceConfig},
     http_rdf::RdfUrl,
@@ -85,102 +72,12 @@ pub use {
     text_asset::TextAssetFile,
     w3c::W3cSpecificationFile,
 };
-
-/// Stable ownership supplied by one specialized collector instance.
-pub struct SourceIdentity<'a> {
-    /// Project owning this contribution.
-    pub project:   &'a str,
-    /// Configured collector instance IRI.
-    pub processor: &'a str,
-    /// Source identity, independent of its current contents.
-    pub source:    &'a str,
-}
-
-/// A specialized source adapter. Implementations never choose publication
-/// placement.
-#[async_trait]
-pub trait Collector: Send + Sync {
-    /// Identify the source before attempting I/O or native syntax parsing.
-    fn identity(&self) -> Result<SourceIdentity<'_>>;
-    /// Stream normalized assertions and return the observed
-    /// source/configuration revision.
-    async fn produce(&self, output: &mut ContributionStream) -> Result<String>;
-    /// Register the attempt first, so even early read/parse failures block
-    /// assembly.
-    async fn collect(&self, writer: &GraphWriter) -> Result<()> {
-        let identity = self.identity()?;
-        let mut stream = writer
-            .begin_pending(
-                identity.project,
-                identity.processor,
-                identity.source,
-            )
-            .await?;
-        let revision = match self.produce(&mut stream).await {
-            Ok(revision) => revision,
-            Err(error) => {
-                let error = error
-                    .context(format!("failed to collect {}", identity.source));
-                stream.abort().await?;
-                let diagnostic = super::diagnostics::Diagnostic::new(
-                    super::diagnostics::Severity::Error,
-                    "collection-failed",
-                    format!("{error:#}"),
-                    identity.source,
-                );
-                if let Err(record_error) = writer
-                    .record_diagnostic(
-                        identity.project,
-                        identity.processor,
-                        identity.source,
-                        "collect",
-                        diagnostic,
-                    )
-                    .await
-                {
-                    return Err(error.context(format!(
-                        "diagnostic recording also failed: {record_error:#}"
-                    )));
-                }
-                return Err(error);
-            },
-        };
-        if let Err(error) = stream.set_revision(&revision).await {
-            stream.abort().await?;
-            return Err(error);
-        }
-        stream.complete().await
-    }
-}
-
-/// Schedule a lazy collector iterator with bounded concurrency. A collector
-/// that fails could not produce its source at all; content errors inside a
-/// source are quality issues the collector records itself.
-pub async fn collect_all(
-    work: impl IntoIterator<Item = Arc<dyn Collector>>,
-    writer: &GraphWriter,
-    concurrency: usize,
-) -> Result<()> {
-    ensure!(
-        concurrency > 0,
-        "collector concurrency must be positive"
-    );
-    let mut tasks = JoinSet::new();
-    for collector in work {
-        if tasks.len() == concurrency {
-            tasks
-                .join_next()
-                .await
-                .ok_or_else(|| anyhow::anyhow!("collector task missing"))???;
-        }
-        let writer = writer.clone();
-        tasks.spawn(async move { collector.collect(&writer).await });
-    }
-    while let Some(result) = tasks.join_next().await {
-        result??;
-    }
-    Ok(())
-}
+pub(crate) use {
+    crate::publication::core::{GeneratedPage, ImageAsset, page},
+    authored::{GeneratedMarkdownFiles, RepositoryInput},
+    markdown_images::{cached_http_image, default_http_image_factory},
+    source::MAX_RDF_BYTES,
+};
 
 mod image_fragments;
 mod image_source;

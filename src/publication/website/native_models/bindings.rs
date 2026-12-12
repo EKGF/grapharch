@@ -164,7 +164,7 @@ pub(super) async fn write(
                     &heading,
                     "routeAlias",
                     Literal::new_simple_literal(
-                        crate::publication::collect::page::route(
+                        crate::publication::core::page::route(
                             &companion.source_path,
                             None,
                         )?,

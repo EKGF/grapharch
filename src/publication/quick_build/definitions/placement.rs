@@ -3,8 +3,8 @@ use {
     super::{build::SpecificationBuild, project::DefinedTarget},
     crate::publication::{
         Renderer,
+        core::specs::EditionRoute,
         dataset::Dataset,
-        document::specs::EditionRoute,
         plan::ResolvedPlan,
         view::RevisionView,
     },

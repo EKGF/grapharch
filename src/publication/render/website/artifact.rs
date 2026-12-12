@@ -28,8 +28,7 @@ async fn restore(
     let expected_size: u64 =
         plan.source.text(id, "contentSize").await?.parse()?;
     ensure!(
-        expected_size <=
-            crate::publication::collect::published_artifact::MAX_ARTIFACT_BYTES,
+        expected_size <= crate::publication::limits::ARTIFACT_BYTES,
         "collected artifact exceeds byte budget"
     );
     let expected_digest = plan.source.text(id, "contentDigest").await?;

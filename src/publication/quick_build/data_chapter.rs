@@ -92,7 +92,7 @@ impl DataSources {
             {
                 work.push(Arc::new(data));
             }
-            let relative = crate::publication::collect::page::source_path(
+            let relative = crate::publication::core::page::source_path(
                 &self.inventory.root,
                 path,
             )?;

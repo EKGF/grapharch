@@ -50,14 +50,18 @@ pub(super) async fn begin(
     let style = match crate::publication::theme::Lineage::read(
         &plan.source,
         &plan.profile,
-        crate::publication::theme::Builtin::Specification,
+        crate::publication::core::theme_builtin::Builtin::Specification,
     )
     .await?
     .builtin()
     {
-        crate::publication::theme::Builtin::Specification => "specification",
-        crate::publication::theme::Builtin::Reader |
-        crate::publication::theme::Builtin::Repository => "reader",
+        crate::publication::core::theme_builtin::Builtin::Specification => {
+            "specification"
+        },
+        crate::publication::core::theme_builtin::Builtin::Reader |
+        crate::publication::core::theme_builtin::Builtin::Repository => {
+            "reader"
+        },
         theme => anyhow::bail!("unsupported HTML profile theme {theme:?}"),
     };
     file.write_all(

@@ -4,7 +4,7 @@ use {
     crate::publication::{
         RDF_TYPE,
         chapter::{ChapterCatalogue, ChapterInventory},
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage},
         dataset::{Dataset, Stage, identity},
         term,
         view::RevisionView,
@@ -22,6 +22,7 @@ const PROCESSOR: &str = "urn:grapharch:site-section-landings";
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_for(project).await?;
@@ -56,7 +57,15 @@ pub(crate) async fn document(
         .await?;
     let result: Result<()> = async {
         for (overview, body) in overviews.iter().zip(bodies) {
-            write(&mut stream, project, &revision, overview, body).await?;
+            write(
+                &mut stream,
+                pages,
+                project,
+                &revision,
+                overview,
+                body,
+            )
+            .await?;
         }
         Ok(())
     }
@@ -70,6 +79,7 @@ pub(crate) async fn document(
 
 async fn write(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
     revision: &str,
     overview: &Overview<'_>,
@@ -80,17 +90,18 @@ async fn write(
         project,
         chapter.iri.as_str(),
     ]);
-    MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
-        source: id.as_str(),
-        id: &id,
-        path: &chapter.route.index_path(),
-        title: &chapter.label,
-        route: chapter.route.as_str(),
-        body,
-        revision: revision.to_owned(),
-    })?
-    .produce(stream)
-    .await?;
+    pages
+        .page(project, PROCESSOR, GeneratedPage {
+            source: id.as_str(),
+            id: &id,
+            path: &chapter.route.index_path(),
+            title: &chapter.label,
+            route: chapter.route.as_str(),
+            body,
+            revision: revision.to_owned(),
+        })?
+        .produce(stream)
+        .await?;
     let mut quads = vec![
         // bounded: three facts and one per section.
         quad(

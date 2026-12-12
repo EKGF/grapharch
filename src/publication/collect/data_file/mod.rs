@@ -6,7 +6,4 @@ mod preview;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use {
-    collector::{DCAT, DataFile},
-    format::DataFormat,
-};
+pub(crate) use {collector::DataFile, format::DataFormat};

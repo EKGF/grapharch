@@ -7,7 +7,7 @@ use {
     },
     crate::publication::{
         RDF_TYPE,
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage},
         dataset::{Dataset, Stage, identity},
         document::{
             file_homes::FileHomes,
@@ -36,6 +36,7 @@ const HOMED_ORDER: u32 = 1_000_000;
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_collected_for(project).await?;
@@ -122,8 +123,7 @@ pub(crate) async fn document(
         .await?;
     if let Err(error) = write(
         &mut stream,
-        project,
-        &revision,
+        &SectionPages { markdown: pages, project, revision: &revision },
         &snapshot,
         &labels,
         index_body,
@@ -148,27 +148,26 @@ struct Entry<'a> {
 
 async fn write(
     stream: &mut ContributionStream,
-    project: &str,
-    revision: &str,
+    pages: &SectionPages<'_>,
     snapshot: &NamedNode,
     labels: &FileLabels,
     index_body: Option<String>,
     entries: Vec<Entry<'_>>,
 ) -> Result<()> {
+    let project = pages.project;
     let Some(index_body) = index_body else {
         return Ok(())
     };
     let index = identity("datasets-index", &[project]);
-    page(
-        stream,
-        project,
-        revision,
-        &index,
-        "Datasets",
-        INDEX_ROUTE,
-        index_body,
-    )
-    .await?;
+    pages
+        .write(
+            stream,
+            &index,
+            "Datasets",
+            INDEX_ROUTE,
+            index_body,
+        )
+        .await?;
     fact(
         stream,
         &index,
@@ -204,16 +203,15 @@ async fn write(
                     .await?;
             }
         } else {
-            page(
-                stream,
-                project,
-                revision,
-                &id,
-                labels.label(&distribution.path),
-                &distribution.route,
-                entry.body,
-            )
-            .await?;
+            pages
+                .write(
+                    stream,
+                    &id,
+                    labels.label(&distribution.path),
+                    &distribution.route,
+                    entry.body,
+                )
+                .await?;
             for (predicate, object) in [
                 (
                     term("navigationHint"),
@@ -249,33 +247,42 @@ async fn write(
     Ok(())
 }
 
-async fn page(
-    stream: &mut ContributionStream,
-    project: &str,
-    revision: &str,
-    id: &NamedNode,
-    title: &str,
-    route: &str,
-    body: String,
-) -> Result<()> {
-    MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
-        source: id.as_str(),
-        id,
-        path: &format!("{route}index.md"),
-        title,
-        route,
-        body,
-        revision: revision.to_owned(),
-    })?
-    .produce(stream)
-    .await?;
-    fact(
-        stream,
-        id,
-        term("section"),
-        term("DatasetsSection").into(),
-    )
-    .await
+/// Generated Markdown pages of this section's one contribution.
+struct SectionPages<'a> {
+    markdown: &'a dyn GeneratedMarkdown,
+    project:  &'a str,
+    revision: &'a str,
+}
+
+impl SectionPages<'_> {
+    async fn write(
+        &self,
+        stream: &mut ContributionStream,
+        id: &NamedNode,
+        title: &str,
+        route: &str,
+        body: String,
+    ) -> Result<()> {
+        self.markdown
+            .page(self.project, PROCESSOR, GeneratedPage {
+                source: id.as_str(),
+                id,
+                path: &format!("{route}index.md"),
+                title,
+                route,
+                body,
+                revision: self.revision.to_owned(),
+            })?
+            .produce(stream)
+            .await?;
+        fact(
+            stream,
+            id,
+            term("section"),
+            term("DatasetsSection").into(),
+        )
+        .await
+    }
 }
 
 async fn fact(

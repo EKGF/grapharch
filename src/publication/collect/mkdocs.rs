@@ -87,11 +87,12 @@ impl Collector for MkDocs {
             .read_to_string(&mut body)
             .await?;
         let config = config::Config::parse(&body)?;
-        let docs = crate::publication::website::discovery::directory(
-            &self.root,
-            &config.docs,
-        )
-        .await?;
+        let docs =
+            crate::publication::core::source_discovery::discovery::directory(
+                &self.root,
+                &config.docs,
+            )
+            .await?;
         ensure!(
             docs != self.root,
             "MkDocs docs_dir must be a child directory of the project"
@@ -141,8 +142,10 @@ impl Collector for MkDocs {
         .write(stream)
         .await?;
         for root in &config.hints.roots {
-            crate::publication::website::discovery::directory(&self.root, root)
-                .await?;
+            crate::publication::core::source_discovery::discovery::directory(
+                &self.root, root,
+            )
+            .await?;
             stream
                 .write(q(&self.project, "includeRoot", lit(root)))
                 .await?;

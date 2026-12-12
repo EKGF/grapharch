@@ -6,7 +6,7 @@
 use {
     super::rdf_sources::RdfSource,
     crate::publication::{
-        collect::page::route,
+        core::page::route,
         dataset::Dataset,
         pdf_name::Slug,
         term,

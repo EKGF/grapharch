@@ -5,7 +5,7 @@ mod runner;
 pub(crate) use engine::LocalRenderer;
 use {
     crate::publication::{
-        collect::ImageAsset,
+        core::ImageAsset,
         dataset::{Dataset, Stage, identity},
         term,
         view::RevisionView,

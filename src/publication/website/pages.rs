@@ -117,9 +117,8 @@ impl SitePages<'_> {
             {
                 continue;
             }
-            let relative = crate::publication::collect::page::source_path(
-                &content, &path,
-            )?;
+            let relative =
+                crate::publication::core::page::source_path(&content, &path)?;
             let collector =
                 identity("website-collector", &[project, &relative]);
             let blob = if let Some(repository) = self.repository {

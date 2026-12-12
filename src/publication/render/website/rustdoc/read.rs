@@ -1,6 +1,6 @@
 use {
     super::*,
-    crate::publication::{document::code::MAX_PAGES, term},
+    crate::publication::{core::CODE_MAX_PAGES as MAX_PAGES, term},
     anyhow::ensure,
     oxrdf::Term,
 };

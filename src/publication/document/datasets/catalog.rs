@@ -1,7 +1,11 @@
 //! The distributions of the repository catalogue, read from collected RDF.
 use {
     super::route,
-    crate::publication::{collect::data_file::DCAT, term, view::RevisionView},
+    crate::publication::{
+        core::publication_inventory::model::DCAT,
+        term,
+        view::RevisionView,
+    },
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,

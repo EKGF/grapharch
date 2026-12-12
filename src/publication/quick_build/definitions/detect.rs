@@ -69,9 +69,8 @@ impl DefinitionFiles {
             })
             .await??;
             if let (path, Some(projects)) = scanned {
-                let relative = crate::publication::collect::page::source_path(
-                    root, &path,
-                )?;
+                let relative =
+                    crate::publication::core::page::source_path(root, &path)?;
                 found.push(DefinitionFile { path, relative, projects });
             }
         }

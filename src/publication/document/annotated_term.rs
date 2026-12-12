@@ -1101,23 +1101,7 @@ fn literal_value(value: &oxrdf::Literal) -> Result<String> {
         },
     )
 }
-pub(super) fn escape(text: &str) -> String {
-    let mut result = String::new();
-    // Annotation literals are plain prose: source indentation and line wrapping
-    // are not significant. Preserve the original literal in the collected RDF.
-    for word in text.split_ascii_whitespace() {
-        if !result.is_empty() {
-            result.push(' ');
-        }
-        for c in word.chars() {
-            if "\\`*_[]<>|".contains(c) {
-                result.push('\\');
-            }
-            result.push(c);
-        }
-    }
-    result
-}
+pub(super) use crate::publication::core::markdown_escape::escape;
 fn code(text: &str) -> String {
     let width = text.split(|c| c != '`').map(str::len).max().unwrap_or(0) + 1;
     let fence = "`".repeat(width);

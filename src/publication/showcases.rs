@@ -536,3 +536,7 @@ pub async fn skos(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
 pub async fn use_cases(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     super::showcases_semantic::use_cases(source).await
 }
+
+#[cfg(test)]
+#[path = "showcases_plan_tests.rs"]
+mod plan_tests;
