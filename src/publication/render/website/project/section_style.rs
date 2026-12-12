@@ -1,5 +1,6 @@
 //! The explicit layout of one heading-identified section: its card columns,
-//! list markers, card arrangement, card action style and surface.
+//! list markers, card arrangement, card action style, surface, heading
+//! display, prose style, width and card frame.
 use {
     crate::publication::render::model::Plan,
     anyhow::{Result, bail, ensure},
@@ -29,6 +30,10 @@ pub(in crate::publication::render::website) struct SectionStyle {
     surface:      Option<&'static str>,
     intro:        Option<&'static str>,
     marked_links: bool,
+    heading:      Option<&'static str>,
+    prose:        Option<&'static str>,
+    width:        Option<&'static str>,
+    cards:        Option<&'static str>,
 }
 
 impl SectionStyle {
@@ -78,42 +83,62 @@ impl SectionStyle {
                 })?)
             },
         };
-        let lists = match text("listMarker").await?.as_deref() {
-            None => None,
-            Some("plain") => Some("plain"),
-            Some("disc") => Some("disc"),
-            Some(other) => bail!("unsupported section list marker {other}"),
+        let pick = async |property: &str,
+                          name: &str,
+                          allowed: &[&'static str]|
+               -> Result<Option<&'static str>> {
+            match text(property).await? {
+                None => Ok(None),
+                Some(value) => {
+                    allowed
+                        .iter()
+                        .find(|candidate| **candidate == value)
+                        .copied()
+                        .map(Some)
+                        .ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "unsupported section {name} {value}"
+                            )
+                        })
+                },
+            }
         };
-        let arrangement = match text("cardArrangement").await?.as_deref() {
+        let lists = pick("listMarker", "list marker", &[
+            "plain", "disc", "terms",
+        ])
+        .await?;
+        let arrangement = match pick("cardArrangement", "arrangement", &[
+            "grid", "lead", "prose",
+        ])
+        .await?
+        {
             None | Some("grid") => Arrangement::Grid,
             Some("lead") => Arrangement::Lead,
-            Some("prose") => Arrangement::Prose,
-            Some(other) => bail!("unsupported section arrangement {other}"),
+            Some(_) => Arrangement::Prose,
         };
-        let card_actions = match text("cardActionStyle").await?.as_deref() {
-            None => None,
-            Some("buttons") => Some("buttons"),
-            Some("block") => Some("block"),
-            Some("links") => Some("links"),
-            Some(other) => bail!("unsupported card action style {other}"),
-        };
-        let surface = match text("sectionSurface").await?.as_deref() {
-            None => None,
-            Some("muted") => Some("muted"),
-            Some("accent") => Some("accent"),
-            Some(other) => bail!("unsupported section surface {other}"),
-        };
-        let intro = match text("introductionMeasure").await?.as_deref() {
-            None => None,
-            Some("narrow") => Some("narrow"),
-            Some("centered") => Some("centered"),
-            Some(other) => bail!("unsupported introduction measure {other}"),
-        };
-        let marked_links = match text("cardLinkMarker").await?.as_deref() {
-            None => false,
-            Some("marked") => true,
-            Some(other) => bail!("unsupported card link marker {other}"),
-        };
+        let card_actions = pick("cardActionStyle", "card action style", &[
+            "buttons", "block", "links",
+        ])
+        .await?;
+        let surface = pick("sectionSurface", "surface", &[
+            "muted", "accent", "rule",
+        ])
+        .await?;
+        let intro = pick("introductionMeasure", "introduction measure", &[
+            "narrow", "centered",
+        ])
+        .await?;
+        let marked_links =
+            pick("cardLinkMarker", "card link marker", &["marked"])
+                .await?
+                .is_some();
+        let heading = pick("headingDisplay", "heading display", &[
+            "hidden", "centered",
+        ])
+        .await?;
+        let prose = pick("proseStyle", "prose style", &["caption"]).await?;
+        let width = pick("sectionWidth", "width", &["half"]).await?;
+        let cards = pick("cardFrame", "card frame", &["plain"]).await?;
         Ok(Self {
             columns,
             lists,
@@ -122,11 +147,20 @@ impl SectionStyle {
             surface,
             intro,
             marked_links,
+            heading,
+            prose,
+            width,
+            cards,
         })
     }
 
     /// How the section arranges its level-three headings.
     pub fn arrangement(&self) -> Arrangement { self.arrangement }
+
+    /// The page introduction class this style selects on the title's anchor.
+    pub fn introduction(&self) -> Option<String> {
+        self.intro.map(|intro| format!(" project-intro-{intro}"))
+    }
 
     /// Whether linked cards end with their link's icon.
     pub fn marked_links(&self) -> bool { self.marked_links }
@@ -151,8 +185,16 @@ impl SectionStyle {
         if let Some(surface) = self.surface {
             classes.push_str(&format!(" project-surface-{surface}"));
         }
-        if let Some(intro) = self.intro {
-            classes.push_str(&format!(" project-intro-{intro}"));
+        for (prefix, value) in [
+            ("intro", self.intro),
+            ("heading", self.heading),
+            ("prose", self.prose),
+            ("width", self.width),
+            ("cards", self.cards),
+        ] {
+            if let Some(value) = value {
+                classes.push_str(&format!(" project-{prefix}-{value}"));
+            }
         }
         classes
     }

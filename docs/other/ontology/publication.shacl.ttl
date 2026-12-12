@@ -773,12 +773,16 @@ ga:SectionStyleShape a sh:NodeShape ;
     sh:name "Section style shape"@en ; sh:targetObjectsOf ga:sectionStyle ;
     sh:property [ sh:path ga:headingAnchor ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path ga:columnCount ; sh:maxCount 1 ; sh:in ("1" "2" "3" "4") ] ;
-    sh:property [ sh:path ga:listMarker ; sh:maxCount 1 ; sh:in ("plain" "disc") ] ;
+    sh:property [ sh:path ga:listMarker ; sh:maxCount 1 ; sh:in ("plain" "disc" "terms") ] ;
     sh:property [ sh:path ga:cardArrangement ; sh:maxCount 1 ; sh:in ("grid" "lead" "prose") ] ;
     sh:property [ sh:path ga:cardActionStyle ; sh:maxCount 1 ; sh:in ("buttons" "block" "links") ] ;
-    sh:property [ sh:path ga:sectionSurface ; sh:maxCount 1 ; sh:in ("muted" "accent") ] ;
+    sh:property [ sh:path ga:sectionSurface ; sh:maxCount 1 ; sh:in ("muted" "accent" "rule") ] ;
     sh:property [ sh:path ga:introductionMeasure ; sh:maxCount 1 ; sh:in ("narrow" "centered") ] ;
-    sh:property [ sh:path ga:cardLinkMarker ; sh:maxCount 1 ; sh:in ("marked") ] .
+    sh:property [ sh:path ga:cardLinkMarker ; sh:maxCount 1 ; sh:in ("marked") ] ;
+    sh:property [ sh:path ga:headingDisplay ; sh:maxCount 1 ; sh:in ("hidden" "centered") ] ;
+    sh:property [ sh:path ga:proseStyle ; sh:maxCount 1 ; sh:in ("caption") ] ;
+    sh:property [ sh:path ga:sectionWidth ; sh:maxCount 1 ; sh:in ("half") ] ;
+    sh:property [ sh:path ga:cardFrame ; sh:maxCount 1 ; sh:in ("plain") ] .
 
 ga:PageFrameShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:pageFrame."@en ;

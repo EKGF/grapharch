@@ -4,15 +4,22 @@
 @font-face{font-family:Roboto;src:url("brand/roboto.ttf") format("truetype");font-weight:100 900;font-display:swap}
 body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Arial,sans-serif}
 
-/* One header row: brand, sections, controls and identity marks. */
-.ekgf-site .repository-topbar{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;min-height:5rem;height:auto;column-gap:clamp(1.25rem,3vw,3rem)}
-.ekgf-site .repository-topbar .brand-identity{display:inline-flex;align-items:center;gap:.55rem;color:var(--ink);font-size:1.8rem;font-weight:900;letter-spacing:-.06em;text-decoration:none}
-.ekgf-site .repository-topbar .brand-identity img{display:block;width:1.7rem;height:1.7rem}
-.ekgf-site .repository-tabs .primary-navigation>ul{align-items:center;gap:clamp(.85rem,2vw,2rem)}
+/* One header row: brand, sections, controls and identity marks, in the
+   container every EKGF header shares (ekgf_header_edges.css). */
+.ekgf-site{--edge-mark:1.7rem;--edge-mark-gap:.55rem}
+.ekgf-site .repository-topbar{box-sizing:border-box;max-width:var(--grid-max);padding-inline:var(--grid-gutter);grid-template-columns:auto minmax(0,1fr) auto;align-items:center;min-height:5rem;height:auto;column-gap:2rem}
+.ekgf-site .repository-topbar .brand-identity{display:inline-flex;align-items:center;gap:var(--edge-mark-gap);color:var(--ink);font-size:1.8rem;font-weight:900;letter-spacing:-.06em;text-decoration:none}
+.ekgf-site .repository-topbar .brand-identity img{display:block;width:var(--edge-mark);height:var(--edge-mark)}
+.ekgf-site .repository-tabs .primary-navigation>ul{align-items:center;gap:.25rem}
 .ekgf-site .repository-tabs .primary-navigation li+li{margin-top:0}
-.ekgf-site .repository-tabs .primary-navigation a{padding-block:.65rem;border:0;line-height:1.25;font-weight:500;color:var(--ink)}
+.ekgf-site .repository-tabs .primary-navigation a{padding:.65rem 1rem;border:0;line-height:1.25;font-weight:500;color:var(--ink)}
+.ekgf-site .repository-controls{gap:1rem}
+.ekgf-site .repository-controls :is(.color-scheme-toggle,.source-link){box-sizing:border-box;width:2.25rem;height:2.25rem;padding:.5rem}
+.ekgf-site .repository-controls :is(.color-scheme-toggle,.source-link) svg{width:1.25rem;height:1.25rem}
+.ekgf-site .repository-controls .source-link svg{fill:none;stroke:currentColor}
 .ekgf-site .repository-controls .identity-marks{display:none}
-.ekgf-site .repository-controls .identity-mark img{display:block;width:12rem;height:1.65rem;object-fit:contain}
+.ekgf-site .repository-controls .identity-mark{padding:0}
+.ekgf-site .repository-controls .identity-mark img{display:block;width:auto;height:1.65rem}
 @media(min-width:1050px){.ekgf-site .repository-controls .identity-marks{display:flex;align-items:center}}
 
 /* A landing page spans the window, its hero on the EKGF gradient. */
@@ -54,14 +61,10 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 .ekgf-site .project-section-closing a{font-weight:700;text-decoration:none}
 .ekgf-site .project-section-closing a:hover{text-decoration:underline}
 
-/* The EKG quadrants diagram: linked quadrants, centred introduction. */
-.ekgf-site .ekgf-quadrants{width:100%;height:auto;max-width:80rem;text-anchor:middle}
+/* The EKG quadrants diagram: linked quadrants. */
 .ekgf-site .ekgf-quadrants text{stroke:none;pointer-events:none}
-.ekgf-site .ekgf-quadrants a:is(:hover,:focus) rect{fill:#eef0fb}
-.ekgf-site .ekgf-quadrants a:is(:hover,:focus) .quadrant-title{fill:#4051b5}
-.ekgf-site .repository-frame:has(.ekgf-quadrants){max-width:86rem}
-.ekgf-site .repository-content:has(.ekgf-quadrants)>main>article>:is(h1,h2,p,ul){max-width:50rem;margin-inline:auto}
-.ekgf-site .repository-content:has(.ekgf-quadrants)>main>article>:is(h1,h1+p){text-align:center}
+.ekgf-site .ekgf-quadrants a:is(:hover,:focus) rect{fill:#f5f6fc}
+.ekgf-site .ekgf-quadrants a:is(:hover,:focus) .quadrant-title{fill:#4051b5;fill-opacity:1}
 
 /* Marketing pages (frame: marketing): the window-wide container of the
    ekgf.org pages, their type scale, cards, buttons and panels. */
@@ -77,8 +80,8 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 [data-page-frame="marketing"].ekgf-site .project-hero p:first-of-type{color:var(--muted);font-size:1.25rem;line-height:1.75rem}
 [data-page-frame="marketing"].ekgf-site .project-hero p:last-child{margin-bottom:0}
 [data-page-frame="marketing"].ekgf-site .project-hero:has(+.project-intro-narrow) p:first-of-type{max-width:48rem}
-[data-page-frame="marketing"].ekgf-site .project-hero:has(+.project-intro-centered){text-align:center}
-[data-page-frame="marketing"].ekgf-site .project-hero:has(+.project-intro-centered) h1{margin-bottom:1rem}
+[data-page-frame="marketing"].ekgf-site :is(.project-hero:has(+.project-intro-centered),.project-hero.project-intro-centered){text-align:center}
+[data-page-frame="marketing"].ekgf-site :is(.project-hero:has(+.project-intro-centered),.project-hero.project-intro-centered) h1{margin-bottom:1rem}
 [data-page-frame="marketing"].ekgf-site .project-section h2{margin:0 0 1.5rem;color:var(--ink);font-size:1.875rem;line-height:2.25rem;font-weight:700;letter-spacing:-.025em}
 [data-page-frame="marketing"].ekgf-site .project-section>.project-container>p{color:inherit;font-size:1rem}
 [data-page-frame="marketing"].ekgf-site .project-section:has(.project-card)>.project-container>h2{margin-bottom:0}
@@ -145,6 +148,37 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 [data-page-frame="marketing"].ekgf-site .project-subheading h4 a{color:var(--muted)}
 [data-page-frame="marketing"].ekgf-site .project-subheading~p{margin:0 0 .25rem 2rem;font-size:.875rem}
 [data-page-frame="marketing"].ekgf-site .project-card-icon-muted{color:var(--muted)}
+
+/* Heading display, captions, half-width sections, term lists, rules and
+   plain cards (ga:headingDisplay, ga:proseStyle, ga:sectionWidth,
+   ga:listMarker terms, ga:sectionSurface rule, ga:cardFrame). */
+[data-page-frame="marketing"].ekgf-site .project-hero.project-intro-centered h1{color:#010101b8}
+[data-page-frame="marketing"].ekgf-site .project-hero.project-intro-centered p:first-of-type{max-width:42rem;margin-inline:auto;color:#71717acc}
+[data-page-frame="marketing"].ekgf-site .project-heading-hidden h2{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[data-page-frame="marketing"].ekgf-site .project-heading-centered h2{text-align:center}
+[data-page-frame="marketing"].ekgf-site .project-section.project-heading-centered>.project-container>h2{margin-bottom:.5rem}
+[data-page-frame="marketing"].ekgf-site .project-prose-caption{padding-bottom:3rem;text-align:center}
+[data-page-frame="marketing"].ekgf-site .project-prose-caption>.project-container>p{max-width:none;margin:0;color:var(--muted);font-size:.875rem;line-height:1.25rem}
+[data-page-frame="marketing"].ekgf-site .project-prose-caption>.project-container>p+p{margin-top:1rem}
+[data-page-frame="marketing"].ekgf-site .project-prose-caption a{font-weight:600}
+[data-page-frame="marketing"].ekgf-site .project-prose-caption p:has(>.inline-svg-frame:only-child){margin-bottom:1rem;line-height:0}
+[data-page-frame="marketing"].ekgf-site .project-prose-caption .inline-svg-frame{display:block;margin-inline:auto}
+[data-page-frame="marketing"].ekgf-site .project-width-half h2{margin-bottom:1rem;font-size:1.5rem;line-height:2rem;letter-spacing:normal}
+[data-page-frame="marketing"].ekgf-site .project-width-half>.project-container>p{color:var(--muted);line-height:1.625}
+[data-page-frame="marketing"].ekgf-site .project-lists-terms ul{margin:1rem 0 0;padding:0;list-style:none;opacity:.8}
+[data-page-frame="marketing"].ekgf-site .project-lists-terms li{display:flex;gap:.75rem;margin:0}
+[data-page-frame="marketing"].ekgf-site .project-lists-terms li+li{margin-top:.75rem}
+[data-page-frame="marketing"].ekgf-site .project-lists-terms li>strong:first-child{flex:none;min-width:60px;color:#4051b5b3;font-weight:700}
+[data-page-frame="marketing"].ekgf-site .project-surface-rule{margin-top:6rem;padding-top:4rem;border-top:1px solid var(--line)}
+[data-page-frame="marketing"].ekgf-site .project-cards-plain .project-card{padding:0;border:0;border-radius:0;background:none;box-shadow:none;opacity:.8}
+[data-page-frame="marketing"].ekgf-site .project-cards-plain .project-card h3{color:#4051b5cc;letter-spacing:normal}
+[data-page-frame="marketing"].ekgf-site .project-cards-plain .project-card p{line-height:1.625}
+[data-page-frame="marketing"].ekgf-site .project-cards-plain>.project-container{column-gap:2rem;row-gap:2rem}
+@media(min-width:768px){
+[data-page-frame="marketing"].ekgf-site main>article:has(>.project-width-half){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2rem}
+[data-page-frame="marketing"].ekgf-site main>article:has(>.project-width-half)>*{grid-column:1/-1}
+[data-page-frame="marketing"].ekgf-site main>article>.project-width-half{grid-column:auto}
+}
 
 @media(max-width:767px){[data-page-frame="marketing"].ekgf-site main>article{padding:4rem 1rem}}
 

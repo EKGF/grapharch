@@ -99,7 +99,8 @@ impl PageFrame {
 struct SectionStyle {
     /// Card columns on wide screens, 1–4.
     columns:      Option<u8>,
-    /// `plain` or `disc` list markers inside the section's cards.
+    /// `plain`, `disc` or `terms` (a leading strong term beside its text)
+    /// list markers.
     lists:        Option<String>,
     /// `grid`, `lead` (the first card spans two columns beside the others)
     /// or `prose` (level-three headings stay headings).
@@ -107,12 +108,20 @@ struct SectionStyle {
     /// `buttons`, full-width `block` buttons or `links` for link-only
     /// paragraphs in cards.
     card_actions: Option<String>,
-    /// `muted` panel or `accent` gradient callout.
+    /// `muted` panel, `accent` gradient callout or a `rule` above.
     surface:      Option<String>,
     /// On the page title's section: a `narrow` or `centered` introduction.
     intro:        Option<String>,
     /// `marked`: linked cards end with their link's icon.
     card_links:   Option<String>,
+    /// `hidden` (kept for assistive technology) or `centered` heading.
+    heading:      Option<String>,
+    /// `caption`: the section's prose as a small centred caption.
+    text:         Option<String>,
+    /// `half`: the section shares a row with an adjacent half section.
+    width:        Option<String>,
+    /// `plain`: unframed cards with accent titles.
+    cards:        Option<String>,
 }
 
 /// The icon, tone and optional badge of one heading-identified card.
@@ -222,6 +231,10 @@ impl Hints {
                 ("sectionSurface", style.surface.as_deref()),
                 ("introductionMeasure", style.intro.as_deref()),
                 ("cardLinkMarker", style.card_links.as_deref()),
+                ("headingDisplay", style.heading.as_deref()),
+                ("proseStyle", style.text.as_deref()),
+                ("sectionWidth", style.width.as_deref()),
+                ("cardFrame", style.cards.as_deref()),
             ] {
                 if let Some(value) = value {
                     values.push((predicate, value));

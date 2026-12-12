@@ -444,18 +444,28 @@ grapharch:
     send-us-a-message: {card_actions: buttons}
     looking-for-documentation: {surface: accent}
     get-involved: {surface: muted}
+    the-diagram: {heading: hidden, text: caption}
+    why-quadrants: {width: half, lists: terms}
+    at-the-center: {width: half}
+    how-to-use-it: {columns: 2, heading: centered, surface: rule, cards: plain}
 ```
 
 The page title's anchor styles the cards directly after the introduction;
 a level-two anchor styles its section; a level-three anchor styles that one
 card, which takes its surface and card action style. `columns` (1–4) sets the
-card columns on wide screens; `lists` is `plain` or `disc`; `arrangement` is
+card columns on wide screens; `lists` is `plain`, `disc` or `terms` (each
+item's leading strong term stands in a column beside its text); `arrangement` is
 `grid`, `lead` (the first card spans two columns beside the others, which
 share an aside) or `prose` (level-three headings stay headings);
 `card_actions` shows link-only card paragraphs as `buttons` (the first solid),
-full-width `block` buttons or `links`; `surface` is a `muted` panel or an
-`accent` gradient callout; `intro` makes the page introduction `narrow` or
-`centered`; `card_links: marked` ends a linked card with its link's icon.
+full-width `block` buttons or `links`; `surface` is a `muted` panel, an
+`accent` gradient callout or a `rule` above a spaced section; `intro` makes
+the page introduction `narrow` or `centered`; `card_links: marked` ends a
+linked card with its link's icon. `heading` is `hidden` (kept for assistive
+technology, as for a section that is only a figure) or `centered`;
+`text: caption` sets the section's prose as a small centred caption;
+`width: half` lets adjacent half sections share a row on wide screens; and
+`cards: plain` drops the card frames, setting titles in the accent colour.
 Every value is validated; an unsupported one fails the build. `card_icons`
 also accepts level-four headings inside a card, which then lead with the
 icon, for contact rows. The bundled icons include building-2, target,

@@ -1,6 +1,7 @@
 //! Marketing pages: the full-width page frame, explicit section styles
 //! (columns, list markers, lead and prose arrangements, card actions,
-//! surfaces, link markers), level-four icon headings, external redirects and
+//! surfaces, link markers, heading display, captions, half-width sections and
+//! plain cards), level-four icon headings, external redirects and
 //! the EKGF site theme's header, title and footer.
 use {
     anyhow::Result,
@@ -36,6 +37,10 @@ grapharch:
     contact: {arrangement: lead, card_actions: buttons}
     docs: {surface: accent}
     get-involved: {surface: muted}
+    the-diagram: {heading: hidden, text: caption}
+    why-quadrants: {width: half, lists: terms}
+    at-the-center: {width: half}
+    how-to-use-it: {columns: 2, heading: centered, surface: rule, cards: plain}
   card_icons:
     our-mission: {name: target, tone: accent}
     email: {name: mail, tone: primary}
@@ -93,6 +98,31 @@ Join.
 
 [Contact Us](../index.md)
 [GitHub](https://github.com/EKGF)
+
+## The diagram
+
+A figure.
+
+A caption with [a link](https://example.org/).
+
+## Why quadrants
+
+- **How** do we build it?
+- **What** can we reuse?
+
+## At the center
+
+Its prose.
+
+## How to use it
+
+### Start here
+
+The first step.
+
+### Keep going
+
+The next step.
 "#;
 
 struct Site {
@@ -252,6 +282,38 @@ async fn section_styles_arrange_cards_and_panels() -> Result<()> {
 }
 
 #[tokio::test]
+async fn section_styles_set_headings_captions_widths_and_plain_cards()
+-> Result<()> {
+    let site = publish(DEFINITIONS, ABOUT).await?;
+    let html = site.page("about").await?;
+    assert_eq!(
+        count(
+            &html,
+            "section.project-heading-hidden.project-prose-caption > \
+             .project-container > h2#the-diagram"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &html,
+            "section.project-width-half.project-lists-terms li > strong"
+        ),
+        2
+    );
+    assert_eq!(count(&html, "section.project-width-half"), 2);
+    assert_eq!(
+        count(
+            &html,
+            "section.project-columns-2.project-heading-centered.\
+             project-surface-rule.project-cards-plain .project-card"
+        ),
+        2
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn the_ekgf_site_header_title_and_footer() -> Result<()> {
     let site = publish(DEFINITIONS, ABOUT).await?;
     let html = site.page("about").await?;
@@ -269,6 +331,15 @@ async fn the_ekgf_site_header_title_and_footer() -> Result<()> {
     );
     assert_eq!(
         count(&html, ".repository-controls .source-link"),
+        1
+    );
+    // The header draws GitHub with the outline mark of the ekgf.org header.
+    assert_eq!(
+        count(
+            &html,
+            ".repository-controls .source-link \
+             svg[fill=\"none\"][stroke=\"currentColor\"]"
+        ),
         1
     );
     assert_eq!(count(&html, ".site-pdf"), 0);
@@ -353,6 +424,26 @@ async fn an_unsupported_section_style_fails() -> Result<()> {
     .expect("invalid columns");
     assert!(
         format!("{error:#}").contains("section columns must be 1–4"),
+        "{error:#}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unsupported_heading_display_fails() -> Result<()> {
+    let error = publish(
+        DEFINITIONS,
+        &ABOUT.replace(
+            "{heading: hidden, text: caption}",
+            "{heading: loud}",
+        ),
+    )
+    .await
+    .err()
+    .expect("invalid heading display");
+    assert!(
+        format!("{error:#}")
+            .contains("unsupported section heading display loud"),
         "{error:#}"
     );
     Ok(())

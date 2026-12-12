@@ -8,8 +8,8 @@ use {
     oxrdf::Term,
 };
 
-/// The header's source link; a project theme draws GitHub with the outline
-/// mark its decorative icons share.
+/// The header's source link; an EKGF project or site theme draws GitHub with
+/// the outline mark of the ekgf.org header.
 pub(super) async fn link(plan: &Plan, theme: Theme) -> Result<String> {
     let Some(repository) =
         plan.source.optional(&plan.project, "repository").await?
@@ -33,7 +33,7 @@ pub(super) async fn link(plan: &Plan, theme: Theme) -> Result<String> {
     ) {
         (
             "View source on GitHub",
-            if theme.project() {
+            if theme.outline_source_mark() {
                 include_str!("project/icons/github.svg")
             } else {
                 include_str!("icons/github.svg")

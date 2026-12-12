@@ -41,11 +41,19 @@ pub(in crate::publication::render::website) fn sections(
     } else {
         None
     };
+    let introduction = root
+        .child_elements()
+        .find(|element| element.value().name() == "h1")
+        .and_then(|title| title.value().attr("id"))
+        .and_then(|id| presentation.styles.get(id))
+        .and_then(|style| style.introduction())
+        .unwrap_or_default();
     let mut builder = Builder {
         panels,
         presentation,
         output: format!(
-            "<div class=\"project-hero project-hero-{}{illustrated}\"><div \
+            "<div class=\"project-hero \
+             project-hero-{}{illustrated}{introduction}\"><div \
              class=\"project-container\">{copy}",
             if presentation.landing {
                 "landing"

@@ -80,9 +80,8 @@ html[data-color-scheme="dark"] .umbrella-projects>ul{box-shadow:0 12px 32px #000
    derived from one set of grid variables: line A is where the rail's text
    starts (brand wordmark, site title, sidebar items, footer text), line B is
    where the content column starts (first umbrella link, first tab, content). */
-html body:has(>.umbrella-header){--grid-max:1440px;--grid-gutter:40px;--grid-gap:40px;--grid-rail:var(--sidebar-width-preference,240px);--grid-aside:200px;--rail-text-inset:29px;--umbrella-mark:16px;--umbrella-mark-gap:6px}
-@media(max-width:1150px){html body:has(>.umbrella-header){--grid-gutter:28px;--grid-rail:var(--sidebar-width-preference,220px)}}
-@media(max-width:760px){html body:has(>.umbrella-header){--grid-gutter:20px}}
+html body:has(>.umbrella-header){--grid-gap:40px;--grid-rail:var(--sidebar-width-preference,240px);--grid-aside:200px;--umbrella-mark:16px;--umbrella-mark-gap:6px;--edge-mark:var(--umbrella-mark);--edge-mark-gap:var(--umbrella-mark-gap)}
+@media(max-width:1150px){html body:has(>.umbrella-header){--grid-rail:var(--sidebar-width-preference,220px)}}
 html body:has(>.umbrella-header) .site-layout{box-sizing:border-box;max-width:var(--grid-max);padding-inline:var(--grid-gutter);column-gap:var(--grid-gap);grid-template-columns:var(--grid-rail) minmax(0,1fr) var(--grid-aside)}
 @media(max-width:1150px){html body:has(>.umbrella-header) .site-layout{grid-template-columns:var(--grid-rail) minmax(0,1fr)}}
 /* An authored page may hide its navigation rail or its outline. Each reading
@@ -104,9 +103,7 @@ html body:has(>.umbrella-header) .site-footer-inner{box-sizing:border-box;max-wi
 @media(min-width:1025px){
 .umbrella-header .header-grid{display:grid;grid-template-columns:var(--grid-rail) minmax(0,1fr) auto;column-gap:var(--grid-gap)}
 .umbrella-header .umbrella-bar .brand-identity{grid-column:1;justify-self:start;gap:var(--umbrella-mark-gap);margin-left:var(--rail-text-inset)}
-/* ga:edgeAnchor: the share of the logo symbol and its gap kept inside line A;
-   0 hangs the symbol outside so the wordmark starts on the line. */
-.umbrella-header .umbrella-bar .brand-identity[data-edge-anchored]{transform:none;margin-left:calc(var(--rail-text-inset) - (1 - var(--edge-anchor)) * (var(--umbrella-mark) + var(--umbrella-mark-gap)))}
+/* ga:edgeAnchor positions the brand: see ekgf_header_edges.css. */
 .umbrella-header .umbrella-bar .brand-identity img{width:var(--umbrella-mark);height:var(--umbrella-mark)}
 .umbrella-links{grid-column:2}
 .umbrella-marks{grid-column:3;justify-self:end}
