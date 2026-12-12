@@ -1,5 +1,5 @@
 //! Material for MkDocs presentation options read as data: `theme.features`,
-//! `theme.palette`, `extra.generator`, `extra.social` and `copyright`. They
+//! `theme.palette`, `extra.social` and `copyright`. They
 //! become profile switches, theme tokens and footer content; nothing is
 //! executed.
 use {
@@ -66,8 +66,6 @@ pub(super) struct Material {
     pub features:  BTreeSet<Feature>,
     /// The palette's primary colour name of its first scheme.
     pub primary:   Option<String>,
-    /// Whether `extra.generator` asks for the generator credit.
-    pub generator: bool,
     // bounded: at most MAX_SOCIAL links.
     pub social:    Vec<SocialLink>,
     pub copyright: Option<String>,
@@ -110,10 +108,6 @@ impl Material {
                 .map(str::to_owned);
         }
         let extra = map.get("extra").and_then(Value::as_mapping);
-        material.generator = extra
-            .and_then(|e| e.get("generator"))
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
         if let Some(social) = extra.and_then(|e| e.get("social")) {
             let social = social.as_sequence().ok_or_else(|| {
                 anyhow::anyhow!("extra.social must be a list")

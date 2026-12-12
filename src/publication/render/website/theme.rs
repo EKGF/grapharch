@@ -57,9 +57,6 @@ impl Theme {
     /// keeps its header to the site's sections.
     pub fn pdf_control(self) -> bool { self != Self::EkgfSite }
 
-    /// Whether the footer may show the generator credit and build string.
-    pub fn generator_credit(self) -> bool { self != Self::EkgfSite }
-
     /// Whether narrow windows fold the primary navigation into a menu
     /// button.
     pub fn navigation_menu(self) -> bool { self == Self::EkgfSite }

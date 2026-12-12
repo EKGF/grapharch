@@ -115,8 +115,7 @@ mark against the content column's edge as described in
 <urn:example:overlay> ga:footerGroup <urn:example:contact> ;
     ga:footerNote <urn:example:note> ;
     dct:rights "Copyright 2026 Example" ;
-    ga:socialLink <urn:example:github> ;
-    ga:generatorCredit false .
+    ga:socialLink <urn:example:github> .
 <urn:example:contact> dct:title "Contact" ; ga:order 1 ;
     dct:description "Write to the harbour master." .
 <urn:example:note> ga:order 1 ; dct:description "Built from *example* sources." .
@@ -127,6 +126,7 @@ mark against the content column's edge as described in
 `ga:footerGroup` columns, with a `dct:description` or `ga:footerLink` entries,
 follow the generated columns and the Related sites column of a
 `ga:siteRegistry`. Social links, the `dct:rights` line and up to four
-`ga:footerNote` paragraphs of inline Markdown open the footer's bottom row;
-`ga:generatorCredit false` removes the generator credit and provenance link.
-A `ga:siteFooter` replaces the whole footer instead.
+`ga:footerNote` paragraphs of inline Markdown open the footer's bottom row.
+A `ga:siteFooter` replaces the generated columns and notes instead. Every
+footer, on every theme, ends with the GraphArch credit and provenance link;
+no declaration removes it.

@@ -180,7 +180,6 @@ pub(in crate::publication::render) async fn write(
         theme_iri,
         repository_resources,
         repository_area,
-        generated_on: chrono::Utc::now().date_naive(),
         title,
         repository: repository::link(plan, theme).await?,
         theme,

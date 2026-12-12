@@ -3700,15 +3700,6 @@ ga:linkedContentTabs a owl:DatatypeProperty ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
 
-ga:generatorCredit a owl:DatatypeProperty ;
-    rdfs:label "Generator credit"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "States whether website page footers show the line naming the generating GraphArch build and linking the provenance page; the default is true."@en ;
-    dct:description "States whether website page footers show the line naming the generating GraphArch build and linking the provenance page; the default is true."@en ;
-    skos:scopeNote "Use false only when the publisher states provenance elsewhere. The provenance page and the build metadata are still published."@en ;
-    rdfs:domain ga:Profile ;
-    rdfs:range xsd:boolean .
-
 ga:siteSearch a owl:DatatypeProperty ;
     rdfs:label "Website search"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
@@ -3736,7 +3727,7 @@ ga:siteFooter a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Selects the authored footer that a website profile renders instead of its theme's footer."@en ;
     dct:description "Selects the authored footer that a website profile renders instead of its theme's footer."@en ;
-    skos:scopeNote "A theme may declare a footer for every website selecting it; the profile's footer, else that of the nearest theme of its lineage, applies. The engine closes the footer with its generator credit and a provenance link."@en ;
+    skos:scopeNote "A theme may declare a footer for every website selecting it; the profile's footer, else that of the nearest theme of its lineage, applies. Like every website footer, it ends with the GraphArch credit and a provenance link, which no declaration removes."@en ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
     rdfs:range ga:SiteFooter .
 

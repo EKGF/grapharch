@@ -58,8 +58,9 @@ impl PageRegions {
     /// Whether the page hides its breadcrumb trail.
     pub(super) fn breadcrumb(self) -> bool { self.breadcrumb }
 
-    /// Whether the page hides its source dates.
-    pub(super) fn dates(self) -> bool { self.dates }
+    /// Whether the page hides its source dates: the marketing frame omits
+    /// them.
+    pub(super) fn dates(self) -> bool { self.dates || self.marketing }
 
     /// Whether the page hides its previous and next page links.
     pub(super) fn neighbors(self) -> bool { self.neighbors }

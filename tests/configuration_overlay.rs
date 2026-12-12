@@ -147,7 +147,10 @@ async fn an_overlay_keeps_the_generated_header_sidebar_and_footer() -> Result<()
             "Contributing"
         ]
     );
-    let columns = texts(&home, ".repository-footer-grid > * > h2");
+    let columns = texts(
+        &home,
+        ".repository-footer .site-footer-grid > * > h2",
+    );
     assert_eq!(
         columns,
         vec!["Documentation", "Resources", "Related sites"],
@@ -266,7 +269,10 @@ async fn an_overlay_footer_navigation_replaces_only_the_footer_columns()
         Vec::<String>::new()
     );
     assert_eq!(
-        texts(&home, ".repository-footer-grid > * > h2"),
+        texts(
+            &home,
+            ".repository-footer .site-footer-grid > * > h2"
+        ),
         vec!["About", "Related sites", "Contact"],
         "the declared footer replaces the generated columns"
     );

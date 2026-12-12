@@ -157,7 +157,6 @@ fn material_features_select_the_navigation_layout() -> Result<()> {
         ("outlineInSidebar", true),
         ("breadcrumbs", false),
         ("pageNeighbors", false),
-        ("generatorCredit", false),
     ] {
         assert_profile_switch(&site, property, enabled);
     }
@@ -175,7 +174,7 @@ fn material_options_enable_chrome_on_the_imported_profile() -> Result<()> {
         .replace("  generator: false\n", "  generator: true\n");
     material_site(root.path(), &configuration);
     let site = build(root.path());
-    for property in ["breadcrumbs", "pageNeighbors", "generatorCredit"] {
+    for property in ["breadcrumbs", "pageNeighbors"] {
         assert_profile_switch(&site, property, true);
     }
     Ok(())
