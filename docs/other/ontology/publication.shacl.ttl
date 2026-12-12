@@ -139,6 +139,7 @@ ga:ProfileShape a sh:NodeShape ;
     sh:name "Profile shape"@en ; sh:targetClass ga:Profile ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path ga:relatedSitesTitle ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:theme ; sh:nodeKind sh:IRI ; sh:class ga:Theme ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:headerSourceLink ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:termTable ; sh:nodeKind sh:IRI ; sh:class ga:TermTable ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:familyPlacement ; sh:nodeKind sh:IRI ; sh:class ga:Placement ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:classDiagrams ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;

@@ -125,11 +125,15 @@ impl BrandMark {
     /// A further identity at the end of the header, such as an umbrella
     /// organization's mark.
     pub fn mark_html(&self, prefix: &str) -> String {
+        let attributes = self
+            .anchor
+            .map(|anchor| anchor.mark_attributes(self.image.aspect()))
+            .unwrap_or_default();
         format!(
             "<a class=\"identity-mark\" href=\"{}\"{}><img src=\"{}\" \
              alt=\"{}\"></a>",
             esc(&self.url.href(prefix)),
-            self.anchor.map(EdgeAnchor::attributes).unwrap_or_default(),
+            attributes,
             esc(&self.image.src(prefix)),
             esc(&self.title)
         )

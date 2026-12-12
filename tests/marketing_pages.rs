@@ -19,6 +19,7 @@ const DEFINITIONS: &str = r#"
 <urn:project> a ga:Project; dct:title "EKGF"; ga:repository <https://github.com/EKGF/example>; ga:target <urn:target> .
 <urn:scope> a ga:Scope .
 <urn:profile> a ga:Profile; ga:theme ga:EkgfSiteTheme ;
+    ga:headerSourceLink <https://github.com/EKGF> ;
     ga:externalRedirect <urn:redirect:method> .
 <urn:redirect:method> ga:redirectRoute "method" ; ga:url "https://method.ekgf.org" .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" .
@@ -331,6 +332,14 @@ async fn the_ekgf_site_header_title_and_footer() -> Result<()> {
     );
     assert_eq!(
         count(&html, ".repository-controls .source-link"),
+        1
+    );
+    // The declared header source link replaces the repository.
+    assert_eq!(
+        count(
+            &html,
+            ".repository-controls a.source-link[href=\"https://github.com/EKGF\"]"
+        ),
         1
     );
     // The header draws GitHub with the outline mark of the ekgf.org header.

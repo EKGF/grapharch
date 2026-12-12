@@ -132,6 +132,11 @@ preserved, including when presentation hints are combined. The explicit
 `grapharch:interactive-svg;only-light` shorthand also combines interaction and
 color intent.
 
+An inline SVG whose root element has the class `ga-viewport-wide` is shown
+only on screens at least 768 pixels wide, and one with `ga-viewport-narrow`
+only on narrower screens. A page can place both variants of a diagram, such as
+a wide layout and a stacked one, one after the other.
+
 Image references expose `ga:imagePresentation` and `ga:imageColorScheme` triples.
 Normalized Markdown stores combined options and ordinary titles in typed
 `grapharch:image { ... }` data so they survive export and restoration without

@@ -490,7 +490,7 @@ Three more section presentations are selected by heading anchor. `callout_sectio
 
 A publication inventory may declare its website root with `dcat:landingPage`. Versions beneath it then show their path relative to that root, such as `/spec/main`, while their links stay relative and correct.
 
-Every website footer, on every theme, ends with a line naming the generating GraphArch build and linking the provenance page; no theme or profile removes it. A thematic break (`---`) ends the current card, so a following block quote is shown as the section's closing note. A footer link may name a bundled icon with `ga:iconName`, such as `github`.
+Every website footer, on every theme, ends with a line naming the generating GraphArch build and linking the provenance page; no theme or profile removes it. The header's source icon links to the project's `ga:repository`; a profile may instead name an account with `ga:headerSourceLink`, such as `<https://github.com/EKGF>`, an HTTPS URL. A thematic break (`---`) ends the current card, so a following block quote is shown as the section's closing note. A footer link may name a bundled icon with `ga:iconName`, such as `github`.
 
 Links to absolute URLs beneath the website target's `ga:thisVersion` or `ga:latestVersion` render relative to the linking page; those locations are used only for canonical, Open Graph and sitemap URLs.
 

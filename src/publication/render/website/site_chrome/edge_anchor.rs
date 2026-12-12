@@ -35,9 +35,16 @@ impl EdgeAnchor {
     }
 
     /// The attributes that position the mark against the column edge.
-    pub fn attributes(self) -> String {
+    pub fn attributes(self) -> String { self.mark_attributes(None) }
+
+    /// The attributes of a mark whose image has a known width-to-height
+    /// `aspect`, so a header can reserve exactly the overhang.
+    pub fn mark_attributes(self, aspect: Option<f32>) -> String {
+        let aspect = aspect
+            .map(|aspect| format!(";--mark-aspect:{aspect:.4}"))
+            .unwrap_or_default();
         format!(
-            " data-edge-anchored style=\"--edge-anchor:{}\"",
+            " data-edge-anchored style=\"--edge-anchor:{}{aspect}\"",
             self.0
         )
     }
@@ -55,6 +62,11 @@ mod tests {
         assert_eq!(
             EdgeAnchor::try_new(1.0).unwrap().attributes(),
             " data-edge-anchored style=\"--edge-anchor:1\""
+        );
+        assert_eq!(
+            EdgeAnchor::try_new(0.5).unwrap().mark_attributes(Some(7.5)),
+            " data-edge-anchored \
+             style=\"--edge-anchor:0.5;--mark-aspect:7.5000\""
         );
     }
 }
