@@ -32,7 +32,7 @@ pub(super) fn events<'a>(
             continue;
         }
         let code = if language ==
-            crate::publication::document::class_diagram::LANGUAGE
+            crate::publication::core::class_diagram_legend::LANGUAGE
         {
             super::super::class_diagram::html(&source)?
         } else {

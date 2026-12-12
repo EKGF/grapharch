@@ -3,7 +3,7 @@
 //! where its specification is, or why it has none.
 use {
     super::ontology_home::OntologyHome,
-    crate::publication::{document::plain_text::PlainText, view::RevisionView},
+    crate::publication::{core::plain_text::PlainText, view::RevisionView},
     anyhow::Result,
     oxrdf::{NamedNode, Term},
     std::fmt::Write,
@@ -92,8 +92,8 @@ impl OntologySummary {
 
     pub(super) fn counts(
         &self,
-    ) -> crate::publication::document::specs::OntologyCounts {
-        crate::publication::document::specs::OntologyCounts {
+    ) -> crate::publication::core::specs::OntologyCounts {
+        crate::publication::core::specs::OntologyCounts {
             classes:    self.classes,
             properties: self.properties,
         }

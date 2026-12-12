@@ -83,8 +83,8 @@ pub(crate) async fn collect(
                 let path = async_fs_io::canonicalize(root.join(relative)).await?;
                 ensure!(path.starts_with(root) && async_fs_io::metadata(&path).await?.is_dir(), "navigation source must be a directory within project root");
                 let project_id = NamedNode::new(project)?;
-                let content_root = crate::publication::website::discovery::content_root(root, &view, &project_id).await?;
-                let exclusions = crate::publication::website::discovery::exclusions(&content_root, &view, &project_id).await?;
+                let content_root = crate::publication::core::source_discovery::discovery::content_root(root, &view, &project_id).await?;
+                let exclusions = crate::publication::core::source_discovery::discovery::exclusions(&content_root, &view, &project_id).await?;
                 Arc::new(super::pages_navigation::PagesNavigation { exclusions, project: project.into(), processor: processor.clone(), profile: view.node(processor, "navigationProfile").await?, root: path })
             },
             CollectorKind::FletcherFile => Arc::new(super::fletcher::FletcherFile::configured(project, processor, &source, root, &view).await?),

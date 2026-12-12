@@ -53,7 +53,7 @@ impl SitePresentation<'_> {
         }
         let theme = identity("mkdocs-theme", &[project.as_str()]);
         let base = selection.theme.unwrap_or_else(|| {
-            crate::publication::theme::Builtin::Reader.iri()
+            crate::publication::core::theme_builtin::Builtin::Reader.iri()
         });
         let mut quads = vec![
             q(profile, "theme", theme.clone()),

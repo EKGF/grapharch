@@ -4,8 +4,8 @@ use {
     super::quads::quad,
     crate::publication::{
         collect::{Collector, GeneratedPage, MarkdownFile},
+        core::plain_text::PlainText,
         dataset::{Stage, identity},
-        document::plain_text::PlainText,
         term,
         vendored::{Provenance, VendoredListing},
         view::RevisionView,

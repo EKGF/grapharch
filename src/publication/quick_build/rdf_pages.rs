@@ -153,8 +153,7 @@ pub(super) async fn rdf_pages(
         .await?;
     // bounded: one decision per discovered ontology.
     let declared =
-        crate::publication::document::specs::Specifications::read(&view)
-            .await?;
+        crate::publication::core::specs::Specifications::read(&view).await?;
     let mut specifications = BTreeMap::new();
     for source in &sources {
         let Some((ModelKind::Ontology, Some(ontology))) = &source.model else {

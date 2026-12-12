@@ -7,7 +7,7 @@ use {
     },
     crate::publication::{
         RDF_TYPE,
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage},
         dataset::{Dataset, Stage, identity},
         document::{
             file_homes::FileHomes,
@@ -36,6 +36,7 @@ const HOMED_ORDER: u32 = 1_000_000;
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_collected_for(project).await?;
@@ -122,6 +123,7 @@ pub(crate) async fn document(
         .await?;
     if let Err(error) = write(
         &mut stream,
+        pages,
         project,
         &revision,
         &snapshot,
@@ -148,6 +150,7 @@ struct Entry<'a> {
 
 async fn write(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
     revision: &str,
     snapshot: &NamedNode,
@@ -161,6 +164,7 @@ async fn write(
     let index = identity("datasets-index", &[project]);
     page(
         stream,
+        pages,
         project,
         revision,
         &index,
@@ -206,6 +210,7 @@ async fn write(
         } else {
             page(
                 stream,
+                pages,
                 project,
                 revision,
                 &id,
@@ -251,6 +256,7 @@ async fn write(
 
 async fn page(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
     revision: &str,
     id: &NamedNode,
@@ -258,17 +264,18 @@ async fn page(
     route: &str,
     body: String,
 ) -> Result<()> {
-    MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
-        source: id.as_str(),
-        id,
-        path: &format!("{route}index.md"),
-        title,
-        route,
-        body,
-        revision: revision.to_owned(),
-    })?
-    .produce(stream)
-    .await?;
+    pages
+        .page(project, PROCESSOR, GeneratedPage {
+            source: id.as_str(),
+            id,
+            path: &format!("{route}index.md"),
+            title,
+            route,
+            body,
+            revision: revision.to_owned(),
+        })?
+        .produce(stream)
+        .await?;
     fact(
         stream,
         id,

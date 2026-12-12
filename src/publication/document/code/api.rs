@@ -3,7 +3,7 @@ mod mounts;
 use {
     super::{CodeSection, Index, Node, render::code, segment},
     crate::publication::{
-        document::plain_text::PlainText,
+        core::plain_text::PlainText,
         term,
         view::RevisionView,
     },

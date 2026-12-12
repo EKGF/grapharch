@@ -1,6 +1,9 @@
 //! Asset directories do not create empty documentation navigation sections.
 use {
-    crate::publication::website::exclusions::{EntryKind, SourceExclusions},
+    crate::publication::core::source_discovery::exclusions::{
+        EntryKind,
+        SourceExclusions,
+    },
     anyhow::{Result, ensure},
     std::path::Path,
 };

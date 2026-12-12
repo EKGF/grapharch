@@ -12,12 +12,12 @@
 use {
     super::configuration::ConfigurationFile,
     crate::publication::{
+        core::source_discovery::exclusions::SourceExclusions,
         disabled_renderers::DisabledRenderers,
         document::class_diagram::ClassDiagrams,
         quick_build::pdf_grouping::PdfPolicy,
         theme::{Builtin, Lineage},
         view::RevisionView,
-        website::exclusions::SourceExclusions,
     },
     anyhow::{Result, ensure},
     oxrdf::NamedNode,

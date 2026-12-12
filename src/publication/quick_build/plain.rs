@@ -99,7 +99,7 @@ pub(super) async fn plain(
                 continue;
             }
             let relative =
-                crate::publication::collect::page::source_path(&inventory.root, path)?;
+                crate::publication::core::page::source_path(&inventory.root, path)?;
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             let repository_document = Document::at(Path::new(&relative));

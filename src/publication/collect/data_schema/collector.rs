@@ -36,8 +36,7 @@ impl SchemaFile {
         root: &Path,
         path: &Path,
     ) -> Result<Option<Self>> {
-        let relative =
-            crate::publication::collect::page::source_path(root, path)?;
+        let relative = crate::publication::core::page::source_path(root, path)?;
         Ok(
             SchemaLanguage::of(Path::new(&relative)).map(|language| {
                 Self {

@@ -16,7 +16,7 @@ pub(super) struct PagesNavigation {
     pub processor:  NamedNode,
     pub profile:    NamedNode,
     pub root:       PathBuf,
-    pub exclusions: crate::publication::website::exclusions::SourceExclusions,
+    pub exclusions: crate::publication::core::source_discovery::exclusions::SourceExclusions,
 }
 #[async_trait]
 impl Collector for PagesNavigation {

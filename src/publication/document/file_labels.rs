@@ -2,7 +2,7 @@
 //! file name, or, where several files share it, their folder's README title
 //! or humanised folder name. The full path stays available as a hint.
 use {
-    crate::publication::{collect::page::humanised, term, view::RevisionView},
+    crate::publication::{core::page::humanised, term, view::RevisionView},
     anyhow::Result,
     oxrdf::Term,
     std::collections::{BTreeMap, HashMap},

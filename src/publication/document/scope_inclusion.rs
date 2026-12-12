@@ -2,6 +2,7 @@
 //! the fragments they actually contributed. Collectors never choose scopes.
 use {
     crate::publication::{
+        core::fragment_scopes,
         dataset::{Dataset, Stage},
         term,
         view::RevisionView,
@@ -13,7 +14,6 @@ use {
 
 /// Engine processor owning collector-use scope bindings.
 pub const PROCESSOR: &str = "urn:grapharch:scope-inclusion";
-const SCOPES_PER_USE: usize = 16;
 const SUBJECTS_PER_FRAGMENT: usize = 64;
 
 /// Write `scope ga:include subject` for every collector use with
@@ -55,8 +55,7 @@ async fn write(
     let mut rows = definitions.objects(project, "collector").await?;
     while let Some(row) = rows.next().await? {
         ensure!(
-            uses.len() <
-                crate::publication::collect::configured_git::COLLECTOR_USES,
+            uses.len() < crate::publication::core::COLLECTOR_USES,
             "{project} exceeds the configured collector budget"
         );
         let Term::NamedNode(processor) = &row["value"] else {
@@ -72,7 +71,9 @@ async fn write(
             Some(_) => bail!("{processor} ga:fragment must be an IRI"),
             None => {
                 ensure!(
-                    scopes(definitions, processor).await?.is_empty(),
+                    crate::publication::core::scopes(definitions, processor)
+                        .await?
+                        .is_empty(),
                     "{processor} ga:includedIn requires its ga:fragment"
                 );
                 continue;
@@ -108,50 +109,6 @@ async fn write(
         );
     }
     Ok(())
-}
-
-/// The scopes a use that contributes `fragment` is included in. A fragment
-/// outside every scope would be collected and silently never published, so
-/// at least one inclusion is required.
-pub(crate) async fn fragment_scopes(
-    definitions: &RevisionView,
-    processor: &NamedNode,
-    fragment: &NamedNode,
-) -> Result<Vec<NamedNode>> {
-    let scopes = scopes(definitions, processor).await?;
-    ensure!(
-        !scopes.is_empty(),
-        "{processor} contributes fragment {fragment} but declares no \
-         ga:includedIn; every fragment-contributing collector use must name \
-         the ga:Scope that publishes it"
-    );
-    Ok(scopes)
-}
-
-/// The scopes one configured use is included in, validated against the
-/// definitions.
-pub(crate) async fn scopes(
-    definitions: &RevisionView,
-    processor: &NamedNode,
-) -> Result<Vec<NamedNode>> {
-    let mut scopes = Vec::new(); // bounded: SCOPES_PER_USE.
-    let mut rows = definitions.objects(processor, "includedIn").await?;
-    while let Some(row) = rows.next().await? {
-        ensure!(
-            scopes.len() < SCOPES_PER_USE,
-            "{processor} exceeds the {SCOPES_PER_USE}-scope inclusion budget"
-        );
-        let Term::NamedNode(scope) = &row["value"] else {
-            bail!("{processor} ga:includedIn must identify a ga:Scope")
-        };
-        ensure!(
-            definitions.has_type(scope, "Scope").await?,
-            "{processor} ga:includedIn references undefined ga:Scope {scope}"
-        );
-        scopes.push(scope.clone());
-    }
-    scopes.sort();
-    Ok(scopes)
 }
 
 #[cfg(test)]

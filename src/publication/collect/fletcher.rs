@@ -16,7 +16,7 @@ use {
     std::path::{Component, Path, PathBuf},
 };
 
-pub(crate) const MAX_SOURCE: usize = 128 * 1024;
+pub(crate) use crate::publication::core::FLETCHER_MAX_SOURCE as MAX_SOURCE;
 
 pub(super) struct FletcherFile {
     project:   String,
@@ -36,7 +36,7 @@ impl FletcherFile {
         view: &RevisionView,
     ) -> Result<Self> {
         let root = async_fs_io::canonicalize(root).await?;
-        let content = crate::publication::website::discovery::content_root(
+        let content = crate::publication::core::source_discovery::discovery::content_root(
             &root,
             view,
             &NamedNode::new(project)?,

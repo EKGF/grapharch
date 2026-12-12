@@ -226,7 +226,7 @@ mod tests {
     async fn running_headers_accept_formatted_chapter_titles() -> Result<()> {
         let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
         let theme = crate::publication::theme::catalogue_typst(
-            crate::publication::theme::Builtin::Specification,
+            crate::publication::core::theme_builtin::Builtin::Specification,
         )
         .await?;
         let source = format!(
@@ -271,7 +271,7 @@ Chapter continuation.
     -> Result<()> {
         let root = async_fs_io::TempDir::create(std::env::temp_dir()).await?;
         let theme = crate::publication::theme::catalogue_typst(
-            crate::publication::theme::Builtin::Specification,
+            crate::publication::core::theme_builtin::Builtin::Specification,
         )
         .await?;
         let source = format!(

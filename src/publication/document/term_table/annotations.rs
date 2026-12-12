@@ -3,7 +3,8 @@
 use {
     super::{names::TermNames, row::Entry},
     crate::publication::{
-        document::{anonymous_order::AnonymousOrder, plain_text::PlainText},
+        core::plain_text::PlainText,
+        document::anonymous_order::AnonymousOrder,
         language_range::LanguageRange,
         view::RevisionView,
     },

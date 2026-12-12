@@ -2,9 +2,8 @@
 //! choice is skipped.
 use {
     super::{
-        model::{Specification, Specifications},
+        model::{EditionRoute, Specification, Specifications},
         page::{self, CardPage},
-        route::EditionRoute,
     },
     anyhow::Result,
 };

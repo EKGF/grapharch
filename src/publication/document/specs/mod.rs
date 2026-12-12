@@ -5,13 +5,8 @@
 mod data_links;
 mod document;
 mod layout;
-mod model;
 mod page;
-mod route;
 
-pub(crate) use {
-    data_links::retain as retain_link,
-    document::document,
-    model::{OntologyCounts, Specifications},
-    route::EditionRoute,
-};
+pub(crate) use {data_links::retain as retain_link, document::document};
+
+use crate::publication::core::specs as model;

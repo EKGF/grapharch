@@ -228,8 +228,7 @@ pub(super) async fn introduction(
     let mut seen = HashSet::new(); // bounded: at most 448 selected annotations and 256 KiB.
     let mut paragraphs = Vec::new(); // bounded: the same admitted annotation values.
     let mut bytes = 0;
-    for predicate in super::super::document::description::ONTOLOGY_DESCRIPTIONS
-    {
+    for predicate in super::super::core::ONTOLOGY_DESCRIPTIONS {
         let mut rows = view
             .objects_by(ontology, &NamedNode::new_unchecked(predicate))
             .await?;
@@ -259,7 +258,7 @@ pub(super) async fn introduction(
         for value in values {
             if seen.insert(value.clone()) {
                 paragraphs.push(
-                    super::super::document::plain_text::PlainText::new(&value)
+                    super::super::core::plain_text::PlainText::new(&value)
                         .prose(),
                 );
             }

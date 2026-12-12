@@ -41,10 +41,9 @@ impl Shortcuts {
                      literal"
                 )
             };
-            let route =
-                crate::publication::document::specs::EditionRoute::try_new(
-                    route.value(),
-                )?;
+            let route = crate::publication::core::specs::EditionRoute::try_new(
+                route.value(),
+            )?;
             ensure!(
                 shortcuts
                     .insert(

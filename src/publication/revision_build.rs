@@ -8,11 +8,11 @@ use {
             configured_git,
             git::{CommittedDefinitions, RepositoryScan},
         },
+        core::documentor_kind::DocumentorKind,
         dataset::Dataset,
         document::{
             Documentor,
             VocabularyReferenceDocumentor,
-            kind::DocumentorKind,
             native_metadata,
             scope_inclusion,
         },

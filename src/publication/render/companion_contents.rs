@@ -1,7 +1,7 @@
 //! Printed contents of Rust reference pages in a website companion PDF.
 use {
     super::model::Plan,
-    crate::publication::{document::code::MAX_PAGES, term},
+    crate::publication::{core::CODE_MAX_PAGES as MAX_PAGES, term},
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::HashMap,

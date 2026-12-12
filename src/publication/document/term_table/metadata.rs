@@ -4,7 +4,8 @@ use {
     super::{markdown::TableMarkdown, names::TermNames},
     crate::publication::{
         RDF_TYPE,
-        document::{anonymous_order::AnonymousOrder, plain_text::PlainText},
+        core::plain_text::PlainText,
+        document::anonymous_order::AnonymousOrder,
         language_range::LanguageRange,
         view::RevisionView,
     },

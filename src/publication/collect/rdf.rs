@@ -252,7 +252,7 @@ impl Collector for RdfFile {
             }
             modules.observe(&quad)?;
             if quad.predicate.as_str() ==
-                crate::publication::document::description::MARKDOWN &&
+                crate::publication::core::MARKDOWN_DESCRIPTION &&
                 let oxrdf::Term::Literal(body) = &quad.object
             {
                 for reference in super::reference_facts::describe_description(

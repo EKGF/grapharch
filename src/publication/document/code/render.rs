@@ -1,7 +1,7 @@
 //! Per-topic bodies, cross-links and a full module-tree overview.
 use {
     super::{Index, Node},
-    crate::publication::document::plain_text::PlainText,
+    crate::publication::core::plain_text::PlainText,
     anyhow::{Result, ensure},
     std::fmt::Write,
 };

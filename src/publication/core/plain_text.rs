@@ -1,6 +1,6 @@
 //! Source annotation literals are plain text, not Markdown. Their indentation
 //! and line wrapping are source formatting; blank lines separate paragraphs.
-use super::annotated_term::escape;
+use super::markdown_escape::escape;
 
 /// One plain-text source literal, rendered as inert Markdown.
 #[derive(Clone, Copy)]

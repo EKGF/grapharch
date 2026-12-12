@@ -138,6 +138,6 @@ impl VersionDeclaration {
 
     /// The version's folder name beneath its specification.
     pub(in crate::publication::quick_build) fn slug(&self) -> String {
-        crate::publication::collect::page::slug(&self.reference)
+        crate::publication::core::page::slug(&self.reference)
     }
 }

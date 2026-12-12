@@ -4,7 +4,7 @@ mod fonts;
 
 use {
     crate::publication::{
-        collect::{ImageAsset, fletcher::MAX_SOURCE},
+        core::{FLETCHER_MAX_SOURCE as MAX_SOURCE, ImageAsset},
         dataset::{Dataset, Stage, identity},
         term,
         view::RevisionView,

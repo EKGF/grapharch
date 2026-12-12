@@ -158,5 +158,5 @@ impl Row<'_> {
 
 /// Text safe inside a Markdown table cell or paragraph.
 fn cell(text: &str) -> String {
-    crate::publication::document::plain_text::PlainText::new(text).cell()
+    crate::publication::core::plain_text::PlainText::new(text).cell()
 }

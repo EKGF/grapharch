@@ -6,11 +6,11 @@ mod navigation;
 use {
     crate::publication::{
         collect::{Collector, MarkdownFile},
+        core::documentor_kind::DocumentorKind,
         dataset::{Dataset, identity},
         document::{
             Documentor,
             MaturityModelDocumentor,
-            kind::DocumentorKind,
             maturity::pages::Page,
         },
         view::RevisionView,

@@ -8,7 +8,7 @@ mod tests;
 use {
     crate::publication::{
         RDF_TYPE,
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage},
         dataset::{Dataset, Stage, identity},
         term,
         view::RevisionView,
@@ -19,7 +19,7 @@ use {
     std::collections::BTreeMap,
 };
 const PROCESSOR: &str = "urn:grapharch:code-reference";
-pub(crate) const MAX_PAGES: usize = 8192;
+pub(crate) use crate::publication::core::CODE_MAX_PAGES as MAX_PAGES;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 
 /// The Code sections this documentor contributes, declared in
@@ -198,6 +198,7 @@ pub(crate) async fn available(view: &RevisionView) -> Result<bool> {
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &NamedNode,
 ) -> Result<bool> {
     let snapshot = dataset
@@ -246,19 +247,15 @@ pub(crate) async fn document(
         let path = format!("{}index.md", node.route);
         let body = index.body(node, links.as_ref())?;
         let revision = page_revision(node, &body);
-        let page = MarkdownFile::generated(
-            project.as_str(),
-            PROCESSOR,
-            GeneratedPage {
-                source: id.as_str(),
-                id: &id,
-                path: &path,
-                title: &node.name,
-                route: &node.route,
-                body,
-                revision: revision.clone(),
-            },
-        )?;
+        let page = pages.page(project.as_str(), PROCESSOR, GeneratedPage {
+            source: id.as_str(),
+            id: &id,
+            path: &path,
+            title: &node.name,
+            route: &node.route,
+            body,
+            revision: revision.clone(),
+        })?;
         let mut stream = writer
             .begin_stage(
                 project.as_str(),

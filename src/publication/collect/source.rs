@@ -11,7 +11,7 @@ use {
 /// Maximum authored file size. Large corpora consist of independently processed
 /// fragments.
 pub const MAX_AUTHORED_BYTES: u64 = 256 * 1024;
-pub const MAX_RDF_BYTES: u64 = 8 * 1024 * 1024;
+pub use crate::publication::core::MAX_RDF_BYTES;
 
 #[derive(Clone)]
 pub(super) struct FileInput {

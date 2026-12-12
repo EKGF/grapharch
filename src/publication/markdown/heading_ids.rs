@@ -1,6 +1,6 @@
 //! Source-specific heading slugs shared by collection and website rendering.
 use {
-    crate::publication::collect::page::slug,
+    crate::publication::core::page::slug,
     regex::Regex,
     std::{collections::HashMap, sync::LazyLock},
 };

@@ -10,7 +10,7 @@ pub(super) async fn read(
     root: &Path,
     main: &Path,
 ) -> Result<BTreeMap<String, String>> {
-    let main = crate::publication::collect::page::source_path(root, main)?;
+    let main = crate::publication::core::page::source_path(root, main)?;
     let mut pending = vec![VirtualPath::new(main)?]; // bounded by the import and file limits.
     let mut files = BTreeMap::new();
     let mut bytes_left = super::MAX_SOURCE;

@@ -14,7 +14,7 @@ mod metadata;
 mod names;
 mod pattern;
 mod quality;
-pub(crate) mod rdf_list;
+use crate::publication::core::rdf_list;
 mod restriction;
 mod row;
 

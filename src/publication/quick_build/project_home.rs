@@ -51,7 +51,7 @@ impl ProjectHome {
             .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
         {
             let relative =
-                crate::publication::collect::page::source_path(root, path)?;
+                crate::publication::core::page::source_path(root, path)?;
             if !relative.contains('/') {
                 continue;
             }
@@ -77,7 +77,7 @@ impl ProjectHome {
         let mut pages = Vec::new();
         for path in files {
             let relative =
-                crate::publication::collect::page::source_path(root, path)?;
+                crate::publication::core::page::source_path(root, path)?;
             if relative.ends_with(".md") &&
                 relative.rsplit_once('/').map_or("", |(parent, _)| parent) ==
                     folder

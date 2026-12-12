@@ -649,7 +649,7 @@ impl Collector for GitImageFile {
             "jpg" | "jpeg" => "image/jpeg",
             _ => anyhow::bail!("unsupported Git image extension: {extension}"),
         };
-        let revision = super::super::image::ImageAsset {
+        let revision = crate::publication::core::ImageAsset {
             project:   &self.blob.revision.project,
             processor: &self.processor,
             source:    &self.blob.source,

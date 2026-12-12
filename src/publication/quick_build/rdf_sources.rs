@@ -76,7 +76,7 @@ impl RdfSource {
             .iter()
             .filter(|path| super::discover::rdf(path))
         {
-            let relative = crate::publication::collect::page::source_path(
+            let relative = crate::publication::core::page::source_path(
                 &inventory.root,
                 path,
             )?;

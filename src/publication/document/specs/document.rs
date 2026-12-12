@@ -5,7 +5,7 @@ use {
     crate::publication::{
         RDF_TYPE,
         chapter::{ChapterCatalogue, ChapterIri},
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage},
         dataset::{Dataset, Stage, identity},
         site_issue::SiteIssue,
         term,
@@ -23,6 +23,7 @@ const PROCESSOR: &str = "urn:grapharch:specs-section";
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_for(project).await?;
@@ -70,7 +71,7 @@ pub(crate) async fn document(
         )
         .await?;
     let result = async {
-        write(&mut stream, project, &revision, &layout).await?;
+        write(&mut stream, pages, project, &revision, &layout).await?;
         super::data_links::write(
             &mut stream,
             project,
@@ -89,6 +90,7 @@ pub(crate) async fn document(
 
 async fn write(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
     revision: &str,
     layout: &Layout,
@@ -116,7 +118,15 @@ async fn write(
         Layout::Pages { landing, editions } => {
             let landing_id =
                 identity("section-landing", &[project, specs.as_str()]);
-            produce(stream, project, revision, &landing_id, landing).await?;
+            produce(
+                stream,
+                pages,
+                project,
+                revision,
+                &landing_id,
+                landing,
+            )
+            .await?;
             stream
                 .write(quad(
                     &landing_id,
@@ -126,7 +136,7 @@ async fn write(
                 .await?;
             for page in editions {
                 let id = identity("specs-editions", &[project, &page.route]);
-                produce(stream, project, revision, &id, page).await?;
+                produce(stream, pages, project, revision, &id, page).await?;
                 stream
                     .write(quad(
                         &id,
@@ -144,22 +154,24 @@ async fn write(
 /// retained reference.
 async fn produce(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
     revision: &str,
     id: &NamedNode,
     page: &CardPage,
 ) -> Result<()> {
-    MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
-        source: id.as_str(),
-        id,
-        path: &format!("{}index.md", page.route),
-        title: &page.title,
-        route: &page.route,
-        body: page.body.clone(),
-        revision: revision.to_owned(),
-    })?
-    .produce(stream)
-    .await?;
+    pages
+        .page(project, PROCESSOR, GeneratedPage {
+            source: id.as_str(),
+            id,
+            path: &format!("{}index.md", page.route),
+            title: &page.title,
+            route: &page.route,
+            body: page.body.clone(),
+            revision: revision.to_owned(),
+        })?
+        .produce(stream)
+        .await?;
     stream
         .write(quad(
             id,

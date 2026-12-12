@@ -3,6 +3,8 @@
 //! appendices, and each page's topics included in the target scope.
 use {
     crate::publication::{
+        collect::GeneratedMarkdownFiles,
+        core::LICENCE_ROLE,
         dataset::{Dataset, identity},
         document::{Documentor, MermaidDocumentor},
         term,
@@ -12,10 +14,6 @@ use {
     anyhow::{Result, ensure},
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
-
-/// The section role of a repository licence page's placement: a website
-/// lists it last, and a companion PDF sets it as an appendix in notice type.
-pub(crate) const LICENCE_ROLE: &str = "repository-license";
 
 pub(crate) async fn bind(
     dataset: &Dataset,
@@ -38,12 +36,16 @@ pub(crate) async fn bind(
         crate::publication::document::code::document(
             dataset,
             writer,
+            &GeneratedMarkdownFiles,
             &NamedNode::new(project)?,
         )
         .await?;
     }
     crate::publication::document::publication_inventory::document(
-        dataset, project, writer,
+        dataset,
+        project,
+        writer,
+        &GeneratedMarkdownFiles,
     )
     .await?;
     MermaidDocumentor::new(
@@ -54,14 +56,27 @@ pub(crate) async fn bind(
     .document(writer)
     .await?;
     crate::publication::document::data_elements::document(
-        dataset, writer, project,
+        dataset,
+        writer,
+        &GeneratedMarkdownFiles,
+        project,
     )
     .await?;
     // Schema pages exist before Datasets links a schema file's home.
-    crate::publication::document::schemas::document(dataset, writer, project)
-        .await?;
-    crate::publication::document::datasets::document(dataset, writer, project)
-        .await?;
+    crate::publication::document::schemas::document(
+        dataset,
+        writer,
+        &GeneratedMarkdownFiles,
+        project,
+    )
+    .await?;
+    crate::publication::document::datasets::document(
+        dataset,
+        writer,
+        &GeneratedMarkdownFiles,
+        project,
+    )
+    .await?;
     crate::publication::document::file_homes::FileHomes::verify(
         &RevisionView::new(
             dataset.clone(),
@@ -69,10 +84,20 @@ pub(crate) async fn bind(
         ),
     )
     .await?;
-    crate::publication::document::specs::document(dataset, writer, project)
-        .await?;
-    crate::publication::document::chapters::document(dataset, writer, project)
-        .await?;
+    crate::publication::document::specs::document(
+        dataset,
+        writer,
+        &GeneratedMarkdownFiles,
+        project,
+    )
+    .await?;
+    crate::publication::document::chapters::document(
+        dataset,
+        writer,
+        &GeneratedMarkdownFiles,
+        project,
+    )
+    .await?;
     super::navigation::bind(dataset, writer, project).await?;
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
@@ -195,8 +220,7 @@ pub(crate) async fn bind(
         ensure!(
             authored <= 256 &&
                 order <=
-                    256 + crate::publication::document::code::MAX_PAGES
-                        as u32,
+                    256 + crate::publication::core::CODE_MAX_PAGES as u32,
             "website exceeds authored or generated chapter page budget"
         );
         let component = identity("website-component", &[

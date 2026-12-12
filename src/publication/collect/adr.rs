@@ -4,8 +4,8 @@ use {
     super::{Collector, GeneratedPage, MarkdownFile},
     crate::publication::{
         RDF_TYPE,
+        core::plain_text::PlainText,
         dataset::{Dataset, Stage, identity},
-        document::plain_text::PlainText,
         term,
         view::RevisionView,
         writer::GraphWriter,
@@ -18,8 +18,10 @@ use {
 const PROCESSOR: &str = "urn:grapharch:adr-collector";
 const INDEX_ROUTE: &str = "adrs/";
 const MAX_RECORDS: usize = 1024;
-pub(crate) const RECORD_CLASS: &str = "ArchitectureDecisionRecord";
-pub(crate) const INDEX_CLASS: &str = "ArchitectureDecisionRecordIndex";
+pub(crate) use crate::publication::core::{
+    ADR_INDEX_CLASS as INDEX_CLASS,
+    ADR_RECORD_CLASS as RECORD_CLASS,
+};
 
 struct Page {
     id:       NamedNode,

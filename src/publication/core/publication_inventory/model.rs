@@ -2,8 +2,8 @@
 //! routing.
 use {
     crate::publication::{
+        core::documentor_kind::DocumentorKind,
         dataset::Dataset,
-        document::kind::DocumentorKind,
         term,
         view::RevisionView,
     },

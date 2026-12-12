@@ -5,8 +5,8 @@
 //! in a resource list. A version's declared icon, tone and status become the
 //! card's presentation, so the engine holds no status vocabulary of its own.
 use {
-    super::{model::Job, version::Version},
-    crate::publication::collect::page::slug,
+    super::model::{Job, Version},
+    crate::publication::core::page::slug,
     anyhow::Result,
     serde::Serialize,
     std::collections::{BTreeMap, HashMap},

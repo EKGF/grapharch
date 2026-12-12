@@ -129,13 +129,12 @@ impl SiteRegistry {
                 },
                 Some(head) => head,
             };
-        let members =
-            crate::publication::document::term_table::rdf_list::RdfList::new(
-                &plan.source,
-                head,
-            )
-            .resources("site registry")
-            .await?;
+        let members = crate::publication::core::rdf_list::RdfList::new(
+            &plan.source,
+            head,
+        )
+        .resources("site registry")
+        .await?;
         ensure!(
             members.len() <= MAX_SITES,
             "site registry exceeds {MAX_SITES} websites"
@@ -344,8 +343,7 @@ impl RegisteredSite {
                 fragment.map(str::to_owned),
             ));
         }
-        let route =
-            crate::publication::collect::page::route(source, None).ok()?;
+        let route = crate::publication::core::page::route(source, None).ok()?;
         let mut url = self.site.join(&route).ok()?;
         url.set_fragment(fragment);
         Some(Destination::Sibling(url))

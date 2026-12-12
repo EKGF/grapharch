@@ -73,7 +73,10 @@ pub(in crate::publication::render) async fn write(
     files.extend(interactive_files);
     let keywords = plan
         .conformance
-        .css(plan, crate::publication::theme::Builtin::Reader)
+        .css(
+            plan,
+            crate::publication::core::theme_builtin::Builtin::Reader,
+        )
         .await?;
     async_fs_io::write_bytes(
         stage.join("style.css"),

@@ -15,7 +15,6 @@ mod kind;
 mod label_lines;
 mod labels;
 mod layout;
-mod legend;
 mod metaclass;
 mod model;
 mod multiplicity;
@@ -35,8 +34,8 @@ mod verbalization;
 
 pub(super) use read::{Views, append};
 pub(crate) use {
+    crate::publication::core::class_diagram_legend::LANGUAGE,
     kind::NodeKind,
-    legend::{LANGUAGE, LEGEND},
     model::{Diagram, Edge, Node},
     policy::ClassDiagrams,
     projection::Projection,

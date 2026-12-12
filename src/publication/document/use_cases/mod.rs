@@ -8,7 +8,7 @@ use {
     super::{Documentor, annotated_term::escape},
     crate::publication::{
         RDF_TYPE,
-        collect::ImageAsset,
+        core::ImageAsset,
         dataset::{Dataset, Stage, identity},
         term,
         view::RevisionView,

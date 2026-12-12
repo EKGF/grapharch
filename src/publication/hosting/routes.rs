@@ -80,7 +80,7 @@ struct Inventory {
     observed_at: String,
     versions:    Vec<Version>,
 }
-use crate::publication::document::publication_inventory::model::Version;
+use crate::publication::core::publication_inventory::model::Version;
 
 fn url(mount: &str, path: &str) -> String {
     format!(

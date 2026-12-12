@@ -145,7 +145,7 @@ pub(super) async fn publish(
             let href = if matches!(readiness, Readiness::Configured(_)) {
                 let source = view.text(&home.page, "route").await?;
                 let edition =
-                    crate::publication::document::specs::EditionRoute::try_new(
+                    crate::publication::core::specs::EditionRoute::try_new(
                         &format!("{route}/"),
                     )?;
                 let href = edition.href_from(&source);
@@ -280,7 +280,7 @@ fn specs_listing(home: &OntologyHome) -> Result<Vec<Quad>> {
     let edition = identity("discovered-specification-edition", &[home
         .page
         .as_str()]);
-    let route = crate::publication::document::specs::EditionRoute::try_new(
+    let route = crate::publication::core::specs::EditionRoute::try_new(
         &format!("{}/", home.specification_route()),
     )?;
     let slug = home.slug.as_str().to_owned();

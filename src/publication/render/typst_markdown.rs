@@ -305,7 +305,7 @@ pub(super) fn convert(markdown: &Markdown<'_>) -> Result<String> {
                         })?;
                         output.push_str(&if code_language == crate::publication::content_blocks::LANGUAGE {
                             containers.typst(&source)?
-                        } else if code_language == crate::publication::document::class_diagram::LANGUAGE {
+                        } else if code_language == crate::publication::core::class_diagram_legend::LANGUAGE {
                             super::class_diagram::typst(&source)?
                         } else { super::code::typst(&source, code_language)? });
                         if code_language ==

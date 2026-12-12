@@ -3,9 +3,9 @@ use {
     super::read::{DataSchema, Schemas},
     crate::publication::{
         RDF_TYPE,
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage, plain_text::PlainText},
         dataset::{Dataset, Stage, identity},
-        document::{datasets::route, plain_text::PlainText},
+        document::datasets::route,
         term,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -77,6 +77,7 @@ fn detail(schema: &DataSchema) -> Result<String> {
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
 ) -> Result<()> {
     let view = RevisionView::new(
@@ -113,6 +114,7 @@ pub(crate) async fn document(
         .await?;
     if let Err(error) = write(
         &mut stream,
+        pages,
         project,
         &revision,
         &schemas,
@@ -129,6 +131,7 @@ pub(crate) async fn document(
 
 async fn write(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
     revision: &str,
     schemas: &Schemas,
@@ -142,6 +145,7 @@ async fn write(
     let index = identity("schemas-index", &[project]);
     page(
         stream,
+        pages,
         project,
         revision,
         &index,
@@ -162,6 +166,7 @@ async fn write(
         let title = labels.label(&schema.path);
         page(
             stream,
+            pages,
             project,
             revision,
             &id,
@@ -204,6 +209,7 @@ async fn write(
 
 async fn page(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
     revision: &str,
     id: &NamedNode,
@@ -211,17 +217,18 @@ async fn page(
     route: &str,
     body: String,
 ) -> Result<()> {
-    MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
-        source: id.as_str(),
-        id,
-        path: &format!("{route}index.md"),
-        title,
-        route,
-        body,
-        revision: revision.to_owned(),
-    })?
-    .produce(stream)
-    .await?;
+    pages
+        .page(project, PROCESSOR, GeneratedPage {
+            source: id.as_str(),
+            id,
+            path: &format!("{route}index.md"),
+            title,
+            route,
+            body,
+            revision: revision.to_owned(),
+        })?
+        .produce(stream)
+        .await?;
     fact(
         stream,
         id,

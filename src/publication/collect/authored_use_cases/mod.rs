@@ -38,12 +38,13 @@ pub(crate) async fn configured(
     root: &Path,
     view: &RevisionView,
 ) -> Result<Vec<Arc<dyn Collector>>> {
-    let content = crate::publication::website::discovery::content_root(
-        root,
-        view,
-        &NamedNode::new(project)?,
-    )
-    .await?;
+    let content =
+        crate::publication::core::source_discovery::discovery::content_root(
+            root,
+            view,
+            &NamedNode::new(project)?,
+        )
+        .await?;
     let paths = paths::discover(root, source).await?;
     let mut nodes = BTreeMap::new(); // bounded: 256 explicitly discovered Markdown sources.
     for (id, _) in &paths {
@@ -140,7 +141,7 @@ impl Collector for AuthoredUseCase {
                 Quad::new(
                     subject.clone(),
                     NamedNode::new_unchecked(
-                        crate::publication::document::description::MARKDOWN,
+                        crate::publication::core::MARKDOWN_DESCRIPTION,
                     ),
                     Literal::new_simple_literal(&metadata.summary),
                     GraphName::DefaultGraph,

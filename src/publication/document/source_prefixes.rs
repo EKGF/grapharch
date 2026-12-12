@@ -152,7 +152,7 @@ impl SourcePrefixes {
             };
             let text = async_fs_io::read_bounded(
                 path,
-                crate::publication::collect::MAX_RDF_BYTES.try_into()?,
+                crate::publication::core::MAX_RDF_BYTES.try_into()?,
             )
             .await?;
             let mut parser = RdfParser::from_format(format)
@@ -225,7 +225,7 @@ impl SourcePrefixes {
 
 #[cfg(test)]
 mod tests {
-    use {super::SourcePrefixes, crate::publication::collect::MAX_RDF_BYTES};
+    use {super::SourcePrefixes, crate::publication::core::MAX_RDF_BYTES};
 
     #[tokio::test]
     async fn prefix_discovery_accepts_the_rdf_byte_limit() -> anyhow::Result<()>

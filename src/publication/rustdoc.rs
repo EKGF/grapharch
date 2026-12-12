@@ -186,7 +186,7 @@ fn inert(text: &str) -> String {
     } else {
         ""
     };
-    let text_body = super::document::plain_text::PlainText::new(text)
+    let text_body = super::core::plain_text::PlainText::new(text)
         .prose()
         .replace('#', "\\#")
         .replace('{', "&#123;")

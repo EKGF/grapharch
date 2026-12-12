@@ -233,9 +233,7 @@ impl Home {
 }
 
 async fn summary(plan: &Plan, subject: &NamedNode) -> Result<String> {
-    for predicate in
-        crate::publication::document::description::ONTOLOGY_DESCRIPTIONS
-    {
+    for predicate in crate::publication::core::ONTOLOGY_DESCRIPTIONS {
         let mut rows = plan
             .source
             .objects_by(subject, &NamedNode::new_unchecked(predicate))

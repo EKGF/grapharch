@@ -2,8 +2,12 @@
 use {
     super::{budget::SourceBudget, defaults::DefaultExclusions},
     crate::publication::{
+        core::source_discovery::exclusions::{
+            EntryKind,
+            SourceExclusions,
+            SourcePattern,
+        },
         view::RevisionView,
-        website::exclusions::{EntryKind, SourceExclusions, SourcePattern},
     },
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},

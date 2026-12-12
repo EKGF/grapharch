@@ -6,8 +6,8 @@ use {
         query::{CONCEPT, DCT, RDF},
     },
     crate::publication::{
+        core::plain_text::PlainText,
         dataset::identity,
-        document::plain_text::PlainText,
         repository::forge::ForgeRepository,
         source_link::{CommitId, RepositoryPath, SourceLinkBase, SourceLinks},
     },

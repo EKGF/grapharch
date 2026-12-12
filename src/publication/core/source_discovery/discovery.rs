@@ -2,7 +2,7 @@
 use {
     super::exclusions::SourceExclusions,
     crate::publication::{
-        collect::LocalImageFile,
+        core::source_format,
         source_walk::SourceWalk,
         view::RevisionView,
     },
@@ -25,7 +25,7 @@ pub(crate) async fn content_root(
     directory(root, value.value()).await
 }
 
-pub(super) async fn include_roots(
+pub(crate) async fn include_roots(
     root: &Path,
     view: &RevisionView,
     project: &NamedNode,
@@ -76,7 +76,7 @@ pub(crate) async fn exclusions(
     SourceExclusions::read(root, view, project).await
 }
 
-pub(super) async fn discover(
+pub(crate) async fn discover(
     root: &Path,
     view: &RevisionView,
     project: &NamedNode,
@@ -93,6 +93,6 @@ fn website_source(path: &Path) -> bool {
         path.extension().is_some_and(|ext| {
             matches!(ext.to_str(), Some("md" | "ttl" | "txt"))
         }) ||
-        LocalImageFile::supported(path) ||
-        crate::publication::collect::published_artifact::PublishedArtifactFile::is_pdf(path)
+        source_format::image_mime(path).is_ok() ||
+        source_format::is_pdf(path)
 }

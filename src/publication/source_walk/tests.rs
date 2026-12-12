@@ -1,6 +1,6 @@
 use {
     super::{SourceBudget, SourceWalk},
-    crate::publication::website::exclusions::SourcePattern,
+    crate::publication::core::source_discovery::exclusions::SourcePattern,
     std::path::Path,
 };
 

@@ -6,7 +6,7 @@ mod query;
 
 use {
     crate::publication::{
-        collect::{Collector, GeneratedPage, MarkdownFile},
+        core::{GeneratedMarkdown, GeneratedPage},
         dataset::{Dataset, Stage, identity},
         term,
         view::RevisionView,
@@ -22,6 +22,7 @@ const TITLE: &str = "Data Elements";
 pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
+    pages: &dyn GeneratedMarkdown,
     project: &str,
 ) -> Result<()> {
     let snapshot = dataset.snapshot_collected_for(project).await?;
@@ -37,7 +38,9 @@ pub(crate) async fn document(
             Stage::Document,
         )
         .await?;
-    if let Err(error) = write(&mut stream, &graph, project, &revision).await {
+    if let Err(error) =
+        write(&mut stream, pages, &graph, project, &revision).await
+    {
         stream.abort().await?;
         return Err(error);
     }
@@ -46,6 +49,7 @@ pub(crate) async fn document(
 
 async fn write(
     stream: &mut ContributionStream,
+    pages: &dyn GeneratedMarkdown,
     graph: &model::Graph,
     project: &str,
     revision: &str,
@@ -67,7 +71,7 @@ async fn write(
         route: markdown::INDEX_ROUTE,
         body:  markdown::inventory(graph, &elements)?,
     }
-    .write(stream, project, revision)
+    .write(stream, pages, project, revision)
     .await?;
     stream
         .write(Quad::new(
@@ -90,7 +94,7 @@ async fn write(
             route: &route,
             body:  markdown::detail(graph, element)?,
         }
-        .write(stream, project, revision)
+        .write(stream, pages, project, revision)
         .await?;
         stream
             .write(Quad::new(
@@ -123,21 +127,23 @@ impl Page<'_> {
     async fn write(
         self,
         stream: &mut ContributionStream,
+        pages: &dyn GeneratedMarkdown,
         project: &str,
         revision: &str,
     ) -> Result<()> {
         let path = format!("{}index.md", self.route);
-        MarkdownFile::generated(project, PROCESSOR, GeneratedPage {
-            source:   self.id.as_str(),
-            id:       self.id,
-            path:     &path,
-            title:    self.title,
-            route:    self.route,
-            body:     self.body,
-            revision: revision.to_owned(),
-        })?
-        .produce(stream)
-        .await?;
+        pages
+            .page(project, PROCESSOR, GeneratedPage {
+                source:   self.id.as_str(),
+                id:       self.id,
+                path:     &path,
+                title:    self.title,
+                route:    self.route,
+                body:     self.body,
+                revision: revision.to_owned(),
+            })?
+            .produce(stream)
+            .await?;
         stream
             .write(Quad::new(
                 self.id.clone(),

@@ -1,6 +1,7 @@
 use {
     super::{Collector, source::FileInput},
     crate::publication::{
+        core::{GeneratedMarkdown, GeneratedPage},
         repository::resources::Document,
         term,
         writer::ContributionStream,
@@ -57,14 +58,20 @@ struct Frontmatter {
     hide:          Vec<super::page_regions::HiddenRegion>,
 }
 
-pub(crate) struct GeneratedPage<'a> {
-    pub source:   &'a str,
-    pub id:       &'a NamedNode,
-    pub path:     &'a str,
-    pub title:    &'a str,
-    pub route:    &'a str,
-    pub body:     String,
-    pub revision: String,
+/// The Markdown collector that materializes generated pages for documentors.
+pub(crate) struct GeneratedMarkdownFiles;
+
+impl GeneratedMarkdown for GeneratedMarkdownFiles {
+    fn page(
+        &self,
+        project: &str,
+        processor: &str,
+        page: GeneratedPage<'_>,
+    ) -> Result<Box<dyn Collector>> {
+        Ok(Box::new(MarkdownFile::generated(
+            project, processor, page,
+        )?))
+    }
 }
 
 impl MarkdownFile {
