@@ -1,5 +1,5 @@
 //! Maturity Documentor Suite: maturity models and their overview.
 
-pub(crate) mod model;
+pub(crate) mod maturity_model;
 
-pub use model::MaturityModelDocumentor;
+pub use maturity_model::MaturityModelDocumentor;

@@ -14,7 +14,10 @@ use {
             view::RevisionView,
             writer::GraphWriter,
         },
-        documentors::maturity::{MaturityModelDocumentor, model::pages::Page},
+        documentors::maturity::{
+            MaturityModelDocumentor,
+            maturity_model::pages::Page,
+        },
     },
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},

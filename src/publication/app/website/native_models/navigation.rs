@@ -8,7 +8,7 @@ use {
             view::RevisionView,
             writer::ContributionStream,
         },
-        documentors::maturity::model::pages::Page,
+        documentors::maturity::maturity_model::pages::Page,
     },
     anyhow::{Result, ensure},
     oxrdf::{Literal, NamedNode, Term},

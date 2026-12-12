@@ -2,7 +2,10 @@
 use {
     crate::publication::{
         collectors::{
+            diagram,
+            markdown,
             rdf::{RdfFile, RdfUrl},
+            repository::repository_publications,
             scanner::git,
         },
         core::{
@@ -64,7 +67,7 @@ pub(crate) async fn collect(
         }
         if kind == CollectorKind::AuthoredUseCases {
             work.extend(
-                crate::publication::collectors::markdown::authored_use_cases::configured(
+                markdown::authored_use_cases::configured(
                     project, processor, &source, root, &view,
                 )
                 .await?,
@@ -76,20 +79,62 @@ pub(crate) async fn collect(
             continue;
         }
         let collector: Arc<dyn Collector> = match kind {
-            CollectorKind::AbbreviationFile => Arc::new(crate::publication::collectors::markdown::abbreviations::AbbreviationFile::configured(project, processor, &source, root).await?),
-            CollectorKind::RepositoryPublications => Arc::new(crate::publication::collectors::repository::repository_publications::RepositoryPublications::configured(project, processor, &source, &view).await?),
+            CollectorKind::AbbreviationFile => {
+                Arc::new(
+                    markdown::abbreviations::AbbreviationFile::configured(
+                        project, processor, &source, root,
+                    )
+                    .await?,
+                )
+            },
+            CollectorKind::RepositoryPublications => Arc::new(
+                repository_publications::RepositoryPublications::configured(
+                    project, processor, &source, &view,
+                )
+                .await?,
+            ),
             CollectorKind::DocumentationNavigation => {
                 let relative = Path::new(&source);
-                ensure!(relative.components().all(|part| matches!(part, Component::Normal(_) | Component::CurDir)), "navigation source must be relative without traversal");
-                let path = async_fs_io::canonicalize(root.join(relative)).await?;
-                ensure!(path.starts_with(root) && async_fs_io::metadata(&path).await?.is_dir(), "navigation source must be a directory within project root");
+                ensure!(
+                    relative.components().all(|part| {
+                        matches!(part, Component::Normal(_) | Component::CurDir)
+                    }),
+                    "navigation source must be relative without traversal"
+                );
+                let path =
+                    async_fs_io::canonicalize(root.join(relative)).await?;
+                ensure!(
+                    path.starts_with(root) &&
+                        async_fs_io::metadata(&path).await?.is_dir(),
+                    "navigation source must be a directory within project root"
+                );
                 let project_id = NamedNode::new(project)?;
                 let content_root = crate::publication::core::source_discovery::discovery::content_root(root, &view, &project_id).await?;
                 let exclusions = crate::publication::core::source_discovery::discovery::exclusions(&content_root, &view, &project_id).await?;
-                Arc::new(crate::publication::collectors::markdown::pages_navigation::PagesNavigation { exclusions, project: project.into(), processor: processor.clone(), profile: view.node(processor, "navigationProfile").await?, root: path })
+                Arc::new(markdown::pages_navigation::PagesNavigation {
+                    exclusions,
+                    project: project.into(),
+                    processor: processor.clone(),
+                    profile: view.node(processor, "navigationProfile").await?,
+                    root: path,
+                })
             },
-            CollectorKind::FletcherFile => Arc::new(crate::publication::collectors::diagram::fletcher::FletcherFile::configured(project, processor, &source, root, &view).await?),
-            CollectorKind::PlantUmlFile => Arc::new(crate::publication::collectors::diagram::plantuml::PlantUmlFile::configured(project, processor, &source, root, &view).await?),
+            CollectorKind::FletcherFile => {
+                Arc::new(
+                    diagram::fletcher::FletcherFile::configured(
+                        project, processor, &source, root, &view,
+                    )
+                    .await?,
+                )
+            },
+            CollectorKind::PlantUmlFile => {
+                Arc::new(
+                    diagram::plantuml::PlantUmlFile::configured(
+                        project, processor, &source, root, &view,
+                    )
+                    .await?,
+                )
+            },
             CollectorKind::RdfFile => {
                 let relative = Path::new(&source);
                 ensure!(
@@ -102,8 +147,8 @@ pub(crate) async fn collect(
                 let path = async_fs_io::canonicalize(root.join(relative))
                     .await
                     .with_context(|| {
-                    format!("configured RDF source {source}")
-                })?;
+                        format!("configured RDF source {source}")
+                    })?;
                 ensure!(
                     path.starts_with(root),
                     "configured RDF source escapes documentation root"
