@@ -97,14 +97,22 @@ mod tests {
 
     #[test]
     fn dataset_transfer_completes_with_one_blocking_worker() -> Result<()> {
+        // The temporary directory's cleanup worker lives on the runtime that
+        // created it, so a separate owner runtime outlives the constrained
+        // runtime under test and removes the directory afterwards.
+        let owner = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()?;
+        let directory = owner
+            .block_on(async_fs_io::TempDir::create(std::env::temp_dir()))?;
+        let root = directory.path().to_owned();
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .max_blocking_threads(1)
             .build()?;
         let result = runtime.block_on(async {
-            let directory =
-                async_fs_io::TempDir::create(std::env::temp_dir()).await?;
-            let input = directory.path().join("input.nq");
+            let input = root.join("input.nq");
             async_fs_io::write_bytes(
                 &input,
                 b"<urn:test:s> <urn:test:p> <urn:test:o> .\n",
@@ -120,33 +128,28 @@ mod tests {
                 Ok(Ok(())) => {
                     tokio::time::timeout(
                         std::time::Duration::from_secs(3),
-                        dataset.export(directory.path().join("output.nq")),
+                        dataset.export(root.join("output.nq")),
                     )
                     .await
                 },
                 failure => failure,
             };
             if matches!(&outcome, Ok(Ok(()))) {
-                let exported = async_fs_io::read_bounded(
-                    directory.path().join("output.nq"),
-                    1024,
-                )
-                .await?;
+                let exported =
+                    async_fs_io::read_bounded(root.join("output.nq"), 1024)
+                        .await?;
                 assert_eq!(
                     exported,
                     b"<urn:test:s> <urn:test:p> <urn:test:o> .\n"
                 );
             }
-            Ok::<_, anyhow::Error>((outcome, directory))
+            Ok::<_, anyhow::Error>(outcome)
         });
         // A failed regression must not hang while dropping the runtime's
         // blocked worker; the test process owns that worker until exit.
         runtime.shutdown_timeout(std::time::Duration::from_millis(100));
-        let (imported, directory) = result?;
-        tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()?
-            .block_on(directory.remove())?;
+        let imported = result?;
+        owner.block_on(directory.remove())?;
         imported
             .map_err(|_| anyhow::anyhow!("dataset transfer deadlocked"))??;
         Ok(())

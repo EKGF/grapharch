@@ -90,6 +90,8 @@ impl<'a> Device<'a> for GlyphRecorder {
         _: f32,
         _: Option<SoftMask<'a>>,
         _: BlendMode,
+        _: bool,
+        _: bool,
     ) {
     }
 
