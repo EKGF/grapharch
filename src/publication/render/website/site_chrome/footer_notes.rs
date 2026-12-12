@@ -1,6 +1,6 @@
-//! A profile's footer notes and copyright line for the generated footer:
-//! ordered `ga:footerNote` resources with a `dct:description` of inline
-//! Markdown, and `dct:rights`.
+//! A footer's notes and copyright line: the ordered `ga:footerNote`
+//! resources of a footer or profile, each with a `dct:description` of inline
+//! Markdown, and the profile's `dct:rights`.
 use {
     super::{
         super::site_base::SiteBases,
@@ -23,9 +23,14 @@ pub(in crate::publication::render::website) struct FooterNotes {
 }
 
 impl FooterNotes {
-    pub async fn read(plan: &Plan, bases: &SiteBases) -> Result<Self> {
+    /// The notes declared on `subject`, with the profile's copyright line.
+    pub async fn read(
+        plan: &Plan,
+        subject: &NamedNode,
+        bases: &SiteBases,
+    ) -> Result<Self> {
         let mut notes = Vec::new();
-        let mut rows = plan.source.objects(&plan.profile, "footerNote").await?;
+        let mut rows = plan.source.objects(subject, "footerNote").await?;
         while let Some(row) = rows.next().await? {
             ensure!(
                 notes.len() < MAX_NOTES,

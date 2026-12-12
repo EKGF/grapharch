@@ -7,6 +7,7 @@ mod edge_anchor;
 mod favicon;
 mod flag;
 mod footer;
+mod footer_frame;
 mod footer_group;
 mod footer_license;
 mod footer_link;
@@ -29,6 +30,7 @@ pub(super) use {
     decorations::Decorations,
     favicon::Favicon,
     footer::SiteFooter,
+    footer_frame::FooterFrame,
     footer_group::FooterGroup,
     footer_notes::FooterNotes,
     identity::SiteIdentity,

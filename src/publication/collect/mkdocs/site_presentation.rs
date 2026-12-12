@@ -104,11 +104,6 @@ impl SitePresentation<'_> {
                 "pageNeighbors",
                 Literal::from(material.has(Feature::Footer)),
             ),
-            q(
-                profile,
-                "generatorCredit",
-                Literal::from(material.generator),
-            ),
         ];
         if config.theme_name.as_deref() == Some("material") {
             quads.push(q(

@@ -106,7 +106,10 @@ impl Built {
             texts(&home, ".repository-sidebar .sidebar-heading"),
             Vec::<String>::new()
         );
-        let columns = texts(&home, ".repository-footer-grid > * > h2");
+        let columns = texts(
+            &home,
+            ".repository-footer .site-footer-grid > * > h2",
+        );
         assert_eq!(&columns[..2], ["Documentation", "Resources"]);
         assert!(!columns.iter().any(|column| column == "Repository"));
     }
@@ -226,7 +229,7 @@ async fn header_links_footer_additions_and_the_credit_switch() -> Result<()> {
     let built = Built::new(
         "<urn:o> ga:headerLink <urn:blog> ; ga:footerGroup <urn:contact> ; \
          ga:footerNote <urn:note> ; dct:rights \"Copyright 2026 Example\" ; \
-         ga:socialLink <urn:gh> ; ga:generatorCredit false .\n<urn:blog> \
+         ga:socialLink <urn:gh> .\n<urn:blog> \
          dct:title \"Blog\" ; ga:url \"https://example.org/blog/\" ; ga:order \
          1 .\n<urn:contact> dct:title \"Contact\" ; ga:order 1 ; \
          dct:description \"Write to the harbour master.\" .\n<urn:note> \
@@ -241,8 +244,11 @@ async fn header_links_footer_additions_and_the_credit_switch() -> Result<()> {
         vec!["https://example.org/blog/"]
     );
     assert!(
-        texts(&home, ".repository-footer-grid > * > h2")
-            .contains(&"Contact".into())
+        texts(
+            &home,
+            ".repository-footer .site-footer-grid > * > h2"
+        )
+        .contains(&"Contact".into())
     );
     assert_eq!(texts(&home, ".site-footer-rights"), vec![
         "Copyright 2026 Example"
@@ -254,9 +260,10 @@ async fn header_links_footer_additions_and_the_credit_switch() -> Result<()> {
         attrs(&home, ".site-footer-social a", "href"),
         vec!["https://github.com/example"]
     );
-    assert!(
-        texts(&home, ".site-footer-credit").is_empty(),
-        "credit off"
+    assert_eq!(
+        texts(&home, ".site-footer-credit").len(),
+        1,
+        "the GraphArch credit cannot be turned off"
     );
     built.assert_generated_chrome();
     Ok(())

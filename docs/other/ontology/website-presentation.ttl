@@ -92,8 +92,8 @@ ga:socialLink a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Adds a link to the publisher's presence on a social or code-hosting service, with ga:url, ga:order, ga:iconName and an optional dct:title as its accessible name."@en ;
     dct:description "Adds a link to the publisher's presence on a social or code-hosting service, with ga:url, ga:order, ga:iconName and an optional dct:title as its accessible name."@en ;
-    skos:scopeNote "Footer groups with ga:socialLinks present these links as icons. An icon name ends in the service, such as fontawesome/brands/github; up to sixteen links are supported."@en ;
-    rdfs:domain ga:Profile ;
+    skos:scopeNote "Footer groups with ga:socialLinks present these links as icons. A theme may declare the social links of every website selecting it; the profile's links, else those of the nearest theme of its lineage, apply. An icon name ends in the service, such as fontawesome/brands/github; up to sixteen links are supported."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Profile ga:Theme ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:socialLinks a owl:DatatypeProperty ;

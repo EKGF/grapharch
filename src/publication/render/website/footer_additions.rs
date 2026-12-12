@@ -5,7 +5,7 @@ use {
     super::{
         catalog::Catalog,
         site_base::SiteBases,
-        site_chrome::{FooterGroup, FooterNotes, SocialLinks},
+        site_chrome::{ChromeSources, FooterGroup, FooterNotes, SocialLinks},
     },
     crate::publication::render::{markup::html_escape as esc, model::Plan},
     anyhow::{Result, bail, ensure},
@@ -79,14 +79,19 @@ impl FooterAdditions {
         Ok(Self {
             related,
             groups,
-            social: SocialLinks::read(plan, &bases).await?,
-            notes: FooterNotes::read(plan, &bases).await?,
+            social: SocialLinks::read(
+                plan,
+                &ChromeSources::read(plan).await?,
+                &bases,
+            )
+            .await?,
+            notes: FooterNotes::read(plan, &plan.profile, &bases).await?,
         })
     }
 
-    /// The footer's bottom row additions: social icons, the copyright line
-    /// and notes, before the generator credit.
-    pub(super) fn bottom_html(&self, prefix: &str) -> Result<String> {
+    /// The footer's notes row: social icons, the copyright line and notes,
+    /// before the GraphArch credit.
+    pub(super) fn notes_html(&self, prefix: &str) -> Result<String> {
         let social = if self.social.is_empty() {
             String::new()
         } else {

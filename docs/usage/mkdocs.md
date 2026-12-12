@@ -69,7 +69,7 @@ Material's presentation options become profile switches and footer content:
 | `search.highlight` | `ga:searchHighlight true`: following a search result highlights matching terms in the page. |
 | `navigation.top` | GraphArch pages include a back-to-top control. |
 | `palette` primary | Link and accent colour of the website's theme; `custom` keeps the mapped theme's |
-| `extra.generator: true` | GraphArch credit in the footer; otherwise `ga:generatorCredit false` |
+| `extra.generator` | Ignored: every GraphArch footer ends with the GraphArch credit |
 | `extra.social` | `ga:socialLink` icons in a footer group with `ga:socialLinks` |
 | `copyright` | `dct:rights` of the profile, shown in the footer |
 | `pymdownx.smartsymbols`, `mdx_emdash`, `smarty` | `ga:smartSymbols true`: `---` and `--` as em and en dashes, arrows, ©, ®, ™, ±, ≠ and fractions outside code |

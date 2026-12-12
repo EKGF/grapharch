@@ -162,14 +162,6 @@ pub(super) fn render(
     } else {
         "site-layout gallery-layout"
     };
-    let generator_credit = if header.chrome.generator_credit() {
-        format!(
-            "{} · <a href=\"{prefix}provenance.html\">Provenance</a> · ",
-            super::super::credit::html()
-        )
-    } else {
-        String::new()
-    };
     let organization_identity = header.identity.brand_html(prefix);
     let identity_marks = header.identity.marks_html(prefix);
     let header_links = header.theme.links(
@@ -239,19 +231,24 @@ pub(super) fn render(
     } else {
         header_content
     };
-    let community_footer = match &header.footer {
-        Some(footer) => {
-            footer.html(prefix, header.chrome.generator_credit())?
+    // One footer frame for every page: the authored footer, or the footer
+    // navigation's columns with the documentation home link.
+    let footer = match &header.footer {
+        Some(footer) => footer.html(prefix)?,
+        None => {
+            super::site_chrome::FooterFrame {
+                variant: None,
+                columns: &header
+                    .navigation
+                    .footer_columns(prefix)
+                    .unwrap_or_default(),
+                notes:   &format!(
+                    "<p class=\"site-footer-note\"><a \
+                     href=\"{prefix}\">Documentation home</a></p>"
+                ),
+            }
+            .html(prefix)
         },
-        None => String::new(),
-    };
-    let article_footer = if community_footer.is_empty() {
-        format!(
-            "<footer>{generator_credit}<a href=\"{prefix}\">Documentation \
-             home</a></footer>"
-        )
-    } else {
-        String::new()
     };
 
     let neighbors = if previous_next.is_empty() {
@@ -285,10 +282,6 @@ pub(super) fn render(
         } else {
             primary_navigation
         };
-    let footer_navigation = header
-        .navigation
-        .html(NavigationRegion::Footer, active, prefix)
-        .unwrap_or_default();
     let integrated_outline =
         if header.chrome.outline_in_sidebar() && !page.hidden.outline() {
             super::integrated_outline::IntegratedOutline::of(page_outline)
@@ -415,8 +408,8 @@ pub(super) fn render(
 <body{body_attribute}{layout_attribute}{linked_tabs}{band_attribute}{decorations}><a class="skip-link" href="#main-content">Skip to content</a>{status_band}
 <header class="site-header{header_class}" id="site-header">{header_content}{primary_navigation}</header>
 <div class="{layout}">{navigation_panel}
-<main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}{article_footer}</main>
-{page_outline}</div>{footer_navigation}{community_footer}{search_dialog}<script>{navigation_script}</script>{back_to_top}{rail_script}</body></html>"##,
+<main id="main-content" tabindex="-1">{trail}<article>{heading}{body}{gallery}</article>{neighbors}</main>
+{page_outline}</div>{footer}{search_dialog}<script>{navigation_script}</script>{back_to_top}{rail_script}</body></html>"##,
         theme_iri = esc(header.theme_iri.as_str()),
         favicon = header.favicon.html(prefix),
         extra_head = page.extra_head,

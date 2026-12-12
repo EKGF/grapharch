@@ -57,12 +57,54 @@ beside the pages, or an image URL following the header link rules.
     ga:order 1 .
 ```
 
+## Footer
+
+Every website has one footer, rendered the same way on every theme: a row of
+titled columns, a notes row, and the GraphArch credit with the provenance link
+as the footer's last line. Themes only style it; the content is RDF. Without a
+`ga:siteFooter`, the columns are generated (documentation, repository resources
+and related sites) and followed by the profile's `ga:footerGroup` columns. A
+`ga:SiteFooter`, declared on the profile or on a theme of its lineage, replaces
+the columns and notes:
+
+- `ga:footerGroup`, up to six ordered columns, each with a `dct:title` and
+  exactly one of a `dct:description` of inline Markdown, `ga:footerLink`
+  entries (`dct:title`, `ga:url`, `ga:order`, an optional `ga:iconName`), or
+  `ga:socialLinks true` for the website's social icons;
+- `ga:footerLicense`, a licence badge with a `dct:title` and `ga:url`;
+- `ga:footerNote`, up to four ordered notes of inline Markdown, after the
+  profile's `dct:rights` copyright line.
+
+`ga:socialLink` entries (`ga:url`, `ga:order`, `ga:iconName` such as
+`fontawesome/brands/github`, an optional `dct:title`) come from the profile or,
+failing that, the nearest theme declaring any. No declaration removes or moves
+the GraphArch credit.
+
+```turtle
+<urn:example:profile> ga:siteFooter <urn:example:footer> ;
+    dct:rights "Copyright 2026 Example" ;
+    ga:socialLink <urn:example:github> .
+<urn:example:footer> a ga:SiteFooter ;
+    ga:footerGroup <urn:example:about>, <urn:example:connect> ;
+    ga:footerLicense <urn:example:license> ;
+    ga:footerNote <urn:example:note> .
+<urn:example:about> dct:title "About" ; ga:order 1 ;
+    dct:description "Example builds [harbours](https://example.org/)." .
+<urn:example:connect> dct:title "Connect" ; ga:order 2 ;
+    ga:socialLinks true .
+<urn:example:github> ga:url "https://github.com/example" ;
+    ga:iconName "fontawesome/brands/github" ; ga:order 1 .
+<urn:example:license> dct:title "CC BY-SA 4.0" ;
+    ga:url "https://creativecommons.org/licenses/by-sa/4.0/" .
+<urn:example:note> ga:order 1 ; dct:description "A member of *Umbrella*." .
+```
+
 A documentation site without identity or header links keeps its title,
 sections, search and repository link on one row.
 `ga:EkgfSiteTheme`, the ekgf.org website, keeps that single row with its
 identity: the brand logo and wordmark replace the title and the identity marks
 follow the controls. It adds the colour scheme toggle beside the repository
-link, omits the companion PDF control and the generator credit, titles pages
+link, omits the companion PDF control, titles pages
 `Page | Site`, and folds its sections into a menu button in narrow windows.
 
 ## Project families
@@ -438,7 +480,7 @@ Three more section presentations are selected by heading anchor. `callout_sectio
 
 A publication inventory may declare its website root with `dcat:landingPage`. Versions beneath it then show their path relative to that root, such as `/spec/main`, while their links stay relative and correct.
 
-Website footers end with a line naming the generating GraphArch build and linking the provenance page. A profile may omit that line with `ga:generatorCredit false`; the provenance page and build metadata are still published. A thematic break (`---`) ends the current card, so a following block quote is shown as the section's closing note. A footer link may name a bundled icon with `ga:iconName`, such as `github`.
+Every website footer, on every theme, ends with a line naming the generating GraphArch build and linking the provenance page; no theme or profile removes it. A thematic break (`---`) ends the current card, so a following block quote is shown as the section's closing note. A footer link may name a bundled icon with `ga:iconName`, such as `github`.
 
 Links to absolute URLs beneath the website target's `ga:thisVersion` or `ga:latestVersion` render relative to the linking page; those locations are used only for canonical, Open Graph and sitemap URLs.
 

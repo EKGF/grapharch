@@ -1,36 +1,26 @@
-//! An authored website footer: ordered groups of text or links, then ordered
-//! notes. A profile's footer replaces that of its theme lineage.
+//! An authored website footer: ordered groups of text, links or social
+//! icons, then the licence badge, copyright line and ordered notes, in the
+//! shared footer frame. A profile's footer replaces that of its theme lineage.
 use {
     super::{
         super::site_base::SiteBases,
-        footer_group::{
-            FooterGroup,
-            GroupBody,
-            description,
-            distinct,
-            identified,
-        },
-        footer_link::order,
-        footer_markdown::FooterText,
+        footer_group::{FooterGroup, GroupBody, distinct},
+        footer_notes::FooterNotes,
         social::SocialLinks,
     },
-    crate::publication::render::{markup::html_escape as esc, model::Plan},
+    crate::publication::render::model::Plan,
     anyhow::{Result, bail, ensure},
-    oxrdf::{NamedNode, Term},
+    oxrdf::Term,
 };
 
-const RIGHTS: &str = "http://purl.org/dc/terms/rights";
 const MAX_GROUPS: usize = 6;
-const MAX_NOTES: usize = 4;
 
 pub(in crate::publication::render::website) struct SiteFooter {
-    // bounded: at most MAX_GROUPS groups and MAX_NOTES notes.
+    // bounded: at most MAX_GROUPS groups.
     groups:  Vec<FooterGroup>,
-    notes:   Vec<(u32, FooterText)>,
+    notes:   FooterNotes,
     social:  SocialLinks,
     license: Option<super::footer_license::FooterLicense>,
-    /// The profile's copyright statement (`dct:rights`).
-    rights:  Option<String>,
 }
 
 impl SiteFooter {
@@ -64,92 +54,38 @@ impl SiteFooter {
             !groups.is_empty(),
             "{footer} requires a ga:footerGroup"
         );
-        let mut notes = Vec::new();
-        let mut rows = plan.source.objects(&footer, "footerNote").await?;
-        while let Some(row) = rows.next().await? {
-            ensure!(
-                notes.len() < MAX_NOTES,
-                "footer exceeds {MAX_NOTES} notes"
-            );
-            let note = identified(&row["value"], "footer note")?;
-            notes.push((
-                order(plan, &note, "footer note").await?,
-                FooterText::try_new(
-                    description(plan, &note).await?.ok_or_else(|| {
-                        anyhow::anyhow!(
-                            "footer note {note} requires dct:description"
-                        )
-                    })?,
-                    &bases,
-                )?,
-            ));
-        }
         groups.sort_by_key(|group| group.order);
-        notes.sort_by_key(|(order, _)| *order);
         distinct(
             groups.iter().map(|group| group.order),
             "footer groups",
         )?;
-        distinct(
-            notes.iter().map(|(order, _)| *order),
-            "footer notes",
-        )?;
-        let social = SocialLinks::read(plan, &bases).await?;
+        let social = SocialLinks::read(plan, sources, &bases).await?;
         if social.is_empty() {
             groups.retain(|group| !matches!(group.body, GroupBody::Social));
         }
         let license =
             super::footer_license::FooterLicense::read(plan, &footer, &bases)
                 .await?;
-        let rights = match plan
-            .source
-            .optional_by(&plan.profile, &NamedNode::new_unchecked(RIGHTS))
-            .await?
-        {
-            None => None,
-            Some(Term::Literal(text)) => Some(text.value().to_owned()),
-            Some(_) => bail!("profile dct:rights must be a literal"),
-        };
-        Ok(Some(Self {
-            groups,
-            notes,
-            social,
-            license,
-            rights,
-        }))
+        let notes = FooterNotes::read(plan, &footer, &bases).await?;
+        Ok(Some(Self { groups, notes, social, license }))
     }
 
-    /// The footer, closed by the engine's generator credit and provenance
-    /// unless the profile omits them.
-    pub fn html(&self, prefix: &str, credit: bool) -> Result<String> {
-        let mut html = String::from(
-            "<footer class=\"site-footer\"><div \
-             class=\"site-footer-inner\"><div class=\"site-footer-grid\">",
-        );
+    /// The footer in the shared frame, closed by the GraphArch credit.
+    pub fn html(&self, prefix: &str) -> Result<String> {
+        let mut columns = String::new();
         for group in &self.groups {
-            html.push_str(&group.html(prefix, &self.social)?);
+            columns.push_str(&group.html(prefix, &self.social)?);
         }
-        html.push_str("</div><div class=\"site-footer-notes\">");
+        let mut notes = String::new();
         if let Some(license) = &self.license {
-            html.push_str(&license.html(prefix));
+            notes.push_str(&license.html(prefix));
         }
-        if let Some(rights) = &self.rights {
-            html.push_str(&format!(
-                "<p class=\"site-footer-rights\">{}</p>",
-                esc(rights)
-            ));
+        notes.push_str(&self.notes.html(prefix)?);
+        Ok(super::FooterFrame {
+            variant: None,
+            columns: &columns,
+            notes:   &notes,
         }
-        for (_, note) in &self.notes {
-            html.push_str(&format!("<p>{}</p>", note.html(prefix)?));
-        }
-        if credit {
-            html.push_str(&format!(
-                "<p class=\"site-footer-credit\">{} · <a \
-                 href=\"{prefix}provenance.html\">Provenance</a></p>",
-                super::super::super::credit::html()
-            ));
-        }
-        html.push_str("</div></div></footer>");
-        Ok(html)
+        .html(prefix))
     }
 }

@@ -1,6 +1,8 @@
-//! The profile's social links (`ga:socialLink`), presented as icons by a
-//! footer group with `ga:socialLinks`. An icon name such as
-//! `fontawesome/brands/github` selects a bundled outline icon by its service.
+//! The website's social links (`ga:socialLink` on the profile or, failing
+//! that, the nearest theme of its lineage), presented as icons by a footer
+//! group with `ga:socialLinks` or in the generated footer's notes row. An icon
+//! name such as `fontawesome/brands/github` selects a bundled outline icon by
+//! its service.
 use {
     super::super::{
         super::{markup::html_escape as esc, model::Plan},
@@ -64,20 +66,27 @@ struct SocialLink {
     service: Option<Service>,
 }
 
-/// The profile's social links in order.
+/// The website's social links in order.
 pub(in crate::publication::render::website) struct SocialLinks {
     // bounded: at most MAX_LINKS links.
     links: Vec<SocialLink>,
 }
 
 impl SocialLinks {
-    pub async fn read(plan: &Plan, bases: &SiteBases) -> Result<Self> {
+    pub async fn read(
+        plan: &Plan,
+        sources: &super::ChromeSources,
+        bases: &SiteBases,
+    ) -> Result<Self> {
         let mut links = Vec::new();
-        let mut rows = plan.source.objects(&plan.profile, "socialLink").await?;
+        let Some(subject) = sources.nearest(plan, "socialLink").await? else {
+            return Ok(Self { links });
+        };
+        let mut rows = plan.source.objects(subject, "socialLink").await?;
         while let Some(row) = rows.next().await? {
             ensure!(
                 links.len() < MAX_LINKS,
-                "profile exceeds {MAX_LINKS} social links"
+                "{subject} exceeds {MAX_LINKS} social links"
             );
             let Term::NamedNode(link) = &row["value"] else {
                 anyhow::bail!("social link must be an identified resource")

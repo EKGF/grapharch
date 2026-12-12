@@ -9,7 +9,6 @@ pub(super) struct Header {
     pub(super) pdf_file:             Option<String>,
     pub(super) theme_iri:            oxrdf::NamedNode,
     pub(super) repository_resources: String,
-    pub(super) generated_on:         chrono::NaiveDate,
     pub(super) title:                String,
     pub(super) repository:           String,
     pub(super) theme:                theme::Theme,

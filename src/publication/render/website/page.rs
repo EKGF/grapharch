@@ -342,7 +342,8 @@ impl PageWriter<'_> {
                 .catalog
                 .last_updated
                 .get(&page.source)
-                .filter(|_| !hidden.dates())
+                // A landing page, like a marketing page, has no source dates.
+                .filter(|_| !hidden.dates() && !presentation.landing)
             {
                 Some(date) => {
                     format!("{}{}", content.html, date.html())

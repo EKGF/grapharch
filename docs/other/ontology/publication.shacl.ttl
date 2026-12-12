@@ -516,11 +516,6 @@ ga:PageCompactSectionShape a sh:NodeShape ;
     sh:name "Page compact section shape"@en ; sh:targetSubjectsOf ga:compactSection ;
     sh:property [ sh:path ga:compactSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
 
-ga:GeneratorCreditShape a sh:NodeShape ;
-    sh:description "Constrains every subject of ga:generatorCredit."@en ;
-    sh:name "Generator credit shape"@en ; sh:targetSubjectsOf ga:generatorCredit ;
-    sh:property [ sh:path ga:generatorCredit ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
-
 ga:PageHeroShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:heroKind."@en ;
     sh:name "Page hero shape"@en ; sh:targetSubjectsOf ga:heroKind ;
