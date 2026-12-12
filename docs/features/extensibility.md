@@ -46,6 +46,10 @@ adapter, or executable MDX component environment. Adding those capabilities
 requires implementation work; putting an arbitrary plugin name in frontmatter
 does not enable them.
 
+Collectors, documentors and renderers are grouped into suites: crates of
+components of one kind that share a theme. See the
+[code layout](../other/architecture/README.md#code-layout).
+
 Contributors can start with the [architecture](../other/architecture/README.md),
 [delivery contract](../other/architecture/deliverables.md), and
 [code contribution guide](../other/contribute/contribute-code.md). Include an

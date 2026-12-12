@@ -12,13 +12,13 @@ grapharch:
 The [design goals](../../design-goals/README.md) describe the priorities behind
 GraphArch. The delivery contract is
 [the architecture and deliverables specification](deliverables.md).
-It defines five publication stages sharing one RDF dataset, with an optional
+It defines the publication stages, all sharing one RDF dataset, with the
 [Reason stage](../../usage/reasoning.md) between collection and documentation:
 
 ```mermaid
 flowchart TB
     C[Collect sources] --> D[(Shared KG)]
-    D -->|optional Reason| G[Document]
+    D -->|Reason| G[Document]
     G --> D
     D --> A[Assemble revision]
     A --> P[Resolve target plan]
@@ -35,6 +35,48 @@ A backend write coordinator controls batching and writer concurrency. Completed
 contributions are assembled into a validated revision before publication;
 partial or superseded attempts cannot replace valid state. See the delivery
 specification for backpressure, cancellation, and incremental preview contracts.
+
+## Code layout
+
+The code follows the stages of the
+[delivery contract](deliverables.md): Collect → Reason → Document → Assemble →
+Resolve publication → Render. Each stage reads and writes the shared dataset;
+no stage calls another stage's components.
+
+| Part | Stages | Contents |
+| --- | --- | --- |
+| `grapharch-core` | Reason | The dataset and shared writer, reasoning, vocabulary, diagnostics, publication definitions and catalogues, the Collector, Documentor and Renderer contracts, and the read models every stage shares |
+| Collector suites | Collect | Collectors, which read sources into the dataset |
+| Documentor suites | Document | Documentors (`ga:Documentor`), which turn collected RDF into fragments |
+| `grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and theme |
+| Renderer suites | Render | Renderers, which write HTML, PDF and other outputs from a resolved plan |
+| `grapharch` | — | The application: the CLI, builds, galleries, showcases, hosting and the MCP server |
+
+Dependencies point one way: `grapharch-core` ← collector suites, documentor
+suites, `grapharch-planner` and renderer suites ← `grapharch`. Collectors,
+documentors, the planner and renderers never depend on one another; what they
+share belongs in `grapharch-core`. Tests may use another stage's components as
+fixtures.
+
+A **suite** is one crate holding one or more components of a single kind,
+never mixed: a *collector suite*, a *documentor suite* or a *renderer suite*.
+Its components are variations on a theme that share most of their logic; a
+suite of one is normal. Suite crates have plural names, and their display
+names always include the kind, because themes recur across kinds:
+
+| Suite | Crate | Components |
+| --- | --- | --- |
+| RDF Collector Suite | `grapharch-collectors-rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
+| Diagram Collector Suite | `grapharch-collectors-diagram` | PlantUML and Fletcher collectors |
+| Specification Renderer Suite | `grapharch-renderers-specification` | Specification, paginated specification and bookshelf renderers |
+
+Helpers shared by the suites of one kind live in a support crate with a
+singular name, such as `grapharch-collector-support` or
+`grapharch-render-engine`; a support crate is not a suite.
+
+The crates are the target layout. Today the stages are modules of one crate
+under `src/publication`: `core`, `collect`, `document`, `plan` and `render`,
+following the same dependency rule.
 
 ReSpec is a named migration reference; see the [feature compatibility map and
 exact-output acceptance contract](respec-compatibility.md). Authority identity is
