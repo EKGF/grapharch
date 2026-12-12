@@ -363,7 +363,8 @@ blob and SHA-256 digest, the declared generator revision with its version and
 executable digest, the graph file, and each publication manifest with its
 destination.
 
-## Optional reasoning
+## Reasoning
 
-See [RDFS reasoning](reasoning.md) for the independently invocable Reason stage,
-its exact two-rule profile, explicit graph selection and finite budgets.
+Every build runs the Reason stage. See [RDFS reasoning](reasoning.md) for its
+exact two-rule profile, graph selection, finite budgets and the independently
+invocable command.

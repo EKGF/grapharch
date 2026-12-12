@@ -16,9 +16,20 @@ use {
     uuid::Uuid,
 };
 
+const SUBCLASS: &str = "http://www.w3.org/2000/01/rdf-schema#subClassOf";
+const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+
+mod budget;
 mod evidence;
+mod issue;
 mod run;
-pub use run::ReasoningConfig;
+mod stage;
+#[cfg(test)]
+use issue::ReasoningIssue;
+pub(crate) use stage::ReasonStage;
+pub use {budget::ReasoningBudget, run::ReasoningConfig};
+#[cfg(test)]
+mod stage_tests;
 #[cfg(test)]
 mod tests;
 
@@ -77,12 +88,38 @@ impl Adapter {
             cancellation,
         };
         let result: io::Result<()> = async {
-            let pattern = Dataset::logical_pattern(&snapshot, "?s ?p ?o", 0);
+            // Only the premises the subclass profile can use: every
+            // subclass assertion, and each type assertion of a class that
+            // has a superclass in the selected graph.
+            let original = original_graph(&selected);
+            let in_selected = |index: u16| {
+                format!(
+                    "GRAPH <{CONTROL}> {{ ?_physical{index} {} {original} }}",
+                    term("original")
+                )
+            };
+            let subclass = Dataset::logical_pattern(
+                &snapshot,
+                &format!("?s <{SUBCLASS}> ?o"),
+                0,
+            );
+            let typed = Dataset::logical_pattern(
+                &snapshot,
+                &format!("?s <{TYPE}> ?o"),
+                1,
+            );
+            let superclass = Dataset::logical_pattern(
+                &snapshot,
+                &format!("?o <{SUBCLASS}> ?_super"),
+                2,
+            );
             let query = format!(
-                "SELECT ?s ?p ?o WHERE {{ {pattern} GRAPH <{CONTROL}> {{ \
-                 ?_physical0 {} {} }} }}",
-                term("original"),
-                original_graph(&selected)
+                "SELECT DISTINCT ?s ?p ?o WHERE {{ {{ {subclass} {} \
+                 BIND(<{SUBCLASS}> AS ?p) }} UNION {{ {typed} {} FILTER \
+                 EXISTS {{ {superclass} {} }} BIND(<{TYPE}> AS ?p) }} }}",
+                in_selected(0),
+                in_selected(1),
+                in_selected(2),
             );
             let mut rows =
                 adapter.dataset.select(query).await.map_err(error)?;
@@ -187,7 +224,7 @@ impl Adapter {
             .checked_add(bytes)
             .ok_or_else(|| error("scratch byte overflow"))?;
         if total > self.byte_limit {
-            return Err(error("reasoning scratch byte limit exceeded"));
+            return Err(io::Error::other(budget::ScratchExhausted));
         }
         self.dataset
             .run(move |store| {

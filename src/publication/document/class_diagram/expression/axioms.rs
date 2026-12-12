@@ -4,11 +4,15 @@ use {
         model::{AxiomRelation, ClassAxiom},
         read::{ExpressionReader, Unreadable},
     },
-    crate::publication::document::class_diagram::{
-        Edge,
-        Node,
-        read::compact,
-        sources::Sources,
+    crate::publication::{
+        dataset::{CONTROL, Dataset},
+        document::class_diagram::{
+            Edge,
+            Node,
+            read::compact,
+            sources::Sources,
+        },
+        term,
     },
     anyhow::{Result, bail},
     oxrdf::{NamedNode, Term},
@@ -98,11 +102,16 @@ impl Axioms {
             .map(|r| r.pattern(&id))
             .collect(); // bounded: four relations.
         let pattern = sources.assertions.pattern(&patterns.join(" UNION "), 48);
+        // Only asserted axioms: an inherited one is the superclass's member,
+        // not an axiom of this class.
         let mut rows = sources
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?x ?r WHERE {{ {pattern} \
+                "SELECT DISTINCT ?x ?r WHERE {{ {pattern} GRAPH <{CONTROL}> \
+                 {{ {} ?_attempt48 {} \"collect\" }} \
                  FILTER(STRSTARTS(STR(?x), \"{SKOLEM}\")) }} LIMIT {}",
+                Dataset::logical_attempt(48),
+                term("stage"),
                 limit + 1
             ))
             .await?;

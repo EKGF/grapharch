@@ -18,7 +18,11 @@ impl Dataset {
 
     /// Pin only this project's collected/documented contributions, excluding
     /// plans.
+    /// The mandatory Reason stage first brings the project's inference up to
+    /// date with its collected input.
     pub async fn snapshot_for(&self, project: &str) -> Result<NamedNode> {
+        // Boxed: callers' futures must not hold the whole Reason stage.
+        Box::pin(self.ensure_reasoned(project)).await?;
         let project = NamedNode::new(project)?;
         let filter = format!(
             "?version {} ?attempt . ?attempt {} {project} ; {} ?stage . \
@@ -39,6 +43,15 @@ impl Dataset {
         // Definition metadata must be part of the first documentor input,
         // not appear only after assembly and change the next identical build.
         crate::publication::catalogue::retain(self, project).await?;
+        self.snapshot_collected_only(project).await
+    }
+
+    /// Pin source assertions as they are, without retaining engine
+    /// definitions first.
+    pub(super) async fn snapshot_collected_only(
+        &self,
+        project: &str,
+    ) -> Result<NamedNode> {
         let project = NamedNode::new(project)?;
         self.snapshot_matching(format!(
             "?version {} ?attempt . ?attempt {} {project} ; {} \"collect\"",
@@ -56,6 +69,8 @@ impl Dataset {
         project: &str,
     ) -> Result<NamedNode> {
         crate::publication::catalogue::retain(self, project).await?;
+        // Boxed: callers' futures must not hold the whole Reason stage.
+        Box::pin(self.ensure_reasoned(project)).await?;
         let project = NamedNode::new(project)?;
         self.snapshot_matching(format!(
             "?version {} ?attempt . ?attempt {} {project} ; {} ?stage . \

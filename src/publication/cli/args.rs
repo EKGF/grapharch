@@ -9,6 +9,7 @@ use {
         StoreOptions,
         edition,
     },
+    crate::publication::dataset::reasoning::ReasoningBudget,
     clap::Args,
     std::path::PathBuf,
 };
@@ -94,7 +95,7 @@ pub struct ReasonArgs {
     pub(super) store:         StoreOptions,
     #[arg(long)]
     pub(super) project:       String,
-    #[arg(long, value_parser = ["rdfs-subclass"])]
+    #[arg(long, value_parser = ["rdfs-subclass"], default_value = "rdfs-subclass")]
     pub(super) profile:       String,
     /// Select one original named graph by its IRI.
     #[arg(
@@ -106,12 +107,16 @@ pub struct ReasonArgs {
     /// Select the original default graph.
     #[arg(long)]
     pub(super) default_graph: bool,
-    #[arg(long)]
+    /// Most rounds, the final empty round included.
+    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_ROUNDS)]
     pub(super) rounds:        std::num::NonZeroU32,
-    #[arg(long)]
+    /// Most novel consequences.
+    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_INFERRED)]
     pub(super) inferred:      std::num::NonZeroU64,
-    #[arg(long)]
+    /// Most examined cursor rows.
+    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_MATCHES)]
     pub(super) matches:       std::num::NonZeroU64,
-    #[arg(long)]
+    /// Most staged scratch bytes.
+    #[arg(long, default_value_t = ReasoningBudget::DEFAULT_SCRATCH_BYTES)]
     pub(super) scratch_bytes: std::num::NonZeroU64,
 }

@@ -57,23 +57,27 @@ publication family against one assembled revision, preserving separate plans,
 placements, and job provenance. Authority and publication status are explicit
 metadata, not consequences of selecting a visual style.
 
-Use five explicit stages:
+Use six explicit stages:
 
 1. **Collect:** run the project's configured collectors to discover and read
    files, graphs, or external records; extract existing fragments, translate
    native hints to RDF, and preserve source identities and revisions.
-2. **Document:** read collected RDF subjects, fragments, and normalized
+2. **Reason:** infer facts from the collected assertions, as described below.
+   Every build runs it.
+3. **Document:** read collected RDF subjects, fragments, and normalized
    instructions; generate additional documentation fragments from those
    subjects. This stage never discovers or interprets source-native hints.
-3. **Assemble:** combine contributions, resolve references, validate instructions,
+4. **Assemble:** combine contributions, resolve references, validate instructions,
    and commit a publishable graph revision.
-4. **Resolve publication:** evaluate each requested target's scope and profile
+5. **Resolve publication:** evaluate each requested target's scope and profile
    against that revision, recording a publication plan with target placements.
-5. **Render:** read a target's resolved plan and content from the same dataset;
+6. **Render:** read a target's resolved plan and content from the same dataset;
    generate HTML, Typst/PDF, or a future format, and record the publication result.
 
-An optional Reason phase between collection and documentation reads an immutable
-collected-only snapshot and publishes a separate owned inference contribution.
+The Reason stage reads an immutable collected-only snapshot and publishes a
+separate owned inference contribution for each original logical graph, within
+finite default budgets. A graph whose budget runs out or whose reasoning fails
+is published without its inference and reported as a quality issue.
 Documentors may consume current assertions and inference; inference never consumes
 its own earlier output. Record the precise executable profile, rule catalogue,
 engine version, input selection, resource limits and statement origins. Reject
@@ -87,7 +91,7 @@ another documentation store.
 
 ### One shared dataset and existing stores
 
-All five stages operate on the same logical RDF dataset. Named graphs distinguish
+All six stages operate on the same logical RDF dataset. Named graphs distinguish
 source contributions, normalized instructions, generated fragments, validated
 revisions, target plans, and publication records. These are ownership and lifecycle
 boundaries within one store, not separate per-stage stores.
