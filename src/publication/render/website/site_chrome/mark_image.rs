@@ -122,7 +122,7 @@ impl MarkImage {
         let value = &root[start..];
         let value = &value[..value.find('"')?];
         let numbers: Vec<f32> = value
-            .split(|c: char| c == ' ' || c == ',')
+            .split([' ', ','])
             .filter(|part| !part.is_empty())
             .map(str::parse)
             .collect::<Result<_, _>>()
