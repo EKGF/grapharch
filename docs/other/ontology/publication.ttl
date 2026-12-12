@@ -1824,7 +1824,7 @@ ga:collectionTerm a owl:AnnotationProperty ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:collection> ga:collectionTerm \"library\" ." .
 
 # Website navigation is authored in the source graph, independently of UI code.
-ga:headerSourceLink a owl:ObjectProperty ; rdfs:label "header source link"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "The account or repository the website header's source icon links to, such as an organization's GitHub account; without it the header links the project's ga:repository."@en ; dct:description "The account or repository the website header's source icon links to, such as an organization's GitHub account; without it the header links the project's ga:repository."@en ; rdfs:domain ga:Profile .
+ga:headerSourceLink a owl:ObjectProperty ; rdfs:label "header source link"@en ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; skos:definition "The account or repository the website header's source icon links to, such as an organization's GitHub account; without it the header links the project's ga:repository."@en ; dct:description "The account or repository the website header's source icon links to, such as an organization's GitHub account; without it the header links the project's ga:repository."@en ; rdfs:domain ga:Profile ; rdfs:range rdfs:Resource .
 
 ga:headerLink a owl:ObjectProperty ;
     rdfs:label "Website header link"@en ;
