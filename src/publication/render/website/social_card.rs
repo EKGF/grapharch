@@ -47,11 +47,14 @@ pub(super) async fn write(
 }
 
 fn rasterize(svg: &str) -> Result<Vec<u8>> {
-    let mut options = usvg::Options::default();
-    options
-        .fontdb_mut()
-        .load_font_data(super::super::fonts::EMBEDDED[1].to_vec());
-    let tree = usvg::Tree::from_str(svg, &options)?;
+    let options = usvg::Options::default();
+    let fonts = usvg::FontdbResolver::new(|| {
+        let mut database = usvg::fontdb::Database::new();
+        database.load_font_data(super::super::fonts::EMBEDDED[1].to_vec());
+        database
+    });
+    let resolvers = usvg::Resolvers { font: &fonts, ..Default::default() };
+    let tree = usvg::Tree::from_str(svg, &options, &resolvers)?;
     let mut image = tiny_skia::Pixmap::new(WIDTH, HEIGHT)
         .ok_or_else(|| anyhow!("could not allocate social card"))?;
     resvg::render(
