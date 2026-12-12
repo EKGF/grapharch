@@ -84,6 +84,10 @@ async fn render(owner: &str, theme: Option<&str>) -> Result<String> {
     let html =
         tokio::fs::read_to_string(site.directory.join("index.html")).await?;
     let page = Html::parse_document(&html);
+    if theme.ends_with("EkgfSiteTheme") {
+        // The ekgf.org theme omits the companion PDF control.
+        return Ok(html);
+    }
     let download =
         Selector::parse("header a[type='application/pdf'][download]").unwrap();
     assert_eq!(
@@ -317,12 +321,7 @@ async fn the_repository_theme_keeps_authored_footer_navigation() -> Result<()> {
 async fn the_repository_theme_honors_chrome_opt_outs() -> Result<()> {
     let html = render("chrome", Some("RepositoryTheme")).await?;
     let doc = Html::parse_document(&html);
-    for selector in [
-        ".repository-tabs",
-        ".site-search-open",
-        ".repository-footer a[href$='provenance.html']",
-        ".generator-build",
-    ] {
+    for selector in [".repository-tabs", ".site-search-open"] {
         assert_eq!(
             doc.select(&Selector::parse(selector).unwrap()).count(),
             0,

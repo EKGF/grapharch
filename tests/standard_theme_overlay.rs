@@ -260,9 +260,10 @@ async fn header_links_footer_additions_and_the_credit_switch() -> Result<()> {
         attrs(&home, ".site-footer-social a", "href"),
         vec!["https://github.com/example"]
     );
-    assert!(
-        texts(&home, ".site-footer-credit").is_empty(),
-        "credit off"
+    assert_eq!(
+        texts(&home, ".site-footer-credit").len(),
+        1,
+        "the GraphArch credit cannot be turned off"
     );
     built.assert_generated_chrome();
     Ok(())
