@@ -157,7 +157,7 @@ mod tests {
 
     const STAND_IN: &str = "GRAPHARCH_BOOK_PROCESS_STAND_IN";
     const STAND_IN_TEST: &str =
-        "publication::render::book_process::tests::worker_stand_in";
+        "publication::renderers::bookshelf::book_process::tests::worker_stand_in";
 
     /// Not a test of its own: the child process of
     /// `a_cancelled_worker_has_released_its_files_when_finish_returns`. It
