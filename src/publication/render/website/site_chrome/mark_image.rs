@@ -107,4 +107,51 @@ impl MarkImage {
             Self::Linked(_) => None,
         }
     }
+
+    /// The width-to-height ratio of an embedded SVG's `viewBox`, so a
+    /// header can reserve exactly the space an edge-anchored mark overhangs.
+    pub fn aspect(&self) -> Option<f32> {
+        let (route, bytes) = self.embedded()?;
+        if !route.ends_with(".svg") {
+            return None;
+        }
+        let text = std::str::from_utf8(bytes).ok()?;
+        let root = &text[text.find("<svg")?..];
+        let root = &root[..root.find('>')?];
+        let start = root.find("viewBox=\"")? + "viewBox=\"".len();
+        let value = &root[start..];
+        let value = &value[..value.find('"')?];
+        let numbers: Vec<f32> = value
+            .split([' ', ','])
+            .filter(|part| !part.is_empty())
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .ok()?;
+        match numbers.as_slice() {
+            [_, _, width, height] if *width > 0.0 && *height > 0.0 => {
+                Some(width / height)
+            },
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod aspect_tests {
+    use super::MarkImage;
+
+    #[test]
+    fn an_embedded_svg_mark_reports_its_view_box_aspect() {
+        let image = MarkImage::Embedded {
+            route: "brand/mark-0.svg".to_owned(),
+            bytes: br#"<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 325 44"></svg>"#.to_vec(),
+        };
+        let aspect = image.aspect().expect("aspect");
+        assert!((aspect - 325.0 / 44.0).abs() < 1e-4);
+        let png = MarkImage::Embedded {
+            route: "brand/mark-0.png".to_owned(),
+            bytes: Vec::new(),
+        };
+        assert_eq!(png.aspect(), None);
+    }
 }

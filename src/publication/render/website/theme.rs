@@ -92,6 +92,12 @@ impl Theme {
 
     pub fn project(self) -> bool { self == Self::EkgfProject }
 
+    /// Whether the header draws GitHub with the outline mark of the
+    /// ekgf.org header rather than the filled Octicon.
+    pub fn outline_source_mark(self) -> bool {
+        matches!(self, Self::EkgfProject | Self::EkgfSite)
+    }
+
     pub fn community(self) -> bool {
         matches!(
             self,
@@ -114,6 +120,8 @@ impl Theme {
                     "\n",
                     include_str!("color_scheme.css"),
                     "\n",
+                    include_str!("ekgf_header_edges.css"),
+                    "\n",
                     include_str!("ekgf_site.css")
                 )
             },
@@ -126,6 +134,8 @@ impl Theme {
                     include_str!("color_scheme.css"),
                     "\n",
                     include_str!("umbrella.css"),
+                    "\n",
+                    include_str!("ekgf_header_edges.css"),
                     "\n",
                     include_str!("ekgf_edge_rule.css")
                 )
@@ -152,6 +162,8 @@ impl Theme {
                     include_str!("color_scheme.css"),
                     "\n",
                     include_str!("umbrella.css"),
+                    "\n",
+                    include_str!("ekgf_header_edges.css"),
                     "\n",
                     include_str!("ekgf_edge_rule.css")
                 )

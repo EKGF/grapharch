@@ -8,16 +8,23 @@ use {
     oxrdf::Term,
 };
 
-/// The header's source link; a project theme draws GitHub with the outline
-/// mark its decorative icons share.
+/// The header's source link: the profile's `ga:headerSourceLink`, such as an
+/// organization's account, else the project's repository. An EKGF project or
+/// site theme draws GitHub with the outline mark of the ekgf.org header.
 pub(super) async fn link(plan: &Plan, theme: Theme) -> Result<String> {
-    let Some(repository) =
-        plan.source.optional(&plan.project, "repository").await?
-    else {
+    let declared = plan
+        .source
+        .optional(&plan.profile, "headerSourceLink")
+        .await?;
+    let repository = match declared {
+        Some(link) => Some(link),
+        None => plan.source.optional(&plan.project, "repository").await?,
+    };
+    let Some(repository) = repository else {
         return Ok(String::new());
     };
     let Term::NamedNode(repository) = repository else {
-        anyhow::bail!("project repository must be an IRI")
+        anyhow::bail!("header source link and repository must be IRIs")
     };
     let url = url::Url::parse(repository.as_str())?;
     ensure!(
@@ -33,7 +40,7 @@ pub(super) async fn link(plan: &Plan, theme: Theme) -> Result<String> {
     ) {
         (
             "View source on GitHub",
-            if theme.project() {
+            if theme.outline_source_mark() {
                 include_str!("project/icons/github.svg")
             } else {
                 include_str!("icons/github.svg")

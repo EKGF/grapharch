@@ -37,7 +37,7 @@ figure.code-example{counter-increment:ga-example;margin:1.5em 0;padding:12px 16p
 .ga-figure figcaption p { margin: 0; }
 
 /* Authored image alternatives follow explicit site choice, then system preference. */
-.interactive-svg-frame{display:block;--image-display:block}.inline-svg-frame{display:block;--image-display:block;margin:1rem auto}.inline-svg-frame>svg{display:block;width:100%;height:auto}.inline-svg-frame[style*="height"]>svg{height:100%}
+.interactive-svg-frame{display:block;--image-display:block}.inline-svg-frame{display:block;--image-display:block;margin:1rem auto}.inline-svg-frame>svg{display:block;width:100%;height:auto}.inline-svg-frame[style*="height"]>svg{height:100%}.inline-svg-frame:has(>svg.ga-viewport-narrow){display:none}@media(max-width:767px){.inline-svg-frame:has(>svg.ga-viewport-narrow){display:block}.inline-svg-frame:has(>svg.ga-viewport-wide){display:none}}
 .page-lead-diagram{overflow-x:auto;margin:0 0 20px}
 html [data-image-viewport]{display:var(--viewport-display,var(--image-display,revert))}
 html [data-image-scheme="dark"]{display:none}
