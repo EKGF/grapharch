@@ -148,6 +148,8 @@ impl Theme {
                     "\n",
                     include_str!("color_scheme.css"),
                     "\n",
+                    include_str!("ekgf_site_container.css"),
+                    "\n",
                     include_str!("ekgf_documentation.css")
                 )
             },

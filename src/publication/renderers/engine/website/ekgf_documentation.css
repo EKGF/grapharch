@@ -1,7 +1,7 @@
 /* EKGF documentation sites: the arrangement of EKGF's Material for MkDocs
    sites. An identity row (logo, centred title, OMG mark), a tab row, a wide
    reading column and the EKGF footer. Colours stay theme tokens. */
-.ekgf-documentation{--rail-text-inset:0px;--content-width:76.25rem;--documentation-gutter:.7rem;--ink:rgba(0,0,0,.87);--muted:rgba(0,0,0,.54);--heading:var(--ink);--line:rgba(0,0,0,.07);--accent:#4051b5;--paper:#fff;--ekgf-orange:#ff9900;font-size:1rem;line-height:1.6}
+.ekgf-documentation{--content-width:76.25rem;--ink:rgba(0,0,0,.87);--muted:rgba(0,0,0,.54);--heading:var(--ink);--line:rgba(0,0,0,.07);--accent:#4051b5;--paper:#fff;--ekgf-orange:#ff9900;font-size:1rem;line-height:1.6}
 .ekgf-documentation .site-header{display:block;height:auto;min-height:0;padding:0;background:rgba(255,255,255,.95);border:0;position:sticky;top:0;z-index:3}
 .documentation-identity-row{position:relative;max-width:var(--grid-width);margin:auto;height:3.25rem;padding:0 var(--documentation-gutter) 2px;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
 .documentation-identity-row .brand-identity{font-size:1.875rem;font-weight:900;letter-spacing:-1.5px;gap:0.5rem;color:#333}
@@ -58,7 +58,7 @@ html[data-color-scheme="dark"] .ekgf-documentation .site-header{background:rgba(
 html[data-color-scheme="dark"] .ekgf-documentation .site-footer{background:var(--paper)}
 html[data-color-scheme="dark"] .documentation-identity-row .brand-identity{color:var(--ink)}
 @media(max-width:959px){html body.ekgf-documentation .site-title{position:static;transform:none;max-width:none;flex:1;font-size:1.1rem}.identity-marks{display:none}.ekgf-documentation .site-layout:has(>.site-navigation),html body.ekgf-documentation .site-layout:has(>.page-outline){display:block}.ekgf-documentation .site-footer-grid,.ekgf-documentation .site-footer-grid:has(>:nth-child(4):last-child){grid-template-columns:1fr 1fr}}
-@media(max-width:760px){.documentation-identity-row{padding:0 .8rem}.documentation-tabs-row{padding:0 .8rem;height:3rem}.documentation-tabs-row .primary-navigation{overflow-x:auto;scrollbar-width:none}.documentation-tabs-row .primary-navigation::-webkit-scrollbar{display:none}.ekgf-documentation .site-layout{padding:0 .8rem}.ekgf-documentation .site-navigation,.ekgf-documentation .page-outline{position:static;height:auto}.ekgf-documentation article h1{font-size:1.6rem;margin-bottom:1.5rem}}
+@media(max-width:760px){.documentation-tabs-row{height:3rem}.documentation-tabs-row .primary-navigation{overflow-x:auto;scrollbar-width:none}.documentation-tabs-row .primary-navigation::-webkit-scrollbar{display:none}.ekgf-documentation .site-layout{padding:0 .8rem}.ekgf-documentation .site-navigation,.ekgf-documentation .page-outline{position:static;height:auto}.ekgf-documentation article h1{font-size:1.6rem;margin-bottom:1.5rem}}
 @media(max-width:480px){.documentation-identity-row .brand-identity{font-size:1.5rem}.documentation-identity-row .brand-identity img{width:1.5rem;height:1.5rem}.ekgf-documentation .site-title{font-size:1rem}.ekgf-documentation .site-footer-grid,.ekgf-documentation .site-footer-grid:has(>:nth-child(4):last-child){grid-template-columns:1fr}.ekgf-documentation .site-footer-notes{text-align:left}}
 @media print{.documentation-tabs-row,.documentation-identity-row .identity-marks{display:none}.ekgf-documentation .site-header{position:static;box-shadow:none}}
 html body.ekgf-documentation article li{margin:0 0 .5em}html body.ekgf-documentation article li+li{margin-top:0}html body.ekgf-documentation article li>:is(ul,ol){margin-top:.5em}
@@ -93,7 +93,9 @@ html body.ekgf-documentation .sidebar-content .integrated-outline a{padding:.1re
 html:has(>body.ekgf-documentation){font-size:16px}
 @media(min-width:100em){html:has(>body.ekgf-documentation){font-size:17.6px}}
 @media(min-width:125em){html:has(>body.ekgf-documentation){font-size:19.2px}}
-html body.ekgf-documentation{--grid-width:var(--content-width)}
+/* The rows, reading grid and footer sit in the container every EKGF website
+   shares (ekgf_site_container.css); text starts on its gutter. */
+html body.ekgf-documentation{--grid-width:var(--grid-max);--documentation-gutter:var(--grid-gutter);--rail-text-inset:0px}
 /* The left mark can hang outside its text edge on desktop. */
 @media(min-width:960px){
 .documentation-identity-row .brand-identity[data-edge-anchored]{margin-left:calc(-1 * (1 - var(--edge-anchor)) * (1.875rem + 0.5rem))}
