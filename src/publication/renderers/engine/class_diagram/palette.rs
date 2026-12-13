@@ -136,7 +136,7 @@ impl ThemedSvg {
 
     /// A Typst string expression joining literal SVG text and theme values.
     pub fn typst(&self, svg: &str) -> String {
-        let quote = super::super::markup::quote;
+        let quote = crate::publication::core::theme::quote;
         let mut parts = Vec::with_capacity(self.replacements.len() * 2 + 1);
         let mut cursor = 0;
         for (range, value) in &self.replacements {

@@ -40,7 +40,7 @@ impl<'a> Markdown<'a> {
         prefix: &str,
         fragment: &oxrdf::NamedNode,
         component_depth: usize,
-        site: Option<&super::website::Catalog>,
+        site: Option<&dyn super::site_links::SiteLinks>,
     ) -> Result<Self> {
         ensure!(
             body.len() <= 1024 * 1024,

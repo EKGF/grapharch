@@ -165,7 +165,8 @@ pub(in crate::publication::renderers) async fn begin_book(
             .await?
             .is_some());
     if specification_metadata {
-        front = super::specification::pdf_metadata(plan, diagnostics).await?;
+        front = super::identity::front_matter::pdf_metadata(plan, diagnostics)
+            .await?;
     } else {
         front.insert_str(0, &release);
     }

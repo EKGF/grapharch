@@ -299,7 +299,7 @@ fn owned_except(
     );
     if manifest.renderer == "website" {
         ensure!(
-            manifest.files.len() <= super::website::MAX_ARTIFACTS,
+            manifest.files.len() <= super::artifact_budget::MAX_ARTIFACTS,
             "website artifact ownership exceeds budget"
         );
         let mut names = std::collections::HashSet::new();
@@ -344,7 +344,7 @@ fn owned_except(
                     crate::publication::core::pdf_name::PdfName::is_file_name(
                         name,
                     )) ||
-                    super::cover::is_logo_file(name)));
+                    super::identity::authority::is_logo_file(name)));
             let book = manifest.renderer == "bookshelf" &&
                 (name == "books.json" ||
                     name.strip_prefix("book-").is_some_and(|s| {
@@ -364,9 +364,8 @@ fn owned_except(
             ) && (matches!(
                 name.as_str(),
                 "search-index.json" | "navigation.json"
-            ) ||
-                super::specification::route::PageRoute::parse(name)
-                    .is_some());
+            ) || super::page_route::PageRoute::parse(name)
+                .is_some());
             let image = name.starts_with("assets/") &&
                 [".svg", ".png", ".jpg", ".jpeg"]
                     .iter()
@@ -655,7 +654,7 @@ mod recovery_tests {
             ("specification-pages", 4200),
             (
                 "website",
-                super::super::website::MAX_ARTIFACTS - 3,
+                super::super::artifact_budget::MAX_ARTIFACTS - 3,
             ),
         ] {
             let directory =

@@ -129,3 +129,14 @@ impl Logo {
         Ok(Some(Self { data_uri, bytes, extension }))
     }
 }
+
+/// The file name of a written cover logo, beside `main.typ`.
+pub(in crate::publication::renderers) const COVER_LOGO: &str = "cover-logo";
+
+/// Whether `name` is a cover logo file as the PDF cover writes it, which the
+/// publication writing it owns.
+pub(in crate::publication::renderers) fn is_logo_file(name: &str) -> bool {
+    name.strip_prefix(COVER_LOGO)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .is_some_and(|extension| Logo::EXTENSIONS.contains(&extension))
+}

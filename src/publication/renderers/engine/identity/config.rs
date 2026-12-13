@@ -1,6 +1,9 @@
 use {super::super::model::Plan, anyhow::Result, oxrdf::Term};
 
-pub(super) async fn flag(plan: &Plan, field: &str) -> Result<bool> {
+pub(in crate::publication::renderers) async fn flag(
+    plan: &Plan,
+    field: &str,
+) -> Result<bool> {
     match plan.source.optional(&plan.profile, field).await? {
         None => Ok(false),
         Some(Term::Literal(value))

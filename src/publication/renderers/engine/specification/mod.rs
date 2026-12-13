@@ -1,20 +1,16 @@
 //! Standards-style HTML. Content and publication identity come from the pinned
 //! graph; this renderer owns document structure, numbering and presentation.
-pub(in crate::publication::renderers) mod authority;
-mod config;
 pub(crate) mod edition_pages;
 mod library;
-pub(in crate::publication::renderers) mod metadata;
 mod native;
 mod outline;
 pub(in crate::publication::renderers) mod pages;
-pub(in crate::publication::renderers) mod route;
-pub(in crate::publication::renderers) mod rows;
 
 use {
     super::{
         appendix::code_language,
         content::{Entries, Entry},
+        identity::{config, metadata},
         markup::{Markdown, html_escape, structural_heading},
         model::Plan,
     },
@@ -408,23 +404,4 @@ async fn markdown<'a>(
     } else {
         Ok(None)
     }
-}
-
-pub(in crate::publication::renderers) async fn pdf_metadata(
-    plan: &Plan,
-    diagnostics: &[crate::publication::core::diagnostics::Diagnostic],
-) -> Result<String> {
-    let header = metadata::header(plan).await?;
-    let document = scraper::Html::parse_fragment(&header.html);
-    let mut html = String::new();
-    for part in document.select(
-        &scraper::Selector::parse(
-            ".publication-status,.publication-metadata,.copyright",
-        )
-        .unwrap(),
-    ) {
-        html.push_str(&part.html());
-    }
-    super::native_typst::NativeTypst::new(diagnostics, plan.conformance)
-        .convert(&html)
 }

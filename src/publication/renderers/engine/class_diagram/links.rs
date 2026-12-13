@@ -92,16 +92,19 @@ pub(super) fn typst(svg: &str) -> Result<String> {
         super::svg::safe_link(destination)?;
         let destination = if let Some(label) = destination.strip_prefix('#') {
             ensure!(!label.is_empty(), "empty PDF diagram anchor");
-            format!("label({})", super::super::markup::quote(label))
+            format!(
+                "label({})",
+                crate::publication::core::theme::quote(label)
+            )
         } else if destination.starts_with("./") ||
             destination.starts_with("../")
         {
             // An artifact beside this PDF, such as another book's chapter. The
             // reader resolves it against the PDF's own location.
-            super::super::markup::quote(destination)
+            crate::publication::core::theme::quote(destination)
         } else {
             super::validate_external(destination)?;
-            super::super::markup::quote(destination)
+            crate::publication::core::theme::quote(destination)
         };
         let mut regions = geometry(anchor)?;
         // Native SVG member anchors are siblings of their containing class

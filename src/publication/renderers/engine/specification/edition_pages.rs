@@ -1,7 +1,7 @@
 //! The top-level pages of a paginated specification edition, so a website
 //! can list them before the edition is rendered.
 use {
-    super::{pages, route::PageRoute},
+    super::{super::page_route::PageRoute, pages},
     crate::publication::{
         core::{dataset::Dataset, resolved_plan::ResolvedPlan},
         renderers::engine::model::Plan,

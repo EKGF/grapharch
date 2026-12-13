@@ -122,7 +122,7 @@ async fn credits(
 }
 
 async fn name(plan: &Plan, person: &NamedNode) -> Result<String> {
-    crate::publication::renderers::engine::specification::metadata::explicit_title(
+    crate::publication::renderers::engine::identity::metadata::explicit_title(
         plan, person,
     )
     .await

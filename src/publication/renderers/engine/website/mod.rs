@@ -42,6 +42,7 @@ mod site_bar_skin;
 mod site_base;
 mod site_chrome;
 mod site_link;
+mod site_links;
 mod site_registry;
 mod smart_symbols;
 mod social_card;
@@ -51,10 +52,6 @@ mod tab_routes;
 mod theme;
 mod umbrella_header;
 
-pub(in crate::publication::renderers) use {
-    budget::MAX_ARTIFACTS,
-    catalog::Catalog,
-    site::write,
-};
+pub(in crate::publication::renderers) use {catalog::Catalog, site::write};
 
 mod rustdoc;

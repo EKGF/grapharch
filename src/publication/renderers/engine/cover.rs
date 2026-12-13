@@ -1,17 +1,17 @@
 //! Typesets the theme's declarative cover from the target's identity.
 use {
     super::{
-        markup::quote,
-        model::Plan,
-        native_typst,
-        publication_date::PublicationDate,
-        specification::{
-            authority::Logo,
+        identity::{
+            authority::{COVER_LOGO, Logo},
             rows::{
                 RowValue,
                 {self},
             },
         },
+        markup::quote,
+        model::Plan,
+        native_typst,
+        publication_date::PublicationDate,
     },
     crate::publication::core::theme::{
         CoverBlock,
@@ -23,17 +23,6 @@ use {
     oxrdf::Term,
     std::path::Path,
 };
-
-/// The file name of a written cover logo, beside `main.typ`.
-const LOGO: &str = "cover-logo";
-
-/// Whether `name` is a cover logo file as `write_logo` names it, which the
-/// publication writing it owns.
-pub(in crate::publication::renderers) fn is_logo_file(name: &str) -> bool {
-    name.strip_prefix(LOGO)
-        .and_then(|rest| rest.strip_prefix('.'))
-        .is_some_and(|extension| Logo::EXTENSIONS.contains(&extension))
-}
 
 /// Target-owned values the cover can show.
 pub(in crate::publication::renderers) struct CoverContent {
@@ -60,7 +49,7 @@ pub(in crate::publication::renderers) async fn write_logo(
         return Ok(None);
     }
     let logo = logo(plan).await?;
-    let name = format!("{LOGO}.{}", logo.extension);
+    let name = format!("{COVER_LOGO}.{}", logo.extension);
     async_fs_io::write_bytes(stage.join(&name), &logo.bytes).await?;
     Ok(Some(name))
 }
@@ -195,7 +184,7 @@ async fn element(
                 block,
                 &format!(
                     "#image({}, height: {}, alt: {})",
-                    quote(&format!("{LOGO}.{}", logo.extension)),
+                    quote(&format!("{COVER_LOGO}.{}", logo.extension)),
                     block.height.as_deref().unwrap_or("1in"),
                     quote(&name)
                 ),

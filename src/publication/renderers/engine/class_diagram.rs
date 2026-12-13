@@ -69,7 +69,7 @@ pub(in crate::publication::renderers) fn html(source: &str) -> Result<String> {
          {}</figcaption></figure>\n",
         svg::draw(&projection, true)?,
         svg::xml(&diagram.focus.label),
-        super::diagram_notes::reference_html()
+        reference_html()
     ))
 }
 pub(in crate::publication::renderers) fn typst(source: &str) -> Result<String> {
@@ -81,7 +81,7 @@ pub(in crate::publication::renderers) fn typst(source: &str) -> Result<String> {
         svg.as_bytes(),
         "image/svg+xml",
     )?;
-    let quote = super::markup::quote;
+    let quote = crate::publication::core::theme::quote;
     let document = roxmltree::Document::parse(&svg)?;
     let bounds = document
         .root_element()
@@ -122,7 +122,7 @@ pub(in crate::publication::renderers) fn typst(source: &str) -> Result<String> {
         palette::ThemedSvg::new(&projection, &svg)?.typst(&svg),
         quote(&svg::description(&projection)?)
     );
-    result.push_str(super::diagram_notes::reference_typst());
+    result.push_str(reference_typst());
     result.push_str("]\n");
     Ok(result)
 }
@@ -156,6 +156,18 @@ pub(in crate::publication::renderers) fn validate_external(
         "unresolved diagram resource: {destination}"
     );
     Ok(())
+}
+
+/// The note reference beside a rendered HTML diagram.
+fn reference_html() -> &'static str {
+    "<sup><a role=\"doc-noteref\" aria-label=\"Diagram interpretation note\" \
+     href=\"#grapharch-diagram-note\">[1]</a></sup>"
+}
+
+/// The note reference beside a rendered Typst diagram.
+fn reference_typst() -> &'static str {
+    "#if ga-diagram-note [#align(right)[#text(size: \
+     7pt)[#link(label(\"grapharch-diagram-note\"))[Diagram note]]]]\n"
 }
 
 #[cfg(test)]

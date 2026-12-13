@@ -9,15 +9,13 @@ use {
         },
         renderers::engine::{
             content::Entries,
+            identity::metadata,
             markup::{Markdown, html_escape},
             model::Plan,
-            specification::{
-                metadata,
-                pages::{
-                    BookContext,
-                    Catalog,
-                    {self},
-                },
+            specification::pages::{
+                BookContext,
+                Catalog,
+                {self},
             },
             typst,
         },

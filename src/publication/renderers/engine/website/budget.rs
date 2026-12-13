@@ -1,37 +1,14 @@
 //! Artifact inventory bounds derived from the independent semantic producers.
 use anyhow::{Result, ensure};
-pub(super) const PAGES: usize = 256 + crate::publication::core::CODE_MAX_PAGES;
-pub(super) const ASSETS: usize =
-    crate::publication::core::family_limits::WEBSITE_ASSETS;
-pub(super) const PROJECTIONS: usize = 256;
-pub(super) const ALIASES: usize = 2048;
-// Three base files; four bundled font and licence files with the embedded
-// brand mark and favicon; two crawler indexes; three reports (quality,
-// provenance, diagrams) and one quality report per declared chapter; one
-// publication inventory; two search files; at most sixteen retained showcase
-// introduction pages; the repository overview with one page per topic; and
-// the sidebar interaction script.
-const SHELL: usize = 3 +
-    (4 + 2) +
-    2 +
-    (3 + crate::publication::core::chapter::MAX_CHAPTERS) +
-    1 +
-    2 +
-    16 +
-    REPOSITORY_PAGES +
-    1;
-const REPOSITORY_PAGES: usize =
-    1 + crate::publication::core::repository::topic::Topic::ALL.len();
-pub(in crate::publication::renderers) const MAX_ARTIFACTS: usize =
-    // The common publisher adds its icon license and the companion PDF.
-    PAGES +
-        ASSETS +
-        PROJECTIONS +
-        ALIASES +
-        SHELL +
-        PAGES +
-        REPOSITORY_PAGES +
-        2;
+
+pub(super) use super::super::artifact_budget::{
+    ALIASES,
+    ASSETS,
+    PAGES,
+    PROJECTIONS,
+    REPOSITORY_PAGES,
+    SHELL,
+};
 pub(super) struct ArtifactBudget {
     selected: usize,
     pages:    usize,

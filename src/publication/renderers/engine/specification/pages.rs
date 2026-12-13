@@ -5,13 +5,13 @@ use {
         super::{
             appendix::code_language,
             content::{Entries, Entry},
+            identity::metadata,
             markup::{Markdown, html_escape, structural_heading},
             model::Plan,
+            page_route::{PageRoute, PageSlug},
         },
-        metadata,
         native,
         outline::{Outline, Toc, markdown_html},
-        route::{PageRoute, PageSlug},
     },
     crate::publication::core::{
         diagnostics::{Diagnostic, Severity},

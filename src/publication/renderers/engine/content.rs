@@ -348,7 +348,7 @@ pub(in crate::publication::renderers) async fn write_typst(
     plan: &Plan,
     stage: &Path,
     diagnostics: &[crate::publication::core::diagnostics::Diagnostic],
-    site: Option<&super::website::Catalog>,
+    site: Option<&dyn super::site_links::SiteLinks>,
 ) -> Result<()> {
     let mut file = BufWriter::new(File::create(stage.join("main.typ")).await?);
     typst::begin(&mut file, plan, diagnostics).await?;
