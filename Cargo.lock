@@ -126,9 +126,9 @@ checksum = "7c02d123df017efcdfbd739ef81735b36c5ba83ec3c59c80a9d7ecc718f92e50"
 
 [[package]]
 name = "async-fs-io"
-version = "0.2.19"
+version = "0.2.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba786eee16a221b3070e4240ce27bb14d25bf42a183f894dd03cd45fb22a03d8"
+checksum = "35531ed670a1bdee0668fb216a872565840e76ddc834d6caf5ba425119ed4e37"
 dependencies = [
  "fs2",
  "tempfile",
@@ -436,9 +436,9 @@ checksum = "7588475145507237ded760e52bf2f1085495245502033756d28ea72ade0e498b"
 
 [[package]]
 name = "chrono"
-version = "0.4.45"
+version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
  "js-sys",
@@ -3534,9 +3534,9 @@ checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 
 [[package]]
 name = "inference-engine"
-version = "0.1.0-alpha.32"
+version = "0.1.0-alpha.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b61b80baac46b030c6b94964bde1c8b1eb51e1eca5f908cb33343e053b174731"
+checksum = "7b437cd678f08abb0acbcb29b4e77d7e6b668703b72799901681f29322417399"
 dependencies = [
  "datalog-structural-model",
  "rdf-reasoning",
@@ -5190,9 +5190,9 @@ dependencies = [
 
 [[package]]
 name = "rhusky"
-version = "2.0.13"
+version = "2.0.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fde3d1b47010e0fe5743f2f6b79094352327eef03c3ff32c550e6a41a58cff91"
+checksum = "3cd365481ebb0c916ee1beafb2bb873fb3c6963b34850cab45f6f76cfc2b2164"
 dependencies = [
  "async-fs-io",
  "tokio",
