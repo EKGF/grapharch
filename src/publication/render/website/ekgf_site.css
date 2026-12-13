@@ -5,7 +5,7 @@
 body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Arial,sans-serif}
 
 /* One header row: brand, sections, controls and identity marks, in the
-   container every EKGF header shares (ekgf_header_edges.css). */
+   container every EKGF header shares (ekgf_site_container.css). */
 .ekgf-site{--edge-mark:1.7rem;--edge-mark-gap:.55rem}
 .ekgf-site .repository-topbar{box-sizing:border-box;max-width:var(--grid-max);padding-inline:var(--grid-gutter);grid-template-columns:auto minmax(0,1fr) auto;align-items:center;min-height:5rem;height:auto;column-gap:2rem}
 .ekgf-site .repository-topbar .brand-identity{display:inline-flex;align-items:center;gap:var(--edge-mark-gap);color:var(--ink);font-size:1.8rem;font-weight:900;letter-spacing:-.06em;text-decoration:none}
@@ -29,19 +29,24 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 @media(min-width:1440px){html body.ekgf-site .repository-controls .identity-mark[data-edge-anchored][style*="--mark-aspect"]{transform:none;margin-right:calc(-1 * (1 - var(--edge-anchor)) * var(--mark-aspect) * var(--identity-mark-height))}}
 @media(min-width:1050px){.ekgf-site .repository-controls .identity-marks{display:flex;align-items:center}}
 
+/* The footer's content sits in the shared container. */
+.ekgf-site .site-footer-inner{max-width:none;padding-inline:var(--site-container-inset)}
+
 /* A landing page spans the window, its hero on the EKGF gradient. */
 .ekgf-site .repository-frame:has(.project-hero-landing){display:block;max-width:none;padding-inline:0}
 .ekgf-site .repository-frame:has(.project-hero-landing) .repository-content{padding-top:0}
-.ekgf-site .project-hero-landing{padding:clamp(4rem,8vw,8rem) 1.5rem;background:linear-gradient(to top,#fff8,transparent 49%),linear-gradient(135deg,#303f9f,#4051b5 65%,#5c6bc0)}
+.ekgf-site .project-hero-landing{padding:clamp(4rem,8vw,8rem) var(--site-container-inset);background:linear-gradient(to top,#fff8,transparent 49%),linear-gradient(135deg,#303f9f,#4051b5 65%,#5c6bc0)}
 .ekgf-site .repository-content .project-hero-landing h1{color:#fff;font-size:clamp(2.5rem,5.5vw,4.5rem);font-weight:800;letter-spacing:-.025em;margin-bottom:1.5rem}
 .ekgf-site .project-hero-landing p{color:#fff;font-size:clamp(1.1rem,2vw,1.35rem);max-width:57rem;margin-inline:auto}
 .ekgf-site .project-hero-landing p:first-of-type{font-weight:650;margin-bottom:.75rem}
 .ekgf-site .project-hero-landing .project-actions>a:first-child{background:#ff6f00;color:#fff;font-weight:700}
 .ekgf-site .project-hero-landing .project-actions>a+a{background:transparent;border-color:#fff;color:#fff;font-weight:700}
-.ekgf-site .repository-content:has(.project-hero-landing) .project-section>.project-container{max-width:74rem}
+/* Its window-wide bands keep their backgrounds; their content sits in the
+   shared container (ekgf_site_container.css). */
+.ekgf-site :is(.project-hero-landing,.repository-content:has(.project-hero-landing) .project-section){--content-width:none}
+.ekgf-site .repository-content:has(.project-hero-landing) .project-section{padding-inline:var(--site-container-inset)}
 
 /* Feature and testimonial sections: a centred heading and lead. */
-.ekgf-site .repository-content .project-section:is(.project-section-features,.project-section-testimonials)>.project-container,.ekgf-site .repository-content:has(.project-hero-landing) .project-section:is(.project-section-features,.project-section-testimonials)>.project-container{max-width:93rem}
 .ekgf-site .project-section:is(.project-section-features,.project-section-testimonials) h2{text-align:center;font-size:clamp(1.875rem,3vw,2.25rem);line-height:1.2;margin-bottom:0}
 .ekgf-site .project-section:is(.project-section-features,.project-section-testimonials) .project-container>p{text-align:center;max-width:42rem;margin-inline:auto;margin-bottom:1.5rem;color:var(--muted);font-size:1.125rem;line-height:1.55}
 
@@ -73,12 +78,12 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 .ekgf-site .ekgf-quadrants a:is(:hover,:focus) rect{fill:#f5f6fc}
 .ekgf-site .ekgf-quadrants a:is(:hover,:focus) .quadrant-title{fill:#4051b5;fill-opacity:1}
 
-/* Marketing pages (frame: marketing): the window-wide container of the
-   ekgf.org pages, their type scale, cards, buttons and panels. */
+/* Marketing pages (frame: marketing): the shared container
+   (ekgf_site_container.css) of the ekgf.org pages, their type scale, cards, buttons and panels. */
 .ekgf-site{--soft:#f4f4f5;--line:#e4e4e7;--muted:#71717a}
 [data-page-frame="marketing"].ekgf-site .repository-frame{display:block;max-width:none;padding:0}
 [data-page-frame="marketing"].ekgf-site .repository-content{padding:0;max-width:none}
-[data-page-frame="marketing"].ekgf-site main>article{max-width:96rem;margin:0 auto;padding:6rem 1.5rem;color:#010101cc}
+[data-page-frame="marketing"].ekgf-site main>article{max-width:none;margin:0;padding:6rem var(--site-container-inset);color:#010101cc}
 [data-page-frame="marketing"].ekgf-site :is(.project-hero,.project-section){padding:0;border:0;background:none;text-align:left}
 [data-page-frame="marketing"].ekgf-site .project-section{margin-top:3rem}
 [data-page-frame="marketing"].ekgf-site .project-container{max-width:none}
@@ -187,7 +192,7 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 [data-page-frame="marketing"].ekgf-site main>article>.project-width-half{grid-column:auto}
 }
 
-@media(max-width:767px){[data-page-frame="marketing"].ekgf-site main>article{padding:4rem 1rem}[data-page-frame="marketing"].ekgf-site .project-hero h1{font-size:2.25rem;line-height:2.5rem}}
+@media(max-width:767px){[data-page-frame="marketing"].ekgf-site main>article{padding-block:4rem}[data-page-frame="marketing"].ekgf-site .project-hero h1{font-size:2.25rem;line-height:2.5rem}}
 
 /* Narrow windows: the sections fold into a menu under the header. */
 .ekgf-site .navigation-menu-toggle{display:none;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;padding:.6rem;border:0;border-radius:.375rem;background:transparent;color:var(--ink);cursor:pointer}
