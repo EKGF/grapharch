@@ -6,8 +6,8 @@ mod http;
 use {
     anyhow::Result,
     grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     sha2::{Digest, Sha256},
     tokio::{io::AsyncWriteExt, net::TcpListener},
@@ -130,10 +130,13 @@ impl Site {
         let output = tempfile::tempdir()?;
         let archive = output.path().join("kg.nq");
         collected.dataset.export(archive.clone()).await?;
-        let restored = grapharch::publication::dataset::Dataset::memory()?;
+        let restored =
+            grapharch::publication::core::dataset::Dataset::memory()?;
         restored.import(archive).await?;
         let PublishOutcome::Published(publication) = Publisher::new(restored)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&collected.plan, output.path())
             .await?
         else {

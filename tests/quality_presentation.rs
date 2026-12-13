@@ -1,10 +1,8 @@
 use grapharch::publication::{
-    assembly::Assembler,
-    collect::{Collector, RdfFile},
-    dataset::Dataset,
-    plan::TargetPlanner,
-    render::{PublishOutcome, Publisher},
-    writer::GraphWriter,
+    collectors::rdf::RdfFile,
+    core::{Collector, dataset::Dataset, writer::GraphWriter},
+    planner::{assembly::Assembler, plan::TargetPlanner},
+    renderers::registry::{PublishOutcome, Publisher},
 };
 
 struct RemoteIdentity {
@@ -15,9 +13,8 @@ struct RemoteIdentity {
 impl Collector for RemoteIdentity {
     fn identity(
         &self,
-    ) -> anyhow::Result<grapharch::publication::collect::SourceIdentity<'_>>
-    {
-        Ok(grapharch::publication::collect::SourceIdentity {
+    ) -> anyhow::Result<grapharch::publication::core::SourceIdentity<'_>> {
+        Ok(grapharch::publication::core::SourceIdentity {
             project:   "urn:specification:project",
             processor: &self.source,
             source:    &self.source,
@@ -26,7 +23,7 @@ impl Collector for RemoteIdentity {
 
     async fn produce(
         &self,
-        output: &mut grapharch::publication::writer::ContributionStream,
+        output: &mut grapharch::publication::core::writer::ContributionStream,
     ) -> anyhow::Result<String> {
         self.inner.produce(output).await
     }
@@ -88,7 +85,9 @@ async fn competing_values_are_readable_after_kg_restore() -> anyhow::Result<()>
     sources.close()?;
     let PublishOutcome::Published(publication) =
         Publisher::new(restored.clone())
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&plan, output.path())
             .await?
     else {

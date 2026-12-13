@@ -4,9 +4,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     scraper::{Html, Selector},
 };
@@ -93,7 +93,7 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&collected.plan, output.path())
         .await?
     else {

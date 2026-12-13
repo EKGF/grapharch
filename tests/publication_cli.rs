@@ -253,7 +253,10 @@ fn build_policy_flags_are_global_and_mutually_exclusive() {
         clap::Parser,
         grapharch::{
             cli::Cli,
-            publication::{build_policy::BuildPolicy, diagnostics::Severity},
+            publication::core::{
+                build_policy::BuildPolicy,
+                diagnostics::Severity,
+            },
         },
     };
     let parse = |flags: &[&str]| {
@@ -345,7 +348,8 @@ async fn markdown_collection_never_requests_images_of_hosts_not_allowed()
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let dataset = grapharch::publication::dataset::Dataset::open(store).await?;
+    let dataset =
+        grapharch::publication::core::dataset::Dataset::open(store).await?;
     let mut rows = dataset
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?body \

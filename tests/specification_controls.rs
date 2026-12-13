@@ -1,5 +1,5 @@
 use {
-    grapharch::publication::{render::Publisher, showcases},
+    grapharch::publication::{app::showcases, renderers::registry::Publisher},
     scraper::{Html, Selector},
     std::path::Path,
 };
@@ -13,8 +13,9 @@ async fn compact_contents_controls_keep_accessible_names_and_grouping()
     .await?;
     let output = tempfile::tempdir()?;
     let publications = showcases::publish(
-        &Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(dataset).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans,
         output.path(),
     )

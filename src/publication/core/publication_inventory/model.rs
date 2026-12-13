@@ -1,10 +1,10 @@
 //! Bounded publication inventory shared by document generation and host
 //! routing.
 use {
-    crate::publication::{
-        core::documentor_kind::DocumentorKind,
+    crate::publication::core::{
         dataset::Dataset,
-        term,
+        documentor_kind::DocumentorKind,
+        namespace::term,
         view::RevisionView,
     },
     anyhow::{Result, ensure},
@@ -78,13 +78,13 @@ impl Record {
     }
 
     fn field(&mut self, predicate: &NamedNode, object: &Term) -> Result<()> {
-        if predicate.as_str() == crate::publication::RDF_TYPE {
+        if predicate.as_str() == crate::publication::core::namespace::RDF_TYPE {
             self.kind |=
                 object == &NamedNode::new(format!("{DOAP}Version"))?.into();
             return Ok(());
         }
         if predicate == &term("order") {
-            let value = crate::publication::validation::unsigned(
+            let value = crate::publication::core::validation::unsigned(
                 object,
                 "publication version order",
             )?;
@@ -199,7 +199,7 @@ impl Inventory {
                 term("order"),
                 term("route"),
                 term("publicationStatus"),
-                crate::publication::RDF_TYPE
+                crate::publication::core::namespace::RDF_TYPE
             ))
             .await?;
         let mut versions = Vec::new(); // bounded: maximum 1000 versions below.
@@ -327,7 +327,7 @@ pub(crate) async fn configured_job(
         title: title.value().into(),
         route: view.text(id, "route").await?,
         path: view.text(id, "sourcePath").await?,
-        order: crate::publication::validation::unsigned(
+        order: crate::publication::core::validation::unsigned(
             &order,
             "inventory navigation order",
         )?,

@@ -1,14 +1,17 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        assembly::Assembler,
-        collect::{Collector, RdfFile},
-        dataset::Dataset,
-        document::{AnnotatedTermDocumentor, Documentor},
-        plan::TargetPlanner,
-        render::{PublishOutcome, Publisher},
-        view::RevisionView,
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{
+            Collector,
+            dataset::Dataset,
+            documentor::Documentor,
+            view::RevisionView,
+            writer::GraphWriter,
+        },
+        documentors::vocabulary::AnnotatedTermDocumentor,
+        planner::{assembly::Assembler, plan::TargetPlanner},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     oxrdf::{NamedNode, Term},
     std::{
@@ -160,7 +163,7 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
         );
     }
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {

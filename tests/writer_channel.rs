@@ -1,5 +1,5 @@
 use {
-    grapharch::publication::{dataset::Dataset, writer::GraphWriter},
+    grapharch::publication::core::{dataset::Dataset, writer::GraphWriter},
     oxigraph::model::{Literal, NamedNode, Quad},
 };
 

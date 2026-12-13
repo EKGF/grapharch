@@ -1,20 +1,18 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        assembly::Assembler,
-        dataset::Dataset,
-        plan::TargetPlanner,
-        render::{PublishOutcome, Publisher},
-        website,
-        writer::GraphWriter,
+        app::website,
+        core::{dataset::Dataset, writer::GraphWriter},
+        planner::{assembly::Assembler, plan::TargetPlanner},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     oxrdf::NamedNode,
 };
 struct IconPublication {
     output:   tempfile::TempDir,
     restored: Dataset,
-    site:     grapharch::publication::plan::ResolvedPlan,
-    pdf:      grapharch::publication::plan::ResolvedPlan,
+    site:     grapharch::publication::core::resolved_plan::ResolvedPlan,
+    pdf:      grapharch::publication::core::resolved_plan::ResolvedPlan,
 }
 
 /// Collect the icon fixture, export its KG and restore it without sources.
@@ -58,7 +56,7 @@ async fn decorative_icons_survive_source_removal_in_html_and_pdf() -> Result<()>
     let IconPublication { output, restored, site, pdf } =
         icon_publication("").await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&site, output.path())
         .await?
     else {
@@ -76,7 +74,7 @@ async fn decorative_icons_survive_source_removal_in_html_and_pdf() -> Result<()>
     assert!(html.contains("Learn more"));
     assert!(site.directory.join("grapharch-icon-licenses.txt").exists());
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     publisher.render(&pdf, output.path()).await?;
     let PublishOutcome::Published(pdf) =
         publisher.render(&pdf, output.path()).await?
@@ -115,7 +113,7 @@ async fn decorative_icons_are_pdf_artifacts_in_pdf_ua_documents() -> Result<()>
     let IconPublication { output, restored, pdf, .. } =
         icon_publication(";ga:pdfStandard ga:PdfUa1").await?;
     let PublishOutcome::Published(pdf) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&pdf, output.path())
         .await?
     else {
@@ -170,7 +168,7 @@ async fn bundled_icon_sets_attribute_lists_and_unknown_icon_warnings()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

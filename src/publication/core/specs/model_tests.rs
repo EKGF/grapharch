@@ -1,10 +1,9 @@
 use {
     super::Specifications,
-    crate::publication::{
-        RDF_TYPE,
+    crate::publication::core::{
         dataset::Dataset,
+        namespace::{RDF_TYPE, term},
         site_issue::SiteIssue,
-        term,
         view::RevisionView,
         writer::GraphWriter,
     },

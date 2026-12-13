@@ -2,8 +2,8 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        renderers::registry::{PublishOutcome, Publisher},
     },
 };
 
@@ -53,7 +53,7 @@ async fn edition(
     renderer: &str,
 ) -> Result<(
     Publisher,
-    Vec<grapharch::publication::plan::ResolvedPlan>,
+    Vec<grapharch::publication::core::resolved_plan::ResolvedPlan>,
 )> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -78,7 +78,7 @@ async fn edition(
     let (dataset, plans) = showcases::specification(&path).await?;
     source.close()?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     Ok((publisher, plans))
 }
 

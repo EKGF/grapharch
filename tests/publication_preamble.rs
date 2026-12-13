@@ -1,16 +1,15 @@
 use grapharch::publication::{
-    dataset::Dataset,
-    render::{PublishOutcome, Publisher},
-    showcases,
+    app::showcases,
+    core::dataset::Dataset,
+    renderers::registry::{PublishOutcome, Publisher},
 };
 
 #[tokio::test]
 async fn preamble_collector_extracts_only_legal_content_and_rejects_executable_markup()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        collect::{Collector, HtmlPreambleFile},
-        view::RevisionView,
-        writer::GraphWriter,
+        collectors::scanner::HtmlPreambleFile,
+        core::{Collector, view::RevisionView, writer::GraphWriter},
     };
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("template.html");
@@ -36,7 +35,7 @@ async fn preamble_collector_extracts_only_legal_content_and_rejects_executable_m
     assert!(
         view.objects_by(
             &oxrdf::NamedNode::new("urn:legal:target")?,
-            &grapharch::publication::term("notice"),
+            &grapharch::publication::core::namespace::term("notice"),
         )
         .await?
         .next()
@@ -136,7 +135,7 @@ async fn render_notices(
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], temp.path())
         .await?
     else {

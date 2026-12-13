@@ -12,10 +12,10 @@ fn main() {
     let mut builder = SyntaxSet::new().into_builder();
     for grammar in [
         VendoredGrammar(
-            "src/publication/render/syntaxes/sparql.sublime-syntax",
+            "src/publication/renderers/engine/syntaxes/sparql.sublime-syntax",
         ),
         VendoredGrammar(
-            "src/publication/render/syntaxes/turtle.sublime-syntax",
+            "src/publication/renderers/engine/syntaxes/turtle.sublime-syntax",
         ),
     ] {
         println!("cargo:rerun-if-changed={}", grammar.0);

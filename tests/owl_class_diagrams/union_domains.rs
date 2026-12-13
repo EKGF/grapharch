@@ -136,9 +136,8 @@ fn projection(body: &str) -> Result<serde_json::Value> {
 async fn union_association_survives_source_removal_and_renders_html_and_pdf()
 -> Result<()> {
     use grapharch::publication::{
-        assembly::Assembler,
-        plan::TargetPlanner,
-        render::{PublishOutcome, Publisher},
+        planner::{assembly::Assembler, plan::TargetPlanner},
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
@@ -213,7 +212,7 @@ ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication pr
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(html) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&html, output.path())
         .await?
     else {
@@ -248,7 +247,7 @@ ex:navigationProfile a owl:ObjectProperty; rdfs:label "Navigation publication pr
         "{labels}"
     );
     let PublishOutcome::Published(pdf) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&pdf, output.path())
         .await?
     else {

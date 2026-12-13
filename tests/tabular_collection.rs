@@ -2,7 +2,7 @@
 
 use {
     anyhow::{Result, ensure},
-    grapharch::publication::dataset::Dataset,
+    grapharch::publication::core::dataset::Dataset,
     oxrdf::NamedNode,
     std::path::Path,
     tokio::{fs, process::Command},

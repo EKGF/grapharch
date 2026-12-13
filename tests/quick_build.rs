@@ -127,9 +127,9 @@ async fn invalid_config_is_not_replaced_with_defaults() -> Result<()> {
 async fn shared_rdf_subjects_render_once_and_survive_source_removal()
 -> Result<()> {
     use grapharch::publication::{
-        dataset::Dataset,
-        quick_build::BuildRequest,
-        render::{PublishOutcome, Publisher},
+        app::quick_build::BuildRequest,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
@@ -147,11 +147,12 @@ async fn shared_rdf_subjects_render_once_and_survive_source_removal()
     let request = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().join("initial"),
-        options: grapharch::publication::quick_build::BuildOptions::offline(),
+        options:
+            grapharch::publication::app::quick_build::BuildOptions::offline(),
     };
     let (dataset, plan) = request.collect().await?;
     let PublishOutcome::Published(original) = Publisher::new(dataset.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plan, &request.output)
         .await?
     else {
@@ -164,7 +165,7 @@ async fn shared_rdf_subjects_render_once_and_survive_source_removal()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plan, &output.path().join("restored"))
         .await?
     else {
@@ -359,7 +360,8 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
     async_fs_io::write_bytes(
         fonts.join("LiberationSans-Regular.ttf"),
         (include_bytes!(
-            "../src/publication/render/fonts/LiberationSans-Regular.ttf"
+            "../src/publication/renderers/engine/fonts/LiberationSans-Regular.\
+             ttf"
         ))
         .as_ref(),
     )
@@ -399,23 +401,24 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
         tokio::fs::read_to_string(output.join("documentation.nq")).await?;
     assert!(graph.contains("figures/labels.typ"));
     assert!(graph.contains("sources sha256:"));
-    let manifest: grapharch::publication::render::PublicationManifest =
+    let manifest: grapharch::publication::renderers::engine::PublicationManifest =
         serde_yaml::from_str(
             &tokio::fs::read_to_string(site.join("manifest.yaml")).await?,
         )?;
     async_fs_io::remove_dir_all(&checkout).await?;
     async_fs_io::remove_dir_all(&fonts).await?;
-    let restored = grapharch::publication::dataset::Dataset::memory()?;
+    let restored = grapharch::publication::core::dataset::Dataset::memory()?;
     restored.import(output.join("documentation.nq")).await?;
-    let plan = grapharch::publication::plan::ResolvedPlan {
+    let plan = grapharch::publication::core::resolved_plan::ResolvedPlan {
         id:       oxrdf::NamedNode::new(manifest.plan)?,
         snapshot: oxrdf::NamedNode::new(manifest.plan_snapshot)?,
     };
-    let grapharch::publication::render::PublishOutcome::Published(publication) =
-        grapharch::publication::render::Publisher::new(restored)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
-            .render(&plan, &root.path().join("restored"))
-            .await?
+    let grapharch::publication::renderers::registry::PublishOutcome::Published(
+        publication,
+    ) = grapharch::publication::renderers::registry::Publisher::new(restored)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .render(&plan, &root.path().join("restored"))
+        .await?
     else {
         panic!("restored website required")
     };
@@ -436,14 +439,14 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
 /// they made it about 18 KiB and overflowed Windows' 1 MiB main-thread stack.
 #[test]
 fn build_future_keeps_its_sub_builds_boxed() {
-    let request = grapharch::publication::quick_build::BuildRequest {
+    let request = grapharch::publication::app::quick_build::BuildRequest {
         source:  ".".into(),
         output:  "output".into(),
-        options: grapharch::publication::quick_build::BuildOptions::default(),
+        options:
+            grapharch::publication::app::quick_build::BuildOptions::default(),
     };
-    let size =
-        std::mem::size_of_val(&request.build(
-            grapharch::publication::build_policy::BuildPolicy::default(),
-        ));
+    let size = std::mem::size_of_val(&request.build(
+        grapharch::publication::core::build_policy::BuildPolicy::default(),
+    ));
     assert!(size <= 2048, "the build future is {size} bytes");
 }

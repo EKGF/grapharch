@@ -1,15 +1,14 @@
 //! Tagged structure, conformance and document metadata of generated PDFs.
-use grapharch::publication::render::typst_source;
+use grapharch::publication::renderers::registry::typst_source;
 #[path = "support/pdf.rs"]
 mod pdf;
 
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        ontology_family,
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::{ontology_family, showcases},
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     pdf::PdfFacts,
     std::path::{Path, PathBuf},
@@ -22,7 +21,7 @@ async fn specification(
     extra: &str,
 ) -> Result<(
     Dataset,
-    Vec<grapharch::publication::plan::ResolvedPlan>,
+    Vec<grapharch::publication::core::resolved_plan::ResolvedPlan>,
 )> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -42,7 +41,7 @@ async fn specification(
 
 async fn publish(
     publisher: &Publisher,
-    plan: &grapharch::publication::plan::ResolvedPlan,
+    plan: &grapharch::publication::core::resolved_plan::ResolvedPlan,
     out: &Path,
 ) -> Result<PathBuf> {
     let PublishOutcome::Published(publication) =
@@ -58,7 +57,7 @@ async fn specification_pdf_is_tagged_with_declared_document_metadata()
 -> Result<()> {
     let (dataset, plans) = specification(SPECIFICATION_METADATA).await?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
     let first = tempfile::tempdir()?;
     let directory = publish(&publisher, &plans[0], first.path()).await?;
     let bytes = tokio::fs::read(only_pdf(&directory)).await?;
@@ -139,8 +138,9 @@ async fn pdf_without_a_publication_date_embeds_no_creation_date() -> Result<()>
     source.close()?;
     let out = tempfile::tempdir()?;
     let directory = publish(
-        &Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(dataset).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans[2],
         out.path(),
     )
@@ -178,8 +178,9 @@ async fn wrapped_table_identifiers_keep_their_extracted_text_intact()
     source.close()?;
     let out = tempfile::tempdir()?;
     let directory = publish(
-        &Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(dataset).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans[2],
         out.path(),
     )
@@ -211,8 +212,9 @@ async fn keywords_with_list_separators_are_rejected() -> Result<()> {
             .await?;
     let out = tempfile::tempdir()?;
     let error = publish(
-        &Publisher::new(dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(dataset).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans[0],
         out.path(),
     )
@@ -277,7 +279,7 @@ async fn family(renderer: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .with_book_workers(PathBuf::from(env!("CARGO_BIN_EXE_grapharch")), 1)?;
     let directory = publish(&publisher, &built.plan, output.path()).await?;
     Ok((output, directory))

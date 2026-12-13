@@ -1,13 +1,12 @@
 //! One image retained in the graph as a chunked binary asset, written by
 //! collectors and documentors alike.
 use {
-    crate::publication::{
-        RDF_TYPE,
+    crate::publication::core::{
         dataset::identity,
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
         image_assets,
-        term,
+        namespace::{RDF_TYPE, term},
         writer::ContributionStream,
     },
     anyhow::Result,

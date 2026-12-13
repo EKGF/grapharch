@@ -3,15 +3,15 @@ fn publication_command_keeps_backend_options_indirect() {
     // Windows PathBuf is larger than Unix PathBuf. Keep CLI alternatives
     // bounded on both platforms instead of suppressing large_enum_variant.
     assert!(
-        std::mem::size_of::<grapharch::publication::cli::PublicationCommand>() <=
-            336,
+        std::mem::size_of::<grapharch::publication::app::cli::PublicationCommand>(
+        ) <= 336,
         "publication backend configuration must not inflate every command"
     );
 }
 
 #[test]
 fn revision_build_future_is_bounded() {
-    let request = grapharch::publication::revision_build::BuildRequest {
+    let request = grapharch::publication::app::revision_build::BuildRequest {
         git_repository:     String::new(),
         git_commit:         String::new(),
         definitions:        std::path::PathBuf::new(),
@@ -21,7 +21,7 @@ fn revision_build_future_is_bounded() {
         all_targets:        false,
         generator_revision: String::new(),
         publication_url:
-            grapharch::publication::revision_build::PublicationUrl::try_new(
+            grapharch::publication::core::publication_url::PublicationUrl::try_new(
                 "https://example.org/",
             )
             .unwrap(),

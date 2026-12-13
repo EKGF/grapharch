@@ -5,10 +5,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        build_policy::BuildPolicy,
-        diagnostics::Severity,
-        render::{Publication, PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::{build_policy::BuildPolicy, diagnostics::Severity},
+        renderers::registry::{Publication, PublishOutcome, Publisher},
     },
     std::path::Path,
 };
@@ -122,7 +121,9 @@ async fn publish(
     .await?;
     let PublishOutcome::Published(publication) =
         Publisher::new(collected.dataset)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .with_policy(policy)
             .render(&collected.plan, output)
             .await?

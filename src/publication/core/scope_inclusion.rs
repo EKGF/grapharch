@@ -2,7 +2,7 @@
 //! definitions. Collectors validate them; the scope-inclusion documentor binds
 //! them.
 use {
-    crate::publication::view::RevisionView,
+    crate::publication::core::view::RevisionView,
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
 };

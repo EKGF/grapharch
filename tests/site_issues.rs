@@ -5,10 +5,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        build_policy::BuildPolicy,
-        diagnostics::Severity,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::{build_policy::BuildPolicy, diagnostics::Severity},
+        renderers::registry::{PublishOutcome, Publisher},
     },
     std::path::Path,
     tokio::process::Command,
@@ -289,7 +288,7 @@ async fn configured_site_problems_are_quality_issues() -> Result<()> {
         let PublishOutcome::Published(publication) =
             Publisher::new(collected.dataset)
                 .with_edition(
-                    grapharch::publication::pdf_name::Edition::Default,
+                    grapharch::publication::core::pdf_name::Edition::Default,
                 )
                 .with_policy(policy)
                 .render(&collected.plan, output.path())

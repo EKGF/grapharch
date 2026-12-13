@@ -1,10 +1,8 @@
 use grapharch::publication::{
-    assembly::Assembler,
-    collect::{Collector, RdfFile},
-    dataset::Dataset,
-    plan::TargetPlanner,
-    render::{PublishOutcome, Publisher},
-    writer::GraphWriter,
+    collectors::rdf::RdfFile,
+    core::{Collector, dataset::Dataset, writer::GraphWriter},
+    planner::{assembly::Assembler, plan::TargetPlanner},
+    renderers::registry::{PublishOutcome, Publisher},
 };
 
 #[tokio::test]
@@ -37,7 +35,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
             .await?;
     }
     let documentor =
-        grapharch::publication::document::AnnotatedTermDocumentor::new(
+        grapharch::publication::documentors::vocabulary::AnnotatedTermDocumentor::new(
             dataset.clone(),
             dataset.snapshot_for("urn:specification:project").await?,
             "urn:specification:project",
@@ -47,7 +45,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
             std::sync::Arc::new(std::collections::HashSet::new()),
         )?
         .with_source_annotations();
-    use grapharch::publication::document::Documentor;
+    use grapharch::publication::core::documentor::Documentor;
     documentor.document(&writer).await?;
     let revision = Assembler::new(dataset.clone())
         .assemble("urn:specification:project")
@@ -88,7 +86,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     source.close()?;
     let current_output = tempfile::tempdir()?;
     let PublishOutcome::Published(corrected) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&current, current_output.path())
         .await?
     else {
@@ -104,7 +102,9 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     );
     let PublishOutcome::Published(publication) =
         Publisher::new(restored.clone())
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&plan, output.path())
             .await?
     else {
@@ -308,7 +308,7 @@ async fn selected_quality_scope_excludes_unpublished_resources()
     source.close()?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {

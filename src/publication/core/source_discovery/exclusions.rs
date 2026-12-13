@@ -6,7 +6,7 @@
 //! directories, such as `**/tests/`. Both are relative to the documentation
 //! root and together stay within one 64-entry budget.
 use {
-    crate::publication::view::RevisionView,
+    crate::publication::core::view::RevisionView,
     anyhow::{Result, bail, ensure},
     globset::{GlobBuilder, GlobMatcher},
     oxrdf::{NamedNode, Term},

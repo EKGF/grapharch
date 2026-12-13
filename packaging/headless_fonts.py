@@ -13,7 +13,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[1] / "src" / "publication" / "render" / "fonts"
+SOURCE = (
+    Path(__file__).resolve().parents[1]
+    / "src"
+    / "publication"
+    / "renderers"
+    / "engine"
+    / "fonts"
+)
 
 # Physical family of each Java logical font.
 LOGICAL = {

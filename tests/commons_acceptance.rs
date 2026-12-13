@@ -22,7 +22,11 @@ use {
         PagePair,
         Side,
     },
-    grapharch::publication::{dataset::Dataset, render::Publisher, showcases},
+    grapharch::publication::{
+        app::showcases,
+        core::dataset::Dataset,
+        renderers::registry::Publisher,
+    },
     std::path::{Path, PathBuf},
 };
 
@@ -129,8 +133,9 @@ async fn publish(root: &Path) -> Result<PathBuf> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     showcases::publish(
-        &Publisher::new(restored)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(restored).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans,
         &edition,
     )

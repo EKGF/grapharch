@@ -201,7 +201,7 @@ def extract_binary(wheel: Path, item: dict, output: Path) -> Path:
 
 def notices() -> list[Path]:
     files = sorted((ROOT / "packaging/licenses").glob("*.txt"))
-    fonts = ROOT / "src/publication/render/fonts"
+    fonts = ROOT / "src/publication/renderers/engine/fonts"
     font_notices = sorted(fonts.glob("LICENSE*"))
     if list(fonts.glob("*.ttf")) and not font_notices:
         raise ValueError("embedded font assets have no license notice")

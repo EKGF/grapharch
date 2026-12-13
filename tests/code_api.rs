@@ -2,9 +2,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        quick_build::{BuildOptions, BuildRequest},
-        render::{PublishOutcome, Publisher},
+        app::quick_build::{BuildOptions, BuildRequest},
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     tokio::fs,
 };

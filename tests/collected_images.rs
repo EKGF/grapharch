@@ -5,9 +5,9 @@ use {
     anyhow::Result,
     base64::{Engine, engine::general_purpose::STANDARD},
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     sha2::{Digest, Sha256},
 };
@@ -59,7 +59,7 @@ async fn collected_markdown_svg_survives_export_and_source_deletion_for_spec_and
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -102,7 +102,7 @@ async fn restored_image_assets_reject_unsafe_svg_and_unsafe_routes()
         std::fs::write(&path, fixture(bytes, "image/svg+xml", route, "Badge"))?;
         let (dataset, plans) = showcases::specification(&path).await?;
         let output = tempfile::tempdir()?;
-        let error = Publisher::new(dataset).with_edition(grapharch::publication::pdf_name::Edition::Default).render(&plans[0], output.path()).await.err().expect("unsafe retained image must fail rendering");
+        let error = Publisher::new(dataset).with_edition(grapharch::publication::core::pdf_name::Edition::Default).render(&plans[0], output.path()).await.err().expect("unsafe retained image must fail rendering");
         let message = format!("{error:#}");
         assert!(message.contains("SVG") || message.contains("image asset route"), "unexpected image rejection: {message}");
         assert!(!output.path().join("specification/index.html").exists());
@@ -146,7 +146,9 @@ async fn png_and_jpeg_assets_render_without_original_files() -> Result<()> {
         let restored = Dataset::memory()?;
         restored.import(archive).await?;
         let PublishOutcome::Published(publication) = Publisher::new(restored)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&plans[0], output.path())
             .await?
         else {
@@ -198,7 +200,9 @@ async fn image_digest_alt_text_and_url_are_checked() -> Result<()> {
         let (dataset, plans) = showcases::specification(&path).await?;
         let output = tempfile::tempdir()?;
         let error = Publisher::new(dataset.clone())
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&plans[0], output.path())
             .await
             .err()
@@ -263,7 +267,7 @@ async fn image_metadata_is_inherited_from_the_retained_source_fragment()
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -300,8 +304,9 @@ async fn retained_image_publications_can_be_replaced_but_unowned_nested_files_ar
         std::fs::remove_dir_all(source.path())?;
         let restored = Dataset::memory()?;
         restored.import(archive).await?;
-        let publisher = Publisher::new(restored)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default);
+        let publisher = Publisher::new(restored).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        );
         publisher.render(&plans[0], output.path()).await?;
         let PublishOutcome::Published(second) =
             publisher.render(&plans[0], output.path()).await?
@@ -361,7 +366,7 @@ ex:outside-reference a ga:ExternalReference ; dct:identifier "https://outside.ex
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -398,7 +403,7 @@ async fn selected_image_reference_without_retained_bytes_is_still_an_error()
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     let error = Publisher::new(dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await
         .err()

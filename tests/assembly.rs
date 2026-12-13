@@ -3,10 +3,9 @@ mod definitions;
 
 use {
     grapharch::publication::{
-        assembly::Assembler,
-        collect::{Collector, RdfFile},
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{Collector, dataset::Dataset, writer::GraphWriter},
+        planner::assembly::Assembler,
     },
     oxrdf::NamedNode,
 };

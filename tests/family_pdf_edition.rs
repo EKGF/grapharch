@@ -3,9 +3,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        ontology_family,
-        pdf_name::Edition,
-        render::{Publication, PublishOutcome, Publisher},
+        app::ontology_family,
+        core::pdf_name::Edition,
+        renderers::registry::{Publication, PublishOutcome, Publisher},
     },
     std::path::PathBuf,
 };
@@ -125,7 +125,7 @@ impl Fixture {
         let PublishOutcome::Published(publication) =
             Publisher::new(built.dataset)
                 .with_edition(
-                    grapharch::publication::pdf_name::Edition::Default,
+                    grapharch::publication::core::pdf_name::Edition::Default,
                 )
                 .with_edition_input(edition)
                 .render(&built.plan, &self.output)

@@ -1,8 +1,10 @@
 use {
     grapharch::publication::{
-        collect::{Collector, MarkdownFile, RdfFile, SparqlFile},
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::{
+            markdown::{MarkdownFile, SparqlFile},
+            rdf::RdfFile,
+        },
+        core::{Collector, dataset::Dataset, writer::GraphWriter},
     },
     oxigraph::model::{GraphName, Literal, NamedNode, Quad},
 };

@@ -8,10 +8,9 @@ mod specification_assertions;
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::Publisher,
-        revision_build::TargetSelection,
-        showcases,
+        app::{revision_build::TargetSelection, showcases},
+        core::dataset::Dataset,
+        renderers::registry::Publisher,
     },
     std::path::Path,
 };
@@ -35,8 +34,9 @@ async fn dprod_native_rdf_and_markdown_publish_from_a_restored_graph()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publications = showcases::publish(
-        &Publisher::new(restored)
-            .with_edition(grapharch::publication::pdf_name::Edition::Default),
+        &Publisher::new(restored).with_edition(
+            grapharch::publication::core::pdf_name::Edition::Default,
+        ),
         &plans,
         output.path(),
     )
@@ -124,10 +124,11 @@ async fn dprod_native_rdf_and_markdown_publish_from_a_restored_graph()
 
 #[tokio::test]
 async fn dprod_fixture_matches_its_pinned_native_sources() -> Result<()> {
-    let verified = grapharch::publication::showcases::verify_copied_sources(
-        Path::new("examples/dprod/showcase.ttl"),
-    )
-    .await?;
+    let verified =
+        grapharch::publication::app::showcases::verify_copied_sources(
+            Path::new("examples/dprod/showcase.ttl"),
+        )
+        .await?;
     assert_eq!(verified.len(), 4);
     Ok(())
 }

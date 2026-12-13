@@ -9,7 +9,9 @@ pub fn html_newlines(source: &str) -> String {
 pub fn assert_specification_scripts(html: &str) {
     assert_scripts_against(
         html,
-        include_str!("../../src/publication/render/specification/sidebar.js"),
+        include_str!(
+            "../../src/publication/renderers/engine/specification/sidebar.js"
+        ),
     );
 }
 

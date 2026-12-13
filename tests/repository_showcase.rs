@@ -1,9 +1,9 @@
 use {
     anyhow::{Result, ensure},
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        showcases,
+        app::showcases,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     std::path::Path,
 };
@@ -114,7 +114,7 @@ async fn pinned_code_repository_publishes_only_selected_paths() -> Result<()> {
     restored.import(archive).await?;
     let site_root = output.path().join("site-root");
     let PublishOutcome::Published(site) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&plans[0], &site_root)
         .await?
     else {

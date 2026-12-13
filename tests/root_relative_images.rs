@@ -1,11 +1,10 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        collect::{Collector, MarkdownFile},
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
-        writer::GraphWriter,
+        app::website,
+        collectors::markdown::MarkdownFile,
+        core::{Collector, dataset::Dataset, writer::GraphWriter},
+        renderers::registry::{PublishOutcome, Publisher},
     },
 };
 #[tokio::test]
@@ -36,7 +35,7 @@ async fn site_root_image_paths_are_retained_independently_of_page_depth()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

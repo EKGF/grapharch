@@ -3,7 +3,7 @@
 //! contribution, not with its square: large vocabularies repeat this for
 //! every collector of every build.
 use {
-    grapharch::publication::dataset::Dataset,
+    grapharch::publication::core::dataset::Dataset,
     oxigraph::model::{Literal, NamedNode, Quad},
     std::time::{Duration, Instant},
 };

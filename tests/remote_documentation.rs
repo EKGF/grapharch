@@ -1,6 +1,6 @@
 use {
     anyhow::{Result, ensure},
-    grapharch::publication::collect::git::remote_documentation,
+    grapharch::publication::collectors::scanner::git::remote_documentation,
     std::path::Path,
 };
 

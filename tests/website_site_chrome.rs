@@ -3,9 +3,9 @@
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        render::{PublishOutcome, Publisher},
-        website,
+        app::website,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     std::path::PathBuf,
 };
@@ -65,7 +65,7 @@ async fn publish(profile: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&collected.plan, &output.path().join("output"))
         .await?
     else {
@@ -231,7 +231,7 @@ async fn invalid_footer_and_tokens_fail() -> Result<()> {
             let output = tempfile::tempdir()?;
             Publisher::new(collected.dataset)
                 .with_edition(
-                    grapharch::publication::pdf_name::Edition::Default,
+                    grapharch::publication::core::pdf_name::Edition::Default,
                 )
                 .render(&collected.plan, &output.path().join("output"))
                 .await?;

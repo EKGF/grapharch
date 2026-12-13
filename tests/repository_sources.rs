@@ -67,9 +67,8 @@ fn repository() -> anyhow::Result<tempfile::TempDir> {
 async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        collect::git::remote_repository,
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::scanner::git::remote_repository,
+        core::{dataset::Dataset, writer::GraphWriter},
     };
     let origin = repository()?;
     let url = url::Url::from_directory_path(origin.path())
@@ -163,11 +162,12 @@ async fn local_clone_scan_observes_head_without_mutating_uncommitted_files()
         origin.path().join("ontology.ttl"),
         "uncommitted edit",
     )?;
-    let scan = grapharch::publication::collect::git::local_repository(
-        origin.path(),
-        "urn:test:project",
-    )
-    .await?;
+    let scan =
+        grapharch::publication::collectors::scanner::git::local_repository(
+            origin.path(),
+            "urn:test:project",
+        )
+        .await?;
     assert_eq!(scan.root, origin.path().canonicalize()?);
     assert_eq!(
         scan.commit,
@@ -184,8 +184,8 @@ async fn local_clone_scan_observes_head_without_mutating_uncommitted_files()
 async fn local_working_tree_and_cached_remote_feed_the_same_family_pipeline()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        ontology_family,
-        render::{PublishOutcome, Publisher},
+        app::ontology_family,
+        renderers::registry::{PublishOutcome, Publisher},
     };
     let origin = repository()?;
     let ontology = r#"@prefix owl:<http://www.w3.org/2002/07/owl#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> . @prefix sh:<http://www.w3.org/ns/shacl#> . @prefix gov:<https://ekgf.org/ontology/artifact-governance#> .
@@ -238,7 +238,7 @@ async fn local_working_tree_and_cached_remote_feed_the_same_family_pipeline()
     std::fs::remove_dir_all(cache.path())?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(local.dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&local.plan, output.path())
         .await?
     else {
@@ -257,13 +257,13 @@ async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
 -> anyhow::Result<()> {
     use {
         grapharch::publication::{
-            collect::{
+            collectors::scanner::git::{GitMarkdownFile, remote_repository},
+            core::{
                 Collector,
-                git::{GitMarkdownFile, remote_repository},
+                dataset::Dataset,
+                view::RevisionView,
+                writer::GraphWriter,
             },
-            dataset::Dataset,
-            view::RevisionView,
-            writer::GraphWriter,
         },
         oxrdf::NamedNode,
     };
@@ -451,9 +451,8 @@ async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
 async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        collect::{collect_all, git::remote_repository},
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::scanner::git::remote_repository,
+        core::{collect_all, dataset::Dataset, writer::GraphWriter},
     };
     let repo = repository()?;
     std::fs::write(repo.path().join("modules.ttl"),"<urn:module> a <https://spec.edmcouncil.org/fibo/ontology/FND/Utilities/AnnotationVocabulary/Module>; <http://purl.org/dc/terms/hasPart> <urn:ontology> .")?;
@@ -476,7 +475,9 @@ async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
                 &snapshot,
                 oxrdf::Quad::new(
                     oxrdf::NamedNode::new("urn:module")?,
-                    grapharch::publication::term("moduleMember"),
+                    grapharch::publication::core::namespace::term(
+                        "moduleMember"
+                    ),
                     oxrdf::NamedNode::new("urn:ontology")?,
                     oxrdf::GraphName::DefaultGraph
                 )
@@ -492,9 +493,8 @@ async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
 async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        collect::git::{local_repository, remote_repository},
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::scanner::git::{local_repository, remote_repository},
+        core::{dataset::Dataset, writer::GraphWriter},
     };
     let origin = repository()?;
     for i in 1..7 {
@@ -524,7 +524,7 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
         remote_repository(&url, "main", cache.path(), "urn:test:project")
             .await?;
     let read = async |collector: &std::sync::Arc<
-        dyn grapharch::publication::collect::Collector,
+        dyn grapharch::publication::core::Collector,
     >|
            -> anyhow::Result<(usize, Vec<String>)> {
         let dataset = Dataset::memory()?;
@@ -592,9 +592,8 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
 async fn shallow_local_provenance_stops_at_the_recorded_shallow_boundary()
 -> anyhow::Result<()> {
     use grapharch::publication::{
-        collect::git::local_repository,
-        dataset::Dataset,
-        writer::GraphWriter,
+        collectors::scanner::git::local_repository,
+        core::{dataset::Dataset, writer::GraphWriter},
     };
     let origin = repository()?;
     git(origin.path(), &[
@@ -641,22 +640,24 @@ async fn local_origin_paths_are_resolved_from_the_checkout_not_the_process_direc
     git(checkout.path(), &[
         "remote", "add", "origin", &relative,
     ])?;
-    let scan = grapharch::publication::collect::git::local_repository(
-        checkout.path(),
-        "urn:test:project",
-    )
-    .await?;
+    let scan =
+        grapharch::publication::collectors::scanner::git::local_repository(
+            checkout.path(),
+            "urn:test:project",
+        )
+        .await?;
     let expected = url::Url::from_file_path(
         async_fs_io::canonicalize(upstream.path()).await?,
     )
     .unwrap()
     .to_string();
-    let dataset = grapharch::publication::dataset::Dataset::memory()?;
-    let (writer, worker) = grapharch::publication::writer::GraphWriter::spawn(
-        dataset.clone(),
-        8,
-        1024 * 1024,
-    )?;
+    let dataset = grapharch::publication::core::dataset::Dataset::memory()?;
+    let (writer, worker) =
+        grapharch::publication::core::writer::GraphWriter::spawn(
+            dataset.clone(),
+            8,
+            1024 * 1024,
+        )?;
     scan.provenance.collect(&writer).await?;
     drop(writer);
     worker.await??;

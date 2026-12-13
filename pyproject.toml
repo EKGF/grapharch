@@ -9,7 +9,7 @@ description = "Generate documentation websites, specifications, and PDFs from a 
 readme = "packaging/PYPI_README.md"
 requires-python = ">=3.10"
 license = "MIT"
-license-files = ["LICENSE", "packaging/licenses/*.txt", "src/publication/render/fonts/LICENSE*"]
+license-files = ["LICENSE", "packaging/licenses/*.txt", "src/publication/renderers/engine/fonts/LICENSE*"]
 authors = [{name = "Jacobus Geluk", email = "jacobus.geluk@ekgf.org"}]
 keywords = ["documentation", "ontology", "rdf", "specification", "pdf"]
 classifiers = [

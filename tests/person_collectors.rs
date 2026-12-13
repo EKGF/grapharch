@@ -6,9 +6,12 @@ mod family_repository;
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        ontology_family::{self, FamilySource},
-        render::{PublishOutcome, Publisher},
+        app::ontology_family::{
+            FamilySource,
+            {self},
+        },
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     std::{
         collections::BTreeMap,
@@ -242,7 +245,7 @@ async fn orcid_editors_and_github_contributors_render_from_a_restored_kg()
     restored.import(archive).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

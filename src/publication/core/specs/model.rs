@@ -3,7 +3,11 @@
 //! pinned revision.
 use {
     super::route::EditionRoute,
-    crate::publication::{site_issue::SiteIssue, term, view::RevisionView},
+    crate::publication::core::{
+        namespace::term,
+        site_issue::SiteIssue,
+        view::RevisionView,
+    },
     anyhow::{Context, Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
@@ -366,7 +370,7 @@ fn text(term: &Term) -> Result<String> {
 }
 
 fn order(term: &Term) -> Result<u32> {
-    crate::publication::validation::unsigned(term, "specification order")
+    crate::publication::core::validation::unsigned(term, "specification order")
 }
 
 #[cfg(test)]

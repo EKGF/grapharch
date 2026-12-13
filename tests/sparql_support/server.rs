@@ -99,7 +99,9 @@ impl Server {
         self.state.lock().unwrap().transactions.len()
     }
 
-    pub fn config(&self) -> grapharch::publication::dataset::SparqlStoreConfig {
+    pub fn config(
+        &self,
+    ) -> grapharch::publication::core::dataset::SparqlStoreConfig {
         serde_yaml::from_str(&format!(
             "query_endpoint: {}/repositories/test\ntransactions_endpoint: \
              {}/repositories/test/transactions\nhttp:\n  timeout_seconds: 5\n",

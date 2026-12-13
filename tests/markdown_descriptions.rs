@@ -4,9 +4,9 @@ mod definitions_fixture;
 use {
     anyhow::Result,
     grapharch::publication::{
-        dataset::Dataset,
-        ontology_family,
-        render::{PublishOutcome, Publisher},
+        app::ontology_family,
+        core::dataset::Dataset,
+        renderers::registry::{PublishOutcome, Publisher},
     },
     oxrdf::Literal,
     std::path::Path,
@@ -123,7 +123,7 @@ async fn markdown_annotations_render_from_restored_kg_without_duplicate_definiti
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, out.path())
         .await?
     else {
@@ -177,7 +177,7 @@ async fn distinct_selected_markdown_annotations_are_preserved_for_review()
     let built = collect(source.path()).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -210,9 +210,9 @@ async fn malicious_rich_html_is_retained_as_source_and_rejected_at_rendering()
     let built = collect(source.path()).await?;
     let out = tempfile::tempdir()?;
     let error = Publisher::new(built.dataset.clone())
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .with_policy(
-            grapharch::publication::build_policy::BuildPolicy::FailFast,
+            grapharch::publication::core::build_policy::BuildPolicy::FailFast,
         )
         .render(&built.plan, out.path())
         .await
@@ -249,7 +249,7 @@ async fn malicious_rich_html_is_retained_as_source_and_rejected_at_rendering()
 #[tokio::test]
 async fn malicious_rich_html_is_dropped_with_an_issue_in_a_lenient_build()
 -> Result<()> {
-    use grapharch::publication::render::PublishOutcome;
+    use grapharch::publication::renderers::registry::PublishOutcome;
     let source = tempfile::tempdir()?;
     sources(
         source.path(),
@@ -261,7 +261,9 @@ async fn malicious_rich_html_is_dropped_with_an_issue_in_a_lenient_build()
     let out = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) =
         Publisher::new(built.dataset.clone())
-            .with_edition(grapharch::publication::pdf_name::Edition::Default)
+            .with_edition(
+                grapharch::publication::core::pdf_name::Edition::Default,
+            )
             .render(&built.plan, out.path())
             .await?
     else {
@@ -287,9 +289,9 @@ async fn malicious_rich_html_is_dropped_with_an_issue_in_a_lenient_build()
 #[tokio::test]
 async fn owl_documentors_prefer_markdown_over_plain_comments() -> Result<()> {
     use grapharch::publication::{
-        collect::{Collector, RdfFile},
-        document::{Documentor, OwlClassDocumentor},
-        writer::GraphWriter,
+        collectors::rdf::RdfFile,
+        core::{Collector, documentor::Documentor, writer::GraphWriter},
+        documentors::vocabulary::OwlClassDocumentor,
     };
     let root = tempfile::tempdir()?;
     let path = root.path().join("ontology.ttl");
@@ -329,7 +331,7 @@ async fn owl_documentors_prefer_markdown_over_plain_comments() -> Result<()> {
 #[tokio::test]
 async fn single_ontology_front_matter_prefers_the_rich_annotation() -> Result<()>
 {
-    use grapharch::publication::website;
+    use grapharch::publication::app::website;
     let source = tempfile::tempdir()?;
     std::fs::create_dir_all(source.path().join("other/ontology"))?;
     let definition = definitions_fixture::edit_definitions(
@@ -373,7 +375,7 @@ async fn single_ontology_front_matter_prefers_the_rich_annotation() -> Result<()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -390,7 +392,7 @@ async fn single_ontology_front_matter_prefers_the_rich_annotation() -> Result<()
 #[tokio::test]
 async fn rich_term_revisions_reuse_persisted_contributions_when_unrelated_sources_change()
 -> Result<()> {
-    use grapharch::publication::ontology_family::FamilySource;
+    use grapharch::publication::app::ontology_family::FamilySource;
     let root = tempfile::tempdir()?;
     sources(
         root.path(),
@@ -470,7 +472,7 @@ async fn unsafe_links_are_rejected_and_empty_rich_annotations_are_absent()
     let built = collect(unsafe_link.path()).await?;
     let output = tempfile::tempdir()?;
     let error = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::pdf_name::Edition::Default)
+        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await
         .err()

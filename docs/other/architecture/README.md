@@ -44,40 +44,70 @@ The code follows the stages of the
 Resolve publication → Render. Each stage reads and writes the shared dataset;
 no stage calls another stage's components.
 
-| Part | Stages | Contents |
+Today the stages are modules of one crate under `src/publication`; each future
+crate is exactly one module subtree:
+
+| Module | Future crate | Stages | Contents |
+| --- | --- | --- | --- |
+| `core` | `grapharch-core` | Reason | The dataset and shared writer, reasoning, vocabulary, diagnostics, publication definitions and catalogues, the Collector and Documentor contracts, the resolved plan handle, and the read models every stage shares, such as the class-diagram projection and the repository's forge, topics and resources |
+| `collectors::<suite>` | `grapharch-collectors-<suite>` | Collect | Collector suites, which read sources into the dataset |
+| `documentors::<suite>` | `grapharch-documentors-<suite>` | Document | Documentor suites (`ga:Documentor`), which turn collected RDF into fragments |
+| `planner` | `grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and plan |
+| `renderers::<suite>` | `grapharch-renderers-<suite>` | Render | Renderer suites, which write HTML, PDF and other outputs from a resolved plan |
+| `app` | `grapharch` | — | The application: the CLI, builds, galleries, showcases, hosting and the MCP server |
+
+A **suite** holds one or more components of a single kind, never mixed: a
+*collector suite*, a *documentor suite* or a *renderer suite*. Its components
+are variations on a theme that share most of their logic; a suite of one is
+normal. Suite crates have plural names, and their display names always include
+the kind, because themes recur across kinds:
+
+| Suite | Module | Components |
 | --- | --- | --- |
-| `grapharch-core` | Reason | The dataset and shared writer, reasoning, vocabulary, diagnostics, publication definitions and catalogues, the Collector, Documentor and Renderer contracts, and the read models every stage shares |
-| Collector suites | Collect | Collectors, which read sources into the dataset |
-| Documentor suites | Document | Documentors (`ga:Documentor`), which turn collected RDF into fragments |
-| `grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and theme |
-| Renderer suites | Render | Renderers, which write HTML, PDF and other outputs from a resolved plan |
-| `grapharch` | — | The application: the CLI, builds, galleries, showcases, hosting and the MCP server |
+| Markdown Collector Suite | `collectors::markdown` | Authored Markdown and SPARQL pages, MkDocs and mdBook imports, page navigation, ADRs, abbreviations, authored use cases |
+| Image Collector Suite | `collectors::image` | HTTP and local images, and the image references, variants and fragments of authored Markdown |
+| RDF Collector Suite | `collectors::rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
+| Diagram Collector Suite | `collectors::diagram` | PlantUML and Fletcher collectors |
+| Data Collector Suite | `collectors::data` | Data files, data schemas, tabular sources, APIs, Python declarations |
+| Asset Collector Suite | `collectors::asset` | Text downloads and generated publication artifacts |
+| Repository Collector Suite | `collectors::repository` | Repository awareness from Git, the forge and package manifests; repository publications |
+| People Collector Suite | `collectors::people` | ORCID and GitHub contributors |
+| W3C Specification Collector Suite | `collectors::w3c` | Published W3C specifications |
+| Vocabulary Documentor Suite | `documentors::vocabulary` | Annotated terms, term tables, vocabulary references, SKOS, SHACL queries, OWL and SHACL resource documentors |
+| Pages Documentor Suite | `documentors::pages` | Code, Data, dataset, schema, specification and chapter pages |
+| Diagram Documentor Suite | `documentors::diagram` | Fletcher, PlantUML and Mermaid fragments |
+| Maturity Documentor Suite | `documentors::maturity` | Maturity models and their overview |
+| Metadata Documentor Suite | `documentors::metadata` | Native header metadata, scope inclusion of collector uses |
+| Publication Inventory Documentor Suite | `documentors::inventory` | The publication inventory |
+| Use Case Documentor Suite | `documentors::use_cases` | Use cases |
+| Bookshelf Renderer Suite | `renderers::bookshelf` | Module books and the native book workers that compile them |
 
-Dependencies point one way: `grapharch-core` ← collector suites, documentor
-suites, `grapharch-planner` and renderer suites ← `grapharch`. Collectors,
-documentors, the planner and renderers never depend on one another; what they
-share belongs in `grapharch-core`. Tests may use another stage's components as
-fixtures.
+Modules shared by the suites of one kind are not suites and have singular
+names: `collectors::support` (`grapharch-collector-support`),
+`collectors::scanner` (`grapharch-collector-scanner`: Git discovery and
+provenance, configured Git dependencies, umbrella sources, source checkouts and
+the HTML preamble read from a pinned blob), `documentors::support`
+(`grapharch-documentor-support`) and `renderers::engine`
+(`grapharch-render-engine`). The render engine still holds the Website,
+Specification, HTML, Typst, RDF and OWL class diagram writers: they share the
+plan model, markup and the website's link catalogue in mutual dependencies, so
+they become separate suites only once those cycles are broken.
 
-A **suite** is one crate holding one or more components of a single kind,
-never mixed: a *collector suite*, a *documentor suite* or a *renderer suite*.
-Its components are variations on a theme that share most of their logic; a
-suite of one is normal. Suite crates have plural names, and their display
-names always include the kind, because themes recur across kinds:
+Each stage has one registration point that maps a component kind to its suite:
+`collectors::registry` builds every configured collector from its
+`CollectorKind`, and `renderers::registry` (the `Publisher`) maps each
+`Renderer` to a `RendererSuite` and hands it the plan. Adding a component means
+adding its module to a suite and one registry line. The kind enums
+(`CollectorKind`, `DocumentorKind`, `Renderer`) live in `core`.
 
-| Suite | Crate | Components |
-| --- | --- | --- |
-| RDF Collector Suite | `grapharch-collectors-rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
-| Diagram Collector Suite | `grapharch-collectors-diagram` | PlantUML and Fletcher collectors |
-| Specification Renderer Suite | `grapharch-renderers-specification` | Specification, paginated specification and bookshelf renderers |
-
-Helpers shared by the suites of one kind live in a support crate with a
-singular name, such as `grapharch-collector-support` or
-`grapharch-render-engine`; a support crate is not a suite.
-
-The crates are the target layout. Today the stages are modules of one crate
-under `src/publication`: `core`, `collect`, `document`, `plan` and `render`,
-following the same dependency rule.
+Dependencies point one way: `core` ← suites, support modules and the planner ←
+`app`. `core` imports no stage; the planner imports only `core`; a suite
+imports only `core`, its kind's support module and the suites
+`tests/stage_boundaries.rs` allows (the collector registry imports every
+collector suite, the scanner imports the Markdown, Image and RDF collector
+suites, the Markdown suite imports the Image suite, and the renderer registry
+imports the Bookshelf suite). That test enforces the fence; test-only code may
+use another stage's components as fixtures.
 
 ReSpec is a named migration reference; see the [feature compatibility map and
 exact-output acceptance contract](respec-compatibility.md). Authority identity is
