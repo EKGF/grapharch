@@ -3,7 +3,7 @@
    gutters, so the brand, the site title and the content share a left edge. */
 .umbrella-header[data-drawer=open]{max-height:100dvh;overflow-y:auto}
 .theme-ekgf .site-header.umbrella-header{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;height:auto;min-height:0;padding:0;gap:0;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:none}
-.umbrella-header .header-grid{box-sizing:border-box;width:100%;max-width:1440px;margin:0 auto;padding-inline:40px;display:flex;align-items:center;gap:24px}
+.umbrella-header .header-grid{box-sizing:border-box;width:100%;margin:0 auto;display:flex;align-items:center;gap:24px}
 .umbrella-bar{background:var(--chrome);color:var(--muted);font-size:13px;line-height:1}
 .umbrella-bar .header-grid{height:34px;gap:20px}
 .umbrella-header .umbrella-bar .brand-identity{font-size:14px;font-weight:800;letter-spacing:-.01em;gap:6px;color:var(--ink)}
@@ -49,7 +49,7 @@
 .header-drawer-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .header-drawer-toggle:hover{background:var(--soft)}
 html body:has(>.umbrella-header) .page-outline{top:93px;max-height:calc(100dvh - 111px)}
-@media(max-width:1150px){.umbrella-header .header-grid{padding-inline:28px}.site-bar .header-grid{gap:28px}.site-bar-navigation{gap:22px}.umbrella-header .primary-navigation>ul{gap:20px}.project-links{padding-left:22px}}
+@media(max-width:1150px){.site-bar .header-grid{gap:28px}.site-bar-navigation{gap:22px}.umbrella-header .primary-navigation>ul{gap:20px}.project-links{padding-left:22px}}
 /* Narrow screens: one drawer holds the sections, then the parent strip. */
 @media(max-width:1024px){
 .umbrella-header .umbrella-bar{order:2;display:none;border-top:1px solid var(--line)}
@@ -71,7 +71,7 @@ html body:has(>.umbrella-header) .page-outline{top:93px;max-height:calc(100dvh -
 .umbrella-marks{margin-left:auto}
 .umbrella-header .umbrella-bar .brand-identity span{display:inline}
 }
-@media(max-width:760px){.umbrella-header .header-grid{padding-inline:20px}.umbrella-header .site-pdf{display:none}}
+@media(max-width:760px){.umbrella-header .site-pdf{display:none}}
 html[data-color-scheme="dark"] .theme-ekgf .site-header.umbrella-header{background:var(--paper)}
 html[data-color-scheme="dark"] .umbrella-projects>ul{box-shadow:0 12px 32px #00000080}
 @media print{.umbrella-bar,.header-drawer-toggle,.site-bar-navigation{display:none}}
@@ -103,7 +103,7 @@ html body:has(>.umbrella-header) .site-footer-inner{box-sizing:border-box;max-wi
 @media(min-width:1025px){
 .umbrella-header .header-grid{display:grid;grid-template-columns:var(--grid-rail) minmax(0,1fr) auto;column-gap:var(--grid-gap)}
 .umbrella-header .umbrella-bar .brand-identity{grid-column:1;justify-self:start;gap:var(--umbrella-mark-gap);margin-left:var(--rail-text-inset)}
-/* ga:edgeAnchor positions the brand: see ekgf_header_edges.css. */
+/* ga:edgeAnchor positions the brand: see ekgf_site_container.css. */
 .umbrella-header .umbrella-bar .brand-identity img{width:var(--umbrella-mark);height:var(--umbrella-mark)}
 .umbrella-links{grid-column:2}
 .umbrella-marks{grid-column:3;justify-self:end}

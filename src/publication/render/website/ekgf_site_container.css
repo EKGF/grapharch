@@ -1,0 +1,20 @@
+/* The one container every EKGF website shares: the one-row ekgf.org site
+   and the two-level umbrella header of the EKGF documentation and project
+   sites. Header rows, page content and footer all sit in it: at most
+   --grid-max wide, centred, with --grid-gutter inside its edges. A boxed
+   element takes max-width:var(--grid-max) and padding-inline:var(--grid-gutter);
+   a window-wide band (hero gradient, tinted section) takes
+   padding-inline:var(--site-container-inset) so only its content aligns.
+   Line A (--grid-gutter plus --rail-text-inset) lines up the EKGF and
+   OMG/EDMA marks across every EKGF website. A mark's ga:edgeAnchor sets how much of it
+   overhangs the line; --edge-mark and --edge-mark-gap are the brand symbol's
+   size and its gap to the wordmark. */
+html body:is(:has(>.umbrella-header),.ekgf-site),.ekgf-site .repository-header{--grid-max:1440px;--grid-gutter:40px;--rail-text-inset:29px;--site-container-inset:max(var(--grid-gutter),(100% - var(--grid-max)) / 2 + var(--grid-gutter))}
+@media(max-width:1150px){html body:is(:has(>.umbrella-header),.ekgf-site),.ekgf-site .repository-header{--grid-gutter:28px}}
+@media(max-width:760px){html body:is(:has(>.umbrella-header),.ekgf-site),.ekgf-site .repository-header{--grid-gutter:20px}}
+@media(min-width:1025px){
+:is(.umbrella-header .umbrella-bar,.ekgf-site .repository-topbar) .brand-identity[data-edge-anchored]{transform:none;margin-left:calc(var(--rail-text-inset) - (1 - var(--edge-anchor)) * (var(--edge-mark) + var(--edge-mark-gap)))}
+}
+@media(min-width:1440px){
+:is(body.theme-ekgf[data-content-edge-rule] .umbrella-header,.ekgf-site .repository-controls) .identity-mark[data-edge-anchored]{transform:translateX(calc((1 - var(--edge-anchor)) * 100%))}
+}

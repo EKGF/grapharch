@@ -120,7 +120,7 @@ impl Theme {
                     "\n",
                     include_str!("color_scheme.css"),
                     "\n",
-                    include_str!("ekgf_header_edges.css"),
+                    include_str!("ekgf_site_container.css"),
                     "\n",
                     include_str!("ekgf_site.css")
                 )
@@ -135,7 +135,7 @@ impl Theme {
                     "\n",
                     include_str!("umbrella.css"),
                     "\n",
-                    include_str!("ekgf_header_edges.css"),
+                    include_str!("ekgf_site_container.css"),
                     "\n",
                     include_str!("ekgf_edge_rule.css")
                 )
@@ -163,7 +163,7 @@ impl Theme {
                     "\n",
                     include_str!("umbrella.css"),
                     "\n",
-                    include_str!("ekgf_header_edges.css"),
+                    include_str!("ekgf_site_container.css"),
                     "\n",
                     include_str!("ekgf_edge_rule.css")
                 )
@@ -276,3 +276,7 @@ pub(super) const COLOR_TOGGLE: &str =
      aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 \
      2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 \
      5\"/></svg></button>";
+
+#[cfg(test)]
+#[path = "theme_container_tests.rs"]
+mod container_tests;
