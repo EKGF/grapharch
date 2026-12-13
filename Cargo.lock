@@ -126,9 +126,9 @@ checksum = "7c02d123df017efcdfbd739ef81735b36c5ba83ec3c59c80a9d7ecc718f92e50"
 
 [[package]]
 name = "async-fs-io"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "569fa256f124f85dc1cac88a42b1793cb1b3e427f5ab7917ef3228c7c0721e00"
+checksum = "ba786eee16a221b3070e4240ce27bb14d25bf42a183f894dd03cd45fb22a03d8"
 dependencies = [
  "fs2",
  "tempfile",
@@ -3534,9 +3534,9 @@ checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 
 [[package]]
 name = "inference-engine"
-version = "0.1.0-alpha.31"
+version = "0.1.0-alpha.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63b9ec1e186e3e235626253d0204b336fd622ff1d72cb55e7494d5aef2fe15e7"
+checksum = "b61b80baac46b030c6b94964bde1c8b1eb51e1eca5f908cb33343e053b174731"
 dependencies = [
  "datalog-structural-model",
  "rdf-reasoning",
@@ -5214,9 +5214,9 @@ dependencies = [
 
 [[package]]
 name = "rmcp"
-version = "3.12.1"
+version = "3.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd5a841e76c67fd1268613d8117baaf6b021019b07bc152b2dca77865865fc2d"
+checksum = "3649431065fbd379791432dfdf5568c27223f07b1ee12f3f911242c8766f2fe7"
 dependencies = [
  "futures",
  "indexmap",
@@ -5241,9 +5241,9 @@ dependencies = [
 
 [[package]]
 name = "rmcp-macros"
-version = "3.12.1"
+version = "3.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "770b1a7541a18229dcd4a79c60ef01b0ac44b6559cc93bb1b379df1eaf6cffa4"
+checksum = "03d22c4a0b99627a9517664b6d23ca9f641cc0c1aa25a3a48d100056592874fb"
 dependencies = [
  "darling",
  "proc-macro2",
