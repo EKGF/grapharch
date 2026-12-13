@@ -29,8 +29,9 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 @media(min-width:1440px){html body.ekgf-site .repository-controls .identity-mark[data-edge-anchored][style*="--mark-aspect"]{transform:none;margin-right:calc(-1 * (1 - var(--edge-anchor)) * var(--mark-aspect) * var(--identity-mark-height))}}
 @media(min-width:1050px){.ekgf-site .repository-controls .identity-marks{display:flex;align-items:center}}
 
-/* The footer's content sits in the shared container. */
-.ekgf-site .site-footer-inner{max-width:none;padding-inline:var(--site-container-inset)}
+/* The footer's content sits in the shared container, its text on line A as
+   the umbrella footer's. */
+.ekgf-site .site-footer-inner{max-width:none;padding-inline:calc(var(--site-container-inset) + var(--site-text-inset)) var(--site-container-inset)}
 
 /* A landing page spans the window, its hero on the EKGF gradient. */
 .ekgf-site .repository-frame:has(.project-hero-landing){display:block;max-width:none;padding-inline:0}
