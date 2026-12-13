@@ -34,7 +34,7 @@ pub(super) fn events<'a>(
         let code = if language ==
             crate::publication::core::class_diagram_legend::LANGUAGE
         {
-            super::super::class_diagram::html(&source)?
+            crate::publication::renderers::class_diagram::html(&source)?
         } else {
             super::super::code::html(&source, language)?
         };

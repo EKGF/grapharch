@@ -123,9 +123,8 @@ impl Assets {
         if let Some(root) = font_root {
             super::fonts::load(root, &mut fonts, &mut digest).await?;
         }
-        let roboto = include_bytes!(
-            "../../../renderers/engine/website/brand/roboto.ttf"
-        );
+        let roboto =
+            include_bytes!("../../../renderers/website/brand/roboto.ttf");
         digest.update(b"grapharch-bundled-roboto-v1");
         digest.update(Sha256::digest(roboto));
         for font in Font::iter(Bytes::new(roboto.as_slice())) {

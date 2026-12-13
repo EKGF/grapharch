@@ -13,7 +13,7 @@ use {
             specs::EditionRoute,
             writer::ContributionStream,
         },
-        renderers::engine::edition_outline,
+        renderers::specification::edition_outline,
     },
     anyhow::Result,
     async_trait::async_trait,

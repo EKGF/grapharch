@@ -604,7 +604,9 @@ impl Plan {
         if let Some(anchor) = self.link_index.get(&iri) {
             return Ok(anchor.clone());
         }
-        super::class_diagram::validate_external(destination)?;
+        crate::publication::renderers::class_diagram::validate_external(
+            destination,
+        )?;
         Ok(destination.into())
     }
 

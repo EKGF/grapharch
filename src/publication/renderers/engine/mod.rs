@@ -1,12 +1,11 @@
-//! Render engine: the plan model, Markdown and Typst markup, content, the
-//! website, specification, HTML and PDF writers, fonts and assets every
-//! renderer shares. Not a suite.
+//! Render engine: the plan model, Markdown and Typst markup, content entries,
+//! publication identity, Typst compilation, fonts, files, staging, records and
+//! the shared page components every renderer suite builds on. Not a suite.
 
 pub(crate) mod abbreviations;
 pub(crate) mod appendix;
 pub(crate) mod artifact_budget;
 pub(crate) mod callouts;
-pub(crate) mod class_diagram;
 pub(crate) mod code;
 pub(crate) mod collected_images;
 pub(crate) mod companion_contents;
@@ -14,17 +13,14 @@ pub(crate) mod companion_headings;
 pub(crate) mod compile_engine;
 pub(crate) mod content;
 pub(crate) mod content_blocks;
-pub(crate) mod cover;
 pub(crate) mod credit;
 pub(crate) mod credits;
 pub(crate) mod diagnostic_graph;
 pub(crate) mod diagram_notes;
-pub(crate) mod document_metadata;
 pub(crate) mod file_release;
 pub(crate) mod files;
 pub(crate) mod fonts;
 pub(crate) mod footnotes;
-pub(crate) mod html;
 pub(crate) mod identity;
 pub(crate) mod image_data;
 pub(crate) mod image_variants;
@@ -54,21 +50,12 @@ pub(crate) mod record;
 pub(crate) mod site_bar;
 pub(crate) mod site_bar_skin;
 pub(crate) mod site_links;
-pub(crate) mod software_cover;
-pub(crate) mod specification;
 pub(crate) mod staging;
 pub(crate) mod table_captions;
-pub(crate) mod typst;
 pub(crate) mod typst_breaks;
-pub(crate) mod typst_entry;
 pub(crate) mod typst_markdown;
-pub(crate) mod website;
 
-pub(crate) use {
-    model::title as page_title,
-    rdf_publication::RdfPublication,
-    specification::edition_pages::edition_outline,
-};
+pub(crate) use {model::title as page_title, rdf_publication::RdfPublication};
 pub use {
     model::{BookPublication, PublicationManifest},
     publication::{Publication, PublishOutcome, QUALITY_REPORT},

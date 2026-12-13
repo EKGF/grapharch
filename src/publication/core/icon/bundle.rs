@@ -22,7 +22,7 @@ impl IconBundle {
 
     pub(crate) const fn builtin() -> Self {
         Self(include_bytes!(
-            "../../renderers/engine/website/project/icons/sets/icons.bin"
+            "../../renderers/website/project/icons/sets/icons.bin"
         ))
     }
 

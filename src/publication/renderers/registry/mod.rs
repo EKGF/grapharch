@@ -3,12 +3,11 @@
 //! targets that own only their named files.
 
 pub(crate) mod book_entry;
+mod document;
 pub(crate) mod paired_pdf;
 pub(crate) mod pdf_file;
 pub(crate) mod publish;
 pub(crate) mod publisher;
-pub(crate) mod rdf_file;
-pub(crate) mod rdf_plan;
 pub(crate) mod suite;
 
 pub(crate) use book_entry::{

@@ -7,17 +7,15 @@ use {
             diagnostics::{Diagnostic, Severity},
             view::RevisionView,
         },
-        renderers::engine::{
-            content::Entries,
-            identity::metadata,
-            markup::{Markdown, html_escape},
-            model::Plan,
-            specification::pages::{
-                BookContext,
-                Catalog,
-                {self},
+        renderers::{
+            engine::{
+                content::Entries,
+                identity::metadata,
+                markup::{Markdown, html_escape},
+                model::Plan,
             },
-            typst,
+            pdf,
+            specification::pages::{self, BookContext, Catalog},
         },
     },
     anyhow::{Result, ensure},
@@ -249,15 +247,11 @@ pub(in crate::publication::renderers) async fn write(
             .as_bytes(),
         )
         .await?;
-        typst::begin_book(&mut file, plan, &b.title, &[]).await?;
+        pdf::begin_book(&mut file, plan, &b.title, &[]).await?;
         file.flush().await?;
         files.push(b.source.clone());
     }
-    let style =
-        crate::publication::renderers::engine::typst_entry::EntryStyle::read(
-            plan,
-        )
-        .await?;
+    let style = pdf::EntryStyle::read(plan).await?;
     let mut active: Option<(usize, BufWriter<File>)> = None;
     let mut opened = vec![false; books.len()];
     let mut diagram_notes = vec![false; books.len()];
@@ -308,7 +302,7 @@ pub(in crate::publication::renderers) async fn write(
         ensure!(entry.depth > 0, "invalid book chapter depth");
         if entry.first {
             if opened[i] {
-                typst::close(file).await?;
+                pdf::close(file).await?;
             }
             opened[i] = true;
             if root_module && page == b.root {
@@ -361,12 +355,12 @@ pub(in crate::publication::renderers) async fn write(
                 }
             }
             markdown.events =
-                crate::publication::renderers::engine::class_diagram::resolve(
+                crate::publication::renderers::class_diagram::resolve(
                     std::mem::take(&mut markdown.events),
                     book_link,
                 )?;
         }
-        crate::publication::renderers::engine::typst_entry::entry(
+        pdf::entry(
             file,
             plan,
             &entry,
@@ -387,7 +381,7 @@ pub(in crate::publication::renderers) async fn write(
                 .open(stage.join(&b.source))
                 .await?,
         );
-        typst::end(&mut file, opened[i]).await?;
+        pdf::end(&mut file, opened[i]).await?;
         if plan.show_pdf_provenance().await? {
             plan.provenance.typst(&mut file, None).await?;
         }
@@ -794,7 +788,7 @@ async fn catalogue(
         details.push_str("</ol></section>");
     }
     html = html.replace("<footer>", &format!("{details}<footer>"));
-    let controls = include_str!("../engine/specification/search.html").replace(
+    let controls = include_str!("../specification/search.html").replace(
         "Search this specification",
         "Search this bookshelf",
     );
@@ -802,7 +796,7 @@ async fn catalogue(
         "</body>",
         &format!(
             "{controls}<script>{}</script></body>",
-            include_str!("../engine/specification/sidebar.js")
+            include_str!("../specification/sidebar.js")
         ),
     );
     async_fs_io::write_bytes(stage.join("index.html"), (html).as_ref()).await?;

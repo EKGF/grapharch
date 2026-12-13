@@ -24,7 +24,7 @@ legal terms, supply a document identifier, or assert a release status.
 
 | Concern | Maintained source |
 |---|---|
-| Cover metadata, front matter, chapter emission | `src/publication/renderers/engine/typst.rs` |
+| Cover metadata, front matter, chapter emission | `src/publication/renderers/pdf/typst.rs` |
 | Profile style selection and authority accent validation | `src/publication/renderers/engine/typst_style.rs` |
 | Shared typography, cover, running heads, table/code/callout helpers | `src/publication/renderers/engine/typst/theme.typ` |
 | OMG submission presentation overrides | `src/publication/renderers/engine/typst/omg.typ` |

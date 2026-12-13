@@ -323,16 +323,19 @@ impl<'a> Markdown<'a> {
         for (range, alt) in external_images.into_iter().rev() {
             events.splice(range, [Event::Text(alt.into())]);
         }
-        let events = super::class_diagram::resolve(events, |iri| {
-            if let Some(site) = site {
-                let subject = oxrdf::NamedNode::new(iri)?;
-                if let Some(anchor) = plan.content_anchor(&subject) {
-                    return Ok(anchor.to_owned());
+        let events = crate::publication::renderers::class_diagram::resolve(
+            events,
+            |iri| {
+                if let Some(site) = site {
+                    let subject = oxrdf::NamedNode::new(iri)?;
+                    if let Some(anchor) = plan.content_anchor(&subject) {
+                        return Ok(anchor.to_owned());
+                    }
+                    return site.pdf_link(plan, fragment, iri);
                 }
-                return site.pdf_link(plan, fragment, iri);
-            }
-            plan.diagram_link(iri)
-        })?;
+                plan.diagram_link(iri)
+            },
+        )?;
         Ok(Self {
             events,
             base_level,
