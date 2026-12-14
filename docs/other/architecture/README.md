@@ -80,6 +80,12 @@ the kind, because themes recur across kinds:
 | Metadata Documentor Suite | `documentors::metadata` | Native header metadata, scope inclusion of collector uses |
 | Publication Inventory Documentor Suite | `documentors::inventory` | The publication inventory |
 | Use Case Documentor Suite | `documentors::use_cases` | Use cases |
+| Website Renderer Suite | `renderers::website` | Multipage documentation websites: pages, navigation, search, themes, galleries, repository and project sites |
+| Specification Renderer Suite | `renderers::specification` | Standards-style HTML as one document or as component-sized pages with shared family navigation |
+| HTML Renderer Suite | `renderers::html` | One static HTML document of a publication's shared content |
+| PDF Renderer Suite | `renderers::pdf` | The Typst document of a publication, its cover, software cover and document metadata |
+| RDF Renderer Suite | `renderers::rdf` | One file per declared RDF format of an RDF target |
+| OWL Class Diagram Renderer Suite | `renderers::class_diagram` | The fragment renderer that turns class-diagram blocks into linked HTML and Typst figures |
 | Bookshelf Renderer Suite | `renderers::bookshelf` | Module books and the native book workers that compile them |
 
 Modules shared by the suites of one kind are not suites and have singular
@@ -88,10 +94,32 @@ names: `collectors::support` (`grapharch-collector-support`),
 provenance, configured Git dependencies, umbrella sources, source checkouts and
 the HTML preamble read from a pinned blob), `documentors::support`
 (`grapharch-documentor-support`) and `renderers::engine`
-(`grapharch-render-engine`). The render engine still holds the Website,
-Specification, HTML, Typst, RDF and OWL class diagram writers: they share the
-plan model, markup and the website's link catalogue in mutual dependencies, so
-they become separate suites only once those cycles are broken.
+(`grapharch-render-engine`).
+
+Each renderer suite becomes the crate `grapharch-renderers-<suite>`:
+
+| Suite | Module | Future crate |
+| --- | --- | --- |
+| Website Renderer Suite | `renderers::website` | `grapharch-renderers-website` |
+| Specification Renderer Suite | `renderers::specification` | `grapharch-renderers-specification` |
+| HTML Renderer Suite | `renderers::html` | `grapharch-renderers-html` |
+| PDF Renderer Suite | `renderers::pdf` | `grapharch-renderers-pdf` |
+| RDF Renderer Suite | `renderers::rdf` | `grapharch-renderers-rdf` |
+| OWL Class Diagram Renderer Suite | `renderers::class_diagram` | `grapharch-renderers-class-diagram` |
+| Bookshelf Renderer Suite | `renderers::bookshelf` | `grapharch-renderers-bookshelf` |
+
+The render engine holds what several renderer suites share and no writer of
+its own: the plan model and publication manifest, content entries, Markdown
+markup and its HTML and Typst conversions (code, syntaxes, callouts,
+footnotes, table captions, RDF tables, normative keywords), publication
+identity (title, status, release rows, people, authority and logo), page
+routes, the Typst theme, compile engine, PDF standards and fonts, files,
+owned files, staging, records, quality and provenance, image data, and the
+common page components: the site bar, ontology cards, credits, notices,
+diagram notes and PDF download links. The engine reaches a website's link
+catalogue only through its `SiteLinks` trait, which the Website suite
+implements, so a companion PDF can resolve website links without the engine
+or the PDF suite importing the Website suite.
 
 Each stage has one registration point that maps a component kind to its suite:
 `collectors::registry` builds every configured collector from its
@@ -103,11 +131,23 @@ adding its module to a suite and one registry line. The kind enums
 Dependencies point one way: `core` ← suites, support modules and the planner ←
 `app`. `core` imports no stage; the planner imports only `core`; a suite
 imports only `core`, its kind's support module and the suites
-`tests/stage_boundaries.rs` allows (the collector registry imports every
-collector suite, the scanner imports the Markdown, Image and RDF collector
-suites, the Markdown suite imports the Image suite, and the renderer registry
-imports the Bookshelf suite). That test enforces the fence; test-only code may
-use another stage's components as fixtures.
+`tests/stage_boundaries.rs` allows:
+
+- the collector registry imports every collector suite, the scanner imports
+  the Markdown, Image and RDF collector suites, and the Markdown suite imports
+  the Image suite;
+- the renderer registry imports every renderer suite. It also decides what a
+  one-document target writes: the HTML suite's document, the PDF suite's
+  Typst document, or a specification followed by the Typst source of its
+  companion PDF edition;
+- the OWL Class Diagram Renderer Suite sits below the render engine: it
+  imports only `core`, and the engine's Markdown pipeline, the Website and PDF
+  suites and the Bookshelf suite import it to resolve class-diagram blocks;
+- the Bookshelf suite imports the Specification and PDF suites, because each
+  module book is a set of specification pages and a PDF.
+
+No other renderer suite imports another. That test enforces the fence;
+test-only code may use another stage's components as fixtures.
 
 ReSpec is a named migration reference; see the [feature compatibility map and
 exact-output acceptance contract](respec-compatibility.md). Authority identity is

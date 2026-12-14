@@ -1,7 +1,8 @@
 //! The stage fence of `src/publication`, as documented in the architecture's
 //! code layout: `core` imports no stage; collectors, documentors and renderers
 //! import only `core`, their kind's support module and the suites this file
-//! allows; the planner imports only `core`; `app` may import everything.
+//! allows (a suite below its support module imports only `core`); the planner
+//! imports only `core`; `app` may import everything.
 //! Test-only code (`#[cfg(test)]` items and the modules they declare) may use
 //! other stages as fixtures.
 use {
@@ -16,15 +17,35 @@ use {
 
 /// Suite-to-suite imports within one kind, besides the kind's support module
 /// (`support`, or `engine` for renderers) that every suite of the kind may
-/// import. `*` allows every suite of the kind.
+/// import. `*` allows every suite of the kind. Each edge is a declared
+/// allowance:
+///
+/// - each registry builds or hands work to every suite of its kind;
+/// - the collector scanner feeds the Markdown, Image and RDF suites, and the
+///   Markdown suite reads image references;
+/// - the OWL Class Diagram Renderer Suite is a fragment renderer embedded in
+///   every Markdown rendering: the render engine's Markdown pipeline and the
+///   Website, PDF and Bookshelf writers resolve class-diagram blocks with it;
+/// - the Bookshelf suite composes each module book from the Specification
+///   suite's pages and the PDF suite's Typst document.
 const SUITE_EDGES: &[(&str, &str, &str)] = &[
     ("collectors", "registry", "*"),
     ("collectors", "scanner", "image"),
     ("collectors", "scanner", "markdown"),
     ("collectors", "scanner", "rdf"),
     ("collectors", "markdown", "image"),
-    ("renderers", "registry", "bookshelf"),
+    ("renderers", "registry", "*"),
+    ("renderers", "engine", "class_diagram"),
+    ("renderers", "website", "class_diagram"),
+    ("renderers", "pdf", "class_diagram"),
+    ("renderers", "bookshelf", "class_diagram"),
+    ("renderers", "bookshelf", "specification"),
+    ("renderers", "bookshelf", "pdf"),
 ];
+
+/// Suites below their kind's support module: the support module imports
+/// them, so they import only `core`.
+const BELOW_SUPPORT: &[(&str, &str)] = &[("renderers", "class_diagram")];
 
 const KINDS: &[&str] = &["collectors", "documentors", "renderers"];
 
@@ -64,10 +85,13 @@ impl Place {
         match self.stage.as_str() {
             "core" | "planner" => self.stage == target.stage,
             kind => {
+                let below =
+                    BELOW_SUPPORT.contains(&(kind, self.suite.as_str()));
                 target.stage == kind &&
                     (target.suite.is_empty() ||
                         (target.suite == self.support() &&
-                            self.suite != self.support()) ||
+                            self.suite != self.support() &&
+                            !below) ||
                         SUITE_EDGES.iter().any(
                             |(edge_kind, from, to)| {
                                 *edge_kind == kind &&

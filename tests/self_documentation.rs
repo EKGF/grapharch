@@ -394,15 +394,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         (
             &[("data-color-scheme-controller", "")][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/engine/website/color_scheme.js"
+                "../src/publication/renderers/website/color_scheme.js"
             ))
             .trim(),
         ),
         (
             &[("data-sidebar-prepaint", "")][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/engine/website/sidebar-prepaint.\
-                 js"
+                "../src/publication/renderers/website/sidebar-prepaint.js"
             ))
             .trim(),
         ),
@@ -410,14 +409,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         (
             &[][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/engine/website/nav.js"
+                "../src/publication/renderers/website/nav.js"
             ))
             .trim(),
         ),
         (
             &[("data-back-to-top", "")][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/engine/website/back_to_top.js"
+                "../src/publication/renderers/website/back_to_top.js"
             ))
             .trim(),
         ),
@@ -428,13 +427,11 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     ],);
     assert_eq!(
         tokio::fs::read_to_string(site.join("search.js")).await?,
-        include_str!("../src/publication/renderers/engine/website/search.js")
+        include_str!("../src/publication/renderers/website/search.js")
     );
     assert_eq!(
         tokio::fs::read_to_string(site.join("sidebar-resize.js")).await?,
-        include_str!(
-            "../src/publication/renderers/engine/website/sidebar-resize.js"
-        )
+        include_str!("../src/publication/renderers/website/sidebar-resize.js")
     );
 
     let guide = tokio::fs::read_to_string(

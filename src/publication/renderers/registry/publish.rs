@@ -5,19 +5,17 @@ use {
     crate::publication::renderers::{
         bookshelf::shelf as bookshelf,
         engine::{
-            content,
-            cover,
             files::{
                 Ticket,
                 {self},
             },
-            html,
             model::Plan,
-            specification,
             staging::Staging,
-            typst,
-            website,
         },
+        html,
+        pdf,
+        specification,
+        website,
     },
     anyhow::{Result, ensure},
     std::path::PathBuf,
@@ -53,8 +51,8 @@ impl Publisher {
                 plan.renderer.as_str(),
                 "typst" | "specification" | "bookshelf"
             ) {
-                let theme = typst::theme(plan).await?;
-                cover::write_logo(plan, &theme, &stage.path).await?
+                let theme = pdf::theme(plan).await?;
+                pdf::write_logo(plan, &theme, &stage.path).await?
             } else {
                 None
             };
@@ -93,7 +91,8 @@ impl Publisher {
             } else if let Some((_, catalog)) = &website_files {
                 diagnostics.extend(catalog.issues()?);
             } else {
-                let rendered = content::write(plan, &stage.path).await?;
+                let rendered =
+                    RendererSuite::write_document(plan, &stage.path).await?;
                 diagnostics.extend(
                     rendered
                         .into_iter()

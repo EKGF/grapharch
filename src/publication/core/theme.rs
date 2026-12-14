@@ -15,7 +15,7 @@ pub(crate) use {
     keyword_style::KeywordStyle,
     lineage::Lineage,
     pdf::PdfTheme,
-    values::boolean,
+    values::{boolean, quote},
 };
 #[cfg(test)]
 pub(crate) use {pdf::catalogue_typst, tokens::TOKENS};

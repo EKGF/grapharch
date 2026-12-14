@@ -1,6 +1,6 @@
 //! Shared source-owned contributor ordering for visible metadata and PDFs.
 use {
-    super::{model::Plan, specification::metadata::explicit_title},
+    super::{identity::metadata::explicit_title, model::Plan},
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
 };

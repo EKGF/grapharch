@@ -11,9 +11,9 @@
 //! a person already listed in the header has exactly that name.
 use {
     super::{
+        identity::metadata::explicit_title,
         model::Plan,
         people::{Person, family_name},
-        specification::metadata::explicit_title,
     },
     crate::publication::core::{namespace::term, orcid::OrcidId},
     anyhow::{Result, bail, ensure},

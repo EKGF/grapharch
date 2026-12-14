@@ -8,20 +8,23 @@ use {
             resolved_plan::ResolvedPlan,
             view::RevisionView,
         },
-        renderers::engine::{
-            collected_images,
-            compile_engine as engine,
-            files::{
-                Ticket,
-                {self},
+        renderers::{
+            engine::{
+                collected_images,
+                compile_engine as engine,
+                files::{
+                    Ticket,
+                    {self},
+                },
+                model::Plan,
+                record,
+                site_bar::{
+                    SiteBar,
+                    {self},
+                },
+                site_bar_skin::SiteBarSkin,
             },
-            model::Plan,
-            record,
-            site_bar::{
-                SiteBar,
-                {self},
-            },
-            site_bar_skin::SiteBarSkin,
+            rdf::RdfRenderer,
         },
     },
     anyhow::{Result, ensure},
@@ -215,7 +218,9 @@ impl Publisher {
                 .renderer(&handle.id)
                 .await?;
         if RendererSuite::of(renderer) == RendererSuite::Rdf {
-            return self.run_rdf(handle, root, job).await;
+            return RdfRenderer::new(self.dataset.clone(), self.policy)
+                .run(handle, root, job)
+                .await;
         }
         let mut plan = Plan::read(self.dataset.clone(), handle).await?;
         plan.policy = self.policy;

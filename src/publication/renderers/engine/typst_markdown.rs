@@ -310,7 +310,7 @@ pub(in crate::publication::renderers) fn convert(
                         output.push_str(&if code_language == crate::publication::core::content_blocks::LANGUAGE {
                             containers.typst(&source)?
                         } else if code_language == crate::publication::core::class_diagram_legend::LANGUAGE {
-                            super::class_diagram::typst(&source)?
+                            crate::publication::renderers::class_diagram::typst(&source)?
                         } else { super::code::typst(&source, code_language)? });
                         if code_language ==
                             crate::publication::core::content_blocks::LANGUAGE

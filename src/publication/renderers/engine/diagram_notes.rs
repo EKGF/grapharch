@@ -13,14 +13,6 @@ pub(in crate::publication::renderers) fn contains(
 ) -> bool {
     format == "text/markdown" && Parser::new_ext(body, crate::publication::core::markdown::options()).any(|event| matches!(event, Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) if matches!(info.as_ref(), crate::publication::core::class_diagram_legend::LANGUAGE)))
 }
-pub(in crate::publication::renderers) fn reference_html() -> &'static str {
-    "<sup><a role=\"doc-noteref\" aria-label=\"Diagram interpretation note\" \
-     href=\"#grapharch-diagram-note\">[1]</a></sup>"
-}
-pub(in crate::publication::renderers) fn reference_typst() -> &'static str {
-    "#if ga-diagram-note [#align(right)[#text(size: \
-     7pt)[#link(label(\"grapharch-diagram-note\"))[Diagram note]]]]\n"
-}
 pub(in crate::publication::renderers) fn html() -> String {
     format!(
         "<section id=\"{ID}\" role=\"doc-endnotes\" \

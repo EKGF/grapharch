@@ -10,7 +10,7 @@ pub fn assert_specification_scripts(html: &str) {
     assert_scripts_against(
         html,
         include_str!(
-            "../../src/publication/renderers/engine/specification/sidebar.js"
+            "../../src/publication/renderers/specification/sidebar.js"
         ),
     );
 }

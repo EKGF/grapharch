@@ -3,7 +3,7 @@
 //! Typst source and notices live in the output root's coordination area, so
 //! the shared directory holds only published PDFs.
 use {
-    super::{Publication, PublishOutcome, Publisher},
+    super::{Publication, PublishOutcome, Publisher, suite::RendererSuite},
     crate::publication::renderers::engine::{
         compile_engine as engine,
         model::Plan,
@@ -40,20 +40,15 @@ impl Publisher {
         async_fs_io::create_dir(&stage).await?;
         let result = async {
             let mut files = plan.images.write(plan, &stage).await?;
-            let theme =
-                crate::publication::renderers::engine::typst::theme(plan)
-                    .await?;
+            let theme = crate::publication::renderers::pdf::theme(plan).await?;
             files.extend(
-                crate::publication::renderers::engine::cover::write_logo(
+                crate::publication::renderers::pdf::write_logo(
                     plan, &theme, &stage,
                 )
                 .await?,
             );
             let diagnostics =
-                crate::publication::renderers::engine::content::write(
-                    plan, &stage,
-                )
-                .await?;
+                RendererSuite::write_document(plan, &stage).await?;
             let pdf = self.compile(&stage).await?;
             async_fs_io::write_bytes(stage.join(&name), (pdf).as_ref()).await?;
             files.push(
@@ -121,7 +116,7 @@ impl Publisher {
     pub(in crate::publication::renderers) async fn compile_website_pdf(
         &self,
         plan: &Plan,
-        catalog: &crate::publication::renderers::engine::website::Catalog,
+        catalog: &crate::publication::renderers::website::Catalog,
         site_stage: &Path,
     ) -> Result<Vec<u8>> {
         let stage =
@@ -131,16 +126,14 @@ impl Publisher {
             .await?;
         let result = async {
             plan.images.write(plan, &stage.path).await?;
-            let theme =
-                crate::publication::renderers::engine::typst::theme(plan)
-                    .await?;
-            crate::publication::renderers::engine::cover::write_logo(
+            let theme = crate::publication::renderers::pdf::theme(plan).await?;
+            crate::publication::renderers::pdf::write_logo(
                 plan,
                 &theme,
                 &stage.path,
             )
             .await?;
-            crate::publication::renderers::engine::content::write_typst(
+            crate::publication::renderers::pdf::write(
                 plan,
                 &stage.path,
                 &plan.quality,
