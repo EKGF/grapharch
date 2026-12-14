@@ -1,4 +1,4 @@
-use grapharch::publication::renderers::registry::typst_source;
+use grapharch::registry::renderers::typst_source;
 #[path = "support/definitions.rs"]
 mod definitions;
 #[path = "support/family_repository.rs"]
@@ -8,13 +8,18 @@ mod revision_fixture;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::{revision_build::TargetSelection, showcases},
-        collectors::rdf::RdfFile,
-        core::{Collector, collect_all, dataset::Dataset, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::Publisher,
+        registry::renderers::Publisher,
     },
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        collect_all,
+        dataset::Dataset,
+        writer::GraphWriter,
+    },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
 };
@@ -98,9 +103,8 @@ ex:omg-authority a <https://ekgf.org/ontology/artifact-governance#Authority> ; <
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publications = showcases::publish(
-        &Publisher::new(restored).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output,
     )
@@ -226,9 +230,8 @@ ex:edition-links a ga:MetadataRow ; ga:order 3 ; ga:field "custom" ;
     source.close()?;
     let output = tempfile::tempdir()?;
     showcases::publish(
-        &Publisher::new(dataset).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output.path(),
     )

@@ -9,7 +9,7 @@ mod revision_fixture;
 
 use {
     anyhow::{Result, ensure},
-    grapharch::publication::app::hosting,
+    grapharch::app::hosting,
     oxrdf::Quad,
     oxrdfio::{JsonLdProfileSet, RdfFormat, RdfParser},
     rdf_targets::{TARGETS, build},
@@ -255,9 +255,9 @@ async fn rdf_targets_without_negotiation_package_for_files_only_hosting()
 #[tokio::test]
 async fn republishing_withdraws_formats_a_target_no_longer_declares()
 -> Result<()> {
-    use grapharch::publication::{
+    use grapharch::{
         app::revision_build::TargetSelection,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     };
     let mut fixture = RevisionFixture::new(Path::new("examples/dprod"))?;
     fixture.edit_definitions(|definitions| {

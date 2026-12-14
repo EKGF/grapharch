@@ -1,8 +1,8 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
 };
 
@@ -75,10 +75,10 @@ async fn check_navigation(with_index: bool) -> Result<()> {
     let archive = output.path().join("graph.nq");
     built.dataset.export(archive.clone()).await?;
     source.close()?;
-    let dataset = grapharch::publication::core::dataset::Dataset::memory()?;
+    let dataset = grapharch_core::dataset::Dataset::memory()?;
     dataset.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -170,7 +170,7 @@ async fn excluded_generated_sources_do_not_enter_navigation_discovery()
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(site) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

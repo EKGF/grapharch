@@ -1,8 +1,8 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
 };
 
@@ -57,9 +57,7 @@ async fn ekgf_products_share_the_same_community_shell() -> Result<()> {
         .await?;
         let PublishOutcome::Published(publication) =
             Publisher::new(built.dataset)
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
                 .render(&built.plan, output.path())
                 .await?
         else {
@@ -202,10 +200,10 @@ async fn authored_landing_and_documentation_share_one_theme() -> Result<()> {
     let archive = output.path().join("graph.nq");
     built.dataset.export(archive.clone()).await?;
     source.close()?;
-    let dataset = grapharch::publication::core::dataset::Dataset::memory()?;
+    let dataset = grapharch_core::dataset::Dataset::memory()?;
     dataset.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

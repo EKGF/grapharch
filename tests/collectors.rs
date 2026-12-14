@@ -1,11 +1,7 @@
 use {
-    grapharch::publication::{
-        collectors::{
-            markdown::{MarkdownFile, SparqlFile},
-            rdf::RdfFile,
-        },
-        core::{Collector, dataset::Dataset, writer::GraphWriter},
-    },
+    grapharch_collectors_markdown::{MarkdownFile, SparqlFile},
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
     oxigraph::model::{GraphName, Literal, NamedNode, Quad},
 };
 

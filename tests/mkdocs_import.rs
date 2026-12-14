@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::quick_build::BuildRequest,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 #[tokio::test]
@@ -26,8 +26,7 @@ async fn mkdocs_nested_navigation_survives_source_removal() -> Result<()> {
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
@@ -40,7 +39,7 @@ async fn mkdocs_nested_navigation_survives_source_removal() -> Result<()> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -106,9 +105,7 @@ async fn mkdocs_rejects_unsupported_execution_and_invalid_paths() -> Result<()>
         let result = BuildRequest {
             source:  source.path().to_owned(),
             output:  source.path().join("output"),
-            options:
-                grapharch::publication::app::quick_build::BuildOptions::offline(
-                ),
+            options: grapharch::app::quick_build::BuildOptions::offline(),
         }
         .collect()
         .await;
@@ -147,13 +144,12 @@ async fn mkdocs_native_metadata_and_default_directory_navigation() -> Result<()>
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -211,14 +207,13 @@ async fn mkdocs_snippets_and_abbreviation_dictionary_use_explicit_roots()
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
     source.close()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -259,9 +254,7 @@ async fn explicit_grapharch_configuration_precedes_mkdocs_even_when_invalid()
         let result = BuildRequest {
             source:  source.path().to_owned(),
             output:  source.path().join("output"),
-            options:
-                grapharch::publication::app::quick_build::BuildOptions::offline(
-                ),
+            options: grapharch::app::quick_build::BuildOptions::offline(),
         }
         .collect()
         .await;
@@ -299,13 +292,12 @@ async fn mkdocs_navigation_anchors_and_source_boundary_are_checked()
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -325,8 +317,7 @@ async fn mkdocs_navigation_anchors_and_source_boundary_are_checked()
     let error = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await
@@ -368,13 +359,12 @@ async fn mkdocs_reads_native_dot_pages_hints_without_python() -> Result<()> {
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -393,8 +383,7 @@ async fn mkdocs_reads_native_dot_pages_hints_without_python() -> Result<()> {
     let result = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await;

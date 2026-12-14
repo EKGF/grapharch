@@ -1,8 +1,8 @@
-use grapharch::publication::{
-    collectors::rdf::RdfFile,
-    core::{Collector, dataset::Dataset, writer::GraphWriter},
-    planner::{assembly::Assembler, plan::TargetPlanner},
-    renderers::registry::{PublishOutcome, Publisher},
+use {
+    grapharch::registry::renderers::{PublishOutcome, Publisher},
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
 };
 
 #[tokio::test]
@@ -35,7 +35,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
             .await?;
     }
     let documentor =
-        grapharch::publication::documentors::vocabulary::AnnotatedTermDocumentor::new(
+        grapharch_documentors_vocabulary::AnnotatedTermDocumentor::new(
             dataset.clone(),
             dataset.snapshot_for("urn:specification:project").await?,
             "urn:specification:project",
@@ -45,7 +45,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
             std::sync::Arc::new(std::collections::HashSet::new()),
         )?
         .with_source_annotations();
-    use grapharch::publication::core::documentor::Documentor;
+    use grapharch_core::documentor::Documentor;
     documentor.document(&writer).await?;
     let revision = Assembler::new(dataset.clone())
         .assemble("urn:specification:project")
@@ -86,7 +86,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     source.close()?;
     let current_output = tempfile::tempdir()?;
     let PublishOutcome::Published(corrected) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&current, current_output.path())
         .await?
     else {
@@ -102,9 +102,7 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     );
     let PublishOutcome::Published(publication) =
         Publisher::new(restored.clone())
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .render(&plan, output.path())
             .await?
     else {
@@ -165,16 +163,22 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
         )
         .find(|link| {
             link.text().collect::<String>() ==
-                format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
+                format!(
+                    "GraphArch {}",
+                    grapharch_render_engine::generator_build::BUILD_LABEL
+                )
         })
         .expect("versioned generator credit");
     assert_eq!(
         credit.text().collect::<String>(),
-        format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
+        format!(
+            "GraphArch {}",
+            grapharch_render_engine::generator_build::BUILD_LABEL
+        )
     );
     assert_eq!(
         credit.value().attr("title"),
-        Some(env!("GRAPHARCH_BUILD_DETAILS"))
+        Some(grapharch_render_engine::generator_build::BUILD_DETAILS)
     );
     let report = document
         .select(&scraper::Selector::parse("#quality-issues").unwrap())
@@ -308,7 +312,7 @@ async fn selected_quality_scope_excludes_unpublished_resources()
     source.close()?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {

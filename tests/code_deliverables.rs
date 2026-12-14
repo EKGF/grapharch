@@ -3,10 +3,8 @@
 //! page per deliverable.
 use {
     anyhow::Result,
-    grapharch::publication::{
-        app::quick_build::{BuildOptions, BuildRequest},
-        core::dataset::Dataset,
-    },
+    grapharch::app::quick_build::{BuildOptions, BuildRequest},
+    grapharch_core::dataset::Dataset,
     std::path::{Path, PathBuf},
     tokio::{fs, process::Command},
 };

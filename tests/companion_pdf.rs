@@ -14,11 +14,11 @@ mod site_fixture;
 
 use {
     anyhow::{Context, Result, ensure},
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::pdf_name::Edition,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::pdf_name::Edition,
     pdf::PdfFacts,
     pdf_pages::{PageText, PdfPages},
     site_fixture::{Built, build_prepared, page, prepare},

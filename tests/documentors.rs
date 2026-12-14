@@ -1,15 +1,13 @@
 use {
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            documentor::Documentor,
-            namespace::term,
-            writer::GraphWriter,
-        },
-        documentors::vocabulary::OwlClassDocumentor,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        documentor::Documentor,
+        namespace::term,
+        writer::GraphWriter,
     },
+    grapharch_documentors_vocabulary::OwlClassDocumentor,
     oxrdf::{GraphName, NamedNode, Quad},
 };
 
@@ -43,7 +41,7 @@ async fn owl_class_documentor_generates_source_linked_fragments_without_book_map
             )
             .await?
     );
-    let view = grapharch::publication::core::view::RevisionView::new(
+    let view = grapharch_core::view::RevisionView::new(
         dataset.clone(),
         output.clone(),
     );

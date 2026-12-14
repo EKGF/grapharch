@@ -15,10 +15,9 @@ from pathlib import Path
 
 SOURCE = (
     Path(__file__).resolve().parents[1]
+    / "crates"
+    / "grapharch-core"
     / "src"
-    / "publication"
-    / "renderers"
-    / "engine"
     / "fonts"
 )
 

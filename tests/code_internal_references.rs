@@ -3,17 +3,17 @@
 use {anyhow::Result, std::path::Path, tokio::fs};
 
 const MODULES: &[&str] = &[
-    "core/dataset/backend/remote/quads",
-    "core/class_diagram/expression/read",
-    "documentors/support/namespace_bindings",
-    "documentors/support/source_prefixes",
-    "core/markdown_outline",
-    "app/quick_build/ontology_membership",
-    "app/quick_build/pdf_grouping",
-    "core/reference",
-    "core/reference/namespace_target",
-    "core/stable_route",
-    "core/vendored",
+    "crates/grapharch-core/src/dataset/backend/remote/quads",
+    "crates/grapharch-core/src/class_diagram/expression/read",
+    "crates/grapharch-documentor-support/src/namespace_bindings",
+    "crates/grapharch-documentor-support/src/source_prefixes",
+    "crates/grapharch-core/src/markdown_outline",
+    "src/app/quick_build/ontology_membership",
+    "src/app/quick_build/pdf_grouping",
+    "crates/grapharch-core/src/reference",
+    "crates/grapharch-core/src/reference/namespace_target",
+    "crates/grapharch-core/src/stable_route",
+    "crates/grapharch-core/src/vendored",
 ];
 
 /// Use the repository's own module-level documentation. The notes refer to
@@ -33,7 +33,7 @@ async fn implementation_notes_render_without_broken_code_links() -> Result<()> {
         "# Implementation notes\n",
     )
     .await?;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/publication");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut library = String::new();
     for module in MODULES {
         let name = module.rsplit('/').next().unwrap();

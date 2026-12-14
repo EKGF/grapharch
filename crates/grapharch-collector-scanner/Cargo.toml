@@ -1,0 +1,38 @@
+[package]
+name = "grapharch-collector-scanner"
+description = "GraphArch repository scanner: Git discovery and provenance, configured Git dependencies, umbrella sources and source checkouts"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-collector-support.workspace = true
+grapharch-collectors-image.workspace = true
+grapharch-collectors-markdown.workspace = true
+grapharch-collectors-rdf.workspace = true
+grapharch-core.workspace = true
+async-fs-io.workspace = true
+oxrdf.workspace = true
+oxrdfio.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+url.workspace = true
+percent-encoding.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+gix.workspace = true
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+pulldown-cmark.workspace = true
+scraper.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

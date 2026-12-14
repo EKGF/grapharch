@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 const CONFIG: &str = r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:target <urn:t>. <urn:t> a ga:Target;ga:scope <urn:s>;ga:profile <urn:f>;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site". <urn:s> a ga:Scope. <urn:f> a ga:Profile. <urn:section> ga:routeAlias "old/section/"."#;
 #[tokio::test]
@@ -29,7 +29,7 @@ async fn aliases_redirect_to_retained_page_sections_without_sources()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, out.path())
         .await?
     else {
@@ -69,28 +69,25 @@ async fn unsafe_and_colliding_aliases_fail_before_publication() -> Result<()> {
         .await?;
         let config = input.path().join("project.ttl");
         async_fs_io::write_bytes(&config, (CONFIG).as_ref()).await?;
-        let error = match website::collect(
-            input.path(),
-            &config,
-            "urn:p",
-            "urn:t",
-            2,
-        )
-        .await
-        {
-            Err(error) => error,
-            Ok(built) => Publisher::new(built.dataset)
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
-                .render(&built.plan, output.path())
+        let error =
+            match website::collect(input.path(), &config, "urn:p", "urn:t", 2)
                 .await
-                .err()
-                .expect("unsafe alias must fail"),
-        };
+            {
+                Err(error) => error,
+                Ok(built) => {
+                    Publisher::new(built.dataset)
+                        .with_edition(
+                            grapharch_core::pdf_name::Edition::Default,
+                        )
+                        .with_edition(
+                            grapharch_core::pdf_name::Edition::Default,
+                        )
+                        .render(&built.plan, output.path())
+                        .await
+                        .err()
+                        .expect("unsafe alias must fail")
+                },
+            };
         assert!(
             format!("{error:#}").contains(expected),
             "{error:#}"

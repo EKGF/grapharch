@@ -1,0 +1,24 @@
+[package]
+name = "grapharch-renderers-pdf"
+description = "GraphArch PDF Renderer Suite: the Typst document, cover and metadata of a PDF publication"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-render-engine.workspace = true
+grapharch-renderers-class-diagram.workspace = true
+async-fs-io.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+typst.workspace = true
+chrono.workspace = true
+pulldown-cmark.workspace = true

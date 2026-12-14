@@ -3,7 +3,7 @@
 //! warnings, and nothing named by the configuration is executed.
 use {
     anyhow::Result,
-    grapharch::publication::app::quick_build::BuildRequest,
+    grapharch::app::quick_build::BuildRequest,
     std::path::Path,
 };
 
@@ -35,8 +35,7 @@ async fn collects(configuration: &str) -> Result<()> {
     BuildRequest {
         source:  root.to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;

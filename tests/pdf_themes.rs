@@ -1,9 +1,9 @@
 //! House styles are IRI-identified theme resources with declarative tokens.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::showcases,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
 };
 
@@ -53,7 +53,7 @@ async fn edition(
     renderer: &str,
 ) -> Result<(
     Publisher,
-    Vec<grapharch::publication::core::resolved_plan::ResolvedPlan>,
+    Vec<grapharch_core::resolved_plan::ResolvedPlan>,
 )> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -78,7 +78,7 @@ async fn edition(
     let (dataset, plans) = showcases::specification(&path).await?;
     source.close()?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     Ok((publisher, plans))
 }
 

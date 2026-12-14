@@ -1,0 +1,19 @@
+[package]
+name = "grapharch-documentors-inventory"
+description = "GraphArch Publication Inventory Documentor Suite"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_yaml.workspace = true

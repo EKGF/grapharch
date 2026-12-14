@@ -3,10 +3,8 @@ mod recorded_images;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::markdown::MarkdownFile,
-        core::{Collector, dataset::Dataset, writer::GraphWriter},
-    },
+    grapharch_collectors_markdown::MarkdownFile,
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
     oxrdf::Term,
 };
 
@@ -84,7 +82,7 @@ async fn regular_markdown_records_deduplicable_image_inputs_without_fetching_the
 <urn:test:images> a ga:RemoteImageSource ; ga:hostPattern "example.org" .
 "#,
     )?;
-    grapharch::publication::collectors::rdf::RdfFile::new(
+    grapharch_collectors_rdf::RdfFile::new(
         "urn:test:project",
         "urn:collector:configuration",
         configuration,
@@ -93,23 +91,22 @@ async fn regular_markdown_records_deduplicable_image_inputs_without_fetching_the
     .await?;
     let calls = std::sync::atomic::AtomicUsize::new(0);
     let recorded = tempfile::tempdir()?;
-    let work =
-        grapharch::publication::collectors::image::http_image_collectors_with_factory(
-            &dataset,
-            "urn:test:project",
-            &|project, request| {
-                calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                recorded_images::collector(recorded.path(), project, request)
-            },
-        )
-        .await?;
+    let work = grapharch_collectors_image::http_image_collectors_with_factory(
+        &dataset,
+        "urn:test:project",
+        &|project, request| {
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            recorded_images::collector(recorded.path(), project, request)
+        },
+    )
+    .await?;
     assert_eq!(
         calls.load(std::sync::atomic::Ordering::SeqCst),
         1,
         "two pages must create one specialized image collector input"
     );
     assert_eq!(work.len(), 1);
-    grapharch::publication::core::collect_all(work, &writer, 2).await?;
+    grapharch_core::collect_all(work, &writer, 2).await?;
     drop(writer);
     worker.await??;
     Ok(())
@@ -133,18 +130,18 @@ struct Published {
 async fn publish_shared_image(profile: &str) -> Result<Published> {
     publish_shared_image_with(
         profile,
-        grapharch::publication::core::build_policy::BuildPolicy::Lenient,
+        grapharch_core::build_policy::BuildPolicy::Lenient,
     )
     .await
 }
 
 async fn publish_shared_image_with(
     profile: &str,
-    policy: grapharch::publication::core::build_policy::BuildPolicy,
+    policy: grapharch_core::build_policy::BuildPolicy,
 ) -> Result<Published> {
-    use grapharch::publication::{
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+    use {
+        grapharch::registry::renderers::{PublishOutcome, Publisher},
+        grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     };
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
@@ -192,7 +189,7 @@ async fn publish_shared_image_with(
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_policy(policy);
     let PublishOutcome::Published(site) =
         publisher.render(&built.plan, output.path()).await?
@@ -297,7 +294,7 @@ async fn remote_images_of_hosts_not_on_the_allowlist_are_not_loaded()
 async fn fail_fast_builds_stop_at_a_disallowed_remote_image() {
     let error = publish_shared_image_with(
         "",
-        grapharch::publication::core::build_policy::BuildPolicy::FailFast,
+        grapharch_core::build_policy::BuildPolicy::FailFast,
     )
     .await
     .err()

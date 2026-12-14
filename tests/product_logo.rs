@@ -1,11 +1,11 @@
 use {
     anyhow::Result,
     base64::{Engine, engine::general_purpose::STANDARD},
-    grapharch::publication::{
+    grapharch::{
         app::showcases,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     sha2::{Digest, Sha256},
 };
 
@@ -42,7 +42,7 @@ ex:logo-chunk ga:order 0 ; ga:base64 "{}" .
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -82,9 +82,9 @@ ex:logo-chunk ga:order 0 ; ga:base64 "{}" .
 #[tokio::test]
 async fn explicit_git_image_collection_retains_pinned_jpeg_bytes_and_provenance()
 -> Result<()> {
-    use grapharch::publication::{
-        collectors::scanner::git::remote_repository,
-        core::writer::GraphWriter,
+    use {
+        grapharch_collector_scanner::git::remote_repository,
+        grapharch_core::writer::GraphWriter,
     };
     let source = tempfile::tempdir()?;
     let cache = tempfile::tempdir()?;
@@ -140,7 +140,7 @@ async fn explicit_git_image_collection_retains_pinned_jpeg_bytes_and_provenance(
     collector.collect(&writer).await?;
     drop(writer);
     worker.await??;
-    let view = grapharch::publication::core::view::RevisionView::new(
+    let view = grapharch_core::view::RevisionView::new(
         dataset.clone(),
         dataset.snapshot_for("urn:logo:project").await?,
     );
@@ -192,7 +192,7 @@ ex:logo-chunk ga:order 0 ; ga:base64 "{}" .
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;
     let error = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await
         .err()

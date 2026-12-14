@@ -1,0 +1,299 @@
+//! The reusable publication runtime: schedules renders of resolved plans and
+//! hands each to the renderer suite that writes it.
+use {
+    super::{PublishOutcome, paired_pdf, suite::RendererSuite},
+    anyhow::{Result, ensure},
+    grapharch_core::{
+        dataset::Dataset,
+        resolved_plan::ResolvedPlan,
+        view::RevisionView,
+    },
+    grapharch_render_engine::{
+        collected_images,
+        compile_engine as engine,
+        files::{
+            Ticket,
+            {self},
+        },
+        model::Plan,
+        record,
+        site_bar::{
+            SiteBar,
+            {self},
+        },
+        site_bar_skin::SiteBarSkin,
+    },
+    grapharch_renderers_rdf::RdfRenderer,
+    grapharch_renderers_website::WebsiteSiteBarSkin,
+    std::{
+        future::Future,
+        path::{Path, PathBuf},
+        sync::{
+            Arc,
+            atomic::{AtomicU64, Ordering},
+        },
+    },
+    tokio::sync::{Mutex, OnceCell, Semaphore},
+    uuid::Uuid,
+};
+
+/// Reusable publication runtime. Clones share bounded workers and compiler
+/// assets.
+#[derive(Clone)]
+pub struct Publisher {
+    pub book_executable: Option<PathBuf>,
+    pub book_jobs:       usize,
+    pub policy:          grapharch_core::build_policy::BuildPolicy,
+    pub dataset:         Dataset,
+    pub session:         String,
+    pub sequence:        Arc<AtomicU64>,
+    pub coordination:    Arc<Mutex<()>>,
+    pub workers:         Arc<Semaphore>,
+    pub compile_slots:   Arc<Semaphore>,
+    pub assets:          Arc<OnceCell<Arc<engine::Assets>>>,
+    pub edition:         Option<grapharch_core::pdf_name::Edition>,
+    /// The website bar atop specification pages embedded in a website.
+    pub site_bar:        Option<site_bar::SiteBar>,
+    /// Where an embedding website moves the PDF edition, as linked from the
+    /// edition's pages.
+    pub pdf_link:        Option<String>,
+    pub term_targets: Option<Arc<grapharch_core::reference::NamespaceTargets>>,
+}
+
+impl Publisher {
+    /// Create a runtime for one shared dataset. Reuse it for editor previews.
+    pub fn new(dataset: Dataset) -> Self {
+        Self {
+            book_executable: None,
+            book_jobs: 2,
+            policy: grapharch_core::build_policy::BuildPolicy::default(),
+            dataset,
+            session: Uuid::new_v4().to_string(),
+            sequence: Arc::new(AtomicU64::new(1)),
+            coordination: Arc::new(Mutex::new(())),
+            workers: Arc::new(Semaphore::new(2)),
+            compile_slots: Arc::new(Semaphore::new(1)),
+            assets: Arc::new(OnceCell::new()),
+            edition: None,
+            site_bar: None,
+            pdf_link: None,
+            term_targets: None,
+        }
+    }
+
+    /// Choose what quality issues do to the publication. Default is lenient.
+    pub fn with_policy(
+        mut self,
+        policy: grapharch_core::build_policy::BuildPolicy,
+    ) -> Self {
+        self.policy = policy;
+        self
+    }
+
+    /// Name PDF editions for an explicit edition build input. Rendering a
+    /// PDF without one fails.
+    pub fn with_edition(
+        mut self,
+        edition: grapharch_core::pdf_name::Edition,
+    ) -> Self {
+        self.edition = Some(edition);
+        self
+    }
+
+    /// Show `bar` atop every page of a specification edition, which a
+    /// website publishes in its Specs chapter.
+    pub fn with_site_bar(mut self, bar: SiteBar) -> Self {
+        self.site_bar = Some(bar);
+        self
+    }
+
+    pub(crate) fn with_term_targets(
+        mut self,
+        targets: Arc<grapharch_core::reference::NamespaceTargets>,
+    ) -> Self {
+        self.term_targets = Some(targets);
+        self
+    }
+
+    /// Link the PDF edition at `href` from the edition's pages, where the
+    /// website that embeds them moves it.
+    pub(crate) fn with_pdf_link(mut self, href: String) -> Self {
+        self.pdf_link = Some(href);
+        self
+    }
+
+    /// The skin of the website `handle` publishes, for the site bar of the
+    /// specifications it embeds.
+    pub async fn site_bar_skin(
+        &self,
+        handle: &ResolvedPlan,
+    ) -> Result<SiteBarSkin> {
+        let plan = Plan::read(self.dataset.clone(), handle.clone()).await?;
+        SiteBarSkin::read(&plan).await
+    }
+
+    /// Apply an optional command-line edition input; PDFs still require one.
+    pub fn with_edition_input(
+        mut self,
+        edition: Option<grapharch_core::pdf_name::Edition>,
+    ) -> Self {
+        self.edition = edition;
+        self
+    }
+
+    /// Choose the native CLI executable and bounded PDF worker count.
+    pub fn with_book_workers(
+        mut self,
+        executable: PathBuf,
+        jobs: usize,
+    ) -> Result<Self> {
+        ensure!(
+            executable.is_file(),
+            "book worker executable does not exist"
+        );
+        ensure!(
+            (1..=8).contains(&jobs),
+            "book workers must be between 1 and 8"
+        );
+        self.book_executable = Some(executable);
+        self.book_jobs = jobs;
+        Ok(self)
+    }
+
+    /// Schedule a render. Request order is assigned synchronously, before the
+    /// returned future is polled, so reordered task scheduling cannot revive
+    /// old work.
+    pub fn render(
+        &self,
+        plan: &ResolvedPlan,
+        root: &Path,
+    ) -> impl Future<Output = Result<PublishOutcome>> + Send + 'static {
+        let sequence = self.next_sequence();
+        let publisher = self.clone();
+        let plan = plan.clone();
+        let root = root.to_owned();
+        let job = Uuid::new_v4().to_string();
+        async move {
+            let sequence = sequence?;
+            publisher.run(plan, root, sequence, job).await
+        }
+    }
+
+    fn next_sequence(&self) -> Result<u64> {
+        let mut current = self.sequence.load(Ordering::Relaxed);
+        loop {
+            let next = current.checked_add(1).ok_or_else(|| {
+                anyhow::anyhow!("publication request sequence overflow")
+            })?;
+            match self.sequence.compare_exchange_weak(
+                current,
+                next,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return Ok(current),
+                Err(observed) => current = observed,
+            }
+        }
+    }
+
+    async fn run(
+        &self,
+        handle: ResolvedPlan,
+        root: PathBuf,
+        sequence: u64,
+        job: String,
+    ) -> Result<PublishOutcome> {
+        let _worker = self.workers.clone().acquire_owned().await?;
+        let renderer =
+            RevisionView::new(self.dataset.clone(), handle.snapshot.clone())
+                .renderer(&handle.id)
+                .await?;
+        if RendererSuite::of(renderer) == RendererSuite::Rdf {
+            return RdfRenderer::new(self.dataset.clone(), self.policy)
+                .run(handle, root, job)
+                .await;
+        }
+        let mut plan = Plan::read(self.dataset.clone(), handle).await?;
+        plan.policy = self.policy;
+        let paired_pdf =
+            paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
+                .await?;
+        plan.companion_pdf = paired_pdf == paired_pdf::PairedPdf::Compiled;
+        plan.site_bar = self.site_bar.clone();
+        plan.term_targets = self.term_targets.clone();
+        plan.pdf_link = self.pdf_link.clone();
+        if plan.companion_pdf &&
+            RendererSuite::of(plan.renderer) != RendererSuite::Website
+        {
+            plan.pdf_file = Some(
+                grapharch_core::pdf_name::PdfName::read(
+                    &plan.source,
+                    &plan.target,
+                    self.edition.as_ref(),
+                )
+                .await?
+                .file_name(),
+            );
+        }
+        // Links by target IRI reach each PDF target's named edition.
+        plan.targets = grapharch_core::target_links::TargetLinks::read(
+            &plan.dataset,
+            &plan.source,
+            &plan.project,
+            &plan.target,
+            self.edition.as_ref(),
+        )
+        .await?;
+        let destination =
+            files::prepare(&root, &plan.destination, &plan.targets).await?;
+        let ticket = Ticket {
+            session: self.session.clone(),
+            sequence,
+            job: job.clone(),
+            project: plan.project.as_str().to_owned(),
+            target: plan.target.as_str().to_owned(),
+        };
+        record::begin(
+            &plan.job_subject(),
+            &destination,
+            &job,
+            self.policy,
+        )
+        .await?;
+        let result = async {
+            // Collection, documentation and planning recorded their issues in
+            // the plan; a fail-fast build stops at the first before rendering,
+            // and the failed job records it.
+            self.policy.admit_all(&plan.quality)?;
+            plan.images = collected_images::Images::read(&plan).await?;
+            if RendererSuite::of(plan.renderer) == RendererSuite::PdfFile {
+                self.publish_pdf_file(&plan, &root, destination, &job).await
+            } else {
+                self.publish(&mut plan, destination, ticket, &job).await
+            }
+        }
+        .await;
+        record::conclude(&plan.job_subject(), &job, result).await
+    }
+}
+
+#[cfg(test)]
+mod future_budget_tests {
+    use super::*;
+    #[test]
+    fn publication_future_stays_within_the_stack_budget() -> Result<()> {
+        let publisher = Publisher::new(Dataset::memory()?);
+        let plan = ResolvedPlan {
+            id:       oxrdf::NamedNode::new("urn:test:plan")?,
+            snapshot: oxrdf::NamedNode::new("urn:test:snapshot")?,
+        };
+        let future = publisher.render(&plan, Path::new("unused"));
+        let bytes = std::mem::size_of_val(&future);
+        ensure!(
+            bytes < 64 * 1024,
+            "publication future uses {bytes} stack bytes"
+        );
+        Ok(())
+    }
+}

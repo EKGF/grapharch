@@ -1,7 +1,7 @@
 use {super::Commands, clap::Parser, tracing::debug};
 
 #[derive(Parser)]
-#[command(version, long_version = concat!(env!("GRAPHARCH_BUILD_LABEL"), "\n", env!("GRAPHARCH_BUILD_DETAILS")), about, long_about = None)]
+#[command(version, long_version = const_format::concatcp!(grapharch_render_engine::generator_build::BUILD_LABEL, "\n", grapharch_render_engine::generator_build::BUILD_DETAILS), about, long_about = None)]
 pub struct Cli {
     #[command(flatten)]
     pub verbose: clap_verbosity_flag::Verbosity,
@@ -17,7 +17,7 @@ pub struct Cli {
         default_missing_value = "error",
         conflicts_with = "fail_fast"
     )]
-    pub strict: Option<crate::publication::core::diagnostics::Severity>,
+    pub strict: Option<grapharch_core::diagnostics::Severity>,
 
     /// Stop at the first content or source error instead of reporting it as
     /// a quality issue.
@@ -31,10 +31,8 @@ pub struct Cli {
 impl Cli {
     /// What content and source errors do to this run. Without `--strict` or
     /// `--fail-fast` they become quality issues and the run succeeds.
-    pub fn policy(
-        &self,
-    ) -> crate::publication::core::build_policy::BuildPolicy {
-        crate::publication::core::build_policy::BuildPolicy::from_flags(
+    pub fn policy(&self) -> grapharch_core::build_policy::BuildPolicy {
+        grapharch_core::build_policy::BuildPolicy::from_flags(
             self.strict,
             self.fail_fast,
         )

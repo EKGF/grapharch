@@ -3,17 +3,15 @@
 //! relative path between the destinations.
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            resolved_plan::ResolvedPlan,
-            writer::GraphWriter,
-        },
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+    grapharch::registry::renderers::{PublishOutcome, Publisher},
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        resolved_plan::ResolvedPlan,
+        writer::GraphWriter,
     },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     std::path::Path,
 };
 
@@ -152,7 +150,7 @@ async fn republishing_a_containing_target_preserves_its_nested_targets()
     let output = root.path().join("output");
     std::fs::create_dir(&output)?;
     let publisher = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     let (spec, site, pdf) = (&plans[0], &plans[1], &plans[2]);
     // Nested targets first, then the container, then everything again. Every
     // target published so far keeps its files.
@@ -202,9 +200,8 @@ async fn links_to_a_pdf_target_follow_the_build_edition() -> Result<()> {
     .await?;
     let output = root.path().join("output");
     std::fs::create_dir(&output)?;
-    let publisher = Publisher::new(dataset).with_edition(
-        grapharch::publication::core::pdf_name::Edition::parse("pr-7")?,
-    );
+    let publisher = Publisher::new(dataset)
+        .with_edition(grapharch_core::pdf_name::Edition::parse("pr-7")?);
     for plan in &plans {
         publish(&publisher, plan, &output).await?;
     }
@@ -230,7 +227,7 @@ async fn links_to_unregistered_targets_fail() -> Result<()> {
     );
     let (dataset, plans) = plans(root.path(), &text).await?;
     let failure = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], &root.path().join("output"))
         .await
         .err()

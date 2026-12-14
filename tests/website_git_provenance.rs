@@ -1,10 +1,10 @@
 use {
     anyhow::{Result, ensure},
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     std::path::Path,
 };
 
@@ -96,7 +96,7 @@ async fn website_collection_pins_enclosing_git_repository_and_recent_committers(
     restored.import(archive).await?;
     source.close()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

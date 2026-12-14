@@ -1,0 +1,108 @@
+//! What every pipeline stage shares: the dataset and its writer, the
+//! collector and documentor contracts, vocabulary, diagnostics, publication
+//! definitions, and the read models of the KG, limits and source discovery.
+//! Collectors, documentors, the planner and renderers depend on this module
+//! and never on one another.
+
+pub mod anchor;
+pub mod anonymous_order;
+pub mod badge;
+pub mod build_policy;
+pub mod catalogue;
+pub mod chapter;
+pub mod class_diagram;
+pub mod class_diagram_legend;
+pub mod collection;
+mod collector;
+pub mod collector_kind;
+pub mod content_blocks;
+pub mod dataset;
+pub mod declared_terms;
+pub mod definitions;
+pub mod diagnostic_graph;
+pub mod diagnostics;
+pub mod disabled_renderers;
+pub mod documentor;
+pub mod documentor_kind;
+pub mod exact_commit;
+pub mod family_arrangement;
+pub mod family_limits;
+pub mod fonts;
+pub mod footnotes;
+mod generated_markdown;
+pub mod governance;
+pub mod href;
+pub mod icon;
+mod image_asset;
+pub mod image_assets;
+pub mod image_hints;
+pub mod issue_severity;
+pub mod language_range;
+mod limits;
+pub mod markdown;
+pub mod markdown_escape;
+pub mod markdown_outline;
+pub mod mermaid;
+pub mod namespace;
+pub mod native_html;
+pub mod ontology;
+pub mod orcid;
+pub mod page;
+pub mod pdf_name;
+pub mod pdf_standard;
+pub mod plain_text;
+pub mod publication_inventory;
+pub mod publication_url;
+pub mod rdf_list;
+pub mod rdf_target;
+pub mod reference;
+pub mod remote_image;
+pub mod repository;
+pub mod resolved_plan;
+pub mod rustdoc;
+pub mod scope_inclusion;
+pub(crate) mod shacl_class_view;
+pub mod site_issue;
+pub mod source_discovery;
+pub mod source_format;
+pub mod source_link;
+pub mod source_walk;
+pub mod sparql;
+pub mod specs;
+pub mod stable_route;
+pub mod svg_css;
+pub(crate) mod svg_foreign_object;
+pub(crate) mod svg_preamble;
+pub(crate) mod svg_use;
+pub mod table_subject;
+pub mod target_links;
+pub mod temporal;
+pub mod theme;
+pub mod theme_builtin;
+pub mod validated_revision;
+pub mod validation;
+pub mod vendored;
+pub mod view;
+mod vocabulary;
+pub mod writer;
+
+pub use {
+    collector::{Collector, SourceIdentity, collect_all},
+    generated_markdown::{GeneratedMarkdown, GeneratedPage},
+    image_asset::ImageAsset,
+    limits::{
+        CODE_MAX_PAGES,
+        COLLECTOR_USES,
+        FLETCHER_MAX_SOURCE,
+        MAX_RDF_BYTES,
+    },
+    scope_inclusion::{fragment_scopes, scopes},
+    validation::validate,
+    vocabulary::{
+        ADR_INDEX_CLASS,
+        ADR_RECORD_CLASS,
+        LICENCE_ROLE,
+        MARKDOWN_DESCRIPTION,
+        ONTOLOGY_DESCRIPTIONS,
+    },
+};

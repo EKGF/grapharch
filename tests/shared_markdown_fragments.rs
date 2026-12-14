@@ -1,17 +1,17 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        collectors::markdown::MarkdownFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            view::RevisionView,
-            writer::GraphWriter,
-        },
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_collectors_markdown::MarkdownFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
 
@@ -105,14 +105,11 @@ async fn one_canonical_edit_updates_html_and_pdf_from_shared_restored_fragments(
         for (plan, file) in
             [(&collected.plan, "index.html"), (&pdf, "main.typ")]
         {
-            let PublishOutcome::Published(publication) = Publisher::new(
-                restored.clone(),
-            )
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
-            .render(plan, output.path())
-            .await?
+            let PublishOutcome::Published(publication) =
+                Publisher::new(restored.clone())
+                    .with_edition(grapharch_core::pdf_name::Edition::Default)
+                    .render(plan, output.path())
+                    .await?
             else {
                 panic!("publication required")
             };

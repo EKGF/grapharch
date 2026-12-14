@@ -1,0 +1,287 @@
+//! Collect an unconfigured tree of Markdown, RDF and images as one website.
+use {
+    super::{discover, document, overlay},
+    anyhow::{Result, ensure},
+    grapharch_collectors_image::LocalImageFile,
+    grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        collect_all,
+        dataset::{Dataset, identity},
+        repository::resources::Document,
+        resolved_plan::ResolvedPlan,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
+    oxrdf::NamedNode,
+    std::{path::Path, sync::Arc},
+};
+
+/// What the zero-configuration defaults take from the repository facts.
+pub(super) struct Repository {
+    pub(super) name:    Option<String>,
+    pub(super) package: bool,
+    pub(super) web:     Option<url::Url>,
+    /// Whether remote images are fetched or read only from the cache.
+    pub(super) images:  grapharch_core::remote_image::CacheMode,
+}
+
+/// What the selected publication definitions contribute to the site: the
+/// title and profile of the project website it stands for.
+#[derive(Clone, Copy, Default)]
+pub(super) struct DefinedSite<'a> {
+    pub(super) title:     Option<&'a str>,
+    pub(super) profile:   Option<&'a NamedNode>,
+    /// Files the definitions' specifications collect.
+    pub(super) collected: &'a [String],
+}
+
+/// Collect an unconfigured tree of Markdown, RDF and images as one website.
+pub(super) async fn plain(
+    inventory: &discover::Inventory,
+    project: NamedNode,
+    extra: Vec<Arc<dyn Collector>>,
+    repository: &Repository,
+    overlay: Option<&overlay::SiteOverlay>,
+    subjects: super::subject_bound::SubjectBound,
+    defined: DefinedSite<'_>,
+) -> Result<(Dataset, ResolvedPlan)> {
+    // The defined project website's profile, else the overlay, refines the
+    // generated target.
+    let profile = defined
+        .profile
+        .or(overlay.map(overlay::SiteOverlay::profile));
+    let home = super::project_home::ProjectHome::find(
+        &inventory.root,
+        &inventory.files,
+    )
+    .await?;
+    let target = identity("quick-target", &[project.as_str()]);
+    let dataset = Dataset::memory()?;
+    let (writer, worker) =
+        GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
+    let result = async {
+        let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
+        for path in &inventory.files {
+            let mut data_only = false;
+            if grapharch_collectors_data::api::supported(path) {
+                inputs.push(Arc::new(grapharch_collectors_data::api::ApiFile::new(&project, &inventory.root, path)?));
+                data_only = true;
+            }
+            if let Some(data) = grapharch_collectors_data::data_file::DataFile::new(
+                &project,
+                &inventory.root,
+                path,
+            )? {
+                inputs.push(Arc::new(data));
+                data_only = true;
+            }
+            // Collected Python code is code: its home is Code, never Schemas.
+            let python_code =
+                inventory.python && path.extension().is_some_and(|ext| ext == "py");
+            if !python_code && let Some(schema) = grapharch_collectors_data::data_schema::SchemaFile::new(
+                &project,
+                &inventory.root,
+                path,
+            )? {
+                inputs.push(Arc::new(schema));
+                data_only = true;
+            }
+            // Data and schema files are not pages, unless they are also RDF
+            // or collected Python code.
+            let python = inventory.python && path.extension().is_some_and(|ext| ext == "py");
+            if data_only && !discover::rdf(path) && !python {
+                continue;
+            }
+            let relative =
+                grapharch_core::page::source_path(&inventory.root, path)?;
+            let collector =
+                identity("quick-source", &[project.as_str(), &relative]);
+            let repository_document = Document::at(Path::new(&relative));
+            if repository_document.is_some() ||
+                path.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+            {
+                inputs.push(Arc::new(
+                    MarkdownFile::in_site(
+                        project.as_str(),
+                        collector.as_str(),
+                        inventory.root.clone(),
+                        path.clone(),
+                    )?
+                    .with_default_title()
+                    .with_route_if(
+                        home.is_some() &&
+                            super::project_home::ProjectHome::moves_readme(
+                                &relative,
+                            ),
+                        super::project_home::README_ROUTE,
+                    )
+                    .with_repository_input(
+                        repository_document
+                            .map(RepositoryInput::Document)
+                            .or_else(|| {
+                                (relative == "README.md")
+                                    .then_some(RepositoryInput::Readme)
+                            }),
+                    ),
+                ));
+            } else if path.extension().is_some_and(|ext| ext == "py") {
+                inputs.push(Arc::new(grapharch_collectors_data::python::PythonFile::new(
+                    &project,
+                    &collector,
+                    path.clone(),
+                    relative,
+                )?));
+            } else if grapharch_collectors_asset::published_artifact::PublishedArtifactFile::is_pdf(path) {
+                inputs.push(Arc::new(grapharch_collectors_asset::published_artifact::PublishedArtifactFile::pdf(
+                    project.as_str(), path.clone(), relative,
+                )?));
+            } else if LocalImageFile::supported(path) {
+                inputs.push(Arc::new(
+                    LocalImageFile::new(
+                        project.as_str(),
+                        &inventory.root,
+                        path,
+                    )
+                    .await?,
+                ));
+            } else {
+                inputs.push(Arc::new(
+                    RdfFile::new(
+                        project.as_str(),
+                        collector.as_str(),
+                        path.clone(),
+                    )?
+                    .as_content(),
+                ));
+            }
+        }
+        inputs.extend(extra);
+        collect_all(inputs, &writer, 4).await?;
+        let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
+        let view = RevisionView::new(dataset.clone(), snapshot.clone());
+        let title = match overlay
+            .and_then(overlay::SiteOverlay::title)
+            .or(defined.title)
+        {
+            Some(title) => title.to_owned(),
+            None => {
+                document::title(
+                    &dataset,
+                    &view,
+                    inventory,
+                    repository.name.as_deref(),
+                    repository.package,
+                )
+                .await?
+            },
+        };
+        let brand = super::brand_assets::BrandAssets::discover(
+            inventory,
+            overlay.map_or_else(
+                overlay::BrandDiscovery::all,
+                overlay::SiteOverlay::brand,
+            ),
+        );
+        document::defaults(
+            &writer,
+            &project,
+            &target,
+            &title,
+            repository,
+            profile,
+            &brand,
+        )
+        .await?;
+        let has_code = grapharch_documentors_pages::code::available(&view).await?;
+        let revisions = grapharch_collectors_repository::page_revisions::collectors(
+            &dataset,
+            project.as_str(),
+        )
+        .await?;
+        collect_all(revisions, &writer, 4).await?;
+        let pages = super::rdf_pages::rdf_pages(
+            &dataset,
+            &writer,
+            &project,
+            inventory,
+            overlay.map_or_else(
+                grapharch_core::class_diagram::ClassDiagrams::local,
+                overlay::SiteOverlay::class_diagrams,
+            ),
+            &super::data_chapter::ConfiguredSpecifications::default(),
+            subjects,
+        )
+        .await?;
+        ensure!(
+            pages.documented ||
+                has_code ||
+                inventory
+                    .files
+                    .iter()
+                    .any(|path| path.extension().is_some_and(|ext| ext == "md")),
+            "no named typed RDF resources, Markdown pages or Rust source \
+             found; select supported documentation sources"
+        );
+        document::home(&dataset, &writer, &project, &title).await?;
+        super::folder_groups::bind(&dataset, &writer, &project).await?;
+        if let Some(home) = &home {
+            let profile = profile.cloned().unwrap_or_else(|| {
+                identity("quick-profile", &[project.as_str()])
+            });
+            home.bind(&dataset, &writer, &project, &profile).await?;
+        }
+        let images = grapharch_collectors_image::http_image_collectors_in(
+            &dataset,
+            project.as_str(),
+            repository.images,
+        )
+        .await?;
+        collect_all(images, &writer, 4).await?;
+        grapharch_collectors_diagram::fletcher::collect_requested(&dataset, &writer, project.as_str(), &inventory.root).await?;
+        grapharch_documentors_diagram::fletcher::document(&dataset, project.as_str(), &writer).await?;
+        // Each ontology specification is a nested build; see `request.rs`.
+        Box::pin(
+            super::data_chapter::Ontologies {
+                homes: pages.ontologies,
+                notes: pages.notes,
+            }
+            .publish(
+                &dataset,
+                &writer,
+                &project,
+                super::ontology_specs::HostSite {
+                    title:    &title,
+                    disabled: overlay
+                        .map(overlay::SiteOverlay::disabled)
+                        .unwrap_or_default(),
+                    pdf:      overlay
+                        .map(overlay::SiteOverlay::pdf)
+                        .unwrap_or_default(),
+                },
+                defined.collected,
+            ),
+        )
+        .await?;
+        crate::app::website::bind(
+            &dataset,
+            &writer,
+            project.as_str(),
+            target.as_str(),
+        )
+        .await?;
+        let revision = Assembler::new(dataset.clone())
+            .assemble(project.as_str())
+            .await?;
+        TargetPlanner::new(dataset.clone(), revision)
+            .resolve(project.as_str(), &target, &writer)
+            .await
+    }
+    .await;
+    drop(writer);
+    worker.await??;
+    Ok((dataset, result?))
+}

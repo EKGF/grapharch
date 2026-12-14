@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::ontology_family,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 async fn render(
@@ -59,7 +59,7 @@ async fn render(
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_book_workers(
             std::path::PathBuf::from(env!("CARGO_BIN_EXE_grapharch")),
             1,

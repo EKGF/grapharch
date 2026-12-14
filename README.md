@@ -29,6 +29,17 @@ locally and in CI.
 | Build from source and contribute | [Contributing](https://github.com/EKGF/grapharch/blob/main/CONTRIBUTING.md) and [Rust development](https://ekgf.github.io/grapharch/other/contribute/rust/) |
 | Current limits | [Implementation status](https://ekgf.github.io/grapharch/status) |
 
+## Source layout
+
+GraphArch is one Cargo workspace. The root package is the `grapharch`
+command-line tool; `crates/` holds one library crate per pipeline stage,
+support crate and suite, such as `grapharch-core`,
+`grapharch-collectors-markdown` and `grapharch-renderers-website`. All crates
+share one version and are released together; install the tool with
+`cargo install grapharch --locked`. The
+[code layout](https://ekgf.github.io/grapharch/other/architecture/#code-layout)
+lists every crate and the dependencies allowed between them.
+
 ## License
 
 GraphArch is available under the

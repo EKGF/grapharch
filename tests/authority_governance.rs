@@ -3,7 +3,7 @@ mod definitions;
 
 use {
     anyhow::Result,
-    grapharch::publication::{app::showcases, renderers::registry::Publisher},
+    grapharch::{app::showcases, registry::renderers::Publisher},
     std::path::Path,
 };
 
@@ -59,9 +59,8 @@ async fn canonical_governance_authority_renders_as_a_role_with_a_distinct_player
     std::fs::remove_file(&path)?;
     let output = tempfile::tempdir()?;
     showcases::publish(
-        &Publisher::new(dataset).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output.path(),
     )

@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::quick_build::BuildRequest,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 const BOOK: &str = "[book]\ntitle = \"The Orchard Book\"\ndescription = \
@@ -44,8 +44,7 @@ async fn mdbook_summary_becomes_navigation_without_executing_anything()
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
@@ -61,7 +60,7 @@ async fn mdbook_summary_becomes_navigation_without_executing_anything()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -117,9 +116,7 @@ async fn mdbook_rejects_unsafe_summary_destinations() -> Result<()> {
         let error = BuildRequest {
             source:  source.path().to_owned(),
             output:  source.path().join("output"),
-            options:
-                grapharch::publication::app::quick_build::BuildOptions::offline(
-                ),
+            options: grapharch::app::quick_build::BuildOptions::offline(),
         }
         .collect()
         .await

@@ -1,4 +1,4 @@
-use {anyhow::Result, grapharch::publication::app::website};
+use {anyhow::Result, grapharch::app::website};
 
 #[tokio::test]
 async fn authored_exclusions_are_applied_before_source_budget() -> Result<()> {
@@ -95,14 +95,13 @@ async fn content_root_is_independent_from_project_dependencies() -> Result<()> {
     let archive = output.path().join("graph.nq");
     built.dataset.export(archive.clone()).await?;
     root.close()?;
-    let dataset = grapharch::publication::core::dataset::Dataset::memory()?;
+    let dataset = grapharch_core::dataset::Dataset::memory()?;
     dataset.import(archive).await?;
-    let grapharch::publication::renderers::registry::PublishOutcome::Published(
-        result,
-    ) = grapharch::publication::renderers::registry::Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
-        .render(&built.plan, output.path())
-        .await?
+    let grapharch::registry::renderers::PublishOutcome::Published(result) =
+        grapharch::registry::renderers::Publisher::new(dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .render(&built.plan, output.path())
+            .await?
     else {
         panic!("published")
     };

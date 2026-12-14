@@ -1,10 +1,10 @@
 use {
     anyhow::{Result, ensure},
-    grapharch::publication::{
+    grapharch::{
         app::showcases,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     std::path::Path,
 };
 
@@ -118,7 +118,7 @@ async fn remote_mkdocs_showcase_retains_source_license_images_and_git_revision()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -160,7 +160,7 @@ async fn public_bootswatch_documentation_is_retained_without_mkdocs_runtime()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], &output)
         .await?
     else {

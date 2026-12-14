@@ -148,9 +148,9 @@ fn features_form_a_current_product_catalogue_with_resolvable_navigation()
 #[tokio::test]
 async fn explicit_rdf_file_collection_accepts_self_contained_json_ld()
 -> Result<()> {
-    use grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{Collector, dataset::Dataset, writer::GraphWriter},
+    use {
+        grapharch_collectors_rdf::RdfFile,
+        grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("example.jsonld");

@@ -1,11 +1,11 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{dataset::Dataset, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
 #[tokio::test]
@@ -65,7 +65,7 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -151,7 +151,7 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
             .any(|file| file.ends_with(".svg"))
     );
     let PublishOutcome::Published(pdf) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&pdf_plan, output.path())
         .await?
     else {
@@ -250,7 +250,7 @@ async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 4).await?;
     let publisher = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     // Bounded corpus: reference indexing must not form a cross-graph Cartesian
     // join.
     let PublishOutcome::Published(site) = tokio::time::timeout(

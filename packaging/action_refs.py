@@ -3,10 +3,10 @@ import argparse
 import os
 import re
 import subprocess
-import tomllib
 
 from artifact_proof import jobs_for_run, latest_jobs
 from distribute import PLATFORMS
+from workspace_manifest import manifest_version
 
 
 def release_version(value):
@@ -56,7 +56,7 @@ def main():
         if ref in previous:
             subprocess.run(['git', 'fetch', '--no-tags', 'origin', ref], check=True)
             manifest = subprocess.check_output(['git', 'show', 'FETCH_HEAD:Cargo.toml'], text=True)
-            current = tomllib.loads(manifest)['package']['version']
+            current = manifest_version(manifest)
             if not may_advance(current, args.version):
                 print(f'Keep newer Action reference {ref} at version {current}')
                 continue

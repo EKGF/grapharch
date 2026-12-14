@@ -75,7 +75,7 @@ async fn website_reports_every_failed_showcase_instead_of_abandoning_later_cases
 "#,
     )?;
     let docs = docs(root.path())?;
-    let failure = grapharch::publication::app::website::collect(
+    let failure = grapharch::app::website::collect(
         &docs,
         &docs.join("grapharch.ttl"),
         "urn:grapharch:docs",
@@ -112,7 +112,7 @@ async fn showcase_kind_literals_are_rejected_instead_of_selecting_a_runner()
             ),
         )?;
         let docs = docs(root.path())?;
-        let failure = grapharch::publication::app::website::collect(
+        let failure = grapharch::app::website::collect(
             &docs,
             &docs.join("grapharch.ttl"),
             "urn:grapharch:docs",
@@ -134,7 +134,7 @@ async fn showcase_kind_literals_are_rejected_instead_of_selecting_a_runner()
 #[tokio::test]
 async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
 -> Result<()> {
-    use grapharch::publication::{app::showcases, core::dataset::Dataset};
+    use {grapharch::app::showcases, grapharch_core::dataset::Dataset};
     let root = tempfile::tempdir()?;
     registry(
         root.path(),
@@ -235,7 +235,7 @@ async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
 #[tokio::test]
 async fn collected_case_kg_survives_a_later_verification_failure() -> Result<()>
 {
-    use grapharch::publication::{app::showcases, core::dataset::Dataset};
+    use {grapharch::app::showcases, grapharch_core::dataset::Dataset};
     let root = tempfile::tempdir()?;
     registry(
         root.path(),
@@ -287,7 +287,7 @@ async fn collected_case_kg_survives_a_later_verification_failure() -> Result<()>
 #[tokio::test]
 async fn verification_fails_a_showcase_whose_relative_links_name_unpublished_files()
 -> Result<()> {
-    use grapharch::publication::{app::showcases, core::dataset::Dataset};
+    use {grapharch::app::showcases, grapharch_core::dataset::Dataset};
     let root = tempfile::tempdir()?;
     registry(
         root.path(),
@@ -348,7 +348,7 @@ ex:edition-links a ga:MetadataRow ; ga:order 3 ; ga:field "custom" ;
 #[tokio::test]
 async fn definitions_place_the_documentation_graph_inside_a_publication()
 -> Result<()> {
-    use grapharch::publication::{app::showcases, core::dataset::Dataset};
+    use {grapharch::app::showcases, grapharch_core::dataset::Dataset};
     let root = tempfile::tempdir()?;
     registry(
         root.path(),

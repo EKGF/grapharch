@@ -65,7 +65,9 @@ surface conflicts instead of silently disregarding them.
 
 ## Repository conventions
 
-- Publication implementation lives in `src/publication/`.
+- The publication stages are workspace crates in `crates/` (one crate per
+  stage, support crate or suite); the `grapharch` app crate is the root
+  package in `src/`. See the architecture's code layout.
 - The documentation ontology and validation shapes live in
   `docs/other/ontology/`.
 - Documentation sources live in `docs/`; executable showcases live in

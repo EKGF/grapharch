@@ -1,7 +1,7 @@
 //! Every failure while collecting an authored file names that file.
-use grapharch::publication::{
-    collectors::markdown::MarkdownFile,
-    core::{Collector, dataset::Dataset, writer::GraphWriter},
+use {
+    grapharch_collectors_markdown::MarkdownFile,
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
 };
 
 async fn collection_error(name: &str, body: &str) -> anyhow::Result<String> {

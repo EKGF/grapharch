@@ -1,0 +1,28 @@
+[package]
+name = "grapharch-documentors-pages"
+description = "GraphArch Pages Documentor Suite: Code, Data, dataset, schema, specification and chapter pages"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-documentor-support.workspace = true
+oxigraph.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+percent-encoding.workspace = true
+serde.workspace = true
+serde_yaml.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+grapharch-collectors-markdown.workspace = true
+tokio.workspace = true

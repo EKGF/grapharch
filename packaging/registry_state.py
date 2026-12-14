@@ -55,12 +55,12 @@ def pypi_published(version, wheel):
     return True
 
 
-def crate_published(version, archive):
-    metadata = read_json(f'https://crates.io/api/v1/crates/grapharch/{version}')
+def crate_published(name, version, archive):
+    metadata = read_json(f'https://crates.io/api/v1/crates/{urllib.parse.quote(name)}/{version}')
     if metadata is None:
         return False
     if metadata['version']['checksum'] != digest(archive, 'sha256').hexdigest():
-        raise ValueError(f'crates.io grapharch {version} already exists with different bytes')
+        raise ValueError(f'crates.io {name} {version} already exists with different bytes')
     return True
 
 

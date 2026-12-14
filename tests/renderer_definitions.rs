@@ -1,6 +1,6 @@
 use {
     anyhow::Result,
-    grapharch::publication::core::definitions::{Renderer, Target},
+    grapharch_core::definitions::{Renderer, Target},
     oxigraph::{
         io::{RdfFormat, RdfParser},
         store::Store,
@@ -84,17 +84,17 @@ fn fragment_renderer_cannot_be_a_publication_target() {
 #[tokio::test]
 async fn shared_definition_and_distinct_target_settings_survive_source_removal()
 -> Result<()> {
-    use grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
+    use {
+        grapharch::registry::renderers::{PublishOutcome, Publisher},
+        grapharch_collectors_rdf::RdfFile,
+        grapharch_core::{
             Collector,
             dataset::Dataset,
             namespace::term,
             view::RevisionView,
             writer::GraphWriter,
         },
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     };
     let source = tempfile::tempdir()?;
     let file = source.path().join("project.ttl");
@@ -171,7 +171,7 @@ async fn shared_definition_and_distinct_target_settings_survive_source_removal()
         );
     }
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     let mut destinations = Vec::new(); // bounded: two fixture publications.
     for plan in plans {
         let PublishOutcome::Published(artifact) =

@@ -2,11 +2,11 @@
 //! a single-page HTML copy.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::ontology_family,
-        core::pdf_name::Edition,
-        renderers::registry::{Publication, PublishOutcome, Publisher},
+        registry::renderers::{Publication, PublishOutcome, Publisher},
     },
+    grapharch_core::pdf_name::Edition,
     std::path::PathBuf,
 };
 
@@ -124,9 +124,7 @@ impl Fixture {
         .await?;
         let PublishOutcome::Published(publication) =
             Publisher::new(built.dataset)
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
                 .with_edition_input(edition)
                 .render(&built.plan, &self.output)
                 .await?

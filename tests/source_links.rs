@@ -1,11 +1,11 @@
 //! Links from authored pages to repository files that are not pages.
 use {
     anyhow::{Result, ensure},
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     std::path::{Path, PathBuf},
 };
 
@@ -72,14 +72,14 @@ async fn repository(root: &Path, setting: &str, page: &str) -> Result<String> {
 async fn build(root: &Path) -> Result<PathBuf> {
     build_with(
         root,
-        grapharch::publication::core::build_policy::BuildPolicy::Lenient,
+        grapharch_core::build_policy::BuildPolicy::Lenient,
     )
     .await
 }
 
 async fn build_with(
     root: &Path,
-    policy: grapharch::publication::core::build_policy::BuildPolicy,
+    policy: grapharch_core::build_policy::BuildPolicy,
 ) -> Result<PathBuf> {
     let built = website::collect(
         &root.join("docs"),
@@ -95,7 +95,7 @@ async fn build_with(
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_policy(policy)
         .render(&built.plan, &output)
         .await?
@@ -138,7 +138,7 @@ async fn uncollected_links_without_the_setting_name_it() -> Result<()> {
     repository(source.path(), "", LINKING_PAGE).await?;
     let error = build_with(
         source.path(),
-        grapharch::publication::core::build_policy::BuildPolicy::FailFast,
+        grapharch_core::build_policy::BuildPolicy::FailFast,
     )
     .await
     .expect_err("unresolved link");
@@ -162,7 +162,7 @@ async fn source_links_stay_inside_the_repository() -> Result<()> {
     .await?;
     let error = build_with(
         source.path(),
-        grapharch::publication::core::build_policy::BuildPolicy::FailFast,
+        grapharch_core::build_policy::BuildPolicy::FailFast,
     )
     .await
     .expect_err("traversal rejected");

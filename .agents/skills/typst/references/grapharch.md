@@ -24,16 +24,16 @@ legal terms, supply a document identifier, or assert a release status.
 
 | Concern | Maintained source |
 |---|---|
-| Cover metadata, front matter, chapter emission | `src/publication/renderers/pdf/typst.rs` |
-| Profile style selection and authority accent validation | `src/publication/renderers/engine/typst_style.rs` |
-| Shared typography, cover, running heads, table/code/callout helpers | `src/publication/renderers/engine/typst/theme.typ` |
-| OMG submission presentation overrides | `src/publication/renderers/engine/typst/omg.typ` |
-| Shared Markdown validation and string quoting | `src/publication/renderers/engine/markup.rs` |
-| Markdown events to Typst | `src/publication/renderers/engine/typst_markdown.rs` |
-| Native HTML fragment conversion | `src/publication/renderers/engine/native_typst.rs` |
-| Syntax-highlighted code | `src/publication/renderers/engine/code.rs` |
-| Retained images and print selection | `src/publication/renderers/engine/collected_images.rs`, `image_variants.rs` |
-| Embedded compiler, fonts, World and PDF encoding | `src/publication/renderers/engine/engine.rs` |
+| Cover metadata, front matter, chapter emission | `crates/grapharch-renderers-pdf/src/typst.rs` |
+| Profile style selection and authority accent validation | `crates/grapharch-render-engine/src/typst_style.rs` |
+| Shared typography, cover, running heads, table/code/callout helpers | `crates/grapharch-render-engine/src/typst/theme.typ` |
+| OMG submission presentation overrides | `crates/grapharch-render-engine/src/typst/omg.typ` |
+| Shared Markdown validation and string quoting | `crates/grapharch-render-engine/src/markup.rs` |
+| Markdown events to Typst | `crates/grapharch-render-engine/src/typst_markdown.rs` |
+| Native HTML fragment conversion | `crates/grapharch-render-engine/src/native_typst.rs` |
+| Syntax-highlighted code | `crates/grapharch-render-engine/src/code.rs` |
+| Retained images and print selection | `crates/grapharch-render-engine/src/collected_images.rs`, `image_variants.rs` |
+| Embedded compiler, fonts, World and PDF encoding | `crates/grapharch-render-engine/src/engine.rs` |
 | Executable showcase entry point | `examples/publish_showcase.rs` |
 
 The older `src/generator/typst/` path also exists. Establish the actual caller

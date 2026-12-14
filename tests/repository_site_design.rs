@@ -1,11 +1,11 @@
 //! Repository facts have canonical pages and survive source removal.
 use {
     anyhow::{Context, Result},
-    grapharch::publication::{
+    grapharch::{
         app::quick_build::{BuildOptions, BuildRequest},
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     scraper::{Html, Selector},
 };
 
@@ -297,7 +297,7 @@ async fn publication_authors_do_not_depend_on_github_commit_activity()
     ] {
         async_fs_io::write_bytes(source.path().join(file), content.as_bytes()).await?;
     }
-    let built = grapharch::publication::app::website::collect(
+    let built = grapharch::app::website::collect(
         source.path(),
         &source.path().join("project.ttl"),
         "urn:project",

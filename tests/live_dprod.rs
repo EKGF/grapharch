@@ -1,16 +1,13 @@
-use grapharch::publication::renderers::registry::typst_source;
+use grapharch::registry::renderers::typst_source;
 #[path = "support/dprod_header.rs"]
 mod dprod_header;
 
 use {
-    grapharch::publication::{
-        app::showcases,
-        core::{
-            dataset::Dataset,
-            pdf_name::PdfName,
-            publication_url::PublicationUrl,
-        },
-        renderers::registry::Publisher,
+    grapharch::{app::showcases, registry::renderers::Publisher},
+    grapharch_core::{
+        dataset::Dataset,
+        pdf_name::PdfName,
+        publication_url::PublicationUrl,
     },
     std::path::Path,
 };
@@ -40,9 +37,8 @@ async fn remote_revision_restores_and_publishes_declared_targets()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publications = showcases::publish(
-        &Publisher::new(restored).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output,
     )
@@ -140,15 +136,14 @@ async fn remote_revision_restores_and_publishes_declared_targets()
         !html.contains("Repository for the Data Products Ontology"),
         "marketing README must not become formal specification content"
     );
-    let (writer, worker) =
-        grapharch::publication::core::writer::GraphWriter::spawn(
-            dataset.clone(),
-            8,
-            4 * 1024 * 1024,
-        )?;
-    let planner = grapharch::publication::planner::plan::TargetPlanner::new(
+    let (writer, worker) = grapharch_core::writer::GraphWriter::spawn(
         dataset.clone(),
-        grapharch::publication::core::view::RevisionView::new(
+        8,
+        4 * 1024 * 1024,
+    )?;
+    let planner = grapharch_planner::plan::TargetPlanner::new(
+        dataset.clone(),
+        grapharch_core::view::RevisionView::new(
             dataset.clone(),
             plans[0].snapshot.clone(),
         )
@@ -440,9 +435,8 @@ async fn exact_revision_showcase_pins_content_and_definitions_without_fallback()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publications = showcases::publish(
-        &Publisher::new(restored).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output.path(),
     )

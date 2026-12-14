@@ -2,11 +2,11 @@
 //! `0002`, on one line in every website theme.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 async fn stylesheet(theme: &str) -> Result<String> {
@@ -43,7 +43,7 @@ async fn stylesheet(theme: &str) -> Result<String> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&collected.plan, &output.path().join("output"))
         .await?
     else {

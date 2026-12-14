@@ -26,7 +26,8 @@ The main implementation and reference locations are:
 
 | Area | Location |
 | --- | --- |
-| Collection, documentation, planning and rendering | `src/publication/` |
+| Collection, documentation, planning and rendering crates | `crates/` |
+| The `grapharch` application: CLI, builds, registries | `src/` |
 | Documentation and publication vocabulary, validation shapes | `docs/other/ontology/` |
 | Authoritative documentation sources | `docs/` |
 | Executable examples and showcases | `examples/` |
@@ -64,6 +65,13 @@ Follow the [development prerequisites](rust-install.md). The repository's
 cargo build --locked
 cargo run --locked -- --help
 ```
+
+The repository is a Cargo workspace: the root package is the `grapharch`
+application and `crates/` holds one crate per stage, support crate and suite.
+Plain `cargo build`, `test` and `clippy` cover every member; use
+`-p grapharch-<crate>` to work on one crate, for example
+`cargo test --locked -p grapharch-core`. A crate's unit tests run with that
+crate's directory as working directory.
 
 Write a reproducing regression before correcting a defect. Run the affected
 integration target first, for example:

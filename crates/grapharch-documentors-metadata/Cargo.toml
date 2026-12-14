@@ -1,0 +1,22 @@
+[package]
+name = "grapharch-documentors-metadata"
+description = "GraphArch Metadata Documentor Suite: native header metadata and scope inclusion of collector uses"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+grapharch-collectors-rdf.workspace = true
+tokio.workspace = true
+tempfile.workspace = true

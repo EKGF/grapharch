@@ -1,13 +1,13 @@
 //! Photographic assets stay bounded while surviving a source-free KG restore.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        collectors::image::LocalImageFile,
-        core::{Collector, dataset::Dataset, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_collectors_image::LocalImageFile,
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     image::ImageEncoder,
 };
 
@@ -77,7 +77,7 @@ async fn photographic_size_png_survives_chunked_collection_and_restored_render()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     let PublishOutcome::Published(publication) =
         publisher.render(&collected.plan, output.path()).await?
     else {

@@ -3,11 +3,11 @@
 //! section presentations it styles.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     std::path::PathBuf,
 };
 
@@ -102,7 +102,7 @@ async fn publish(page: &str) -> Result<Site> {
     restored.import(export.path().join("kg.nq")).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&collected.plan, output.path())
         .await?
     else {

@@ -1,6 +1,7 @@
 use {
     anyhow::Result,
-    grapharch::publication::{app::showcases, core::dataset::Dataset},
+    grapharch::app::showcases,
+    grapharch_core::dataset::Dataset,
     std::path::Path,
 };
 
@@ -89,7 +90,7 @@ async fn dedicated_skos_and_use_case_gallery_examples_are_executable()
 #[tokio::test]
 async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::Publisher;
+    use grapharch::registry::renderers::Publisher;
     for kind in ["skos", "use-cases"] {
         let temp = tempfile::tempdir()?;
         let source = temp.path().join("source");
@@ -123,9 +124,8 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
         restored.import(archive).await?;
         let output = temp.path().join("published");
         let publications = showcases::publish(
-            &Publisher::new(restored).with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            ),
+            &Publisher::new(restored)
+                .with_edition(grapharch_core::pdf_name::Edition::Default),
             &plans,
             &output,
         )
@@ -141,10 +141,8 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
         assert!(tokio::fs::read(&pdf).await?.starts_with(b"%PDF-"));
         if kind == "use-cases" {
             let typst = tokio::fs::read_to_string(
-                grapharch::publication::renderers::registry::typst_source(
-                    &output, &pdf,
-                )
-                .await?,
+                grapharch::registry::renderers::typst_source(&output, &pdf)
+                    .await?,
             )
             .await?;
             assert!(
@@ -245,16 +243,14 @@ async fn use_case_ownership_cycles_and_dangling_links_fail_before_publication()
 async fn removed_use_cases_retire_generated_fragments_and_assets() -> Result<()>
 {
     use {
-        grapharch::publication::{
-            collectors::rdf::RdfFile,
-            core::{
-                Collector,
-                documentor::Documentor,
-                namespace::term,
-                writer::GraphWriter,
-            },
-            documentors::use_cases::UseCaseDocumentor,
+        grapharch_collectors_rdf::RdfFile,
+        grapharch_core::{
+            Collector,
+            documentor::Documentor,
+            namespace::term,
+            writer::GraphWriter,
         },
+        grapharch_documentors_use_cases::UseCaseDocumentor,
         oxrdf::{GraphName, NamedNode, Quad},
     };
     let temp = tempfile::tempdir()?;

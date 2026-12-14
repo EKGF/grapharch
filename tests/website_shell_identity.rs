@@ -4,11 +4,11 @@
 use {
     anyhow::Result,
     base64::{Engine, engine::general_purpose::STANDARD},
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     std::path::PathBuf,
 };
 
@@ -60,7 +60,7 @@ async fn publish(profile: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&collected.plan, &output.path().join("output"))
         .await?
     else {

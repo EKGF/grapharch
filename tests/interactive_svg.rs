@@ -1,11 +1,11 @@
 //! Explicit SVG navigation is retained separately from its HTML presentation.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     scraper::{Html, Selector},
 };
 const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520"><style>.level-row{fill:#fefce8}@media(prefers-color-scheme:dark){.level-row{fill:#202027}} .site-header{display:none}</style><a href="/topic/#topic"><rect class="level-row" width="1000" height="520"/><text x="50" y="100">Open topic</text></a></svg>"##;
@@ -52,7 +52,7 @@ async fn interactive_svg_keeps_original_bytes_and_projects_validated_links_after
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&collected.plan, output.path())
         .await?
     else {
@@ -141,10 +141,8 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
     .await?;
     let output = tempfile::tempdir()?;
     let error = match Publisher::new(collected.dataset.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
-        .with_policy(
-            grapharch::publication::core::build_policy::BuildPolicy::FailFast,
-        )
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
+        .with_policy(grapharch_core::build_policy::BuildPolicy::FailFast)
         .render(&collected.plan, output.path())
         .await
     {
@@ -156,12 +154,11 @@ async fn unresolved_svg_navigation_prevents_partial_publication() -> Result<()>
         !async_fs_io::try_exists(output.path().join("site/index.html")).await?
     );
     // A lenient build publishes the complete site and reports the link.
-    let grapharch::publication::renderers::registry::PublishOutcome::Published(
-        site,
-    ) = Publisher::new(collected.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
-        .render(&collected.plan, output.path())
-        .await?
+    let grapharch::registry::renderers::PublishOutcome::Published(site) =
+        Publisher::new(collected.dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .render(&collected.plan, output.path())
+            .await?
     else {
         panic!("published")
     };

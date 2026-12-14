@@ -3,18 +3,18 @@ mod definitions;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::ontology_family,
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            build_policy::BuildPolicy,
-            dataset::Dataset,
-            writer::GraphWriter,
-        },
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        build_policy::BuildPolicy,
+        dataset::Dataset,
+        writer::GraphWriter,
+    },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
 
@@ -67,7 +67,7 @@ async fn authored(renderer: &str) -> Result<String> {
     restored.import(archive).await?;
     source.close()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -170,7 +170,7 @@ async fn bookshelf(failed_worker: bool) -> Result<String> {
         std::path::PathBuf::from(env!("CARGO_BIN_EXE_grapharch"))
     };
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_policy(BuildPolicy::Lenient)
         .with_book_workers(executable, 1)?;
     let PublishOutcome::Published(publication) =

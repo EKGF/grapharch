@@ -2579,11 +2579,36 @@ dependencies = [
  "console",
  "const_format",
  "core-foundation",
- "flate2",
- "flume",
  "futures",
  "gix",
- "globset",
+ "grapharch-collector-scanner",
+ "grapharch-collector-support",
+ "grapharch-collectors-asset",
+ "grapharch-collectors-data",
+ "grapharch-collectors-diagram",
+ "grapharch-collectors-image",
+ "grapharch-collectors-markdown",
+ "grapharch-collectors-people",
+ "grapharch-collectors-rdf",
+ "grapharch-collectors-repository",
+ "grapharch-collectors-w3c",
+ "grapharch-core",
+ "grapharch-documentor-support",
+ "grapharch-documentors-diagram",
+ "grapharch-documentors-inventory",
+ "grapharch-documentors-maturity",
+ "grapharch-documentors-metadata",
+ "grapharch-documentors-pages",
+ "grapharch-documentors-use-cases",
+ "grapharch-documentors-vocabulary",
+ "grapharch-planner",
+ "grapharch-render-engine",
+ "grapharch-renderers-bookshelf",
+ "grapharch-renderers-html",
+ "grapharch-renderers-pdf",
+ "grapharch-renderers-rdf",
+ "grapharch-renderers-specification",
+ "grapharch-renderers-website",
  "hayro 0.10.0",
  "hayro-syntax 0.10.0",
  "hex",
@@ -2593,48 +2618,602 @@ dependencies = [
  "inference-engine",
  "lazy_static",
  "mermaid-rs-renderer",
- "owl-uml-class-diagram",
- "owl-uml-class-diagram-svg",
  "oxigraph",
  "oxrdf",
  "oxrdfio",
  "oxttl",
- "percent-encoding",
- "proc-macro2",
  "pulldown-cmark",
- "quick-error",
- "quote",
  "regex",
  "reqwest 0.12.28",
- "resvg 0.51.0",
  "rmcp",
  "roxmltree 0.21.2",
  "scraper",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "grapharch-collector-scanner"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "chrono",
+ "futures",
+ "gix",
+ "grapharch-collector-support",
+ "grapharch-collectors-image",
+ "grapharch-collectors-markdown",
+ "grapharch-collectors-rdf",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "oxrdfio",
+ "percent-encoding",
+ "pulldown-cmark",
+ "scraper",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collector-support"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "gix",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "percent-encoding",
+ "pulldown-cmark",
+ "regex",
+ "sha2 0.11.3",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collectors-asset"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "base64 0.23.1",
+ "grapharch-collector-support",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "grapharch-collectors-data"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "flume",
+ "grapharch-collector-support",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "oxrdfio",
+ "quote",
+ "regex",
+ "roxmltree 0.21.2",
+ "serde_json",
+ "serde_yaml",
+ "sha2 0.11.3",
+ "syn 3.0.10",
+ "tempfile",
+ "tokio",
+ "tree-sitter",
+ "tree-sitter-python",
+ "triplify",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collectors-diagram"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "grapharch-collector-support",
+ "grapharch-collectors-rdf",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "typst",
+]
+
+[[package]]
+name = "grapharch-collectors-image"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "grapharch-collector-support",
+ "grapharch-core",
+ "oxrdf",
+ "pulldown-cmark",
+ "regex",
+ "reqwest 0.12.28",
+ "scraper",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collectors-markdown"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "grapharch-collector-support",
+ "grapharch-collectors-image",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "oxrdfio",
+ "pulldown-cmark",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "sha2 0.11.3",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collectors-people"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "futures",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collectors-rdf"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "futures",
+ "grapharch-collector-support",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "oxrdfio",
+ "reqwest 0.12.28",
+ "serde",
+ "sha2 0.11.3",
+ "spargebra",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collectors-repository"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "chrono",
+ "futures",
+ "gix",
+ "globset",
+ "grapharch-core",
+ "hex",
+ "ignore",
+ "image",
+ "oxrdf",
+ "proc-macro2",
+ "pulldown-cmark",
+ "quote",
+ "regex",
+ "reqwest 0.12.28",
+ "roxmltree 0.21.2",
  "semver",
  "serde",
  "serde_json",
  "serde_yaml",
  "sha2 0.11.3",
- "spargebra",
  "syn 3.0.10",
- "syntect",
+ "tempfile",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "grapharch-collectors-w3c"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "grapharch-collector-support",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "scraper",
+ "sha2 0.11.3",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "grapharch-core"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "const_format",
+ "flate2",
+ "futures",
+ "globset",
+ "hex",
+ "ignore",
+ "image",
+ "inference-engine",
+ "owl-uml-class-diagram",
+ "owl-uml-class-diagram-svg",
+ "oxigraph",
+ "oxrdf",
+ "oxrdfio",
+ "percent-encoding",
+ "pulldown-cmark",
+ "regex",
+ "reqwest 0.12.28",
+ "roxmltree 0.21.2",
+ "scraper",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "syn 3.0.10",
  "tempfile",
  "tokio",
  "tokio-util",
- "toml 1.2.3+spec-1.1.0",
  "tracing",
- "tracing-subscriber",
- "tree-sitter",
- "tree-sitter-python",
- "triplify",
+ "url",
+ "uuid",
+ "xmlparser",
+]
+
+[[package]]
+name = "grapharch-documentor-support"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "grapharch-core",
+ "oxrdf",
+ "oxrdfio",
+ "pulldown-cmark",
+ "tokio",
+]
+
+[[package]]
+name = "grapharch-documentors-diagram"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "grapharch-core",
+ "hex",
+ "mermaid-rs-renderer",
+ "oxrdf",
+ "pulldown-cmark",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "typst",
+ "typst-kit",
+ "typst-layout",
+ "typst-svg",
+ "xmlparser",
+]
+
+[[package]]
+name = "grapharch-documentors-inventory"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "grapharch-core",
+ "oxrdf",
+ "serde",
+ "serde_yaml",
+]
+
+[[package]]
+name = "grapharch-documentors-maturity"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "grapharch-core",
+ "grapharch-documentor-support",
+ "hex",
+ "oxrdf",
+ "sha2 0.11.3",
+]
+
+[[package]]
+name = "grapharch-documentors-metadata"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "grapharch-collectors-rdf",
+ "grapharch-core",
+ "oxrdf",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "grapharch-documentors-pages"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "grapharch-collectors-markdown",
+ "grapharch-core",
+ "grapharch-documentor-support",
+ "hex",
+ "oxigraph",
+ "oxrdf",
+ "percent-encoding",
+ "serde",
+ "serde_yaml",
+ "sha2 0.11.3",
+ "tokio",
+]
+
+[[package]]
+name = "grapharch-documentors-use-cases"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "grapharch-core",
+ "grapharch-documentor-support",
+ "hex",
+ "oxrdf",
+ "sha2 0.11.3",
+ "tracing",
+ "typst",
+]
+
+[[package]]
+name = "grapharch-documentors-vocabulary"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "futures",
+ "grapharch-collectors-rdf",
+ "grapharch-core",
+ "grapharch-documentor-support",
+ "hex",
+ "oxrdf",
+ "pulldown-cmark",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "grapharch-planner"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "futures",
+ "grapharch-collectors-rdf",
+ "grapharch-core",
+ "oxigraph",
+ "oxrdf",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "grapharch-render-engine"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "base64 0.23.1",
+ "chrono",
+ "grapharch-core",
+ "grapharch-renderers-class-diagram",
+ "hex",
+ "image",
+ "oxrdf",
+ "pulldown-cmark",
+ "regex",
+ "scraper",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "sha2 0.11.3",
+ "syntect",
+ "tempfile",
+ "tokio",
+ "tracing",
  "typst",
  "typst-kit",
  "typst-layout",
  "typst-pdf",
- "typst-svg",
  "url",
  "uuid",
- "xmlparser",
+]
+
+[[package]]
+name = "grapharch-renderers-bookshelf"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "grapharch-core",
+ "grapharch-render-engine",
+ "grapharch-renderers-class-diagram",
+ "grapharch-renderers-pdf",
+ "grapharch-renderers-specification",
+ "hex",
+ "oxrdf",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "grapharch-renderers-class-diagram"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "grapharch-core",
+ "pulldown-cmark",
+ "roxmltree 0.21.2",
+ "scraper",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "grapharch-renderers-html"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "grapharch-core",
+ "grapharch-render-engine",
+ "tokio",
+]
+
+[[package]]
+name = "grapharch-renderers-pdf"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "chrono",
+ "grapharch-core",
+ "grapharch-render-engine",
+ "grapharch-renderers-class-diagram",
+ "oxrdf",
+ "pulldown-cmark",
+ "tokio",
+ "typst",
+]
+
+[[package]]
+name = "grapharch-renderers-rdf"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "grapharch-core",
+ "grapharch-render-engine",
+ "serde_yaml",
+ "uuid",
+]
+
+[[package]]
+name = "grapharch-renderers-specification"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "const_format",
+ "grapharch-core",
+ "grapharch-render-engine",
+ "oxrdf",
+ "pulldown-cmark",
+ "scraper",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "grapharch-renderers-website"
+version = "0.2.64"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "base64 0.23.1",
+ "chrono",
+ "const_format",
+ "grapharch-core",
+ "grapharch-render-engine",
+ "grapharch-renderers-class-diagram",
+ "hex",
+ "html5ever",
+ "oxigraph",
+ "oxrdf",
+ "percent-encoding",
+ "pulldown-cmark",
+ "resvg 0.51.0",
+ "roxmltree 0.21.2",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]

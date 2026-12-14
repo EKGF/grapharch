@@ -1,0 +1,23 @@
+[package]
+name = "grapharch-documentors-use-cases"
+description = "GraphArch Use Case Documentor Suite"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-documentor-support.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+sha2.workspace = true
+hex.workspace = true
+typst.workspace = true

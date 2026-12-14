@@ -3,19 +3,16 @@
 //! document.
 use {
     anyhow::Result,
-    grapharch::publication::{
-        app::showcases,
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            collect_all,
-            dataset::Dataset,
-            pdf_name::Edition,
-            writer::GraphWriter,
-        },
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::Publisher,
+    grapharch::{app::showcases, registry::renderers::Publisher},
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        collect_all,
+        dataset::Dataset,
+        pdf_name::Edition,
+        writer::GraphWriter,
     },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
 };

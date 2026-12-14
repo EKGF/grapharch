@@ -6,21 +6,19 @@
 use {
     super::family_repository,
     anyhow::Result,
-    grapharch::publication::{
-        app::revision_build::{
-            RevisionInputs,
-            TargetSelection,
-            {self},
-        },
-        collectors::scanner::git::{
-            CommittedDefinitions,
-            {self},
-        },
-        core::{
-            dataset::Dataset,
-            publication_url::PublicationUrl,
-            resolved_plan::ResolvedPlan,
-        },
+    grapharch::app::revision_build::{
+        RevisionInputs,
+        TargetSelection,
+        {self},
+    },
+    grapharch_collector_scanner::git::{
+        CommittedDefinitions,
+        {self},
+    },
+    grapharch_core::{
+        dataset::Dataset,
+        publication_url::PublicationUrl,
+        resolved_plan::ResolvedPlan,
     },
     std::path::{Path, PathBuf},
 };
@@ -204,9 +202,7 @@ impl RevisionFixture {
             project: oxrdf::NamedNode::new(PROJECT)?,
             targets,
             publication_url: PublicationUrl::try_new(publication_url)?,
-            edition: Some(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            ),
+            edition: Some(grapharch_core::pdf_name::Edition::Default),
         })
         .await
     }

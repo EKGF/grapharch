@@ -1,0 +1,32 @@
+[package]
+name = "grapharch-documentors-diagram"
+description = "GraphArch Diagram Documentor Suite: Fletcher, PlantUML and Mermaid fragments"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+async-fs-io.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+xmlparser.workspace = true
+async-trait.workspace = true
+sha2.workspace = true
+hex.workspace = true
+typst.workspace = true
+typst-layout.workspace = true
+typst-svg.workspace = true
+typst-kit.workspace = true
+pulldown-cmark.workspace = true
+mermaid-rs-renderer.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

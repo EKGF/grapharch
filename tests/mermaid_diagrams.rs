@@ -1,7 +1,9 @@
-use grapharch::publication::{
-    app::website,
-    core::dataset::Dataset,
-    renderers::registry::{PublishOutcome, Publisher},
+use {
+    grapharch::{
+        app::website,
+        registry::renderers::{PublishOutcome, Publisher},
+    },
+    grapharch_core::dataset::Dataset,
 };
 
 #[path = "support/definitions.rs"]
@@ -10,11 +12,15 @@ mod definitions;
 #[tokio::test]
 async fn a_documented_mermaid_fragment_is_shared_by_specification_html_and_pdf()
 -> anyhow::Result<()> {
-    use grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{Collector, documentor::Documentor, writer::GraphWriter},
-        documentors::diagram::MermaidDocumentor,
-        planner::{assembly::Assembler, plan::TargetPlanner},
+    use {
+        grapharch_collectors_rdf::RdfFile,
+        grapharch_core::{
+            Collector,
+            documentor::Documentor,
+            writer::GraphWriter,
+        },
+        grapharch_documentors_diagram::MermaidDocumentor,
+        grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -64,7 +70,7 @@ async fn a_documented_mermaid_fragment_is_shared_by_specification_html_and_pdf()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, out.path())
         .await?
     else {
@@ -175,15 +181,15 @@ async fn unsupported_mermaid_kinds_are_kept_as_source_with_an_issue()
 #[tokio::test]
 async fn removing_a_fence_retires_its_generated_assets_and_references()
 -> anyhow::Result<()> {
-    use grapharch::publication::{
-        collectors::markdown::MarkdownFile,
-        core::{
+    use {
+        grapharch_collectors_markdown::MarkdownFile,
+        grapharch_core::{
             Collector,
             documentor::Documentor,
             view::RevisionView,
             writer::GraphWriter,
         },
-        documentors::diagram::MermaidDocumentor,
+        grapharch_documentors_diagram::MermaidDocumentor,
     };
     let source = tempfile::tempdir()?;
     let path = source.path().join("index.md");
@@ -278,7 +284,7 @@ async fn mermaid_becomes_a_retained_svg_and_renders_without_original_sources()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, out.path())
         .await?
     else {
@@ -355,7 +361,7 @@ stateDiagram-v2
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, out.path())
         .await?
     else {

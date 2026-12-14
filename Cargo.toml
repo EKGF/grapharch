@@ -1,16 +1,50 @@
-[package]
-name = "grapharch"
+[workspace]
+members = ["crates/*"]
+default-members = [".", "crates/*"]
+resolver = "3"
+
+[workspace.package]
 version = "0.2.64"
 edition = "2024"
 rust-version = "1.99.1"
-description = "GraphArch is a tool to generate documentation for a given graph (knowledge graph, shape graph or ontology) as either a website or a PDF"
 authors = ["Jacobus Geluk <jacobus.geluk@ekgf.org>"]
 license = "MIT"
-include = ["/src/**", "/docs/other/ontology/*.ttl", "/packaging/licenses/*.txt", "/build.rs", "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md"]
 repository = "https://github.com/ekgf/grapharch"
 homepage = "https://ekgf.github.io/grapharch/"
 
-[dependencies]
+[workspace.dependencies]
+# Workspace crates, pinned to the shared workspace version so that each
+# published crate depends on exactly its released siblings.
+grapharch-collector-scanner = { path = "crates/grapharch-collector-scanner", version = "=0.2.64" }
+grapharch-collector-support = { path = "crates/grapharch-collector-support", version = "=0.2.64" }
+grapharch-collectors-asset = { path = "crates/grapharch-collectors-asset", version = "=0.2.64" }
+grapharch-collectors-data = { path = "crates/grapharch-collectors-data", version = "=0.2.64" }
+grapharch-collectors-diagram = { path = "crates/grapharch-collectors-diagram", version = "=0.2.64" }
+grapharch-collectors-image = { path = "crates/grapharch-collectors-image", version = "=0.2.64" }
+grapharch-collectors-markdown = { path = "crates/grapharch-collectors-markdown", version = "=0.2.64" }
+grapharch-collectors-people = { path = "crates/grapharch-collectors-people", version = "=0.2.64" }
+grapharch-collectors-rdf = { path = "crates/grapharch-collectors-rdf", version = "=0.2.64" }
+grapharch-collectors-repository = { path = "crates/grapharch-collectors-repository", version = "=0.2.64" }
+grapharch-collectors-w3c = { path = "crates/grapharch-collectors-w3c", version = "=0.2.64" }
+grapharch-core = { path = "crates/grapharch-core", version = "=0.2.64" }
+grapharch-documentor-support = { path = "crates/grapharch-documentor-support", version = "=0.2.64" }
+grapharch-documentors-diagram = { path = "crates/grapharch-documentors-diagram", version = "=0.2.64" }
+grapharch-documentors-inventory = { path = "crates/grapharch-documentors-inventory", version = "=0.2.64" }
+grapharch-documentors-maturity = { path = "crates/grapharch-documentors-maturity", version = "=0.2.64" }
+grapharch-documentors-metadata = { path = "crates/grapharch-documentors-metadata", version = "=0.2.64" }
+grapharch-documentors-pages = { path = "crates/grapharch-documentors-pages", version = "=0.2.64" }
+grapharch-documentors-use-cases = { path = "crates/grapharch-documentors-use-cases", version = "=0.2.64" }
+grapharch-documentors-vocabulary = { path = "crates/grapharch-documentors-vocabulary", version = "=0.2.64" }
+grapharch-planner = { path = "crates/grapharch-planner", version = "=0.2.64" }
+grapharch-render-engine = { path = "crates/grapharch-render-engine", version = "=0.2.64" }
+grapharch-renderers-bookshelf = { path = "crates/grapharch-renderers-bookshelf", version = "=0.2.64" }
+grapharch-renderers-class-diagram = { path = "crates/grapharch-renderers-class-diagram", version = "=0.2.64" }
+grapharch-renderers-html = { path = "crates/grapharch-renderers-html", version = "=0.2.64" }
+grapharch-renderers-pdf = { path = "crates/grapharch-renderers-pdf", version = "=0.2.64" }
+grapharch-renderers-rdf = { path = "crates/grapharch-renderers-rdf", version = "=0.2.64" }
+grapharch-renderers-specification = { path = "crates/grapharch-renderers-specification", version = "=0.2.64" }
+grapharch-renderers-website = { path = "crates/grapharch-renderers-website", version = "=0.2.64" }
+
 async-fs-io = "0.2.17"
 owl-uml-class-diagram = "0.0.3"
 owl-uml-class-diagram-svg = "0.0.3"
@@ -57,7 +91,6 @@ typst-pdf = "0.15.1"
 typst-layout = "0.15.1"
 typst-svg = "=0.15.1"
 chrono = { version = "0.4", features = ["serde"] }
-quick-error = "2.0.1"
 typst-kit = { version = "0.15.1", default-features = false, features = ["embedded-fonts", "scan-fonts"] }
 regex = "1.11.1"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
@@ -72,13 +105,94 @@ flate2 = "1.1.11"
 flume = "0.12"
 triplify = { version = "0.3.0", default-features = false }
 rmcp = { version = "3.12.0", default-features = false, features = ["server", "macros", "transport-io"] }
-
 tree-sitter = "0.27"
 tree-sitter-python = "0.25"
+core-foundation = "=0.10.1"
+hayro-syntax = { version = "0.10.0", default-features = false, features = ["std"] }
+hayro = { version = "=0.10.0", default-features = false, features = ["embed-fonts"] }
+
+[package]
+name = "grapharch"
+description = "GraphArch is a tool to generate documentation for a given graph (knowledge graph, shape graph or ontology) as either a website or a PDF"
+readme = "README.md"
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[example]]
+name = "publish_showcase"
+path = "examples/publish_showcase.rs"
+
+[dependencies]
+grapharch-collector-scanner.workspace = true
+grapharch-collector-support.workspace = true
+grapharch-collectors-asset.workspace = true
+grapharch-collectors-data.workspace = true
+grapharch-collectors-diagram.workspace = true
+grapharch-collectors-image.workspace = true
+grapharch-collectors-markdown.workspace = true
+grapharch-collectors-people.workspace = true
+grapharch-collectors-rdf.workspace = true
+grapharch-collectors-repository.workspace = true
+grapharch-collectors-w3c.workspace = true
+grapharch-core.workspace = true
+grapharch-documentor-support.workspace = true
+grapharch-documentors-diagram.workspace = true
+grapharch-documentors-inventory.workspace = true
+grapharch-documentors-maturity.workspace = true
+grapharch-documentors-metadata.workspace = true
+grapharch-documentors-pages.workspace = true
+grapharch-documentors-use-cases.workspace = true
+grapharch-documentors-vocabulary.workspace = true
+grapharch-planner.workspace = true
+grapharch-render-engine.workspace = true
+grapharch-renderers-bookshelf.workspace = true
+grapharch-renderers-html.workspace = true
+grapharch-renderers-pdf.workspace = true
+grapharch-renderers-rdf.workspace = true
+grapharch-renderers-specification.workspace = true
+grapharch-renderers-website.workspace = true
+async-fs-io.workspace = true
+inference-engine.workspace = true
+oxigraph.workspace = true
+oxrdf.workspace = true
+oxrdfio.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+console.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+url.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+gix.workspace = true
+tempfile.workspace = true
+ignore.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+sha2.workspace = true
+hex.workspace = true
+lazy_static.workspace = true
+const_format.workspace = true
+clap.workspace = true
+clap-verbosity-flag.workspace = true
+chrono.workspace = true
+regex.workspace = true
+pulldown-cmark.workspace = true
+html5ever.workspace = true
+rmcp.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-core-foundation = "=0.10.1"
-
+core-foundation.workspace = true
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.zip"
 bin-dir = "{ bin }{ binary-ext }"
@@ -86,17 +200,15 @@ pkg-fmt = "zip"
 disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
-# Parses generated PDFs in tests; the same release Typst uses for PDF images.
-hayro-syntax = { version = "0.10.0", default-features = false, features = ["std"] }
-# Extracts text and renders pages of the OMG reference PDF and of the Commons
-# edition for the acceptance comparison. Keep the renderer on the 0.7 API
-# used by the PDF comparison test device.
-hayro = { version = "=0.10.0", default-features = false, features = ["embed-fonts"] }
-
-[build-dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1"
-syntect = { version = "5.2.0", default-features = false, features = ["parsing", "regex-fancy", "yaml-load"] }
+grapharch-core = { workspace = true, features = ["select-counter"] }
+oxttl.workspace = true
+roxmltree.workspace = true
+base64.workspace = true
+image.workspace = true
+scraper.workspace = true
+mermaid-rs-renderer.workspace = true
+hayro-syntax.workspace = true
+hayro.workspace = true
 
 # Unoptimized dependencies (Typst 0.15, Oxigraph and friends) push the debug
 # test binaries' DWARF unwind data (__eh_frame) past the 16 MiB that Apple's

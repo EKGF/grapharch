@@ -2,9 +2,9 @@
 //! has scrolled, and jumps instead of animating when motion is reduced.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
     scraper::{Html, Selector},
 };
@@ -25,7 +25,7 @@ async fn pages_offer_an_accessible_back_to_top_control() -> Result<()> {
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 2).await?;
     let PublishOutcome::Published(site) = Publisher::new(built.dataset.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
