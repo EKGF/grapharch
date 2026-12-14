@@ -2,11 +2,11 @@
 //! page bar and site search, and consumer theme colour tokens.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     std::path::PathBuf,
 };
 
@@ -65,7 +65,7 @@ async fn publish(profile: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&collected.plan, &output.path().join("output"))
         .await?
     else {
@@ -230,9 +230,7 @@ async fn invalid_footer_and_tokens_fail() -> Result<()> {
             .await?;
             let output = tempfile::tempdir()?;
             Publisher::new(collected.dataset)
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
                 .render(&collected.plan, &output.path().join("output"))
                 .await?;
             anyhow::Ok(())

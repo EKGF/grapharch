@@ -53,9 +53,13 @@ then run:
 ```sh
 git clone https://github.com/EKGF/grapharch.git
 cd grapharch
-cargo build --release --locked
+cargo build --release --locked -p grapharch
 ./target/release/grapharch --help
 ```
+
+The repository is one Cargo workspace: the root package is the `grapharch`
+CLI and `crates/` holds the stage and suite crates it is built from (see the
+[code layout](../architecture/README.md#code-layout)).
 
 On Windows, the executable is `target\release\grapharch.exe`. To generate this
 repository's documentation with the built executable:

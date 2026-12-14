@@ -5,11 +5,11 @@ mod recorded_images;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     std::path::Path,
 };
 
@@ -96,7 +96,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     let restored = Dataset::memory()?;
     restored.import(export).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, &temp.path().join("output"))
         .await?
     else {
@@ -121,16 +121,22 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         )
         .find(|link| {
             link.text().collect::<String>() ==
-                format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
+                format!(
+                    "GraphArch {}",
+                    grapharch_render_engine::generator_build::BUILD_LABEL
+                )
         })
         .expect("generator credit retains its exact project link");
     assert_eq!(
         credit.text().collect::<String>(),
-        format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
+        format!(
+            "GraphArch {}",
+            grapharch_render_engine::generator_build::BUILD_LABEL
+        )
     );
     assert_eq!(
         credit.value().attr("title"),
-        Some(env!("GRAPHARCH_BUILD_DETAILS"))
+        Some(grapharch_render_engine::generator_build::BUILD_DETAILS)
     );
     assert_eq!(
         credit_document
@@ -394,14 +400,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         (
             &[("data-color-scheme-controller", "")][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/website/color_scheme.js"
+                "../crates/grapharch-renderers-website/src/color_scheme.js"
             ))
             .trim(),
         ),
         (
             &[("data-sidebar-prepaint", "")][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/website/sidebar-prepaint.js"
+                "../crates/grapharch-renderers-website/src/sidebar-prepaint.js"
             ))
             .trim(),
         ),
@@ -409,14 +415,14 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
         (
             &[][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/website/nav.js"
+                "../crates/grapharch-renderers-website/src/nav.js"
             ))
             .trim(),
         ),
         (
             &[("data-back-to-top", "")][..],
             expected_inline(include_str!(
-                "../src/publication/renderers/website/back_to_top.js"
+                "../crates/grapharch-renderers-website/src/back_to_top.js"
             ))
             .trim(),
         ),
@@ -427,11 +433,13 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     ],);
     assert_eq!(
         tokio::fs::read_to_string(site.join("search.js")).await?,
-        include_str!("../src/publication/renderers/website/search.js")
+        include_str!("../crates/grapharch-renderers-website/src/search.js")
     );
     assert_eq!(
         tokio::fs::read_to_string(site.join("sidebar-resize.js")).await?,
-        include_str!("../src/publication/renderers/website/sidebar-resize.js")
+        include_str!(
+            "../crates/grapharch-renderers-website/src/sidebar-resize.js"
+        )
     );
 
     let guide = tokio::fs::read_to_string(
@@ -550,7 +558,7 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
     setup(source.path(), "Valid initial content.")?;
     let first = collect_case(source.path()).await?;
     Publisher::new(first.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&first.plan, output.path())
         .await?;
     let original = std::fs::read(output.path().join("site/index.html"))?;
@@ -563,11 +571,9 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
         let broken = collect_case(source.path()).await?;
         assert!(
             Publisher::new(broken.dataset)
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default
-                )
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
                 .with_policy(
-                    grapharch::publication::core::build_policy::BuildPolicy::FailFast
+                    grapharch_core::build_policy::BuildPolicy::FailFast
                 )
                 .render(&broken.plan, output.path())
                 .await
@@ -587,7 +593,7 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
     )?;
     let lenient = collect_case(source.path()).await?;
     Publisher::new(lenient.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&lenient.plan, output.path())
         .await?;
     let page = std::fs::read_to_string(output.path().join("site/index.html"))?;
@@ -601,7 +607,7 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
     )?;
     let duplicate = collect_case(source.path()).await?;
     let error = Publisher::new(duplicate.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&duplicate.plan, output.path())
         .await
         .err()
@@ -628,7 +634,7 @@ async fn website_ownership_rejects_unowned_nested_files() -> Result<()> {
     )?;
     let built = collect_case(source.path()).await?;
     let publisher = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     publisher.render(&built.plan, output.path()).await?;
     let foreign = output.path().join("site/child/foreign.txt");
     std::fs::write(&foreign, "owned by someone else")?;
@@ -664,7 +670,7 @@ async fn callouts_render_labels_without_leaking_markers_or_changing_regular_quot
     setup(source.path(), &body)?;
     let built = collect_case(source.path()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -722,7 +728,7 @@ async fn gfm_task_lists_preserve_completion_states_and_mixed_nested_list_semanti
     )?;
     let built = collect_case(source.path()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -774,7 +780,7 @@ async fn repository_link_and_icon_follow_pinned_project_metadata() -> Result<()>
     std::fs::write(source.path().join("grapharch.ttl"), &definitions)?;
     let built = collect_case(source.path()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -810,7 +816,7 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
     let built = collect_case(source.path()).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -849,7 +855,7 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
             .trim(),
         format!(
             "Generated by GraphArch {}",
-            env!("GRAPHARCH_BUILD_LABEL")
+            grapharch_render_engine::generator_build::BUILD_LABEL
         )
     );
     let footer_text = footer.text().collect::<String>();
@@ -861,7 +867,7 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
         footer_text.trim(),
         format!(
             "Generated by GraphArch {} · Provenance",
-            env!("GRAPHARCH_BUILD_LABEL")
+            grapharch_render_engine::generator_build::BUILD_LABEL
         )
     );
     // The EKGF theme's own footer note precedes the engine's credit line.
@@ -915,7 +921,10 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
     );
     assert_eq!(
         credit.text().collect::<String>(),
-        format!("GraphArch {}", env!("GRAPHARCH_BUILD_LABEL"))
+        format!(
+            "GraphArch {}",
+            grapharch_render_engine::generator_build::BUILD_LABEL
+        )
     );
     assert_eq!(html.matches("Generated by ").count(), 1);
     Ok(())

@@ -2,11 +2,11 @@
 //! collected.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     scraper::{Html, Selector},
 };
 
@@ -245,10 +245,7 @@ async fn unknown_explicit_theme_fails_instead_of_using_the_owner_default() {
 #[tokio::test]
 async fn automatic_build_selects_the_same_named_repository_theme() -> Result<()>
 {
-    use grapharch::publication::app::quick_build::{
-        BuildOptions,
-        BuildRequest,
-    };
+    use grapharch::app::quick_build::{BuildOptions, BuildRequest};
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     async_fs_io::write_bytes(source.path().join("Cargo.toml"), ("[package]\nname=\"theme-example\"\nversion=\"1.0.0\"\nrepository=\"https://github.com/legra-ai/theme-example\"\n").as_ref()).await?;

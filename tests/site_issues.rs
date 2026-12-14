@@ -4,11 +4,11 @@
 //! fails.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{build_policy::BuildPolicy, diagnostics::Severity},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::{build_policy::BuildPolicy, diagnostics::Severity},
     std::path::Path,
     tokio::process::Command,
 };
@@ -287,9 +287,7 @@ async fn configured_site_problems_are_quality_issues() -> Result<()> {
         let output = tempfile::tempdir()?;
         let PublishOutcome::Published(publication) =
             Publisher::new(collected.dataset)
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
                 .with_policy(policy)
                 .render(&collected.plan, output.path())
                 .await?

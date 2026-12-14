@@ -122,7 +122,7 @@ publish a release or change the namespace.
 implementation vocabulary coverage, embedded RDF examples, and property kinds in
 a collected dataset. Executable publication fixtures live in
 `tests/fixtures/publication/projects.ttl`; pipeline interfaces live in
-`src/publication`.
+the workspace crates under `crates/`.
 
 The [ontology specification](../../spec/develop/index.html) is generated from the
 Turtle vocabulary itself. This companion page introduces the model and links to

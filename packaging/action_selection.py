@@ -15,6 +15,7 @@ import tomllib
 import urllib.request
 
 from source_action import validate_checkout
+from workspace_manifest import manifest_version
 
 API = 'https://api.github.com/repos/EKGF/grapharch/'
 MAX_METADATA_BYTES = 1024 * 1024
@@ -60,8 +61,7 @@ class ActionCheckout:
         return cls(Path(__file__).resolve().parents[1])
 
     def version(self):
-        manifest = tomllib.loads((self.path / 'Cargo.toml').read_text(encoding='utf-8'))
-        return exact_version(manifest['package']['version'], 'the action checkout Cargo.toml version')
+        return exact_version(manifest_version((self.path / 'Cargo.toml').read_text(encoding='utf-8')), 'the action checkout Cargo.toml version')
 
     def require_commit(self, revision):
         validate_checkout(self.path, revision)

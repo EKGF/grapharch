@@ -1,14 +1,12 @@
 use {
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            namespace::term,
-            writer::GraphWriter,
-        },
-        planner::scope::ScopeResolver,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        namespace::term,
+        writer::GraphWriter,
     },
+    grapharch_planner::scope::ScopeResolver,
     oxrdf::{NamedNode, Quad},
 };
 

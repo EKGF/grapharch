@@ -1,0 +1,37 @@
+[package]
+name = "grapharch-renderers-website"
+description = "GraphArch Website Renderer Suite: multipage documentation websites"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-render-engine.workspace = true
+grapharch-renderers-class-diagram.workspace = true
+async-fs-io.workspace = true
+oxigraph.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+url.workspace = true
+percent-encoding.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+const_format.workspace = true
+chrono.workspace = true
+pulldown-cmark.workspace = true
+base64.workspace = true
+resvg.workspace = true
+scraper.workspace = true
+html5ever.workspace = true

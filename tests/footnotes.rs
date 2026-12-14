@@ -1,11 +1,11 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{dataset::Dataset, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
 #[tokio::test]
@@ -65,7 +65,7 @@ async fn footnotes_survive_source_removal_with_linked_html_and_native_pdf_notes(
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -100,7 +100,7 @@ async fn footnotes_survive_source_removal_with_linked_html_and_native_pdf_notes(
     assert!(!excerpt.contains("Excluded narrative"));
     assert!(excerpt.contains("footnote-reference"));
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     publisher.render(&pdf, output.path()).await?;
     let PublishOutcome::Published(pdf) =
         publisher.render(&pdf, output.path()).await?

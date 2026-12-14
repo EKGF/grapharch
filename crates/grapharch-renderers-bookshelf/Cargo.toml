@@ -1,0 +1,33 @@
+[package]
+name = "grapharch-renderers-bookshelf"
+description = "GraphArch Bookshelf Renderer Suite: module books and the native book workers that compile them"
+readme = "README.md"
+include = ["/src/**", "/README.md", "/build.rs"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-render-engine.workspace = true
+grapharch-renderers-class-diagram.workspace = true
+grapharch-renderers-pdf.workspace = true
+grapharch-renderers-specification.workspace = true
+async-fs-io.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+sha2.workspace = true
+hex.workspace = true
+pulldown-cmark.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

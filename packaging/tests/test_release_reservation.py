@@ -5,12 +5,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from auto_release import FILES, prepare
+from workspace_manifest import manifest_version
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -33,13 +33,16 @@ class ReleaseReservation(unittest.TestCase):
         os.chdir(self.checkout)
         self.git('config', 'user.name', 'Release regression')
         self.git('config', 'user.email', 'test@example.invalid')
-        # bounded: only the eight explicit version/check/Action inputs, no repository corpus.
-        for name in (*FILES, 'pyproject.toml', 'packaging/distribute.py', 'packaging/platforms.json',
+        # bounded: only the explicit version/check/Action inputs and the workspace member
+        # manifests, no repository corpus.
+        members = [str(p.relative_to(ROOT)) for p in sorted(ROOT.glob('crates/*/Cargo.toml'))]
+        for name in (*FILES, *members, 'pyproject.toml', 'packaging/distribute.py',
+                     'packaging/workspace_manifest.py', 'packaging/platforms.json',
                      '.github/actions/grapharch/action.yml'):
             destination = Path(name)
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, destination)
-        self.old = tomllib.loads(Path('Cargo.toml').read_text())['package']['version']
+        self.old = manifest_version(Path('Cargo.toml').read_text())
         major, minor, patch_number = map(int, self.old.split('.'))
         self.new = f'{major}.{minor}.{patch_number + 1}'
         self.git('add', '.')
@@ -84,7 +87,7 @@ class ReleaseReservation(unittest.TestCase):
         self.assertEqual(self.git('rev-parse', f'v{self.new}^{{commit}}'), release)
         # The Action at the tagged commit installs exactly this release from its own source.
         self.assertEqual(self.git('show', f'v{self.new}:.github/actions/grapharch/action.yml'), (ROOT / '.github/actions/grapharch/action.yml').read_text().strip())
-        self.assertEqual(tomllib.loads(self.git('show', f'v{self.new}:Cargo.toml'))['package']['version'], self.new)
+        self.assertEqual(manifest_version(self.git('show', f'v{self.new}:Cargo.toml')), self.new)
         self.assertIn(f'version={self.new}', self.output.read_text())
         self.reserve()
         self.assertEqual(self.remote_main(), release)

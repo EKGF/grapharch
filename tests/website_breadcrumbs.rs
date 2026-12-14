@@ -1,8 +1,8 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
     scraper::{Html, Selector},
 };
@@ -63,14 +63,11 @@ async fn interior_pages_have_breadcrumbs_when_enabled() -> Result<()> {
                 2,
             )
             .await?;
-            let PublishOutcome::Published(publication) = Publisher::new(
-                collected.dataset,
-            )
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
-            .render(&collected.plan, output.path())
-            .await?
+            let PublishOutcome::Published(publication) =
+                Publisher::new(collected.dataset)
+                    .with_edition(grapharch_core::pdf_name::Edition::Default)
+                    .render(&collected.plan, output.path())
+                    .await?
             else {
                 panic!("website publication expected")
             };

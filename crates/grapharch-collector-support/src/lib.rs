@@ -1,0 +1,10 @@
+//! Collector support: helpers shared by the collector suites (source
+//! inputs, blank-node labelling, module hints, reference facts, diagram
+//! bindings). Not a suite.
+
+pub mod blank_nodes;
+pub mod diagram_bindings;
+pub mod hashing_reader;
+pub mod module_hints;
+pub mod reference_facts;
+pub mod source;

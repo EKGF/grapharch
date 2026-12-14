@@ -1,7 +1,7 @@
 //! Explicit real-KG selector profiling; no network or original-source reads.
 use {
     anyhow::{Context, Result, ensure},
-    grapharch::publication::core::dataset::Dataset,
+    grapharch_core::dataset::Dataset,
     regex::Regex,
     std::{collections::BTreeSet, time::Instant},
     tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader},

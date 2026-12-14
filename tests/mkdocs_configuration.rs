@@ -1,8 +1,8 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::quick_build::BuildRequest,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
 };
 
@@ -33,14 +33,13 @@ async fn appended_dictionary_resolves_under_snippet_roots_without_becoming_a_pag
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
     source.close()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -83,8 +82,7 @@ async fn native_pages_hints_reject_yaml_aliases() -> Result<()> {
     let result = BuildRequest {
         source:  source.path().to_owned(),
         output:  source.path().join("output"),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await;
@@ -119,13 +117,12 @@ async fn authored_robots_txt_is_published_as_is() -> Result<()> {
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
     .await?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {

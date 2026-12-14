@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 const SPECIFICATION: &str = "spec/harbour/index.html";
@@ -153,7 +153,7 @@ async fn ekgf_header_uses_umbrella_strip_and_source_owned_project_links()
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| output.path().join("output"));
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&collected.plan, &directory)
         .await?
     else {
@@ -405,12 +405,8 @@ async fn project_header_rejects_missing_titles_and_unsafe_urls() -> Result<()> {
         let output = tempfile::tempdir()?;
         assert!(
             Publisher::new(collected.dataset)
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default
-                )
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default
-                )
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
                 .render(&collected.plan, output.path())
                 .await
                 .is_err(),
@@ -451,7 +447,7 @@ async fn publish(definitions: &str) -> Result<Result<scraper::Html>> {
     .await?;
     let output = tempfile::tempdir()?;
     let rendered = Publisher::new(collected.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&collected.plan, output.path())
         .await;
     Ok(match rendered {

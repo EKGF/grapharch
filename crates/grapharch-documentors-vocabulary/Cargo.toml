@@ -1,0 +1,28 @@
+[package]
+name = "grapharch-documentors-vocabulary"
+description = "GraphArch Vocabulary Documentor Suite: annotated terms, term tables, SKOS, SHACL queries, OWL and SHACL resources"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-documentor-support.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+sha2.workspace = true
+hex.workspace = true
+pulldown-cmark.workspace = true
+
+[dev-dependencies]
+grapharch-collectors-rdf.workspace = true
+tokio.workspace = true
+tempfile.workspace = true

@@ -3,9 +3,9 @@ mod frontmatter;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
     scraper::{Html, Selector},
     serde::Deserialize,
@@ -128,7 +128,7 @@ async fn collected_navigation_separates_documentable_types_from_usage_without_li
     .await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

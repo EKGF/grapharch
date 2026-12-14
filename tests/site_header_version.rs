@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 #[tokio::test]
@@ -41,7 +41,7 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
     restored.import(archive).await?;
     source.close()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -66,7 +66,7 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
             .unwrap()
             .text()
             .collect::<String>()
-            .contains(env!("GRAPHARCH_BUILD_LABEL"))
+            .contains(grapharch_render_engine::generator_build::BUILD_LABEL)
     );
     let binary = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .arg("--version")
@@ -77,8 +77,8 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
         String::from_utf8(binary.stdout)?.trim(),
         format!(
             "grapharch {}\n{}",
-            env!("GRAPHARCH_BUILD_LABEL"),
-            env!("GRAPHARCH_BUILD_DETAILS")
+            grapharch_render_engine::generator_build::BUILD_LABEL,
+            grapharch_render_engine::generator_build::BUILD_DETAILS
         )
     );
     let canonical =
@@ -117,7 +117,7 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
     assert!(
         footer.text().collect::<String>().contains(&format!(
             "GraphArch {}",
-            env!("GRAPHARCH_BUILD_LABEL")
+            grapharch_render_engine::generator_build::BUILD_LABEL
         ))
     );
     let producer = footer
@@ -126,11 +126,11 @@ async fn a_project_without_a_version_shows_no_chip_and_credits_the_generator()
         .expect("structured producer metadata");
     assert_eq!(
         producer.value().attr("data-build-attempt"),
-        Some(env!("GRAPHARCH_BUILD_ATTEMPT"))
+        Some(grapharch_render_engine::generator_build::BUILD_ATTEMPT)
     );
     assert_eq!(
         producer.value().attr("data-build-run"),
-        Some(env!("GRAPHARCH_BUILD_RUN_URL"))
+        Some(grapharch_render_engine::generator_build::BUILD_RUN_URL)
     );
     if let Ok(destination) = std::env::var("GRAPHARCH_HEADER_REVIEW") {
         async_fs_io::ensure_dir(&destination).await?;

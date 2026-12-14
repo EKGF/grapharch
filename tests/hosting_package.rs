@@ -1,4 +1,4 @@
-use {anyhow::Result, grapharch::publication::app::hosting};
+use {anyhow::Result, grapharch::app::hosting};
 
 #[tokio::test]
 async fn static_package_preserves_spec_assets_and_routes_versions_without_a_framework()

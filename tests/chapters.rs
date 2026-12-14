@@ -267,25 +267,24 @@ async fn architecture_decisions_have_one_documentation_sidebar_group()
         "ADR 0002: API",
         "ADR 0003: Network"
     ]);
-    let manifest: grapharch::publication::renderers::engine::PublicationManifest =
+    let manifest: grapharch_render_engine::PublicationManifest =
         serde_yaml::from_str(
             &tokio::fs::read_to_string(site.join("manifest.yaml")).await?,
         )?;
-    let restored = grapharch::publication::core::dataset::Dataset::memory()?;
+    let restored = grapharch_core::dataset::Dataset::memory()?;
     restored
         .import(built.output.join("documentation.nq"))
         .await?;
     async_fs_io::remove_dir_all(&built.source).await?;
-    let plan = grapharch::publication::core::resolved_plan::ResolvedPlan {
+    let plan = grapharch_core::resolved_plan::ResolvedPlan {
         id:       oxrdf::NamedNode::new(manifest.plan)?,
         snapshot: oxrdf::NamedNode::new(manifest.plan_snapshot)?,
     };
-    let grapharch::publication::renderers::registry::PublishOutcome::Published(
-        replayed,
-    ) = grapharch::publication::renderers::registry::Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
-        .render(&plan, &built.output.join("restored"))
-        .await?
+    let grapharch::registry::renderers::PublishOutcome::Published(replayed) =
+        grapharch::registry::renderers::Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .render(&plan, &built.output.join("restored"))
+            .await?
     else {
         panic!("restored website required");
     };

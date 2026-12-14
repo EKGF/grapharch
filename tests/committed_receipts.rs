@@ -1,5 +1,5 @@
 use {
-    grapharch::publication::core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{dataset::Dataset, writer::GraphWriter},
     oxrdf::{GraphName, Literal, NamedNode, Quad},
 };
 

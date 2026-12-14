@@ -179,10 +179,9 @@ fn sources(path: &Path, output: &mut String) -> Result<()> {
 #[test]
 fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
     let mut source = String::new();
-    sources(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src/publication"),
-        &mut source,
-    )?;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    sources(&root.join("src"), &mut source)?;
+    sources(&root.join("crates"), &mut source)?;
     let names = Regex::new(
         r#"term\("([A-Za-z][A-Za-z0-9]*)"\)|(?:ga:|https://ekgf.org/ontology/grapharch#)([A-Za-z][A-Za-z0-9]*)"#,
     )?;
@@ -254,9 +253,7 @@ async fn collected_dataset_uses_declared_property_kinds() -> Result<()> {
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/dprod"),
     )?;
     let (dataset, _) = fixture
-        .collect(
-            grapharch::publication::app::revision_build::TargetSelection::All,
-        )
+        .collect(grapharch::app::revision_build::TargetSelection::All)
         .await?;
     let store = ontology()?;
     let mut rows = dataset.select(

@@ -1,0 +1,797 @@
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+
+<https://ekgf.org/ontology/grapharch/shapes> a owl:Ontology ;
+    dct:title "GraphArch publication shapes"@en ;
+    dct:description "The SHACL shapes GraphArch validates publication settings and documentation records against."@en ;
+    dct:license <https://spdx.org/licenses/MIT> .
+
+ga:ProjectShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Project."@en ;
+    sh:name "Project shape"@en ; sh:targetClass ga:Project ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:scope ; sh:nodeKind sh:IRI ; sh:class ga:Scope ] ;
+    sh:property [ sh:path ga:target ; sh:nodeKind sh:IRI ; sh:class ga:Target ] ;
+    sh:property [ sh:path ga:collector ; sh:nodeKind sh:IRI ; sh:class ga:CollectorUse ] .
+
+ga:CollectorUseShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:CollectorUse."@en ;
+    sh:name "Collector use shape"@en ; sh:targetClass ga:CollectorUse ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:gitRef ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path ga:collectorType ; sh:hasValue ga:GitRdfFileCollector ] ] ]
+        [ sh:property [ sh:path ga:gitRef ; sh:minCount 1 ] ;
+          sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) ;
+    sh:property [ sh:path ga:collectorType ; sh:nodeKind sh:IRI ; sh:class ga:Collector ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:source ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:includedIn ; sh:nodeKind sh:IRI ; sh:class ga:Scope ; sh:maxCount 16 ] .
+
+ga:IncludedInFragmentShape a sh:NodeShape ;
+    sh:description "A collector use names the fragment it contributes exactly when it names the scopes that include it. A fragment outside every scope would be collected and never published."@en ;
+    sh:name "Included in fragment shape"@en ;
+    rdfs:comment "A collector use names the fragment it contributes exactly when it names the scopes that include it. A fragment outside every scope would be collected and never published."@en ;
+    sh:targetClass ga:CollectorUse ;
+    sh:xone (
+        [ sh:property [ sh:path ga:includedIn ; sh:maxCount 0 ] ; sh:property [ sh:path ga:fragment ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path ga:fragment ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ; sh:property [ sh:path ga:includedIn ; sh:minCount 1 ] ]
+    ) .
+
+ga:NativeMetadataShape a sh:NodeShape ;
+    sh:description "Derived native metadata names exactly one collector use and at least one derivable predicate."@en ;
+    sh:name "Native metadata shape"@en ;
+    rdfs:comment "Derived native metadata names exactly one collector use and at least one derivable predicate."@en ;
+    sh:targetSubjectsOf ga:metadataSource, ga:derivedMetadata ;
+    sh:property [ sh:path ga:metadataSource ; sh:nodeKind sh:IRI ; sh:class ga:CollectorUse ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:derivedMetadata ; sh:minCount 1 ; sh:in ( <http://purl.org/dc/terms/title> <http://purl.org/dc/terms/description> ga:license ga:publicationDate ) ] .
+
+ga:ScopeShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Scope."@en ;
+    sh:name "Scope shape"@en ; sh:targetClass ga:Scope ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:include ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ga:exclude ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ga:compose ; sh:nodeKind sh:IRI ; sh:class ga:Scope ] ;
+    sh:property [ sh:path ga:traverse ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ga:maxDepth ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 4294967295 ] ;
+    sh:or ( [ sh:property [ sh:path ga:traverse ; sh:maxCount 0 ] ] [ sh:property [ sh:path ga:maxDepth ; sh:minCount 1 ] ] ) .
+
+ga:TargetShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Target."@en ;
+    sh:name "Target shape"@en ; sh:targetClass ga:Target ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:productLogo ; sh:nodeKind sh:IRI ; sh:class ga:BinaryAsset ; sh:maxCount 1 ; sh:node ga:ProductLogoShape ] ;
+    sh:property [ sh:path ga:notice ; sh:nodeKind sh:IRI ; sh:node ga:NoticeShape ; sh:maxCount 32 ] ;
+    sh:property [ sh:path ga:footerText ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:scope ; sh:nodeKind sh:IRI ; sh:class ga:Scope ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:profile ; sh:nodeKind sh:IRI ; sh:class ga:Profile ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:renderer ; sh:nodeKind sh:IRI ; sh:class ga:PublicationRenderer ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:destination ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:keyword ; sh:datatype xsd:string ; sh:minLength 1 ; sh:pattern "^[^\\s,;](?:[^,;]*[^\\s,;])?$" ; sh:maxCount 64 ] ;
+    # An RDF renderer target publishes collected RDF sources; every other
+    # renderer arranges a scope through a profile.
+    sh:xone ( ga:RdfTargetShape ga:ArrangedTargetShape ) .
+
+ga:ArrangedTargetShape a sh:NodeShape ;
+    sh:description "A target that arranges scoped content with a profile: it has a scope and a profile, does not use the RDF renderer, and names no RDF sources, formats or negotiated paths."@en ;
+    sh:name "Arranged target shape"@en ;
+    sh:not [ sh:property [ sh:path ga:renderer ; sh:hasValue ga:RdfRenderer ] ] ;
+    sh:property [ sh:path ga:scope ; sh:minCount 1 ] ;
+    sh:property [ sh:path ga:profile ; sh:minCount 1 ] ;
+    sh:property [ sh:path ga:rdfSource ; sh:maxCount 0 ] ;
+    sh:property [ sh:path ga:rdfFormat ; sh:maxCount 0 ] ;
+    sh:property [ sh:path ga:negotiatedPath ; sh:maxCount 0 ] ;
+    sh:property [ sh:path ga:negotiatedHtml ; sh:maxCount 0 ] .
+
+ga:RdfTargetShape a sh:NodeShape ;
+    sh:description "A target rendered as RDF: it uses the RDF renderer with a slug, RDF sources and formats, and has no scope or profile."@en ;
+    sh:name "Rdf target shape"@en ;
+    sh:property [ sh:path ga:renderer ; sh:hasValue ga:RdfRenderer ] ;
+    sh:property [ sh:path ga:scope ; sh:maxCount 0 ] ;
+    sh:property [ sh:path ga:profile ; sh:maxCount 0 ] ;
+    sh:property [ sh:path ga:slug ; sh:datatype xsd:string ; sh:pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$" ; sh:maxLength 64 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:rdfSource ; sh:nodeKind sh:IRI ; sh:class ga:CollectorUse ; sh:minCount 1 ; sh:maxCount 32 ] ;
+    sh:property [ sh:path ga:rdfFormat ; sh:nodeKind sh:IRI ; sh:class ga:RdfFormat ; sh:minCount 1 ; sh:maxCount 8 ] ;
+    sh:property [ sh:path ga:negotiatedPath ; sh:datatype xsd:string ; sh:pattern "^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*/?$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:negotiatedHtml ; sh:nodeKind sh:IRI ; sh:class ga:Target ; sh:maxCount 1 ] ;
+    # Exact source text publishes one source's bytes.
+    sh:or ( [ sh:not [ sh:property [ sh:path ga:rdfFormat ; sh:hasValue ga:SourceTextFormat ] ] ]
+            [ sh:property [ sh:path ga:rdfSource ; sh:maxCount 1 ] ] ) ;
+    # A negotiated path names the HTML it serves by default.
+    sh:or ( [ sh:property [ sh:path ga:negotiatedPath ; sh:maxCount 0 ] ; sh:property [ sh:path ga:negotiatedHtml ; sh:maxCount 0 ] ]
+            [ sh:property [ sh:path ga:negotiatedPath ; sh:minCount 1 ] ; sh:property [ sh:path ga:negotiatedHtml ; sh:minCount 1 ] ] ) .
+
+ga:RdfFormatShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:RdfFormat."@en ;
+    sh:name "Rdf format shape"@en ; sh:targetClass ga:RdfFormat ; sh:nodeKind sh:IRI ;
+    sh:xone ( [ sh:class ga:ExactSourceFormat ;
+                sh:property [ sh:path ga:mediaType ; sh:maxCount 0 ] ;
+                sh:property [ sh:path ga:fileExtension ; sh:maxCount 0 ] ]
+              [ sh:not [ sh:class ga:ExactSourceFormat ] ;
+                sh:property [ sh:path ga:mediaType ; sh:datatype xsd:string ; sh:pattern "^[a-z]+/[a-z0-9.+-]+$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+                sh:property [ sh:path ga:fileExtension ; sh:datatype xsd:string ; sh:pattern "^[a-z0-9]{1,16}$" ; sh:minCount 1 ; sh:maxCount 1 ] ] ) .
+
+ga:NoticeShape a sh:NodeShape ;
+    sh:description "An ordered notice of a publication: either one fragment or up to 64 copyright holders."@en ;
+    sh:name "Notice shape"@en ;
+    sh:property [ sh:path ga:order ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:xone ( [ sh:property [ sh:path ga:fragment ; sh:class ga:Fragment ; sh:minCount 1 ; sh:maxCount 1 ] ]
+              [ sh:property [ sh:path ga:copyrightHolder ; sh:node ga:CopyrightHolderShape ; sh:minCount 1 ; sh:maxCount 64 ] ] ) .
+
+ga:CopyrightHolderShape a sh:NodeShape ;
+    sh:description "An ordered copyright holder with its name and copyright years."@en ;
+    sh:name "Copyright holder shape"@en ;
+    sh:property [ sh:path ga:order ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:holderName ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:copyrightYears ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:SiteOverlayShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:SiteOverlay."@en ;
+    sh:name "Site overlay shape"@en ; sh:targetClass ga:SiteOverlay ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:excludeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:excludeSourcePattern ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:maxReferenceSubjects ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxCount 1 ] .
+
+ga:ProfileShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Profile."@en ;
+    sh:name "Profile shape"@en ; sh:targetClass ga:Profile ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:relatedSitesTitle ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:theme ; sh:nodeKind sh:IRI ; sh:class ga:Theme ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:headerSourceLink ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:termTable ; sh:nodeKind sh:IRI ; sh:class ga:TermTable ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:familyPlacement ; sh:nodeKind sh:IRI ; sh:class ga:Placement ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:classDiagrams ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:disableRenderer ; sh:nodeKind sh:IRI ; sh:in ( ga:OwlClassDiagramRenderer ga:TypstRenderer ) ; sh:maxCount 2 ] ;
+    sh:property [ sh:path ga:requiredSectionRole ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 128 ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:requiredMetadata ; sh:nodeKind sh:IRI ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:allowedPublicationStatus ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 128 ; sh:maxCount 16 ] ;
+    sh:property [ sh:path ga:placement ; sh:nodeKind sh:IRI ; sh:class ga:Placement ] ;
+    sh:property [ sh:path ga:pdfStandard ; sh:nodeKind sh:IRI ; sh:class ga:PdfStandard ] .
+
+ga:PlacementShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Placement."@en ;
+    sh:name "Placement shape"@en ; sh:targetClass ga:Placement ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:sectionRole ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 128 ; sh:maxCount 1 ] ;
+    sh:property [sh:path ga:parentPlacement; sh:nodeKind sh:IRI; sh:class ga:Placement; sh:maxCount 1] ;
+    sh:property [ sh:path ga:pageSlug ; sh:datatype xsd:string ; sh:pattern "^[a-z0-9]+([-_][a-z0-9]+)*$" ; sh:maxLength 128 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:component ; sh:nodeKind sh:IRI ; sh:class ga:Component ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:order ; sh:nodeKind sh:Literal ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 4294967295 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:ComponentShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Component."@en ;
+    sh:name "Component shape"@en ; sh:targetClass ga:Component ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:fragment ; sh:nodeKind sh:IRI ; sh:class ga:Fragment ] .
+
+ga:FragmentShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Fragment."@en ;
+    sh:name "Fragment shape"@en ; sh:targetClass ga:Fragment ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:contentPrefix ; sh:datatype xsd:string ; sh:maxLength 65536 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:contentSuffix ; sh:datatype xsd:string ; sh:maxLength 65536 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:headingDepth ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 4 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:rowSubject ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ga:order ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 4294967295 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:subject ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ;
+    sh:property [ sh:path ga:body ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:format ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:contribution ; sh:nodeKind sh:IRI ; sh:class ga:Contribution ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:ContributionShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Contribution."@en ;
+    sh:name "Contribution shape"@en ; sh:targetClass ga:Contribution ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:processor ; sh:nodeKind sh:IRI ; sh:or ( [ sh:class ga:CollectorUse ] [ sh:class ga:DocumentorUse ] [ sh:class ga:Processor ] ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:project ; sh:nodeKind sh:IRI ; sh:class ga:Project ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:source ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:revision ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+
+# Conditional specification requirements. Runtime rendering additionally checks
+# HTTP(S) schemes, calendar dates, front-matter placement, and metadata budgets.
+ga:SpecificationTargetShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Target."@en ;
+    sh:name "Specification target shape"@en ; sh:targetClass ga:Target ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path ga:renderer ; sh:in (ga:SpecificationRenderer ga:SpecificationPagesRenderer ga:BookshelfRenderer) ] ] ]
+        [ sh:node ga:SpecificationMetadataShape ]
+    ) .
+
+ga:PairedPdfShape a sh:NodeShape ;
+    sh:description "A target may switch off its paired or companion PDF with a boolean; the renderer rejects the setting on other renderers."@en ;
+    sh:name "Paired pdf shape"@en ; sh:targetClass ga:Target ;
+    rdfs:comment "A target may switch off its paired or companion PDF with a boolean; the renderer rejects the setting on other renderers."@en ;
+    sh:property [ sh:path ga:pairedPdf ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+ga:SpecificationMetadataShape a sh:NodeShape ;
+    sh:description "The metadata a specification needs: its title, publisher, publication status and date, and this and the latest version."@en ;
+    sh:name "Specification metadata shape"@en ;
+    sh:property [ sh:path <http://purl.org/dc/terms/title> ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:publisher ; sh:nodeKind sh:IRI ; sh:class artgov:Authority ; sh:node ga:AuthorityShape ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:publicationStatus ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:publicationDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:thisVersion ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:latestVersion ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:previousVersion ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:editorDraft ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:editor ; sh:nodeKind sh:IRI ; sh:node ga:SpecificationIdentityShape ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:author ; sh:nodeKind sh:IRI ; sh:node ga:SpecificationIdentityShape ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:formerEditor ; sh:nodeKind sh:IRI ; sh:node ga:SpecificationIdentityShape ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:contributor ; sh:nodeKind sh:IRI ; sh:node ga:SpecificationIdentityShape ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:credit ; sh:nodeKind sh:IRI ; sh:node ga:CreditShape ; sh:maxCount 16 ] ;
+    sh:property [ sh:path ga:license ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:copyright ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:maxCount 1 ] .
+
+ga:SpecificationIdentityShape a sh:NodeShape ;
+    sh:description "A specification editor or author: a title, with an optional URL and affiliation."@en ;
+    sh:name "Specification identity shape"@en ;
+    sh:property [ sh:path <http://purl.org/dc/terms/title> ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:url ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:affiliation ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:maxCount 1 ] .
+
+ga:AuthorityShape a sh:NodeShape ;
+    sh:description "Constrains every instance of artgov:Authority."@en ;
+    sh:name "Authority shape"@en ; sh:targetClass artgov:Authority ;
+    sh:property [ sh:path rdfs:label ; sh:nodeKind sh:Literal ; sh:minCount 1 ] ;
+    sh:property [ sh:path <https://www.omg.org/spec/Commons/RolesAndCompositions/isPlayedBy> ; sh:nodeKind sh:IRI ] ;
+    sh:or ( [ sh:property [ sh:path ga:shortName ; sh:minCount 1 ] ] [ sh:property [ sh:path artgov:authorityAcronym ; sh:minCount 1 ] ] ) ;
+    sh:property [ sh:path ga:shortName ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:maxLength 4096 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:accentColor ; sh:nodeKind sh:Literal ; sh:pattern "^#[0-9A-Fa-f]{6}$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:logo ; sh:nodeKind sh:Literal ; sh:pattern "^data:image/png;base64," ; sh:maxLength 350000 ; sh:maxCount 1 ] .
+
+# Diagnostics are output resources, linked to reusable Markdown fragments.
+ga:DiagnosticShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Diagnostic."@en ;
+    sh:name "Diagnostic shape"@en ; sh:targetClass ga:Diagnostic ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:severity ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "info" "warning" "error" ) ] ;
+    sh:property [ sh:path ga:code ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:message ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:fragment ; sh:class ga:Fragment ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:about ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:inputRevision ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourceFragment ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .
+
+ga:PageShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Page."@en ;
+    sh:name "Page shape"@en ; sh:targetClass ga:Page ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:route ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:topic ; sh:class ga:Topic ; sh:minCount 1 ] ;
+    sh:property [ sh:path ga:navigationHidden ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:noindex ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+ga:TopicShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Topic."@en ;
+    sh:name "Topic shape"@en ; sh:targetClass ga:Topic ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:fragment ; sh:class ga:Fragment ; sh:minCount 1 ] ;
+    sh:property [ sh:path ga:partOf ; sh:class ga:Page ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:parentTopic ; sh:class ga:Topic ; sh:maxCount 1 ] .
+
+ga:BinaryAssetShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:BinaryAsset."@en ;
+    sh:name "Binary asset shape"@en ; sh:targetClass ga:BinaryAsset ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:route ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:contentDigest ; sh:datatype xsd:string ; sh:pattern "^[a-f0-9]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:contentSize ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+ga:ShowcaseShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Showcase."@en ;
+    sh:name "Showcase shape"@en ; sh:targetClass ga:Showcase ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:previewArtifact ; sh:class ga:BinaryAsset ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:pdfArtifact ; sh:class ga:BinaryAsset ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:datasetArtifact ; sh:class ga:BinaryAsset ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# Asset references also occur on authored fragments and collected references.
+ga:AssetReferenceShape a sh:NodeShape ;
+    sh:description "Requires asset links on authored fragments, collected references and publication plans to identify retained binary assets with IRIs."@en ;
+    sh:name "Asset reference shape"@en ;
+    rdfs:label "Retained asset reference"@en ;
+    rdfs:comment "Requires asset links on authored fragments, collected references and publication plans to identify retained binary assets with IRIs."@en ;
+    sh:targetSubjectsOf ga:asset ;
+    sh:property [ sh:path ga:asset ; sh:nodeKind sh:IRI ; sh:class ga:BinaryAsset ] .
+
+
+ga:ReferenceSectionShape a sh:NodeShape ;
+    sh:description "An ontology family category override."@en ;
+    sh:name "Reference section shape"@en ; sh:targetObjectsOf ga:referenceSection ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:order ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 1000 ] ;
+    sh:xone (
+        [ rdfs:comment "An ontology family category override."@en ;
+          sh:property [ sh:path ga:sectionKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("classes" "properties" "individuals" "shapes" "schemes" "concepts" "collections" "other") ] ;
+          sh:property [ sh:path dct:title ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:uniqueLang true ; sh:minLength 1 ; sh:maxLength 160 ] ;
+          sh:property [ sh:path ga:termType ; sh:maxCount 0 ] ]
+        [ rdfs:comment "A section filled by a vocabulary reference documentor."@en ;
+          sh:class ga:ReferenceSection ;
+          sh:property [ sh:path ga:termType ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+          sh:property [ sh:path ga:component ; sh:nodeKind sh:IRI ; sh:class ga:Component ; sh:minCount 1 ; sh:maxCount 1 ] ;
+          sh:property [ sh:path ga:definedTermsOnly ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+          sh:property [ sh:path ga:sectionKind ; sh:maxCount 0 ] ]
+        [ rdfs:comment "A titled group of rows of a term table."@en ;
+          sh:property [ sh:path ga:termType ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 16 ] ;
+          sh:property [ sh:path dct:title ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:uniqueLang true ; sh:minLength 1 ; sh:maxLength 160 ] ;
+          sh:property [ sh:path ga:component ; sh:maxCount 0 ] ;
+          sh:property [ sh:path ga:sectionKind ; sh:maxCount 0 ] ]
+    ) .
+
+ga:TermTableShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:TermTable."@en ;
+    sh:name "Term table shape"@en ; sh:targetClass ga:TermTable ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:referenceSection ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 16 ] ;
+    sh:property [ sh:path ga:metadataPredicates ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:annotationPredicates ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:metadataCaption ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:maxLength 512 ; sh:pattern "\\{title\\}" ] ;
+    sh:property [ sh:path ga:detailsCaption ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:maxLength 512 ; sh:pattern "\\{title\\}" ] ;
+    sh:property [ sh:path ga:metadataLeadIn ; sh:datatype xsd:string ; sh:maxCount 1 ; sh:maxLength 512 ; sh:pattern "\\{table\\}" ] ;
+    sh:property [ sh:path ga:detailsLeadIn ; sh:datatype xsd:string ; sh:maxCount 1 ; sh:maxLength 512 ; sh:pattern "\\{table\\}" ] .
+
+ga:VocabularyReferenceDocumentorShape a sh:NodeShape ;
+    sh:description "A vocabulary reference documentor use names its ontology context and its authored sections."@en ;
+    sh:name "Vocabulary reference documentor shape"@en ;
+    rdfs:comment "A vocabulary reference documentor use names its ontology context and its authored sections."@en ;
+    sh:targetClass ga:DocumentorUse ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path ga:documentorType ; sh:hasValue ga:VocabularyReferenceDocumentor ] ] ]
+        [ sh:property [ sh:path ga:subject ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+          sh:property [ sh:path ga:referenceSection ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 16 ] ;
+          sh:property [ sh:path ga:includedIn ; sh:nodeKind sh:IRI ; sh:class ga:Scope ; sh:maxCount 16 ] ]
+    ) .
+
+
+ga:OntologyModuleShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:OntologyModule."@en ;
+    sh:name "Ontology module shape"@en ; sh:targetClass ga:OntologyModule ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:moduleMember ; sh:nodeKind sh:IRI ] .
+
+
+ga:ContentsDepthShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:tocDepth."@en ;
+    sh:name "Contents depth shape"@en ; sh:targetSubjectsOf ga:tocDepth ;
+    sh:property [sh:path ga:tocDepth; sh:datatype xsd:integer; sh:minInclusive 1; sh:maxInclusive 8; sh:maxCount 1] .
+
+ga:ConformanceLanguageShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:conformanceLanguage."@en ;
+    sh:name "Conformance language shape"@en ; sh:targetSubjectsOf ga:conformanceLanguage ;
+    sh:class ga:Target ;
+    sh:property [ sh:path ga:conformanceLanguage ; sh:nodeKind sh:IRI ; sh:in ( ga:Bcp14 ) ; sh:maxCount 1 ] .
+
+ga:NormativeKeywordStyleShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:normativeKeywordStyle."@en ;
+    sh:name "Normative keyword style shape"@en ; sh:targetSubjectsOf ga:normativeKeywordStyle ;
+    sh:property [ sh:path ga:normativeKeywordStyle ; sh:datatype xsd:string ; sh:in ( "small-caps" "bold-italic" ) ; sh:maxCount 1 ] .
+
+ga:BookPlanShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:BookPlan."@en ;
+    sh:name "Book plan shape"@en ; sh:targetClass ga:BookPlan ;
+    sh:property [ sh:path ga:bookRoot ; sh:class ga:Placement ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:bookSubject ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:bookPlacement ; sh:class ga:Placement ; sh:minCount 1 ] .
+
+
+ga:FigureShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Figure."@en ;
+    sh:name "Figure shape"@en ; sh:targetClass ga:Figure ; sh:targetObjectsOf ga:figure ;
+    rdfs:label "Authored figure"@en ;
+    sh:nodeKind sh:IRI ; sh:class ga:Figure ;
+    sh:property [ sh:path ga:asset ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dct:title ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ; sh:maxLength 1024 ] ;
+    sh:property [ sh:path ga:order ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 4294967295 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:ProductLogoShape a sh:NodeShape ;
+    sh:description "Constrains every value of ga:productLogo."@en ;
+    sh:name "Product logo shape"@en ; sh:targetObjectsOf ga:productLogo ;
+    rdfs:label "Publication product logo asset"@en ;
+    sh:nodeKind sh:IRI ; sh:class ga:BinaryAsset ;
+    sh:property [ sh:path dct:title ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ; sh:minLength 1 ; sh:maxLength 4096 ] ;
+    sh:property [ sh:path ga:format ; sh:in ("image/png" "image/jpeg" "image/svg+xml") ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:CollectionTermShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:collectionTerm: a family whose collection term is one short word or phrase."@en ;
+    sh:name "Collection term shape"@en ;
+    sh:targetSubjectsOf ga:collectionTerm ; sh:class artgov:Family ;
+    sh:property [ sh:path ga:collectionTerm ; sh:datatype xsd:string ;
+        sh:minLength 1 ; sh:maxLength 80 ; sh:maxCount 1 ;
+        sh:pattern "^[\\p{L}\\p{N}](?:[\\p{L}\\p{N} '-]*[\\p{L}\\p{N}])?$" ;
+        sh:not [ sh:pattern "  " ] ] .
+
+ga:HeaderNavigationShape a sh:NodeShape ;
+    sh:description "Constrains every value of ga:headerLink."@en ;
+    sh:name "Header navigation shape"@en ;
+    sh:targetObjectsOf ga:headerLink ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ] ;
+    sh:property [ sh:path ga:url ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ;
+        sh:not [ sh:pattern "^/" ] ; sh:not [ sh:pattern "\\\\" ] ;
+        sh:description "An absolute http or https URL, or a URL relative to the website root without a leading slash, backslash or parent segment."@en ] ;
+    sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] .
+
+ga:UmbrellaShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Umbrella."@en ;
+    sh:name "Umbrella shape"@en ;
+    sh:targetClass ga:Umbrella ;
+    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path ga:brandLogo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ga:BrandMark ] ;
+    sh:property [ sh:path ga:identityMark ; sh:maxCount 4 ; sh:class ga:BrandMark ] ;
+    sh:property [ sh:path ga:umbrellaMember ; sh:minCount 1 ; sh:maxCount 24 ; sh:class ga:UmbrellaMember ] .
+
+ga:UmbrellaMemberShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:UmbrellaMember."@en ;
+    sh:name "Umbrella member shape"@en ;
+    sh:targetClass ga:UmbrellaMember ;
+    sh:property [ sh:path dct:title ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path dct:description ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:Literal ; sh:minLength 1 ] ;
+    sh:property [ sh:path ga:url ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ;
+        sh:not [ sh:pattern "^/" ] ; sh:not [ sh:pattern "\\\\" ] ] ;
+    sh:property [ sh:path ga:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+    sh:property [ sh:path ga:repository ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+
+ga:UmbrellaSourceShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:UmbrellaSource."@en ;
+    sh:name "Umbrella source shape"@en ;
+    sh:targetClass ga:UmbrellaSource ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ;
+        sh:description "An http or https URL, or a path relative to the project source root without traversal."@en ] ;
+    sh:property [ sh:path ga:contentDigest ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{64}$" ] ;
+    sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+
+ga:UmbrellaSourceSelectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:umbrellaSource."@en ;
+    sh:name "Umbrella source selection shape"@en ;
+    sh:targetSubjectsOf ga:umbrellaSource ;
+    sh:property [ sh:path ga:umbrellaSource ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:UmbrellaSource ] .
+
+ga:UmbrellaSelectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:umbrella."@en ;
+    sh:name "Umbrella selection shape"@en ;
+    sh:targetSubjectsOf ga:umbrella ;
+    sh:property [ sh:path ga:umbrella ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:class ga:Umbrella ] .
+
+ga:PublicationInventoryVisibilityShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:advertised."@en ;
+    sh:name "Publication inventory visibility shape"@en ;
+    sh:targetSubjectsOf ga:advertised ;
+    sh:property [ sh:path ga:advertised ; sh:datatype xsd:boolean ;
+        sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:PublicationInventoryCollectorShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:publicationPath."@en ;
+    sh:name "Publication inventory collector shape"@en ;
+    sh:targetSubjectsOf ga:publicationPath ;
+    sh:property [ sh:path ga:publicationPath ; sh:datatype xsd:string ;
+        sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:unlistedBranchPrefix ; sh:datatype xsd:string ;
+        sh:maxCount 16 ] .
+
+
+ga:PagePanelSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:panelSection."@en ;
+    sh:name "Page panel section shape"@en ;
+    sh:targetSubjectsOf ga:panelSection ;
+    sh:property [ sh:path ga:panelSection ; sh:datatype xsd:string ;
+        sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ;
+        sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+
+ga:QualityScopeShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:qualityScope."@en ;
+    sh:name "Quality scope shape"@en ; sh:targetSubjectsOf ga:qualityScope ;
+    sh:property [ sh:path ga:qualityScope ; sh:datatype xsd:string ; sh:maxCount 1 ; sh:in ("all" "selected") ] .
+
+
+ga:ShowProvenanceShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:showProvenance."@en ;
+    sh:name "Show provenance shape"@en ; sh:targetSubjectsOf ga:showProvenance ;
+    sh:property [ sh:path ga:showProvenance ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+ga:ProjectCardPresentationShape a sh:NodeShape ;
+    sh:description "Constrains every value of ga:cardPresentation."@en ;
+    sh:name "Project card presentation shape"@en ;
+    sh:targetObjectsOf ga:cardPresentation ;
+    sh:property [ sh:path ga:headingAnchor ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ga:iconName ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("network" "file-json" "git-branch" "shield" "book-open" "triangle-alert" "search" "plug" "users" "megaphone" "layers" "store" "cloud" "rocket" "folder-open" "quote" "package" "database" "file-box" "sparkles" "vote" "circle-check" "archive" "clock" "circle" "github" "arrow-right" "history" "clock-plus" "twitter" "linkedin" "youtube" "trending-up" "lightbulb" "building-2" "target" "handshake" "file-text" "download" "briefcase" "graduation-cap" "mail" "map-pin" "external-link") ] ;
+    sh:property [ sh:path ga:iconTone ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ("primary" "accent") ] .
+
+ga:PageResourceSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:resourceSection."@en ;
+    sh:name "Page resource section shape"@en ; sh:targetSubjectsOf ga:resourceSection ;
+    sh:property [ sh:path ga:resourceSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageCalloutSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:calloutSection."@en ;
+    sh:name "Page callout section shape"@en ; sh:targetSubjectsOf ga:calloutSection ;
+    sh:property [ sh:path ga:calloutSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageTermSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:termSection."@en ;
+    sh:name "Page term section shape"@en ; sh:targetSubjectsOf ga:termSection ;
+    sh:property [ sh:path ga:termSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageTestimonialSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:testimonialSection."@en ;
+    sh:name "Page testimonial section shape"@en ; sh:targetSubjectsOf ga:testimonialSection ;
+    sh:property [ sh:path ga:testimonialSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageClosingSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:closingSection."@en ;
+    sh:name "Page closing section shape"@en ; sh:targetSubjectsOf ga:closingSection ;
+    sh:property [ sh:path ga:closingSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageCompactSectionShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:compactSection."@en ;
+    sh:name "Page compact section shape"@en ; sh:targetSubjectsOf ga:compactSection ;
+    sh:property [ sh:path ga:compactSection ; sh:datatype xsd:string ; sh:maxCount 32 ; sh:minLength 1 ; sh:maxLength 128 ; sh:pattern "^[\\p{L}\\p{N}_-]+$" ] .
+
+ga:PageHeroShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:heroKind."@en ;
+    sh:name "Page hero shape"@en ; sh:targetSubjectsOf ga:heroKind ;
+    sh:property [ sh:path ga:heroKind ; sh:datatype xsd:string ; sh:maxCount 1 ; sh:in ("landing" "introduction") ] .
+
+
+ga:NavigationShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Navigation."@en ;
+    sh:name "Navigation shape"@en ; sh:targetClass ga:Navigation ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path dct:title ; sh:nodeKind sh:Literal ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:navigationRegion ; sh:datatype xsd:string ; sh:in ("primary" "sidebar" "footer") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:navigationEntry ; sh:nodeKind sh:IRI ; sh:class ga:NavigationEntry ; sh:minCount 1 ; sh:maxCount 512 ] .
+
+ga:NavigationEntryShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:NavigationEntry."@en ;
+    sh:name "Navigation entry shape"@en ; sh:targetClass ga:NavigationEntry ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:parentEntry ; sh:nodeKind sh:IRI ; sh:class ga:NavigationEntry ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:page ; sh:nodeKind sh:IRI ; sh:class ga:Page ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:url ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ;
+        sh:not [ sh:pattern "^/" ] ; sh:not [ sh:pattern "\\\\" ] ;
+        sh:description "An absolute http, https or mailto URL, or a URL relative to the website root without a leading slash, backslash or parent segment."@en ] ;
+    sh:property [ sh:path ga:headingAnchor ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:order ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 4294967295 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:WebsiteLayoutShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:layout."@en ;
+    sh:name "Website layout shape"@en ; sh:targetSubjectsOf ga:layout ;
+    sh:property [ sh:path ga:layout ; sh:datatype xsd:string ; sh:in ("documentation" "sectioned") ; sh:maxCount 1 ] .
+
+ga:ProfileNavigationShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:navigation."@en ;
+    sh:name "Profile navigation shape"@en ; sh:targetSubjectsOf ga:navigation ;
+    sh:property [ sh:path ga:navigation ; sh:nodeKind sh:IRI ; sh:class ga:Navigation ; sh:maxCount 3 ] .
+
+
+ga:NavigationCollectorShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:navigationProfile."@en ;
+    sh:name "Navigation collector shape"@en ; sh:targetSubjectsOf ga:navigationProfile ;
+    sh:property [ sh:path ga:navigationProfile ; sh:nodeKind sh:IRI ; sh:class ga:Profile ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+
+ga:SourceExclusionsShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:excludeSourcePath."@en ;
+    sh:name "Source exclusions shape"@en ; sh:targetSubjectsOf ga:excludeSourcePath ;
+    sh:property [ sh:path ga:excludeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] .
+
+ga:FilePermalinkShape a sh:NodeShape ;
+    sh:description "Constrains every object of ga:filePermalink."@en ;
+    sh:name "File permalink shape"@en ; sh:targetObjectsOf ga:filePermalink ;
+    sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:permalink ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:HomeSourcePathShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:homeSourcePath."@en ;
+    sh:name "Home source path shape"@en ; sh:targetSubjectsOf ga:homeSourcePath ;
+    sh:property [ sh:path ga:homeSourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
+
+ga:SourceExclusionPatternsShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:excludeSourcePattern."@en ;
+    sh:name "Source exclusion patterns shape"@en ; sh:targetSubjectsOf ga:excludeSourcePattern ;
+    sh:property [ sh:path ga:excludeSourcePattern ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ; sh:maxCount 64 ;
+        sh:pattern "^[^/\\\\]" ] .
+
+ga:SourceInclusionPatternsShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:includeSourcePattern."@en ;
+    sh:name "Source inclusion patterns shape"@en ; sh:targetSubjectsOf ga:includeSourcePattern ;
+    sh:property [ sh:path ga:includeSourcePattern ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ; sh:maxCount 64 ;
+        sh:pattern "^[^/\\\\]" ] .
+
+ga:SourceBudgetShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:maxDiscoveredSources."@en ;
+    sh:name "Source budget shape"@en ; sh:targetSubjectsOf ga:maxDiscoveredSources ;
+    sh:property [ sh:path ga:maxDiscoveredSources ; sh:datatype xsd:positiveInteger ; sh:maxInclusive 65536 ; sh:maxCount 1 ] .
+
+ga:SourceLinkBaseShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:sourceLinkBase."@en ;
+    sh:name "Source link base shape"@en ; sh:targetSubjectsOf ga:sourceLinkBase ;
+    sh:property [ sh:path ga:sourceLinkBase ; sh:nodeKind sh:IRI ; sh:pattern "^https://[^/?#@]+/[^?#]*$" ; sh:maxCount 1 ] .
+
+ga:SourceCheckoutShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:SourceCheckout."@en ;
+    sh:name "Source checkout shape"@en ; sh:targetClass ga:SourceCheckout ;
+    sh:property [ sh:path ga:project ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourceCommit ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^([0-9a-f]{40}|[0-9a-f]{64})$" ] ;
+    sh:property [ sh:path ga:contentDirectory ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
+
+
+ga:ContainsTargetShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:containsTarget."@en ;
+    sh:name "Contains target shape"@en ; sh:targetSubjectsOf ga:containsTarget ;
+    sh:property [ sh:path ga:containsTarget ; sh:nodeKind sh:IRI ; sh:class ga:Target ; sh:maxCount 64 ] .
+ga:DocumentationGraphPathShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:documentationGraphPath."@en ;
+    sh:name "Documentation graph path shape"@en ; sh:targetSubjectsOf ga:documentationGraphPath ;
+    sh:property [ sh:path ga:documentationGraphPath ; sh:datatype xsd:string ; sh:minLength 4 ; sh:maxLength 1024 ; sh:maxCount 1 ;
+        sh:pattern "^[^/\\\\.][^\\\\]*\\.nq$" ] .
+ga:ContentSourceShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:contentSource."@en ;
+    sh:name "Content source shape"@en ; sh:targetSubjectsOf ga:contentSource ;
+    sh:property [ sh:path ga:contentSource ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
+
+ga:IncludeRootShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:includeRoot."@en ;
+    sh:name "Include root shape"@en ; sh:targetSubjectsOf ga:includeRoot ;
+    sh:property [ sh:path ga:includeRoot ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 8 ] .
+
+ga:ConfiguredDocumentorShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:documentor."@en ;
+    sh:name "Configured documentor shape"@en ;
+    sh:targetSubjectsOf ga:documentor ;
+    sh:property [ sh:path ga:documentor ; sh:nodeKind sh:IRI ; sh:class ga:DocumentorUse ] .
+ga:ConfiguredDocumentorUseShape a sh:NodeShape ;
+    sh:description "Constrains every value of ga:documentor."@en ;
+    sh:name "Configured documentor use shape"@en ;
+    sh:targetObjectsOf ga:documentor ;
+    sh:property [ sh:path ga:documentorType ; sh:nodeKind sh:IRI ; sh:class ga:Documentor ; sh:minCount 1 ; sh:maxCount 1 ] .
+ga:DocumentorTypeShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:documentorType."@en ;
+    sh:name "Documentor type shape"@en ;
+    sh:targetSubjectsOf ga:documentorType ;
+    sh:class ga:DocumentorUse ;
+    sh:property [ sh:path ga:documentorType ; sh:nodeKind sh:IRI ; sh:class ga:Documentor ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:PlantUmlCollectorShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:CollectorUse."@en ;
+    sh:name "Plant uml collector shape"@en ; sh:targetClass ga:CollectorUse ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path ga:collectorType ; sh:hasValue ga:PlantUmlFileCollector ] ] ]
+        [ sh:property [ sh:path ga:destination ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]svg$" ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) ;
+    sh:property [ sh:path ga:darkDestination ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]svg$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:lightThemeInclude ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]puml$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:darkThemeInclude ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]puml$" ; sh:maxCount 1 ] .
+
+ga:FletcherCollectorShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:CollectorUse."@en ;
+    sh:name "Fletcher collector shape"@en ; sh:targetClass ga:CollectorUse ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path ga:collectorType ; sh:hasValue ga:FletcherFileCollector ] ] ]
+        [ sh:property [ sh:path ga:destination ; sh:datatype xsd:string ; sh:pattern "^[^\\\\]+[.]svg$" ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) .
+
+
+ga:NativeNavigationParentShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:navigationParentPath."@en ;
+    sh:name "Native navigation parent shape"@en ;
+    sh:targetSubjectsOf ga:navigationParentPath ;
+    sh:property [ sh:path ga:navigationParentPath ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:navigationProfile ; sh:nodeKind sh:IRI ; sh:class ga:Profile ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:RouteAliasShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:routeAlias."@en ;
+    sh:name "Route alias shape"@en ;
+    sh:targetSubjectsOf ga:routeAlias ;
+    sh:property [ sh:path ga:routeAlias ; sh:datatype xsd:string ; sh:maxCount 64 ; sh:maxLength 2048 ] .
+ga:ImagePresentationShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:imagePresentation or ga:imageColorScheme."@en ;
+    sh:name "Image presentation shape"@en ;
+    sh:targetSubjectsOf ga:imagePresentation, ga:imageColorScheme ;
+    sh:property [ sh:path ga:imagePresentation ; sh:datatype xsd:string ;
+        sh:in ( "interactive-svg" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:imageColorScheme ; sh:datatype xsd:string ;
+        sh:in ( "light" "dark" ) ; sh:maxCount 1 ] .
+
+ga:AbbreviationSelectionShape a sh:NodeShape ;
+    sh:name "Project abbreviation selection"@en ;
+    sh:description "A project selects at most eight named SKOS abbreviation schemes."@en ;
+    sh:targetSubjectsOf ga:abbreviationScheme ;
+    sh:class ga:Project ;
+    sh:property [ sh:path ga:abbreviationScheme ; sh:nodeKind sh:IRI ;
+        sh:class <http://www.w3.org/2004/02/skos/core#ConceptScheme> ;
+        sh:minCount 1 ; sh:maxCount 8 ] .
+
+ga:ShowcaseConfigurationShape a sh:NodeShape ;
+    sh:description "Showcase run settings are singletons of the expected kind; exact commits are full lowercase Git object IDs."@en ;
+    sh:name "Showcase configuration shape"@en ;
+    rdfs:comment "Showcase run settings are singletons of the expected kind; exact commits are full lowercase Git object IDs."@en ;
+    sh:targetClass ga:Showcase ;
+    sh:property [ sh:path ga:gitRepository ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:gitRef ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 1024 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:gitCommit ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{40}$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:definitionsCommit ; sh:datatype xsd:string ; sh:pattern "^[0-9a-f]{40}$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:definitionsPath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:hintsPath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:showcaseProject ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:showcaseTargets ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:allTargets ; sh:datatype xsd:boolean ; sh:in ( true ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:rdfDocument ; sh:nodeKind sh:IRI ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:mkdocsConfiguration ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:materializedPath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:licensePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 8 ] ;
+    sh:property [ sh:path ga:copiedSource ; sh:maxCount 64 ] ;
+    sh:property [ sh:path ga:copiedRepository ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:copiedRevision ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:copiedFromWorkingTree ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:or ( [ sh:property [ sh:path ga:allTargets ; sh:maxCount 0 ] ] [ sh:property [ sh:path ga:showcaseTargets ; sh:maxCount 0 ] ] ) .
+
+ga:ShowcaseRdfDocumentShape a sh:NodeShape ;
+    sh:description "A showcase RDF document declares its media type."@en ;
+    sh:name "Showcase rdf document shape"@en ;
+    rdfs:comment "A showcase RDF document declares its media type."@en ;
+    sh:targetObjectsOf ga:rdfDocument ;
+    sh:property [ sh:path ga:format ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:CopiedSourceShape a sh:NodeShape ;
+    sh:description "A copied fixture file names its local path and its SHA-256 digest."@en ;
+    sh:name "Copied source shape"@en ;
+    rdfs:comment "A copied fixture file names its local path and its SHA-256 digest."@en ;
+    sh:targetObjectsOf ga:copiedSource ;
+    sh:property [ sh:path ga:localPath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:contentDigest ; sh:datatype xsd:string ; sh:pattern "^[a-f0-9]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:copiedFrom ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
+
+ga:ShowcaseArtifactsUrlShape a sh:NodeShape ;
+    sh:description "A gallery publishes its showcases beneath one deployed absolute HTTP(S) directory."@en ;
+    sh:name "Showcase artifacts url shape"@en ;
+    rdfs:comment "A gallery publishes its showcases beneath one deployed absolute HTTP(S) directory."@en ;
+    sh:targetSubjectsOf ga:showcaseArtifactsUrl ;
+    sh:property [ sh:path ga:showcaseArtifactsUrl ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^https?://[^/?#@]+(/[^?#]*)?/$" ] .
+
+ga:ShowcaseDiscoveryShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:Showcase."@en ;
+    sh:name "Showcase discovery shape"@en ; sh:targetClass ga:Showcase ;
+    sh:property [ sh:path ga:showcaseRunner ; sh:nodeKind sh:IRI ; sh:class ga:ShowcaseRunner ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:showcaseInput ; sh:datatype xsd:string ; sh:maxCount 16 ; sh:minLength 1 ; sh:maxLength 64 ] ;
+    sh:property [ sh:path ga:showcaseCapability ; sh:datatype xsd:string ; sh:maxCount 16 ; sh:minLength 1 ; sh:maxLength 64 ] ;
+    sh:property [ sh:path ga:showcaseUseCase ; sh:datatype xsd:string ; sh:maxCount 16 ; sh:minLength 1 ; sh:maxLength 64 ] ;
+    sh:property [ sh:path dct:source ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dct:rights ; sh:nodeKind sh:Literal ; sh:maxCount 1 ; sh:maxLength 1024 ] .
+
+ga:CreditShape a sh:NodeShape ;
+    sh:description "A credit: one role among editor, author, former editor and contributor, and the predicate that names it."@en ;
+    sh:name "Credit shape"@en ;
+    sh:property [ sh:path ga:creditRole ; sh:in ( ga:editor ga:author ga:formerEditor ga:contributor ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:creditPredicate ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ga:OrcidPersonCollectorShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:CollectorUse."@en ;
+    sh:name "Orcid person collector shape"@en ; sh:targetClass ga:CollectorUse ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path ga:collectorType ; sh:hasValue ga:OrcidPersonCollector ] ] ]
+        [ sh:property [ sh:path ga:personPredicate ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 16 ] ]
+    ) .
+
+ga:PageSectionStyleShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:sectionStyle."@en ;
+    sh:name "Page section style shape"@en ; sh:targetSubjectsOf ga:sectionStyle ;
+    sh:property [ sh:path ga:sectionStyle ; sh:nodeKind sh:IRI ; sh:maxCount 128 ] .
+
+ga:SectionStyleShape a sh:NodeShape ;
+    sh:description "Constrains every object of ga:sectionStyle."@en ;
+    sh:name "Section style shape"@en ; sh:targetObjectsOf ga:sectionStyle ;
+    sh:property [ sh:path ga:headingAnchor ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ga:columnCount ; sh:maxCount 1 ; sh:in ("1" "2" "3" "4") ] ;
+    sh:property [ sh:path ga:listMarker ; sh:maxCount 1 ; sh:in ("plain" "disc" "terms") ] ;
+    sh:property [ sh:path ga:cardArrangement ; sh:maxCount 1 ; sh:in ("grid" "lead" "prose") ] ;
+    sh:property [ sh:path ga:cardActionStyle ; sh:maxCount 1 ; sh:in ("buttons" "block" "links") ] ;
+    sh:property [ sh:path ga:sectionSurface ; sh:maxCount 1 ; sh:in ("muted" "accent" "rule") ] ;
+    sh:property [ sh:path ga:introductionMeasure ; sh:maxCount 1 ; sh:in ("narrow" "centered") ] ;
+    sh:property [ sh:path ga:cardLinkMarker ; sh:maxCount 1 ; sh:in ("marked") ] ;
+    sh:property [ sh:path ga:headingDisplay ; sh:maxCount 1 ; sh:in ("hidden" "centered") ] ;
+    sh:property [ sh:path ga:proseStyle ; sh:maxCount 1 ; sh:in ("caption") ] ;
+    sh:property [ sh:path ga:sectionWidth ; sh:maxCount 1 ; sh:in ("half") ] ;
+    sh:property [ sh:path ga:cardFrame ; sh:maxCount 1 ; sh:in ("plain") ] .
+
+ga:PageFrameShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:pageFrame."@en ;
+    sh:name "Page frame shape"@en ; sh:targetSubjectsOf ga:pageFrame ;
+    sh:property [ sh:path ga:pageFrame ; sh:maxCount 1 ; sh:in ( ga:MarketingFrame ) ] .
+
+ga:ExternalRedirectShape a sh:NodeShape ;
+    sh:description "Constrains every object of ga:externalRedirect."@en ;
+    sh:name "External redirect shape"@en ; sh:targetObjectsOf ga:externalRedirect ;
+    sh:property [ sh:path ga:redirectRoute ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ] ;
+    sh:property [ sh:path ga:url ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:maxLength 2048 ] .

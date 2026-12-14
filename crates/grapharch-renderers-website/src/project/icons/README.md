@@ -1,0 +1,1 @@
+Icons from lucide-react 0.562.0, https://github.com/lucide-icons/lucide. SVG elements faithfully exported from the React icon nodes; only React keys omitted. ISC and Feather MIT notices retained in `crates/grapharch-core/src/icon/LICENSE-lucide`, which the core crate embeds in every publication's icon notices.

@@ -1,16 +1,14 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            documentor::Documentor,
-            view::RevisionView,
-            writer::GraphWriter,
-        },
-        documentors::maturity::MaturityModelDocumentor,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        documentor::Documentor,
+        view::RevisionView,
+        writer::GraphWriter,
     },
+    grapharch_documentors_maturity::MaturityModelDocumentor,
     oxrdf::NamedNode,
 };
 

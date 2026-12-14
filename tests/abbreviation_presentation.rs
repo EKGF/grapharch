@@ -1,11 +1,11 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{dataset::Dataset, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
 #[tokio::test]
@@ -53,7 +53,7 @@ async fn retained_abbreviation_schemes_project_into_html_without_changing_pdf_te
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     let PublishOutcome::Published(site) =
         publisher.render(&built.plan, output.path()).await?
     else {

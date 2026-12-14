@@ -94,7 +94,7 @@ fn configuration(
 }
 
 async fn contains_body(
-    dataset: &grapharch::publication::core::dataset::Dataset,
+    dataset: &grapharch_core::dataset::Dataset,
     text: &str,
 ) -> Result<bool> {
     let mut rows = dataset
@@ -108,7 +108,7 @@ async fn contains_body(
 }
 
 async fn contains_commit(
-    dataset: &grapharch::publication::core::dataset::Dataset,
+    dataset: &grapharch_core::dataset::Dataset,
     commit: &str,
 ) -> Result<bool> {
     let mut rows=dataset.select(format!("SELECT ?revision WHERE {{ GRAPH ?g {{ ?revision <http://purl.org/dc/terms/identifier> {commit:?}; <http://www.w3.org/ns/prov#wasDerivedFrom> ?repository }} }} LIMIT 1")).await?;
@@ -118,10 +118,12 @@ async fn contains_commit(
 #[tokio::test]
 async fn repository_showcase_refreshes_head_reuses_cache_and_keeps_pinned_revisions()
 -> Result<()> {
-    use grapharch::publication::{
-        app::showcases,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+    use {
+        grapharch::{
+            app::showcases,
+            registry::renderers::{PublishOutcome, Publisher},
+        },
+        grapharch_core::dataset::Dataset,
     };
     let root = tempfile::tempdir()?;
     let initial = root.path().join("initial");
@@ -210,7 +212,7 @@ async fn repository_showcase_refreshes_head_reuses_cache_and_keeps_pinned_revisi
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -226,9 +228,9 @@ async fn repository_showcase_refreshes_head_reuses_cache_and_keeps_pinned_revisi
 #[tokio::test]
 async fn repository_publication_hints_can_live_inside_an_ontology_without_local_definitions()
 -> Result<()> {
-    use grapharch::publication::{
+    use grapharch::{
         app::showcases,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     };
     let root = tempfile::tempdir()?;
     let bootstrap = root.path().join("bootstrap");
@@ -276,7 +278,7 @@ async fn repository_publication_hints_can_live_inside_an_ontology_without_local_
     );
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {
@@ -288,12 +290,12 @@ async fn repository_publication_hints_can_live_inside_an_ontology_without_local_
     );
     // Preparing resolves HEAD once. Advancing the upstream must not change that
     // scan.
-    let prepared = grapharch::publication::collectors::scanner::git::remote_publication(
+    let prepared = grapharch_collector_scanner::git::remote_publication(
         &url,
         "HEAD",
         &root.path().join("cache"),
         None,
-        &grapharch::publication::collectors::scanner::git::TargetSelection::All,
+        &grapharch_collector_scanner::git::TargetSelection::All,
     )
     .await?;
     let checkout = root.path().join("remote/checkout");
@@ -315,8 +317,8 @@ async fn repository_publication_hints_can_live_inside_an_ontology_without_local_
         root.path().join("remote/remote.git").to_str().unwrap(),
         "HEAD:main",
     ])?;
-    let built = grapharch::publication::app::ontology_family::collect_prepared(
-        grapharch::publication::core::dataset::Dataset::memory()?,
+    let built = grapharch::app::ontology_family::collect_prepared(
+        grapharch_core::dataset::Dataset::memory()?,
         prepared,
         2,
     )
@@ -370,12 +372,12 @@ async fn repository_publication_hints_can_live_inside_an_ontology_without_local_
 #[tokio::test]
 async fn filesystem_discovery_preserves_the_selected_dataset_for_directory_and_checkout()
 -> Result<()> {
-    use grapharch::publication::{
-        app::ontology_family::{
+    use {
+        grapharch::app::ontology_family::{
             FamilySource,
             {self},
         },
-        core::dataset::Dataset,
+        grapharch_core::dataset::Dataset,
     };
     let root = tempfile::tempdir()?;
     let bootstrap = root.path().join("bootstrap");
@@ -402,7 +404,7 @@ async fn filesystem_discovery_preserves_the_selected_dataset_for_directory_and_c
         dataset,
         FamilySource::Directory(&source),
         None,
-        &grapharch::publication::collectors::scanner::git::TargetSelection::All,
+        &grapharch_collector_scanner::git::TargetSelection::All,
         2,
     )
     .await?;
@@ -415,7 +417,7 @@ async fn filesystem_discovery_preserves_the_selected_dataset_for_directory_and_c
         dataset,
         FamilySource::LocalRepository(&remote.join("checkout")),
         Some(std::path::Path::new("publication/grapharch.ttl")),
-        &grapharch::publication::collectors::scanner::git::TargetSelection::All,
+        &grapharch_collector_scanner::git::TargetSelection::All,
         2,
     )
     .await?;
@@ -426,10 +428,10 @@ async fn filesystem_discovery_preserves_the_selected_dataset_for_directory_and_c
 #[tokio::test]
 async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_without_refetch()
 -> Result<()> {
-    use grapharch::publication::{
-        app::ontology_family,
-        collectors::scanner::git::remote_publication,
-        core::dataset::Dataset,
+    use {
+        grapharch::app::ontology_family,
+        grapharch_collector_scanner::git::remote_publication,
+        grapharch_core::dataset::Dataset,
     };
     let root = tempfile::tempdir()?;
     let source = root.path().join("source");
@@ -444,7 +446,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
         "HEAD",
         &root.path().join("cache"),
         None,
-        &grapharch::publication::collectors::scanner::git::TargetSelection::All,
+        &grapharch_collector_scanner::git::TargetSelection::All,
     )
     .await?;
     let expected_origin =
@@ -464,7 +466,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
             "HEAD",
             &root.path().join("offline-probe"),
             None,
-            &grapharch::publication::collectors::scanner::git::TargetSelection::All,
+            &grapharch_collector_scanner::git::TargetSelection::All,
         )
         .await
         .is_err(),

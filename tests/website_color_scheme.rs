@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 #[tokio::test]
@@ -85,9 +85,7 @@ Project cards share the selected color scheme.
             .unwrap_or_else(|| temporary.path().join("output"))
             .join(style);
         let PublishOutcome::Published(publication) = Publisher::new(restored)
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .render(&collected.plan, &output)
             .await?
         else {

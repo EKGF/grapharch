@@ -1,11 +1,11 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{dataset::Dataset, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
 #[tokio::test]
@@ -44,7 +44,7 @@ async fn authored_figures_preserve_captions_and_images_after_source_removal()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(site) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -60,7 +60,7 @@ async fn authored_figures_preserve_captions_and_images_after_source_removal()
     assert!(html.contains("--figure-width:700px"));
     assert!(!html.contains("{ width="));
     let PublishOutcome::Published(pdf) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&pdf, output.path())
         .await?
     else {

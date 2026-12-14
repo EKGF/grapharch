@@ -1,4 +1,4 @@
-use grapharch::publication::renderers::registry::typst_source;
+use grapharch::registry::renderers::typst_source;
 #[path = "support/family_repository.rs"]
 mod family_repository;
 #[path = "support/revision_fixture.rs"]
@@ -6,11 +6,11 @@ mod revision_fixture;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::{revision_build::TargetSelection, showcases},
-        core::dataset::Dataset,
-        renderers::registry::Publisher,
+        registry::renderers::Publisher,
     },
+    grapharch_core::dataset::Dataset,
     scraper::{Html, Selector},
     std::path::Path,
 };
@@ -57,9 +57,8 @@ dprod:Unassigned a skos:Concept; rdfs:label "Unassigned"@en; dct:description "Wi
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     showcases::publish(
-        &Publisher::new(restored).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output.path(),
     )
@@ -138,9 +137,8 @@ dprod:CycleB a skos:Concept; rdfs:label "Cycle B"@en; dct:description "Second co
     let (dataset, plans) = fixture.collect(TargetSelection::All).await?;
     let output = tempfile::tempdir()?;
     let publications = showcases::publish(
-        &Publisher::new(dataset).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output.path(),
     )
@@ -203,9 +201,8 @@ ex:Unassigned a skos:Concept;skos:prefLabel "Unassigned concept"@en;
         let restored = Dataset::memory()?;
         restored.import(archive).await?;
         showcases::publish(
-            &Publisher::new(restored).with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            ),
+            &Publisher::new(restored)
+                .with_edition(grapharch_core::pdf_name::Edition::Default),
             &plans,
             output.path(),
         )

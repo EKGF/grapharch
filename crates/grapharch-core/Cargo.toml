@@ -1,0 +1,56 @@
+[package]
+name = "grapharch-core"
+description = "What every GraphArch pipeline stage shares: the dataset and writer, collector and documentor contracts, vocabulary, diagnostics, publication definitions and the read models of the knowledge graph"
+readme = "README.md"
+include = ["/src/**", "/README.md", "/ontology/**"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+async-fs-io.workspace = true
+owl-uml-class-diagram.workspace = true
+owl-uml-class-diagram-svg.workspace = true
+inference-engine.workspace = true
+oxigraph.workspace = true
+oxrdf.workspace = true
+oxrdfio.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+url.workspace = true
+percent-encoding.workspace = true
+roxmltree.workspace = true
+xmlparser.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+ignore.workspace = true
+globset.workspace = true
+semver.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+syn.workspace = true
+sha2.workspace = true
+hex.workspace = true
+const_format.workspace = true
+chrono.workspace = true
+regex.workspace = true
+pulldown-cmark.workspace = true
+base64.workspace = true
+image.workspace = true
+scraper.workspace = true
+flate2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+# Count SELECTs, for tests that bound how many queries a stage issues.
+select-counter = []

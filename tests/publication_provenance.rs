@@ -3,9 +3,9 @@ mod definitions;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::showcases,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
 };
 
@@ -89,37 +89,32 @@ async fn render(
         attempt.push(quads).await?;
         attempt.complete().await?;
     }
-    let revision = grapharch::publication::planner::assembly::Assembler::new(
+    let revision = grapharch_planner::assembly::Assembler::new(dataset.clone())
+        .assemble("urn:specification:project")
+        .await?;
+    let (writer, worker) = grapharch_core::writer::GraphWriter::spawn(
         dataset.clone(),
-    )
-    .assemble("urn:specification:project")
-    .await?;
-    let (writer, worker) =
-        grapharch::publication::core::writer::GraphWriter::spawn(
-            dataset.clone(),
-            8,
-            1024 * 1024,
-        )?;
-    let plan = grapharch::publication::planner::plan::TargetPlanner::new(
-        dataset.clone(),
-        revision,
-    )
-    .resolve(
-        "urn:specification:project",
-        &oxrdf::NamedNode::new("urn:specification:target")?,
-        &writer,
-    )
-    .await?;
+        8,
+        1024 * 1024,
+    )?;
+    let plan =
+        grapharch_planner::plan::TargetPlanner::new(dataset.clone(), revision)
+            .resolve(
+                "urn:specification:project",
+                &oxrdf::NamedNode::new("urn:specification:target")?,
+                &writer,
+            )
+            .await?;
     drop(writer);
     worker.await??;
     let export = tempfile::tempdir()?;
     dataset.export(export.path().join("source.nq")).await?;
     source.close()?;
-    let restored = grapharch::publication::core::dataset::Dataset::memory()?;
+    let restored = grapharch_core::dataset::Dataset::memory()?;
     restored.import(export.path().join("source.nq")).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, output.path())
         .await?
     else {
@@ -188,11 +183,11 @@ async fn provenance_is_a_linked_closing_appendix_from_restored_kg() -> Result<()
         "GraphArch {}",
         env!("CARGO_PKG_VERSION")
     )));
-    if !env!("GRAPHARCH_BUILD_RUN_URL").is_empty() {
+    if !grapharch_render_engine::generator_build::BUILD_RUN_URL.is_empty() {
         for value in [
-            env!("GRAPHARCH_BUILD_NUMBER"),
-            env!("GRAPHARCH_BUILD_RUN_URL"),
-            env!("GRAPHARCH_GENERATOR_REVISION"),
+            grapharch_render_engine::generator_build::BUILD_NUMBER,
+            grapharch_render_engine::generator_build::BUILD_RUN_URL,
+            grapharch_render_engine::generator_build::GENERATOR_REVISION,
         ] {
             assert!(
                 html.contains(value),
@@ -339,11 +334,14 @@ async fn provenance_is_one_table_with_linked_short_commits_and_no_duplicates()
         .into_iter()
         .map(|(label, _)| label)
         .collect::<Vec<_>>();
-    let expected_head = if env!("GRAPHARCH_GENERATOR_REVISION").is_empty() {
-        vec!["Generator"]
-    } else {
-        vec!["Generator", "Generator commit"]
-    };
+    let expected_head =
+        if grapharch_render_engine::generator_build::GENERATOR_REVISION
+            .is_empty()
+        {
+            vec!["Generator"]
+        } else {
+            vec!["Generator", "Generator commit"]
+        };
     assert_eq!(labels[..expected_head.len()], expected_head[..]);
     assert_eq!(labels[expected_head.len()..], [
         "Repository",
@@ -388,7 +386,7 @@ async fn provenance_is_one_table_with_linked_short_commits_and_no_duplicates()
         &format!("#document-provenance td a[title='{TIP}'] code"),
     );
     assert_eq!(tip[0].text().collect::<String>(), &TIP[..12]);
-    let revision = env!("GRAPHARCH_GENERATOR_REVISION");
+    let revision = grapharch_render_engine::generator_build::GENERATOR_REVISION;
     if !revision.is_empty() {
         assert_eq!(
             select(

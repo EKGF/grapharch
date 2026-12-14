@@ -1,11 +1,11 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{dataset::Dataset, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
 #[tokio::test]
@@ -111,7 +111,7 @@ grapharch:
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -172,9 +172,7 @@ grapharch:
     assert!(html.contains("Review &lt;carefully&gt;"));
     let PublishOutcome::Published(pdf_result) =
         Publisher::new(restored.clone())
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .render(&pdf, output.path())
             .await?
     else {
@@ -187,9 +185,7 @@ grapharch:
     assert!(!typst.contains("grapharch-content"));
     let PublishOutcome::Published(partial_result) =
         Publisher::new(restored.clone())
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .render(&partial, output.path())
             .await?
     else {
@@ -203,12 +199,8 @@ grapharch:
     if std::env::var_os("GRAPHARCH_MATERIAL_PREVIEW").is_some() {
         for plan in [&built.plan, &pdf] {
             Publisher::new(restored.clone())
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
-                .with_edition(
-                    grapharch::publication::core::pdf_name::Edition::Default,
-                )
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
                 .render(
                     plan,
                     std::path::Path::new("output/material-blocks"),

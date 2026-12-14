@@ -1,11 +1,11 @@
 //! Rustdoc links resolve through retained Rust observations and selected pages.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::quick_build::{BuildOptions, BuildRequest},
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     tokio::fs,
 };
 

@@ -1,18 +1,16 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            documentor::Documentor,
-            view::RevisionView,
-            writer::GraphWriter,
-        },
-        documentors::vocabulary::AnnotatedTermDocumentor,
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+    grapharch::registry::renderers::{PublishOutcome, Publisher},
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        documentor::Documentor,
+        view::RevisionView,
+        writer::GraphWriter,
     },
+    grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, HashSet},
@@ -126,7 +124,7 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(html) = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&html, output.path())
         .await?
     else {
@@ -161,7 +159,7 @@ async fn actual_schedule_shape_survives_export_and_renders_html_and_pdf()
             .is_some()
     );
     let PublishOutcome::Published(pdf) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&pdf, output.path())
         .await?
     else {

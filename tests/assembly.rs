@@ -2,11 +2,9 @@
 mod definitions;
 
 use {
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{Collector, dataset::Dataset, writer::GraphWriter},
-        planner::assembly::Assembler,
-    },
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_planner::assembly::Assembler,
     oxrdf::NamedNode,
 };
 

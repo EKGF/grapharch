@@ -5,11 +5,8 @@ mod http;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
-        app::showcases,
-        core::dataset::Dataset,
-        renderers::registry::Publisher,
-    },
+    grapharch::{app::showcases, registry::renderers::Publisher},
+    grapharch_core::dataset::Dataset,
     tokio::{io::AsyncWriteExt, net::TcpListener},
 };
 
@@ -284,9 +281,8 @@ async fn publish(ontology: &str, extra: &str) -> Result<(String, String)> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publications = showcases::publish(
-        &Publisher::new(restored).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         output.path(),
     )

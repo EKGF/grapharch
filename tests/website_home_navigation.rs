@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     scraper::{Html, Selector},
 };
 
@@ -55,9 +55,7 @@ async fn root_home_precedes_alphabetical_pages_unless_order_is_explicit()
         let restored = Dataset::memory()?;
         restored.import(archive).await?;
         let PublishOutcome::Published(site) = Publisher::new(restored)
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .render(&built.plan, out.path())
             .await?
         else {

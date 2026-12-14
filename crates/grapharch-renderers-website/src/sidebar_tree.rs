@@ -1,0 +1,126 @@
+//! The one sidebar tree markup every section shares: a nested list whose
+//! branches are disclosure widgets, so headings, indents, the chevron gutter
+//! and the current-page pill render identically in Documentation, Code and
+//! Data.
+use grapharch_render_engine::markup::html_escape as esc;
+
+/// One link of a sidebar tree.
+pub(super) struct SidebarLink<'a> {
+    /// Stable identity, which keeps a branch's open state across pages.
+    pub(super) id:      &'a str,
+    /// Website-relative route of the page.
+    pub(super) route:   &'a str,
+    pub(super) label:   &'a str,
+    pub(super) current: bool,
+    /// A secondary description, such as a file's full path, shown as a
+    /// tooltip.
+    pub(super) hint:    Option<&'a str>,
+}
+
+/// A resolved presentation item, independent of its authored/generated model.
+pub(super) struct SidebarItem<'a> {
+    pub(super) id:      &'a str,
+    pub(super) href:    Option<&'a str>,
+    pub(super) label:   &'a str,
+    pub(super) current: bool,
+    pub(super) hint:    Option<&'a str>,
+}
+
+impl SidebarLink<'_> {
+    fn item<'a>(&'a self, href: &'a str) -> SidebarItem<'a> {
+        SidebarItem {
+            id:      self.id,
+            href:    Some(href),
+            label:   self.label,
+            current: self.current,
+            hint:    self.hint,
+        }
+    }
+
+    pub(super) fn anchor(&self, prefix: &str) -> String {
+        self.item(&format!("{prefix}{}", self.route)).anchor()
+    }
+
+    pub(super) fn leaf(&self, prefix: &str) -> String {
+        self.item(&format!("{prefix}{}", self.route)).leaf()
+    }
+
+    pub(super) fn branch(
+        &self,
+        prefix: &str,
+        open: bool,
+        items: &str,
+    ) -> String {
+        self.item(&format!("{prefix}{}", self.route))
+            .branch(open, items)
+    }
+}
+
+impl SidebarItem<'_> {
+    pub(super) fn anchor(&self) -> String {
+        let Some(href) = self.href else {
+            return format!(
+                "<span class=\"sidebar-label\">{}</span>",
+                label(self.label)
+            );
+        };
+        format!(
+            "<a class=\"sidebar-link\" href=\"{}\"{}{}>{}</a>",
+            esc(href),
+            if self.current {
+                " aria-current=\"page\""
+            } else {
+                ""
+            },
+            self.hint
+                .map(|hint| format!(" title=\"{}\"", esc(hint)))
+                .unwrap_or_default(),
+            label(self.label)
+        )
+    }
+
+    /// A leaf item.
+    pub(super) fn leaf(&self) -> String {
+        format!(
+            "<li class=\"sidebar-item\">{}</li>",
+            self.anchor()
+        )
+    }
+
+    /// A branch item whose children are the already rendered `items`.
+    pub(super) fn branch(&self, open: bool, items: &str) -> String {
+        format!(
+            "<li class=\"sidebar-item\"><details \
+             data-id=\"{}\"{}><summary>{}</summary><ul \
+             class=\"sidebar-children\">{items}</ul></details></li>",
+            esc(self.id),
+            if open { " open" } else { "" },
+            self.anchor(),
+        )
+    }
+}
+
+/// A list of rendered items.
+pub(super) fn list(items: &str) -> String {
+    format!("<ul class=\"sidebar-tree\">{items}</ul>")
+}
+
+/// A label that may wrap only after `/` or `-`, never inside a word.
+pub(super) fn label(text: &str) -> String {
+    esc(text).replace('/', "/<wbr>").replace('-', "-<wbr>")
+}
+
+/// One titled group: the heading every sidebar uses, over its tree.
+pub(super) fn group(heading: &str, label: &str, items: &str) -> String {
+    format!(
+        "<div class=\"sidebar-group\">{}<nav aria-label=\"{}\">{}</nav></div>",
+        self::heading(heading),
+        esc(label),
+        list(items)
+    )
+}
+
+/// The same first-row heading and line box for every sidebar model.
+pub(super) fn heading(content: &str) -> String {
+    format!("<p class=\"sidebar-heading\">{content}</p>")
+}

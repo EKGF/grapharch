@@ -2,14 +2,13 @@
 use {
     anyhow::Result,
     base64::{Engine, engine::general_purpose::STANDARD},
-    grapharch::publication::{
-        app::website::{
-            CollectedWebsite,
-            {self},
-        },
-        collectors::{image::HttpImageRequest, rdf::RdfFile},
-        core::Collector,
+    grapharch::app::website::{
+        CollectedWebsite,
+        {self},
     },
+    grapharch_collectors_image::HttpImageRequest,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::Collector,
     oxrdf::Literal,
     sha2::{Digest, Sha256},
     std::{path::Path, sync::Arc},

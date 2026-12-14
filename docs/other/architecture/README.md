@@ -44,17 +44,18 @@ The code follows the stages of the
 Resolve publication → Render. Each stage reads and writes the shared dataset;
 no stage calls another stage's components.
 
-Today the stages are modules of one crate under `src/publication`; each future
-crate is exactly one module subtree:
+The stages are crates of one Cargo workspace. Each crate under `crates/` is
+one stage, support crate or suite; the application is the workspace's root
+package:
 
-| Module | Future crate | Stages | Contents |
+| Crate | Path | Stages | Contents |
 | --- | --- | --- | --- |
-| `core` | `grapharch-core` | Reason | The dataset and shared writer, reasoning, vocabulary, diagnostics, publication definitions and catalogues, the Collector and Documentor contracts, the resolved plan handle, and the read models every stage shares, such as the class-diagram projection and the repository's forge, topics and resources |
-| `collectors::<suite>` | `grapharch-collectors-<suite>` | Collect | Collector suites, which read sources into the dataset |
-| `documentors::<suite>` | `grapharch-documentors-<suite>` | Document | Documentor suites (`ga:Documentor`), which turn collected RDF into fragments |
-| `planner` | `grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and plan |
-| `renderers::<suite>` | `grapharch-renderers-<suite>` | Render | Renderer suites, which write HTML, PDF and other outputs from a resolved plan |
-| `app` | `grapharch` | — | The application: the CLI, builds, galleries, showcases, hosting and the MCP server |
+| `grapharch-core` | `crates/grapharch-core` | Reason | The dataset and shared writer, reasoning, vocabulary, diagnostics, publication definitions and catalogues, the Collector and Documentor contracts, the resolved plan handle, the read models every stage shares, such as the class-diagram projection and the repository's forge, topics and resources, and the assets several stages embed (the ontology, fonts and icon sets) |
+| `grapharch-collectors-<suite>` | `crates/grapharch-collectors-<suite>` | Collect | Collector suites, which read sources into the dataset |
+| `grapharch-documentors-<suite>` | `crates/grapharch-documentors-<suite>` | Document | Documentor suites (`ga:Documentor`), which turn collected RDF into fragments |
+| `grapharch-planner` | `crates/grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and plan |
+| `grapharch-renderers-<suite>` | `crates/grapharch-renderers-<suite>` | Render | Renderer suites, which write HTML, PDF and other outputs from a resolved plan |
+| `grapharch` | the repository root (`src/`) | — | The application: the CLI, builds, galleries, showcases, hosting, the MCP server and the stage registries |
 
 A **suite** holds one or more components of a single kind, never mixed: a
 *collector suite*, a *documentor suite* or a *renderer suite*. Its components
@@ -62,92 +63,100 @@ are variations on a theme that share most of their logic; a suite of one is
 normal. Suite crates have plural names, and their display names always include
 the kind, because themes recur across kinds:
 
-| Suite | Module | Components |
+| Suite | Crate | Components |
 | --- | --- | --- |
-| Markdown Collector Suite | `collectors::markdown` | Authored Markdown and SPARQL pages, MkDocs and mdBook imports, page navigation, ADRs, abbreviations, authored use cases |
-| Image Collector Suite | `collectors::image` | HTTP and local images, and the image references, variants and fragments of authored Markdown |
-| RDF Collector Suite | `collectors::rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
-| Diagram Collector Suite | `collectors::diagram` | PlantUML and Fletcher collectors |
-| Data Collector Suite | `collectors::data` | Data files, data schemas, tabular sources, APIs, Python declarations |
-| Asset Collector Suite | `collectors::asset` | Text downloads and generated publication artifacts |
-| Repository Collector Suite | `collectors::repository` | Repository awareness from Git, the forge and package manifests; repository publications |
-| People Collector Suite | `collectors::people` | ORCID and GitHub contributors |
-| W3C Specification Collector Suite | `collectors::w3c` | Published W3C specifications |
-| Vocabulary Documentor Suite | `documentors::vocabulary` | Annotated terms, term tables, vocabulary references, SKOS, SHACL queries, OWL and SHACL resource documentors |
-| Pages Documentor Suite | `documentors::pages` | Code, Data, dataset, schema, specification and chapter pages |
-| Diagram Documentor Suite | `documentors::diagram` | Fletcher, PlantUML and Mermaid fragments |
-| Maturity Documentor Suite | `documentors::maturity` | Maturity models and their overview |
-| Metadata Documentor Suite | `documentors::metadata` | Native header metadata, scope inclusion of collector uses |
-| Publication Inventory Documentor Suite | `documentors::inventory` | The publication inventory |
-| Use Case Documentor Suite | `documentors::use_cases` | Use cases |
-| Website Renderer Suite | `renderers::website` | Multipage documentation websites: pages, navigation, search, themes, galleries, repository and project sites |
-| Specification Renderer Suite | `renderers::specification` | Standards-style HTML as one document or as component-sized pages with shared family navigation |
-| HTML Renderer Suite | `renderers::html` | One static HTML document of a publication's shared content |
-| PDF Renderer Suite | `renderers::pdf` | The Typst document of a publication, its cover, software cover and document metadata |
-| RDF Renderer Suite | `renderers::rdf` | One file per declared RDF format of an RDF target |
-| OWL Class Diagram Renderer Suite | `renderers::class_diagram` | The fragment renderer that turns class-diagram blocks into linked HTML and Typst figures |
-| Bookshelf Renderer Suite | `renderers::bookshelf` | Module books and the native book workers that compile them |
+| Markdown Collector Suite | `grapharch-collectors-markdown` | Authored Markdown and SPARQL pages, MkDocs and mdBook imports, page navigation, ADRs, abbreviations, authored use cases |
+| Image Collector Suite | `grapharch-collectors-image` | HTTP and local images, and the image references, variants and fragments of authored Markdown |
+| RDF Collector Suite | `grapharch-collectors-rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
+| Diagram Collector Suite | `grapharch-collectors-diagram` | PlantUML and Fletcher collectors |
+| Data Collector Suite | `grapharch-collectors-data` | Data files, data schemas, tabular sources, APIs, Python declarations |
+| Asset Collector Suite | `grapharch-collectors-asset` | Text downloads and generated publication artifacts |
+| Repository Collector Suite | `grapharch-collectors-repository` | Repository awareness from Git, the forge and package manifests; repository publications |
+| People Collector Suite | `grapharch-collectors-people` | ORCID and GitHub contributors |
+| W3C Specification Collector Suite | `grapharch-collectors-w3c` | Published W3C specifications |
+| Vocabulary Documentor Suite | `grapharch-documentors-vocabulary` | Annotated terms, term tables, vocabulary references, SKOS, SHACL queries, OWL and SHACL resource documentors |
+| Pages Documentor Suite | `grapharch-documentors-pages` | Code, Data, dataset, schema, specification and chapter pages |
+| Diagram Documentor Suite | `grapharch-documentors-diagram` | Fletcher, PlantUML and Mermaid fragments |
+| Maturity Documentor Suite | `grapharch-documentors-maturity` | Maturity models and their overview |
+| Metadata Documentor Suite | `grapharch-documentors-metadata` | Native header metadata, scope inclusion of collector uses |
+| Publication Inventory Documentor Suite | `grapharch-documentors-inventory` | The publication inventory |
+| Use Case Documentor Suite | `grapharch-documentors-use-cases` | Use cases |
+| Website Renderer Suite | `grapharch-renderers-website` | Multipage documentation websites: pages, navigation, search, themes, galleries, repository and project sites |
+| Specification Renderer Suite | `grapharch-renderers-specification` | Standards-style HTML as one document or as component-sized pages with shared family navigation |
+| HTML Renderer Suite | `grapharch-renderers-html` | One static HTML document of a publication's shared content |
+| PDF Renderer Suite | `grapharch-renderers-pdf` | The Typst document of a publication, its cover, software cover and document metadata |
+| RDF Renderer Suite | `grapharch-renderers-rdf` | One file per declared RDF format of an RDF target |
+| OWL Class Diagram Renderer Suite | `grapharch-renderers-class-diagram` | The fragment renderer that turns class-diagram blocks into linked HTML and Typst figures |
+| Bookshelf Renderer Suite | `grapharch-renderers-bookshelf` | Module books and the native book workers that compile them |
 
-Modules shared by the suites of one kind are not suites and have singular
-names: `collectors::support` (`grapharch-collector-support`),
-`collectors::scanner` (`grapharch-collector-scanner`: Git discovery and
-provenance, configured Git dependencies, umbrella sources, source checkouts and
-the HTML preamble read from a pinned blob), `documentors::support`
-(`grapharch-documentor-support`) and `renderers::engine`
-(`grapharch-render-engine`).
-
-Each renderer suite becomes the crate `grapharch-renderers-<suite>`:
-
-| Suite | Module | Future crate |
-| --- | --- | --- |
-| Website Renderer Suite | `renderers::website` | `grapharch-renderers-website` |
-| Specification Renderer Suite | `renderers::specification` | `grapharch-renderers-specification` |
-| HTML Renderer Suite | `renderers::html` | `grapharch-renderers-html` |
-| PDF Renderer Suite | `renderers::pdf` | `grapharch-renderers-pdf` |
-| RDF Renderer Suite | `renderers::rdf` | `grapharch-renderers-rdf` |
-| OWL Class Diagram Renderer Suite | `renderers::class_diagram` | `grapharch-renderers-class-diagram` |
-| Bookshelf Renderer Suite | `renderers::bookshelf` | `grapharch-renderers-bookshelf` |
+Crates shared by the suites of one kind are not suites and have singular
+names: `grapharch-collector-support`, `grapharch-collector-scanner` (Git
+discovery and provenance, configured Git dependencies, umbrella sources,
+source checkouts and the HTML preamble read from a pinned blob),
+`grapharch-documentor-support` and `grapharch-render-engine`.
 
 The render engine holds what several renderer suites share and no writer of
 its own: the plan model and publication manifest, content entries, Markdown
 markup and its HTML and Typst conversions (code, syntaxes, callouts,
 footnotes, table captions, RDF tables, normative keywords), publication
-identity (title, status, release rows, people, authority and logo), page
-routes, the Typst theme, compile engine, PDF standards and fonts, files,
-owned files, staging, records, quality and provenance, image data, and the
-common page components: the site bar, ontology cards, credits, notices,
-diagram notes and PDF download links. The engine reaches a website's link
-catalogue only through its `SiteLinks` trait, which the Website suite
-implements, so a companion PDF can resolve website links without the engine
-or the PDF suite importing the Website suite.
+identity (title, status, release rows, people, authority and logo), the
+generator build identity, page routes, the Typst theme, compile engine and
+PDF standards, files, owned files, staging, records and quality and
+provenance, image data, the stylesheets several suites embed, and the common
+page components: the site bar, ontology cards, credits, notices, diagram
+notes and PDF download links. The engine reaches a website's link catalogue
+only through its `SiteLinks` trait, which the Website suite implements, so a
+companion PDF can resolve website links without the engine or the PDF suite
+depending on the Website suite.
 
-Each stage has one registration point that maps a component kind to its suite:
-`collectors::registry` builds every configured collector from its
-`CollectorKind`, and `renderers::registry` (the `Publisher`) maps each
-`Renderer` to a `RendererSuite` and hands it the plan. Adding a component means
-adding its module to a suite and one registry line. The kind enums
-(`CollectorKind`, `DocumentorKind`, `Renderer`) live in `core`.
+Each stage has one registration point in the app that maps a component kind
+to its suite crate: `registry::collectors` builds every configured collector
+from its `CollectorKind`, and `registry::renderers` (the `Publisher`) maps
+each `Renderer` to a `RendererSuite` and hands it the plan. The kind enums
+(`CollectorKind`, `DocumentorKind`, `Renderer`) live in `grapharch-core`.
 
-Dependencies point one way: `core` ← suites, support modules and the planner ←
-`app`. `core` imports no stage; the planner imports only `core`; a suite
-imports only `core`, its kind's support module and the suites
-`tests/stage_boundaries.rs` allows:
+Dependencies point one way: `grapharch-core` ← suites, support crates and the
+planner ← `grapharch`. Cargo enforces every edge, and
+`tests/crate_graph.rs` keeps the graph equal to this list: the planner
+depends only on core; a suite depends only on core, its kind's support crate
+and these declared suites:
 
-- the collector registry imports every collector suite, the scanner imports
-  the Markdown, Image and RDF collector suites, and the Markdown suite imports
-  the Image suite;
-- the renderer registry imports every renderer suite. It also decides what a
-  one-document target writes: the HTML suite's document, the PDF suite's
-  Typst document, or a specification followed by the Typst source of its
-  companion PDF edition;
+- the collector scanner depends on the Markdown, Image and RDF collector
+  suites, and the Markdown suite on the Image suite;
 - the OWL Class Diagram Renderer Suite sits below the render engine: it
-  imports only `core`, and the engine's Markdown pipeline, the Website and PDF
-  suites and the Bookshelf suite import it to resolve class-diagram blocks;
-- the Bookshelf suite imports the Specification and PDF suites, because each
-  module book is a set of specification pages and a PDF.
+  depends only on core, and the engine's Markdown pipeline, the Website and
+  PDF suites and the Bookshelf suite depend on it to resolve class-diagram
+  blocks;
+- the Bookshelf suite depends on the Specification and PDF suites, because
+  each module book is a set of specification pages and a PDF.
 
-No other renderer suite imports another. That test enforces the fence;
-test-only code may use another stage's components as fixtures.
+The app's renderer registry also decides what a one-document target writes:
+the HTML suite's document, the PDF suite's Typst document, or a specification
+followed by the Typst source of its companion PDF edition. Test-only code may
+use another stage's crates as fixtures (dev-dependencies), never the app and
+never in a cycle; end-to-end tests that need the registries live in the app's
+`tests/`.
+
+A file that a crate embeds belongs to that crate's directory, because a
+published crate contains only its own files. Assets several stages embed
+live in the lowest crate that uses them and are exposed as constants:
+`grapharch-core` embeds the ontology (a byte-identical copy of
+`docs/other/ontology`, refreshed by `packaging/distribute.py sync-ontology`
+and checked by `tests/packaged_ontology.rs`), the PDF and diagram fonts and
+the icon sets; the render engine exposes the shared stylesheets and Typst
+theme.
+
+To add a suite, create `crates/grapharch-<kind>s-<suite>` with its
+`Cargo.toml` (workspace package fields, `grapharch-core` and the kind's
+support crate as dependencies, an `include` list of its own files), a short
+`README.md` naming its display name, add it to `[workspace.dependencies]`
+with the exact workspace version, add its registry line in the app, and
+declare any suite-to-suite edge in `tests/crate_graph.rs` and the list above.
+
+All crates share the workspace version and are released together. A release
+publishes them to crates.io in dependency order (core first, the app last),
+skipping crates whose identical version is already published, so a rerun
+after a partial failure resumes; see `packaging/publish_crate.py`.
 
 ReSpec is a named migration reference; see the [feature compatibility map and
 exact-output acceptance contract](respec-compatibility.md). Authority identity is
@@ -212,7 +221,7 @@ point. Its separate loader/model stores, random book/chapter identities,
 example.org vocabulary, and source-to-book mapping are prototype behavior, not
 the new publication contract. Markdown processing and HTML generation remain
 incomplete in that prototype. New graph-backed publication definitions live in
-`src/publication`; implementation status is recorded on the [status page](../status.md).
+the workspace crates; implementation status is recorded on the [status page](../status.md).
 
 Embedded Oxigraph and external RDF4J transactions implement the same stage
 interfaces. External KG connections must demonstrate SERIALIZABLE isolation

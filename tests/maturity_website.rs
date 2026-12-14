@@ -1,10 +1,10 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 #[tokio::test]
@@ -100,7 +100,7 @@ async fn native_maturity_pages_combine_retained_rdf_and_authored_sections()
     let dataset = Dataset::memory()?;
     dataset.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, out.path())
         .await?
     else {

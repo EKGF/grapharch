@@ -1,0 +1,20 @@
+[package]
+name = "grapharch-renderers-rdf"
+description = "GraphArch RDF Renderer Suite: one file per declared RDF format of an RDF target"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-render-engine.workspace = true
+async-fs-io.workspace = true
+anyhow.workspace = true
+uuid.workspace = true
+serde_yaml.workspace = true

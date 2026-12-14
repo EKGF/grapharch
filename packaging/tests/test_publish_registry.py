@@ -16,14 +16,29 @@ class RegistryState(unittest.TestCase):
             archive = Path(temporary) / 'grapharch.crate'
             archive.write_bytes(b'verified source')
             metadata = {'version': {'checksum': hashlib.sha256(archive.read_bytes()).hexdigest()}}
-            with patch('registry_state.read_json', return_value=metadata):
-                self.assertTrue(crate_published('0.2.3', archive))
+            with patch('registry_state.read_json', return_value=metadata) as read:
+                self.assertTrue(crate_published('grapharch-core', '0.2.3', archive))
+                read.assert_called_once_with('https://crates.io/api/v1/crates/grapharch-core/0.2.3')
             with patch('registry_state.read_json', return_value=None):
-                self.assertFalse(crate_published('0.2.3', archive))
+                self.assertFalse(crate_published('grapharch-core', '0.2.3', archive))
             metadata['version']['checksum'] = 'incorrect'
             with patch('registry_state.read_json', return_value=metadata):
                 with self.assertRaisesRegex(ValueError, 'different bytes'):
-                    crate_published('0.2.3', archive)
+                    crate_published('grapharch-core', '0.2.3', archive)
+
+    def test_crates_publish_after_their_workspace_dependencies(self):
+        from publish_crate import publication_order
+        def package(name, *deps):
+            return {'id': name, 'name': name, 'dependencies': [{'name': d} for d in deps]}
+        metadata = {'workspace_members': ['grapharch', 'grapharch-core', 'grapharch-render-engine'],
+                    'packages': [package('grapharch', 'grapharch-render-engine', 'grapharch-core', 'clap'),
+                                 package('grapharch-render-engine', 'grapharch-core'),
+                                 package('grapharch-core', 'oxrdf')]}
+        self.assertEqual(publication_order(metadata),
+                         ['grapharch-core', 'grapharch-render-engine', 'grapharch'])
+        metadata['packages'][2]['dependencies'].append({'name': 'grapharch'})
+        with self.assertRaisesRegex(ValueError, 'cycle'):
+            publication_order(metadata)
 
     def test_npm_retry_accepts_exact_integrity_only(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -4,11 +4,11 @@
 //! quality issues ends its sidebar with a link to its own report.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{build_policy::BuildPolicy, diagnostics::Severity},
-        renderers::registry::{Publication, PublishOutcome, Publisher},
+        registry::renderers::{Publication, PublishOutcome, Publisher},
     },
+    grapharch_core::{build_policy::BuildPolicy, diagnostics::Severity},
     std::path::Path,
 };
 
@@ -121,9 +121,7 @@ async fn publish(
     .await?;
     let PublishOutcome::Published(publication) =
         Publisher::new(collected.dataset)
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .with_policy(policy)
             .render(&collected.plan, output)
             .await?

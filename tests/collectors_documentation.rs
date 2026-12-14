@@ -102,9 +102,9 @@ async fn collectors_catalogue_has_unique_navigation_practical_examples_and_resol
 #[tokio::test]
 async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
     use {
-        grapharch::publication::{
+        grapharch::{
             app::website,
-            renderers::registry::{PublishOutcome, Publisher},
+            registry::renderers::{PublishOutcome, Publisher},
         },
         scraper::{Html, Selector},
     };
@@ -160,7 +160,7 @@ async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
     .await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {

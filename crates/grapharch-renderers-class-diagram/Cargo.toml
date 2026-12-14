@@ -1,0 +1,23 @@
+[package]
+name = "grapharch-renderers-class-diagram"
+description = "GraphArch OWL Class Diagram Renderer Suite: class-diagram blocks as linked HTML and Typst figures"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+anyhow.workspace = true
+url.workspace = true
+roxmltree.workspace = true
+serde_json.workspace = true
+pulldown-cmark.workspace = true
+
+[dev-dependencies]
+scraper.workspace = true

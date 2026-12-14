@@ -1,11 +1,11 @@
 //! API operations remain documentable without their original sources.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::quick_build::{BuildOptions, BuildRequest},
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     tokio::fs,
 };
 

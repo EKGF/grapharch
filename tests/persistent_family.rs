@@ -3,13 +3,11 @@ mod definitions;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
-        app::ontology_family::{
-            FamilySource,
-            {self},
-        },
-        core::dataset::Dataset,
+    grapharch::app::ontology_family::{
+        FamilySource,
+        {self},
     },
+    grapharch_core::dataset::Dataset,
     oxrdf::{GraphName, NamedNode, Quad},
 };
 struct Fixture {
@@ -130,11 +128,9 @@ async fn failed_discovery_blocks_new_assembly_without_destroying_the_last_revisi
     let f = Fixture::new()?;
     let dataset = Dataset::memory()?;
     f.build(dataset.clone()).await?;
-    let previous = grapharch::publication::planner::assembly::Assembler::new(
-        dataset.clone(),
-    )
-    .current("urn:project")
-    .await?;
+    let previous = grapharch_planner::assembly::Assembler::new(dataset.clone())
+        .current("urn:project")
+        .await?;
     let result = ontology_family::collect_from(
         dataset.clone(),
         FamilySource::Directory(&f.root.path().join("missing")),
@@ -150,7 +146,7 @@ async fn failed_discovery_blocks_new_assembly_without_destroying_the_last_revisi
         "a failed discovery must register an incomplete/failed input"
     );
     assert_eq!(
-        grapharch::publication::planner::assembly::Assembler::new(dataset)
+        grapharch_planner::assembly::Assembler::new(dataset)
             .current("urn:project")
             .await?,
         previous
@@ -190,16 +186,12 @@ async fn publish_restore(dataset: Dataset) -> Result<()> {
     drop(f);
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
-    let outcome =
-        grapharch::publication::renderers::registry::Publisher::new(restored)
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
-            .render(&built.plan, output.path())
-            .await?;
-    let grapharch::publication::renderers::registry::PublishOutcome::Published(
-        published,
-    ) = outcome
+    let outcome = grapharch::registry::renderers::Publisher::new(restored)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
+        .render(&built.plan, output.path())
+        .await?;
+    let grapharch::registry::renderers::PublishOutcome::Published(published) =
+        outcome
     else {
         panic!("expected publication")
     };
@@ -382,12 +374,11 @@ async fn failed_json_builds_emit_no_success_object() -> Result<()> {
 async fn a_failed_build_from_another_checkout_does_not_leave_unmanaged_inputs()
 -> Result<()> {
     let dataset = Dataset::memory()?;
-    let (writer, worker) =
-        grapharch::publication::core::writer::GraphWriter::spawn(
-            dataset.clone(),
-            4,
-            4 * 1024 * 1024,
-        )?;
+    let (writer, worker) = grapharch_core::writer::GraphWriter::spawn(
+        dataset.clone(),
+        4,
+        4 * 1024 * 1024,
+    )?;
     let unrelated = Quad::new(
         NamedNode::new("urn:outside")?,
         NamedNode::new("urn:predicate")?,
@@ -515,10 +506,7 @@ async fn cli_discovers_publication_hints_embedded_in_an_ontology() -> Result<()>
 #[tokio::test]
 async fn family_reference_groups_terms_and_honors_source_heading_hints()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     let path = f.root.path().join("core.ttl");
     let mut source = std::fs::read_to_string(&path)?;
@@ -542,7 +530,7 @@ async fn family_reference_groups_terms_and_honors_source_heading_hints()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(p) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -635,10 +623,7 @@ async fn family_reference_rejects_ambiguous_section_order() -> Result<()> {
 #[tokio::test]
 async fn family_reference_keeps_distinct_ontology_and_namespace_iris_adjacent()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     let path = f.root.path().join("core.ttl");
     std::fs::write(
@@ -659,7 +644,7 @@ async fn family_reference_keeps_distinct_ontology_and_namespace_iris_adjacent()
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(p) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -712,10 +697,7 @@ async fn ontology_families_can_exceed_eight_thousand_named_resources()
 #[tokio::test]
 async fn native_fibo_modules_survive_kg_restore_and_nest_the_reference()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     f.configure(false)?;
     let path = f.root.path().join("core.ttl");
@@ -741,7 +723,7 @@ async fn native_fibo_modules_survive_kg_restore_and_nest_the_reference()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(p) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -794,10 +776,7 @@ async fn module_cycles_and_uncollected_members_fail_explicitly() -> Result<()> {
 #[tokio::test]
 async fn paginated_specs_restore_from_kg_and_resolve_cross_ontology_links()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     let source = f.root.path().join("core.ttl");
     std::fs::write(&source, format!("{}\n<https://example.org/core#Term> rdfs:subClassOf <https://example.org/extra#Term> .",std::fs::read_to_string(&source)?))?;
@@ -819,7 +798,7 @@ async fn paginated_specs_restore_from_kg_and_resolve_cross_ontology_links()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     let PublishOutcome::Published(p) =
         publisher.render(&built.plan, output.path()).await?
     else {
@@ -933,9 +912,9 @@ async fn paginated_family(
     edit: impl FnOnce(String) -> String,
 ) -> Result<(
     tempfile::TempDir,
-    grapharch::publication::renderers::registry::PublishOutcome,
+    grapharch::registry::renderers::PublishOutcome,
 )> {
-    use grapharch::publication::renderers::registry::Publisher;
+    use grapharch::registry::renderers::Publisher;
     let f = Fixture::new()?;
     let source = f.root.path().join("extra.ttl");
     std::fs::write(&source, edit(std::fs::read_to_string(&source)?))?;
@@ -950,7 +929,7 @@ async fn paginated_family(
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     let outcome = Publisher::new(built.dataset.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?;
     Ok((output, outcome))
@@ -958,7 +937,7 @@ async fn paginated_family(
 
 #[tokio::test]
 async fn paginated_family_pages_use_an_authored_page_slug() -> Result<()> {
-    use grapharch::publication::renderers::registry::PublishOutcome;
+    use grapharch::registry::renderers::PublishOutcome;
     let (_output, PublishOutcome::Published(p)) = paginated_family(|text| {
         format!(
             "{text}\n<https://example.org/extra#> \
@@ -1074,7 +1053,7 @@ async fn paginated_family_cli_reports_no_pdf_in_json() -> Result<()> {
 #[tokio::test]
 async fn paginated_routing_never_treats_literal_prose_as_an_html_link()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::Publisher;
+    use grapharch::registry::renderers::Publisher;
     let f = Fixture::new()?;
     let source = f.root.path().join("core.ttl");
     std::fs::write(
@@ -1095,7 +1074,7 @@ async fn paginated_routing_never_treats_literal_prose_as_an_html_link()
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?;
     Ok(())
@@ -1120,10 +1099,7 @@ fn bookshelf_fixture() -> Result<Fixture> {
 #[tokio::test]
 async fn bookshelf_books_are_pinned_and_publish_with_child_workers_after_source_deletion()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = bookshelf_fixture()?;
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
@@ -1133,7 +1109,7 @@ async fn bookshelf_books_are_pinned_and_publish_with_child_workers_after_source_
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_book_workers(
             std::path::PathBuf::from(env!("CARGO_BIN_EXE_grapharch")),
             2,
@@ -1237,7 +1213,7 @@ async fn bookshelf_books_are_pinned_and_publish_with_child_workers_after_source_
     assert_eq!(recorded, 2);
     // An unchanged render must reuse verified PDFs rather than start workers.
     let cached = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_book_workers(std::env::current_exe()?, 2)?;
     let PublishOutcome::Published(p) =
         cached.render(&built.plan, output.path()).await?
@@ -1260,15 +1236,15 @@ async fn bookshelf_books_are_pinned_and_publish_with_child_workers_after_source_
 #[tokio::test]
 async fn bookshelf_worker_errors_obey_failure_policy_and_do_not_advertise_missing_pdfs()
 -> Result<()> {
-    use grapharch::publication::{
-        core::build_policy::BuildPolicy,
-        renderers::registry::{PublishOutcome, Publisher},
+    use {
+        grapharch::registry::renderers::{PublishOutcome, Publisher},
+        grapharch_core::build_policy::BuildPolicy,
     };
     let f = bookshelf_fixture()?;
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     let publisher = Publisher::new(built.dataset.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_book_workers(std::env::current_exe()?, 2)?;
     assert!(
         publisher
@@ -1303,16 +1279,13 @@ async fn bookshelf_worker_errors_obey_failure_policy_and_do_not_advertise_missin
 
 #[tokio::test]
 async fn bookshelf_parent_boundary_and_incremental_book_reuse() -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = bookshelf_fixture()?;
     let dataset = Dataset::memory()?;
     let first = f.build(dataset.clone()).await?;
     let output = tempfile::tempdir()?;
     let publisher = Publisher::new(dataset.clone())
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_book_workers(
             std::path::PathBuf::from(env!("CARGO_BIN_EXE_grapharch")),
             2,
@@ -1421,10 +1394,7 @@ async fn bookshelf_parent_boundary_and_incremental_book_reuse() -> Result<()> {
 #[tokio::test]
 async fn skos_taxonomy_is_documented_from_collected_kg_without_an_owl_ontology()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     f.configure(false)?;
     async_fs_io::write_bytes(f.root.path().join("core.ttl"), (r#"
@@ -1459,7 +1429,7 @@ async fn skos_taxonomy_is_documented_from_collected_kg_without_an_owl_ontology()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(p) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -1496,10 +1466,7 @@ async fn skos_taxonomy_is_documented_from_collected_kg_without_an_owl_ontology()
 #[tokio::test]
 async fn skos_concepts_inside_an_owl_vocabulary_use_preferred_labels_and_sections()
 -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     f.configure(false)?;
     let path = f.root.path().join("core.ttl");
@@ -1514,7 +1481,7 @@ async fn skos_concepts_inside_an_owl_vocabulary_use_preferred_labels_and_section
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(p) = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, output.path())
         .await?
     else {
@@ -1542,9 +1509,7 @@ async fn skos_concepts_inside_an_owl_vocabulary_use_preferred_labels_and_section
     let review_output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) =
         Publisher::new(reviewed.dataset)
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .render(&reviewed.plan, review_output.path())
             .await?
     else {
@@ -1567,10 +1532,7 @@ async fn skos_concepts_inside_an_owl_vocabulary_use_preferred_labels_and_section
 
 #[tokio::test]
 async fn standalone_skos_scheme_can_be_a_bookshelf_book() -> Result<()> {
-    use grapharch::publication::renderers::registry::{
-        PublishOutcome,
-        Publisher,
-    };
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
     let f = Fixture::new()?;
     f.configure(false)?;
     let path = f.root.path().join("core.ttl");
@@ -1594,7 +1556,7 @@ async fn standalone_skos_scheme_can_be_a_bookshelf_book() -> Result<()> {
     let built = f.build(Dataset::memory()?).await?;
     let output = tempfile::tempdir()?;
     let publisher = Publisher::new(built.dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .with_book_workers(
             std::path::PathBuf::from(env!("CARGO_BIN_EXE_grapharch")),
             1,

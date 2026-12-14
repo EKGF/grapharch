@@ -3,11 +3,11 @@ mod definitions;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::showcases,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 #[tokio::test]
@@ -36,7 +36,7 @@ async fn overview_pdf_uses_editorial_presentation_from_its_pinned_profile()
     source.close()?;
     let out = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[2], out.path())
         .await?
     else {
@@ -89,7 +89,7 @@ async fn reader_pdf_style_is_selected_from_the_pinned_profile() -> Result<()> {
     let plan = &plans[2];
     let out = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(plan, out.path())
         .await?
     else {
@@ -185,7 +185,7 @@ async fn paired_specification_pdf_uses_the_authority_theme() -> Result<()> {
     std::fs::remove_file(path)?;
     let out = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], out.path())
         .await?
     else {
@@ -246,7 +246,7 @@ async fn unsupported_pdf_style_is_rejected() -> Result<()> {
     let plan = &plans[2];
     let out = tempfile::tempdir()?;
     let error = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(plan, out.path())
         .await
         .err()
@@ -274,7 +274,7 @@ async fn malformed_pdf_publisher_is_rejected() -> Result<()> {
     let (dataset, plans) = showcases::authored(&path).await?;
     let out = tempfile::tempdir()?;
     let result = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[2], out.path())
         .await;
     let error = result.err().expect("publisher literals must fail");
@@ -307,7 +307,7 @@ async fn long_authority_and_status_fit_the_pdf_ribbon() -> Result<()> {
     std::fs::remove_file(path)?;
     let out = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], out.path())
         .await?
     else {
@@ -347,7 +347,7 @@ async fn independent_standards_pdf_preserves_publication_metadata() -> Result<()
     std::fs::remove_file(path)?;
     let out = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], out.path())
         .await?
     else {
@@ -381,7 +381,7 @@ async fn publisher_preface_is_unnumbered_in_specification_and_pdf() -> Result<()
     std::fs::remove_file(path)?;
     let out = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(dataset)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], out.path())
         .await?
     else {

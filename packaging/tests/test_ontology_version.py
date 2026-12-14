@@ -14,13 +14,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class OntologyVersionTests(unittest.TestCase):
     def fixture(self, root):
-        for name in ["packaging/distribute.py", "packaging/platforms.json",
+        for name in ["packaging/distribute.py", "packaging/workspace_manifest.py",
+                     "packaging/platforms.json",
                      "npm/package.json", "pyproject.toml",
                      "docs/other/ontology/publication.ttl"]:
             destination = root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, destination)
-        (root / "Cargo.toml").write_text('[package]\nversion = "0.2.7"\n')
+        (root / "Cargo.toml").write_text(
+            '[workspace.package]\nversion = "0.2.7"\n\n[workspace.dependencies]\n'
+            'grapharch-core = { path = "crates/grapharch-core", version = "=0.2.7" }\n')
         path = root / "npm/package.json"
         manifest = json.loads(path.read_text())
         manifest["version"] = "0.2.7"

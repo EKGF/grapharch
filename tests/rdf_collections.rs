@@ -1,8 +1,4 @@
-use {
-    anyhow::Result,
-    grapharch::publication::app::ontology_family,
-    std::path::Path,
-};
+use {anyhow::Result, grapharch::app::ontology_family, std::path::Path};
 
 fn copy(source: &Path, target: &Path) -> Result<()> {
     std::fs::create_dir_all(target)?;

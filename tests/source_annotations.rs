@@ -1,17 +1,15 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            documentor::Documentor,
-            namespace::term,
-            view::RevisionView,
-            writer::GraphWriter,
-        },
-        documentors::vocabulary::AnnotatedTermDocumentor,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        documentor::Documentor,
+        namespace::term,
+        view::RevisionView,
+        writer::GraphWriter,
     },
+    grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, HashSet},

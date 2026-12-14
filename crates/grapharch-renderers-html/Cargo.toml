@@ -1,0 +1,19 @@
+[package]
+name = "grapharch-renderers-html"
+description = "GraphArch HTML Renderer Suite: one static HTML document of a publication"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-render-engine.workspace = true
+async-fs-io.workspace = true
+anyhow.workspace = true
+tokio.workspace = true

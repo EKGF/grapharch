@@ -1,7 +1,7 @@
 //! Cross-process reasoning must retain its result and provenance in the KG.
 use {
     anyhow::{Result, ensure},
-    grapharch::publication::core::dataset::Dataset,
+    grapharch_core::dataset::Dataset,
     tokio::process::Command,
 };
 
@@ -101,17 +101,15 @@ async fn cli_reasoning_survives_source_removal_export_and_restore() -> Result<()
 async fn inferred_generalization_is_dashed_labelled_and_retained() -> Result<()>
 {
     use {
-        grapharch::publication::{
-            collectors::rdf::RdfFile,
-            core::{
-                Collector,
-                dataset::reasoning::ReasoningConfig,
-                documentor::Documentor,
-                view::RevisionView,
-                writer::GraphWriter,
-            },
-            documentors::vocabulary::AnnotatedTermDocumentor,
+        grapharch_collectors_rdf::RdfFile,
+        grapharch_core::{
+            Collector,
+            dataset::reasoning::ReasoningConfig,
+            documentor::Documentor,
+            view::RevisionView,
+            writer::GraphWriter,
         },
+        grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
         inference_engine::reasoning::RunLimits,
         oxrdf::{GraphName, NamedNode},
         std::{

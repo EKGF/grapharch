@@ -5,19 +5,19 @@ mod revision_fixture;
 
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::revision_build::TargetSelection,
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            documentor::Documentor,
-            view::RevisionView,
-            writer::GraphWriter,
-        },
-        documentors::vocabulary::AnnotatedTermDocumentor,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        documentor::Documentor,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, HashSet},
@@ -95,7 +95,7 @@ async fn dprod_reference_honours_source_declared_nested_shape_namespaces()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plans[0], output.path())
         .await?
     else {

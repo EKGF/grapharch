@@ -5,9 +5,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import tomllib
-
 from signed_commit import create as create_signed_commit
+from workspace_manifest import bump_lockfile, bump_manifest, manifest_version, member_names
 
 REQUIRED_JOBS = {
     'scope', 'Compile the Linux candidate once',
@@ -17,7 +16,8 @@ REQUIRED_JOBS = {
     'pages-deploy',
 }
 FILES = ('Cargo.toml', 'Cargo.lock', 'npm/package.json',
-         'docs/other/ontology/publication.ttl')
+         'docs/other/ontology/publication.ttl',
+         'crates/grapharch-core/ontology/publication.ttl')
 
 
 def git(*args):
@@ -108,7 +108,7 @@ def prepare(repository, run_id, output):
     if marker in message.splitlines():
         # A retry resumes the same immutable reservation, never bumps again.
         subprocess.run(['git', 'checkout', '--detach', main], check=True)
-        version = tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))['package']['version']
+        version = manifest_version(Path('Cargo.toml').read_text(encoding='utf-8'))
         if git('rev-parse', f'v{version}^{{commit}}') != main:
             raise ValueError('release reservation tag differs from its commit')
         revision = main
@@ -117,17 +117,14 @@ def prepare(repository, run_id, output):
         return
     else:
         subprocess.run(['git', 'checkout', '--detach', source], check=True)
-        current = tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))['package']['version']
-        version = next_version(current, git('tag', '--list', 'v*').splitlines())
         manifest = Path('Cargo.toml')
-        manifest.write_text(manifest.read_text(encoding='utf-8').replace(
-            f'version = "{current}"', f'version = "{version}"', 1),
-            encoding='utf-8')
+        current = manifest_version(manifest.read_text(encoding='utf-8'))
+        version = next_version(current, git('tag', '--list', 'v*').splitlines())
+        # One workspace version: every member crate and exact sibling pin moves together.
+        manifest.write_text(bump_manifest(manifest.read_text(encoding='utf-8'), current, version),
+                            encoding='utf-8')
         lock = Path('Cargo.lock')
-        old = f'name = "grapharch"\nversion = "{current}"'
-        if lock.read_text(encoding='utf-8').count(old) != 1:
-            raise ValueError('lockfile must identify exactly one source package')
-        lock.write_text(lock.read_text(encoding='utf-8').replace(old, f'name = "grapharch"\nversion = "{version}"'),
+        lock.write_text(bump_lockfile(lock.read_text(encoding='utf-8'), member_names('.'), current, version),
                         encoding='utf-8')
         subprocess.run(['python3', '-B', 'packaging/distribute.py', 'sync-version'], check=True)
         changed = git('diff', '--name-only').splitlines()
@@ -157,8 +154,8 @@ def verify_release(repository, run_id, revision, source):
     changed = set(git('diff', '--name-only', source, revision).splitlines())
     if changed != set(FILES):
         raise ValueError('release differs from verified code beyond version metadata')
-    old = tomllib.loads(git('show', f'{source}:Cargo.toml'))['package']['version']
-    new = tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))['package']['version']
+    old = manifest_version(git('show', f'{source}:Cargo.toml'))
+    new = manifest_version(Path('Cargo.toml').read_text(encoding='utf-8'))
     if new.split('.')[0] != old.split('.')[0] or tuple(map(int, new.split('.'))) <= tuple(map(int, old.split('.'))):
         raise ValueError('release cannot automatically change major or decrease version')
     if new.split('.')[2] == '0':
@@ -167,18 +164,15 @@ def verify_release(repository, run_id, revision, source):
     for name in FILES:
         before = git('show', f'{source}:{name}')
         after = Path(name).read_text(encoding='utf-8').strip()
-        old = tomllib.loads(git('show', f'{source}:Cargo.toml'))['package']['version']
-        new = tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))['package']['version']
         if name == 'npm/package.json':
             a, b = json.loads(before), json.loads(after)
             a['version'] = new
             a['optionalDependencies'] = {key: new for key in a['optionalDependencies']}
             valid = a == b
         elif name == 'Cargo.lock':
-            valid = before.replace(f'name = "grapharch"\nversion = "{old}"',
-                                   f'name = "grapharch"\nversion = "{new}"') == after
+            valid = bump_lockfile(before, member_names('.'), old, new) == after
         elif name == 'Cargo.toml':
-            valid = before.replace(f'version = "{old}"', f'version = "{new}"', 1) == after
+            valid = bump_manifest(before, old, new) == after
         else:
             valid = before.replace(f'grapharch/{old}>', f'grapharch/{new}>').replace(
                 f'owl:versionInfo "{old}', f'owl:versionInfo "{new}') == after

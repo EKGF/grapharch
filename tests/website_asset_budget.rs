@@ -1,11 +1,11 @@
 use {
     anyhow::Result,
     base64::{Engine, engine::general_purpose::STANDARD},
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
     sha2::{Digest, Sha256},
 };
 
@@ -78,7 +78,7 @@ async fn authored_and_retained_publication_assets_share_a_restored_website()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     // The same full inventory must also remain replaceable, not fail at the
     // later ownership-manifest boundary.
     for _ in 0..2 {

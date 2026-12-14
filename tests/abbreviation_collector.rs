@@ -1,11 +1,15 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::{dataset::Dataset, view::RevisionView, writer::GraphWriter},
-        planner::{assembly::Assembler, plan::TargetPlanner},
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::{
+        dataset::Dataset,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::{Literal, NamedNode},
 };
 fn definitions(path: &str) -> String {
@@ -115,7 +119,7 @@ async fn dictionary_source_and_skos_meanings_survive_source_deletion()
         Literal::new_simple_literal("abbreviations.md").into()
     );
     let publisher = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default);
+        .with_edition(grapharch_core::pdf_name::Edition::Default);
     let PublishOutcome::Published(site) =
         publisher.render(&built.plan, output.path()).await?
     else {

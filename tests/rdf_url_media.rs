@@ -2,10 +2,8 @@
 mod http;
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::RdfUrl,
-        core::{Collector, dataset::Dataset, writer::GraphWriter},
-    },
+    grapharch_collectors_rdf::RdfUrl,
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
     tokio::{io::AsyncWriteExt, net::TcpListener},
 };
 

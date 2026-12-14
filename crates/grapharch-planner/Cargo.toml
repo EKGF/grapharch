@@ -1,0 +1,24 @@
+[package]
+name = "grapharch-planner"
+description = "The GraphArch Assemble and Resolve publication stages: revision validation and each target's scope, placement and plan"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+oxigraph.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+futures.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+grapharch-collectors-rdf.workspace = true
+tokio.workspace = true

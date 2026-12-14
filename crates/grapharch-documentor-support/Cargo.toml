@@ -1,0 +1,23 @@
+[package]
+name = "grapharch-documentor-support"
+description = "Helpers shared by the GraphArch documentor suites"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+async-fs-io.workspace = true
+oxrdf.workspace = true
+oxrdfio.workspace = true
+anyhow.workspace = true
+pulldown-cmark.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

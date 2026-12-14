@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from workspace_manifest import manifest_version
 
 
 def exact_revision(revision):
@@ -23,7 +24,7 @@ def validate_checkout(root, revision):
                                      '--untracked-files=all'], text=True)
     ignored = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--others',
                                        '--ignored', '--exclude-standard', '--',
-                                       'src', 'packaging', '.cargo'], text=True)
+                                       'src', 'crates', 'packaging', '.cargo'], text=True)
     if dirty or ignored:
         raise ValueError('the action requires a clean checkout without extra executable inputs')
 
@@ -41,7 +42,7 @@ def install(root, revision):
     subprocess.run(['cargo', '+' + toolchain, 'build', '--locked', '--release', '--bin', 'grapharch',
                     '--target-dir', str(directory)], cwd=root, check=True, env={**os.environ, 'GRAPHARCH_BUILD_REVISION': revision, 'GRAPHARCH_BUILD_RELEASE_VERSION': '', 'GRAPHARCH_BUILD_CONTEXT': ''})
     binary = directory / 'release/grapharch'
-    version = tomllib.loads((root / 'Cargo.toml').read_text(encoding='utf-8'))['package']['version']
+    version = manifest_version((root / 'Cargo.toml').read_text(encoding='utf-8'))
     canonical = subprocess.check_output([str(binary), '-V'], text=True).strip()
     actual = subprocess.check_output([str(binary), '--version'], text=True).strip()
     if canonical != f'grapharch {version}' or actual.splitlines()[0] != f'grapharch {version} (source {revision[:12]})' or revision not in actual:

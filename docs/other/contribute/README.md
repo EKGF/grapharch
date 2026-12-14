@@ -87,8 +87,9 @@ just like the [Conventional Commits check](https://github.com/EKGF/grapharch/blo
 
 Ensure that you write tests for new features
 or bug fixes.
-Use `cargo test` to run all tests and verify
-that everything works as expected.
+Use `cargo test` to run the tests of every workspace crate, or
+`cargo test -p grapharch-<crate>` for one crate, and verify that everything
+works as expected.
 
 The documentation site and its restored-graph test use the homepage's
 Fletcher diagram. With Typst 0.15.1 installed, provision the pinned packages

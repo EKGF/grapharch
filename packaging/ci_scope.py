@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from workspace_manifest import manifest_version
 
 
 def select(mode, event, ref, paths):
@@ -14,8 +15,8 @@ def select(mode, event, ref, paths):
         not p.startswith('docs/') or p.startswith('docs/other/ontology/')
         for p in paths))
     relevant = paths is None or any(
-        p.startswith(('docs/', 'examples/', 'src/', 'tests/', '.github/'))
-        or p in ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'build.rs')
+        p.startswith(('docs/', 'examples/', 'src/', 'crates/', 'tests/', '.github/'))
+        or p in ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml')
         for p in paths)
     docs = mode == 'docs' or (mode == 'candidate' and (full or relevant)
         and (event != 'push' or ref == 'refs/heads/main'))

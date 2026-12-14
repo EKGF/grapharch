@@ -3,11 +3,11 @@
 //! entries fails publication by name instead of disappearing.
 use {
     anyhow::Result,
-    grapharch::publication::{
+    grapharch::{
         app::website,
-        core::dataset::Dataset,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     },
+    grapharch_core::dataset::Dataset,
 };
 
 fn config(theme: &str, footer_entries: &str) -> String {
@@ -64,7 +64,7 @@ async fn render(config: &str) -> Result<(tempfile::TempDir, String)> {
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let PublishOutcome::Published(result) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&built.plan, out.path())
         .await?
     else {

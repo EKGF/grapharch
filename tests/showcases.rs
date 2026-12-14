@@ -1,4 +1,4 @@
-use grapharch::publication::renderers::registry::typst_source;
+use grapharch::registry::renderers::typst_source;
 #[path = "support/definitions.rs"]
 mod definitions;
 
@@ -8,9 +8,9 @@ mod specification_assertions;
 #[path = "../examples/support/mod.rs"]
 mod support;
 
-use grapharch::publication::{
-    core::dataset::Dataset,
-    renderers::registry::{PublishOutcome, Publisher},
+use {
+    grapharch::registry::renderers::{PublishOutcome, Publisher},
+    grapharch_core::dataset::Dataset,
 };
 
 #[tokio::test]
@@ -26,9 +26,8 @@ async fn authored_showcase_publishes_three_targets_from_an_exported_graph()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let publications = support::publish(
-        &Publisher::new(restored).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(restored)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         temp.path(),
     )
@@ -93,9 +92,8 @@ async fn mixed_showcase_collects_native_sources_and_documents_owl_before_renderi
     let (dataset, plans) = support::mixed(&sources).await?;
     async_fs_io::remove_dir_all(sources).await?;
     let publications = support::publish(
-        &Publisher::new(dataset).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         temp.path(),
     )
@@ -171,9 +169,8 @@ async fn specification_renders_publication_metadata_and_numbered_navigation_from
     let (dataset, plans) = support::specification(&source).await?;
     async_fs_io::remove_file(source).await?;
     let publications = support::publish(
-        &Publisher::new(dataset).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         temp.path(),
     )
@@ -245,9 +242,8 @@ async fn incomplete_or_unsafe_specification_metadata_preserves_previous_output()
     async_fs_io::write_bytes(&source, fixture.as_ref()).await?;
     let (dataset, plans) = support::specification(&source).await?;
     support::publish(
-        &Publisher::new(dataset).with_edition(
-            grapharch::publication::core::pdf_name::Edition::Default,
-        ),
+        &Publisher::new(dataset)
+            .with_edition(grapharch_core::pdf_name::Edition::Default),
         &plans,
         temp.path(),
     )
@@ -285,9 +281,7 @@ async fn incomplete_or_unsafe_specification_metadata_preserves_previous_output()
         async_fs_io::write_bytes(&source, (changed).as_ref()).await?;
         let (dataset, plans) = support::specification(&source).await?;
         let outcome = Publisher::new(dataset)
-            .with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            )
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
             .render(&plans[0], temp.path())
             .await;
         match outcome {
@@ -337,9 +331,8 @@ async fn specification_authority_controls_branding_without_changing_renderer()
         async_fs_io::write_bytes(&source, (text).as_ref()).await?;
         let (dataset, plans) = support::specification(&source).await?;
         support::publish(
-            &Publisher::new(dataset).with_edition(
-                grapharch::publication::core::pdf_name::Edition::Default,
-            ),
+            &Publisher::new(dataset)
+                .with_edition(grapharch_core::pdf_name::Edition::Default),
             &plans,
             temp.path(),
         )
@@ -370,10 +363,8 @@ async fn w3c_showcase_includes_its_collected_authority_assets()
     .await?;
     support::publish(
         &Publisher::new(dataset)
-            .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
-            .with_policy(
-                grapharch::publication::core::build_policy::BuildPolicy::Lenient,
-            ),
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .with_policy(grapharch_core::build_policy::BuildPolicy::Lenient),
         &plans,
         temp.path(),
     )

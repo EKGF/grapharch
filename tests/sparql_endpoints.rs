@@ -2,10 +2,8 @@
 mod support;
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::{SparqlEndpointSource, SparqlSourceConfig},
-        core::{Collector, dataset::Dataset, writer::GraphWriter},
-    },
+    grapharch_collectors_rdf::{SparqlEndpointSource, SparqlSourceConfig},
+    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
     oxrdf::{GraphName, NamedNode, Quad},
 };
 fn source(server: &support::Server) -> SparqlSourceConfig {

@@ -26,14 +26,24 @@ class ReleaseProof(unittest.TestCase):
         self.command('config', 'user.email', 'test@example.invalid')
         self.old = '0.2.2'
         self.new = '0.2.3'
-        Path('Cargo.toml').write_text(f'[package]\nname = "grapharch"\nversion = "{self.old}"\n')
-        Path('Cargo.lock').write_text(f'[[package]]\nname = "grapharch"\nversion = "{self.old}"\n')
+        Path('Cargo.toml').write_text(
+            f'[workspace.package]\nversion = "{self.old}"\n\n[workspace.dependencies]\n'
+            f'grapharch-core = {{ path = "crates/grapharch-core", version = "={self.old}" }}\n\n'
+            '[package]\nname = "grapharch"\nversion.workspace = true\n')
+        Path('crates/grapharch-core').mkdir(parents=True)
+        Path('crates/grapharch-core/Cargo.toml').write_text(
+            '[package]\nname = "grapharch-core"\nversion.workspace = true\n')
+        Path('Cargo.lock').write_text(
+            f'[[package]]\nname = "grapharch"\nversion = "{self.old}"\n\n'
+            f'[[package]]\nname = "grapharch-core"\nversion = "{self.old}"\n')
         Path('npm').mkdir()
         Path('npm/package.json').write_text(json.dumps({'version': self.old, 'optionalDependencies': {'grapharch-test': self.old}}))
         Path('docs/other/ontology').mkdir(parents=True)
-        Path('docs/other/ontology/publication.ttl').write_text(
-            f'<urn:ontology> owl:versionIRI <https://ekgf.org/ontology/grapharch/{self.old}> ;\n'
-            f'owl:versionInfo "{self.old} draft" .\n')
+        Path('crates/grapharch-core/ontology').mkdir(parents=True)
+        for ontology in ('docs/other/ontology', 'crates/grapharch-core/ontology'):
+            Path(ontology, 'publication.ttl').write_text(
+                f'<urn:ontology> owl:versionIRI <https://ekgf.org/ontology/grapharch/{self.old}> ;\n'
+                f'owl:versionInfo "{self.old} draft" .\n')
         self.command('add', '.')
         self.command('commit', '-qm', 'test(source): reviewed candidate')
         self.source = self.command('rev-parse', 'HEAD')

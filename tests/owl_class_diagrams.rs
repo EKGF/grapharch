@@ -1,15 +1,13 @@
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{
-            Collector,
-            dataset::Dataset,
-            documentor::Documentor,
-            writer::GraphWriter,
-        },
-        documentors::vocabulary::AnnotatedTermDocumentor,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        documentor::Documentor,
+        writer::GraphWriter,
     },
+    grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, HashSet},
@@ -128,9 +126,9 @@ ex:Other a owl:Class ; rdfs:subClassOf ex:Core .
 #[tokio::test]
 async fn website_diagrams_link_classes_and_survive_export_without_sources()
 -> Result<()> {
-    use grapharch::publication::{
+    use grapharch::{
         app::quick_build::BuildRequest,
-        renderers::registry::{PublishOutcome, Publisher},
+        registry::renderers::{PublishOutcome, Publisher},
     };
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
@@ -149,8 +147,7 @@ ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comm
     let request = BuildRequest {
         source:  source.path().into(),
         output:  output.path().join("before"),
-        options:
-            grapharch::publication::app::quick_build::BuildOptions::offline(),
+        options: grapharch::app::quick_build::BuildOptions::offline(),
     };
     let (dataset, plan) = request.collect().await?;
     let archive = output.path().join("graph.nq");
@@ -159,7 +156,7 @@ ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comm
     let restored = Dataset::memory()?;
     restored.import(archive.clone()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(restored)
-        .with_edition(grapharch::publication::core::pdf_name::Edition::Default)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&plan, &output.path().join("after"))
         .await?
     else {

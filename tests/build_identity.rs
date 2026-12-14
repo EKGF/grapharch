@@ -1,4 +1,4 @@
-#[path = "../src/build_identity.rs"]
+#[path = "../crates/grapharch-render-engine/build_identity.rs"]
 mod build_identity;
 use build_identity::{CiBuild, Identity};
 const REV: &str = "0123456789abcdef0123456789abcdef01234567";

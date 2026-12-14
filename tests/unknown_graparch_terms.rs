@@ -2,11 +2,14 @@
 //! declare are rejected: they need a newer GraphArch, or contain a mistake.
 use {
     anyhow::Result,
-    grapharch::publication::{
-        collectors::rdf::RdfFile,
-        core::{Collector, collect_all, dataset::Dataset, writer::GraphWriter},
-        planner::assembly::Assembler,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        collect_all,
+        dataset::Dataset,
+        writer::GraphWriter,
     },
+    grapharch_planner::assembly::Assembler,
     std::sync::Arc,
 };
 
