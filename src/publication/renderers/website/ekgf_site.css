@@ -31,12 +31,12 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 
 /* The footer's content sits in the shared container, its text on line A as
    the umbrella footer's. */
-.ekgf-site .site-footer-inner{max-width:none;padding-inline:calc(var(--site-container-inset) + var(--site-text-inset)) var(--site-container-inset)}
+.ekgf-site .site-footer-inner{max-width:none;padding-inline:var(--site-text-start) var(--site-container-inset)}
 
 /* A landing page spans the window, its hero on the EKGF gradient. */
 .ekgf-site .repository-frame:has(.project-hero-landing){display:block;max-width:none;padding-inline:0}
 .ekgf-site .repository-frame:has(.project-hero-landing) .repository-content{padding-top:0}
-.ekgf-site .project-hero-landing{padding:clamp(4rem,8vw,8rem) var(--site-container-inset);background:linear-gradient(to top,#fff8,transparent 49%),linear-gradient(135deg,#303f9f,#4051b5 65%,#5c6bc0)}
+.ekgf-site .project-hero-landing{padding-block:clamp(4rem,8vw,8rem);padding-inline:var(--site-text-start) var(--site-container-inset);background:linear-gradient(to top,#fff8,transparent 49%),linear-gradient(135deg,#303f9f,#4051b5 65%,#5c6bc0)}
 .ekgf-site .repository-content .project-hero-landing h1{color:#fff;font-size:clamp(2.5rem,5.5vw,4.5rem);font-weight:800;letter-spacing:-.025em;margin-bottom:1.5rem}
 .ekgf-site .project-hero-landing p{color:#fff;font-size:clamp(1.1rem,2vw,1.35rem);max-width:57rem;margin-inline:auto}
 .ekgf-site .project-hero-landing p:first-of-type{font-weight:650;margin-bottom:.75rem}
@@ -45,7 +45,7 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 /* Its window-wide bands keep their backgrounds; their content sits in the
    shared container (ekgf_site_container.css). */
 .ekgf-site :is(.project-hero-landing,.repository-content:has(.project-hero-landing) .project-section){--content-width:none}
-.ekgf-site .repository-content:has(.project-hero-landing) .project-section{padding-inline:var(--site-container-inset)}
+.ekgf-site .repository-content:has(.project-hero-landing) .project-section{padding-inline:var(--site-text-start) var(--site-container-inset)}
 
 /* Feature and testimonial sections: a centred heading and lead. */
 .ekgf-site .project-section:is(.project-section-features,.project-section-testimonials) h2{text-align:center;font-size:clamp(1.875rem,3vw,2.25rem);line-height:1.2;margin-bottom:0}
@@ -84,7 +84,7 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 .ekgf-site{--soft:#f4f4f5;--line:#e4e4e7;--muted:#71717a}
 [data-page-frame="marketing"].ekgf-site .repository-frame{display:block;max-width:none;padding:0}
 [data-page-frame="marketing"].ekgf-site .repository-content{padding:0;max-width:none}
-[data-page-frame="marketing"].ekgf-site main>article{max-width:none;margin:0;padding:6rem var(--site-container-inset);color:#010101cc}
+[data-page-frame="marketing"].ekgf-site main>article{max-width:none;margin:0;padding:6rem var(--site-container-inset) 6rem var(--site-text-start);color:#010101cc}
 [data-page-frame="marketing"].ekgf-site :is(.project-hero,.project-section){padding:0;border:0;background:none;text-align:left}
 [data-page-frame="marketing"].ekgf-site .project-section{margin-top:3rem}
 [data-page-frame="marketing"].ekgf-site .project-container{max-width:none}
