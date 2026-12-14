@@ -5,7 +5,7 @@ import tomllib
 
 # A workspace crate in `[workspace.dependencies]`, pinned to the exact
 # workspace version: `grapharch-core = { path = "crates/grapharch-core", version = "=X.Y.Z" }`.
-SIBLING = re.compile(r'(?m)^grapharch[a-z-]* = \{ path = "[^"]+", version = "=([^"]+)" \}$')
+SIBLING = re.compile(r'(?m)^grapharch[a-z0-9-]* = \{ path = "[^"]+", version = "=([^"]+)" \}$')
 
 
 def manifest_version(text):

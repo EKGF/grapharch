@@ -162,9 +162,12 @@ theme of its lineage, lists the hosts it allows, like Next.js
   With `"vendor"`, the website serves the copy fetched at collection, so
   readers never contact the image host.
 - **PDF.** A PDF always embeds the fetched copy, so it is complete offline.
-- **Fetching.** Fetching uses HTTPS only, with a 30 second timeout, at most
-  three redirects, an 8 MiB cap and PNG, JPEG or SVG content. SVG goes through
-  the same validation as local SVG.
+- **Fetching.** Fetching uses HTTPS only, with a 10 second connect timeout, a
+  30 second overall timeout, at most three redirects, an 8 MiB cap and PNG,
+  JPEG or SVG content. SVG goes through the same validation as local SVG. An
+  image that cannot be fetched, such as from an unreachable host, is reported
+  as a `remote-image-unavailable` warning and not embedded; a linked image
+  still links. `--fail-fast` builds stop.
 - **Cache.** Fetched images are kept by content hash in
   `GRAPHARCH_CACHE_DIR`, `$XDG_CACHE_HOME/grapharch` or `~/.cache/grapharch`.
   Each record holds its source URL, fetch date, digest and content type, and

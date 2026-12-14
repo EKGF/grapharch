@@ -169,12 +169,22 @@ impl Images {
             );
             // A remote image of a host the allowlist does not allow was never
             // fetched and has no retained asset. An allowed image must have
-            // its bytes: a PDF is complete offline.
-            let asset = asset.filter(|asset| {
-                images.assets.contains_key(asset) ||
-                    !matches!(parsed.scheme(), "https" | "http") ||
-                    remote.allows(&parsed)
-            });
+            // its bytes, a PDF being complete offline, unless its collector
+            // recorded it as unavailable with a quality issue: then it is
+            // linked.
+            let linked = match &asset {
+                Some(asset)
+                    if !images.assets.contains_key(asset) &&
+                        matches!(parsed.scheme(), "https" | "http") =>
+                {
+                    !remote.allows(&parsed) ||
+                        plan.source
+                            .has_type(asset, "UnavailableRemoteImage")
+                            .await?
+                },
+                _ => false,
+            };
+            let asset = asset.filter(|_| !linked);
             if let Some(asset) = &asset {
                 ensure!(
                     matches!(parsed.scheme(), "https" | "http") || retained,
