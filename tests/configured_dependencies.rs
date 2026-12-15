@@ -183,31 +183,6 @@ async fn configured_local_git_and_http_rdf_are_native_sources_before_publication
 }
 
 #[tokio::test]
-async fn failed_http_dependency_prevents_website_assembly() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let (url, server) = serve(
-        b"not available".to_vec(),
-        "404 Not Found",
-        "text/turtle",
-    )
-    .await?;
-    site(root.path(), &format!(r#"<urn:deps:project> ga:collector <urn:deps:bad> . <urn:deps:bad> a ga:CollectorUse; ga:collectorType ga:RdfUrlCollector;ga:source "{url}";ga:format "text/turtle" ."#)).await?;
-    let error = website::collect(
-        root.path(),
-        &root.path().join("project.ttl"),
-        "urn:deps:project",
-        "urn:deps:website",
-        1,
-    )
-    .await
-    .err()
-    .expect("a failed dependency must block assembly");
-    server.await??;
-    assert!(format!("{error:#}").contains("404"));
-    Ok(())
-}
-
-#[tokio::test]
 async fn rdf_url_rejects_unsupported_protocol_mismatched_format_invalid_rdf_and_oversize()
 -> Result<()> {
     use {

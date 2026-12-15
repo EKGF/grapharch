@@ -1,6 +1,11 @@
 //! One explicit HTTP RDF document, retained as native assertions with
 //! provenance.
 use {
+    crate::unavailable::{
+        REMOTE_RDF_CONNECT_TIMEOUT,
+        REMOTE_RDF_FETCH_TIMEOUT,
+        Unavailable,
+    },
     anyhow::{Result, ensure},
     async_trait::async_trait,
     futures::StreamExt,
@@ -8,11 +13,16 @@ use {
         blank_nodes::BlankNodes,
         module_hints::ModuleHints,
     },
-    grapharch_core::{Collector, SourceIdentity, writer::ContributionStream},
+    grapharch_core::{
+        Collector,
+        SourceIdentity,
+        diagnostic_graph::Observer,
+        writer::ContributionStream,
+    },
     oxrdf::NamedNode,
     oxrdfio::{RdfFormat, RdfParser},
     sha2::{Digest, Sha256},
-    std::{io::SeekFrom, time::Duration},
+    std::io::SeekFrom,
     tokio::io::{AsyncWriteExt, BufReader, BufWriter},
 };
 
@@ -43,7 +53,8 @@ pub fn checked_url(value: &str) -> Result<url::Url> {
 
 /// GET one RDF document of `format` from a checked HTTP(S) URL: the
 /// response body as a byte stream, and the base IRI it resolves against after
-/// redirects. Callers bound the bytes they read from the stream.
+/// redirects. Callers bound the bytes they read from the stream. A host that
+/// does not deliver the document fails with [`Unavailable`].
 pub async fn get(
     url: &url::Url,
     format: RdfFormat,
@@ -52,7 +63,8 @@ pub async fn get(
     futures::stream::BoxStream<'static, Result<Vec<u8>>>,
 )> {
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
+        .timeout(REMOTE_RDF_FETCH_TIMEOUT)
+        .connect_timeout(REMOTE_RDF_CONNECT_TIMEOUT)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             if attempt.previous().len() >= 3 {
                 attempt.error("RDF URL redirect limit exceeded")
@@ -67,8 +79,9 @@ pub async fn get(
         .get(url.clone())
         .header(reqwest::header::ACCEPT, format.media_type())
         .send()
-        .await?
-        .error_for_status()?;
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(Unavailable)?;
     ensure!(
         response
             .content_length()
@@ -103,7 +116,7 @@ pub async fn get(
         .map(|chunk| {
             chunk
                 .map(|chunk| chunk.to_vec())
-                .map_err(anyhow::Error::from)
+                .map_err(|error| anyhow::Error::from(Unavailable(error)))
         })
         .boxed();
     Ok((base, body))
@@ -171,6 +184,49 @@ impl Collector for RdfUrl {
     }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
+        let (base, spool, revision) = match self.download().await {
+            Ok(downloaded) => downloaded,
+            Err(error) if Unavailable::is(&error) => {
+                let observer = Observer {
+                    project:   self.project.as_str(),
+                    processor: self.processor.as_str(),
+                    source:    self.url.as_str(),
+                };
+                Unavailable::report(&observer, &self.url, &error, output)
+                    .await?;
+                return Ok("rdf-url-unavailable-v1".into());
+            },
+            Err(error) => return Err(error),
+        };
+        let mut blanks = BlankNodes::new(
+            self.project.as_str(),
+            self.processor.as_str(),
+            self.url.as_str(),
+            &revision,
+        );
+        let mut modules = ModuleHints::default();
+        let mut parser = RdfParser::from_format(self.format)
+            .with_base_iri(base.as_str())?
+            .for_tokio_async_reader(BufReader::new(spool));
+        while let Some(quad) = parser.next().await {
+            let quad = blanks.normalize(quad?);
+            modules.observe(&quad)?;
+            output.write(quad).await?;
+        }
+        for quad in modules.finish()? {
+            output.write(quad).await?;
+        }
+        Ok(revision)
+    }
+}
+
+impl RdfUrl {
+    /// Spool the bounded document before any statement is written, so a
+    /// transfer that breaks off leaves no partial contribution: its base
+    /// IRI, the rewound spool and its revision.
+    async fn download(
+        &self,
+    ) -> Result<(url::Url, async_fs_io::AsyncFile, String)> {
         let (base, mut body) = match &self.copy {
             Some(copy) => self.read_copy(copy).await?,
             None => self.fetch().await?,
@@ -198,24 +254,6 @@ impl Collector for RdfUrl {
         let mut spool = spool.into_inner();
         spool.seek(SeekFrom::Start(0)).await?;
         let revision = format!("rdf-url-v1:{}", hex::encode(hash.finalize()));
-        let mut blanks = BlankNodes::new(
-            self.project.as_str(),
-            self.processor.as_str(),
-            self.url.as_str(),
-            &revision,
-        );
-        let mut modules = ModuleHints::default();
-        let mut parser = RdfParser::from_format(self.format)
-            .with_base_iri(base.as_str())?
-            .for_tokio_async_reader(BufReader::new(spool));
-        while let Some(quad) = parser.next().await {
-            let quad = blanks.normalize(quad?);
-            modules.observe(&quad)?;
-            output.write(quad).await?;
-        }
-        for quad in modules.finish()? {
-            output.write(quad).await?;
-        }
-        Ok(revision)
+        Ok((base, spool, revision))
     }
 }
