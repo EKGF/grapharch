@@ -55,6 +55,13 @@ Malformed RDF,
 unsupported formats and responses above the 8 MiB source limit fail explicitly.
 Relative IRIs resolve against the fetched URL.
 
+Fetching allows a 10 second connect timeout, a 30 second overall timeout and at
+most three redirects. A document its host does not deliver, because the host is
+unreachable, times out, answers with an error status or breaks off the
+transfer, is reported as a `remote-rdf-unavailable` error and the build
+continues without its statements. Pages that depend on them may then miss terms,
+so `--strict` builds fail and `--fail-fast` builds stop.
+
 ## An RDF download is different from an endpoint query
 
 The [SPARQL Endpoint Collector](sparql-endpoints.md) executes an explicit
