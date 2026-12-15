@@ -134,3 +134,12 @@ fn only_the_shared_container_sets_the_container_width() {
         }
     }
 }
+
+#[test]
+fn project_breadcrumbs_start_on_the_same_line_as_the_introduction() {
+    assert!(CONTAINER.contains(
+        "body.theme-ekgf:not(.ekgf-documentation)>.project-layout>main>.\
+         breadcrumbs{padding-inline:var(--site-text-start) \
+         var(--site-container-inset);"
+    ));
+}
