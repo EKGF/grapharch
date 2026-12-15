@@ -31,7 +31,7 @@ supplies the registry and target configuration.
 
 For an existing family, inspect
 [the EKGF source repository](https://github.com/EKGF/ekg-ontologies) and open the
-[generated family reference](https://ekgf.github.io/grapharch/showcases/artifacts/ekgf/spec/develop/index.html).
+[generated family reference](https://ekgf.org/grapharch/showcases/artifacts/ekgf/spec/develop/index.html).
 Choose an ontology from the overview, then follow a reference into another
 ontology. [Bookshelves](../usage/bookshelves.md) explains the modular output option.
 

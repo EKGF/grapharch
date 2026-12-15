@@ -53,8 +53,8 @@ class ThemeGuidesTests(unittest.TestCase):
         self.assertNotIn('../../theme-gallery/', gallery)
         for slug, theme in module.THEMES:
             self.assertIn(f'`ga:{theme}`', guide)
-            self.assertIn(f'https://ekgf.github.io/grapharch/theme-gallery/{slug}/site/', gallery)
-            self.assertIn(f'https://ekgf.github.io/grapharch/theme-gallery/{slug}/site/example-theme-guide.pdf', gallery)
+            self.assertIn(f'https://ekgf.org/grapharch/theme-gallery/{slug}/site/', gallery)
+            self.assertIn(f'https://ekgf.org/grapharch/theme-gallery/{slug}/site/example-theme-guide.pdf', gallery)
         for section in ('Alignment', 'Hero', 'Footer', 'Accessibility', 'PDF', 'Verification'):
             self.assertIn(section, guide)
 

@@ -47,9 +47,9 @@ The GraphArch showcase reads that block from the same pinned repository commit
 as the other DPROD inputs. It retains the complete supported preamble; it does
 not replace the source notices with a generated summary or new legal language.
 
-Open the [generated DPROD specification](https://ekgf.github.io/grapharch/showcases/artifacts/dprod/specification/index.html)
+Open the [generated DPROD specification](https://ekgf.org/grapharch/showcases/artifacts/dprod/specification/index.html)
 and expand **Preamble**. Compare it with the dedicated legal front matter in the
-[generated DPROD PDF](https://ekgf.github.io/grapharch/showcases/artifacts/dprod/pdf/document.pdf).
+[generated DPROD PDF](https://ekgf.org/grapharch/showcases/artifacts/dprod/pdf/document.pdf).
 The website and PDF present the same retained fragment in different layouts.
 
 ## From legal fragment to publication

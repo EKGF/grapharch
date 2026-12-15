@@ -34,8 +34,8 @@ is reused by the overview without becoming its child. The generated reference
 shows these distinct relationships and a neighborhood diagram for each case.
 
 Compare the [complete source](https://github.com/EKGF/grapharch/blob/main/examples/use-cases/use-cases.ttl)
-with the [generated use-case guide](https://ekgf.github.io/grapharch/showcases/artifacts/use-cases/website/index.html)
-and [PDF](https://ekgf.github.io/grapharch/showcases/artifacts/use-cases/review/document.pdf).
+with the [generated use-case guide](https://ekgf.org/grapharch/showcases/artifacts/use-cases/website/index.html)
+and [PDF](https://ekgf.org/grapharch/showcases/artifacts/use-cases/review/document.pdf).
 Open **Customer overview** and follow its ownership and reuse links.
 
 ## Supporting collectors

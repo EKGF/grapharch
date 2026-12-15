@@ -156,10 +156,8 @@ async fn competing_annotations_survive_as_pinned_inline_and_addendum_warnings()
     let document = scraper::Html::parse_document(&html);
     let credit = document
         .select(
-            &scraper::Selector::parse(
-                "a[href='https://ekgf.github.io/grapharch/']",
-            )
-            .unwrap(),
+            &scraper::Selector::parse("a[href='https://ekgf.org/grapharch/']")
+                .unwrap(),
         )
         .find(|link| {
             link.text().collect::<String>() ==

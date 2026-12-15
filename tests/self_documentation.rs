@@ -105,17 +105,17 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     let site = &publication.directory;
     ontology_modules_are_data(site).await?;
     let home = tokio::fs::read_to_string(site.join("index.html")).await?;
-    assert!(home.contains(
-        "rel=\"canonical\" href=\"https://ekgf.github.io/grapharch/\""
-    ));
+    assert!(
+        home.contains("rel=\"canonical\" href=\"https://ekgf.org/grapharch/\"")
+    );
     assert!(!home.contains("name=\"robots\""));
     let sitemap = tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
-    assert!(sitemap.contains("<loc>https://ekgf.github.io/grapharch/</loc>"));
+    assert!(sitemap.contains("<loc>https://ekgf.org/grapharch/</loc>"));
     let credit_document = scraper::Html::parse_document(&home);
     let credit = credit_document
         .select(
             &scraper::Selector::parse(
-                "footer a[href='https://ekgf.github.io/grapharch/']",
+                "footer a[href='https://ekgf.org/grapharch/']",
             )
             .unwrap(),
         )
@@ -896,7 +896,7 @@ async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
             .is_file()
     );
     let credit_selector =
-        scraper::Selector::parse("a[href='https://ekgf.github.io/grapharch/']")
+        scraper::Selector::parse("a[href='https://ekgf.org/grapharch/']")
             .unwrap();
     assert_eq!(
         footer.select(&credit_selector).count(),
@@ -998,25 +998,25 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
     let website_sitemap =
         tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
     assert!(
-        website_sitemap.contains(
-            "<loc>https://ekgf.github.io/grapharch/spec/develop/</loc>"
-        )
+        website_sitemap
+            .contains("<loc>https://ekgf.org/grapharch/spec/develop/</loc>")
     );
     let specification = read("spec/develop").await?;
     for metadata in [
-        "link[rel=canonical][href='https://ekgf.github.io/grapharch/spec/develop/']",
+        "link[rel=canonical][href='https://ekgf.org/grapharch/spec/develop/']",
         "meta[name=description]",
         "meta[property='og:image']",
     ] {
-        assert!(specification.select(&selector(metadata)).next().is_some(), "missing {metadata}");
+        assert!(
+            specification.select(&selector(metadata)).next().is_some(),
+            "missing {metadata}"
+        );
     }
     let sitemap =
         tokio::fs::read_to_string(site.join("spec/develop/sitemap.xml"))
             .await?;
     assert!(
-        sitemap.contains(
-            "<loc>https://ekgf.github.io/grapharch/spec/develop/</loc>"
-        )
+        sitemap.contains("<loc>https://ekgf.org/grapharch/spec/develop/</loc>")
     );
     for chrome in [
         "body.specification .head h1",

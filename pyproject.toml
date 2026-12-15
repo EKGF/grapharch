@@ -19,7 +19,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://ekgf.github.io/grapharch/"
+Homepage = "https://ekgf.org/grapharch/"
 Repository = "https://github.com/EKGF/grapharch"
 Issues = "https://github.com/EKGF/grapharch/issues"
 

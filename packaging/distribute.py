@@ -532,7 +532,7 @@ def homebrew(output: Path, destination: Path) -> None:
     lines = [
         "class Grapharch < Formula",
         '  desc "Publish documentation websites, specifications, and PDFs from a knowledge graph"',
-        '  homepage "https://ekgf.github.io/grapharch/"',
+        '  homepage "https://ekgf.org/grapharch/"',
         '  license "MIT"',
         "",
     ]

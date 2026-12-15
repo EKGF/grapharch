@@ -15,7 +15,7 @@ use {
 /// The gallery's deployed location for the DPROD showcase.
 fn deployment() -> PublicationUrl {
     PublicationUrl::try_new(
-        "https://ekgf.github.io/grapharch/showcases/artifacts/dprod/",
+        "https://ekgf.org/grapharch/showcases/artifacts/dprod/",
     )
     .unwrap()
 }

@@ -4,7 +4,7 @@ use super::{
     model::{BuildOperator, Commit, Provenance, Repository},
 };
 
-const HOMEPAGE: &str = "https://ekgf.github.io/grapharch/";
+const HOMEPAGE: &str = "https://ekgf.org/grapharch/";
 const GENERATOR_REPOSITORY: &str = "https://github.com/EKGF/grapharch";
 
 /// Presentation-neutral value of one provenance field.

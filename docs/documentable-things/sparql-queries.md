@@ -34,8 +34,8 @@ query**. The text remains query source, rather than becoming a table of results.
 Compare the [query source](https://github.com/EKGF/grapharch/blob/main/examples/mixed-sources/query.rq)
 and [publication definitions](https://github.com/EKGF/grapharch/blob/main/examples/mixed-sources/project.ttl)
 with **Example query** in the
-[generated guide](https://ekgf.github.io/grapharch/showcases/artifacts/mixed/website/index.html)
-and [review PDF](https://ekgf.github.io/grapharch/showcases/artifacts/mixed/review/document.pdf).
+[generated guide](https://ekgf.org/grapharch/showcases/artifacts/mixed/website/index.html)
+and [review PDF](https://ekgf.org/grapharch/showcases/artifacts/mixed/review/document.pdf).
 
 ## Supporting collector and recognition
 

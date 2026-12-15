@@ -20,7 +20,7 @@ ex:specification a ga:Target; dct:title "FIBO Business Entities";
  ga:scope ex:scope; ga:profile ex:profile; ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationPagesRenderer>; ga:destination "specification";
  ga:publisher ex:publisher; ga:publicationStatus "Documentation Preview";
  ga:publicationDate "2026-11-08"^^<http://www.w3.org/2001/XMLSchema#date>;
- ga:thisVersion <https://ekgf.github.io/grapharch/showcases/artifacts/fibo-be/specification/>;
+ ga:thisVersion <https://ekgf.org/grapharch/showcases/artifacts/fibo-be/specification/>;
  ga:latestVersion <https://spec.edmcouncil.org/fibo/>; ga:license <https://opensource.org/licenses/MIT> .
 
 ex:pdf a ga:Target; dct:title "FIBO Business Entities";
@@ -30,11 +30,11 @@ ex:pdf a ga:Target; dct:title "FIBO Business Entities";
  ga:scope ex:scope; ga:profile ex:profile; ga:renderer <https://ekgf.org/ontology/grapharch#SpecificationRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "fibo-be"; ga:destination "pdf";
  ga:publisher ex:publisher; ga:publicationStatus "Documentation Preview";
  ga:publicationDate "2026-11-08"^^<http://www.w3.org/2001/XMLSchema#date>;
- ga:thisVersion <https://ekgf.github.io/grapharch/showcases/artifacts/fibo-be/specification/>;
+ ga:thisVersion <https://ekgf.org/grapharch/showcases/artifacts/fibo-be/specification/>;
  ga:latestVersion <https://spec.edmcouncil.org/fibo/>; ga:license <https://opensource.org/licenses/MIT> .
 
 ex:publisher a gov:Authority ; <https://ekgf.org/ontology/grapharch#slug> "grapharch"; rdfs:label "GraphArch showcases"; ga:shortName "GraphArch";
- ga:accentColor "#2b5f9f"; ga:url "https://ekgf.github.io/grapharch/" .
+ ga:accentColor "#2b5f9f"; ga:url "https://ekgf.org/grapharch/" .
 
 # Exact upstream ontology identities and namespace prefixes.
 <https://spec.edmcouncil.org/fibo/ontology/BE/AllBE-Europe/> gov:inFamily ex:family; sh:declare [ sh:prefix "fibo-beeu-all"; sh:namespace "https://spec.edmcouncil.org/fibo/ontology/BE/AllBE-Europe/" ] .

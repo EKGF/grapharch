@@ -3,7 +3,7 @@
   "version": "0.2.67",
   "description": "Generate documentation websites, specifications, and PDFs from a documentation knowledge graph",
   "license": "MIT",
-  "homepage": "https://ekgf.github.io/grapharch/",
+  "homepage": "https://ekgf.org/grapharch/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/EKGF/grapharch.git",
