@@ -24,6 +24,29 @@ Grapharch supplies its own CSS. The document's authority, status, copyright, and
 license are graph assertions. W3C branding can be retained explicitly, or replaced
 with EKGF or another authority, using the same renderer.
 
+## Search metadata for a public HTML specification
+
+Set `ga:publicationUrl` on a single-page or paginated HTML specification target
+to the absolute HTTP(S) directory where the rendered HTML is published. Give
+the target a short `dct:description` to supply search and social descriptions.
+
+```turtle
+<urn:example:target>
+    ga:publicationUrl <https://example.org/specification/1.0/> ;
+    dct:description "The publication requirements for Example 1.0." .
+```
+
+GraphArch generates canonical and Open Graph URLs, PNG social cards, and a
+`sitemap.xml` for that edition. Directory routes are canonical even when a reader
+opens `index.html`. The edition's `ga:thisVersion` continues to identify the
+version in its publication header. Use `ga:publicationUrl` for the deployed HTML
+address when the version IRI identifies an ontology or a file elsewhere.
+
+When a GraphArch website contains the rendered specification at that public URL,
+its sitemap also lists the edition landing page and its default robots file
+advertises the edition sitemap. On an existing domain's subpath, submit the
+sitemaps in Search Console or advertise them from the domain-root robots file.
+
 ## Runnable showcase
 
 ```bash

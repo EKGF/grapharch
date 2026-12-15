@@ -18,18 +18,19 @@ impl RendererSuite {
     pub async fn write_document(
         plan: &Plan,
         stage: &Path,
-    ) -> Result<Vec<Diagnostic>> {
+    ) -> Result<(Vec<Diagnostic>, Vec<String>)> {
         match plan.renderer {
             Renderer::Typst => {
                 pdf::write(plan, stage, &plan.quality, None).await?;
-                Ok(plan.quality.clone())
+                Ok((plan.quality.clone(), Vec::new()))
             },
             Renderer::Specification => {
-                let diagnostics = specification::write(plan, stage).await?;
+                let (diagnostics, files) =
+                    specification::write(plan, stage).await?;
                 pdf::write(plan, stage, &diagnostics, None).await?;
-                Ok(diagnostics)
+                Ok((diagnostics, files))
             },
-            _ => html::write(plan, stage).await,
+            _ => Ok((html::write(plan, stage).await?, Vec::new())),
         }
     }
 }

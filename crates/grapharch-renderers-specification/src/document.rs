@@ -6,6 +6,7 @@ use {
         native,
         outline::{Outline, markdown_html},
         pages,
+        search_metadata::SearchMetadata,
         toc::{markdown, toc},
     },
     anyhow::Result,
@@ -23,6 +24,7 @@ use {
         identity::metadata,
         markup::{html_escape, structural_heading},
         model::Plan,
+        page_route::PageRoute,
     },
     std::path::Path,
     tokio::io::{AsyncWriteExt, BufWriter},
@@ -33,9 +35,29 @@ pub const STYLE: &str = const_format::concatcp!(
     grapharch_render_engine::shared_assets::ONTOLOGY_CARD_CSS
 );
 
-pub async fn write(plan: &Plan, stage: &Path) -> Result<Vec<Diagnostic>> {
+pub async fn write(
+    plan: &Plan,
+    stage: &Path,
+) -> Result<(Vec<Diagnostic>, Vec<String>)> {
     // Validate publication identity before emitting any visible generation.
     let header = metadata::header(plan).await?;
+    let mut files = Vec::new();
+    let search_head = match SearchMetadata::read(plan).await? {
+        Some(mut metadata) => {
+            let head = metadata
+                .page(
+                    stage,
+                    &mut files,
+                    &plan.title,
+                    &plan.title,
+                    &PageRoute::Home,
+                )
+                .await?;
+            metadata.write_sitemap(stage, &mut files).await?;
+            head
+        },
+        None => String::new(),
+    };
     let mut file =
         BufWriter::new(File::create(stage.join("index.html")).await?);
     file.write_all(
@@ -45,7 +67,7 @@ pub async fn write(plan: &Plan, stage: &Path) -> Result<Vec<Diagnostic>> {
              content=\"width=device-width,initial-scale=1\"><title>{}</\
              title><link rel=\"stylesheet\" href=\"style.css\"><link \
              rel=\"icon\" href=\"data:,\"><meta name=\"grapharch-revision\" \
-             content=\"{}\"></head><body class=\"specification\" \
+             content=\"{}\">{search_head}</head><body class=\"specification\" \
              style=\"--authority-color:{}\"><a class=\"skip-link\" \
              href=\"#document\">Skip to document</a>{}\n",
             html_escape(&plan.title),
@@ -189,5 +211,5 @@ pub async fn write(plan: &Plan, stage: &Path) -> Result<Vec<Diagnostic>> {
     file.write_all(b"</script></body></html>\n").await?;
     file.flush().await?;
     diagnostics.extend(plan.quality.clone());
-    Ok(diagnostics)
+    Ok((diagnostics, files))
 }

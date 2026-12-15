@@ -24,6 +24,7 @@ uuid.workspace = true
 serde.workspace = true
 serde_yaml.workspace = true
 sha2.workspace = true
+resvg.workspace = true
 hex.workspace = true
 syntect.workspace = true
 typst.workspace = true

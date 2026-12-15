@@ -514,6 +514,14 @@ ga:thisVersion a owl:ObjectProperty ;
     rdfs:domain ga:Target ;
     rdfs:range rdfs:Resource .
 
+ga:publicationUrl a owl:ObjectProperty ;
+    rdfs:label "Deployed HTML specification URL"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Identifies the deployed directory of an HTML specification for canonical URLs, social cards and sitemap generation."@en ;
+    dct:description "Identifies the deployed directory of an HTML specification for canonical URLs, social cards and sitemap generation."@en ;
+    rdfs:domain ga:Target ;
+    rdfs:range rdfs:Resource .
+
 ga:latestVersion a owl:ObjectProperty ;
     rdfs:label "Latest published document version"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

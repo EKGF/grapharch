@@ -4,6 +4,7 @@ use {
     super::{
         native,
         outline::{Outline, Toc, markdown_html},
+        search_metadata::SearchMetadata,
     },
     anyhow::{Context, Result, ensure},
     async_fs_io::AsyncFile as File,
@@ -434,6 +435,11 @@ pub async fn write_catalog(
     } else {
         None
     };
+    let mut search_metadata = if books.is_none() {
+        SearchMetadata::read(plan).await?
+    } else {
+        None
+    };
     let mut files = vec![
         "style.css".into(),
         "search-index.json".into(),
@@ -603,6 +609,20 @@ pub async fn write_catalog(
             } else {
                 format!("{}{contents}", include_str!("navigation.html"))
             };
+            let search_head = match &mut search_metadata {
+                Some(metadata) => {
+                    metadata
+                        .page(
+                            stage,
+                            &mut files,
+                            &plan.title,
+                            &p.title,
+                            &p.route,
+                        )
+                        .await?
+                },
+                None => String::new(),
+            };
             next.write_all(
                 format!(
                     "<!doctype html><html lang=\"en\"><head><meta \
@@ -611,8 +631,8 @@ pub async fn write_catalog(
                      name=\"grapharch-revision\" content=\"{}\"><title>{} · \
                      {}</title><link rel=\"stylesheet\" \
                      href=\"{root}style.css\"><link rel=\"icon\" \
-                     href=\"data:,\"></head><body class=\"specification \
-                     specification-pages{body_class}\" \
+                     href=\"data:,\">{search_head}</head><body \
+                     class=\"specification specification-pages{body_class}\" \
                      style=\"--authority-color:{}\"><a class=\"skip-link\" \
                      href=\"#document\">Skip to document</a>{site_bar}<main \
                      id=\"document\"><p class=\"family-breadcrumb\"><a \
@@ -737,6 +757,9 @@ pub async fn write_catalog(
             root,
         )
         .await?;
+    }
+    if let Some(metadata) = search_metadata {
+        metadata.write_sitemap(stage, &mut files).await?;
     }
     Ok((files, diagnostics))
 }

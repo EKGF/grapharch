@@ -51,6 +51,7 @@ pub mod shared_assets;
 pub mod site_bar;
 pub mod site_bar_skin;
 pub mod site_links;
+pub mod social_card;
 pub mod staging;
 pub(crate) mod table_captions;
 pub(crate) mod typst_breaks;

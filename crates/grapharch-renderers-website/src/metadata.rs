@@ -135,6 +135,7 @@ impl Metadata {
 
     pub async fn indexes(
         &self,
+        plan: &Plan,
         stage: &Path,
         catalog: &Catalog,
         repository_area: Option<&Area>,
@@ -143,7 +144,9 @@ impl Metadata {
         let Some(base) = &self.base else {
             return Ok(())
         };
-        let sitemap = Self::sitemap(base, catalog, repository_area)?;
+        let specifications = Self::specifications(plan, base, catalog).await?;
+        let sitemap =
+            Self::sitemap(base, catalog, repository_area, &specifications)?;
         if let Some(sitemap) = &sitemap {
             async_fs_io::write_bytes(
                 stage.join("sitemap.xml"),
@@ -167,16 +170,61 @@ impl Metadata {
                 base.join("sitemap.xml")?
             ));
         }
+        for route in &specifications {
+            robots.push_str(&format!(
+                "Sitemap: {}\n",
+                base.join(&format!("{route}sitemap.xml"))?
+            ));
+        }
         async_fs_io::write_bytes(stage.join("robots.txt"), robots.as_bytes())
             .await?;
         files.push("robots.txt".into());
         Ok(())
     }
 
+    async fn specifications(
+        plan: &Plan,
+        base: &url::Url,
+        catalog: &Catalog,
+    ) -> Result<std::collections::BTreeSet<String>> {
+        // Bounded by the project's registered targets.
+        let mut routes = std::collections::BTreeSet::new();
+        let mut targets = plan.source.objects(&plan.project, "target").await?;
+        while let Some(row) = targets.next().await? {
+            let Term::NamedNode(target) = &row["value"] else {
+                anyhow::bail!("publication target must be an IRI");
+            };
+            let Some(location) =
+                plan.source.optional(target, "publicationUrl").await?
+            else {
+                continue;
+            };
+            let Term::NamedNode(location) = location else {
+                anyhow::bail!("ga:publicationUrl must be an IRI");
+            };
+            let destination = plan.source.text(target, "destination").await?;
+            let route = format!("{destination}/");
+            let sitemap = format!("{route}sitemap.xml");
+            let entry = format!("{route}index.html");
+            if base.join(&route)?.as_str() == location.as_str() &&
+                [&sitemap, &entry].into_iter().all(|artifact| {
+                    catalog
+                        .routes
+                        .get(artifact)
+                        .is_some_and(|id| catalog.pages[id].asset)
+                })
+            {
+                routes.insert(route);
+            }
+        }
+        Ok(routes)
+    }
+
     fn sitemap(
         base: &url::Url,
         catalog: &Catalog,
         repository_area: Option<&Area>,
+        specifications: &std::collections::BTreeSet<String>,
     ) -> Result<Option<String>> {
         let pages = catalog
             .pages
@@ -193,6 +241,9 @@ impl Metadata {
             for topic in area.topics() {
                 Self::sitemap_entry(base, &topic.route(), &mut entries)?;
             }
+        }
+        for route in specifications {
+            Self::sitemap_entry(base, route, &mut entries)?;
         }
         if entries.is_empty() {
             return Ok(None);

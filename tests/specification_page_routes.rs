@@ -44,6 +44,12 @@ async fn publish(
 #[tokio::test]
 async fn paginated_pages_are_routed_by_title_or_explicit_slug() -> Result<()> {
     let (_output, publication) = publish(|fixture| {
+        let fixture = definitions::set_property(
+            &fixture,
+            "urn:specification:target",
+            "https://ekgf.org/ontology/grapharch#publicationUrl",
+            definitions::iri("https://example.org/published/spec/")?,
+        )?;
         definitions::set_property(
             &fixture,
             "urn:specification:changes",
@@ -88,6 +94,38 @@ async fn paginated_pages_are_routed_by_title_or_explicit_slug() -> Result<()> {
     ] {
         assert!(html.contains(fragment), "missing {fragment}");
     }
+    for (html, url) in [
+        (&home, "https://example.org/published/spec/"),
+        (
+            &page,
+            "https://example.org/published/spec/changes/",
+        ),
+    ] {
+        assert!(html.contains(&format!("rel=\"canonical\" href=\"{url}\"")));
+        assert!(
+            html.contains(&format!("property=\"og:url\" content=\"{url}\""))
+        );
+    }
+    assert!(
+        publication
+            .manifest
+            .files
+            .iter()
+            .any(|file| file == "sitemap.xml")
+    );
+    let sitemap =
+        tokio::fs::read_to_string(publication.directory.join("sitemap.xml"))
+            .await?;
+    assert!(
+        sitemap
+            .contains("<loc>https://example.org/published/spec/changes/</loc>")
+    );
+    assert!(!sitemap.contains("index.html"));
+    assert!(publication.manifest.files.iter().any(|file| {
+        file.starts_with("social-cards/") && file.ends_with(".png")
+    }));
+    assert!(page.contains("property=\"og:image\" content=\"https://example.org/published/spec/social-cards/"));
+
     let index: Vec<serde_json::Value> = serde_json::from_slice(
         &tokio::fs::read(publication.directory.join("search-index.json"))
             .await?,

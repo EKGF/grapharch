@@ -45,7 +45,7 @@ mod site_link;
 mod site_links;
 mod site_registry;
 mod smart_symbols;
-mod social_card;
+use grapharch_render_engine::social_card;
 mod software;
 mod specs_family;
 mod tab_routes;
