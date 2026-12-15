@@ -36,7 +36,7 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 /* A landing page spans the window, its hero on the EKGF gradient. */
 .ekgf-site .repository-frame:has(.project-hero-landing){display:block;max-width:none;padding-inline:0}
 .ekgf-site .repository-frame:has(.project-hero-landing) .repository-content{padding-top:0}
-.ekgf-site .project-hero-landing{padding-block:clamp(4rem,8vw,8rem);padding-inline:var(--site-text-start) var(--site-container-inset);background:linear-gradient(to top,#fff8,transparent 49%),linear-gradient(135deg,#303f9f,#4051b5 65%,#5c6bc0)}
+.ekgf-site .project-hero-landing{padding-block:clamp(4rem,8vw,8rem);background:linear-gradient(to top,#fff8,transparent 49%),linear-gradient(135deg,#303f9f,#4051b5 65%,#5c6bc0)}
 .ekgf-site .repository-content .project-hero-landing h1{color:#fff;font-size:clamp(2.5rem,5.5vw,4.5rem);font-weight:800;letter-spacing:-.025em;margin-bottom:1.5rem}
 .ekgf-site .project-hero-landing p{color:#fff;font-size:clamp(1.1rem,2vw,1.35rem);max-width:57rem;margin-inline:auto}
 .ekgf-site .project-hero-landing p:first-of-type{font-weight:650;margin-bottom:.75rem}
@@ -44,8 +44,6 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 .ekgf-site .project-hero-landing .project-actions>a+a{background:transparent;border-color:#fff;color:#fff;font-weight:700}
 /* Its window-wide bands keep their backgrounds; their content sits in the
    shared container (ekgf_site_container.css). */
-.ekgf-site :is(.project-hero-landing,.repository-content:has(.project-hero-landing) .project-section){--content-width:none}
-.ekgf-site .repository-content:has(.project-hero-landing) .project-section{padding-inline:var(--site-text-start) var(--site-container-inset)}
 
 /* Feature and testimonial sections: a centred heading and lead. */
 .ekgf-site .project-section:is(.project-section-features,.project-section-testimonials) h2{text-align:center;font-size:clamp(1.875rem,3vw,2.25rem);line-height:1.2;margin-bottom:0}

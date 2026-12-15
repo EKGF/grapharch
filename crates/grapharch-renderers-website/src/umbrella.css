@@ -99,7 +99,7 @@ html body:has(>.umbrella-header) .site-layout:is(.section-landing,.gallery-home)
 html body:has(>.umbrella-header) .section-landing main>article{margin-inline:0}
 .umbrella-header .header-grid{max-width:var(--grid-max);padding-inline:var(--grid-gutter)}
 html body:has(>.umbrella-header) .site-footer{padding-inline:0}
-html body:has(>.umbrella-header) .site-footer-inner{box-sizing:border-box;max-width:var(--grid-max);padding-inline:calc(var(--grid-gutter) + var(--rail-text-inset)) var(--grid-gutter)}
+html body:has(>.umbrella-header) .site-footer .site-footer-inner{box-sizing:border-box;max-width:var(--grid-max);padding-inline:calc(var(--grid-gutter) + var(--rail-text-inset)) var(--grid-gutter)}
 @media(min-width:1025px){
 .umbrella-header .header-grid{display:grid;grid-template-columns:var(--grid-rail) minmax(0,1fr) auto;column-gap:var(--grid-gap)}
 .umbrella-header .umbrella-bar .brand-identity{grid-column:1;justify-self:start;gap:var(--umbrella-mark-gap);margin-left:var(--rail-text-inset)}
@@ -114,7 +114,7 @@ html body:has(>.umbrella-header) .site-footer-inner{box-sizing:border-box;max-wi
 
 /* The footer's first column holds line A, the second starts on line B. */
 @media(min-width:1025px){
-html body:has(>.umbrella-header) .site-footer-inner{padding-inline:var(--grid-gutter)}
+html body:has(>.umbrella-header) .site-footer .site-footer-inner{padding-inline:var(--grid-gutter)}
 html body:has(>.umbrella-header) .site-footer-grid,html body:has(>.umbrella-header) .site-footer-grid:has(>:nth-child(4):last-child){grid-template-columns:var(--grid-rail) repeat(3,minmax(0,1fr));column-gap:var(--grid-gap)}
 html body:has(>.umbrella-header) .site-footer-grid>:first-child{padding-left:var(--rail-text-inset)}
 html body:has(>.umbrella-header) .site-footer-notes{margin-left:var(--rail-text-inset);padding-inline:0}
