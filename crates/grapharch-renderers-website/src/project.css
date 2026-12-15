@@ -10,6 +10,8 @@
 .project-hero-landing .project-container>p:has(>img[data-image-viewport]){max-width:64rem;margin-bottom:0}
 .project-hero-landing img[data-image-viewport]{max-width:100%;height:auto}
 .project-hero-illustrated{text-align:left}
+.project-layout>main>.breadcrumbs+article>.project-hero-illustrated{padding-block:clamp(3rem,5vw,5rem)}
+.project-hero-illustrated .project-hero-copy>p:last-child{margin-bottom:0}
 .project-hero-illustrated>.project-container{display:grid;align-items:center;gap:clamp(1.5rem,4vw,3.5rem)}
 .project-hero-illustrated .project-hero-copy{min-width:0}
 .project-hero-illustrated .project-container .project-hero-copy h1{font-size:clamp(2.5rem,4.6vw,4.5rem);font-weight:750;line-height:1.06;letter-spacing:-.045em;color:var(--ink);margin:0 0 1.15rem}
