@@ -23,3 +23,8 @@ html body:is(.theme-ekgf,.ekgf-site),.ekgf-site .repository-header{--grid-max:14
 @media(min-width:1440px){
 :is(body.theme-ekgf[data-content-edge-rule] .umbrella-header,.ekgf-site .repository-controls) .identity-mark[data-edge-anchored]{transform:translateX(calc((1 - var(--edge-anchor)) * 100%))}
 }
+/* Window-wide bands: the landing hero and sections of every EKGF site, the
+   ekgf.org site and every umbrella project site alike, keep their
+   backgrounds; their content starts on line A and ends at the container's
+   gutter. No EKGF page is narrower than the container. */
+:is(.ekgf-site .project-hero-landing,.ekgf-site .repository-content:has(.project-hero-landing) .project-section,body.theme-ekgf:not(.ekgf-documentation)>.project-layout :is(.project-hero,.project-section,.project-navigation)){--content-width:none;padding-inline:var(--site-text-start) var(--site-container-inset)}

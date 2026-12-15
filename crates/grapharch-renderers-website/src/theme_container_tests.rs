@@ -35,12 +35,6 @@ fn the_ekgf_site_places_header_content_and_footer_in_the_container() {
         ".ekgf-site \
          .site-footer-inner{max-width:none;padding-inline:\
          var(--site-text-start) var(--site-container-inset)}",
-        ".ekgf-site \
-         .project-hero-landing{padding-block:clamp(4rem,8vw,8rem);\
-         padding-inline:var(--site-text-start) var(--site-container-inset);",
-        ".ekgf-site .repository-content:has(.project-hero-landing) \
-         .project-section{padding-inline:var(--site-text-start) \
-         var(--site-container-inset)}",
         "main>article{max-width:none;margin:0;padding:6rem \
          var(--site-container-inset) 6rem var(--site-text-start);",
     ] {
@@ -91,4 +85,52 @@ fn the_ekgf_site_wordmark_starts_on_the_page_text_line_at_every_width() {
         before.matches('{').count(),
         before.matches('}').count()
     );
+}
+
+#[test]
+fn every_ekgf_landing_band_spans_the_container() {
+    for band in [
+        ".ekgf-site .project-hero-landing",
+        ".ekgf-site .repository-content:has(.project-hero-landing) \
+         .project-section",
+        "body.theme-ekgf:not(.ekgf-documentation)>.project-layout \
+         :is(.project-hero,.project-section,.project-navigation)",
+    ] {
+        assert!(CONTAINER.contains(band), "{band}");
+    }
+    assert!(CONTAINER.contains(
+        "{--content-width:none;padding-inline:var(--site-text-start) \
+         var(--site-container-inset)}"
+    ));
+}
+
+#[test]
+fn only_the_shared_container_sets_the_container_width() {
+    for (name, css) in [
+        ("ekgf_site.css", SITE),
+        ("umbrella.css", UMBRELLA),
+        ("ekgf.css", EKGF),
+        ("ekgf_documentation.css", DOCUMENTATION),
+        (
+            "ekgf_edge_rule.css",
+            include_str!("ekgf_edge_rule.css"),
+        ),
+        (
+            "ekgf_project.css",
+            include_str!("ekgf_project.css"),
+        ),
+        ("project.css", include_str!("project.css")),
+        ("site_footer.css", include_str!("site_footer.css")),
+        (
+            "color_scheme.css",
+            include_str!("color_scheme.css"),
+        ),
+    ] {
+        for variable in ["--grid-max:", "--grid-gutter:"] {
+            assert!(
+                !css.contains(variable),
+                "{name} overrides {variable}"
+            );
+        }
+    }
 }
