@@ -20,12 +20,14 @@ use {
 };
 
 /// What the zero-configuration defaults take from the repository facts.
-pub(super) struct Repository {
-    pub(super) name:    Option<String>,
-    pub(super) package: bool,
-    pub(super) web:     Option<url::Url>,
+pub(super) struct Repository<'a> {
+    pub(super) site_url:
+        Option<&'a grapharch_core::publication_url::PublicationUrl>,
+    pub(super) name:     Option<String>,
+    pub(super) package:  bool,
+    pub(super) web:      Option<url::Url>,
     /// Whether remote images are fetched or read only from the cache.
-    pub(super) images:  grapharch_core::remote_image::CacheMode,
+    pub(super) images:   grapharch_core::remote_image::CacheMode,
 }
 
 /// What the selected publication definitions contribute to the site: the
@@ -43,7 +45,7 @@ pub(super) async fn plain(
     inventory: &discover::Inventory,
     project: NamedNode,
     extra: Vec<Arc<dyn Collector>>,
-    repository: &Repository,
+    repository: &Repository<'_>,
     overlay: Option<&overlay::SiteOverlay>,
     subjects: super::subject_bound::SubjectBound,
     defined: DefinedSite<'_>,

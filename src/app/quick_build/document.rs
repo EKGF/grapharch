@@ -99,7 +99,7 @@ pub(super) async fn defaults(
     project: &NamedNode,
     target: &NamedNode,
     title: &str,
-    repository: &super::plain::Repository,
+    repository: &super::plain::Repository<'_>,
     overlay: Option<&NamedNode>,
     brand: &super::brand_assets::BrandAssets,
 ) -> Result<()> {
@@ -140,6 +140,13 @@ pub(super) async fn defaults(
     ]
     .into_iter()
     .chain(brand.quads(project, &profile, title))
+    .chain(repository.site_url.map(|url| {
+        quad(
+            target,
+            "thisVersion",
+            NamedNode::new_unchecked(url.as_str()),
+        )
+    }))
     .chain(repository.web.as_ref().map(|url| {
         quad(
             project,

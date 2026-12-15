@@ -129,6 +129,7 @@ pub async fn configured(
         4,
         &grapharch_collectors_image::default_http_image_factory,
         website::SourceConfiguration {
+            site_url: None,
             collector: Arc::new(importer),
             data_root: crate::app::website::DataRoot::ContentRoot,
             mkdocs_metadata: true,

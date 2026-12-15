@@ -173,9 +173,16 @@ and [GitHub Actions](github-actions.md#runners-without-fontconfig-fonts-or-temur
 ```sh
 grapharch build ./ontology.ttl
 grapharch build ./my-project --output output/preview
+grapharch build ./my-project --site-url https://example.org/my-project/
 # From a directory containing Markdown or RDF:
 grapharch build
 ```
+
+Use `--site-url` for a deployed website. Pass the full public URL, including
+any path prefix and the final slash. GraphArch uses it for canonical links
+and sitemap URLs. If the source declares a website URL, the deployment URL
+must agree with it.
+
 
 Open `output/grapharch/site/index.html` (or `output/preview/site/index.html`
 with the override). The output also contains `documentation.nq`: source content,

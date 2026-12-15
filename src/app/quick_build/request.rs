@@ -23,6 +23,7 @@ use {
         Collector,
         build_policy::BuildPolicy,
         dataset::{Dataset, identity},
+        publication_url::PublicationUrl,
         resolved_plan::ResolvedPlan,
         source_link::{CommitId, RepositoryPath},
     },
@@ -47,6 +48,9 @@ pub struct BuildRequest {
 /// How a zero-configuration build treats its repository.
 #[derive(Args, Clone, Debug, Default)]
 pub struct BuildOptions {
+    /// Public URL of the deployed website, ending in a slash.
+    #[arg(long, value_name = "URL")]
+    pub site_url:     Option<PublicationUrl>,
     /// Most sources discovery selects before failing (default 16384).
     #[arg(long, value_name = "COUNT")]
     pub max_sources:  Option<u64>,
@@ -217,6 +221,7 @@ impl BuildRequest {
                         repository:       None,
                         extra_collectors: Vec::new(),
                         forge:            self.options.forge_access(),
+                        site_url:         self.options.site_url.as_ref(),
                     },
                 ))
                 .await?;
@@ -253,6 +258,7 @@ impl BuildRequest {
                         repository:       None,
                         extra_collectors: Vec::new(),
                         forge:            self.options.forge_access(),
+                        site_url:         self.options.site_url.as_ref(),
                     },
                 ))
                 .await?;
@@ -298,10 +304,11 @@ impl BuildRequest {
             extra.push(Arc::new(specifications));
         }
         let repository = Repository {
-            name:    facts.name(),
-            package: facts.has_package(),
-            web:     facts.forge.as_ref().map(|forge| forge.web_url()),
-            images:  self.options.image_cache_mode(),
+            name:     facts.name(),
+            package:  facts.has_package(),
+            web:      facts.forge.as_ref().map(|forge| forge.web_url()),
+            images:   self.options.image_cache_mode(),
+            site_url: self.options.site_url.as_ref(),
         };
         if source == inventory.root &&
             let Some(rust) = RustSource::new(

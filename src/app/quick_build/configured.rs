@@ -100,11 +100,18 @@ impl BuildRequest {
                         self.options.image_cache_mode(),
                     )
                 },
-                self.options.forge_access(),
+                crate::app::website::WebsiteBuildOptions {
+                    forge:    self.options.forge_access(),
+                    site_url: self.options.site_url.as_ref(),
+                },
             )
             .await?;
             Ok((built.dataset, built.plan))
         } else {
+            ensure!(
+                self.options.site_url.is_none(),
+                "--site-url requires a website target"
+            );
             let source =
                 if grapharch_collector_scanner::git::enclosing_repository(
                     root,
