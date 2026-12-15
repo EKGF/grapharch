@@ -366,7 +366,11 @@ impl GitMarkdownFile {
         );
         let mut collectors = Vec::new();
         for url in urls {
-            collectors.push(self.image(&url).await?.2);
+            // Remote images are requested only by the shared discovery pass,
+            // which applies the badge rule and the remote-image allowlist.
+            if let Some(local) = self.image(&url).await?.2 {
+                collectors.push(local);
+            }
         }
         Ok(collectors)
     }
@@ -374,20 +378,20 @@ impl GitMarkdownFile {
     async fn image(
         &self,
         destination: &str,
-    ) -> Result<(NamedNode, String, Arc<dyn Collector>)> {
+    ) -> Result<(NamedNode, String, Option<Arc<dyn Collector>>)> {
         if url::Url::parse(destination).is_ok() {
             let image = grapharch_collectors_image::HttpImage::new(
                 &self.blob.revision.project,
                 destination,
             )?;
-            Ok((image.id(), destination.into(), Arc::new(image)))
+            Ok((image.id(), destination.into(), None))
         } else {
             let image =
                 GitImageFile::new(self.blob.image_blob(destination).await?);
             Ok((
                 image.id.clone(),
                 image.id.as_str().into(),
-                Arc::new(image),
+                Some(Arc::new(image)),
             ))
         }
     }
@@ -544,6 +548,14 @@ impl Collector for GitMarkdownFile {
                 ..
             }) = event
             {
+                if let Some(badge) =
+                    grapharch_collectors_image::BadgeImage::parse(&dest_url)
+                {
+                    for quad in badge.reference(&self.fragment) {
+                        stream.write(quad).await?;
+                    }
+                    continue;
+                }
                 let (asset, url, _) = self.image(&dest_url).await?;
                 let reference = identity("git-markdown-reference", &[
                     self.fragment.as_str(),
