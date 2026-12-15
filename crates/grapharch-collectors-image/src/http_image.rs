@@ -13,12 +13,22 @@ use {
             MAX_IMAGE_BYTES,
             {self},
         },
+        namespace::{RDF_TYPE, term},
         remote_image::{CacheMode, RemoteImageCache},
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad},
     std::time::Duration,
 };
+
+/// The longest a remote image fetch may take, connection to last byte, so a
+/// hanging host cannot stall a build.
+pub const REMOTE_IMAGE_FETCH_TIMEOUT: Duration = Duration::from_secs(30);
+/// The longest establishing a connection to a remote image host may take.
+pub const REMOTE_IMAGE_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Stable diagnostic code of a remote image whose host could not deliver it.
+pub const REMOTE_IMAGE_UNAVAILABLE: &str = "remote-image-unavailable";
+
 pub struct HttpImage {
     project:   String,
     url:       String,
@@ -68,8 +78,59 @@ impl HttpImage {
         }
     }
 
-    async fn fetch(&self) -> Result<(Vec<u8>, String)> {
-        self.fetch_bytes().await
+    /// The image's bytes and type, or `None` once a fetch failure is
+    /// recorded: an unreachable or misbehaving image host is a source
+    /// problem, so the image is linked instead of embedded, like an uncached
+    /// image of an offline build.
+    async fn fetch(
+        &self,
+        stream: &mut ContributionStream,
+    ) -> Result<Option<(Vec<u8>, String)>> {
+        let client = Self::client()?;
+        match self.fetch_bytes(&client).await {
+            Ok(fetched) => Ok(Some(fetched)),
+            Err(error) => {
+                self.asset()
+                    .observer()
+                    .contribute(
+                        stream,
+                        &self.id,
+                        Diagnostic::new(
+                            Severity::Warning,
+                            REMOTE_IMAGE_UNAVAILABLE,
+                            format!(
+                                "remote image {} could not be fetched \
+                                 ({error:#}); it is linked instead of embedded",
+                                self.url
+                            ),
+                            self.url.as_str(),
+                        )
+                        .suggest(
+                            "Check that the image host is reachable and \
+                             serves the image, then build again",
+                        ),
+                    )
+                    .await?;
+                self.mark_unavailable(stream).await?;
+                Ok(None)
+            },
+        }
+    }
+
+    /// Record that this allowed image has no retained bytes, so publications
+    /// link it rather than require its bytes.
+    async fn mark_unavailable(
+        &self,
+        stream: &mut ContributionStream,
+    ) -> Result<()> {
+        stream
+            .write(Quad::new(
+                self.id.clone(),
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("UnavailableRemoteImage"),
+                GraphName::DefaultGraph,
+            ))
+            .await
     }
 }
 #[async_trait]
@@ -112,12 +173,15 @@ impl Collector for HttpImage {
                                 ),
                             )
                             .await?;
+                        self.mark_unavailable(stream).await?;
                         return Ok("remote-image-not-cached-v1".into());
                     },
                 }
             },
             Some((cache, CacheMode::Network)) => {
-                let (bytes, mime) = self.fetch().await?;
+                let Some((bytes, mime)) = self.fetch(stream).await? else {
+                    return Ok("remote-image-unavailable-v1".into());
+                };
                 if image_assets::validate(&bytes, &mime).is_err() {
                     return self
                         .asset()
@@ -127,7 +191,9 @@ impl Collector for HttpImage {
                 cache.store(&self.url, &bytes, &mime).await?
             },
             None => {
-                let (bytes, mime) = self.fetch().await?;
+                let Some((bytes, mime)) = self.fetch(stream).await? else {
+                    return Ok("remote-image-unavailable-v1".into());
+                };
                 return self.asset().write_checked(&bytes, &mime, stream).await;
             },
         };
@@ -153,9 +219,12 @@ impl Collector for HttpImage {
 }
 
 impl HttpImage {
-    async fn fetch_bytes(&self) -> Result<(Vec<u8>, String)> {
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(30))
+    /// The bounded HTTPS client; failing to build it is not a source
+    /// problem.
+    fn client() -> Result<reqwest::Client> {
+        Ok(reqwest::Client::builder()
+            .timeout(REMOTE_IMAGE_FETCH_TIMEOUT)
+            .connect_timeout(REMOTE_IMAGE_CONNECT_TIMEOUT)
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() >= 3 {
                     attempt.error("image redirect limit exceeded")
@@ -168,7 +237,13 @@ impl HttpImage {
                     attempt.follow()
                 }
             }))
-            .build()?;
+            .build()?)
+    }
+
+    async fn fetch_bytes(
+        &self,
+        client: &reqwest::Client,
+    ) -> Result<(Vec<u8>, String)> {
         let mut response = client
             .get(&self.url)
             .header(

@@ -139,6 +139,33 @@ async fn publish_shared_image_with(
     profile: &str,
     policy: grapharch_core::build_policy::BuildPolicy,
 ) -> Result<Published> {
+    publish_image_from(profile, policy, ImageHost::Recorded).await
+}
+
+/// Where the shared remote image comes from.
+#[derive(Clone, Copy)]
+enum ImageHost {
+    /// `example.org`, answered by recorded bytes.
+    Recorded,
+    /// `unreachable.invalid` (RFC 6761: never resolves), fetched over the
+    /// network by the default bounded HTTPS collector.
+    Unreachable,
+}
+
+impl ImageHost {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Recorded => "example.org",
+            Self::Unreachable => "unreachable.invalid",
+        }
+    }
+}
+
+async fn publish_image_from(
+    profile: &str,
+    policy: grapharch_core::build_policy::BuildPolicy,
+    host: ImageHost,
+) -> Result<Published> {
     use {
         grapharch::registry::renderers::{PublishOutcome, Publisher},
         grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -151,23 +178,46 @@ async fn publish_shared_image_with(
             r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> . @prefix dct:<http://purl.org/dc/terms/> .
 <urn:test:project> a ga:Project ; dct:title "Recorded Markdown sources" ; ga:target <urn:test:site>, <urn:test:pdf> .
 <urn:test:scope> a ga:Scope . <urn:test:profile> a ga:Profile ; ga:theme ga:ReaderTheme {profile} .
-<urn:test:images> a ga:RemoteImageSource ; ga:hostPattern "example.org" .
+<urn:test:images> a ga:RemoteImageSource ; ga:hostPattern "{host}" .
 <urn:test:site> a ga:Target ; dct:title "Recorded Markdown website" ; ga:scope <urn:test:scope> ; ga:profile <urn:test:profile> ; ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ; ga:destination "site" .
 <urn:grapharch:example-authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en ; <https://ekgf.org/ontology/grapharch#slug> "example" . <urn:test:pdf> a ga:Target ; dct:title "Recorded Markdown review" ; ga:scope <urn:test:scope> ; ga:profile <urn:test:profile> ; ga:renderer <https://ekgf.org/ontology/grapharch#TypstRenderer> ; <https://ekgf.org/ontology/grapharch#documentType> <https://ekgf.org/ontology/grapharch#SpecificationDocument> ; <https://ekgf.org/ontology/grapharch#slug> "pdf" ; ga:publisher <urn:grapharch:example-authority> ; ga:destination "review" .
-"#
+"#,
+            host = host.name()
         ),
     )?;
     for (name, route) in [("Home", "/"), ("Second", "/second/")] {
-        std::fs::write(source.path().join(format!("{name}.md")), format!("---\ntitle: {name}\npermalink: {route}\ngrapharch:\n  subject: urn:page:{name}\n---\n# {name}\n\n![Shared recorded badge](https://example.org/badge.svg)\n"))?;
+        std::fs::write(source.path().join(format!("{name}.md")), format!("---\ntitle: {name}\npermalink: {route}\ngrapharch:\n  subject: urn:page:{name}\n---\n# {name}\n\n![Shared recorded badge](https://{host}/badge.svg)\n", host = host.name()))?;
     }
-    let built = recorded_images::collect_site(
-        source.path(),
-        &definitions,
-        "urn:test:project",
-        "urn:test:site",
-        2,
-    )
-    .await?;
+    let built = match host {
+        ImageHost::Recorded => {
+            recorded_images::collect_site(
+                source.path(),
+                &definitions,
+                "urn:test:project",
+                "urn:test:site",
+                2,
+            )
+            .await?
+        },
+        ImageHost::Unreachable => {
+            grapharch::app::website::collect_with_asset_factory(
+                source.path(),
+                &definitions,
+                "urn:test:project",
+                "urn:test:site",
+                2,
+                &|project, request| {
+                    Ok(std::sync::Arc::new(
+                        grapharch_collectors_image::HttpImage::new(
+                            project,
+                            &request.url,
+                        )?,
+                    ))
+                },
+            )
+            .await?
+        },
+    };
     let (writer, worker) =
         GraphWriter::spawn(built.dataset.clone(), 4, 1024 * 1024)?;
     let revision = Assembler::new(built.dataset.clone())
@@ -302,6 +352,42 @@ async fn fail_fast_builds_stop_at_a_disallowed_remote_image() {
     assert!(
         format!("{error:#}")
             .contains("not on the ga:remoteImageSource allowlist"),
+        "{error:#}"
+    );
+}
+
+/// An allowed image host that cannot be reached is a source problem, not a
+/// failed build: the issue is reported and the website still links the image.
+#[tokio::test]
+async fn unreachable_remote_images_are_quality_issues_in_lenient_builds()
+-> Result<()> {
+    let Published { pages, images, .. } = publish_image_from(
+        "; ga:remoteImageSource <urn:test:images>",
+        grapharch_core::build_policy::BuildPolicy::Lenient,
+        ImageHost::Unreachable,
+    )
+    .await?;
+    assert!(
+        pages[0].contains("src=\"https://unreachable.invalid/badge.svg\""),
+        "the website still links the image: {}",
+        pages[0]
+    );
+    assert!(images.is_empty(), "nothing was fetched to copy");
+    Ok(())
+}
+
+#[tokio::test]
+async fn fail_fast_builds_stop_at_an_unreachable_remote_image() {
+    let error = publish_image_from(
+        "; ga:remoteImageSource <urn:test:images>",
+        grapharch_core::build_policy::BuildPolicy::FailFast,
+        ImageHost::Unreachable,
+    )
+    .await
+    .err()
+    .expect("fail-fast failure");
+    assert!(
+        format!("{error:#}").contains("remote-image-unavailable"),
         "{error:#}"
     );
 }

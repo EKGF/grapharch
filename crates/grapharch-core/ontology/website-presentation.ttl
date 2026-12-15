@@ -166,6 +166,12 @@ ga:RemoteImageSource a owl:Class ;
     skos:definition "An allowlist entry naming HTTPS hosts, and optionally a path prefix, from which a publication may use images."@en ;
     dct:description "An allowlist entry naming HTTPS hosts, and optionally a path prefix, from which a publication may use images."@en .
 
+ga:UnavailableRemoteImage a owl:Class ;
+    rdfs:label "Unavailable remote image"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An allowed remote image without retained bytes, because its host could not deliver it or an offline build had no cached copy; publications link it at its source URL and its collector reports a quality issue."@en ;
+    dct:description "An allowed remote image without retained bytes, because its host could not deliver it or an offline build had no cached copy; publications link it at its source URL and its collector reports a quality issue."@en .
+
 ga:remoteImageSource a owl:ObjectProperty ;
     rdfs:label "Remote image source"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
