@@ -25,8 +25,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read
     outputs:
       publish: ${{ steps.destination.outputs.publish }}
+      site-url: ${{ steps.destination.outputs.site-url }}
     steps:
       - name: Verify the public Pages destination
         id: destination
@@ -38,14 +42,29 @@ jobs:
           import json
           import os
           import subprocess
+          from urllib.parse import urlsplit
 
           repository = json.loads(subprocess.check_output(
               ["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"]], text=True,
           ))
           if (repository["visibility"] == "public"
                   and os.environ["GITHUB_REF"] == "refs/heads/" + repository["default_branch"]):
+              pages = json.loads(subprocess.check_output(
+                  ["gh", "api", repository["url"] + "/pages"], text=True,
+              ))
+              if not pages["public"] or pages["build_type"] != "workflow":
+                  raise ValueError("GraphArch requires a public Actions-backed Pages site")
+              site_url = pages["html_url"]
+              address = urlsplit(site_url)
+              if (not site_url.isascii() or any(c.isspace() for c in site_url)
+                      or address.scheme not in ("http", "https") or not address.hostname
+                      or address.username is not None or address.password is not None
+                      or address.query or address.fragment):
+                  raise ValueError("GitHub Pages did not return a public site URL")
+              if not site_url.endswith("/"):
+                  site_url += "/"
               with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                  output.write("publish=true\n")
+                  output.write(f"publish=true\nsite-url={site_url}\n")
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -61,6 +80,7 @@ jobs:
           GRAPHARCH_VERSION: ${{ steps.grapharch.outputs.version }}
           GRAPHARCH_REVISION: ${{ steps.grapharch.outputs.revision }}
           GRAPHARCH_SOURCE: ${{ inputs.source }}
+          GRAPHARCH_SITE_URL: ${{ steps.destination.outputs.site-url }}
         shell: python
         run: |
           import json
@@ -79,10 +99,11 @@ jobs:
           if revision != os.environ["GITHUB_SHA"]:
               raise ValueError("GraphArch checkout does not match the workflow revision")
           output = Path(os.environ["RUNNER_TEMP"]) / "grapharch-output"
-          subprocess.run(
-              [os.environ["GRAPHARCH"], "build", "--output", str(output), "--", str(source)],
-              cwd=root, check=True,
-          )
+          command = [os.environ["GRAPHARCH"], "build", "--output", str(output)]
+          site_url = os.environ["GRAPHARCH_SITE_URL"]
+          if site_url:
+              command.extend(["--site-url", site_url])
+          subprocess.run(command + ["--", str(source)], cwd=root, check=True)
           site = output / "site"
           if not (site / "index.html").is_file():
               raise FileNotFoundError("GraphArch did not produce a website index")
@@ -144,7 +165,7 @@ jobs:
         id: verification
         env:
           EXPECTED_SITE: ${{ runner.temp }}/grapharch-expected
-          PAGES_URL: ${{ needs.deploy.outputs.page-url }}
+          PAGES_URL: ${{ needs.build.outputs.site-url }}
           EXPECTED_REPOSITORY: ${{ github.repository }}
           EXPECTED_REVISION: ${{ github.sha }}
         shell: python
