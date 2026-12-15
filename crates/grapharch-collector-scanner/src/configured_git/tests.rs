@@ -31,7 +31,7 @@ fn git(root: &Path, args: &[&str]) -> Result<String> {
 }
 
 /// A content tree that carries no GraphArch configuration.
-fn content() -> Result<(tempfile::TempDir, String, String)> {
+fn content(page: &str) -> Result<(tempfile::TempDir, String, String)> {
     let root = tempfile::tempdir()?;
     git(root.path(), &["init", "-b", "main"])?;
     std::fs::create_dir(root.path().join("docs"))?;
@@ -41,10 +41,7 @@ fn content() -> Result<(tempfile::TempDir, String, String)> {
             "<urn:test:Ontology> a <http://www.w3.org/2002/07/owl#Ontology> \
              .\n",
         ),
-        (
-            "docs/page.md",
-            "# Page\n\nPAGE BODY\n\n![Badge](badge.svg)\n",
-        ),
+        ("docs/page.md", page),
         (
             "docs/badge.svg",
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" \
@@ -70,8 +67,14 @@ fn content() -> Result<(tempfile::TempDir, String, String)> {
     Ok((root, url, commit))
 }
 
+const PAGE: &str = "# Page\n\nPAGE BODY\n\n![Badge](badge.svg)\n";
+
 async fn run(definitions: &str) -> Result<Dataset> {
-    let (_root, url, commit) = content()?;
+    run_with(definitions, PAGE).await
+}
+
+async fn run_with(definitions: &str, page: &str) -> Result<Dataset> {
+    let (_root, url, commit) = content(page)?;
     let cache = tempfile::tempdir()?;
     let tree =
         remote_documentation(&url, &commit, cache.path(), PROJECT).await?;
@@ -295,5 +298,57 @@ async fn collector_budget_is_enforced_before_any_source_is_read() -> Result<()>
         Err(error) => format!("{error:#}"),
     };
     assert!(error.contains("64-collector budget"), "{error}");
+    Ok(())
+}
+
+/// A badge and an image on a host outside the remote-image allowlist.
+const REMOTE_PAGE: &str = "# Page\n\nPAGE BODY\n\n\
+    ![CI](https://img.shields.io/badge/ci-passing-green.svg)\n\n\
+    ![Diagram](https://unreachable.invalid/diagram.png)\n";
+
+#[tokio::test]
+async fn git_markdown_remote_images_pass_the_shared_fetch_filters() -> Result<()>
+{
+    let dataset = run_with(USES, REMOTE_PAGE).await?;
+    // Collecting the pinned page fetched nothing.
+    assert_eq!(
+        count(
+            &dataset,
+            "?asset a <https://ekgf.org/ontology/grapharch#UnavailableRemoteImage>"
+        )
+        .await?,
+        "0"
+    );
+    // The badge is linked, never fetched, exactly as on the filesystem path.
+    assert_eq!(
+        count(
+            &dataset,
+            "?reference <https://ekgf.org/ontology/grapharch#referenceKind> \
+             <https://ekgf.org/ontology/grapharch#BadgeLink> ; \
+             <https://ekgf.org/ontology/grapharch#url> \
+             'https://img.shields.io/badge/ci-passing-green.svg'"
+        )
+        .await?,
+        "1"
+    );
+    // The one discovery pass requests neither image: no allowlist is set.
+    let requested = std::sync::Mutex::new(Vec::new());
+    let images =
+        grapharch_collectors_image::http_image_collectors_with_factory(
+            &dataset,
+            PROJECT,
+            &|project, request| {
+                requested.lock().unwrap().push(request.url.clone());
+                grapharch_collectors_image::default_http_image_factory(
+                    project, request,
+                )
+            },
+        )
+        .await?;
+    assert!(images.is_empty());
+    assert!(
+        requested.lock().unwrap().is_empty(),
+        "{requested:?}"
+    );
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! Describe image requests in source fragments, then schedule distinct image
 //! inputs after the Markdown batch has completed. No source file is reopened.
 use {
-    super::{HttpImage, LocalImageFile},
+    super::{BadgeImage, HttpImage, LocalImageFile},
     anyhow::{Result, ensure},
     grapharch_collector_support::source::FileInput,
     grapharch_core::{
@@ -157,10 +157,10 @@ pub async fn describe(
             dest_url.len() <= 4096,
             "Markdown image URL exceeds byte budget"
         );
-        if let Some(badge) = super::badge_images::reference(input, &dest_url) {
+        if let Some(badge) = BadgeImage::parse(&dest_url) {
             // A badge is a live status image: linked, never fetched, so an
             // unreachable or unusual badge can never fail the build.
-            metadata.extend(badge);
+            metadata.extend(badge.reference(&input.fragment_id()));
             continue;
         }
         let (asset, url) = match url::Url::parse(&dest_url) {
@@ -323,8 +323,11 @@ pub async fn http_image_collectors_with_factory(
             url.value().len() <= 4096,
             "image request URL exceeds byte budget"
         );
-        if !policy.allows_text(url.value()) {
-            // Not on the allowlist: never fetched. Rendering reports it.
+        if BadgeImage::parse(url.value()).is_some() ||
+            !policy.allows_text(url.value())
+        {
+            // A badge, or not on the allowlist: never fetched. Every source
+            // path's remote images are requested only here.
             continue;
         }
         let image = HttpImage::new(project, url.value())?;

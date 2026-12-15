@@ -181,6 +181,9 @@ theme of its lineage, lists the hosts it allows, like Next.js
   stop.
 - **Status badges.** Badges such as shields.io are linked regardless of the
   allowlist and never fetched.
+- **Every source.** Local and pinned-Git Markdown follow the same rules: one
+  collection pass requests each remote image, after badges and disallowed
+  hosts are excluded.
 - **SVG.** An SVG may reference remote images only through `<image href>` to
   an allowed HTTPS host. Every other external reference is rejected. A PDF
   does not draw such nested remote images.
