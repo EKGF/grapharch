@@ -22,6 +22,11 @@ html body:is(.theme-ekgf,.ekgf-site),.ekgf-site .repository-header{--grid-max:14
 .ekgf-site .repository-topbar .brand-identity[data-edge-anchored]{transform:none;margin-left:calc(var(--site-text-inset) - (1 - var(--edge-anchor)) * (var(--edge-mark) + var(--edge-mark-gap)))}
 @media(min-width:1440px){
 :is(body.theme-ekgf[data-content-edge-rule] .umbrella-header,.ekgf-site .repository-controls) .identity-mark[data-edge-anchored]{transform:translateX(calc((1 - var(--edge-anchor)) * 100%))}
+/* At the first wide breakpoint the gutter can be narrower than the part
+   of the mark beyond its anchor. Fit that share in the actual space to
+   the right of the grid, excluding the scrollbar. */
+body.theme-ekgf[data-content-edge-rule] .umbrella-bar{container-type:inline-size}
+body.theme-ekgf[data-content-edge-rule] .umbrella-marks .identity-mark[data-edge-anchored] img{--available:calc(var(--grid-gutter) + max(0px,(100cqi - var(--grid-max)) / 2));max-width:calc(var(--available) / (1 - var(--edge-anchor)));object-fit:contain}
 }
 /* Window-wide bands: the landing hero and sections of every EKGF site, the
    ekgf.org site and every umbrella project site alike, keep their

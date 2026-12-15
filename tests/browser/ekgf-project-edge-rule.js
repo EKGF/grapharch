@@ -15,7 +15,7 @@ async (page) => {
       const mark = document.querySelector('.umbrella-marks .identity-mark[data-edge-anchored]');
       const image = mark?.querySelector('img')?.getBoundingClientRect();
       const anchor = mark && parseFloat(mark.style.getPropertyValue('--edge-anchor'));
-      const footer = document.querySelector('.site-footer-inner').getBoundingClientRect();
+      const footer = document.querySelector('.site-footer-grid > :first-child h2').getBoundingClientRect();
       return {
         homeLeft: home?.getBoundingClientRect().left,
         enabled: document.body.hasAttribute('data-content-edge-rule'),
