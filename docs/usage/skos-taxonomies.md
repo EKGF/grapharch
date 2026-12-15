@@ -46,8 +46,8 @@ ontology-oriented names when a selected vocabulary is a concept scheme.
 In the runnable example, **Data product** is narrower than **Product**, has an
 external mapping, and belongs to an ordered portfolio.
 Compare the [Turtle source files](https://github.com/EKGF/grapharch/tree/main/examples/skos/sources)
-with the [generated taxonomy reference](https://ekgf.github.io/grapharch/showcases/artifacts/skos/specification/index.html)
-and [PDF](https://ekgf.github.io/grapharch/showcases/artifacts/skos/specification/document.pdf).
+with the [generated taxonomy reference](https://ekgf.org/grapharch/showcases/artifacts/skos/specification/index.html)
+and [PDF](https://ekgf.org/grapharch/showcases/artifacts/skos/specification/document.pdf).
 Open **Concepts** for the definitions and hierarchy links, then **Collections**
 for the retained portfolio order.
 

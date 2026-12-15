@@ -28,8 +28,8 @@
     vann:preferredNamespacePrefix "ga" ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/grapharch#" ;
     adms:status <http://purl.org/adms/status/UnderDevelopment> ;
-    rdfs:seeAlso <https://ekgf.github.io/grapharch/ontology/>,
-        <https://ekgf.github.io/grapharch/other/ontology/publication.shacl.ttl>,
+    rdfs:seeAlso <https://ekgf.org/grapharch/ontology/>,
+        <https://ekgf.org/grapharch/other/ontology/publication.shacl.ttl>,
         <https://github.com/EKGF/grapharch> ;
     skos:scopeNote "This ontology describes GraphArch publication settings and documentation records. Its version tracks the GraphArch application release."@en ;
     rdfs:comment "OWL and RDFS define the vocabulary's classes, properties, and logical relationships. The companion SHACL shapes express constraints on publication definitions, such as required properties and allowed values. Broad rdfs:Resource domains and ranges allow properties to describe resources from other vocabularies. RDF examples illustrate individual relationships. Publishing authorities use artgov:Authority directly from the imported Artifact Governance Ontology."@en .

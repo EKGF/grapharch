@@ -36,7 +36,7 @@ it does not claim that any customer data has passed validation.
 
 Compare [DPROD's shape sources](https://github.com/EKGF/dprod/tree/develop/ontology)
 with the **SHACL shapes** sections in its
-[generated specification](https://ekgf.github.io/grapharch/showcases/artifacts/dprod/specification/index.html).
+[generated specification](https://ekgf.org/grapharch/showcases/artifacts/dprod/specification/index.html).
 
 ## Supporting collectors
 

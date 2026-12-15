@@ -28,5 +28,5 @@ an executable from a separate website.
 
 Prebuilt packages are prepared for Linux with glibc 2.28+ and Windows on
 x64 and ARM64, and for macOS 11+ on Apple silicon. Intel Macs are not supported. See the
-[documentation](https://ekgf.github.io/grapharch/) for source configuration,
+[documentation](https://ekgf.org/grapharch/) for source configuration,
 publication commands, and examples.

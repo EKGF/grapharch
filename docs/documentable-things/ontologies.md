@@ -39,7 +39,7 @@ namespace, membership, and publication configuration.
 
 For a real vocabulary, compare
 [DPROD's sources](https://github.com/EKGF/dprod/tree/develop/ontology)
-with its [generated specification](https://ekgf.github.io/grapharch/showcases/artifacts/dprod/specification/index.html).
+with its [generated specification](https://ekgf.org/grapharch/showcases/artifacts/dprod/specification/index.html).
 Look at the **DataProduct** class and its links to related resources.
 
 ## Supporting collectors

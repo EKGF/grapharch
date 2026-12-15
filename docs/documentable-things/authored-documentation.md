@@ -42,8 +42,8 @@ and where; moving the source file need not change its subject identity.
 ## See a complete publication
 
 Compare the [authored source](https://github.com/EKGF/grapharch/blob/main/examples/mixed-sources/introduction.md)
-with the [generated guide](https://ekgf.github.io/grapharch/showcases/artifacts/mixed/website/index.html)
-and its [PDF](https://ekgf.github.io/grapharch/showcases/artifacts/mixed/review/document.pdf).
+with the [generated guide](https://ekgf.org/grapharch/showcases/artifacts/mixed/website/index.html)
+and its [PDF](https://ekgf.org/grapharch/showcases/artifacts/mixed/review/document.pdf).
 That example combines an explanation with structured source material, rather
 than maintaining separate website and print copies of the prose.
 

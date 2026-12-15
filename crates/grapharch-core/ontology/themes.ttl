@@ -240,7 +240,7 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
     ga:umbrellaMember <https://ekgf.org/ontology/grapharch/theme/ekgf#member-grapharch>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-dprod>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-triplify>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-ekg-ontologies>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-method>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-catalog>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-maturity>, <https://ekgf.org/ontology/grapharch/theme/ekgf#member-principles> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-grapharch> a ga:UmbrellaMember ; dct:title "GraphArch" ; ga:order 1 ;
     dct:description "Documentation, specification and PDF publishing from knowledge graphs" ;
-    ga:url "https://ekgf.github.io/grapharch/" ; ga:repository <https://github.com/EKGF/grapharch> .
+    ga:url "https://ekgf.org/grapharch/" ; ga:repository <https://github.com/EKGF/grapharch> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-dprod> a ga:UmbrellaMember ; dct:title "DPROD" ; ga:order 2 ;
     dct:description "The Data Product Ontology of the EKGF Data Product Workgroup" ;
     ga:url "https://ekgf.github.io/dprod/" ; ga:repository <https://github.com/EKGF/dprod> .
@@ -280,7 +280,7 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-maturity> dct:title "Maturity Model" ; ga:url "https://maturity.ekgf.org/" ; ga:order 4 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles> dct:title "Principles" ; ga:url "https://principles.ekgf.org/principle/#10-principles" ; ga:order 5 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-dprod> dct:title "DPROD" ; ga:url "https://ekgf.org/dprod/" ; ga:order 6 .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-grapharch> dct:title "GraphArch" ; ga:url "https://ekgf.github.io/grapharch/" ; ga:order 7 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-grapharch> dct:title "GraphArch" ; ga:url "https://ekgf.org/grapharch/" ; ga:order 7 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-resources> dct:title "Resources" ; ga:order 3 ;
     ga:footerLink <https://ekgf.org/ontology/grapharch/theme/ekgf#res-about>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-membership>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-team>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-resources>, <https://ekgf.org/ontology/grapharch/theme/ekgf#res-contact> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#res-about> dct:title "About Us" ; ga:url "https://ekgf.org/about/" ; ga:order 1 .

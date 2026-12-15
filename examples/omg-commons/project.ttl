@@ -66,7 +66,7 @@ ex:specification a ga:Target; dct:title "Commons Ontology Library" ;
     # The reference formal/26-06-05 PDF records its creation on 24 March 2026.
     ga:publicationDate "2026-03-24"^^xsd:date ;
     ga:releaseVersion "1.3" ; ga:documentNumber "formal/26-06-05" ;
-    ga:thisVersion <https://ekgf.github.io/grapharch/showcases/artifacts/commons/specification/> ;
+    ga:thisVersion <https://ekgf.org/grapharch/showcases/artifacts/commons/specification/> ;
     ga:latestVersion <https://www.omg.org/spec/Commons/> ;
     ga:license <https://opensource.org/licenses/MIT> ;
     ga:footerText "Commons Ontology Library (COMMONS), 1.3" ;
@@ -81,7 +81,7 @@ ex:pdf a ga:Target; dct:title "Commons Ontology Library" ;
     # The reference formal/26-06-05 PDF records its creation on 24 March 2026.
     ga:publicationDate "2026-03-24"^^xsd:date ;
     ga:releaseVersion "1.3" ; ga:documentNumber "formal/26-06-05" ;
-    ga:thisVersion <https://ekgf.github.io/grapharch/showcases/artifacts/commons/specification/> ;
+    ga:thisVersion <https://ekgf.org/grapharch/showcases/artifacts/commons/specification/> ;
     ga:latestVersion <https://www.omg.org/spec/Commons/> ;
     ga:license <https://opensource.org/licenses/MIT> ;
     ga:footerText "Commons Ontology Library (COMMONS), 1.3" ;

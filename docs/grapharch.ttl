@@ -38,7 +38,7 @@ doc:scope a ga:Scope .
 doc:website a ga:Target ; dct:title "GraphArch" ;
     ga:scope doc:scope ; ga:profile doc:profile ;
     ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer> ;
-    ga:thisVersion <https://ekgf.github.io/grapharch/> ; ga:destination "site" .
+    ga:thisVersion <https://ekgf.org/grapharch/> ; ga:destination "site" .
 doc:profile a ga:Profile ; ga:theme ga:EkgfTheme .
 
 # This specification is generated from the actual vocabulary, not its overview page.
@@ -51,10 +51,10 @@ doc:ontology-spec a ga:Target ;
     ga:publisher <urn:uuid:6c1408aa-039c-42f9-8dee-9c3f0009d61a> ; ga:publicationStatus "Editor's Draft" ;
     ga:publicationDate "2026-10-25"^^<http://www.w3.org/2001/XMLSchema#date> ;
     dct:description "The GraphArch vocabulary for collecting sources, assembling documentation, and recording publication outputs." ;
-    ga:publicationUrl <https://ekgf.github.io/grapharch/spec/develop/> ;
-    ga:thisVersion <https://ekgf.github.io/grapharch/spec/develop/> ;
-    ga:latestVersion <https://ekgf.github.io/grapharch/spec/develop/> ;
-    ga:editorDraft <https://ekgf.github.io/grapharch/spec/develop/> ;
+    ga:publicationUrl <https://ekgf.org/grapharch/spec/develop/> ;
+    ga:thisVersion <https://ekgf.org/grapharch/spec/develop/> ;
+    ga:latestVersion <https://ekgf.org/grapharch/spec/develop/> ;
+    ga:editorDraft <https://ekgf.org/grapharch/spec/develop/> ;
     ga:license <https://spdx.org/licenses/MIT> ;
     ga:copyright "Copyright (c) 2024-2025 Enterprise Knowledge Graph Forum, Object Management Group Inc. Development draft, distributed under the MIT license." .
 doc:ontology-scope a ga:Scope ;

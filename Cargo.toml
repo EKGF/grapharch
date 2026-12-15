@@ -10,7 +10,7 @@ rust-version = "1.99.1"
 authors = ["Jacobus Geluk <jacobus.geluk@ekgf.org>"]
 license = "MIT"
 repository = "https://github.com/ekgf/grapharch"
-homepage = "https://ekgf.github.io/grapharch/"
+homepage = "https://ekgf.org/grapharch/"
 
 [workspace.dependencies]
 # Workspace crates, pinned to the shared workspace version so that each
