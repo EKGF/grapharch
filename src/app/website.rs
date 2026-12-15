@@ -83,10 +83,13 @@ pub async fn collect_from_forge(
         target,
         concurrency,
         &grapharch_collectors_image::default_http_image_factory,
-        if offline {
-            ForgeAccess::Offline
-        } else {
-            ForgeAccess::Online
+        WebsiteBuildOptions {
+            forge:    if offline {
+                ForgeAccess::Offline
+            } else {
+                ForgeAccess::Online
+            },
+            site_url: None,
         },
     )
     .await
@@ -110,9 +113,14 @@ pub async fn collect_with_asset_factory(
         target,
         concurrency,
         asset_factory,
-        ForgeAccess::Offline,
+        WebsiteBuildOptions { forge: ForgeAccess::Offline, site_url: None },
     )
     .await
+}
+
+pub(crate) struct WebsiteBuildOptions<'a> {
+    pub forge:    ForgeAccess,
+    pub site_url: Option<&'a grapharch_core::publication_url::PublicationUrl>,
 }
 
 pub(crate) async fn collect_with_access(
@@ -122,7 +130,7 @@ pub(crate) async fn collect_with_access(
     target: &str,
     concurrency: usize,
     asset_factory: &grapharch_collectors_image::AssetCollectorFactory<'_>,
-    forge: ForgeAccess,
+    options: WebsiteBuildOptions<'_>,
 ) -> Result<CollectedWebsite> {
     collect_with_configuration(
         source,
@@ -132,16 +140,17 @@ pub(crate) async fn collect_with_access(
         concurrency,
         asset_factory,
         SourceConfiguration {
-            collector: Arc::new(RdfFile::new(
+            collector:        Arc::new(RdfFile::new(
                 project,
                 "urn:grapharch:website-definitions",
                 definitions.to_owned(),
             )?),
-            data_root: DataRoot::SourceTree,
-            mkdocs_metadata: false,
-            repository: None,
+            data_root:        DataRoot::SourceTree,
+            mkdocs_metadata:  false,
+            repository:       None,
             extra_collectors: Vec::new(),
-            forge,
+            forge:            options.forge,
+            site_url:         options.site_url,
         },
     )
     .await
@@ -158,7 +167,8 @@ pub(crate) enum DataRoot {
     ContentRoot,
 }
 
-pub(crate) struct SourceConfiguration {
+pub(crate) struct SourceConfiguration<'a> {
+    pub site_url: Option<&'a grapharch_core::publication_url::PublicationUrl>,
     pub collector:        Arc<dyn Collector>,
     pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
@@ -176,7 +186,7 @@ pub(crate) async fn collect_with_configuration(
     target: &str,
     concurrency: usize,
     asset_factory: &grapharch_collectors_image::AssetCollectorFactory<'_>,
-    configuration: SourceConfiguration,
+    configuration: SourceConfiguration<'_>,
 ) -> Result<CollectedWebsite> {
     let source = async_fs_io::canonicalize(source).await?;
     let definitions = async_fs_io::canonicalize(definitions).await?;
@@ -191,6 +201,37 @@ pub(crate) async fn collect_with_configuration(
         );
         let project_id = NamedNode::new(project)?;
         let target_id = NamedNode::new(target)?;
+        if let Some(url) = configuration.site_url {
+            let location = NamedNode::new(url.as_str())?;
+            if let Some(declared) =
+                view.optional(&target_id, "thisVersion").await?
+            {
+                ensure!(
+                    declared == oxrdf::Term::from(location),
+                    "--site-url {url} conflicts with {target_id} \
+                     ga:thisVersion {declared}"
+                );
+            } else {
+                let mut stream = writer
+                    .begin_stage(
+                        project,
+                        "urn:grapharch:website-site-url",
+                        project,
+                        "website-site-url-v1",
+                        grapharch_core::dataset::Stage::Document,
+                    )
+                    .await?;
+                stream
+                    .write(oxrdf::Quad::new(
+                        target_id.clone(),
+                        grapharch_core::namespace::term("thisVersion"),
+                        location,
+                        oxrdf::GraphName::DefaultGraph,
+                    ))
+                    .await?;
+                stream.complete().await?;
+            }
+        }
         // bounded: one per omitted chapter value, chapter declaration
         // problem, and one title.
         let mut issues = Vec::new();

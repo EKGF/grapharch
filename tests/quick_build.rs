@@ -8,6 +8,73 @@ const ONTOLOGY: &str = r#"@prefix owl: <http://www.w3.org/2002/07/owl#> .
 "#;
 
 #[tokio::test]
+async fn repository_site_uses_the_deployed_url() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    tokio::fs::write(root.path().join("README.md"), "# Project").await?;
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args([
+            "build",
+            "--offline",
+            "--site-url",
+            "https://example.org/project/",
+        ])
+        .current_dir(root.path())
+        .output()
+        .await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let site = root.path().join("output/grapharch/site");
+    let html = tokio::fs::read_to_string(site.join("index.html")).await?;
+    assert!(
+        html.contains(
+            "rel=\"canonical\" href=\"https://example.org/project/\""
+        )
+    );
+    let sitemap = tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
+    assert!(sitemap.contains("<loc>https://example.org/project/</loc>"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn imported_site_requires_its_declared_url_to_match_deployment()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    tokio::fs::create_dir(root.path().join("docs")).await?;
+    tokio::fs::write(root.path().join("docs/index.md"), "# Project").await?;
+    let config = root.path().join("mkdocs.yml");
+    tokio::fs::write(&config, "site_name: Project\n").await?;
+    let canonical = "https://example.org/project/";
+    let build = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_grapharch"));
+        command
+            .args(["build", "--offline", "--site-url", canonical])
+            .current_dir(root.path());
+        command
+    };
+    let result = build().output().await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let site = root.path().join("output/grapharch/site");
+    let sitemap = tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
+    assert!(sitemap.contains(&format!("<loc>{canonical}</loc>")));
+    tokio::fs::write(
+        &config,
+        "site_name: Project\nsite_url: https://example.org/old/\n",
+    )
+    .await?;
+    let result = build().output().await?;
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("conflicts with"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn ontology_file_builds_without_configuration() -> Result<()> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("pets.ttl");
