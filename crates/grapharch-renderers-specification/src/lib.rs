@@ -7,6 +7,7 @@ mod library;
 mod native;
 mod outline;
 pub mod pages;
+mod search_metadata;
 pub mod shared_assets;
 mod toc;
 

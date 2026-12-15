@@ -995,7 +995,29 @@ async fn ontology_modules_are_data(site: &Path) -> Result<()> {
         !site.join("spec/ga").exists(),
         "the configured specification is not built twice"
     );
+    let website_sitemap =
+        tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
+    assert!(
+        website_sitemap.contains(
+            "<loc>https://ekgf.github.io/grapharch/spec/develop/</loc>"
+        )
+    );
     let specification = read("spec/develop").await?;
+    for metadata in [
+        "link[rel=canonical][href='https://ekgf.github.io/grapharch/spec/develop/']",
+        "meta[name=description]",
+        "meta[property='og:image']",
+    ] {
+        assert!(specification.select(&selector(metadata)).next().is_some(), "missing {metadata}");
+    }
+    let sitemap =
+        tokio::fs::read_to_string(site.join("spec/develop/sitemap.xml"))
+            .await?;
+    assert!(
+        sitemap.contains(
+            "<loc>https://ekgf.github.io/grapharch/spec/develop/</loc>"
+        )
+    );
     for chrome in [
         "body.specification .head h1",
         "nav#toc",

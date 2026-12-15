@@ -45,8 +45,9 @@ impl Publisher {
                 grapharch_renderers_pdf::write_logo(plan, &theme, &stage)
                     .await?,
             );
-            let diagnostics =
+            let (diagnostics, document_files) =
                 RendererSuite::write_document(plan, &stage).await?;
+            files.extend(document_files);
             let pdf = self.compile(&stage).await?;
             async_fs_io::write_bytes(stage.join(&name), (pdf).as_ref()).await?;
             files.push(grapharch_core::icon::write_licenses(&stage).await?);

@@ -1,7 +1,7 @@
 //! Raster previews generated from resolved publication titles.
 use {
+    crate::markup::html_escape as esc,
     anyhow::{Result, anyhow, ensure},
-    grapharch_render_engine::markup::html_escape as esc,
     resvg::{tiny_skia, usvg},
     sha2::{Digest, Sha256},
     std::path::Path,
@@ -12,11 +12,11 @@ const WIDTH: u32 = 1200;
 const HEIGHT: u32 = 630;
 const MAX_BYTES: usize = 300_000;
 
-pub(super) fn owns(path: &str) -> bool {
-    path.split('/').next() == Some(DIRECTORY)
-}
+/// Whether the path belongs to the generated social-card directory.
+pub fn owns(path: &str) -> bool { path.split('/').next() == Some(DIRECTORY) }
 
-pub(super) async fn write(
+/// Write a bounded social preview and return its Open Graph metadata.
+pub async fn write(
     stage: &Path,
     base: &url::Url,
     project: &str,

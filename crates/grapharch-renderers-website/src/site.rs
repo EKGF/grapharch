@@ -213,6 +213,7 @@ pub async fn write(
     header
         .metadata
         .indexes(
+            plan,
             stage,
             &catalog,
             header.repository_area.as_ref(),

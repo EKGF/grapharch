@@ -81,6 +81,7 @@ impl Publisher {
                 };
             // Every issue of this publication: those recorded in the plan and
             // those the renderer found.
+            let mut document_files = Vec::new();
             let mut diagnostics = plan.quality.clone();
             if let Some((_, rendered)) = &book_files {
                 diagnostics.extend(rendered.iter().cloned());
@@ -89,8 +90,9 @@ impl Publisher {
             } else if let Some((_, catalog)) = &website_files {
                 diagnostics.extend(catalog.issues()?);
             } else {
-                let rendered =
+                let (rendered, files) =
                     RendererSuite::write_document(plan, &stage.path).await?;
+                document_files = files;
                 diagnostics.extend(
                     rendered
                         .into_iter()
@@ -165,6 +167,7 @@ impl Publisher {
                 manifest.books =
                     bookshelf::manifest_books(plan, &stage.path).await?;
             }
+            manifest.files.extend(document_files);
             manifest.files.extend(image_files);
             manifest.files.extend(cover_logo);
             manifest.files.push(

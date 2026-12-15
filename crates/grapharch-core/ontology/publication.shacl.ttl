@@ -62,6 +62,7 @@ ga:ScopeShape a sh:NodeShape ;
 ga:TargetShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:Target."@en ;
     sh:name "Target shape"@en ; sh:targetClass ga:Target ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:publicationUrl ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:productLogo ; sh:nodeKind sh:IRI ; sh:class ga:BinaryAsset ; sh:maxCount 1 ; sh:node ga:ProductLogoShape ] ;
     sh:property [ sh:path ga:notice ; sh:nodeKind sh:IRI ; sh:node ga:NoticeShape ; sh:maxCount 32 ] ;
     sh:property [ sh:path ga:footerText ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
