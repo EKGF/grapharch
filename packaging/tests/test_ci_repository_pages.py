@@ -57,6 +57,13 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         build = self.job(WORKFLOW.read_text(), "build")
         self.assertNotIn('"--offline"', build)
 
+    def test_public_build_uses_the_configured_pages_url(self):
+        build = self.job(WORKFLOW.read_text(), "build")
+        self.assertIn('repository["url"] + "/pages"', build)
+        self.assertIn('pages["html_url"]', build)
+        self.assertIn("GRAPHARCH_SITE_URL: ${{ steps.destination.outputs.site-url }}", build)
+        self.assertIn('command.extend(["--site-url", site_url])', build)
+
     def test_pages_uses_an_explicitly_public_default_branch_event(self):
         workflow = WORKFLOW.read_text()
         self.assertRegex(workflow, r"(?m)^      deploy:\n(?:        .+\n)*        default: false$")
@@ -105,7 +112,7 @@ class RepositoryPagesWorkflowTests(unittest.TestCase):
         self.assertIn("shell: python", verification)
         for context in (
             "EXPECTED_SITE: ${{ runner.temp }}/grapharch-expected",
-            "PAGES_URL: ${{ needs.deploy.outputs.page-url }}",
+            "PAGES_URL: ${{ needs.build.outputs.site-url }}",
             "EXPECTED_REPOSITORY: ${{ github.repository }}",
             "EXPECTED_REVISION: ${{ github.sha }}",
         ):
