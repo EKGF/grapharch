@@ -102,7 +102,7 @@ bytes. Retired use cases lose their active generated contributions while
 historical snapshots remain available.
 
 The layout is independently implemented in Rust, using the old
-[EKG Catalog diagram rules](https://github.com/EKGF/ekg-catalog/blob/main/DIAGRAMS.md)
+[EKG Catalog diagram rules](https://github.com/EKGF/catalog/blob/main/DIAGRAMS.md)
 as a presentation reference. No catalog content or Python code is copied.
 
 The example-specific runner wires a reader target and a PDF target to generated

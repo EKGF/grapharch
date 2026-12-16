@@ -252,16 +252,16 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
     ga:url "https://ekgf.github.io/ekg-ontologies/" ; ga:repository <https://github.com/EKGF/ekg-ontologies> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-method> a ga:UmbrellaMember ; dct:title "Method" ; ga:order 5 ;
     dct:description "The Use Case Tree Method for designing and delivering enterprise knowledge graphs" ;
-    ga:url "https://method.ekgf.org/" ; ga:repository <https://github.com/EKGF/ekg-method> .
+    ga:url "https://ekgf.org/method/" ; ga:repository <https://github.com/EKGF/method> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-catalog> a ga:UmbrellaMember ; dct:title "Catalog" ; ga:order 6 ;
     dct:description "A catalog of enterprise knowledge graph use cases" ;
-    ga:url "https://catalog.ekgf.org/use-case/client-360/" ; ga:repository <https://github.com/EKGF/ekg-catalog> .
+    ga:url "https://ekgf.org/catalog/use-case/client-360/" ; ga:repository <https://github.com/EKGF/catalog> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-maturity> a ga:UmbrellaMember ; dct:title "Maturity Model" ; ga:order 7 ;
     dct:description "Assess and advance enterprise knowledge graph maturity" ;
-    ga:url "https://maturity.ekgf.org/" ; ga:repository <https://github.com/EKGF/ekg-maturity> .
+    ga:url "https://ekgf.org/maturity/" ; ga:repository <https://github.com/EKGF/maturity> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#member-principles> a ga:UmbrellaMember ; dct:title "Principles" ; ga:order 8 ;
     dct:description "The principles behind enterprise knowledge graphs" ;
-    ga:url "https://principles.ekgf.org/principle/#10-principles" ; ga:repository <https://github.com/EKGF/ekg-principles> .
+    ga:url "https://ekgf.org/principles/principle/#10-principles" ; ga:repository <https://github.com/EKGF/principles> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#about> dct:title "About" ; ga:url "https://ekgf.org/about/" ; ga:order 1 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#quadrants> dct:title "Quadrants" ; ga:url "https://ekgf.org/quadrants/" ; ga:order 2 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#resources> dct:title "Resources" ; ga:url "https://ekgf.org/resources/" ; ga:order 3 .
@@ -275,10 +275,10 @@ ga:EkgfTheme ga:umbrella <https://ekgf.org/ontology/grapharch/theme/ekgf#umbrell
 <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-documentation> dct:title "Documentation" ; ga:order 2 ;
     ga:footerLink <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-quadrants>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-method>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-catalog>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-maturity>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-dprod>, <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-grapharch> .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-quadrants> dct:title "The EKG Quadrants" ; ga:url "https://ekgf.org/quadrants/" ; ga:order 1 .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-method> dct:title "Method" ; ga:url "https://method.ekgf.org/" ; ga:order 2 .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-catalog> dct:title "Catalog" ; ga:url "https://catalog.ekgf.org/use-case/client-360/" ; ga:order 3 .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-maturity> dct:title "Maturity Model" ; ga:url "https://maturity.ekgf.org/" ; ga:order 4 .
-<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles> dct:title "Principles" ; ga:url "https://principles.ekgf.org/principle/#10-principles" ; ga:order 5 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-method> dct:title "Method" ; ga:url "https://ekgf.org/method/" ; ga:order 2 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-catalog> dct:title "Catalog" ; ga:url "https://ekgf.org/catalog/use-case/client-360/" ; ga:order 3 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-maturity> dct:title "Maturity Model" ; ga:url "https://ekgf.org/maturity/" ; ga:order 4 .
+<https://ekgf.org/ontology/grapharch/theme/ekgf#doc-principles> dct:title "Principles" ; ga:url "https://ekgf.org/principles/principle/#10-principles" ; ga:order 5 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-dprod> dct:title "DPROD" ; ga:url "https://ekgf.org/dprod/" ; ga:order 6 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#doc-grapharch> dct:title "GraphArch" ; ga:url "https://ekgf.org/grapharch/" ; ga:order 7 .
 <https://ekgf.org/ontology/grapharch/theme/ekgf#footer-resources> dct:title "Resources" ; ga:order 3 ;

@@ -21,7 +21,7 @@ const DEFINITIONS: &str = r#"
 <urn:profile> a ga:Profile; ga:theme ga:EkgfSiteTheme ;
     ga:headerSourceLink <https://github.com/EKGF> ;
     ga:externalRedirect <urn:redirect:method> .
-<urn:redirect:method> ga:redirectRoute "method" ; ga:url "https://method.ekgf.org" .
+<urn:redirect:method> ga:redirectRoute "method" ; ga:url "https://ekgf.org/method/" .
 <urn:target> a ga:Target; ga:scope <urn:scope>; ga:profile <urn:profile>; ga:renderer ga:WebsiteRenderer; ga:destination "site" .
 "#;
 
@@ -400,9 +400,9 @@ async fn an_external_redirect_sends_its_route_away() -> Result<()> {
     let site = publish(DEFINITIONS, ABOUT).await?;
     let html = site.page("method").await?;
     assert!(html.contains(
-        "<link rel=\"canonical\" href=\"https://method.ekgf.org/\">"
+        "<link rel=\"canonical\" href=\"https://ekgf.org/method/\">"
     ));
-    assert!(html.contains("content=\"1;url=https://method.ekgf.org/\""));
+    assert!(html.contains("content=\"1;url=https://ekgf.org/method/\""));
     Ok(())
 }
 
