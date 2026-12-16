@@ -28,6 +28,17 @@ class WorkspaceManifestTest(unittest.TestCase):
         self.assertEqual(bumped.count('"=0.2.65"'), 2)
         self.assertEqual(manifest_version(bumped), '0.2.65')
 
+    def test_bump_leaves_a_dependency_at_the_same_version_alone(self):
+        text = (
+            '[workspace.package]\nversion = "0.3.0"\n\n[workspace.dependencies]\n'
+            'grapharch-core = { path = "crates/grapharch-core", version = "=0.3.0" }\n'
+            'triplify = { version = "0.3.0", default-features = false }\n'
+        )
+        bumped = bump_manifest(text, '0.3.0', '0.3.1')
+        self.assertEqual(manifest_version(bumped), '0.3.1')
+        self.assertIn('"=0.3.1"', bumped)
+        self.assertIn('triplify = { version = "0.3.0", default-features = false }', bumped)
+
 
 if __name__ == '__main__':
     unittest.main()
