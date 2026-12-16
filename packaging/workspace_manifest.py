@@ -27,11 +27,13 @@ def manifest_version(text):
 def bump_manifest(text, old, new):
     """The root manifest with the workspace version and every exact sibling
     pin moved from `old` to `new`."""
-    head = f'version = "{old}"'
-    if text.count(head) != 1:
+    # Anchored to a whole line: a dependency such as
+    # `triplify = { version = "X.Y.Z" }` may share the workspace version.
+    head = re.compile(rf'(?m)^version = "{re.escape(old)}"$')
+    if len(head.findall(text)) != 1:
         raise ValueError('Cargo.toml must declare the workspace version exactly once')
     return SIBLING.sub(lambda m: m.group(0).replace(f'"={old}"', f'"={new}"'),
-                       text.replace(head, f'version = "{new}"'))
+                       head.sub(f'version = "{new}"', text))
 
 
 def member_names(root):
