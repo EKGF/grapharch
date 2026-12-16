@@ -29,7 +29,7 @@ jobs:
       contents: read
       pages: read
     outputs:
-      publish: ${{ steps.destination.outputs.publish }}
+      publish: ${{ steps.destination.outputs.publish == 'true' && steps.freshness.outputs.current != 'true' }}
       site-url: ${{ steps.destination.outputs.site-url }}
     steps:
       - name: Verify the public Pages destination
@@ -74,7 +74,70 @@ jobs:
         uses: EKGF/grapharch/.github/actions/grapharch@latest
         with:
           mode: install
+      - name: Skip a scheduled rebuild the live site already reflects
+        id: freshness
+        if: github.event_name == 'schedule' && steps.destination.outputs.publish == 'true'
+        env:
+          PAGES_URL: ${{ steps.destination.outputs.site-url }}
+          EXPECTED_REPOSITORY: ${{ github.repository }}
+          EXPECTED_REVISION: ${{ github.sha }}
+          GRAPHARCH_VERSION: ${{ steps.grapharch.outputs.version }}
+          GRAPHARCH_REVISION: ${{ steps.grapharch.outputs.revision }}
+        shell: python
+        run: |
+          import json
+          import os
+          from urllib.parse import urljoin
+          import urllib.request
+
+          MAX_RECEIPT = 16384
+
+          def live_receipt(page_url, *, open_url=urllib.request.urlopen):
+              """The published build receipt, or None when it cannot be read."""
+              url = urljoin(page_url.rstrip('/') + '/', 'grapharch-build.json')
+              request = urllib.request.Request(url, headers={'Cache-Control': 'no-cache'})
+              try:
+                  with open_url(request, timeout=10) as response:
+                      if response.getcode() != 200:
+                          return None
+                      body = response.read(MAX_RECEIPT + 1)
+              except (OSError, ValueError):
+                  return None
+              if len(body) > MAX_RECEIPT:
+                  return None
+              try:
+                  receipt = json.loads(body)
+              except ValueError:
+                  return None
+              return receipt if isinstance(receipt, dict) else None
+
+          def site_is_current(receipt, repository, revision, grapharch_version, grapharch_revision):
+              """True only when the live site was built from this source by this GraphArch."""
+              if receipt is None or not all((repository, revision, grapharch_version,
+                                             grapharch_revision)):
+                  return False
+              return (receipt.get('repository') == repository
+                      and receipt.get('revision') == revision
+                      and receipt.get('grapharch_version') == grapharch_version
+                      and receipt.get('grapharch_revision') == grapharch_revision)
+
+          if __name__ == '__main__':
+              environment = os.environ
+              receipt = live_receipt(environment['PAGES_URL'])
+              current = site_is_current(receipt, environment['EXPECTED_REPOSITORY'],
+                                        environment['EXPECTED_REVISION'],
+                                        environment['GRAPHARCH_VERSION'],
+                                        environment['GRAPHARCH_REVISION'])
+              if current:
+                  print(f"::notice title=GraphArch site is current::{environment['PAGES_URL']} "
+                        f"already reflects {environment['EXPECTED_REVISION']} built by GraphArch "
+                        f"{environment['GRAPHARCH_VERSION']}; skipping build and deployment")
+              else:
+                  print('Live site is missing, unreadable, or stale; building and deploying')
+              with open(environment['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                  output.write(f"current={'true' if current else 'false'}\n")
       - name: Build the site and record its source revision
+        if: steps.freshness.outputs.current != 'true'
         env:
           GRAPHARCH: ${{ steps.grapharch.outputs.binary-path }}
           GRAPHARCH_VERSION: ${{ steps.grapharch.outputs.version }}
@@ -117,13 +180,14 @@ jobs:
               }, receipt, indent=2)
               receipt.write("\n")
       - name: Retain the generated website
+        if: steps.freshness.outputs.current != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: grapharch-website
           path: ${{ runner.temp }}/grapharch-output/site
           if-no-files-found: error
       - name: Package the public Pages site
-        if: steps.destination.outputs.publish == 'true'
+        if: steps.destination.outputs.publish == 'true' && steps.freshness.outputs.current != 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/grapharch-output/site
