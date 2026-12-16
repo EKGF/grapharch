@@ -155,72 +155,72 @@ dc:date a owl:AnnotationProperty .
 :ThemeAccountability a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Accountability"@en, "Verantwoordelijkheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/accountability/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/accountability/"^^xsd:anyURI .
 
 :ThemeComposableBusiness a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Composable Business"@en, "Samenstelbaar Bedrijf"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/composable-business/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/composable-business/"^^xsd:anyURI .
 
 :ThemeContextualTruth a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Contextual Truth"@en, "Contextuele Waarheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/contextual-truth/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/contextual-truth/"^^xsd:anyURI .
 
 :ThemeDigitalAssets a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Digital Assets"@en, "Digitale Middelen"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/digital-assets/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/digital-assets/"^^xsd:anyURI .
 
 :ThemeEnvironmentalSustainability a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Environmental Sustainability"@en, "Milieuduurzaamheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/environmental-sustainability/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/environmental-sustainability/"^^xsd:anyURI .
 
 :ThemeFairness a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Fairness"@en, "Eerlijkheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/fairness/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/fairness/"^^xsd:anyURI .
 
 :ThemeManageProfitability a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Manage Profitability"@en, "Beheer Winstgevendheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/manage-profitability/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/manage-profitability/"^^xsd:anyURI .
 
 :ThemeManageRiskAndCompliance a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Manage Risk & Compliance"@en, "Beheer Risico & Compliance"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/manage-risk-and-compliance/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/manage-risk-and-compliance/"^^xsd:anyURI .
 
 :ThemeOpenness a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Openness"@en, "Openheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/openness/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/openness/"^^xsd:anyURI .
 
 :ThemePowerOfAbstraction a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Power of Abstraction"@en, "Kracht van Abstractie"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/power-of-abstraction/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/power-of-abstraction/"^^xsd:anyURI .
 
 :ThemeResilience a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Resilience"@en, "Weerbaarheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/resilience/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/resilience/"^^xsd:anyURI .
 
 :ThemeReusability a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Reusability"@en, "Herbruikbaarheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/reusability/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/reusability/"^^xsd:anyURI .
 
 :ThemeSustainability a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Sustainability"@en, "Duurzaamheid"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/sustainability/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/sustainability/"^^xsd:anyURI .
 
 :ThemeTransparency a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;
   rdfs:label "Transparency"@en, "Transparantie"@nl ;
-  rdfs:seeAlso "https://ekgf.org/principles/theme/transparency/"^^xsd:anyURI .
+  rdfs:seeAlso "https://principles.ekgf.org/theme/transparency/"^^xsd:anyURI .
 
 :UnknownOutcome a owl:NamedIndividual, :Outcome ;
   :stereotype :OutcomeStereoTypeTheme ;

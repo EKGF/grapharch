@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
 site_name: EKG Principles
 site_description: Manifesto and principles for the Enterprise Knowledge Graph (EKG)
-repo_name: 'EKGF/principles'
-repo_url: https://github.com/EKGF/principles
-site_url: https://ekgf.org/principles/
+repo_name: 'EKGF/ekg-principles'
+repo_url: https://github.com/EKGF/ekg-principles
+site_url: https://principles.ekgf.org
 edit_uri: edit/main/docs/
 site_dir: site
 site_author: Object Management Group (OMG) Enterprise Knowledge Graph Forum
@@ -61,7 +61,7 @@ extra:
     - icon: fontawesome/brands/linkedin
       link: https://www.linkedin.com/company/EKGF
     - icon: fontawesome/brands/github
-      link: https://github.com/EKGF/principles
+      link: https://github.com/EKGF/ekg-principles
   analytics:
     provider: google
     property: G-3SJE3CEZ3S

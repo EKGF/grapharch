@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
 site_name: Use Case Tree Method
 site_description: Use Case Tree Method, a method to develop an Enterprise Knowledge Graph (EKG)
-repo_name: "EKGF/method"
-repo_url: https://github.com/EKGF/method
-site_url: https://ekgf.org/method/
+repo_name: "EKGF/ekg-method"
+repo_url: https://github.com/EKGF/ekg-method
+site_url: https://method.ekgf.org
 edit_uri: edit/main/docs/
 site_dir: site
 site_author: Object Management Group (OMG) Enterprise Knowledge Graph Forum
@@ -63,7 +63,7 @@ extra:
     - icon: fontawesome/brands/linkedin
       link: https://www.linkedin.com/company/EKGF
     - icon: fontawesome/brands/github
-      link: https://github.com/EKGF/method
+      link: https://github.com/EKGF/ekg-method
   analytics:
     provider: google
     property: G-9LCW4TSSRP
