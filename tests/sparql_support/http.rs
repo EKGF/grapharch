@@ -1,6 +1,7 @@
 //! One persistent HTTP/1.1 connection to the mock RDF4J endpoint.
 use {
     super::{
+        pattern::StatementPattern,
         query::query_json,
         state::{State, Tx},
     },
@@ -26,6 +27,7 @@ pub(super) fn serve(
     state: &Mutex<State>,
 ) -> Result<()> {
     stream.set_nonblocking(false)?;
+    stream.set_nodelay(true)?;
     state.lock().unwrap().connections += 1;
     while respond(&mut stream, base, state)? {}
     Ok(())
@@ -150,30 +152,13 @@ fn respond(
                     (204, "text/plain", String::new(), None)
                 },
                 "GET" => {
+                    // An indexed pattern read, as RDF4J answers it: a full
+                    // scan per read made each warm comparison quadratic in
+                    // the contribution and kept CI busy for over half an hour.
+                    let pattern = StatementPattern::parse(&params)?;
                     let mut output = String::new();
-                    for q in store().iter() {
-                        let q = q?;
-                        if params
-                            .get("subj")
-                            .is_some_and(|v| v != &q.subject.to_string()) ||
-                            params.get("pred").is_some_and(|v| {
-                                v != &q.predicate.to_string()
-                            }) ||
-                            params
-                                .get("obj")
-                                .is_some_and(|v| v != &q.object.to_string()) ||
-                            params.get("context").is_some_and(|v| {
-                                if v == "null" {
-                                    q.graph_name !=
-                                        oxrdf::GraphName::DefaultGraph
-                                } else {
-                                    v != &q.graph_name.to_string()
-                                }
-                            })
-                        {
-                            continue;
-                        }
-                        output.push_str(&format!("{q} .\n"));
+                    for q in pattern.read(&store()) {
+                        output.push_str(&format!("{} .\n", q?));
                     }
                     (200, "application/n-quads", output, None)
                 },
@@ -229,11 +214,14 @@ fn respond(
     let location = location
         .map(|v| format!("Location: {v}\r\n"))
         .unwrap_or_default();
-    write!(
-        stream,
+    // One write per response: `write!` on the socket issued one small write
+    // per formatted piece, and on Linux Nagle's algorithm then held each
+    // response's tail until the client's delayed ACK, about 40 ms a request.
+    let response = format!(
         "HTTP/1.1 {status} Mock\r\nContent-Type: {mime}\r\nContent-Length: \
          {}\r\nConnection: keep-alive\r\n{location}\r\n{body}",
         body.len()
-    )?;
+    );
+    stream.write_all(response.as_bytes())?;
     Ok(true)
 }

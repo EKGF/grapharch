@@ -2,6 +2,7 @@
 //! and counts connections and requests.
 #![allow(dead_code)]
 mod http;
+mod pattern;
 mod query;
 mod server;
 mod state;
