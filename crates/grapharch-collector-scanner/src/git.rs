@@ -42,9 +42,11 @@ pub use {
 
 /// A pinned repository scan and the publication targets its hints select.
 pub struct DiscoveredRepository {
-    pub scan:    RepositoryScan,
-    pub project: String,
-    pub targets: FamilyTargets,
+    pub scan:        RepositoryScan,
+    pub project:     String,
+    pub targets:     FamilyTargets,
+    /// Repository-relative RDF file declaring the project.
+    pub definitions: PathBuf,
 }
 
 pub struct RepositoryScan {
@@ -348,7 +350,12 @@ pub async fn remote_publication(
                 scan.commit
             )
         })?;
-        Ok(DiscoveredRepository { scan, project: hints.project, targets })
+        Ok(DiscoveredRepository {
+            scan,
+            project: hints.project,
+            definitions: hints.definitions,
+            targets,
+        })
     })
     .await
 }

@@ -1,0 +1,170 @@
+//! Authored family figures of a publication discovered from repository hints.
+//! Their image collector uses resolve `ga:sourcePath` beside the RDF file
+//! declaring the `ga:Project`, exactly as with explicit definitions.
+#[path = "support/family_repository.rs"]
+mod family_repository;
+
+use {
+    anyhow::Result,
+    grapharch::app::ontology_family::{self, FamilySource},
+    grapharch_collector_scanner::git::{TargetSelection, remote_publication},
+    grapharch_core::dataset::Dataset,
+    std::path::Path,
+};
+
+const PROJECT: &str = r#"
+@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+@prefix pub:<https://ekgf.org/ontology/artifact-publication#> .
+@prefix dct:<http://purl.org/dc/terms/> .
+<urn:example:project> a ga:Project; ga:target <urn:example:target> .
+<urn:example:scope> a ga:Scope .
+<urn:example:profile> a ga:Profile; pub:publishesFamily <urn:example:family> .
+<urn:example:target> a ga:Target; dct:title "Figure family"; dct:description "A repository-backed example.";
+ <http://www.w3.org/2000/01/rdf-schema#comment> "Documentation preview.";
+ ga:scope <urn:example:scope>; ga:profile <urn:example:profile>; ga:renderer ga:SpecificationRenderer ; ga:documentType ga:SpecificationDocument ; ga:slug "target"; ga:destination "site/specification";
+ ga:thisVersion <https://example.org/reference/>; ga:latestVersion <https://example.org/reference/>;
+ ga:license <https://creativecommons.org/publicdomain/zero/1.0/>; ga:publicationStatus "Draft";
+ ga:publicationDate "2026-10-25"^^<http://www.w3.org/2001/XMLSchema#date>; ga:publisher <urn:example:authority> .
+<urn:example:authority> a <https://ekgf.org/ontology/artifact-governance#Authority> ; ga:slug "example"; <http://www.w3.org/2000/01/rdf-schema#label> "Example authority"@en; ga:shortName "Example" .
+"#;
+
+const FIGURES: &str = r#"
+@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+@prefix dct:<http://purl.org/dc/terms/> .
+<https://example.org/ontology#> ga:figure <urn:example:figure> .
+<urn:example:figure> a ga:Figure ; ga:asset <urn:example:figureAsset> ; ga:order 1 ;
+    dct:title "One illustrated idea." .
+<urn:example:project> ga:collector <urn:example:figureImage> .
+<urn:example:figureImage> a ga:CollectorUse ; ga:collectorType ga:ImageCollector ;
+    ga:source "site/figures/idea.svg" ; ga:sourcePath "site/figures/idea.svg" ;
+    ga:asset <urn:example:figureAsset> .
+"#;
+
+const VOCABULARY: &str = r#"
+@prefix owl:<http://www.w3.org/2002/07/owl#> . @prefix rdfs:<http://www.w3.org/2000/01/rdf-schema#> .
+@prefix gov:<https://ekgf.org/ontology/artifact-governance#> . @prefix sh:<http://www.w3.org/ns/shacl#> .
+<urn:example:family> a gov:Family; rdfs:label "Figure family"@en .
+<https://example.org/ontology#> a owl:Ontology; gov:inFamily <urn:example:family>; rdfs:label "Figure ontology"@en; sh:declare [sh:prefix "example";sh:namespace "https://example.org/ontology#"] .
+<https://example.org/ontology#Thing> a owl:Class;rdfs:label "Thing"@en;rdfs:comment "Illustrated term"@en .
+"#;
+
+/// A website containing the family reference whose page shows the same image
+/// file as the figure.
+const WEBSITE: &str = r#"
+@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+@prefix dct:<http://purl.org/dc/terms/> .
+<urn:example:project> ga:target <urn:example:website> ; ga:contentSource "publication/site" ;
+    ga:excludeSourcePath "publication/figures.ttl" .
+<urn:example:website> a ga:Target ; dct:title "Figure site" ; ga:scope <urn:example:websiteScope> ;
+    ga:profile <urn:example:websiteProfile> ; ga:renderer ga:WebsiteRenderer ;
+    ga:thisVersion <https://example.org/> ; ga:destination "site" ;
+    ga:containsTarget <urn:example:target> .
+<urn:example:websiteScope> a ga:Scope .
+<urn:example:websiteProfile> a ga:Profile ; ga:layout "documentation" .
+"#;
+
+const PAGE: &str =
+    "# Figure site\n\n![One illustrated idea.](figures/idea.svg)\n";
+
+const IMAGE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#;
+
+/// A repository whose figures and their images live beside the project hints
+/// in `publication/`, with image paths relative to that directory.
+fn repository(root: &Path) -> Result<()> {
+    std::fs::create_dir_all(root.join("publication/site/figures"))?;
+    std::fs::write(root.join("publication/grapharch.ttl"), PROJECT)?;
+    std::fs::write(root.join("publication/figures.ttl"), FIGURES)?;
+    std::fs::write(
+        root.join("publication/site/figures/idea.svg"),
+        IMAGE,
+    )?;
+    std::fs::write(root.join("vocabulary.ttl"), VOCABULARY)?;
+    Ok(())
+}
+
+/// The same repository with a website page showing the figure's image.
+fn website_repository(root: &Path) -> Result<()> {
+    repository(root)?;
+    std::fs::write(root.join("publication/website.ttl"), WEBSITE)?;
+    std::fs::write(root.join("publication/site/index.md"), PAGE)?;
+    Ok(())
+}
+
+async fn retains_figure_asset(dataset: &Dataset) -> Result<bool> {
+    let mut rows = dataset
+        .select(
+            "SELECT ?g WHERE { GRAPH ?g { <urn:example:figureAsset> a \
+             <https://ekgf.org/ontology/grapharch#BinaryAsset> } } LIMIT 1"
+                .to_owned(),
+        )
+        .await?;
+    Ok(rows.next().await?.is_some())
+}
+
+#[tokio::test]
+async fn discovered_publications_retain_figure_images_beside_their_hints()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    repository(&source)?;
+    let dataset = Dataset::memory()?;
+    let observed = dataset.clone();
+    ontology_family::collect_discovered_from(
+        dataset,
+        FamilySource::Directory(&source),
+        None,
+        &TargetSelection::All,
+        2,
+    )
+    .await?;
+    assert!(retains_figure_asset(&observed).await?);
+    let (url, _) =
+        family_repository::bare_copy(&source, &root.path().join("remote"))?;
+    let prepared = remote_publication(
+        &url,
+        "HEAD",
+        &root.path().join("cache"),
+        None,
+        &TargetSelection::All,
+    )
+    .await?;
+    let built =
+        ontology_family::collect_prepared(Dataset::memory()?, prepared, 2)
+            .await?;
+    assert!(retains_figure_asset(&built.dataset).await?);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_website_and_its_family_figure_publish_one_shared_image_file()
+-> Result<()> {
+    use grapharch::registry::renderers::{PublishOutcome, Publisher};
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    website_repository(&source)?;
+    let (url, _) =
+        family_repository::bare_copy(&source, &root.path().join("remote"))?;
+    let prepared = remote_publication(
+        &url,
+        "HEAD",
+        &root.path().join("cache"),
+        None,
+        &TargetSelection::All,
+    )
+    .await?;
+    let built =
+        ontology_family::collect_prepared(Dataset::memory()?, prepared, 2)
+            .await?;
+    let output = tempfile::tempdir()?;
+    for plan in &built.plans {
+        let PublishOutcome::Published(_) =
+            Publisher::new(built.dataset.clone())
+                .with_edition(grapharch_core::pdf_name::Edition::Default)
+                .render(plan, output.path())
+                .await?
+        else {
+            panic!("expected a publication")
+        };
+    }
+    Ok(())
+}

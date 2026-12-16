@@ -250,6 +250,7 @@ pub(crate) async fn collect_with_configuration(
                     mkdocs_metadata: configuration.mkdocs_metadata,
                     skip:            Some(&definitions),
                     data:            None,
+                    configured:      None,
                 }
                 .data_sources(&view, project, configuration.data_root)
                 .await?,
@@ -263,6 +264,7 @@ pub(crate) async fn collect_with_configuration(
             mkdocs_metadata: configuration.mkdocs_metadata,
             skip:            Some(&definitions),
             data:            data.as_ref(),
+            configured:      None,
         }
         .collectors(&view, project)
         .await?;

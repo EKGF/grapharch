@@ -28,6 +28,7 @@ use {
 };
 pub(crate) mod arrangement;
 mod declarations;
+mod definitions;
 mod figures;
 mod foreign;
 mod modules;
@@ -157,7 +158,7 @@ pub async fn collect_from(
     collect_from_optional(
         dataset,
         source,
-        Some(definitions),
+        definitions::FamilyDefinitions::File(definitions.to_owned()),
         project,
         &FamilyTargets::single(NamedNode::new(target)?),
         concurrency,
@@ -177,7 +178,7 @@ pub async fn collect_prepared(
     collect_from_optional(
         dataset,
         FamilySource::PreparedRepository(repository.scan),
-        None,
+        definitions::FamilyDefinitions::Discovered(repository.definitions),
         &repository.project,
         &repository.targets,
         concurrency,
@@ -220,7 +221,7 @@ pub async fn collect_discovered_from(
             collect_from_optional(
                 dataset,
                 source,
-                None,
+                definitions::FamilyDefinitions::Discovered(hints.definitions),
                 &hints.project,
                 &targets,
                 concurrency,
@@ -244,7 +245,7 @@ pub async fn collect_discovered_from(
 async fn collect_from_optional(
     dataset: Dataset,
     source: FamilySource<'_>,
-    definitions: Option<&Path>,
+    definitions: definitions::FamilyDefinitions,
     project: &str,
     targets: &FamilyTargets,
     concurrency: usize,
@@ -256,16 +257,19 @@ async fn collect_from_optional(
         ManagedFamily::begin(&dataset, &writer, project, target).await?;
     let result = async {
         let definitions = match definitions {
-            Some(path) => Some(async_fs_io::canonicalize(path).await?),
-            None => None,
+            definitions::FamilyDefinitions::File(path) => {
+                definitions::FamilyDefinitions::File(
+                    async_fs_io::canonicalize(path).await?,
+                )
+            },
+            discovered => discovered,
         };
         let mut site = None;
         let inputs = match source {
             FamilySource::Directory(path) => {
                 let root = async_fs_io::canonicalize(path).await?;
                 let inputs =
-                    file_collectors(&root, definitions.as_deref(), project)
-                        .await?;
+                    file_collectors(&root, definitions.file(), project).await?;
                 site = Some(site::SiteSource::Directory(root));
                 inputs
             },
@@ -274,12 +278,9 @@ async fn collect_from_optional(
                     path, project,
                 )
                 .await?;
-                let mut inputs = file_collectors(
-                    &scan.root,
-                    definitions.as_deref(),
-                    project,
-                )
-                .await?;
+                let mut inputs =
+                    file_collectors(&scan.root, definitions.file(), project)
+                        .await?;
                 inputs.push(scan.provenance);
                 site = Some(site::SiteSource::Directory(scan.root));
                 inputs
@@ -344,7 +345,7 @@ async fn collect_from_optional(
         };
         build(
             inputs,
-            definitions.as_deref(),
+            &definitions,
             site.as_ref(),
             &dataset,
             &writer,
@@ -410,7 +411,7 @@ async fn discover(root: &Path) -> Result<Vec<PathBuf>> {
 #[allow(clippy::too_many_arguments)]
 async fn build(
     inputs: Vec<Arc<dyn Collector>>,
-    definitions: Option<&Path>,
+    definitions: &definitions::FamilyDefinitions,
     site: Option<&site::SiteSource>,
     dataset: &Dataset,
     writer: &GraphWriter,
@@ -422,7 +423,7 @@ async fn build(
     let target = targets.primary().as_str();
     let started = std::time::Instant::now();
     let mut work: Vec<Arc<dyn Collector>> = Vec::new();
-    if let Some(definitions) = definitions {
+    if let Some(definitions) = definitions.file() {
         work.push(Arc::new(RdfFile::new(
             project,
             "urn:grapharch:family-definitions",
@@ -451,25 +452,23 @@ async fn build(
     managed.persist_inventory(writer, true).await?;
     collect_all(people, writer, concurrency).await?;
     managed.retire(writer, false).await?;
-    if let Some(definitions) = definitions {
-        let collected = RevisionView::new(
-            dataset.clone(),
-            dataset.snapshot_collected_for(project).await?,
-        );
-        let images = figures::Figures::image_collectors(
-            &collected,
-            project,
-            definitions,
-        )
-        .await?;
-        for input in &images {
-            let id = input.identity()?;
-            managed.add(id.processor, id.source, false)?;
-        }
-        managed.persist_inventory(writer, true).await?;
-        collect_all(images, writer, concurrency).await?;
-        managed.retire(writer, false).await?;
+    let collected = RevisionView::new(
+        dataset.clone(),
+        dataset.snapshot_collected_for(project).await?,
+    );
+    let (images, configured) = figures::Figures::image_collectors(
+        &collected,
+        project,
+        &definitions.image_root(site)?,
+    )
+    .await?;
+    for input in &images {
+        let id = input.identity()?;
+        managed.add(id.processor, id.source, false)?;
     }
+    managed.persist_inventory(writer, true).await?;
+    collect_all(images, writer, concurrency).await?;
+    managed.retire(writer, false).await?;
     tracing::info!(
         elapsed_ms = started.elapsed().as_millis(),
         "family sources collected"
@@ -478,9 +477,14 @@ async fn build(
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     // Website pages are collected after the family snapshot, so the family
     // reference reads exactly the collected RDF sources.
-    let website =
-        site::FamilySite::prepare(site, &view, project, targets.selected())
-            .await?;
+    let website = site::FamilySite::prepare(
+        site,
+        &view,
+        project,
+        targets.selected(),
+        &configured,
+    )
+    .await?;
     for page in &website.collectors {
         let id = page.identity()?;
         managed.add(id.processor, id.source, false)?;

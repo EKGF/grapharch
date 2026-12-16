@@ -25,7 +25,11 @@ use {
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
-    std::{path::Path, sync::Arc},
+    std::{
+        collections::BTreeMap,
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 /// Authored site sources beneath `source`, resolved through the project's
@@ -41,6 +45,10 @@ pub(crate) struct SitePages<'a> {
     pub(crate) skip:            Option<&'a Path>,
     /// The RDF files the Data chapter collects instead of as downloads.
     pub(crate) data:            Option<&'a DataSources>,
+    /// Image files that configured collector uses already retain, by path
+    /// beneath `source`, with their declared assets. Pages show them as those
+    /// assets and they are not retained a second time.
+    pub(crate) configured:      Option<&'a BTreeMap<PathBuf, NamedNode>>,
 }
 
 impl SitePages<'_> {
@@ -101,11 +109,15 @@ impl SitePages<'_> {
             discovery::content_root(self.source, view, &project_id).await?;
         let include_roots =
             discovery::include_roots(self.source, view, &project_id).await?;
-        let image_bindings =
-            grapharch_collector_support::diagram_bindings::bindings(
-                view,
-                project,
-                self.source,
+        let image_bindings = self
+            .bind_configured(
+                grapharch_collector_support::diagram_bindings::bindings(
+                    view,
+                    project,
+                    self.source,
+                    &content,
+                )
+                .await?,
                 &content,
             )
             .await?;
@@ -159,6 +171,13 @@ impl SitePages<'_> {
                     project, path, relative,
                 )?));
             } else if LocalImageFile::supported(&path) {
+                if let (Some(configured), Some(bound)) =
+                    (self.configured, image_bindings.get(&relative)) &&
+                    configured.values().any(|asset| asset == bound)
+                {
+                    // Retained by its configured collector use.
+                    continue;
+                }
                 if let Some(blob) = blob {
                     work.push(blob.image_collector(
                         collector.as_str(),
@@ -183,6 +202,35 @@ impl SitePages<'_> {
             }
         }
         Ok(work)
+    }
+
+    /// Add the configured image files beneath the content root to the
+    /// generated image bindings, keyed by content-relative path.
+    async fn bind_configured(
+        &self,
+        bindings: Arc<BTreeMap<String, NamedNode>>,
+        content: &Path,
+    ) -> Result<Arc<BTreeMap<String, NamedNode>>> {
+        let Some(configured) = self.configured else {
+            return Ok(bindings);
+        };
+        let mut bindings = Arc::unwrap_or_clone(bindings);
+        for (path, asset) in configured {
+            // Keys are canonical beneath the canonical source root.
+            let path = self.source.join(path);
+            if !path.starts_with(content) {
+                continue;
+            }
+            let relative = grapharch_core::page::source_path(content, &path)?;
+            if let Some(bound) = bindings.insert(relative, asset.clone()) {
+                ensure!(
+                    &bound == asset,
+                    "configured image {} is bound to two assets",
+                    path.display()
+                );
+            }
+        }
+        Ok(Arc::new(bindings))
     }
 
     /// The commit and content directory that links to uncollected
