@@ -480,7 +480,7 @@ profile, and GraphArch writes a redirect page there instead of a stub:
 ```turtle
 <urn:example:profile> ga:externalRedirect <urn:example:redirect:method> .
 <urn:example:redirect:method> ga:redirectRoute "method" ;
-    ga:url "https://method.ekgf.org" .
+    ga:url "https://ekgf.org/method/" .
 ```
 
 The URL must be absolute HTTP(S); a route that is a published page or asset
