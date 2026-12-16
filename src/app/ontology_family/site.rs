@@ -8,6 +8,7 @@ use {
     grapharch_core::{Collector, view::RevisionView},
     oxrdf::{NamedNode, Term},
     std::{
+        collections::BTreeMap,
         path::{Path, PathBuf},
         sync::Arc,
     },
@@ -49,6 +50,7 @@ impl FamilySite {
         view: &RevisionView,
         project: &str,
         targets: &[NamedNode],
+        configured: &BTreeMap<PathBuf, NamedNode>,
     ) -> Result<Self> {
         // bounded: a selection names at most 16 targets.
         let mut websites = Vec::new();
@@ -89,6 +91,7 @@ impl FamilySite {
                     mkdocs_metadata: false,
                     skip:            None,
                     data:            None,
+                    configured:      Some(configured),
                 };
                 (pages.collectors(view, project).await?, None)
             },
@@ -114,7 +117,8 @@ impl FamilySite {
                     .await?;
                 let root = async_fs_io::canonicalize(tree.path()).await?;
                 let collectors =
-                    Self::pinned(&root, scan, view, project).await?;
+                    Self::pinned(&root, scan, view, project, configured)
+                        .await?;
                 (collectors, Some(tree))
             },
         };
@@ -131,6 +135,7 @@ impl FamilySite {
         scan: &RepositoryScan,
         view: &RevisionView,
         project: &str,
+        configured: &BTreeMap<PathBuf, NamedNode>,
     ) -> Result<Vec<Arc<dyn Collector>>> {
         SitePages {
             source:          root,
@@ -138,6 +143,7 @@ impl FamilySite {
             mkdocs_metadata: false,
             skip:            None,
             data:            None,
+            configured:      Some(configured),
         }
         .collectors(view, project)
         .await

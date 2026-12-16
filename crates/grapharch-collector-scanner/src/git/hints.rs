@@ -21,11 +21,14 @@ const PUBLISHES_FAMILY: &str =
 
 /// The hinted project and every target it registers, in IRI order.
 pub struct PublicationHints {
-    pub project: String,
-    targets:     Vec<NamedNode>,
-    renderers:   BTreeMap<String, Vec<Term>>,
-    profiles:    BTreeMap<String, Vec<Term>>,
-    families:    BTreeSet<String>,
+    pub project:     String,
+    /// Source-relative RDF file declaring the project: the definitions file
+    /// whose directory anchors the project's collector source paths.
+    pub definitions: PathBuf,
+    targets:         Vec<NamedNode>,
+    renderers:       BTreeMap<String, Vec<Term>>,
+    profiles:        BTreeMap<String, Vec<Term>>,
+    families:        BTreeSet<String>,
 }
 
 /// The kind of hint statement a quad contributes.
@@ -67,6 +70,8 @@ impl Hint {
 #[derive(Default)]
 struct Index {
     projects:         BTreeSet<String>,
+    /// bounded: files declaring a project, within the hint budget.
+    project_files:    BTreeSet<PathBuf>,
     targets:          BTreeMap<String, BTreeSet<String>>,
     declared_targets: BTreeSet<String>,
     renderers:        BTreeMap<String, Vec<Term>>,
@@ -76,7 +81,7 @@ struct Index {
     bytes:            usize,
 }
 impl Index {
-    fn observe(&mut self, quad: Quad) -> Result<()> {
+    fn observe(&mut self, quad: Quad, path: &Path) -> Result<()> {
         let Some(hint) = Hint::of(&quad) else {
             return Ok(());
         };
@@ -105,6 +110,7 @@ impl Index {
         match hint {
             Hint::Project => {
                 self.projects.insert(subject);
+                self.project_files.insert(path.to_owned());
             },
             Hint::Target => {
                 self.declared_targets.insert(subject);
@@ -144,6 +150,13 @@ impl Index {
             self.projects.len()
         );
         let project = self.projects.into_iter().next().unwrap();
+        ensure!(
+            self.project_files.len() == 1,
+            "publication hints project {project} must be declared ga:Project \
+             in exactly one RDF file; found {}",
+            self.project_files.len()
+        );
+        let definitions = self.project_files.into_iter().next().unwrap();
         let registered = self.targets.remove(&project).unwrap_or_default();
         ensure!(
             !registered.is_empty(),
@@ -165,6 +178,7 @@ impl Index {
         }
         Ok(PublicationHints {
             project,
+            definitions,
             targets,
             renderers: self.renderers,
             profiles: self.profiles,
@@ -323,7 +337,7 @@ fn parse(
         .with_base_iri(base)?
         .for_reader(bytes)
     {
-        index.observe(quad?).with_context(|| {
+        index.observe(quad?, path).with_context(|| {
             format!("read publication hints in {}", path.display())
         })?;
     }
@@ -408,7 +422,7 @@ pub async fn discover_files(
         let base = url::Url::from_file_path(path).map_err(|_| {
             anyhow::anyhow!("invalid publication hints file URI")
         })?;
-        let path = path.to_owned();
+        let path = path.strip_prefix(root)?.to_owned();
         index = tokio::task::spawn_blocking(move || -> Result<Index> {
             parse(&mut index, &bytes, &path, base.as_str())?;
             Ok(index)

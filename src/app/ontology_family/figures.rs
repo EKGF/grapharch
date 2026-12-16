@@ -5,7 +5,7 @@
 //! (`dct:title`). The chapter receives one fragment of numbered figures after
 //! its introduction; renderers number and caption them.
 use {
-    super::{identity, q},
+    super::{definitions::ImageRoot, identity, q},
     anyhow::{Result, bail, ensure},
     grapharch_collectors_image::LocalImageFile,
     grapharch_core::{
@@ -15,7 +15,7 @@ use {
         view::RevisionView,
     },
     oxrdf::{Literal, NamedNode, Quad, Term},
-    std::{path::Path, sync::Arc},
+    std::{collections::BTreeMap, path::PathBuf, sync::Arc},
 };
 
 const TITLE: &str = "http://purl.org/dc/terms/title";
@@ -182,16 +182,20 @@ impl Figures {
     }
 
     /// Collectors for the images that the definitions declare with
-    /// `ga:ImageCollector` uses, read from beside the definitions file.
+    /// `ga:ImageCollector` uses, read from beside the definitions file, and
+    /// each image file's declared asset: canonical paths for a local root,
+    /// repository-relative paths for a pinned one.
     pub async fn image_collectors(
         view: &RevisionView,
         project: &str,
-        definitions: &Path,
-    ) -> Result<Vec<Arc<dyn Collector>>> {
-        let root = definitions.parent().ok_or_else(|| {
-            anyhow::anyhow!("definitions file has no directory")
-        })?;
+        root: &ImageRoot<'_>,
+    ) -> Result<(
+        Vec<Arc<dyn Collector>>,
+        BTreeMap<PathBuf, NamedNode>,
+    )> {
         let mut collectors: Vec<Arc<dyn Collector>> = Vec::new();
+        // bounded: at most MAX_IMAGES files.
+        let mut files = BTreeMap::new();
         let mut uses =
             view.objects(&NamedNode::new(project)?, "collector").await?;
         while let Some(row) = uses.next().await? {
@@ -207,14 +211,35 @@ impl Figures {
                 collectors.len() < MAX_IMAGES,
                 "definitions exceed {MAX_IMAGES} image collectors"
             );
-            let path = root.join(view.text(usage, "sourcePath").await?);
-            collectors.push(Arc::new(
-                LocalImageFile::new(project, root, &path)
-                    .await?
-                    .with_asset(usage, view.node(usage, "asset").await?)?,
-            ));
+            let source = view.text(usage, "sourcePath").await?;
+            let asset = view.node(usage, "asset").await?;
+            let (path, collector): (_, Arc<dyn Collector>) = match root {
+                ImageRoot::Directory(root) => {
+                    let path =
+                        async_fs_io::canonicalize(root.join(&source)).await?;
+                    let image = LocalImageFile::new(project, root, &path)
+                        .await?
+                        .with_asset(usage, asset.clone())?;
+                    (path, Arc::new(image))
+                },
+                ImageRoot::Pinned { scan, directory } => {
+                    let path = directory.join(&source);
+                    let image = scan
+                        .blob(&path)
+                        .await?
+                        .image_collector(usage.as_str(), asset.clone())?;
+                    (path, image)
+                },
+            };
+            if let Some(previous) = files.insert(path, asset.clone()) {
+                ensure!(
+                    previous == asset,
+                    "image {source} is configured as two assets"
+                );
+            }
+            collectors.push(collector);
         }
-        Ok(collectors)
+        Ok((collectors, files))
     }
 }
 
