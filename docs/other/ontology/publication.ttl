@@ -2152,6 +2152,13 @@ ga:navigationParentPath a owl:DatatypeProperty ;
     rdfs:domain ga:DocumentorUse ;
     rdfs:range xsd:string .
 
+ga:ontologySource a owl:ObjectProperty ;
+    rdfs:label "Ontology source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the collector use whose retained original file the website publishes beside an ontology page, with every RDF and OWL 2 serialization of it."@en ;
+    dct:description "Names the collector use whose retained original file the website publishes beside an ontology page, with every RDF and OWL 2 serialization of it."@en ;
+    rdfs:domain ga:Page .
+
 ga:routeAlias a owl:DatatypeProperty ;
     rdfs:label "Published route alias"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

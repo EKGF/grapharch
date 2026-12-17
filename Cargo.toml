@@ -41,6 +41,7 @@ grapharch-render-engine = { path = "crates/grapharch-render-engine", version = "
 grapharch-renderers-bookshelf = { path = "crates/grapharch-renderers-bookshelf", version = "=0.3.3" }
 grapharch-renderers-class-diagram = { path = "crates/grapharch-renderers-class-diagram", version = "=0.3.3" }
 grapharch-renderers-html = { path = "crates/grapharch-renderers-html", version = "=0.3.3" }
+grapharch-renderers-ontology-formats = { path = "crates/grapharch-renderers-ontology-formats", version = "=0.3.3" }
 grapharch-renderers-pdf = { path = "crates/grapharch-renderers-pdf", version = "=0.3.3" }
 grapharch-renderers-rdf = { path = "crates/grapharch-renderers-rdf", version = "=0.3.3" }
 grapharch-renderers-specification = { path = "crates/grapharch-renderers-specification", version = "=0.3.3" }
@@ -62,10 +63,11 @@ rdf-xml-codec = "0.0.9"
 rdf-jsonld-codec = "0.0.1"
 rdf-rdfa-codec = "0.0.7"
 owl-structural-model = "2.3.32"
+iri-namespace = "0.2.30"
 owl-functional-codec = "0.0.4"
 owl-manchester-codec = "0.0.4"
 owl-xml-codec = "0.0.6"
-owl-rdf-mapping = "0.0.21"
+owl-rdf-mapping = "0.0.22"
 anyhow = "1.0.97"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

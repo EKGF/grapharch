@@ -31,6 +31,15 @@ impl GraphSource {
         })
     }
 
+    /// Also retain the document's exact text, which the website publishes
+    /// beside the serializations of an ontology.
+    pub(super) fn retaining_text(self) -> Self {
+        match self {
+            Self::Rdf(file) => Self::Rdf(file.retaining_text(true)),
+            Self::Owl(file) => Self::Owl(file.retaining_text(true)),
+        }
+    }
+
     /// A content document: one that cannot be read is skipped with a
     /// quality issue.
     pub(super) fn content(self) -> Self {

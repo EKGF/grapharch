@@ -1,11 +1,11 @@
 //! The quality issues an OWL source reports.
 use {
-    crate::mapping::Unmapped,
     anyhow::Result,
     grapharch_collector_support::source::FileInput,
     grapharch_core::{
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
+        owl_codec::Unmapped,
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
@@ -20,6 +20,14 @@ pub(crate) const OWL_NOT_MAPPED: &str = "owl-construct-not-mapped";
 /// How many unmapped constructs one source reports one by one; the rest are
 /// counted in a final issue.
 const MAX_REPORTED: u64 = 256;
+
+/// An OWL construct left out of the knowledge graph.
+pub(crate) enum NotMapped {
+    /// The OWL 2 mapping to RDF has no statements for it.
+    Owl(Unmapped),
+    /// Its statements use a term the knowledge graph cannot hold.
+    Unrepresentable(String),
+}
 
 /// Reports the quality issues of one OWL source.
 pub(crate) struct OwlIssues<'a> {
@@ -75,7 +83,7 @@ impl<'a> OwlIssues<'a> {
     pub(crate) async fn unmapped(
         &mut self,
         stream: &mut ContributionStream,
-        unmapped: Unmapped,
+        unmapped: NotMapped,
     ) -> Result<()> {
         self.unmapped += 1;
         if self.unmapped > MAX_REPORTED {
@@ -83,16 +91,22 @@ impl<'a> OwlIssues<'a> {
         }
         let source = self.input.source()?.to_owned();
         let message = match unmapped {
-            Unmapped::Axiom { kind, reason } => {
+            NotMapped::Owl(Unmapped::Axiom { kind, reason }) => {
                 format!(
                     "a {kind} axiom is not mapped to RDF and is left out of \
                      the knowledge graph: {reason}"
                 )
             },
-            Unmapped::AnnotationAnnotations { property } => {
+            NotMapped::Unrepresentable(reason) => {
                 format!(
-                    "the annotations on the ontology annotation {property} \
-                     are not mapped to RDF; the annotation itself is"
+                    "an OWL construct is left out of the knowledge graph: \
+                     {reason}"
+                )
+            },
+            NotMapped::Owl(Unmapped::Header { reason }) => {
+                format!(
+                    "an import or ontology annotation is not mapped to RDF \
+                     and is left out of the knowledge graph: {reason}"
                 )
             },
         };

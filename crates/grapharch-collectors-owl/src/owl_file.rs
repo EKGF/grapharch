@@ -1,23 +1,22 @@
 //! One OWL 2 document in a structural syntax, mapped to RDF.
 use {
-    crate::{
-        diagnostics::OwlIssues,
-        mapping::{Mapped, OwlToRdf},
-    },
+    crate::diagnostics::{NotMapped, OwlIssues},
     anyhow::Result,
     async_fs_io::AsyncFile as File,
     async_trait::async_trait,
     grapharch_collector_support::{
         hashing_reader::HashingReader,
         rdf_contribution::RdfContribution,
+        retained_text::RetainedText,
         source::{FileInput, MAX_RDF_BYTES},
     },
     grapharch_core::{
         Collector,
-        owl_codec::{OwlReadBounds, OwlReader},
-        rdf_codec::{Head, OwlSyntax, SourceSyntax},
+        owl_codec::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
+        rdf_codec::{Head, OwlSyntax, SourceSyntax, TermBridge},
         writer::ContributionStream,
     },
+    oxrdf::GraphName,
     std::{num::NonZeroUsize, path::PathBuf},
     tokio::io::{AsyncRead, BufReader},
 };
@@ -27,6 +26,7 @@ use {
 pub struct OwlFile {
     input:   FileInput,
     content: bool,
+    retain:  bool,
 }
 
 impl OwlFile {
@@ -35,6 +35,7 @@ impl OwlFile {
         Ok(Self {
             input:   FileInput::new(project, collector, path)?,
             content: false,
+            retain:  false,
         })
     }
 
@@ -43,6 +44,13 @@ impl OwlFile {
     /// failing the build.
     pub fn as_content(mut self) -> Self {
         self.content = true;
+        self
+    }
+
+    /// Also retain the document's exact text, which the Ontology Formats
+    /// Renderer Suite publishes beside its serializations.
+    pub fn retaining_text(mut self, retain: bool) -> Self {
+        self.retain = retain;
         self
     }
 
@@ -111,7 +119,7 @@ impl OwlFile {
         loop {
             match reader.next_event().await {
                 Ok(Some(event)) => {
-                    if let Err(error) = mapping.event(&event) {
+                    if let Err(error) = mapping.event(&event).await {
                         return Ok(Some(error.to_string()))
                     }
                 },
@@ -158,20 +166,58 @@ impl Collector for OwlFile {
         let mut contribution =
             RdfContribution::new(&self.input, &revision, self.content)?;
         while let Some(event) = reader.next_event().await? {
-            match mapping.event(&event)? {
-                Mapped::Quads(quads) => {
-                    for quad in quads {
-                        contribution.accept(stream, quad).await?;
+            match mapping.event(&event).await? {
+                Mapped::Triples(triples) => {
+                    // Every statement of the event is validated before the
+                    // first is written. bounded: one axiom's statements.
+                    let quads = triples
+                        .iter()
+                        .map(|triple| {
+                            TermBridge::quad_of_triple(
+                                triple,
+                                GraphName::DefaultGraph,
+                            )
+                        })
+                        .collect::<Result<Vec<_>, _>>();
+                    match quads {
+                        Ok(quads) => {
+                            for quad in quads {
+                                contribution.accept(stream, quad).await?;
+                            }
+                        },
+                        Err(error) => {
+                            issues
+                                .unmapped(
+                                    stream,
+                                    NotMapped::Unrepresentable(
+                                        error.to_string(),
+                                    ),
+                                )
+                                .await?;
+                        },
                     }
                 },
                 Mapped::Unmapped(unmapped) => {
-                    issues.unmapped(stream, unmapped).await?;
+                    issues.unmapped(stream, NotMapped::Owl(unmapped)).await?;
                 },
             }
         }
         drop(reader);
         contribution.finish(stream).await?;
         issues.finish(stream).await?;
+        if self.retain {
+            RetainedText::new(
+                &self.input,
+                raw_revision.trim_start_matches("owl-v1:"),
+            )
+            .write(
+                stream,
+                syntax.media_type(),
+                base.as_str(),
+                self.content,
+            )
+            .await?;
+        }
         anyhow::ensure!(
             raw_revision ==
                 observed.revision().replacen("rdf-v2:", "owl-v1:", 1),

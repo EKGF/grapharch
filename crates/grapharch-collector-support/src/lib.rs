@@ -8,4 +8,5 @@ pub mod hashing_reader;
 pub mod module_hints;
 pub mod rdf_contribution;
 pub mod reference_facts;
+pub mod retained_text;
 pub mod source;

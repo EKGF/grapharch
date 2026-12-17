@@ -220,7 +220,16 @@ pub async fn write(
             &mut files,
         )
         .await?;
-    let pages = PageWriter { plan, stage, catalog: &catalog, header: &header };
+    let ontology_downloads =
+        super::ontology_downloads::OntologyDownloads::read(plan, &catalog)
+            .await?;
+    let pages = PageWriter {
+        plan,
+        stage,
+        catalog: &catalog,
+        header: &header,
+        ontology_downloads: &ontology_downloads,
+    };
     let mut diagrams = false;
     let mut entries = Entries::new(plan).await?;
     // bounded: one page's selected fragments, never the complete site's bodies.
@@ -384,6 +393,7 @@ pub async fn write(
     artifacts.validate(
         files.len() - before_aliases + tab_files,
         cards,
+        ontology_downloads.published(),
         files.len(),
     )?;
     tracing::debug!(

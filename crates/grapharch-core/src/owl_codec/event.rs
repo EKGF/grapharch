@@ -5,7 +5,7 @@ use {
 };
 
 /// One event of an OWL 2 document, independent of its syntax.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OwlEvent {
     /// A prefix declaration, kept for writers.
     Prefix {

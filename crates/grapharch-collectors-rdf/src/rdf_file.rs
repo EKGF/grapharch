@@ -5,6 +5,7 @@ use {
     grapharch_collector_support::{
         hashing_reader::HashingReader,
         rdf_contribution::RdfContribution,
+        retained_text::RetainedText,
         source::{FileInput, MAX_RDF_BYTES},
     },
     grapharch_core::{
@@ -12,7 +13,6 @@ use {
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
         rdf_codec::{Head, QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
-        rdf_target::SourceText,
         writer::ContributionStream,
     },
     sha2::{Digest, Sha256},
@@ -98,34 +98,6 @@ impl RdfFile {
         }
     }
 
-    async fn retain(
-        &self,
-        stream: &mut ContributionStream,
-        format: RdfSyntax,
-        base: &str,
-        revision: &str,
-    ) -> Result<()> {
-        let bytes =
-            async_fs_io::read_bounded(&self.0.path, MAX_RDF_BYTES as usize)
-                .await?;
-        ensure!(
-            bytes.len() as u64 <= MAX_RDF_BYTES &&
-                format!("rdf-v2:{}", hex::encode(Sha256::digest(&bytes))) ==
-                    revision,
-            "RDF source changed during collection"
-        );
-        let text = String::from_utf8(bytes).map_err(|_| {
-            anyhow::anyhow!("a published RDF source must be UTF-8 text")
-        })?;
-        let processor = oxrdf::NamedNode::new(self.0.collector.as_str())?;
-        for quad in
-            SourceText::new(text, format.media_type(), base)?.quads(&processor)
-        {
-            stream.write(quad).await?;
-        }
-        Ok(())
-    }
-
     async fn digest(&self) -> Result<String> {
         let mut file = File::open(&self.0.path).await?;
         let mut buffer = [0; 16384];
@@ -203,8 +175,12 @@ impl Collector for RdfFile {
             anyhow::bail!("RDF source changed during collection");
         }
         if self.1 {
-            self.retain(stream, format, base.as_str(), &raw_revision)
-                .await?;
+            RetainedText::new(
+                &self.0,
+                raw_revision.trim_start_matches("rdf-v2:"),
+            )
+            .write(stream, format.media_type(), base.as_str(), self.2)
+            .await?;
         }
         Ok(revision)
     }

@@ -109,7 +109,8 @@ impl DataSources {
                     collector.as_str(),
                     path.clone(),
                 )
-                .await?,
+                .await?
+                .retaining_text(),
             ));
         }
         Ok(work)

@@ -18,10 +18,12 @@ use {
 /// What every authored page of one website shares.
 #[derive(Clone, Copy)]
 pub(super) struct PageWriter<'a> {
-    pub(super) plan:    &'a Plan,
-    pub(super) stage:   &'a Path,
-    pub(super) catalog: &'a Catalog,
-    pub(super) header:  &'a Header,
+    pub(super) plan:               &'a Plan,
+    pub(super) stage:              &'a Path,
+    pub(super) catalog:            &'a Catalog,
+    pub(super) header:             &'a Header,
+    pub(super) ontology_downloads:
+        &'a super::ontology_downloads::OntologyDownloads,
 }
 
 impl PageWriter<'_> {
@@ -35,7 +37,7 @@ impl PageWriter<'_> {
         files: &mut Vec<String>,
         tab_files: &mut usize,
     ) -> Result<()> {
-        let Self { plan, stage, catalog, header } = self;
+        let Self { plan, stage, catalog, header, ontology_downloads } = self;
         let page = catalog.page(id)?;
         let path = if page.asset {
             page.route.clone()
@@ -83,13 +85,24 @@ impl PageWriter<'_> {
                     plan, first, last, body,
                 )
                 .await?;
-            let content = markdown::render(
+            let mut content = markdown::render(
                 &contextual,
                 page,
                 catalog,
                 header.chrome.smart_symbols(),
             )
             .with_context(|| format!("failed to render {}", page.source))?;
+            // An ontology page publishes its file and serializations beside
+            // itself; only the page itself, not its tab variants, links them.
+            let mut alternates = String::new();
+            if let Some(published) = ontology_downloads
+                .publish(plan, catalog, page, stage)
+                .await?
+            {
+                content.html.push_str(&published.html);
+                alternates = published.head;
+                files.extend(published.files);
+            }
             let tabs = super::tab_routes::slugs(&content.html)
                 .with_context(|| page.source.clone())?;
             let metadata = header
@@ -101,7 +114,13 @@ impl PageWriter<'_> {
                 page,
                 content,
                 fragments.len(),
-                &Self::tab_head(&metadata, (!tabs.is_empty()).then_some("./")),
+                &format!(
+                    "{}{alternates}",
+                    Self::tab_head(
+                        &metadata,
+                        (!tabs.is_empty()).then_some("./")
+                    )
+                ),
                 files,
             )
             .await?;
@@ -167,7 +186,7 @@ impl PageWriter<'_> {
         extra_head: &str,
         files: &mut Vec<String>,
     ) -> Result<()> {
-        let Self { plan, stage, catalog, header } = self;
+        let Self { plan, stage, catalog, header, .. } = self;
         let id = &page.id;
         if page.route == grapharch_core::stable_route::SPECIFICATIONS &&
             id == &grapharch_core::dataset::identity("section-landing", &[

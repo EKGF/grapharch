@@ -9,6 +9,7 @@ mod reader;
 mod sniff;
 mod syntax;
 mod terms;
+mod writer;
 
 pub use {
     error::RdfCodecError,
@@ -16,6 +17,7 @@ pub use {
     sniff::{Head, SourceSyntax},
     syntax::{OwlSyntax, RdfSyntax},
     terms::TermBridge,
+    writer::RdfWriter,
 };
 
 #[cfg(test)]
