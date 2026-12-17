@@ -11,10 +11,10 @@ use {
         Collector,
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
+        rdf_codec::{Head, QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
         rdf_target::SourceText,
         writer::ContributionStream,
     },
-    oxrdfio::{RdfFormat, RdfParser},
     sha2::{Digest, Sha256},
     std::path::PathBuf,
     tokio::io::{AsyncReadExt, BufReader},
@@ -89,35 +89,56 @@ impl RdfFile {
         .await
     }
 
-    /// The first syntax error of the file, with its line, when it has one.
+    /// The syntax of the file, from its extension confirmed by its first
+    /// bytes.
+    async fn syntax(&self) -> Result<RdfSyntax> {
+        let head = Head::of_file(&self.0.path).await?;
+        match SourceSyntax::detect(&self.0.path, &head) {
+            Some(SourceSyntax::Rdf(syntax)) => Ok(syntax),
+            Some(SourceSyntax::Owl(syntax)) => {
+                anyhow::bail!(
+                    "{} is {syntax}, which the OWL Collector Suite reads",
+                    self.0.path.display()
+                )
+            },
+            None => {
+                anyhow::bail!(
+                    "unsupported RDF format: {}",
+                    self.0.path.display()
+                )
+            },
+        }
+    }
+
+    /// The first failure the document itself causes, when it has one.
     async fn syntax_error(
         &self,
-        format: RdfFormat,
+        syntax: RdfSyntax,
         base: &str,
-    ) -> Result<Option<(String, Option<u32>)>> {
+    ) -> Result<Option<String>> {
         let file = File::open(&self.0.path).await?;
-        let mut parser = RdfParser::from_format(format)
-            .with_base_iri(base)?
-            .for_tokio_async_reader(BufReader::new(file).take(MAX_RDF_BYTES));
-        while let Some(quad) = parser.next().await {
-            match quad {
-                Ok(_) => {},
-                Err(oxrdfio::RdfParseError::Syntax(error)) => {
-                    let line = error
-                        .location()
-                        .map(|range| range.start.line as u32 + 1);
-                    return Ok(Some((error.to_string(), line)))
+        let mut reader = QuadReader::new(
+            BufReader::new(file).take(MAX_RDF_BYTES),
+            syntax,
+            base,
+            bounds(),
+        )?;
+        loop {
+            match reader.next_quad().await {
+                Ok(Some(_)) => {},
+                Ok(None) => return Ok(None),
+                Err(error) if error.is_document_error() => {
+                    return Ok(Some(error.to_string()))
                 },
                 Err(error) => return Err(error.into()),
             }
         }
-        Ok(None)
     }
 
     async fn retain(
         &self,
         stream: &mut ContributionStream,
-        format: RdfFormat,
+        format: RdfSyntax,
         base: &str,
         revision: &str,
     ) -> Result<()> {
@@ -170,15 +191,7 @@ impl Collector for RdfFile {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let extension = self
-            .0
-            .path
-            .extension()
-            .and_then(|e| e.to_str())
-            .ok_or_else(|| anyhow::anyhow!("missing RDF format extension"))?;
-        let format = RdfFormat::from_extension(extension).ok_or_else(|| {
-            anyhow::anyhow!("unsupported RDF format: {extension}")
-        })?;
+        let format = self.syntax().await?;
         let raw_revision = self.digest().await?;
         let base = url::Url::from_file_path(
             async_fs_io::canonicalize(&self.0.path).await?,
@@ -186,14 +199,11 @@ impl Collector for RdfFile {
         .map_err(|_| anyhow::anyhow!("invalid source file URL"))?;
         let revision = format!("{raw_revision}:base:{base}");
         if self.2 &&
-            let Some((error, line)) =
+            let Some(error) =
                 self.syntax_error(format, base.as_str()).await?
         {
             let source = self.0.source()?;
-            let location = match line {
-                Some(line) => SourceLocation::line(source, line),
-                None => SourceLocation::file(source),
-            };
+            let location = SourceLocation::file(source);
             Observer {
                 project: self.0.project.as_str(),
                 processor: self.0.collector.as_str(),
@@ -209,7 +219,7 @@ impl Collector for RdfFile {
                     source,
                 )
                 .at(location)
-                .suggest("Fix the RDF syntax at the reported line"),
+                .suggest("Fix the reported RDF syntax error"),
             )
             .await?;
             return Ok(format!("{raw_revision}:skipped"))
@@ -223,20 +233,13 @@ impl Collector for RdfFile {
             self.0.source()?,
             &revision,
         );
-        let mut parser = RdfParser::from_format(format)
-            .with_base_iri(base.as_str())?
-            .for_tokio_async_reader(&mut observed);
+        let mut parser =
+            QuadReader::new(&mut observed, format, base.as_str(), bounds())?;
         let mut modules =
             grapharch_collector_support::module_hints::ModuleHints::default();
         // bounded: one entry per distinct undeclared GraphArch term.
         let mut unknown = std::collections::BTreeSet::new();
-        while let Some(quad) = parser.next().await {
-            let quad = match quad {
-                Ok(quad) => quad,
-                Err(error) => {
-                    return Err(error.into());
-                },
-            };
+        while let Some(quad) = parser.next_quad().await? {
             let quad = blanks.normalize(quad);
             // In content, a statement with an undeclared GraphArch term is
             // left out with one issue per term; in definitions it is fatal.
@@ -278,4 +281,12 @@ impl Collector for RdfFile {
         }
         Ok(revision)
     }
+}
+
+/// The codec bounds of one RDF source.
+fn bounds() -> ReadBounds {
+    ReadBounds::for_document(
+        std::num::NonZeroUsize::new(MAX_RDF_BYTES as usize)
+            .expect("the RDF byte limit is positive"),
+    )
 }

@@ -16,7 +16,14 @@ readable explanations from the supplied statements.
 
 ## File formats
 
-Directory and repository discovery currently selects:
+GraphArch reads RDF through the open-source Legra codecs: `rdf-line-codec`
+(N-Triples, N-Quads), `rdf-turtle-codec` (Turtle, TriG), `rdf-xml-codec`
+(RDF/XML), `rdf-jsonld-codec` (JSON-LD) and `rdf-rdfa-codec` (HTML+RDFa and
+XHTML+RDFa). Each reader streams one statement at a time with bounded token,
+depth and document sizes. Notation3 has no Legra codec and is still read by
+Oxigraph's N3 parser.
+
+Directory and repository discovery selects:
 
 | Serialization | Extension |
 | --- | --- |
@@ -25,12 +32,17 @@ Directory and repository discovery currently selects:
 | N-Triples | `.nt` |
 | N-Quads | `.nq` |
 | TriG | `.trig` |
+| JSON-LD | `.jsonld` |
 | Notation3 | `.n3` |
 
-The explicit RDF-file collector also accepts JSON-LD through `.jsonld` input.
-That does not make arbitrary JSON a documentable-record format, and automatic
-family/repository discovery currently uses the six extensions above. XML
-catalogue files are not treated as RDF source files.
+The extension selects the syntax, and the document's first bytes confirm it:
+an `.rdf` file whose root element is `html` is read as RDFa. An explicitly
+configured RDF file may also be `.owl` or `.xml` RDF/XML, `.json` JSON-LD with
+an `@context`, or an HTML (`.html`, `.htm`) or XHTML (`.xhtml`) page with
+RDFa; discovery does not scan HTML pages. An `.owl` file in an OWL 2
+structural syntax (OWL/XML, Functional or Manchester) is not RDF and is
+refused by the RDF file collector. JSON-LD remote contexts are never fetched.
+XML catalogue files are not treated as RDF source files.
 
 ## Describe what the source actually says
 

@@ -121,8 +121,11 @@ impl Location {
     async fn read(&self) -> Result<(String, Vec<u8>)> {
         match self {
             Self::Remote(url) => {
-                let (base, mut body) =
-                    http_rdf::get(url, RdfFormat::Turtle).await?;
+                let (base, mut body) = http_rdf::get(
+                    url,
+                    grapharch_core::rdf_codec::RdfSyntax::Turtle,
+                )
+                .await?;
                 let mut bytes = Vec::new();
                 while let Some(chunk) = body.next().await {
                     let chunk = chunk?;

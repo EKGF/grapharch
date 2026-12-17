@@ -1,0 +1,176 @@
+use {
+    super::*,
+    std::{collections::BTreeSet, num::NonZeroUsize, path::Path},
+};
+
+const BASE: &str = "https://example.org/doc";
+
+const TURTLE: &str = r#"@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<https://example.org/o> a owl:Ontology .
+<https://example.org/o#A> a owl:Class ; rdfs:label "A"@en ;
+  rdfs:subClassOf <https://example.org/o#B> .
+<https://example.org/o#B> a owl:Class ; rdfs:comment "B" .
+"#;
+
+const NTRIPLES: &str = r#"<https://example.org/o> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .
+<https://example.org/o#A> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://example.org/o#A> <http://www.w3.org/2000/01/rdf-schema#label> "A"@en .
+<https://example.org/o#A> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/o#B> .
+<https://example.org/o#B> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://example.org/o#B> <http://www.w3.org/2000/01/rdf-schema#comment> "B" .
+"#;
+
+const RDF_XML: &str = r#"<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:owl="http://www.w3.org/2002/07/owl#">
+  <owl:Ontology rdf:about="https://example.org/o"/>
+  <owl:Class rdf:about="https://example.org/o#A">
+    <rdfs:label xml:lang="en">A</rdfs:label>
+    <rdfs:subClassOf rdf:resource="https://example.org/o#B"/>
+  </owl:Class>
+  <owl:Class rdf:about="https://example.org/o#B">
+    <rdfs:comment>B</rdfs:comment>
+  </owl:Class>
+</rdf:RDF>
+"#;
+
+const JSON_LD: &str = r#"{
+  "@context": {
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#"
+  },
+  "@graph": [
+    {"@id": "https://example.org/o", "@type": "owl:Ontology"},
+    {"@id": "https://example.org/o#A", "@type": "owl:Class",
+     "rdfs:label": {"@value": "A", "@language": "en"},
+     "rdfs:subClassOf": {"@id": "https://example.org/o#B"}},
+    {"@id": "https://example.org/o#B", "@type": "owl:Class",
+     "rdfs:comment": "B"}
+  ]
+}"#;
+
+const HTML: &str = r#"<!DOCTYPE html>
+<html lang="en" prefix="owl: http://www.w3.org/2002/07/owl#">
+<head><title>o</title></head>
+<body>
+  <div about="https://example.org/o" typeof="owl:Ontology"></div>
+  <div about="https://example.org/o#A" typeof="owl:Class">
+    <span property="rdfs:label" lang="en">A</span>
+    <a rel="rdfs:subClassOf" href="https://example.org/o#B">B</a>
+  </div>
+  <div about="https://example.org/o#B" typeof="owl:Class">
+    <span property="rdfs:comment" lang="">B</span>
+  </div>
+</body>
+</html>
+"#;
+
+async fn read(text: &str, syntax: RdfSyntax) -> BTreeSet<String> {
+    let mut reader = QuadReader::new(
+        text.as_bytes(),
+        syntax,
+        BASE,
+        ReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+    )
+    .unwrap();
+    let mut quads = BTreeSet::new();
+    while let Some(quad) = reader.next_quad().await.unwrap() {
+        quads.insert(quad.to_string());
+    }
+    quads
+}
+
+#[tokio::test]
+async fn every_syntax_reads_the_same_graph() {
+    let expected = read(NTRIPLES, RdfSyntax::NTriples).await;
+    assert_eq!(expected.len(), 6);
+    assert_eq!(read(NTRIPLES, RdfSyntax::NQuads).await, expected);
+    assert_eq!(read(TURTLE, RdfSyntax::Turtle).await, expected);
+    assert_eq!(read(TURTLE, RdfSyntax::TriG).await, expected);
+    assert_eq!(read(TURTLE, RdfSyntax::N3).await, expected);
+    assert_eq!(read(RDF_XML, RdfSyntax::RdfXml).await, expected);
+    assert_eq!(read(JSON_LD, RdfSyntax::JsonLd).await, expected);
+    let html = read(HTML, RdfSyntax::HtmlRdfa).await;
+    for quad in &expected {
+        assert!(
+            html.contains(quad),
+            "HTML+RDFa misses {quad}: {html:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn invalid_documents_are_document_errors() {
+    let mut reader = QuadReader::new(
+        "<https://example.org/s> <https://example.org/p> .".as_bytes(),
+        RdfSyntax::Turtle,
+        BASE,
+        ReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+    )
+    .unwrap();
+    let error = reader.next_quad().await.unwrap_err();
+    assert!(error.is_document_error(), "{error}");
+}
+
+#[test]
+fn detection_sniffs_ambiguous_extensions() {
+    let detect = |name: &str, text: &str| {
+        SourceSyntax::detect(
+            Path::new(name),
+            &Head::from_bytes(text.as_bytes()),
+        )
+    };
+    assert_eq!(
+        detect("o.owl", RDF_XML),
+        Some(SourceSyntax::Rdf(RdfSyntax::RdfXml))
+    );
+    assert_eq!(
+        detect(
+            "o.owl",
+            r#"<?xml version="1.0"?><Ontology xmlns="http://www.w3.org/2002/07/owl#" ontologyIRI="https://example.org/o"/>"#
+        ),
+        Some(SourceSyntax::Owl(OwlSyntax::OwlXml))
+    );
+    assert_eq!(
+        detect("o.owl", "Prefix(:=<https://example.org/o#>)\nOntology(<https://example.org/o>)"),
+        Some(SourceSyntax::Owl(OwlSyntax::Functional))
+    );
+    assert_eq!(
+        detect("o.owl", "Prefix: : <https://example.org/o#>\nOntology: <https://example.org/o>"),
+        Some(SourceSyntax::Owl(OwlSyntax::Manchester))
+    );
+    assert_eq!(
+        detect("o.owl", TURTLE),
+        Some(SourceSyntax::Rdf(RdfSyntax::Turtle))
+    );
+    assert_eq!(
+        detect("o.json", JSON_LD),
+        Some(SourceSyntax::Rdf(RdfSyntax::JsonLd))
+    );
+    assert_eq!(detect("o.json", "{\"a\": 1}"), None);
+    assert_eq!(
+        detect("o.ttl", TURTLE),
+        Some(SourceSyntax::Rdf(RdfSyntax::Turtle))
+    );
+    assert_eq!(
+        detect("o.html", HTML),
+        Some(SourceSyntax::Rdf(RdfSyntax::HtmlRdfa))
+    );
+    assert_eq!(
+        detect(
+            "o.html",
+            r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"></html>"#
+        ),
+        Some(SourceSyntax::Rdf(RdfSyntax::XhtmlRdfa))
+    );
+    assert_eq!(
+        detect("o.ofn", ""),
+        Some(SourceSyntax::Owl(OwlSyntax::Functional))
+    );
+    assert_eq!(
+        detect("data", TURTLE),
+        Some(SourceSyntax::Rdf(RdfSyntax::Turtle))
+    );
+}

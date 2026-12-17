@@ -11,12 +11,17 @@ grapharch:
 
 The RDF File Collector is one capability with separate instances for individual
 source files. It retains assertions without needing a different collector type
-for every ontology or RDF resource kind. Explicit file collection supports
-Turtle, RDF/XML (`.rdf`), N-Triples, N-Quads, TriG, N3, and JSON-LD (`.jsonld`).
-Directory and repository discovery currently select the first six formats;
-JSON-LD needs explicit file collection or an explicitly configured source. Blank-node identities
+for every ontology or RDF resource kind. It reads Turtle, RDF/XML (`.rdf`,
+`.owl`), N-Triples, N-Quads, TriG, JSON-LD (`.jsonld`), HTML+RDFa and
+XHTML+RDFa through the Legra RDF codecs, and N3 through Oxigraph. The extension
+selects the syntax and the document's first bytes confirm it; see
+[RDF file formats](../features/sources/files/rdf.md#file-formats). Directory
+and repository discovery select Turtle, RDF/XML, N-Triples, N-Quads, TriG,
+JSON-LD and N3; HTML pages are read only as configured sources. Blank-node identities
 are normalised for source isolation, and source graph information is retained.
-Malformed input fails collection; imports are not fetched implicitly.
+Malformed input fails collection, or is skipped with an
+`invalid-rdf-file-skipped` quality issue when the file is content; imports
+are not fetched implicitly.
 
 ## What it documents
 

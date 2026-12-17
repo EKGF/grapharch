@@ -5,9 +5,9 @@ use {
     grapharch_core::{
         MAX_RDF_BYTES,
         namespace::{RDF_TYPE, term},
+        rdf_codec::{Head, QuadReader, ReadBounds, SourceSyntax},
     },
     oxrdf::{NamedNode, Term},
-    oxrdfio::{RdfFormat, RdfParser},
     std::{
         collections::BTreeSet,
         path::{Path, PathBuf},
@@ -67,11 +67,7 @@ impl DefinitionFiles {
                 path.display()
             );
             let path = path.clone();
-            let scanned = tokio::task::spawn_blocking(move || {
-                scan(&path, &bytes).map(|found| (path, found))
-            })
-            .await??;
-            if let (path, Some(projects)) = scanned {
+            if let Some(projects) = scan(&path, &bytes).await? {
                 let relative = grapharch_core::page::source_path(root, &path)?;
                 found.push(DefinitionFile { path, relative, projects });
             }
@@ -94,13 +90,15 @@ impl DefinitionFiles {
 
 /// The projects a definitions file declares, or `None` for a file that
 /// configures nothing.
-fn scan(path: &Path, bytes: &[u8]) -> Result<Option<BTreeSet<NamedNode>>> {
-    let format = RdfFormat::from_extension(
-        path.extension()
-            .and_then(|extension| extension.to_str())
-            .unwrap_or(""),
-    )
-    .with_context(|| format!("unsupported RDF format: {}", path.display()))?;
+async fn scan(
+    path: &Path,
+    bytes: &[u8],
+) -> Result<Option<BTreeSet<NamedNode>>> {
+    let Some(SourceSyntax::Rdf(format)) =
+        SourceSyntax::detect(path, &Head::from_bytes(bytes))
+    else {
+        anyhow::bail!("unsupported RDF format: {}", path.display())
+    };
     let base = url::Url::from_file_path(path).map_err(|_| {
         anyhow::anyhow!("invalid RDF file path {}", path.display())
     })?;
@@ -111,13 +109,24 @@ fn scan(path: &Path, bytes: &[u8]) -> Result<Option<BTreeSet<NamedNode>>> {
     let project: Term = term("Project").into();
     let mut definitions = false;
     let mut projects = BTreeSet::new();
-    for quad in RdfParser::from_format(format)
-        .with_base_iri(base.as_str())?
-        .for_reader(bytes)
-    {
+    let mut reader = QuadReader::new(
+        bytes,
+        format,
+        base.as_str(),
+        ReadBounds::for_document(
+            std::num::NonZeroUsize::new(MAX_RDF_BYTES as usize)
+                .context("the RDF byte limit is positive")?,
+        ),
+    )?;
+    loop {
         // A file that cannot be parsed configures nothing; as content it is
         // skipped with an invalid-rdf-file-skipped issue.
-        let Ok(quad) = quad else { return Ok(None) };
+        let quad = match reader.next_quad().await {
+            Ok(Some(quad)) => quad,
+            Ok(None) => break,
+            Err(error) if error.is_document_error() => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
         if quad.predicate.as_str() != RDF_TYPE ||
             !classes.contains(&quad.object)
         {

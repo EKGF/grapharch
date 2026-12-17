@@ -264,11 +264,7 @@ pub(super) async fn configuration(
     Ok(found)
 }
 pub(super) fn rdf(path: &Path) -> bool {
-    path.extension()
-        .and_then(|value| value.to_str())
-        .is_some_and(|value| {
-            matches!(value, "ttl" | "rdf" | "nt" | "nq" | "trig" | "n3")
-        })
+    grapharch_core::rdf_codec::RdfSyntax::discovered(path)
 }
 fn supported(path: &Path) -> bool {
     rdf(path) || path.extension().is_some_and(|value| value == "md")

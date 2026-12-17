@@ -11,10 +11,10 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
+        rdf_codec::{Head, QuadReader, ReadBounds, SourceSyntax},
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    oxrdfio::{RdfFormat, RdfParser},
     std::{
         path::{Path, PathBuf},
         sync::{Arc, atomic::AtomicBool},
@@ -535,9 +535,7 @@ fn scan_remote_selected(
 /// Whether `path` names an RDF file that source discovery collects.
 pub fn rdf_source(path: &Path) -> bool { supported(path) }
 pub fn supported(path: &Path) -> bool {
-    path.extension().and_then(|v| v.to_str()).is_some_and(|v| {
-        matches!(v, "ttl" | "rdf" | "nt" | "nq" | "trig" | "n3")
-    })
+    grapharch_core::rdf_codec::RdfSyntax::discovered(path)
 }
 fn public_repository_url(repository: &str) -> Result<url::Url> {
     let path = Path::new(repository);
@@ -662,14 +660,12 @@ impl Collector for GitRdfFile {
             Ok(std::mem::take(&mut object.data))
         })
         .await??;
-        let format = RdfFormat::from_extension(
-            Path::new(&self.relative)
-                .extension()
-                .unwrap()
-                .to_str()
-                .unwrap(),
-        )
-        .context("unsupported RDF blob format")?;
+        let Some(SourceSyntax::Rdf(format)) = SourceSyntax::detect(
+            Path::new(&self.relative),
+            &Head::from_bytes(&bytes),
+        ) else {
+            anyhow::bail!("unsupported RDF blob format: {}", self.relative)
+        };
         let revision = format!(
             "git-rdf-v2:{}:{}",
             self.revision.commit, self.blob
@@ -692,13 +688,19 @@ impl Collector for GitRdfFile {
                 stream.write(quad).await?;
             }
         }
-        let mut parser = RdfParser::from_format(format)
-            .with_base_iri(&self.base)?
-            .for_tokio_async_reader(bytes.as_slice());
+        let mut parser = QuadReader::new(
+            bytes.as_slice(),
+            format,
+            &self.base,
+            ReadBounds::for_document(
+                std::num::NonZeroUsize::new(MAX_RDF_BYTES as usize)
+                    .context("the RDF byte limit is positive")?,
+            ),
+        )?;
         let mut modules =
             grapharch_collector_support::module_hints::ModuleHints::default();
-        while let Some(quad) = parser.next().await {
-            let quad = blanks.normalize(quad?);
+        while let Some(quad) = parser.next_quad().await? {
+            let quad = blanks.normalize(quad);
             modules.observe(&quad)?;
             stream.write(quad).await?;
         }
