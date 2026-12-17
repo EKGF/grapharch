@@ -72,7 +72,7 @@ async fn assert_published(file: &str) -> Result<()> {
             "{name} is not linked"
         );
         assert!(
-            html.contains(&format!("<link rel=\"alternate\" type=\"")) &&
+            html.contains("<link rel=\"alternate\" type=\"") &&
                 html.contains(&format!("href=\"{name}\" title=")),
             "{name} is not announced"
         );

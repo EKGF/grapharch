@@ -354,7 +354,12 @@ async fn website_reference_compacts_dublin_core_and_renders_dates() -> Result<()
             let path = entry.path();
             if entry.file_type().await?.is_dir() {
                 pages.push(path);
-            } else if path.extension().is_some_and(|e| e == "html") {
+            } else if path.extension().is_some_and(|e| e == "html") &&
+                !path.file_name().is_some_and(|n| {
+                    n.to_string_lossy().starts_with("quality-issues")
+                })
+            {
+                // The quality pages quote full IRIs by design.
                 html.push_str(&tokio::fs::read_to_string(&path).await?);
             }
         }
