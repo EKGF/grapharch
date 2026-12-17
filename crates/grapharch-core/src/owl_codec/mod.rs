@@ -3,12 +3,16 @@
 //! event stream over the three readers.
 mod error;
 mod event;
+mod rdf_mapping;
 mod reader;
+mod writer;
 
 pub use {
     error::OwlCodecError,
     event::OwlEvent,
+    rdf_mapping::{Mapped, OwlToRdf, Unmapped},
     reader::{OwlReadBounds, OwlReader},
+    writer::OwlWriter,
 };
 
 #[cfg(test)]

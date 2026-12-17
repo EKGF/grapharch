@@ -15,6 +15,7 @@ homepage.workspace = true
 grapharch-core.workspace = true
 grapharch-render-engine.workspace = true
 grapharch-renderers-class-diagram.workspace = true
+grapharch-renderers-ontology-formats.workspace = true
 async-fs-io.workspace = true
 oxigraph.workspace = true
 oxrdf.workspace = true

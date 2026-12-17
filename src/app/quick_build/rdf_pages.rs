@@ -488,6 +488,23 @@ impl Context<'_> {
             },
             Placement::Schema => unreachable!("RDF files are not schemas"),
         };
+        if matches!(
+            (&placement, &source.model),
+            (
+                Placement::Model(_),
+                Some((ModelKind::Ontology, Some(_)))
+            )
+        ) && source.has_subjects() &&
+            !self.linked_vendored(relative)
+        {
+            // The website publishes the ontology's file, as collected, and
+            // its other serializations beside its page.
+            facts.push(quad(
+                &page,
+                "ontologyDownloadSource",
+                identity("quick-source", &[self.project.as_str(), relative]),
+            ));
+        }
         if matches!(placement, Placement::Model(_)) &&
             let Some(resolver) = self.routes.resolver(relative)
         {

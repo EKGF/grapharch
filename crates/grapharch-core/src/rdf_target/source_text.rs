@@ -24,7 +24,8 @@ pub struct SourceText {
 }
 
 impl SourceText {
-    fn id(processor: &NamedNode) -> NamedNode {
+    /// The node retaining the text of the collector use `processor`.
+    pub fn id(processor: &NamedNode) -> NamedNode {
         identity("rdf-source-text", &[processor.as_str()])
     }
 
@@ -66,6 +67,22 @@ impl SourceText {
                 Literal::new_simple_literal(&self.base).into(),
             ),
         ]
+    }
+
+    /// The text the collector use `processor` retained, if it retained one.
+    pub async fn retained(
+        view: &RevisionView,
+        processor: &NamedNode,
+    ) -> Result<Option<Self>> {
+        let id = Self::id(processor);
+        if !view.has_type(&id, "RdfSourceText").await? {
+            return Ok(None);
+        }
+        Ok(Some(Self::new(
+            view.text(&id, "body").await?,
+            &view.text(&id, "format").await?,
+            &view.text(&id, "baseIri").await?,
+        )?))
     }
 
     /// Read the text a collector use retained for an RDF target.

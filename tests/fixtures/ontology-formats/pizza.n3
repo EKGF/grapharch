@@ -9,6 +9,8 @@
     dct:description "A small ontology that every syntax publishes identically."@en ;
     owl:versionInfo "1.0" .
 
+dct:description a owl:AnnotationProperty .
+
 :Food a owl:Class ;
     rdfs:label "Food"@en .
 

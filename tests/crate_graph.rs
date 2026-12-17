@@ -24,6 +24,8 @@ use {
 /// - the OWL Class Diagram Renderer Suite is a fragment renderer embedded in
 ///   every Markdown rendering: the render engine's Markdown pipeline and the
 ///   Website, PDF and Bookshelf suites resolve class-diagram blocks with it;
+/// - the Website suite publishes each ontology page's file and its other
+///   serializations through the Ontology Formats Renderer Suite;
 /// - the Bookshelf suite composes each module book from the Specification
 ///   suite's pages and the PDF suite's Typst document.
 const SUITE_EDGES: &[(&str, &str)] = &[
@@ -62,6 +64,10 @@ const SUITE_EDGES: &[(&str, &str)] = &[
     (
         "grapharch-renderers-bookshelf",
         "grapharch-renderers-specification",
+    ),
+    (
+        "grapharch-renderers-website",
+        "grapharch-renderers-ontology-formats",
     ),
     (
         "grapharch-renderers-bookshelf",

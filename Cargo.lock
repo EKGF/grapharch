@@ -126,9 +126,9 @@ checksum = "7c02d123df017efcdfbd739ef81735b36c5ba83ec3c59c80a9d7ecc718f92e50"
 
 [[package]]
 name = "async-fs-io"
-version = "0.2.20"
+version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35531ed670a1bdee0668fb216a872565840e76ddc834d6caf5ba425119ed4e37"
+checksum = "8925762ce1081661b85db6f44b95f2bcbb4f04335245118dded2e9f335fa6c88"
 dependencies = [
  "fs2",
  "tempfile",
@@ -1923,7 +1923,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "647aa884e63e533c8f5dc32ee7f47a3ed3bc268abdb6ba0312168c238899cde0"
 dependencies = [
  "gix-hash",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "parking_lot 0.13.0",
 ]
 
@@ -1947,7 +1947,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23347fa4a29a440eebf045d0bc21da465c0dc70434c2a4bcdfcc658f16c9e27e"
 dependencies = [
  "bstr",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -1971,7 +1971,7 @@ dependencies = [
  "gix-traverse",
  "gix-utils",
  "gix-validate",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "itoa",
  "libc",
  "memmap2",
@@ -2317,7 +2317,7 @@ dependencies = [
  "gix-trace",
  "gix-utils",
  "gix-worktree",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "portable-atomic",
 ]
 
@@ -2520,7 +2520,7 @@ checksum = "d99fc21d493812643aae86d53b7bbd02f376434a90317e8a790bc209fdd6605e"
 dependencies = [
  "bytemuck",
  "foldhash",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "log",
  "peniko",
  "png",
@@ -2537,7 +2537,7 @@ checksum = "9ae2e3b09ea1cc45c994a405e4d4154901d4caa867d3e1be3a02be641f62fefa"
 dependencies = [
  "bytemuck",
  "foldhash",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "log",
  "peniko",
  "png",
@@ -2803,11 +2803,7 @@ dependencies = [
  "async-trait",
  "grapharch-collector-support",
  "grapharch-core",
- "iri-rfc3987",
- "owl-rdf-mapping",
- "owl-structural-model",
  "oxrdf",
- "rdf-structural-model",
  "tokio",
  "url",
 ]
@@ -2919,9 +2915,11 @@ dependencies = [
  "ignore",
  "image",
  "inference-engine",
+ "iri-namespace",
  "iri-rfc3987",
  "owl-functional-codec",
  "owl-manchester-codec",
+ "owl-rdf-mapping",
  "owl-structural-model",
  "owl-uml-class-diagram",
  "owl-uml-class-diagram-svg",
@@ -3172,6 +3170,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "grapharch-renderers-ontology-formats"
+version = "0.3.3"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "grapharch-core",
+ "iri-rfc3987",
+ "owl-rdf-mapping",
+ "oxrdf",
+ "rdf-structural-model",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "grapharch-renderers-pdf"
 version = "0.3.3"
 dependencies = [
@@ -3229,6 +3242,7 @@ dependencies = [
  "grapharch-core",
  "grapharch-render-engine",
  "grapharch-renderers-class-diagram",
+ "grapharch-renderers-ontology-formats",
  "hex",
  "html5ever",
  "oxigraph",
@@ -3315,9 +3329,9 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.17.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "allocator-api2",
  "equivalent",
@@ -4128,7 +4142,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "rayon",
  "serde",
  "serde_core",
@@ -4786,14 +4800,25 @@ dependencies = [
 
 [[package]]
 name = "owl-rdf-mapping"
-version = "0.0.21"
+version = "0.0.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adaddf23ebf3ab3ce5bedfe82f0ab0e58bf1dba5b7943b777da4b2fd220df3b9"
+checksum = "56ac7092ad98945f27b9095a60efcd9c22ac5c6a4bb0c7f43494abc840690d62"
 dependencies = [
+ "async-fs-io",
+ "blake3",
+ "ciborium",
+ "futures-core",
+ "futures-util",
+ "hashbrown 0.17.2",
  "iri-rfc3987",
  "owl-structural-model",
  "rdf-structural-model",
+ "serde",
+ "serde_bytes",
+ "sort-governor",
  "thiserror",
+ "tokio",
+ "uuid",
  "xsd-datatypes",
 ]
 
@@ -5646,9 +5671,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-rdfa-codec"
-version = "0.0.7"
+version = "0.0.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69f9a820c04e120c79503f953ae8917266a57850de660e1766cb4cedd6211166"
+checksum = "bc23494e4529cfe7d05ccf96845fae62d53d541a06420a0ab1173cc93428a74d"
 dependencies = [
  "html5ever",
  "iri-namespace",
@@ -6319,6 +6344,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_bytes"
+version = "0.11.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5d440709e79d88e51ac01c4b72fc6cb7314017bb7da9eeff678aa94c10e3ea8"
+dependencies = [
+ "serde",
+ "serde_core",
+]
+
+[[package]]
 name = "serde_core"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6626,6 +6661,23 @@ checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "sort-governor"
+version = "0.4.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "89e4d46ad701a53a0791dc4e36d5b5b1e31e1dd554dade96208fdb21e41d844c"
+dependencies = [
+ "async-fs-io",
+ "ciborium",
+ "futures-util",
+ "rhusky",
+ "serde",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -7988,7 +8040,7 @@ dependencies = [
  "bytemuck",
  "fearless_simd 0.4.1",
  "guillotiere",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "log",
  "peniko",
  "png",
@@ -8005,7 +8057,7 @@ dependencies = [
  "bytemuck",
  "fearless_simd 0.4.1",
  "guillotiere",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "log",
  "peniko",
  "png",
@@ -8038,7 +8090,7 @@ checksum = "6d8ded630e8316bb94a55881256506d1f3b9947b5f66db8a7d32ca7ba02decd0"
 dependencies = [
  "bytemuck",
  "glifo 0.1.1",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "png",
  "vello_common 0.0.8",
 ]
@@ -8053,7 +8105,7 @@ dependencies = [
  "fearless_simd 1.3.0",
  "fearless_simd_macros",
  "glifo 0.5.0",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "png",
  "vello_common 0.4.0",
 ]

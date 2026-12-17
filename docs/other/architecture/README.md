@@ -87,6 +87,7 @@ the kind, because themes recur across kinds:
 | HTML Renderer Suite | `grapharch-renderers-html` | One static HTML document of a publication's shared content |
 | PDF Renderer Suite | `grapharch-renderers-pdf` | The Typst document of a publication, its cover, software cover and document metadata |
 | RDF Renderer Suite | `grapharch-renderers-rdf` | One file per declared RDF format of an RDF target |
+| Ontology Formats Renderer Suite | `grapharch-renderers-ontology-formats` | Each ontology page's original file, byte for byte, and every RDF and OWL 2 serialization of it, published beside the page |
 | OWL Class Diagram Renderer Suite | `grapharch-renderers-class-diagram` | The fragment renderer that turns class-diagram blocks into linked HTML and Typst figures |
 | Bookshelf Renderer Suite | `grapharch-renderers-bookshelf` | Module books and the native book workers that compile them |
 

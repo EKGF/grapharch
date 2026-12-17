@@ -1,25 +1,26 @@
-<https://example.org/pizza> <http://www.w3.org/2002/07/owl#versionInfo> "1.0" <https://example.org/pizza> .
+<https://example.org/pizza#hasTopping> <http://www.w3.org/2000/01/rdf-schema#domain> <https://example.org/pizza#Pizza> <https://example.org/pizza> .
 <https://example.org/pizza#Food> <http://www.w3.org/2000/01/rdf-schema#label> "Food"@en <https://example.org/pizza> .
-<https://example.org/pizza#hasTopping> <http://www.w3.org/2000/01/rdf-schema#label> "has topping"@en <https://example.org/pizza> .
+<https://example.org/pizza#margherita> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://example.org/pizza#Pizza> <https://example.org/pizza> .
+<https://example.org/pizza#Pizza> <http://www.w3.org/2000/01/rdf-schema#label> "Pizza"@en <https://example.org/pizza> .
+<https://example.org/pizza#Pizza> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/pizza#Food> <https://example.org/pizza> .
+<https://example.org/pizza#Pizza> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> <https://example.org/pizza> .
 <https://example.org/pizza#calories> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#integer> <https://example.org/pizza> .
-<https://example.org/pizza#Topping> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> <https://example.org/pizza> .
-<https://example.org/pizza> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> <https://example.org/pizza> .
+<https://example.org/pizza#margherita> <https://example.org/pizza#calories> "800"^^<http://www.w3.org/2001/XMLSchema#integer> <https://example.org/pizza> .
+<https://example.org/pizza#calories> <http://www.w3.org/2000/01/rdf-schema#label> "calories"@en <https://example.org/pizza> .
+<https://example.org/pizza#margherita> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#NamedIndividual> <https://example.org/pizza> .
+<https://example.org/pizza#Pizza> <http://www.w3.org/2000/01/rdf-schema#comment> "A baked dish with toppings."@en <https://example.org/pizza> .
+<https://example.org/pizza#Topping> <http://www.w3.org/2000/01/rdf-schema#label> "Topping"@en <https://example.org/pizza> .
+<https://example.org/pizza#calories> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> <https://example.org/pizza> .
+<https://example.org/pizza> <http://www.w3.org/2002/07/owl#versionInfo> "1.0" <https://example.org/pizza> .
+<https://example.org/pizza#hasTopping> <http://www.w3.org/2000/01/rdf-schema#range> <https://example.org/pizza#Topping> <https://example.org/pizza> .
+<https://example.org/pizza#margherita> <http://www.w3.org/2000/01/rdf-schema#label> "Margherita"@en <https://example.org/pizza> .
+<https://example.org/pizza#calories> <http://www.w3.org/2000/01/rdf-schema#domain> <https://example.org/pizza#Food> <https://example.org/pizza> .
+<https://example.org/pizza> <http://purl.org/dc/terms/description> "A small ontology that every syntax publishes identically."@en <https://example.org/pizza> .
 <https://example.org/pizza#Topping> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/pizza#Food> <https://example.org/pizza> .
 <https://example.org/pizza#hasTopping> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> <https://example.org/pizza> .
 <https://example.org/pizza#Food> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> <https://example.org/pizza> .
-<https://example.org/pizza#Pizza> <http://www.w3.org/2000/01/rdf-schema#comment> "A baked dish with toppings."@en <https://example.org/pizza> .
-<https://example.org/pizza#Pizza> <http://www.w3.org/2000/01/rdf-schema#label> "Pizza"@en <https://example.org/pizza> .
-<https://example.org/pizza#margherita> <https://example.org/pizza#calories> "800"^^<http://www.w3.org/2001/XMLSchema#integer> <https://example.org/pizza> .
-<https://example.org/pizza#Pizza> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> <https://example.org/pizza> .
-<https://example.org/pizza#margherita> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#NamedIndividual> <https://example.org/pizza> .
-<https://example.org/pizza#margherita> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://example.org/pizza#Pizza> <https://example.org/pizza> .
-<https://example.org/pizza#margherita> <http://www.w3.org/2000/01/rdf-schema#label> "Margherita"@en <https://example.org/pizza> .
-<https://example.org/pizza#hasTopping> <http://www.w3.org/2000/01/rdf-schema#range> <https://example.org/pizza#Topping> <https://example.org/pizza> .
-<https://example.org/pizza#Pizza> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/pizza#Food> <https://example.org/pizza> .
-<https://example.org/pizza#Topping> <http://www.w3.org/2000/01/rdf-schema#label> "Topping"@en <https://example.org/pizza> .
-<https://example.org/pizza#calories> <http://www.w3.org/2000/01/rdf-schema#label> "calories"@en <https://example.org/pizza> .
-<https://example.org/pizza#calories> <http://www.w3.org/2000/01/rdf-schema#domain> <https://example.org/pizza#Food> <https://example.org/pizza> .
-<https://example.org/pizza> <http://purl.org/dc/terms/description> "A small ontology that every syntax publishes identically."@en <https://example.org/pizza> .
-<https://example.org/pizza#calories> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> <https://example.org/pizza> .
-<https://example.org/pizza#hasTopping> <http://www.w3.org/2000/01/rdf-schema#domain> <https://example.org/pizza#Pizza> <https://example.org/pizza> .
+<http://purl.org/dc/terms/description> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#AnnotationProperty> <https://example.org/pizza> .
 <https://example.org/pizza> <http://www.w3.org/2000/01/rdf-schema#label> "Pizza fixture"@en <https://example.org/pizza> .
+<https://example.org/pizza> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> <https://example.org/pizza> .
+<https://example.org/pizza#hasTopping> <http://www.w3.org/2000/01/rdf-schema#label> "has topping"@en <https://example.org/pizza> .
+<https://example.org/pizza#Topping> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> <https://example.org/pizza> .

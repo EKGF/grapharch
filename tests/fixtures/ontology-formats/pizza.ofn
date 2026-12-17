@@ -6,6 +6,7 @@ Annotation(rdfs:label "Pizza fixture"@en)
 Annotation(dct:description "A small ontology that every syntax publishes identically."@en)
 Annotation(owl:versionInfo "1.0")
 
+Declaration(AnnotationProperty(dct:description))
 Declaration(Class(:Food))
 Declaration(Class(:Pizza))
 Declaration(Class(:Topping))

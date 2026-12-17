@@ -3,11 +3,19 @@ use anyhow::{Result, ensure};
 pub(super) use grapharch_render_engine::artifact_budget::{
     ALIASES,
     ASSETS,
+    ONTOLOGY_DOWNLOAD_PAGES,
+    ONTOLOGY_DOWNLOADS_PER_PAGE,
     PAGES,
     PROJECTIONS,
     REPOSITORY_PAGES,
     SHELL,
 };
+// An ontology page's downloads, its original and one file per format,
+// always fit its allowance.
+const _: () = assert!(
+    grapharch_renderers_ontology_formats::DownloadFormat::ALL.len() <
+        ONTOLOGY_DOWNLOADS_PER_PAGE
+);
 pub(super) struct ArtifactBudget {
     selected: usize,
     pages:    usize,
@@ -37,8 +45,15 @@ impl ArtifactBudget {
         &self,
         aliases: usize,
         cards: usize,
+        downloads: usize,
         total: usize,
     ) -> Result<()> {
+        ensure!(
+            downloads <=
+                self.pages.min(ONTOLOGY_DOWNLOAD_PAGES) *
+                    ONTOLOGY_DOWNLOADS_PER_PAGE,
+            "website exceeds its ontology download budget"
+        );
         ensure!(
             cards <= self.pages + REPOSITORY_PAGES,
             "website exceeds its social card budget"
@@ -47,7 +62,7 @@ impl ArtifactBudget {
             aliases <= ALIASES,
             "website exceeds {ALIASES} route aliases"
         );
-        let semantic = self.selected + aliases + cards;
+        let semantic = self.selected + aliases + cards + downloads;
         let shell = total.checked_sub(semantic).ok_or_else(|| {
             anyhow::anyhow!("website artifact inventory omits selected content")
         })?;
@@ -68,12 +83,15 @@ mod tests {
         ArtifactBudget::new(210, 193, 193)?.validate(
             0,
             0,
+            0,
             210 + 193 + 193 + SHELL,
         )?;
         ArtifactBudget::new(PAGES, ASSETS, PROJECTIONS)?.validate(
             ALIASES,
             PAGES + REPOSITORY_PAGES,
-            PAGES +
+            ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE,
+            ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE +
+                PAGES +
                 ASSETS +
                 PROJECTIONS +
                 ALIASES +
@@ -93,9 +111,9 @@ mod tests {
         // the repository overview with its four topics, and the sidebar
         // script.
         let shell = 3 + 6 + 2 + 4 + 1 + 2 + 16 + 5 + 1;
-        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, shell)?;
+        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, 0, shell)?;
         // Every declared chapter may have a quality report of its own.
-        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, SHELL)
+        ArtifactBudget::new(0, 0, 0)?.validate(0, 0, 0, SHELL)
     }
     #[test]
     fn every_producer_keeps_its_existing_hard_bound() {
@@ -103,8 +121,10 @@ mod tests {
         assert!(ArtifactBudget::new(0, ASSETS + 1, 0).is_err());
         assert!(ArtifactBudget::new(0, 0, PROJECTIONS + 1).is_err());
         let budget = ArtifactBudget::new(1, 1, 1).unwrap();
-        assert!(budget.validate(ALIASES + 1, 0, ALIASES + 4).is_err());
-        assert!(budget.validate(0, 0, 3 + SHELL + 1).is_err());
-        assert!(budget.validate(0, 0, 2).is_err());
+        assert!(budget.validate(ALIASES + 1, 0, 0, ALIASES + 4).is_err());
+        assert!(budget.validate(0, 0, 0, 3 + SHELL + 1).is_err());
+        assert!(budget.validate(0, 0, 0, 2).is_err());
+        let downloads = ONTOLOGY_DOWNLOADS_PER_PAGE + 1;
+        assert!(budget.validate(0, 0, downloads, 3 + downloads).is_err());
     }
 }

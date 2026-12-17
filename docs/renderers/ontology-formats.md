@@ -1,0 +1,54 @@
+---
+title: Ontology formats
+parent: Renderers
+nav_order: 8
+permalink: /renderers/ontology-formats/
+grapharch:
+  subject: urn:grapharch:docs:renderers:ontology-formats
+---
+
+# Ontology formats
+
+Every ontology page of a website offers its ontology for download in every
+RDF and OWL 2 syntax. The original file is published byte for byte. Each
+other serialization is written beside it, in the page's own directory:
+
+| Format | Extension | Media type |
+| --- | --- | --- |
+| Turtle | `.ttl` | `text/turtle` |
+| RDF/XML | `.owl` and `.rdf` | `application/rdf+xml` |
+| N-Triples | `.nt` | `application/n-triples` |
+| N-Quads, for a source with named graphs | `.nq` | `application/n-quads` |
+| JSON-LD | `.jsonld` | `application/ld+json` |
+| OWL 2 Functional-Style Syntax | `.ofn` | `text/owl-functional` |
+| OWL 2 Manchester Syntax | `.omn` | `text/owl-manchester` |
+| OWL 2 XML Serialization | `.owx` | `application/owl+xml` |
+
+A format whose file name is the original's is the original itself. The page
+ends with a Downloads table that links each file with its media type, and
+the page's head lists every file as a `<link rel="alternate">`. A
+[host that negotiates content](../usage/static-hosting.md#rdf-files-and-content-negotiation)
+can then serve the file that a request's `Accept` header names.
+
+The Ontology Formats Renderer Suite (`grapharch-renderers-ontology-formats`)
+writes the files through the Legra codecs. RDF syntaxes are re-encoded
+statement by statement. The OWL 2 syntaxes meet RDF through
+`owl-rdf-mapping`:
+
+- An OWL original is mapped to RDF one axiom at a time.
+- An RDF original is reverse-mapped as a whole document, with the
+  declarations of every ontology on the website typing the entities a file
+  only uses.
+
+The collector retains the original's text in the knowledge graph, so the
+files are rebuilt from a restored graph without the source tree.
+
+## Quality issues
+
+| Code | When |
+| --- | --- |
+| `ontology-format-skipped` | A format cannot hold the ontology, and is left out with its reason. For example, the source holds named graphs that Turtle cannot carry, the RDF is not an OWL 2 ontology document (an undeclared property, a malformed restriction), or an OWL construct has no RDF mapping. |
+| `ontology-downloads-over-budget` | The website has more than 512 ontology pages; the pages beyond the first 512 publish no downloads. |
+| `ontology-original-not-retained` | The original was not retained as UTF-8 text, so nothing is published beside the page. |
+
+All three issues are warnings. The page is always published.

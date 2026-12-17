@@ -20,7 +20,3 @@ anyhow.workspace = true
 tokio.workspace = true
 url.workspace = true
 async-trait.workspace = true
-iri-rfc3987.workspace = true
-rdf-structural-model.workspace = true
-owl-structural-model.workspace = true
-owl-rdf-mapping.workspace = true

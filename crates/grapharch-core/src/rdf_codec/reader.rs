@@ -2,10 +2,10 @@
 //! codec for exactly one statement, so the caller's awaited write applies
 //! back-pressure all the way to the input.
 use {
-    super::{RdfCodecError, RdfSyntax, TermBridge, html_worker::HtmlWorker},
+    super::{RdfCodecError, RdfSyntax, TermBridge},
     iri_rfc3987::Iri,
-    oxrdf::{GraphName, Quad},
-    rdf_structural_model::DatasetItem,
+    oxrdf::Quad,
+    rdf_structural_model::{self as model, DatasetItem},
     std::num::NonZeroUsize,
     tokio::io::{AsyncRead, BufReader},
 };
@@ -44,7 +44,7 @@ enum Codec<R: AsyncRead + Unpin> {
     Turtle(Box<rdf_turtle_codec::TurtleReader<R>>),
     RdfXml(Box<rdf_xml_codec::RdfXmlReader<R>>),
     JsonLd(Box<rdf_jsonld_codec::JsonLdReader<R>>),
-    Html(Box<HtmlWorker<R>>),
+    Html(Box<rdf_rdfa_codec::HtmlReader<R>>),
     Xhtml(Box<rdf_rdfa_codec::XhtmlReader<R>>),
     N3(Box<oxrdfio::TokioAsyncReaderQuadParser<BufReader<R>>>),
 }
@@ -133,7 +133,9 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                 )
                 .with_blank_node_scope(scope);
                 if syntax == RdfSyntax::HtmlRdfa {
-                    Codec::Html(Box::new(HtmlWorker::spawn(input, config)?))
+                    Codec::Html(Box::new(rdf_rdfa_codec::HtmlReader::new(
+                        input, &config,
+                    )))
                 } else {
                     Codec::Xhtml(Box::new(rdf_rdfa_codec::XhtmlReader::new(
                         input, &config,
@@ -158,6 +160,38 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
     /// The next statement, or `None` at the end of the document. A failure
     /// is terminal.
     pub async fn next_quad(&mut self) -> Result<Option<Quad>, RdfCodecError> {
+        match self.next_statement().await? {
+            None => Ok(None),
+            Some(Statement::Model(quad)) => TermBridge::quad(&quad).map(Some),
+            Some(Statement::Dataset(quad)) => Ok(Some(quad)),
+        }
+    }
+
+    /// The next statement in the codecs' structural model, its blank nodes
+    /// in the scope of `bridge`, or `None` at the end of the document.
+    pub async fn next_model_quad(
+        &mut self,
+        bridge: &TermBridge,
+    ) -> Result<Option<model::Quad>, RdfCodecError> {
+        match self.next_statement().await? {
+            None => Ok(None),
+            Some(Statement::Model(quad)) => Ok(Some(quad)),
+            Some(Statement::Dataset(quad)) => {
+                bridge.model_quad(&quad).map(Some)
+            },
+        }
+    }
+
+    fn default_graph(triple: model::Triple) -> Statement {
+        Statement::Model(model::Quad::new(
+            triple,
+            model::GraphName::Default,
+        ))
+    }
+
+    async fn next_statement(
+        &mut self,
+    ) -> Result<Option<Statement>, RdfCodecError> {
         let syntax = self.syntax;
         let invalid = |error: &dyn std::fmt::Display| {
             RdfCodecError::invalid(syntax, error)
@@ -167,19 +201,14 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                 let next = if *quads {
                     line.next_nquad(records)
                         .await
-                        .map(|quad| quad.map(|quad| TermBridge::quad(&quad)))
+                        .map(|quad| quad.map(Statement::Model))
                 } else {
-                    line.next_ntriple(records).await.map(|triple| {
-                        triple.map(|triple| {
-                            TermBridge::quad_of_triple(
-                                &triple,
-                                GraphName::DefaultGraph,
-                            )
-                        })
-                    })
+                    line.next_ntriple(records)
+                        .await
+                        .map(|triple| triple.map(Self::default_graph))
                 };
                 match next {
-                    Ok(quad) => quad.transpose(),
+                    Ok(statement) => Ok(statement),
                     Err(rdf_line_codec::LineError::Record(
                         rdf_line_codec::RecordError::Io(error),
                     )) => Err(RdfCodecError::Io(error)),
@@ -190,7 +219,7 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                 loop {
                     match reader.next_item().await {
                         Ok(Some(DatasetItem::Quad(quad))) => {
-                            return TermBridge::quad(&quad).map(Some)
+                            return Ok(Some(Statement::Model(quad)))
                         },
                         // A declared, possibly empty, graph carries no
                         // statement.
@@ -205,16 +234,7 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
             },
             Codec::RdfXml(reader) => {
                 match reader.next_triple().await {
-                    Ok(triple) => {
-                        triple
-                            .map(|triple| {
-                                TermBridge::quad_of_triple(
-                                    &triple,
-                                    GraphName::DefaultGraph,
-                                )
-                            })
-                            .transpose()
-                    },
+                    Ok(triple) => Ok(triple.map(Self::default_graph)),
                     Err(rdf_xml_codec::Error::Io(error)) => {
                         Err(RdfCodecError::Io(std::io::Error::new(
                             error.kind(),
@@ -226,9 +246,7 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
             },
             Codec::JsonLd(reader) => {
                 match reader.next_quad().await {
-                    Ok(quad) => {
-                        quad.map(|quad| TermBridge::quad(&quad)).transpose()
-                    },
+                    Ok(quad) => Ok(quad.map(Statement::Model)),
                     Err(rdf_jsonld_codec::DecodeError::Io(error)) => {
                         Err(RdfCodecError::Io(error))
                     },
@@ -240,7 +258,7 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
             Codec::N3(parser) => {
                 match parser.next().await {
                     None => Ok(None),
-                    Some(Ok(quad)) => Ok(Some(quad)),
+                    Some(Ok(quad)) => Ok(Some(Statement::Dataset(quad))),
                     Some(Err(oxrdfio::RdfParseError::Io(error))) => {
                         Err(RdfCodecError::Io(error))
                     },
@@ -251,27 +269,26 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
     }
 
     fn rdfa(
-        next: Result<
-            Option<rdf_structural_model::Triple>,
-            rdf_rdfa_codec::Error,
-        >,
+        next: Result<Option<model::Triple>, rdf_rdfa_codec::Error>,
         syntax: RdfSyntax,
-    ) -> Result<Option<Quad>, RdfCodecError> {
+    ) -> Result<Option<Statement>, RdfCodecError> {
         match next {
-            Ok(triple) => {
-                triple
-                    .map(|triple| {
-                        TermBridge::quad_of_triple(
-                            &triple,
-                            GraphName::DefaultGraph,
-                        )
-                    })
-                    .transpose()
-            },
+            Ok(triple) => Ok(triple.map(Self::default_graph)),
             Err(rdf_rdfa_codec::Error::Io(error)) => {
                 Err(RdfCodecError::Io(error))
             },
             Err(error) => Err(RdfCodecError::invalid(syntax, error)),
         }
     }
+}
+
+/// One statement as its codec yields it: in the structural model, or, from
+/// the N3 parser, already a dataset quad.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one statement in flight from reader to caller, never stored"
+)]
+enum Statement {
+    Model(model::Quad),
+    Dataset(Quad),
 }

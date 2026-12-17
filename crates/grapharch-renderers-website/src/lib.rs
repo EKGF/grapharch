@@ -20,6 +20,7 @@ mod interactive_svg;
 mod markdown;
 mod metadata;
 mod navigation;
+mod ontology_downloads;
 mod page;
 mod page_regions;
 mod project;

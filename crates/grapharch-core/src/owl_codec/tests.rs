@@ -37,6 +37,6 @@ async fn every_owl_syntax_reads_the_fixture() {
                 .any(|event| matches!(event, OwlEvent::Ontology(_))),
             "{file}: {events:?}"
         );
-        assert_eq!(axioms, 21, "{file}: {events:#?}");
+        assert_eq!(axioms, 22, "{file}: {events:#?}");
     }
 }

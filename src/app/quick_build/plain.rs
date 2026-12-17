@@ -157,6 +157,7 @@ pub(super) async fn plain(
                         path.clone(),
                     )
                     .await?
+                    .retaining_text()
                     .content(),
                 ));
             }

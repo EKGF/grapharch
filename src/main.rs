@@ -24,9 +24,30 @@ async fn run() -> anyhow::Result<()> {
     }
 }
 
-#[tokio::main]
-async fn main() {
-    if let Err(e) = run().await {
+/// The stack of the thread that runs the build: its futures nest deeply,
+/// and the main thread of some platforms (Windows) holds only 1 MiB.
+const BUILD_STACK_BYTES: usize = 16 * 1024 * 1024;
+
+fn main() {
+    let thread = std::thread::Builder::new()
+        .name("grapharch".to_owned())
+        .stack_size(BUILD_STACK_BYTES)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .map_err(anyhow::Error::from)
+                .and_then(|runtime| runtime.block_on(run()))
+        });
+    let outcome = match thread {
+        Ok(handle) => {
+            handle
+                .join()
+                .unwrap_or_else(|_| Err(anyhow::anyhow!("the build panicked")))
+        },
+        Err(error) => Err(anyhow::Error::from(error)),
+    };
+    if let Err(e) = outcome {
         eprintln!("error: {e:#}");
         std::process::exit(1);
     }

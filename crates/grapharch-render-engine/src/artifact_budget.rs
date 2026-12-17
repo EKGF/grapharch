@@ -20,6 +20,11 @@ pub const SHELL: usize = 3 +
     16 +
     REPOSITORY_PAGES +
     1;
+/// Files an ontology page publishes beside itself: its original and one per
+/// other RDF and OWL 2 serialization.
+pub const ONTOLOGY_DOWNLOADS_PER_PAGE: usize = 10;
+/// Ontology pages that publish downloads; the full FIBO family has 296.
+pub const ONTOLOGY_DOWNLOAD_PAGES: usize = 512;
 pub const REPOSITORY_PAGES: usize =
     1 + grapharch_core::repository::topic::Topic::ALL.len();
 pub const MAX_ARTIFACTS: usize =
@@ -29,6 +34,7 @@ pub const MAX_ARTIFACTS: usize =
         PROJECTIONS +
         ALIASES +
         SHELL +
+        ONTOLOGY_DOWNLOAD_PAGES * ONTOLOGY_DOWNLOADS_PER_PAGE +
         PAGES +
         REPOSITORY_PAGES +
         2;
