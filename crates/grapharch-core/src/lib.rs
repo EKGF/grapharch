@@ -53,6 +53,7 @@ pub mod pdf_standard;
 pub mod plain_text;
 pub mod publication_inventory;
 pub mod publication_url;
+pub mod rdf_codec;
 pub mod rdf_list;
 pub mod rdf_target;
 pub mod reference;

@@ -17,10 +17,10 @@ use {
         Collector,
         SourceIdentity,
         diagnostic_graph::Observer,
+        rdf_codec::{QuadReader, RdfSyntax, ReadBounds},
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
-    oxrdfio::{RdfFormat, RdfParser},
     sha2::{Digest, Sha256},
     std::io::SeekFrom,
     tokio::io::{AsyncWriteExt, BufReader, BufWriter},
@@ -33,7 +33,7 @@ pub struct RdfUrl {
     project:   NamedNode,
     processor: NamedNode,
     url:       url::Url,
-    format:    RdfFormat,
+    format:    RdfSyntax,
     /// A verified local copy of the document, read instead of fetching it.
     copy:      Option<std::path::PathBuf>,
 }
@@ -57,7 +57,7 @@ pub fn checked_url(value: &str) -> Result<url::Url> {
 /// does not deliver the document fails with [`Unavailable`].
 pub async fn get(
     url: &url::Url,
-    format: RdfFormat,
+    format: RdfSyntax,
 ) -> Result<(
     url::Url,
     futures::stream::BoxStream<'static, Result<Vec<u8>>>,
@@ -96,7 +96,7 @@ pub async fn get(
         })?
         .to_str()?;
     ensure!(
-        RdfFormat::from_media_type(mime) == Some(format) ||
+        RdfSyntax::from_media_type(mime) == Some(format) ||
             matches!(
                 mime.split(';').next().unwrap_or(mime).trim(),
                 "text/plain" | "application/octet-stream"
@@ -130,7 +130,7 @@ impl RdfUrl {
         source: &str,
         mime: &str,
     ) -> Result<Self> {
-        let format = RdfFormat::from_media_type(mime).ok_or_else(|| {
+        let format = RdfSyntax::from_media_type(mime).ok_or_else(|| {
             anyhow::anyhow!("unsupported RDF URL media type {mime}")
         })?;
         Ok(Self {
@@ -205,11 +205,17 @@ impl Collector for RdfUrl {
             &revision,
         );
         let mut modules = ModuleHints::default();
-        let mut parser = RdfParser::from_format(self.format)
-            .with_base_iri(base.as_str())?
-            .for_tokio_async_reader(BufReader::new(spool));
-        while let Some(quad) = parser.next().await {
-            let quad = blanks.normalize(quad?);
+        let mut parser = QuadReader::new(
+            BufReader::new(spool),
+            self.format,
+            base.as_str(),
+            ReadBounds::for_document(
+                std::num::NonZeroUsize::new(MAX_BYTES as usize)
+                    .expect("the RDF URL byte limit is positive"),
+            ),
+        )?;
+        while let Some(quad) = parser.next_quad().await? {
+            let quad = blanks.normalize(quad);
             modules.observe(&quad)?;
             output.write(quad).await?;
         }

@@ -8,11 +8,11 @@ use {
     grapharch_core::{
         Collector,
         SourceIdentity,
+        rdf_codec::{QuadReader, RdfSyntax, ReadBounds},
         sparql::{HttpPolicy, endpoint, http_error, status},
         writer::ContributionStream,
     },
     oxrdf::{GraphName, NamedNode},
-    oxrdfio::{RdfFormat, RdfParser},
     serde::Deserialize,
     sha2::{Digest, Sha256},
     std::io::SeekFrom,
@@ -142,7 +142,7 @@ impl Collector for SparqlEndpointSource {
             .next()
             .unwrap()
             .trim();
-        let format = RdfFormat::from_media_type(mime).ok_or_else(|| {
+        let format = RdfSyntax::from_media_type(mime).ok_or_else(|| {
             anyhow::anyhow!(
                 "SPARQL source response is not a supported RDF serialization"
             )
@@ -193,11 +193,20 @@ impl Collector for SparqlEndpointSource {
             &self.config.endpoint,
             &revision,
         );
-        let mut parser = RdfParser::from_format(format)
-            .with_base_iri(&self.config.endpoint)?
-            .for_tokio_async_reader(tokio::io::BufReader::new(file));
-        while let Some(quad) = parser.next().await {
-            let mut quad = quad?;
+        let mut parser = QuadReader::new(
+            tokio::io::BufReader::new(file),
+            format,
+            &self.config.endpoint,
+            ReadBounds::for_document(
+                std::num::NonZeroUsize::new(
+                    usize::try_from(byte_limit).unwrap_or(usize::MAX),
+                )
+                .ok_or_else(|| {
+                    anyhow::anyhow!("SPARQL source byte limit must be positive")
+                })?,
+            ),
+        )?;
+        while let Some(mut quad) = parser.next_quad().await? {
             if quad.graph_name == GraphName::DefaultGraph &&
                 let Some(graph) = &self.config.source_graph
             {
