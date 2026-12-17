@@ -22,6 +22,7 @@ grapharch-collectors-data = { path = "crates/grapharch-collectors-data", version
 grapharch-collectors-diagram = { path = "crates/grapharch-collectors-diagram", version = "=0.3.2" }
 grapharch-collectors-image = { path = "crates/grapharch-collectors-image", version = "=0.3.2" }
 grapharch-collectors-markdown = { path = "crates/grapharch-collectors-markdown", version = "=0.3.2" }
+grapharch-collectors-owl = { path = "crates/grapharch-collectors-owl", version = "=0.3.2" }
 grapharch-collectors-people = { path = "crates/grapharch-collectors-people", version = "=0.3.2" }
 grapharch-collectors-rdf = { path = "crates/grapharch-collectors-rdf", version = "=0.3.2" }
 grapharch-collectors-repository = { path = "crates/grapharch-collectors-repository", version = "=0.3.2" }
@@ -60,6 +61,11 @@ rdf-turtle-codec = "0.0.5"
 rdf-xml-codec = "0.0.9"
 rdf-jsonld-codec = "0.0.1"
 rdf-rdfa-codec = "0.0.7"
+owl-structural-model = "2.3.32"
+owl-functional-codec = "0.0.4"
+owl-manchester-codec = "0.0.4"
+owl-xml-codec = "0.0.6"
+owl-rdf-mapping = "0.0.21"
 anyhow = "1.0.97"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -143,6 +149,7 @@ grapharch-collectors-data.workspace = true
 grapharch-collectors-diagram.workspace = true
 grapharch-collectors-image.workspace = true
 grapharch-collectors-markdown.workspace = true
+grapharch-collectors-owl.workspace = true
 grapharch-collectors-people.workspace = true
 grapharch-collectors-rdf.workspace = true
 grapharch-collectors-repository.workspace = true

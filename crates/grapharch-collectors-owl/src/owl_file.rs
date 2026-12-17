@@ -1,0 +1,182 @@
+//! One OWL 2 document in a structural syntax, mapped to RDF.
+use {
+    crate::{
+        diagnostics::OwlIssues,
+        mapping::{Mapped, OwlToRdf},
+    },
+    anyhow::Result,
+    async_fs_io::AsyncFile as File,
+    async_trait::async_trait,
+    grapharch_collector_support::{
+        hashing_reader::HashingReader,
+        rdf_contribution::RdfContribution,
+        source::{FileInput, MAX_RDF_BYTES},
+    },
+    grapharch_core::{
+        Collector,
+        owl_codec::{OwlReadBounds, OwlReader},
+        rdf_codec::{Head, OwlSyntax, SourceSyntax},
+        writer::ContributionStream,
+    },
+    std::{num::NonZeroUsize, path::PathBuf},
+    tokio::io::{AsyncRead, BufReader},
+};
+
+/// Collects one OWL Functional, Manchester or OWL/XML document. Each axiom
+/// is mapped to RDF on its own, so the document is never held whole.
+pub struct OwlFile {
+    input:   FileInput,
+    content: bool,
+}
+
+impl OwlFile {
+    /// Configure one OWL source.
+    pub fn new(project: &str, collector: &str, path: PathBuf) -> Result<Self> {
+        Ok(Self {
+            input:   FileInput::new(project, collector, path)?,
+            content: false,
+        })
+    }
+
+    /// A content file, not configuration: when it cannot be read it is
+    /// skipped with an `invalid-owl-file-skipped` quality issue instead of
+    /// failing the build.
+    pub fn as_content(mut self) -> Self {
+        self.content = true;
+        self
+    }
+
+    /// Whether a path names a document in an OWL structural syntax, from its
+    /// extension confirmed by its first bytes.
+    pub async fn reads(path: &std::path::Path) -> Result<bool> {
+        let head = Head::of_file(path).await?;
+        Ok(matches!(
+            SourceSyntax::detect(path, &head),
+            Some(SourceSyntax::Owl(_))
+        ))
+    }
+
+    async fn syntax(&self) -> Result<OwlSyntax> {
+        let head = Head::of_file(&self.input.path).await?;
+        match SourceSyntax::detect(&self.input.path, &head) {
+            Some(SourceSyntax::Owl(syntax)) => Ok(syntax),
+            Some(SourceSyntax::Rdf(syntax)) => {
+                anyhow::bail!(
+                    "{} is {syntax}, which the RDF Collector Suite reads",
+                    self.input.path.display()
+                )
+            },
+            None => {
+                anyhow::bail!(
+                    "unsupported OWL format: {}",
+                    self.input.path.display()
+                )
+            },
+        }
+    }
+
+    fn reader<R: AsyncRead + Unpin>(
+        input: R,
+        syntax: OwlSyntax,
+        base: &str,
+    ) -> Result<OwlReader<R>> {
+        Ok(OwlReader::new(
+            input,
+            syntax,
+            base,
+            OwlReadBounds::for_document(
+                NonZeroUsize::new(MAX_RDF_BYTES as usize)
+                    .ok_or_else(|| anyhow::anyhow!("zero OWL byte limit"))?,
+            ),
+        )?)
+    }
+
+    /// The document's revision: the digest of its bytes.
+    async fn digest(&self) -> Result<String> {
+        let file = File::open(&self.input.path).await?;
+        let mut observed = HashingReader::new(file, MAX_RDF_BYTES);
+        tokio::io::copy(&mut observed, &mut tokio::io::sink()).await?;
+        Ok(observed.revision().replacen("rdf-v2:", "owl-v1:", 1))
+    }
+
+    /// The first failure the document itself causes, when it has one.
+    async fn document_error(
+        &self,
+        syntax: OwlSyntax,
+        base: &str,
+    ) -> Result<Option<String>> {
+        let file = File::open(&self.input.path).await?;
+        let mut reader = Self::reader(BufReader::new(file), syntax, base)?;
+        let mut mapping = OwlToRdf::new(base);
+        loop {
+            match reader.next_event().await {
+                Ok(Some(event)) => {
+                    if let Err(error) = mapping.event(&event) {
+                        return Ok(Some(error.to_string()))
+                    }
+                },
+                Ok(None) => return Ok(None),
+                Err(error) if error.is_document_error() => {
+                    return Ok(Some(error.to_string()))
+                },
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Collector for OwlFile {
+    fn identity(&self) -> Result<grapharch_core::SourceIdentity<'_>> {
+        self.input.identity()
+    }
+
+    async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
+        let syntax = self.syntax().await?;
+        let raw_revision = self.digest().await?;
+        let base = url::Url::from_file_path(
+            async_fs_io::canonicalize(&self.input.path).await?,
+        )
+        .map_err(|_| anyhow::anyhow!("invalid source file URL"))?;
+        let revision = format!("{raw_revision}:base:{base}");
+        let mut issues = OwlIssues::new(&self.input);
+        // A content document that cannot be read contributes nothing but
+        // its issue: no statement is written before the whole document has
+        // been read once.
+        if self.content &&
+            let Some(error) =
+                self.document_error(syntax, base.as_str()).await?
+        {
+            issues.invalid(stream, &error).await?;
+            return Ok(format!("{raw_revision}:skipped"))
+        }
+        let file = File::open(&self.input.path).await?;
+        let mut observed =
+            HashingReader::new(BufReader::new(file), MAX_RDF_BYTES);
+        let mut reader = Self::reader(&mut observed, syntax, base.as_str())?;
+        let mut mapping = OwlToRdf::new(base.as_str());
+        let mut contribution =
+            RdfContribution::new(&self.input, &revision, self.content)?;
+        while let Some(event) = reader.next_event().await? {
+            match mapping.event(&event)? {
+                Mapped::Quads(quads) => {
+                    for quad in quads {
+                        contribution.accept(stream, quad).await?;
+                    }
+                },
+                Mapped::Unmapped(unmapped) => {
+                    issues.unmapped(stream, unmapped).await?;
+                },
+            }
+        }
+        drop(reader);
+        contribution.finish(stream).await?;
+        issues.finish(stream).await?;
+        anyhow::ensure!(
+            raw_revision ==
+                observed.revision().replacen("rdf-v2:", "owl-v1:", 1),
+            "OWL source changed during collection"
+        );
+        Ok(revision)
+    }
+}

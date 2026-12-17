@@ -1,7 +1,7 @@
 ---
 title: RDF URL
 parent: Collectors
-nav_order: 2
+nav_order: 3
 permalink: /collectors/rdf-urls/
 grapharch:
   subject: urn:grapharch:docs:collectors:rdf-urls

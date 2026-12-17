@@ -1,7 +1,7 @@
 ---
 title: PlantUML Diagrams
 parent: Collectors
-nav_order: 12
+nav_order: 13
 permalink: /collectors/plantuml/
 grapharch:
   subject: urn:grapharch:docs:collectors:plantuml

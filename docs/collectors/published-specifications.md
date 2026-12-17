@@ -1,7 +1,7 @@
 ---
 title: Published W3C Specification
 parent: Collectors
-nav_order: 6
+nav_order: 7
 permalink: /collectors/published-specifications/
 grapharch:
   subject: urn:grapharch:docs:collectors:published-specifications

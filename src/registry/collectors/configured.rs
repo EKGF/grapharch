@@ -5,6 +5,7 @@ use {
     grapharch_collector_scanner::git,
     grapharch_collectors_diagram as diagram,
     grapharch_collectors_markdown as markdown,
+    grapharch_collectors_owl::OwlFile,
     grapharch_collectors_rdf::{RdfFile, RdfUrl},
     grapharch_collectors_repository::repository_publications,
     grapharch_core::{
@@ -144,28 +145,19 @@ pub async fn collect(
                 )
             },
             CollectorKind::RdfFile => {
-                let relative = Path::new(&source);
-                ensure!(
-                    !source.is_empty() &&
-                        relative.components().all(|part| {
-                            matches!(part, Component::Normal(_))
-                        }),
-                    "configured RDF source must be relative without traversal"
-                );
-                let path = async_fs_io::canonicalize(root.join(relative))
-                    .await
-                    .with_context(|| {
-                        format!("configured RDF source {source}")
-                    })?;
-                ensure!(
-                    path.starts_with(root),
-                    "configured RDF source escapes documentation root"
-                );
+                let path = local_source(root, &source, "RDF").await?;
                 // An RDF renderer target publishes the source's exact text.
                 let retain = view.is_object_of("rdfSource", processor).await?;
                 Arc::new(
                     RdfFile::new(project, processor.as_str(), path)?
                         .retaining_text(retain)
+                        .as_content(),
+                )
+            },
+            CollectorKind::OwlFile => {
+                let path = local_source(root, &source, "OWL").await?;
+                Arc::new(
+                    OwlFile::new(project, processor.as_str(), path)?
                         .as_content(),
                 )
             },
@@ -245,4 +237,28 @@ impl Collector for GitRdfDependency {
             .produce(output)
             .await
     }
+}
+
+/// A configured local source file beneath the documentation root.
+async fn local_source(
+    root: &Path,
+    source: &str,
+    kind: &str,
+) -> Result<std::path::PathBuf> {
+    let relative = Path::new(source);
+    ensure!(
+        !source.is_empty() &&
+            relative
+                .components()
+                .all(|part| matches!(part, Component::Normal(_))),
+        "configured {kind} source must be relative without traversal"
+    );
+    let path = async_fs_io::canonicalize(root.join(relative))
+        .await
+        .with_context(|| format!("configured {kind} source {source}"))?;
+    ensure!(
+        path.starts_with(root),
+        "configured {kind} source escapes documentation root"
+    );
+    Ok(path)
 }

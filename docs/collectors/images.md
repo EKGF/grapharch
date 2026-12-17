@@ -1,7 +1,7 @@
 ---
 title: Image
 parent: Collectors
-nav_order: 8
+nav_order: 9
 permalink: /collectors/images/
 grapharch:
   subject: urn:grapharch:docs:collectors:images

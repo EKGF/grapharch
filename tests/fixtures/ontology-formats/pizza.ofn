@@ -1,0 +1,32 @@
+Prefix(:=<https://example.org/pizza#>)
+Prefix(dct:=<http://purl.org/dc/terms/>)
+
+Ontology(<https://example.org/pizza>
+Annotation(rdfs:label "Pizza fixture"@en)
+Annotation(dct:description "A small ontology that every syntax publishes identically."@en)
+Annotation(owl:versionInfo "1.0")
+
+Declaration(Class(:Food))
+Declaration(Class(:Pizza))
+Declaration(Class(:Topping))
+Declaration(ObjectProperty(:hasTopping))
+Declaration(DataProperty(:calories))
+Declaration(NamedIndividual(:margherita))
+
+AnnotationAssertion(rdfs:label :Food "Food"@en)
+AnnotationAssertion(rdfs:label :Pizza "Pizza"@en)
+AnnotationAssertion(rdfs:comment :Pizza "A baked dish with toppings."@en)
+AnnotationAssertion(rdfs:label :Topping "Topping"@en)
+AnnotationAssertion(rdfs:label :hasTopping "has topping"@en)
+AnnotationAssertion(rdfs:label :calories "calories"@en)
+AnnotationAssertion(rdfs:label :margherita "Margherita"@en)
+
+SubClassOf(:Pizza :Food)
+SubClassOf(:Topping :Food)
+ObjectPropertyDomain(:hasTopping :Pizza)
+ObjectPropertyRange(:hasTopping :Topping)
+DataPropertyDomain(:calories :Food)
+DataPropertyRange(:calories xsd:integer)
+ClassAssertion(:Pizza :margherita)
+DataPropertyAssertion(:calories :margherita "800"^^xsd:integer)
+)

@@ -1,7 +1,7 @@
 ---
 title: Repository Scanners
 parent: Usage
-nav_order: 14
+nav_order: 15
 permalink: /collectors/repositories/
 grapharch:
   subject: urn:grapharch:docs:collectors:repositories

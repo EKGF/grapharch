@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+     xml:base="https://example.org/pizza"
+     ontologyIRI="https://example.org/pizza">
+    <Prefix name="" IRI="https://example.org/pizza#"/>
+    <Prefix name="owl" IRI="http://www.w3.org/2002/07/owl#"/>
+    <Prefix name="rdfs" IRI="http://www.w3.org/2000/01/rdf-schema#"/>
+    <Prefix name="xsd" IRI="http://www.w3.org/2001/XMLSchema#"/>
+    <Prefix name="dct" IRI="http://purl.org/dc/terms/"/>
+    <Annotation>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <Literal xml:lang="en">Pizza fixture</Literal>
+    </Annotation>
+    <Annotation>
+        <AnnotationProperty abbreviatedIRI="dct:description"/>
+        <Literal xml:lang="en">A small ontology that every syntax publishes identically.</Literal>
+    </Annotation>
+    <Annotation>
+        <AnnotationProperty abbreviatedIRI="owl:versionInfo"/>
+        <Literal>1.0</Literal>
+    </Annotation>
+    <Declaration><Class abbreviatedIRI=":Food"/></Declaration>
+    <Declaration><Class abbreviatedIRI=":Pizza"/></Declaration>
+    <Declaration><Class abbreviatedIRI=":Topping"/></Declaration>
+    <Declaration><ObjectProperty abbreviatedIRI=":hasTopping"/></Declaration>
+    <Declaration><DataProperty abbreviatedIRI=":calories"/></Declaration>
+    <Declaration><NamedIndividual abbreviatedIRI=":margherita"/></Declaration>
+    <SubClassOf><Class abbreviatedIRI=":Pizza"/><Class abbreviatedIRI=":Food"/></SubClassOf>
+    <SubClassOf><Class abbreviatedIRI=":Topping"/><Class abbreviatedIRI=":Food"/></SubClassOf>
+    <ObjectPropertyDomain><ObjectProperty abbreviatedIRI=":hasTopping"/><Class abbreviatedIRI=":Pizza"/></ObjectPropertyDomain>
+    <ObjectPropertyRange><ObjectProperty abbreviatedIRI=":hasTopping"/><Class abbreviatedIRI=":Topping"/></ObjectPropertyRange>
+    <DataPropertyDomain><DataProperty abbreviatedIRI=":calories"/><Class abbreviatedIRI=":Food"/></DataPropertyDomain>
+    <DataPropertyRange><DataProperty abbreviatedIRI=":calories"/><Datatype abbreviatedIRI="xsd:integer"/></DataPropertyRange>
+    <ClassAssertion><Class abbreviatedIRI=":Pizza"/><NamedIndividual abbreviatedIRI=":margherita"/></ClassAssertion>
+    <DataPropertyAssertion><DataProperty abbreviatedIRI=":calories"/><NamedIndividual abbreviatedIRI=":margherita"/><Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">800</Literal></DataPropertyAssertion>
+    <AnnotationAssertion><AnnotationProperty abbreviatedIRI="rdfs:label"/><AbbreviatedIRI>:Food</AbbreviatedIRI><Literal xml:lang="en">Food</Literal></AnnotationAssertion>
+    <AnnotationAssertion><AnnotationProperty abbreviatedIRI="rdfs:label"/><AbbreviatedIRI>:Pizza</AbbreviatedIRI><Literal xml:lang="en">Pizza</Literal></AnnotationAssertion>
+    <AnnotationAssertion><AnnotationProperty abbreviatedIRI="rdfs:comment"/><AbbreviatedIRI>:Pizza</AbbreviatedIRI><Literal xml:lang="en">A baked dish with toppings.</Literal></AnnotationAssertion>
+    <AnnotationAssertion><AnnotationProperty abbreviatedIRI="rdfs:label"/><AbbreviatedIRI>:Topping</AbbreviatedIRI><Literal xml:lang="en">Topping</Literal></AnnotationAssertion>
+    <AnnotationAssertion><AnnotationProperty abbreviatedIRI="rdfs:label"/><AbbreviatedIRI>:hasTopping</AbbreviatedIRI><Literal xml:lang="en">has topping</Literal></AnnotationAssertion>
+    <AnnotationAssertion><AnnotationProperty abbreviatedIRI="rdfs:label"/><AbbreviatedIRI>:calories</AbbreviatedIRI><Literal xml:lang="en">calories</Literal></AnnotationAssertion>
+    <AnnotationAssertion><AnnotationProperty abbreviatedIRI="rdfs:label"/><AbbreviatedIRI>:margherita</AbbreviatedIRI><Literal xml:lang="en">Margherita</Literal></AnnotationAssertion>
+</Ontology>

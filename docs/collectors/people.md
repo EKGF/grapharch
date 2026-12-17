@@ -1,7 +1,7 @@
 ---
 title: Publication People
 parent: Collectors
-nav_order: 15
+nav_order: 16
 permalink: /collectors/people/
 grapharch:
   subject: urn:grapharch:docs:collectors:people

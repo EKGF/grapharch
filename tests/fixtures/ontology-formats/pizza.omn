@@ -1,0 +1,38 @@
+Prefix: : <https://example.org/pizza#>
+Prefix: owl: <http://www.w3.org/2002/07/owl#>
+Prefix: rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+Prefix: xsd: <http://www.w3.org/2001/XMLSchema#>
+Prefix: dct: <http://purl.org/dc/terms/>
+
+Ontology: <https://example.org/pizza>
+
+    Annotations:
+        rdfs:label "Pizza fixture"@en,
+        dct:description "A small ontology that every syntax publishes identically."@en,
+        owl:versionInfo "1.0"
+
+Class: :Food
+    Annotations: rdfs:label "Food"@en
+
+Class: :Pizza
+    Annotations: rdfs:label "Pizza"@en, rdfs:comment "A baked dish with toppings."@en
+    SubClassOf: :Food
+
+Class: :Topping
+    Annotations: rdfs:label "Topping"@en
+    SubClassOf: :Food
+
+ObjectProperty: :hasTopping
+    Annotations: rdfs:label "has topping"@en
+    Domain: :Pizza
+    Range: :Topping
+
+DataProperty: :calories
+    Annotations: rdfs:label "calories"@en
+    Domain: :Food
+    Range: xsd:integer
+
+Individual: :margherita
+    Annotations: rdfs:label "Margherita"@en
+    Types: :Pizza
+    Facts: :calories "800"^^xsd:integer

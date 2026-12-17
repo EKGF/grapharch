@@ -1,7 +1,7 @@
 ---
 title: SPARQL Endpoint
 parent: Collectors
-nav_order: 5
+nav_order: 6
 permalink: /collectors/sparql-endpoints/
 grapharch:
   subject: urn:grapharch:docs:collectors:sparql-endpoints
