@@ -38,7 +38,7 @@
 <https://ekgf.org/ontology/grapharch>
     owl:imports <https://ekgf.org/ontology/grapharch/reasoning> .
 
-<https://ekgf.org/> rdfs:label "Enterprise Knowledge Graph Forum"@en .
+<https://ekgf.org/> a owl:NamedIndividual ; rdfs:label "Enterprise Knowledge Graph Forum"@en .
 
 # Classes
 
@@ -1713,7 +1713,7 @@ ga:PdfStandard a owl:Class ;
     skos:definition "A PDF conformance standard that a publication profile can require of every PDF it produces, enforced while each PDF is exported."@en ;
     dct:description "A PDF conformance standard that a publication profile can require of every PDF it produces, enforced while each PDF is exported."@en .
 
-ga:PdfUa1 a ga:PdfStandard ;
+ga:PdfUa1 a owl:NamedIndividual, ga:PdfStandard ;
     rdfs:label "PDF/UA-1"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "ISO 14289-1 universal accessibility conformance for tagged PDF, identified in the XMP metadata of each conforming PDF as PDF/UA part 1."@en ;
@@ -2153,11 +2153,12 @@ ga:navigationParentPath a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 ga:ontologyDownloadSource a owl:ObjectProperty ;
-    rdfs:label "Ontology source"@en ;
+    rdfs:label "Ontology download source"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Names the collector use whose retained original file the website publishes beside an ontology page, with every RDF and OWL 2 serialization of it."@en ;
     dct:description "Names the collector use whose retained original file the website publishes beside an ontology page, with every RDF and OWL 2 serialization of it."@en ;
-    rdfs:domain ga:Page .
+    rdfs:domain ga:Page ;
+    rdfs:range rdfs:Resource .
 
 ga:routeAlias a owl:DatatypeProperty ;
     rdfs:label "Published route alias"@en ;
@@ -3226,73 +3227,73 @@ ga:CoverElement a owl:Class ;
     skos:definition "The kind of target identity value, rule or space that a cover block places on the cover."@en ;
     dct:description "The kind of target identity value, rule or space that a cover block places on the cover."@en .
 
-ga:CoverSpace a ga:CoverElement ;
+ga:CoverSpace a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover space"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Vertical space of the block ga:space, placed by a cover block."@en ;
     dct:description "Vertical space of the block ga:space, placed by a cover block."@en .
 
-ga:CoverPublisher a ga:CoverElement ;
+ga:CoverPublisher a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover publisher"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The publishing authority name, placed by a cover block."@en ;
     dct:description "The publishing authority name, placed by a cover block."@en .
 
-ga:CoverLogo a ga:CoverElement ;
+ga:CoverLogo a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover logo"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The publishing authority ga:logo at the block height, placed by a cover block."@en ;
     dct:description "The publishing authority ga:logo at the block height, placed by a cover block."@en .
 
-ga:CoverDate a ga:CoverElement ;
+ga:CoverDate a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover date"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The target ga:publicationDate in the block date format, placed by a cover block."@en ;
     dct:description "The target ga:publicationDate in the block date format, placed by a cover block."@en .
 
-ga:CoverTitle a ga:CoverElement ;
+ga:CoverTitle a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover title"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The document title, placed by a cover block."@en ;
     dct:description "The document title, placed by a cover block."@en .
 
-ga:CoverSubtitle a ga:CoverElement ;
+ga:CoverSubtitle a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover subtitle"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The target ga:subtitle when one is declared, placed by a cover block."@en ;
     dct:description "The target ga:subtitle when one is declared, placed by a cover block."@en .
 
-ga:CoverVersion a ga:CoverElement ;
+ga:CoverVersion a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover version"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The target ga:releaseVersion inserted into the block text pattern, placed by a cover block."@en ;
     dct:description "The target ga:releaseVersion inserted into the block text pattern, placed by a cover block."@en .
 
-ga:CoverRule a ga:CoverElement ;
+ga:CoverRule a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover rule"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A horizontal rule with the block stroke, colour and width, placed by a cover block."@en ;
     dct:description "A horizontal rule with the block stroke, colour and width, placed by a cover block."@en .
 
-ga:CoverBar a ga:CoverElement ;
+ga:CoverBar a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover bar"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A short filled bar with the block width, height and colour, placed by a cover block."@en ;
     dct:description "A short filled bar with the block width, height and colour, placed by a cover block."@en .
 
-ga:CoverRows a ga:CoverElement ;
+ga:CoverRows a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover rows"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The ordered ga:metadataRow labels and values of the target, placed by a cover block."@en ;
     dct:description "The ordered ga:metadataRow labels and values of the target, placed by a cover block."@en .
 
-ga:CoverSummary a ga:CoverElement ;
+ga:CoverSummary a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover summary"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The renderer publication summary of status, release and description, placed by a cover block."@en ;
     dct:description "The renderer publication summary of status, release and description, placed by a cover block."@en .
 
-ga:CoverText a ga:CoverElement ;
+ga:CoverText a owl:NamedIndividual, ga:CoverElement ;
     rdfs:label "Cover text"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Fixed text supplied by the theme in ga:coverText, placed by a cover block."@en ;
@@ -3304,19 +3305,19 @@ ga:DateFormat a owl:Class ;
     skos:definition "A way of writing a publication date on a cover, such as month and year."@en ;
     dct:description "A way of writing a publication date on a cover, such as month and year."@en .
 
-ga:MonthYearDate a ga:DateFormat ;
+ga:MonthYearDate a owl:NamedIndividual, ga:DateFormat ;
     rdfs:label "Month and year"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Writes a date as its English month and year, for example March 2026."@en ;
     dct:description "Writes a date as its English month and year, for example March 2026."@en .
 
-ga:DayMonthYearDate a ga:DateFormat ;
+ga:DayMonthYearDate a owl:NamedIndividual, ga:DateFormat ;
     rdfs:label "Day, month and year"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Writes a date as day, English month and year, for example 31 March 2026."@en ;
     dct:description "Writes a date as day, English month and year, for example 31 March 2026."@en .
 
-ga:IsoDate a ga:DateFormat ;
+ga:IsoDate a owl:NamedIndividual, ga:DateFormat ;
     rdfs:label "ISO date"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Writes a date in the ISO 8601 calendar form YYYY-MM-DD, for example 2026-03-31."@en ;
@@ -3980,3 +3981,28 @@ ga:pdfGroupOf a owl:ObjectProperty ;
     dct:description "Gives the vocabulary family or module whose ontologies a PDF group covers."@en ;
     rdfs:domain ga:PdfGroup ;
     rdfs:range rdfs:Resource .
+
+# The annotation properties of other vocabularies that this ontology uses,
+# declared so that the ontology is a complete OWL 2 document.
+skos:definition a owl:AnnotationProperty .
+skos:scopeNote a owl:AnnotationProperty .
+skos:example a owl:AnnotationProperty .
+dct:description a owl:AnnotationProperty .
+dct:title a owl:AnnotationProperty .
+dct:rights a owl:AnnotationProperty .
+dct:publisher a owl:AnnotationProperty .
+dct:modified a owl:AnnotationProperty .
+dct:license a owl:AnnotationProperty .
+dct:language a owl:AnnotationProperty .
+dct:creator a owl:AnnotationProperty .
+vann:preferredNamespacePrefix a owl:AnnotationProperty .
+vann:preferredNamespaceUri a owl:AnnotationProperty .
+adms:status a owl:AnnotationProperty .
+
+# The imported artifact-governance terms this ontology refers to.
+artgov:Authority a owl:Class .
+artgov:Family a owl:Class .
+artgov:authorityAcronym a owl:DatatypeProperty ; rdfs:domain artgov:Authority ; rdfs:range xsd:string .
+
+# A datatype outside the OWL 2 datatype map, used by dct:modified.
+xsd:date a rdfs:Datatype .
