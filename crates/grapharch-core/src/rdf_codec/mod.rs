@@ -4,7 +4,6 @@
 //! single translation between the codecs' structural model and the
 //! dataset's Oxigraph terms.
 mod error;
-mod html_worker;
 mod reader;
 mod sniff;
 mod syntax;

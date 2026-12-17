@@ -1947,7 +1947,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23347fa4a29a440eebf045d0bc21da465c0dc70434c2a4bcdfcc658f16c9e27e"
 dependencies = [
  "bstr",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -4801,6 +4801,8 @@ dependencies = [
 [[package]]
 name = "owl-rdf-mapping"
 version = "0.0.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "56ac7092ad98945f27b9095a60efcd9c22ac5c6a4bb0c7f43494abc840690d62"
 dependencies = [
  "async-fs-io",
  "blake3",
@@ -5669,9 +5671,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-rdfa-codec"
-version = "0.0.7"
+version = "0.0.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69f9a820c04e120c79503f953ae8917266a57850de660e1766cb4cedd6211166"
+checksum = "bc23494e4529cfe7d05ccf96845fae62d53d541a06420a0ab1173cc93428a74d"
 dependencies = [
  "html5ever",
  "iri-namespace",

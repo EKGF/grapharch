@@ -7,7 +7,7 @@ use {
         Downloads,
         OntologyDeclarations,
         SkipReason,
-        reverse_worker::{ReverseWorker, Reversed},
+        reverse::Reversed,
         source::OntologySource,
     },
     anyhow::Result,
@@ -18,7 +18,17 @@ use {
         SourceSyntax,
         TermBridge,
     },
-    owl_rdf_mapping::index::{GraphScope, MemoryQuadIndexWriter},
+    owl_rdf_mapping::{
+        CancellationToken,
+        Limits,
+        ReadError,
+        index::{
+            GraphDocumentReader,
+            GraphScope,
+            IndexedGraph,
+            MemoryQuadIndexWriter,
+        },
+    },
     rdf_structural_model::GraphName,
     std::{num::NonZeroUsize, path::Path},
 };
@@ -85,10 +95,37 @@ impl OntologySource<'_> {
             }
         } else {
             let index = index.finish()?;
-            let mut worker = ReverseWorker::spawn(index, declarations.table())?;
+            let graph = IndexedGraph::new(&index, GraphName::Default);
+            let (limits, cancellation) =
+                (Limits::default(), CancellationToken::default());
+            let table = declarations.table();
+            let mut reader = GraphDocumentReader::new(
+                &graph,
+                table.as_ref(),
+                &limits,
+                &cancellation,
+            );
             let mut refused = 0u64;
             let mut first = None;
-            while let Some(outcome) = worker.next().await {
+            loop {
+                let outcome = match reader.next().await {
+                    Ok(Some(entry)) => {
+                        let (_, entry) = entry.into_parts();
+                        match entry.into_parts().1 {
+                            Ok(item) => Reversed::Event(Reversed::event(item)),
+                            Err(error) => Reversed::Refused(error.to_string()),
+                        }
+                    },
+                    Ok(None) => break,
+                    // The document reader cannot continue past a refused
+                    // ontology header.
+                    Err(ReadError::Mapping(error)) => {
+                        refused += 1;
+                        first.get_or_insert(error.to_string());
+                        break;
+                    },
+                    Err(error) => anyhow::bail!(error.to_string()),
+                };
                 match outcome {
                     Reversed::Event(event) => {
                         for output in &mut outputs {
@@ -99,7 +136,6 @@ impl OntologySource<'_> {
                         refused += 1;
                         first.get_or_insert(reason);
                     },
-                    Reversed::Failed(reason) => anyhow::bail!(reason),
                 }
             }
             if let Some(first) = first {

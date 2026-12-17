@@ -10,7 +10,7 @@ mod from_owl;
 mod from_rdf;
 mod outcome;
 mod output;
-mod reverse_worker;
+mod reverse;
 mod source;
 
 pub use {

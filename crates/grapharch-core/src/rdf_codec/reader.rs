@@ -2,7 +2,7 @@
 //! codec for exactly one statement, so the caller's awaited write applies
 //! back-pressure all the way to the input.
 use {
-    super::{RdfCodecError, RdfSyntax, TermBridge, html_worker::HtmlWorker},
+    super::{RdfCodecError, RdfSyntax, TermBridge},
     iri_rfc3987::Iri,
     oxrdf::Quad,
     rdf_structural_model::{self as model, DatasetItem},
@@ -44,7 +44,7 @@ enum Codec<R: AsyncRead + Unpin> {
     Turtle(Box<rdf_turtle_codec::TurtleReader<R>>),
     RdfXml(Box<rdf_xml_codec::RdfXmlReader<R>>),
     JsonLd(Box<rdf_jsonld_codec::JsonLdReader<R>>),
-    Html(Box<HtmlWorker<R>>),
+    Html(Box<rdf_rdfa_codec::HtmlReader<R>>),
     Xhtml(Box<rdf_rdfa_codec::XhtmlReader<R>>),
     N3(Box<oxrdfio::TokioAsyncReaderQuadParser<BufReader<R>>>),
 }
@@ -133,7 +133,9 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                 )
                 .with_blank_node_scope(scope);
                 if syntax == RdfSyntax::HtmlRdfa {
-                    Codec::Html(Box::new(HtmlWorker::spawn(input, config)?))
+                    Codec::Html(Box::new(rdf_rdfa_codec::HtmlReader::new(
+                        input, &config,
+                    )))
                 } else {
                     Codec::Xhtml(Box::new(rdf_rdfa_codec::XhtmlReader::new(
                         input, &config,
