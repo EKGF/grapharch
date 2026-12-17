@@ -69,8 +69,10 @@ impl OntologyDownloads {
             if page.asset {
                 continue;
             }
-            let Some(Term::NamedNode(processor)) =
-                plan.source.optional(&page.id, "ontologySource").await?
+            let Some(Term::NamedNode(processor)) = plan
+                .source
+                .optional(&page.id, "ontologyDownloadSource")
+                .await?
             else {
                 continue;
             };

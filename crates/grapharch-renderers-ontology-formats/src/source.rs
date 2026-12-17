@@ -78,16 +78,19 @@ impl<'a> OntologySource<'a> {
             .collect::<Vec<_>>();
         match self.syntax {
             SourceSyntax::Rdf(_) => {
-                self.publish_rdf(
+                // Boxed: the readers' futures are large, and the build runs
+                // on a thread with a small stack.
+                Box::pin(self.publish_rdf(
                     directory,
                     formats,
                     declarations,
                     &mut downloads,
-                )
+                ))
                 .await?
             },
             SourceSyntax::Owl(_) => {
-                self.publish_owl(directory, formats, &mut downloads).await?
+                Box::pin(self.publish_owl(directory, formats, &mut downloads))
+                    .await?
             },
         }
         Ok(downloads)

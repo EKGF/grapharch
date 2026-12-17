@@ -501,7 +501,7 @@ impl Context<'_> {
             // its other serializations beside its page.
             facts.push(quad(
                 &page,
-                "ontologySource",
+                "ontologyDownloadSource",
                 identity("quick-source", &[self.project.as_str(), relative]),
             ));
         }

@@ -108,7 +108,7 @@ impl OntologySource<'_> {
             let mut refused = 0u64;
             let mut first = None;
             loop {
-                let outcome = match reader.next().await {
+                let outcome = match Box::pin(reader.next()).await {
                     Ok(Some(entry)) => {
                         let (_, entry) = entry.into_parts();
                         match entry.into_parts().1 {
