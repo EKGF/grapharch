@@ -3,8 +3,8 @@ use {
     async_fs_io::AsyncFile as File,
     async_trait::async_trait,
     grapharch_collector_support::{
-        blank_nodes::BlankNodes,
         hashing_reader::HashingReader,
+        rdf_contribution::RdfContribution,
         source::{FileInput, MAX_RDF_BYTES},
     },
     grapharch_core::{
@@ -22,9 +22,6 @@ use {
 
 /// Imports one RDF document, preserving its named graphs and assertions.
 pub struct RdfFile(FileInput, bool, bool);
-
-/// Stable diagnostic code of an undeclared GraphArch term in content.
-pub(crate) const UNKNOWN_TERM: &str = "unknown-grapharch-term";
 
 /// Stable diagnostic code of a content RDF file that could not be parsed.
 pub(crate) const INVALID_RDF: &str = "invalid-rdf-file-skipped";
@@ -53,40 +50,6 @@ impl RdfFile {
     pub fn as_content(mut self) -> Self {
         self.2 = true;
         self
-    }
-
-    async fn report_unknown(
-        &self,
-        stream: &mut ContributionStream,
-        term: &str,
-        role: grapharch_core::declared_terms::TermRole,
-    ) -> Result<()> {
-        let source = self.0.source()?;
-        Observer {
-            project: self.0.project.as_str(),
-            processor: self.0.collector.as_str(),
-            source,
-        }
-        .contribute(
-            stream,
-            &oxrdf::NamedNode::new(self.0.project.as_str())?,
-            Diagnostic::new(
-                Severity::Warning,
-                UNKNOWN_TERM,
-                format!(
-                    "{term} is not a GraphArch term this release declares; \
-                     its statements used as a {} are left out",
-                    role.name()
-                ),
-                term,
-            )
-            .at(SourceLocation::file(source))
-            .suggest(
-                "Correct the term, or build with a newer GraphArch that \
-                 declares it",
-            ),
-        )
-        .await
     }
 
     /// The syntax of the file, from its extension confirmed by its first
@@ -227,51 +190,15 @@ impl Collector for RdfFile {
         let file = File::open(&self.0.path).await?;
         let mut observed =
             HashingReader::new(BufReader::new(file), MAX_RDF_BYTES);
-        let mut blanks = BlankNodes::new(
-            self.0.project.as_str(),
-            self.0.collector.as_str(),
-            self.0.source()?,
-            &revision,
-        );
+        let mut contribution =
+            RdfContribution::new(&self.0, &revision, self.2)?;
         let mut parser =
             QuadReader::new(&mut observed, format, base.as_str(), bounds())?;
-        let mut modules =
-            grapharch_collector_support::module_hints::ModuleHints::default();
-        // bounded: one entry per distinct undeclared GraphArch term.
-        let mut unknown = std::collections::BTreeSet::new();
         while let Some(quad) = parser.next_quad().await? {
-            let quad = blanks.normalize(quad);
-            // In content, a statement with an undeclared GraphArch term is
-            // left out with one issue per term; in definitions it is fatal.
-            if self.2 &&
-                let Some((term, role)) =
-                    grapharch_core::declared_terms::Vocabulary::unknown_in(
-                        &quad,
-                    )
-            {
-                if unknown.len() < 256 && unknown.insert(term.clone()) {
-                    self.report_unknown(stream, &term, role).await?;
-                }
-                continue;
-            }
-            modules.observe(&quad)?;
-            if quad.predicate.as_str() == grapharch_core::MARKDOWN_DESCRIPTION &&
-                let oxrdf::Term::Literal(body) = &quad.object
-            {
-                for reference in grapharch_collector_support::reference_facts::describe_description(
-                    &self.0,
-                    &quad.subject.to_string(),
-                    body.value(),
-                ) {
-                    stream.write(reference).await?;
-                }
-            }
-            stream.write(quad).await?;
+            contribution.accept(stream, quad).await?;
         }
         drop(parser);
-        for quad in modules.finish()? {
-            stream.write(quad).await?;
-        }
+        contribution.finish(stream).await?;
         if raw_revision != observed.revision() {
             anyhow::bail!("RDF source changed during collection");
         }

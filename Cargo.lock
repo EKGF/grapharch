@@ -2588,6 +2588,7 @@ dependencies = [
  "grapharch-collectors-diagram",
  "grapharch-collectors-image",
  "grapharch-collectors-markdown",
+ "grapharch-collectors-owl",
  "grapharch-collectors-people",
  "grapharch-collectors-rdf",
  "grapharch-collectors-repository",
@@ -2794,6 +2795,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "grapharch-collectors-owl"
+version = "0.3.2"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "grapharch-collector-support",
+ "grapharch-core",
+ "iri-rfc3987",
+ "owl-rdf-mapping",
+ "owl-structural-model",
+ "oxrdf",
+ "rdf-structural-model",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "grapharch-collectors-people"
 version = "0.3.2"
 dependencies = [
@@ -2901,8 +2920,12 @@ dependencies = [
  "image",
  "inference-engine",
  "iri-rfc3987",
+ "owl-functional-codec",
+ "owl-manchester-codec",
+ "owl-structural-model",
  "owl-uml-class-diagram",
  "owl-uml-class-diagram-svg",
+ "owl-xml-codec",
  "oxigraph",
  "oxrdf",
  "oxrdfio",
@@ -4736,6 +4759,59 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
+name = "owl-functional-codec"
+version = "0.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f2e8f8c341ca2921c766fbc8cc218451c26c289cacfbe0eeefea2dfa4c20c85"
+dependencies = [
+ "iri-namespace",
+ "iri-rfc3987",
+ "owl-structural-model",
+ "rdf-structural-model",
+ "tokio",
+]
+
+[[package]]
+name = "owl-manchester-codec"
+version = "0.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fa5e6659f4ae647cb6d7ed8d3cb9770ff3dcbac14b844a09ef7795ca7f414bd9"
+dependencies = [
+ "iri-namespace",
+ "iri-rfc3987",
+ "owl-structural-model",
+ "rdf-structural-model",
+ "tokio",
+]
+
+[[package]]
+name = "owl-rdf-mapping"
+version = "0.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "adaddf23ebf3ab3ce5bedfe82f0ab0e58bf1dba5b7943b777da4b2fd220df3b9"
+dependencies = [
+ "iri-rfc3987",
+ "owl-structural-model",
+ "rdf-structural-model",
+ "thiserror",
+ "xsd-datatypes",
+]
+
+[[package]]
+name = "owl-structural-model"
+version = "2.3.32"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b256214d372b562b0b23c84c2fa560d070ee4b72f38fc8dbde2e4cc8e796b41f"
+dependencies = [
+ "futures-core",
+ "iri-rfc3987",
+ "rdf-structural-model",
+ "rhusky",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "owl-uml-class-diagram"
 version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4762,6 +4838,21 @@ checksum = "b0c02a55a5db2788f9cc95b6c9c002e242ae1f0c6d80f15832f7a6fd16a52844"
 dependencies = [
  "owl-uml-class-diagram",
  "thiserror",
+]
+
+[[package]]
+name = "owl-xml-codec"
+version = "0.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "99f2174d867e58d697cf1c164f371115b44fd733a14ffe9ea21d9276b318ca42"
+dependencies = [
+ "iri-namespace",
+ "iri-rfc3987",
+ "owl-structural-model",
+ "quick-xml 0.42.0",
+ "rdf-structural-model",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

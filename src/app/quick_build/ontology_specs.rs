@@ -6,6 +6,7 @@
 use {
     super::{
         data_chapter::ConfiguredSpecifications,
+        graph_source::GraphSource,
         ontology_home::{
             OntologyHome,
             PUBLICATION_STATUS,
@@ -22,7 +23,6 @@ use {
         SpecificationBuild,
     },
     anyhow::Result,
-    grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
         dataset::{Dataset, Stage, identity},
@@ -467,7 +467,8 @@ impl DiscoveredSpecification<'_> {
                     .filter(|member| !member.declares)
                     .map(|member| &member.path),
             ) {
-                RdfFile::new(project.as_str(), SOURCE, path.clone())?
+                GraphSource::new(project.as_str(), SOURCE, path.clone())
+                    .await?
                     .collect(&writer)
                     .await?;
             }

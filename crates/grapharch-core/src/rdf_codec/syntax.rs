@@ -227,6 +227,20 @@ impl OwlSyntax {
         })
     }
 
+    /// Whether a path may name an OWL document source discovery collects:
+    /// `.ofn`, `.omn` and `.owx`, and `.owl`, which holds RDF/XML or an OWL
+    /// structural syntax that [`SourceSyntax::detect`] tells apart.
+    ///
+    /// [`SourceSyntax::detect`]: super::SourceSyntax::detect
+    pub fn discovered(path: &Path) -> bool {
+        path.extension()
+            .and_then(|value| value.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("owl") ||
+                    Self::from_extension(extension).is_some()
+            })
+    }
+
     /// The OWL syntax a media type names, ignoring parameters.
     pub fn from_media_type(media_type: &str) -> Option<Self> {
         let essence = media_type

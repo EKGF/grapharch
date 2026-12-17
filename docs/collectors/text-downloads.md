@@ -1,7 +1,7 @@
 ---
 title: Text Download
 parent: Collectors
-nav_order: 10
+nav_order: 11
 permalink: /collectors/text-downloads/
 grapharch:
   subject: urn:grapharch:docs:collectors:text-downloads

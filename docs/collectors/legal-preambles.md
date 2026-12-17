@@ -1,7 +1,7 @@
 ---
 title: Legal Preamble
 parent: Collectors
-nav_order: 7
+nav_order: 8
 permalink: /collectors/legal-preambles/
 grapharch:
   subject: urn:grapharch:docs:collectors:legal-preambles

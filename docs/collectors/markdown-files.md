@@ -1,7 +1,7 @@
 ---
 title: Markdown File
 parent: Collectors
-nav_order: 3
+nav_order: 4
 permalink: /collectors/markdown-files/
 grapharch:
   subject: urn:grapharch:docs:collectors:markdown-files

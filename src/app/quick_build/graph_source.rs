@@ -1,0 +1,59 @@
+//! A discovered ontology or RDF document, collected by the suite that reads
+//! its syntax: the OWL Collector Suite for an OWL 2 structural syntax, the
+//! RDF Collector Suite for every RDF serialization.
+use {
+    anyhow::Result,
+    async_trait::async_trait,
+    grapharch_collectors_owl::OwlFile,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{Collector, SourceIdentity, writer::ContributionStream},
+    std::path::PathBuf,
+};
+
+/// One discovered graph source.
+pub(super) enum GraphSource {
+    Rdf(RdfFile),
+    Owl(OwlFile),
+}
+
+impl GraphSource {
+    /// The collector of the document at `path`, chosen by its extension
+    /// confirmed by its first bytes.
+    pub(super) async fn new(
+        project: &str,
+        collector: &str,
+        path: PathBuf,
+    ) -> Result<Self> {
+        Ok(if OwlFile::reads(&path).await? {
+            Self::Owl(OwlFile::new(project, collector, path)?)
+        } else {
+            Self::Rdf(RdfFile::new(project, collector, path)?)
+        })
+    }
+
+    /// A content document: one that cannot be read is skipped with a
+    /// quality issue.
+    pub(super) fn content(self) -> Self {
+        match self {
+            Self::Rdf(file) => Self::Rdf(file.as_content()),
+            Self::Owl(file) => Self::Owl(file.as_content()),
+        }
+    }
+}
+
+#[async_trait]
+impl Collector for GraphSource {
+    fn identity(&self) -> Result<SourceIdentity<'_>> {
+        match self {
+            Self::Rdf(file) => file.identity(),
+            Self::Owl(file) => file.identity(),
+        }
+    }
+
+    async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
+        match self {
+            Self::Rdf(file) => file.produce(output).await,
+            Self::Owl(file) => file.produce(output).await,
+        }
+    }
+}

@@ -1,7 +1,7 @@
 ---
 title: Code Example
 parent: Collectors
-nav_order: 9
+nav_order: 10
 permalink: /collectors/code-examples/
 grapharch:
   subject: urn:grapharch:docs:collectors:code-examples

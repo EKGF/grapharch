@@ -8,6 +8,7 @@ use {
 pub enum CollectorKind {
     RdfFile,
     RdfUrl,
+    OwlFile,
     GitRdfFile,
     AbbreviationFile,
     AuthoredUseCases,
@@ -30,6 +31,7 @@ impl CollectorKind {
         match node.as_str() {
             "https://ekgf.org/ontology/grapharch#RdfFileCollector" => Ok(Self::RdfFile),
             "https://ekgf.org/ontology/grapharch#RdfUrlCollector" => Ok(Self::RdfUrl),
+            "https://ekgf.org/ontology/grapharch#OwlFileCollector" => Ok(Self::OwlFile),
             "https://ekgf.org/ontology/grapharch#GitRdfFileCollector" => Ok(Self::GitRdfFile),
             "https://ekgf.org/ontology/grapharch#AbbreviationFileCollector" => Ok(Self::AbbreviationFile),
             "https://ekgf.org/ontology/grapharch#AuthoredUseCasesCollector" => Ok(Self::AuthoredUseCases),

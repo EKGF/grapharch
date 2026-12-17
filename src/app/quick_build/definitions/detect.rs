@@ -94,10 +94,12 @@ async fn scan(
     path: &Path,
     bytes: &[u8],
 ) -> Result<Option<BTreeSet<NamedNode>>> {
-    let Some(SourceSyntax::Rdf(format)) =
-        SourceSyntax::detect(path, &Head::from_bytes(bytes))
-    else {
-        anyhow::bail!("unsupported RDF format: {}", path.display())
+    let format = match SourceSyntax::detect(path, &Head::from_bytes(bytes)) {
+        Some(SourceSyntax::Rdf(format)) => format,
+        // Publication definitions are RDF; an OWL document configures
+        // nothing.
+        Some(SourceSyntax::Owl(_)) => return Ok(None),
+        None => anyhow::bail!("unsupported RDF format: {}", path.display()),
     };
     let base = url::Url::from_file_path(path).map_err(|_| {
         anyhow::anyhow!("invalid RDF file path {}", path.display())

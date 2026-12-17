@@ -1,7 +1,7 @@
 ---
 title: Repository Publication
 parent: Collectors
-nav_order: 11
+nav_order: 12
 permalink: /collectors/repository-publications/
 grapharch:
   subject: urn:grapharch:docs:collectors:repository-publications

@@ -1,7 +1,7 @@
 ---
 title: Architecture Decision Records
 parent: Collectors
-nav_order: 17
+nav_order: 18
 permalink: /collectors/adr/
 grapharch:
   subject: urn:grapharch:docs:collectors:adr

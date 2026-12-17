@@ -9,11 +9,11 @@ use {
             Inventory,
             {self},
         },
+        graph_source::GraphSource,
         ontology_home::OntologyHome,
         ontology_membership::PageNote,
     },
     anyhow::{Result, bail},
-    grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
         class_diagram::ClassDiagrams,
@@ -103,11 +103,14 @@ impl DataSources {
             }
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
-            work.push(Arc::new(RdfFile::new(
-                project.as_str(),
-                collector.as_str(),
-                path.clone(),
-            )?));
+            work.push(Arc::new(
+                GraphSource::new(
+                    project.as_str(),
+                    collector.as_str(),
+                    path.clone(),
+                )
+                .await?,
+            ));
         }
         Ok(work)
     }

@@ -1,7 +1,7 @@
 ---
 title: SPARQL File
 parent: Collectors
-nav_order: 4
+nav_order: 5
 permalink: /collectors/sparql-files/
 grapharch:
   subject: urn:grapharch:docs:collectors:sparql-files

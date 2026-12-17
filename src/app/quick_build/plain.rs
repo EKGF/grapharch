@@ -1,10 +1,9 @@
 //! Collect an unconfigured tree of Markdown, RDF and images as one website.
 use {
-    super::{discover, document, overlay},
+    super::{discover, document, graph_source::GraphSource, overlay},
     anyhow::{Result, ensure},
     grapharch_collectors_image::LocalImageFile,
     grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
-    grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
         collect_all,
@@ -152,12 +151,13 @@ pub(super) async fn plain(
                 ));
             } else {
                 inputs.push(Arc::new(
-                    RdfFile::new(
+                    GraphSource::new(
                         project.as_str(),
                         collector.as_str(),
                         path.clone(),
-                    )?
-                    .as_content(),
+                    )
+                    .await?
+                    .content(),
                 ));
             }
         }

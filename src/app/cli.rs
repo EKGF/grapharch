@@ -275,6 +275,7 @@ pub enum SourceKind {
     Markdown,
     Sparql,
     Rdf,
+    Owl,
     SparqlEndpoint,
     Tabular,
     W3cSpecification,
@@ -746,6 +747,15 @@ pub async fn run(
                     RdfFile::new(project, collector, source.clone())?
                         .collect(&writer)
                         .await
+                },
+                SourceKind::Owl => {
+                    grapharch_collectors_owl::OwlFile::new(
+                        project,
+                        collector,
+                        source.clone(),
+                    )?
+                    .collect(&writer)
+                    .await
                 },
                 SourceKind::Tabular => {
                     TabularFile::new(

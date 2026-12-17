@@ -1,7 +1,7 @@
 ---
 title: Fletcher Diagrams
 parent: Collectors
-nav_order: 16
+nav_order: 17
 permalink: /collectors/fletcher/
 grapharch:
   subject: urn:grapharch:docs:collectors:fletcher
