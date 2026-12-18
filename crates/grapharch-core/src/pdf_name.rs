@@ -59,7 +59,9 @@ impl Slug {
 
     pub fn as_str(&self) -> &str { &self.0 }
 
-    async fn declared(
+    /// The subject's declared `ga:slug`, validated; `None` when it declares
+    /// none.
+    pub async fn declared(
         view: &RevisionView,
         subject: &NamedNode,
     ) -> Result<Option<Self>> {
