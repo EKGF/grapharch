@@ -11,4 +11,31 @@ ignore = [
     # quick-xml < 0.41: unbounded namespace-declaration allocation in NsReader.
     # Same dependency chains and removal condition as RUSTSEC-2026-0194.
     "RUSTSEC-2026-0195",
+    # ttf-parser (all versions): unmaintained. Required by typst 0.15.1
+    # (typst-library, typst-layout, typst-svg), by fontdb 0.23 and usvg 0.47
+    # (typst-kit, krilla-svg, mermaid-rs-renderer) and by rustybuzz 0.20.
+    # GraphArch does not depend on it directly, and typst 0.15.1 is the
+    # latest typst release.
+    # Remove once typst and mermaid-rs-renderer ship without ttf-parser.
+    "RUSTSEC-2026-0192",
+    # rustybuzz (all versions): unmaintained. Text shaping in typst 0.15.1
+    # (typst-library, typst-layout), krilla 0.8 (typst-pdf) and usvg 0.47.
+    # GraphArch does not depend on it directly.
+    # Remove once typst, krilla and usvg ship on a maintained shaper.
+    "RUSTSEC-2026-0206",
+    # bincode 1.3.3: unmaintained, declared complete by its authors. Required
+    # by syntect 5.3.0, the latest release, whose `parsing` feature enables
+    # `dump-load`/`dump-create`; typst-library and two-face select it too.
+    # Remove once syntect ships a release that does not depend on bincode.
+    "RUSTSEC-2025-0141",
+    # yaml-rust 0.4.5: unmaintained. Required by the `yaml-load` feature of
+    # syntect 5.3.0, the latest release; typst-library enables that feature,
+    # and the render engine uses it at build time for its own syntaxes.
+    # Remove once syntect ships a release that does not depend on yaml-rust.
+    "RUSTSEC-2024-0320",
+    # paste 1.0.15: unmaintained proc-macro. Required by hayagriva 0.10.1 and
+    # biblatex 0.12 (typst-library bibliography support), both the latest
+    # releases. GraphArch does not depend on it directly.
+    # Remove once typst ships with a hayagriva and biblatex that drop paste.
+    "RUSTSEC-2024-0436",
 ]
