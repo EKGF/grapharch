@@ -17,4 +17,3 @@ grapharch-render-engine.workspace = true
 async-fs-io.workspace = true
 anyhow.workspace = true
 uuid.workspace = true
-serde_yaml.workspace = true

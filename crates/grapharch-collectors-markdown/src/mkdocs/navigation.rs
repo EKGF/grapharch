@@ -5,9 +5,9 @@ use {
         dataset::identity,
         namespace::term,
         writer::ContributionStream,
+        yaml::Value,
     },
     oxrdf::NamedNode,
-    serde_yaml::Value,
     std::path::{Component, Path},
 };
 

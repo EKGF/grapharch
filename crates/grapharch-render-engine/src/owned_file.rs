@@ -103,7 +103,8 @@ impl OwnedFile {
                     published.display()
                 )
             })?;
-        let owner: PublicationManifest = serde_yaml::from_slice(&bytes)?;
+        let owner: PublicationManifest =
+            grapharch_core::yaml::from_slice(&bytes)?;
         ensure!(
             owner.project == project && owner.target == target,
             "file name collision: {} is already published by target {}",

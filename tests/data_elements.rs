@@ -190,7 +190,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
         "the Data landing page must link Data Elements"
     );
 
-    let publication: Publication = serde_yaml::from_str(
+    let publication: Publication = grapharch_core::yaml::from_str(
         &fs::read_to_string(site.join("manifest.yaml")).await?,
     )?;
     fs::rename(&source, fixture.path().join("source-unavailable")).await?;

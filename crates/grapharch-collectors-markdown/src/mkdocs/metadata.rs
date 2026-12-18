@@ -1,7 +1,7 @@
 //! MkDocs' native leading key/value metadata is source syntax, not body prose.
 use {
     anyhow::{Result, ensure},
-    serde_yaml::{Mapping, Value},
+    grapharch_core::yaml::{Mapping, Value},
 };
 
 pub(crate) fn normalize(source: &str) -> Result<String> {
@@ -27,10 +27,10 @@ pub(crate) fn normalize(source: &str) -> Result<String> {
     let mut last = None;
     for line in header.lines() {
         if line.starts_with([' ', '\t']) {
-            let key = last.as_ref().ok_or_else(|| {
+            let key: &String = last.as_ref().ok_or_else(|| {
                 anyhow::anyhow!("metadata continuation requires a key")
             })?;
-            let Value::String(value) = fields.get_mut(key).unwrap() else {
+            let Some(Value::String(value)) = fields.get_mut(key) else {
                 unreachable!()
             };
             value.push(' ');
@@ -44,20 +44,20 @@ pub(crate) fn normalize(source: &str) -> Result<String> {
             valid_key(key),
             "invalid MkDocs metadata key {key}"
         );
-        let key = Value::String(key.to_lowercase());
+        let key = key.to_lowercase();
         ensure!(
             fields.len() < 64 && !fields.contains_key(&key),
             "duplicate metadata key or more than64keys"
         );
         fields.insert(
-            key.clone(),
+            key.as_str(),
             Value::String(value.trim().to_owned()),
         );
         last = Some(key);
     }
     Ok(format!(
         "---\n{}---\n{body}",
-        serde_yaml::to_string(&fields)?
+        grapharch_core::yaml::to_string(&fields)?
     ))
 }
 fn valid_key(key: &str) -> bool {

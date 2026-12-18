@@ -152,8 +152,8 @@ fn pnpm_packages(text: &str) -> Result<Vec<String>> {
         #[serde(default)]
         packages: Vec<String>,
     }
-    let workspace: Workspace =
-        serde_yaml::from_str(text).context("parse pnpm-workspace.yaml")?;
+    let workspace: Workspace = grapharch_core::yaml::from_str(text)
+        .context("parse pnpm-workspace.yaml")?;
     Ok(workspace.packages)
 }
 

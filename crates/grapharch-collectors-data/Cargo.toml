@@ -23,7 +23,6 @@ url.workspace = true
 roxmltree.workspace = true
 async-trait.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true
 syn.workspace = true
 quote.workspace = true
 sha2.workspace = true

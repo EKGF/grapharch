@@ -38,7 +38,7 @@ async fn metadata(relative: &str) -> Result<(String, Page)> {
     let (frontmatter, _) = frontmatter::parse(&source)?;
     Ok((
         frontmatter.into(),
-        serde_yaml::from_str(frontmatter)?,
+        grapharch_core::yaml::from_str(frontmatter)?,
     ))
 }
 

@@ -175,7 +175,7 @@ impl Publisher {
             );
             manifest.diagnostics = diagnostics;
             manifest.policy = self.policy;
-            let metadata = serde_yaml::to_string(&manifest)?;
+            let metadata = grapharch_core::yaml::to_string(&manifest)?;
             ensure!(
                 metadata.len() as u64 <= files::METADATA_LIMIT,
                 "publication manifest exceeds byte budget"

@@ -85,7 +85,7 @@ impl Directory {
                         )?;
                     let (body, _) = input.authored().await?;
                     super::super::mkdocs::validate_yaml_syntax(&body)?;
-                    let hints = serde_yaml::from_str::<Hints>(&body)?;
+                    let hints = grapharch_core::yaml::from_str::<Hints>(&body)?;
                     ensure!(
                         !hints.collapse,
                         "collapse: true is not supported; express the desired \

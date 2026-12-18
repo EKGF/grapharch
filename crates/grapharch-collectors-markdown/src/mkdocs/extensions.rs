@@ -5,7 +5,7 @@ use {
         yaml_tags::PythonReference,
     },
     anyhow::{Result, ensure},
-    serde_yaml::Value,
+    grapharch_core::yaml::Value,
 };
 #[derive(Default)]
 pub(super) struct Hints {

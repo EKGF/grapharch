@@ -91,7 +91,7 @@ impl VersionPage<'_> {
             }
             body.push_str(&self.card(version));
         }
-        let frontmatter = serde_yaml::to_string(&Frontmatter {
+        let frontmatter = grapharch_core::yaml::to_string(&Frontmatter {
             nav_order: self.job.order,
             grapharch: hints,
         })?;
