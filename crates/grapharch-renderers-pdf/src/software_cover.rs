@@ -3,6 +3,7 @@
 //! the subtitle, and its version and last-modified date.
 use {
     anyhow::{Result, bail},
+    grapharch_core::rfc3339::Rfc3339,
     grapharch_render_engine::{markup::quote, model::Plan},
     oxrdf::{NamedNode, Term},
 };
@@ -19,7 +20,7 @@ fn predicate(namespace: &str, local: &str) -> NamedNode {
 pub struct SoftwareCover {
     description: Option<String>,
     version:     Option<String>,
-    modified:    Option<chrono::NaiveDate>,
+    modified:    Option<jiff::civil::Date>,
 }
 
 impl SoftwareCover {
@@ -83,13 +84,13 @@ impl SoftwareCover {
                 "modification date",
             )? {
                 modified = Some(
-                    chrono::DateTime::parse_from_rfc3339(&date)
+                    jiff::ZonedDateTime::parse_rfc3339(&date)
                         .map_err(|error| {
                             anyhow::anyhow!(
                                 "repository dateModified {date:?}: {error}"
                             )
                         })?
-                        .date_naive(),
+                        .date(),
                 );
             }
         }
@@ -113,7 +114,7 @@ impl SoftwareCover {
         if let Some(modified) = self.modified {
             lines.push(format!(
                 "Last modified {}",
-                modified.format("%-d %B %Y")
+                modified.strftime("%-d %B %Y")
             ));
         }
         lines

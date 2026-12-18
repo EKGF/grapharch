@@ -14,6 +14,7 @@ use {
         dataset::identity,
         namespace::{RDF_TYPE, term},
         repository::{package::CodePackage, software_project::SoftwareProject},
+        rfc3339::Rfc3339,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},

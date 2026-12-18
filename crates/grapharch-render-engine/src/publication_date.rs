@@ -2,13 +2,13 @@
 use {
     super::model::Plan,
     anyhow::{Result, anyhow, bail, ensure},
-    chrono::{Datelike, NaiveDate},
+    jiff::civil::Date,
     oxrdf::Term,
 };
 
 /// A validated `ga:publicationDate`, an `xsd:date` in `YYYY-MM-DD` form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PublicationDate(NaiveDate);
+pub struct PublicationDate(Date);
 
 impl PublicationDate {
     /// Read the target's declared publication date, if any.
@@ -30,25 +30,24 @@ impl PublicationDate {
     }
 
     fn parse(value: &str) -> Result<Self> {
-        let date =
-            NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| {
-                anyhow!("publicationDate must be a valid YYYY-MM-DD date")
-            })?;
+        let date = Date::strptime("%Y-%m-%d", value).map_err(|_| {
+            anyhow!("publicationDate must be a valid YYYY-MM-DD date")
+        })?;
         ensure!(
-            date.format("%Y-%m-%d").to_string() == value,
+            date.year() >= 0 && date.strftime("%Y-%m-%d").to_string() == value,
             "publicationDate must use YYYY-MM-DD"
         );
         Ok(Self(date))
     }
 
     /// The canonical `YYYY-MM-DD` lexical form.
-    pub fn iso(self) -> String { self.0.format("%Y-%m-%d").to_string() }
+    pub fn iso(self) -> String { self.0.strftime("%Y-%m-%d").to_string() }
 
     /// The English long form, for example `24 October 2026`.
-    pub fn long(self) -> String { self.0.format("%-d %B %Y").to_string() }
+    pub fn long(self) -> String { self.0.strftime("%-d %B %Y").to_string() }
 
     /// The English month and year, for example `October 2026`.
-    pub fn month_year(self) -> String { self.0.format("%B %Y").to_string() }
+    pub fn month_year(self) -> String { self.0.strftime("%B %Y").to_string() }
 
     /// A Typst `datetime` value for document metadata.
     pub fn typst(self) -> String {
@@ -76,6 +75,7 @@ mod tests {
         );
         assert!(PublicationDate::parse("2026-02-30").is_err());
         assert!(PublicationDate::parse("2026-1-04").is_err());
+        assert!(PublicationDate::parse("-026-01-04").is_err());
         Ok(())
     }
 }

@@ -2,8 +2,8 @@
 use {
     super::release_tags::TagCandidates,
     anyhow::{Context, Result, ensure},
-    chrono::{DateTime, Utc},
     grapharch_core::repository::forge::{ForgeRepository, GitRef},
+    jiff::Timestamp,
     std::path::{Path, PathBuf},
 };
 
@@ -34,7 +34,7 @@ impl CommitSha {
 pub(crate) struct ReleaseTag {
     pub(crate) name:    GitRef,
     pub(crate) version: semver::Version,
-    pub(crate) date:    Option<DateTime<Utc>>,
+    pub(crate) date:    Option<Timestamp>,
 }
 
 /// What the work tree says about its repository.
@@ -46,8 +46,8 @@ pub struct GitFacts {
     pub(crate) latest_tag:     Option<ReleaseTag>,
     pub(crate) dirty:          bool,
     pub(crate) origin:         Option<ForgeRepository>,
-    pub(crate) first_commit:   DateTime<Utc>,
-    pub(crate) last_commit:    DateTime<Utc>,
+    pub(crate) first_commit:   Timestamp,
+    pub(crate) last_commit:    Timestamp,
     /// Whether history ends at a shallow boundary, so the first commit date
     /// is only the earliest observed one.
     pub(crate) shallow:        bool,
@@ -125,8 +125,8 @@ impl GitFacts {
     }
 }
 
-fn time(seconds: i64) -> Result<DateTime<Utc>> {
-    DateTime::from_timestamp(seconds, 0).context("invalid Git timestamp")
+fn time(seconds: i64) -> Result<Timestamp> {
+    Timestamp::from_second(seconds).context("invalid Git timestamp")
 }
 
 /// `origin/HEAD`'s target, else the checked-out branch.

@@ -1,6 +1,7 @@
 use {
     super::Configuration,
     anyhow::{Context, Result, ensure},
+    grapharch_core::rfc3339::Rfc3339,
     serde::{Deserialize, Serialize},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -191,7 +192,7 @@ pub(super) async fn configuration(
         let inventory: Inventory = serde_json::from_slice(
             &async_fs_io::read_bounded(path, 4 * 1024 * 1024).await?,
         )?;
-        chrono::DateTime::parse_from_rfc3339(&inventory.observed_at)
+        jiff::Timestamp::parse_rfc3339(&inventory.observed_at)
             .context("version inventory needs an observation timestamp")?;
         ensure!(
             inventory.versions.len() <= 1000,

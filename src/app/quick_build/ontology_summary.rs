@@ -138,7 +138,7 @@ pub(super) async fn licenses(
 /// The `YYYY-MM-DD` date of an `xsd:date` or `xsd:dateTime` lexical form.
 pub(super) fn date(value: &str) -> Option<String> {
     let day = value.get(..10)?;
-    chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d")
+    jiff::civil::Date::strptime("%Y-%m-%d", day)
         .ok()
         .map(|_| day.to_owned())
 }

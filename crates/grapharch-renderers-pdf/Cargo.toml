@@ -20,5 +20,5 @@ oxrdf.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 typst.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 pulldown-cmark.workspace = true

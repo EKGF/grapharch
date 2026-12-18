@@ -3,7 +3,11 @@ use {
     super::{Collector, Revision, SourceIdentity, build_run, identity},
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
-    grapharch_core::{namespace::RDF_TYPE, writer::ContributionStream},
+    grapharch_core::{
+        namespace::RDF_TYPE,
+        rfc3339::Rfc3339,
+        writer::ContributionStream,
+    },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
 const PROV: &str = "http://www.w3.org/ns/prov#";
@@ -188,7 +192,7 @@ impl Collector for Revision {
                     identity("git-attribution", &[&record.id, role]);
                 let role_iri =
                     NamedNode::new(format!("urn:grapharch:git-role:{role}"))?;
-                let time = chrono::DateTime::from_timestamp(signature.2, 0)
+                let time = jiff::Timestamp::from_second(signature.2)
                     .context("invalid Git timestamp")?
                     .to_rfc3339();
                 for assertion in [

@@ -12,7 +12,7 @@
 //! as a date would misstate the source type and, with a zone offset, the day.
 use {
     anyhow::{Result, ensure},
-    chrono::NaiveDate,
+    jiff::civil::Date,
     oxrdf::Literal,
 };
 
@@ -148,16 +148,19 @@ fn split_zone(lexical: &str, minimum: usize) -> Result<(&str, Option<String>)> {
 /// `8 April 2020` for a four-digit-year `YYYY-MM-DD` date.
 fn calendar_date(date: &str, lexical: &str) -> Result<String> {
     let parsed = (date.len() == 10)
-        .then(|| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
+        .then(|| Date::strptime("%Y-%m-%d", date).ok())
         .flatten()
-        .filter(|parsed| parsed.format("%Y-%m-%d").to_string() == date)
+        .filter(|parsed| {
+            parsed.year() >= 0 &&
+                parsed.strftime("%Y-%m-%d").to_string() == date
+        })
         .ok_or_else(|| {
             anyhow::anyhow!(
                 "temporal literal {lexical} requires a valid YYYY-MM-DD \
                  calendar date with a four-digit year"
             )
         })?;
-    Ok(parsed.format("%-d %B %Y").to_string())
+    Ok(parsed.strftime("%-d %B %Y").to_string())
 }
 
 #[cfg(test)]
@@ -250,6 +253,7 @@ mod tests {
             ("2020-02-30", "date"),
             ("2020-4-8", "date"),
             ("20200-04-08", "date"),
+            ("-020-04-08", "date"),
             ("2020-04-08", "dateTime"),
             ("2020-04-08T25:00:00Z", "dateTime"),
             ("2020-04-08T10:00:00+15:00", "dateTime"),

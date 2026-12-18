@@ -6,6 +6,7 @@ use {
     },
     crate::markup::{html_escape, structural_heading},
     anyhow::Result,
+    grapharch_core::rfc3339::Rfc3339,
     tokio::io::{AsyncWrite, AsyncWriteExt},
 };
 

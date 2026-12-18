@@ -27,7 +27,7 @@ pub(super) struct Repository {
 pub(super) struct Commit {
     pub(super) id:     CommitSha,
     pub(super) author: String,
-    pub(super) time:   chrono::DateTime<chrono::Utc>,
+    pub(super) time:   jiff::Timestamp,
 }
 
 /// The recorded activity that ran this publication build, and its agents.
@@ -61,6 +61,6 @@ impl Repository {
 
 impl Commit {
     pub(super) fn date(&self) -> String {
-        self.time.format("%-d %B %Y, %H:%M UTC").to_string()
+        self.time.strftime("%-d %B %Y, %H:%M UTC").to_string()
     }
 }

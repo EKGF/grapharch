@@ -5,7 +5,7 @@ use {
     },
     crate::model::Plan,
     anyhow::{Result, ensure},
-    grapharch_core::dataset::Rows,
+    grapharch_core::{dataset::Rows, rfc3339::Rfc3339},
     oxrdf::{NamedNode, Term},
 };
 pub(super) const PROV: &str = "http://www.w3.org/ns/prov#";
@@ -61,10 +61,9 @@ pub(super) async fn read(plan: &Plan) -> Result<Provenance> {
             )?;
             // The author wrote the change; a merge or squash committer
             // (often the forge itself) only applied it.
-            let time = chrono::DateTime::parse_from_rfc3339(
+            let time = jiff::Timestamp::parse_rfc3339(
                 &literal(plan, &id, &format!("{DCT}created")).await?,
-            )?
-            .with_timezone(&chrono::Utc);
+            )?;
             let p = plan.source.pattern(&format!("{id} <{PROV}qualifiedAttribution> ?a . ?a <{PROV}hadRole> <urn:grapharch:git-role:author> ; <{PROV}agent> ?person . ?person <http://xmlns.com/foaf/0.1/name> ?name"), 0);
             let mut people = plan
                 .dataset
