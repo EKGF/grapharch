@@ -7,7 +7,7 @@ mod site_fixture;
 
 use {
     anyhow::Result,
-    site_fixture::{build, page, prepare, tabs, texts},
+    site_fixture::{build, build_prepared, page, prepare, tabs, texts},
     std::path::Path,
     tokio::process::Command,
 };
@@ -82,6 +82,33 @@ async fn a_single_specification_opens_from_the_specs_tab() -> Result<()> {
         ontology.contains("spec/finance/index.html"),
         "the Data page links the specification edition: {ontology}"
     );
+    Ok(())
+}
+
+/// The knowledge graph names the edition's folder: a declared `ga:slug`
+/// wins over the slug GraphArch would derive from the project's title.
+#[tokio::test]
+async fn a_declared_slug_names_the_edition_folder() -> Result<()> {
+    let (root, source) = prepare("specs-single")?;
+    let definitions = source.join("site-config/publication.ttl");
+    let turtle = std::fs::read_to_string(&definitions)?
+        .replace(
+            "dct:title \"Finance\" ;",
+            "dct:title \"Finance/Model\" ; ga:slug \"finance-model\" ;",
+        )
+        .replace("ga:slug \"finance\"", "ga:slug \"finance-model\"");
+    std::fs::write(&definitions, turtle)?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    assert!(
+        site.join("spec/finance-model/index.html").is_file(),
+        "the edition is published at its declared slug"
+    );
+    assert!(
+        !site.join("spec/financemodel").exists(),
+        "no folder is derived from the title"
+    );
+    assert!(site.join("pdf/finance-model.pdf").is_file());
     Ok(())
 }
 

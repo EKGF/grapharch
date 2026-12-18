@@ -7,6 +7,7 @@ use {
         Collector,
         dataset::Dataset,
         definitions::Renderer,
+        pdf_name::Slug,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -24,6 +25,8 @@ pub(in crate::app::quick_build) struct DefinedTarget {
     pub(in crate::app::quick_build) renderer:    Renderer,
     pub(in crate::app::quick_build) destination: String,
     pub(in crate::app::quick_build) profile:     Option<NamedNode>,
+    /// The target's declared `ga:slug`.
+    pub(in crate::app::quick_build) slug:        Option<Slug>,
     /// The target's published address, `ga:thisVersion` or else
     /// `ga:latestVersion`.
     pub(in crate::app::quick_build) address:     Option<url::Url>,
@@ -49,6 +52,8 @@ pub(in crate::app::quick_build) struct DefinedProject {
     pub(in crate::app::quick_build) definitions: PathBuf,
     pub(in crate::app::quick_build) relative:    String,
     pub(in crate::app::quick_build) title:       Option<String>,
+    /// The project's declared `ga:slug`.
+    pub(in crate::app::quick_build) slug:        Option<Slug>,
     pub(in crate::app::quick_build) pipeline:    Pipeline,
     /// Repository files the definitions collect as specification content
     /// (`ga:sourcePath`); a generated specification of one is superseded.
@@ -105,6 +110,7 @@ impl DefinedProject {
                 bail!("{iri} dct:title must be a nonempty literal, not {other}")
             },
         };
+        let slug = Slug::declared(view, iri).await?;
         let pipeline = if view
             .objects(iri, "collector")
             .await?
@@ -176,6 +182,7 @@ impl DefinedProject {
             definitions: file.path.clone(),
             relative: file.relative.clone(),
             title,
+            slug,
             pipeline,
             targets,
         })
@@ -189,6 +196,22 @@ impl DefinedProject {
         self.targets
             .iter()
             .filter(|target| target.renderer != Renderer::Website)
+    }
+
+    /// The slug of the project's specification folder as the knowledge graph
+    /// declares it: the specification edition target's `ga:slug`, else the
+    /// project's; `None` when neither declares one.
+    pub(in crate::app::quick_build) fn declared_slug(&self) -> Option<&Slug> {
+        self.targets
+            .iter()
+            .find(|target| {
+                matches!(
+                    target.renderer,
+                    Renderer::Specification | Renderer::SpecificationPages
+                )
+            })
+            .and_then(|target| target.slug.as_ref())
+            .or(self.slug.as_ref())
     }
 
     /// The website target this project's specifications are published in:
@@ -221,6 +244,7 @@ impl DefinedTarget {
             Some(Term::NamedNode(profile)) => Some(profile),
             Some(_) => bail!("{iri} ga:profile must name an IRI"),
         };
+        let slug = Slug::declared(view, iri).await?;
         let mut address = None;
         for field in ["thisVersion", "latestVersion"] {
             if address.is_none() &&
@@ -249,6 +273,7 @@ impl DefinedTarget {
             renderer,
             destination,
             profile,
+            slug,
             address,
             contains,
         })

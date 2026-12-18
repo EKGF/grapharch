@@ -62,6 +62,8 @@ impl DefinedPublication {
             if project.specifications().next().is_none() {
                 continue;
             }
+            let declared_slug =
+                project.declared_slug().map(|slug| slug.as_str().to_owned());
             let name = project
                 .title
                 .clone()
@@ -75,7 +77,9 @@ impl DefinedPublication {
                         .unwrap_or("")
                         .to_owned()
                 });
-            let slug = slug(&name);
+            // The knowledge graph's slug wins; derive one only when none is
+            // declared.
+            let slug = declared_slug.unwrap_or_else(|| slug(&name));
             ensure!(
                 versions.iter().all(|version| {
                     files
@@ -88,8 +92,8 @@ impl DefinedPublication {
             ensure!(
                 !slug.is_empty() &&
                     !builds.iter().any(|placed| placed.slug == slug),
-                "{} needs a distinct dct:title to name its folder beneath \
-                 {SPECS_FOLDER}",
+                "{} needs a distinct ga:slug or dct:title to name its folder \
+                 beneath {SPECS_FOLDER}",
                 project.iri
             );
             let published = match &address {
