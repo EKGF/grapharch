@@ -38,4 +38,11 @@ ignore = [
     # releases. GraphArch does not depend on it directly.
     # Remove once typst ships with a hayagriva and biblatex that drop paste.
     "RUSTSEC-2024-0436",
+    # unsafe-libyaml 0.2.11: unmaintained c2rust translation of libyaml.
+    # Required by serde_yaml 0.9.34, which typst-library 0.15.1 and hayagriva
+    # 0.10.1 use for bibliography and YAML data loading inside Typst; typst
+    # 0.15.1 is the latest typst release. GraphArch's own YAML parsing uses
+    # serde-saphyr and no longer reaches it.
+    # Remove once a typst release no longer depends on serde_yaml.
+    "RUSTSEC-2024-0449",
 ]

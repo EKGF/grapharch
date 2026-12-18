@@ -5,7 +5,7 @@
 use {
     super::warning::ImportWarning,
     anyhow::{Result, ensure},
-    serde_yaml::{Mapping, Value},
+    grapharch_core::yaml::{Mapping, Value},
 };
 
 /// A browser script whose observed behavior GraphArch provides natively.

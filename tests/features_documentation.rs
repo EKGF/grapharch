@@ -43,7 +43,10 @@ fn pages(root: &Path, result: &mut Vec<PathBuf>) -> Result<()> {
 fn read(path: &Path) -> Result<(Page, String)> {
     let text = std::fs::read_to_string(path)?;
     let (frontmatter, content) = frontmatter::parse(&text)?;
-    Ok((serde_yaml::from_str(frontmatter)?, content.into()))
+    Ok((
+        grapharch_core::yaml::from_str(frontmatter)?,
+        content.into(),
+    ))
 }
 #[test]
 fn features_form_a_current_product_catalogue_with_resolvable_navigation()

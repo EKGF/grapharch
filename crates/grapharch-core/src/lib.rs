@@ -88,6 +88,7 @@ pub mod vendored;
 pub mod view;
 mod vocabulary;
 pub mod writer;
+pub mod yaml;
 
 pub use {
     collector::{Collector, SourceIdentity, collect_all},

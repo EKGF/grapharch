@@ -100,7 +100,8 @@ impl Collector for AuthoredUseCase {
             let (frontmatter, _) = rest
                 .split_once("\n---\n")
                 .context("unterminated use-case frontmatter")?;
-            let metadata: Metadata = serde_yaml::from_str(frontmatter)?;
+            let metadata: Metadata =
+                grapharch_core::yaml::from_str(frontmatter)?;
             ensure!(
                 !metadata.title.trim().is_empty() &&
                     metadata.title.len() <= 160,

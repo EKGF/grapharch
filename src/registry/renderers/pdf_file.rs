@@ -59,7 +59,7 @@ impl Publisher {
             manifest.policy = self.policy;
             async_fs_io::write_bytes(
                 stage.join("manifest.yaml"),
-                (serde_yaml::to_string(&manifest)?).as_ref(),
+                (grapharch_core::yaml::to_string(&manifest)?).as_ref(),
             )
             .await?;
             let (from, to) = (stage.clone(), destination.clone());

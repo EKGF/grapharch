@@ -1,7 +1,7 @@
 use {
     super::{extensions, warning::ImportWarning, yaml_tags::Untagged},
     anyhow::{Result, ensure},
-    serde_yaml::{Mapping, Value},
+    grapharch_core::yaml::{Mapping, Value},
     std::collections::BTreeSet,
 };
 
@@ -29,7 +29,13 @@ impl Config {
         );
         reject_aliases(body)?;
         let Untagged { body, warnings: tag_warnings } = Untagged::read(body);
-        let value: Value = serde_yaml::from_str(&body)?;
+        let value: Value = grapharch_core::yaml::from_str(&body)?;
+        if let Some(tag) = grapharch_core::yaml::first_local_tag(&body) {
+            anyhow::bail!(
+                "MkDocs YAML tag {tag} remained after tag reading; tags are \
+                 not executed"
+            );
+        }
         let mut count = 0;
         safe(&value, 0, &mut count)?;
         let map = value.as_mapping().ok_or_else(|| {
@@ -225,13 +231,6 @@ fn safe(value: &Value, depth: usize, count: &mut usize) -> Result<()> {
         "MkDocs YAML exceeds 4096 nodes or depth 16"
     );
     match value {
-        Value::Tagged(tagged) => {
-            anyhow::bail!(
-                "MkDocs YAML tag {} remained after tag reading; tags are not \
-                 executed",
-                tagged.tag
-            )
-        },
         Value::Sequence(values) => {
             for value in values {
                 safe(value, depth + 1, count)?;
@@ -296,3 +295,6 @@ fn scan(body: &str, forbidden: &[char]) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

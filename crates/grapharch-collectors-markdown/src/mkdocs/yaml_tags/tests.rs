@@ -8,23 +8,24 @@ fn known_tags_become_data_and_unknown_tags_are_diagnostics() {
                 !!python/object/apply:subprocess.call [ls]\ne: \
                 '!!python/name:quoted' # !!python/name:comment\n";
     let untagged = Untagged::read(body);
-    let value: Value = serde_yaml::from_str(&untagged.body).unwrap();
+    let value: Value = grapharch_core::yaml::from_str(&untagged.body).unwrap();
     let map = value.as_mapping().unwrap();
+    let entry = |key: &str| map.get(key).unwrap();
     assert!(
-        PythonReference::EmojiToSvg.is(&map["a"]),
+        PythonReference::EmojiToSvg.is(entry("a")),
         "{:?}",
-        map["a"]
+        entry("a")
     );
     assert_eq!(
-        map["b"]["kwds"]["case"],
-        Value::String("lower".into())
+        entry("b").get("kwds").and_then(|kwds| kwds.get("case")),
+        Some(&Value::from("lower"))
     );
-    assert_eq!(map["c"], Value::Null);
-    assert_eq!(map["d"][0], Value::String("ls".into()));
+    assert_eq!(entry("c"), &Value::Null);
     assert_eq!(
-        map["e"],
-        Value::String("!!python/name:quoted".into())
+        entry("d").as_sequence(),
+        Some([Value::from("ls")].as_slice())
     );
+    assert_eq!(entry("e"), &Value::from("!!python/name:quoted"));
     assert_eq!(untagged.warnings.len(), 2);
     assert!(
         untagged

@@ -108,14 +108,14 @@ pub async fn package(
         "hosting configuration exceeds 256 KiB"
     );
     let bytes = async_fs_io::read_bounded(&config, 256 * 1024).await?;
-    let version: Version = serde_yaml::from_slice(&bytes)?;
+    let version: Version = grapharch_core::yaml::from_slice(&bytes)?;
     ensure!(
         version.version == 2,
         "unsupported hosting configuration version {}; version 2 requires an \
          explicit platform: github-pages or vercel",
         version.version
     );
-    let mut settings: Configuration = serde_yaml::from_slice(&bytes)?;
+    let mut settings: Configuration = grapharch_core::yaml::from_slice(&bytes)?;
     if let Some(mount) = mount {
         settings.mount = mount.into();
     }

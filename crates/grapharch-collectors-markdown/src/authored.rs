@@ -280,7 +280,7 @@ impl Collector for MarkdownFile {
                     )
                 };
                 (
-                    serde_yaml::from_str::<Frontmatter>(&rest[..end])
+                    grapharch_core::yaml::from_str::<Frontmatter>(&rest[..end])
                         .context("invalid Markdown frontmatter")?,
                     &rest[end + 5..],
                 )
@@ -689,3 +689,6 @@ impl Collector for SparqlFile {
         Ok(revision)
     }
 }
+
+#[cfg(test)]
+mod tests;

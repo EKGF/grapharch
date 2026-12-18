@@ -3,11 +3,9 @@
 use {
     super::model::{Api, Operation, method},
     anyhow::{Context, Result, ensure},
-    serde_yaml::Value,
+    grapharch_core::yaml::Value,
 };
-fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
-    value.as_mapping()?.get(Value::from(key))
-}
+fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> { value.get(key) }
 fn text(value: &Value, key: &str) -> String {
     get(value, key).and_then(Value::as_str).unwrap_or("").into()
 }
@@ -38,8 +36,8 @@ fn resolve<'a>(root: &'a Value, value: &'a Value) -> Result<&'a Value> {
     anyhow::bail!("OpenAPI reference depth exceeds 32")
 }
 pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
-    let root: Value =
-        serde_yaml::from_str(source).context("invalid OpenAPI JSON/YAML")?;
+    let root: Value = grapharch_core::yaml::from_str(source)
+        .context("invalid OpenAPI JSON/YAML")?;
     let version = text(&root, "openapi");
     ensure!(
         version.starts_with("3.0.") ||
@@ -59,7 +57,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         .as_mapping()
         .context("OpenAPI document must be an object")?
         .clone();
-    metadata.remove(Value::from("paths"));
+    metadata.remove("paths");
     if get(&root, "webhooks").is_some() {
         api.diagnostics.push(
             "OpenAPI webhook definitions are retained as contract evidence; \
@@ -67,7 +65,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                 .into(),
         );
     }
-    api.detail = serde_yaml::to_string(&metadata)?;
+    api.detail = grapharch_core::yaml::to_string(&metadata)?;
     if let Some(paths) = get(&root, "paths") {
         let paths = paths
             .as_mapping()
@@ -114,21 +112,21 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                 }
                 if !parameters.is_empty() {
                     contract.insert(
-                        Value::from("parameters"),
+                        "parameters",
                         Value::Sequence(parameters.into_values().collect()),
                     );
                 }
-                if !contract.contains_key(Value::from("security")) &&
+                if !contract.contains_key("security") &&
                     let Some(security) = get(&root, "security")
                 {
-                    contract.insert(Value::from("security"), security.clone());
+                    contract.insert("security", security.clone());
                 }
                 for key in ["servers", "consumes", "produces"] {
-                    if !contract.contains_key(Value::from(key)) &&
+                    if !contract.contains_key(key) &&
                         let Some(value) =
                             get(entry, key).or_else(|| get(&root, key))
                     {
-                        contract.insert(Value::from(key), value.clone());
+                        contract.insert(key, value.clone());
                     }
                 }
                 let summary = text(operation, "summary");
@@ -136,7 +134,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     method: verb.into(),
                     path: path.into(),
                     summary,
-                    detail: serde_yaml::to_string(&contract)?,
+                    detail: grapharch_core::yaml::to_string(&contract)?,
                     ..Operation::default()
                 })?;
             }

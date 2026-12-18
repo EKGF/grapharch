@@ -161,7 +161,7 @@ async fn old_inventory(directory: &Path) -> Result<HashMap<String, Book>> {
         return Ok(HashMap::new());
     }
     let manifest: grapharch_render_engine::model::PublicationManifest =
-        serde_yaml::from_slice(
+        grapharch_core::yaml::from_slice(
             &async_fs_io::read_bounded(
                 manifest,
                 grapharch_core::family_limits::REFERENCE_INDEX_BYTES,
