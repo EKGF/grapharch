@@ -9,6 +9,7 @@ use {
         Collector,
         SourceIdentity,
         namespace::term,
+        rfc3339::Rfc3339,
         view::RevisionView,
         writer::ContributionStream,
     },
@@ -144,7 +145,7 @@ impl Collector for RepositoryPublications {
                 &self.reserved,
             )
             .await?;
-        let observed = chrono::Utc::now().to_rfc3339();
+        let observed = jiff::Timestamp::now().to_rfc3339();
         output
             .write(Quad::new(
                 self.subject.clone(),

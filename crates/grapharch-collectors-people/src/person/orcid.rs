@@ -188,12 +188,9 @@ impl PublicPerson {
         let modified = name
             .modified
             .map(|value| {
-                chrono::DateTime::from_timestamp_millis(value.value)
+                jiff::Timestamp::from_millisecond(value.value)
                     .map(|time| {
-                        time.to_rfc3339_opts(
-                            chrono::SecondsFormat::Millis,
-                            true,
-                        )
+                        time.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
                     })
                     .context("ORCID name modification time is out of range")
             })

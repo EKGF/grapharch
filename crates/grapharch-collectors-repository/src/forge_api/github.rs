@@ -9,8 +9,8 @@ use {
     },
     anyhow::{Context, Result},
     async_trait::async_trait,
-    chrono::{DateTime, Utc},
     grapharch_core::repository::{forge::ForgeRepository, package::text},
+    jiff::Timestamp,
     serde::Deserialize,
 };
 
@@ -54,7 +54,7 @@ struct Repository {
 struct Release {
     name:         Option<String>,
     tag_name:     String,
-    published_at: Option<DateTime<Utc>>,
+    published_at: Option<Timestamp>,
     html_url:     Option<String>,
 }
 

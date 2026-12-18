@@ -9,15 +9,16 @@
 use {
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
-    chrono::{DateTime, Utc},
     grapharch_core::{
         Collector,
         SourceIdentity,
         dataset::{Dataset, identity},
         namespace::{RDF_TYPE, term},
+        rfc3339::Rfc3339,
         view::RevisionView,
         writer::ContributionStream,
     },
+    jiff::Timestamp,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{
         collections::BTreeMap,
@@ -36,10 +37,10 @@ const PROCESSOR: &str = "urn:grapharch:page-revisions";
 /// The newest change of one source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PageRevision {
-    pub(crate) date:    DateTime<Utc>,
+    pub(crate) date:    Timestamp,
     pub(crate) author:  String,
     /// The date of the oldest commit that changed the source.
-    pub(crate) created: DateTime<Utc>,
+    pub(crate) created: Timestamp,
 }
 
 /// Newest change per repository-relative path at HEAD of `root`.
@@ -75,7 +76,7 @@ pub(crate) fn changes(
             .as_ref()
             .is_some_and(|parent| parent.id == tree.id);
         let signature = commit.author()?;
-        let date = DateTime::from_timestamp(signature.time()?.seconds, 0)
+        let date = Timestamp::from_second(signature.time()?.seconds)
             .context("invalid Git timestamp")?;
         for path in paths.iter().filter(|_| !unchanged) {
             let here = tree
@@ -269,8 +270,8 @@ impl Collector for PageRevisions {
             }
             digest.push_str(&format!(
                 "{path}={}/{};",
-                revision.date.timestamp(),
-                revision.created.timestamp()
+                revision.date.as_second(),
+                revision.created.as_second()
             ));
         }
         Ok(format!(

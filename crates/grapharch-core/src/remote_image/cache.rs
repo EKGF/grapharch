@@ -5,8 +5,9 @@
 //! Layout: `<dir>/blobs/<sha256>` holds the bytes and
 //! `<dir>/sources/<sha256 of URL>.nt` the provenance as N-Triples.
 use {
+    crate::rfc3339::Rfc3339,
     anyhow::{Result, bail, ensure},
-    chrono::{DateTime, Utc},
+    jiff::Timestamp,
     oxrdf::{Literal, NamedNode, NamedOrBlankNode, Term, Triple},
     oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
     sha2::{Digest, Sha256},
@@ -32,7 +33,7 @@ pub enum CacheMode {
 pub struct CachedImage {
     pub bytes:   Vec<u8>,
     pub mime:    String,
-    pub fetched: DateTime<Utc>,
+    pub fetched: Timestamp,
 }
 
 #[derive(Clone, Debug)]
@@ -106,10 +107,7 @@ impl RemoteImageCache {
                 },
                 p if p == DIGEST => digest = Some(value.value().to_owned()),
                 p if p == format!("{DCT}created") => {
-                    fetched = Some(
-                        DateTime::parse_from_rfc3339(value.value())?
-                            .with_timezone(&Utc),
-                    );
+                    fetched = Some(Timestamp::parse_rfc3339(value.value())?);
                 },
                 _ => {},
             }
@@ -141,7 +139,7 @@ impl RemoteImageCache {
         mime: &str,
     ) -> Result<CachedImage> {
         let digest = hex::encode(Sha256::digest(bytes));
-        let fetched = Utc::now();
+        let fetched = Timestamp::now();
         async_fs_io::ensure_dir(self.dir.join("blobs")).await?;
         async_fs_io::ensure_dir(self.dir.join("sources")).await?;
         async_fs_io::atomic_write(self.blob(&digest), bytes).await?;

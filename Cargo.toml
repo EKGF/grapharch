@@ -105,7 +105,7 @@ typst = "=0.15.1"
 typst-pdf = "0.15.1"
 typst-layout = "0.15.1"
 typst-svg = "=0.15.1"
-chrono = { version = "0.4", features = ["serde"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "serde"] }
 typst-kit = { version = "0.15.1", default-features = false, features = ["embedded-fonts", "scan-fonts"] }
 regex = "1.11.1"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
@@ -201,7 +201,7 @@ lazy_static.workspace = true
 const_format.workspace = true
 clap.workspace = true
 clap-verbosity-flag.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 regex.workspace = true
 pulldown-cmark.workspace = true
 html5ever.workspace = true

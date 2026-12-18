@@ -1,7 +1,7 @@
 //! What a forge API says about a repository, independent of the forge.
 use {
-    chrono::{DateTime, Utc},
     grapharch_core::repository::{forge::GitRef, package::SpdxExpression},
+    jiff::Timestamp,
     serde::{Deserialize, Serialize},
     url::Url,
 };
@@ -38,7 +38,7 @@ impl Visibility {
 pub(crate) struct ForgeRelease {
     pub(crate) name:  Option<String>,
     pub(crate) tag:   String,
-    pub(crate) date:  Option<DateTime<Utc>>,
+    pub(crate) date:  Option<Timestamp>,
     pub(crate) notes: Option<Url>,
 }
 

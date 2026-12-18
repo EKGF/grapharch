@@ -5,6 +5,7 @@ use {
         dataset::Dataset,
         documentor_kind::DocumentorKind,
         namespace::term,
+        rfc3339::Rfc3339,
         view::RevisionView,
     },
     anyhow::{Result, ensure},
@@ -165,7 +166,7 @@ impl Inventory {
         else {
             anyhow::bail!("publication inventory requires observation time")
         };
-        chrono::DateTime::parse_from_rfc3339(observed_at.value())?;
+        jiff::Timestamp::parse_rfc3339(observed_at.value())?;
         let site = match view
             .optional_by(
                 subject,

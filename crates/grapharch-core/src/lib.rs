@@ -61,6 +61,7 @@ pub mod reference;
 pub mod remote_image;
 pub mod repository;
 pub mod resolved_plan;
+pub mod rfc3339;
 pub mod rustdoc;
 pub mod scope_inclusion;
 pub(crate) mod shacl_class_view;

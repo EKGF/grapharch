@@ -15,6 +15,7 @@ use {
         },
         namespace::{RDF_TYPE, term},
         remote_image::{CacheMode, RemoteImageCache},
+        rfc3339::Rfc3339,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad},

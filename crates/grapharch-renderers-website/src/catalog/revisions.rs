@@ -4,24 +4,24 @@
 use {
     super::{Catalog, Plan},
     anyhow::{Result, ensure},
-    chrono::{DateTime, FixedOffset},
-    grapharch_core::namespace::term,
+    grapharch_core::{namespace::term, rfc3339::Rfc3339},
     grapharch_render_engine::markup::html_escape as esc,
+    jiff::ZonedDateTime,
     oxrdf::Term,
 };
 
 /// The dates of one page source.
 #[derive(Clone, Debug)]
 pub(crate) struct PageDates {
-    modified: DateTime<FixedOffset>,
-    created:  Option<DateTime<FixedOffset>>,
+    modified: ZonedDateTime,
+    created:  Option<ZonedDateTime>,
 }
 
 /// One date fact: its icon, label and date.
 struct Fact<'a> {
     icon:  &'static str,
     label: &'static str,
-    date:  &'a DateTime<FixedOffset>,
+    date:  &'a ZonedDateTime,
 }
 
 /// Read `ga:PageRevision` dates into the catalog, keyed by source path.
@@ -67,8 +67,8 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
     Ok(())
 }
 
-fn parse(value: &str) -> Result<DateTime<FixedOffset>> {
-    DateTime::parse_from_rfc3339(value)
+fn parse(value: &str) -> Result<ZonedDateTime> {
+    ZonedDateTime::parse_rfc3339(value)
         .map_err(|error| anyhow::anyhow!("invalid page date {value}: {error}"))
 }
 
@@ -98,7 +98,7 @@ impl PageDates {
 
 impl Fact<'_> {
     fn html(&self) -> String {
-        let shown = self.date.format("%-d %B %Y").to_string();
+        let shown = self.date.strftime("%-d %B %Y").to_string();
         let title = format!("{}: {shown}", self.label);
         format!(
             "<span class=\"page-date\" title=\"{title}\"><span \

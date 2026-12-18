@@ -3,8 +3,8 @@
 use {
     super::git_facts::ReleaseTag,
     anyhow::{Result, ensure},
-    chrono::DateTime,
     grapharch_core::repository::forge::GitRef,
+    jiff::Timestamp,
     std::collections::HashMap,
 };
 
@@ -78,7 +78,7 @@ impl TagCandidates {
             .find_commit(id)
             .ok()
             .and_then(|commit| commit.committer().ok()?.time().ok())
-            .and_then(|time| DateTime::from_timestamp(time.seconds, 0));
+            .and_then(|time| Timestamp::from_second(time.seconds).ok());
         Ok(Some(ReleaseTag {
             name: GitRef::try_new(&name)?,
             version,

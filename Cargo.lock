@@ -443,7 +443,6 @@ dependencies = [
  "iana-time-zone",
  "js-sys",
  "num-traits",
- "serde",
  "wasm-bindgen",
  "windows-link 0.2.1",
 ]
@@ -2573,7 +2572,6 @@ dependencies = [
  "async-fs-io",
  "async-trait",
  "base64 0.23.1",
- "chrono",
  "clap",
  "clap-verbosity-flag",
  "console",
@@ -2617,6 +2615,7 @@ dependencies = [
  "ignore",
  "image",
  "inference-engine",
+ "jiff",
  "lazy_static",
  "mermaid-rs-renderer",
  "oxigraph",
@@ -2649,7 +2648,6 @@ dependencies = [
  "anyhow",
  "async-fs-io",
  "async-trait",
- "chrono",
  "futures",
  "gix",
  "grapharch-collector-support",
@@ -2658,6 +2656,7 @@ dependencies = [
  "grapharch-collectors-rdf",
  "grapharch-core",
  "hex",
+ "jiff",
  "oxrdf",
  "oxrdfio",
  "percent-encoding",
@@ -2814,10 +2813,10 @@ version = "0.3.4"
 dependencies = [
  "anyhow",
  "async-trait",
- "chrono",
  "futures",
  "grapharch-core",
  "hex",
+ "jiff",
  "oxrdf",
  "reqwest 0.12.28",
  "serde",
@@ -2853,7 +2852,6 @@ dependencies = [
  "anyhow",
  "async-fs-io",
  "async-trait",
- "chrono",
  "futures",
  "gix",
  "globset",
@@ -2861,6 +2859,7 @@ dependencies = [
  "hex",
  "ignore",
  "image",
+ "jiff",
  "oxrdf",
  "proc-macro2",
  "pulldown-cmark",
@@ -2906,7 +2905,6 @@ dependencies = [
  "async-fs-io",
  "async-trait",
  "base64 0.23.1",
- "chrono",
  "const_format",
  "flate2",
  "futures",
@@ -2917,6 +2915,7 @@ dependencies = [
  "inference-engine",
  "iri-namespace",
  "iri-rfc3987",
+ "jiff",
  "owl-functional-codec",
  "owl-manchester-codec",
  "owl-rdf-mapping",
@@ -3096,11 +3095,11 @@ dependencies = [
  "anyhow",
  "async-fs-io",
  "base64 0.23.1",
- "chrono",
  "grapharch-core",
  "grapharch-renderers-class-diagram",
  "hex",
  "image",
+ "jiff",
  "oxrdf",
  "pulldown-cmark",
  "regex",
@@ -3190,10 +3189,10 @@ version = "0.3.4"
 dependencies = [
  "anyhow",
  "async-fs-io",
- "chrono",
  "grapharch-core",
  "grapharch-render-engine",
  "grapharch-renderers-class-diagram",
+ "jiff",
  "oxrdf",
  "pulldown-cmark",
  "tokio",
@@ -3237,7 +3236,6 @@ dependencies = [
  "anyhow",
  "async-fs-io",
  "base64 0.23.1",
- "chrono",
  "const_format",
  "grapharch-core",
  "grapharch-render-engine",
@@ -3245,6 +3243,7 @@ dependencies = [
  "grapharch-renderers-ontology-formats",
  "hex",
  "html5ever",
+ "jiff",
  "oxigraph",
  "oxrdf",
  "percent-encoding",
@@ -4233,9 +4232,9 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "jiff"
-version = "1.0.3"
+version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
  "jiff-core",
  "jiff-static",
@@ -4249,18 +4248,18 @@ dependencies = [
 
 [[package]]
 name = "jiff-core"
-version = "1.0.2"
+version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d44c923edf2bf456a982253f1a9ee1f6e89e421dffd0065d9b9a581da0def58f"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
 dependencies = [
  "log",
 ]
 
 [[package]]
 name = "jiff-static"
-version = "1.0.3"
+version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
 dependencies = [
  "jiff-core",
  "proc-macro2",

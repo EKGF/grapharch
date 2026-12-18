@@ -9,11 +9,11 @@ use {
     },
     anyhow::{Context, Result},
     async_trait::async_trait,
-    chrono::{DateTime, Utc},
     grapharch_core::repository::{
         forge::ForgeRepository,
         package::{text, web_url, words},
     },
+    jiff::Timestamp,
     serde::Deserialize,
 };
 
@@ -55,7 +55,7 @@ struct Links {
 struct Release {
     name:        Option<String>,
     tag_name:    String,
-    released_at: Option<DateTime<Utc>>,
+    released_at: Option<Timestamp>,
     #[serde(rename = "_links")]
     links:       Option<Links>,
 }
