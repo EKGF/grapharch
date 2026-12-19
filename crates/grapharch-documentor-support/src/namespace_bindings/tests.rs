@@ -108,7 +108,7 @@ fn preferred_namespaces_outrank_source_prefixes() -> anyhow::Result<()> {
             ("alias", "https://example.org/a#", "a.ttl"),
             ("own", "https://example.org/b#", "b.ttl"),
             ("ex", "https://example.org/c#", "c.ttl"),
-        ])?)
+        ]))
         .into_map();
     assert_eq!(
         map.get("https://example.org/a#").map(String::as_str),
@@ -162,7 +162,7 @@ fn one_prefix_for_three_namespaces_shows_them_in_full() -> anyhow::Result<()> {
             "contracts.ttl",
         ),
         ("ex", "https://example.org/c#", "c.ttl"),
-    ])?;
+    ]);
     let bindings =
         NamespaceBindings::well_known().with_source_prefixes(&sources);
     let issues = bindings.conflicts().issues();

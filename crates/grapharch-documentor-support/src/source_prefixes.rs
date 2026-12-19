@@ -5,6 +5,7 @@
 //! `PrefixConflict`, never resolved by picking one: the prefix binds
 //! nothing and the conflict is a quality issue.
 use {
+    crate::{prefix_declarations::Declarations, prefix_limit::PrefixLimit},
     anyhow::Result,
     grapharch_core::diagnostics::{Diagnostic, Severity},
     oxrdfio::{RdfFormat, RdfParser},
@@ -15,9 +16,6 @@ use {
     },
 };
 
-/// Most prefix directives read from one website's source files.
-const PREFIX_BUDGET: usize = 512;
-
 /// One prefix bound to several namespaces, or one namespace given several
 /// preferred prefixes. The prefix is withdrawn: IRIs in its namespaces are
 /// shown in full, and the conflict is a quality issue.
@@ -25,7 +23,7 @@ const PREFIX_BUDGET: usize = 512;
 pub(crate) struct PrefixConflict {
     pub(crate) prefix:   String,
     /// Each namespace and where it is bound.
-    // bounded: the declaration budget.
+    // bounded: the source prefix limit.
     pub(crate) bindings: BTreeMap<String, BTreeSet<String>>,
 }
 
@@ -70,7 +68,7 @@ impl fmt::Display for PrefixConflict {
 /// The prefix conflicts found while binding namespaces, by prefix.
 #[derive(Debug, Clone, Default)]
 pub struct PrefixConflicts(
-    // bounded: the declaration budget.
+    // bounded: the source prefix limit.
     BTreeMap<String, PrefixConflict>,
 );
 
@@ -122,7 +120,7 @@ impl PrefixConflicts {
 /// Prefix to namespace and the file that declares it.
 #[derive(Debug, Default)]
 pub struct SourcePrefixes {
-    // bounded: PREFIX_BUDGET declarations.
+    // bounded: the source prefix limit.
     found:     BTreeMap<String, (String, String)>,
     conflicts: PrefixConflicts,
 }
@@ -130,12 +128,13 @@ pub struct SourcePrefixes {
 impl SourcePrefixes {
     /// The prefix directives of `files` (path, relative name); only Turtle,
     /// TriG and N3 files have them. The default prefix is not a display
-    /// prefix and is skipped.
+    /// prefix and is skipped. A binding counts once towards `limit`, however
+    /// many files repeat it.
     pub async fn read<'a>(
         files: impl IntoIterator<Item = (&'a Path, &'a str)>,
+        limit: PrefixLimit,
     ) -> Result<Self> {
-        // bounded: PREFIX_BUDGET declarations.
-        let mut declarations: Vec<(String, String, String)> = Vec::new();
+        let mut declarations = Declarations::default();
         for (path, relative) in files {
             let Some(format) = path
                 .extension()
@@ -169,47 +168,25 @@ impl SourcePrefixes {
                 if prefix.is_empty() {
                     continue;
                 }
-                declarations.push((
-                    prefix.to_owned(),
-                    namespace.to_owned(),
-                    relative.to_owned(),
-                ));
-                anyhow::ensure!(
-                    declarations.len() <= PREFIX_BUDGET,
-                    "source prefix declaration budget exceeded"
-                );
+                declarations.declare(prefix, namespace, relative);
+            }
+            if declarations.is_full() {
+                break;
             }
         }
-        Self::from_declarations(declarations.iter().map(
-            |(prefix, namespace, file)| {
-                (prefix.as_str(), namespace.as_str(), file.as_str())
-            },
-        ))
+        Ok(Self::from(declarations.within(limit)?))
     }
 
     /// Prefixes from (prefix, namespace, file) declarations.
+    #[cfg(test)]
     pub(crate) fn from_declarations<'a>(
-        declarations: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>,
-    ) -> Result<Self> {
-        let mut found: BTreeMap<String, (String, String)> = BTreeMap::new();
-        let mut conflicts = PrefixConflicts::default();
-        for (prefix, namespace, file) in declarations {
-            match found.get(prefix) {
-                Some((bound, _)) if bound == namespace => {},
-                Some((bound, first)) => {
-                    conflicts.record(prefix, bound, first);
-                    conflicts.record(prefix, namespace, file);
-                },
-                None => {
-                    found.insert(
-                        prefix.to_owned(),
-                        (namespace.to_owned(), file.to_owned()),
-                    );
-                },
-            }
+        sources: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>,
+    ) -> Self {
+        let mut declarations = Declarations::default();
+        for (prefix, namespace, file) in sources {
+            declarations.declare(prefix, namespace, file);
         }
-        found.retain(|prefix, _| !conflicts.withdraws(prefix));
-        Ok(Self { found, conflicts })
+        Self::from(declarations)
     }
 
     /// The conflicting prefixes, which bind nothing.
@@ -223,9 +200,37 @@ impl SourcePrefixes {
     }
 }
 
+impl From<Declarations> for SourcePrefixes {
+    /// A prefix bound to one namespace is found; one bound to several is a
+    /// conflict.
+    fn from(declarations: Declarations) -> Self {
+        let mut prefixes = Self::default();
+        for (prefix, mut namespaces) in declarations.into_prefixes() {
+            if namespaces.len() > 1 {
+                for (namespace, declarers) in &namespaces {
+                    prefixes.conflicts.record(
+                        &prefix,
+                        namespace,
+                        &declarers.to_string(),
+                    );
+                }
+            } else if let Some((namespace, declarers)) = namespaces.pop_first()
+            {
+                prefixes
+                    .found
+                    .insert(prefix, (namespace, declarers.first().to_owned()));
+            }
+        }
+        prefixes
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use {super::SourcePrefixes, grapharch_core::MAX_RDF_BYTES};
+    use {
+        super::{PrefixLimit, SourcePrefixes},
+        grapharch_core::MAX_RDF_BYTES,
+    };
 
     #[tokio::test]
     async fn prefix_discovery_accepts_the_rdf_byte_limit() -> anyhow::Result<()>
@@ -237,8 +242,11 @@ mod tests {
         let mut bytes = b"@prefix test: <https://example.test/> .\n".to_vec();
         bytes.resize(MAX_RDF_BYTES as usize, b' ');
         async_fs_io::write_bytes(&path, &bytes).await?;
-        let prefixes =
-            SourcePrefixes::read([(path.as_path(), "bounded.ttl")]).await?;
+        let prefixes = SourcePrefixes::read(
+            [(path.as_path(), "bounded.ttl")],
+            PrefixLimit::DEFAULT,
+        )
+        .await?;
         directory.remove().await?;
         assert_eq!(
             prefixes.found.get("test"),
@@ -259,8 +267,11 @@ mod tests {
         // bounded: exactly one byte beyond the existing RDF input budget.
         let bytes = vec![b' '; MAX_RDF_BYTES as usize + 1];
         async_fs_io::write_bytes(&path, &bytes).await?;
-        let result =
-            SourcePrefixes::read([(path.as_path(), "oversized.ttl")]).await;
+        let result = SourcePrefixes::read(
+            [(path.as_path(), "oversized.ttl")],
+            PrefixLimit::DEFAULT,
+        )
+        .await;
         directory.remove().await?;
         let error = result
             .expect_err("prefix discovery accepted an oversized RDF file");
@@ -269,5 +280,28 @@ mod tests {
             Some(async_fs_io::FsError::InvalidRequest(_))
         ));
         Ok(())
+    }
+
+    #[test]
+    fn a_conflict_names_a_file_of_each_namespace_and_counts_the_rest() {
+        let prefixes = SourcePrefixes::from_declarations([
+            ("form", "https://example.org/form#", "a.ttl"),
+            ("form", "https://example.org/form#", "b.ttl"),
+            ("form", "https://example.org/forms#", "c.ttl"),
+            ("form", "https://example.org/form#", "d.ttl"),
+        ]);
+        let issues = prefixes.conflicts().issues();
+        assert_eq!(issues.len(), 1);
+        for origin in [
+            "<https://example.org/form#> in a.ttl and 2 other files",
+            "<https://example.org/forms#> in c.ttl",
+        ] {
+            assert!(
+                issues[0].message.contains(origin),
+                "{}",
+                issues[0].message
+            );
+        }
+        assert!(prefixes.found.is_empty());
     }
 }

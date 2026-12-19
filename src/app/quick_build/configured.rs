@@ -101,8 +101,9 @@ impl BuildRequest {
                     )
                 },
                 crate::app::website::WebsiteBuildOptions {
-                    forge:    self.options.forge_access(),
-                    site_url: self.options.site_url.as_ref(),
+                    forge:        self.options.forge_access(),
+                    site_url:     self.options.site_url.as_ref(),
+                    max_prefixes: self.options.max_prefixes,
                 },
             )
             .await?;
@@ -111,6 +112,10 @@ impl BuildRequest {
             ensure!(
                 self.options.site_url.is_none(),
                 "--site-url requires a website target"
+            );
+            ensure!(
+                self.options.max_prefixes.is_none(),
+                "--max-prefixes requires a website target"
             );
             let source =
                 if grapharch_collector_scanner::git::enclosing_repository(

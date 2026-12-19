@@ -592,6 +592,11 @@ ga:SourceBudgetShape a sh:NodeShape ;
     sh:name "Source budget shape"@en ; sh:targetSubjectsOf ga:maxDiscoveredSources ;
     sh:property [ sh:path ga:maxDiscoveredSources ; sh:datatype xsd:positiveInteger ; sh:maxInclusive 65536 ; sh:maxCount 1 ] .
 
+ga:SourcePrefixLimitShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:maxSourcePrefixes."@en ;
+    sh:name "Source prefix limit shape"@en ; sh:targetSubjectsOf ga:maxSourcePrefixes ;
+    sh:property [ sh:path ga:maxSourcePrefixes ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 16384 ; sh:maxCount 1 ] .
+
 ga:SourceLinkBaseShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:sourceLinkBase."@en ;
     sh:name "Source link base shape"@en ; sh:targetSubjectsOf ga:sourceLinkBase ;

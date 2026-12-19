@@ -213,6 +213,9 @@ a content subdirectory or configure a scoped publication. The quick RDF referenc
 documents every named typed subject; to bound it, set `--max-subjects` or
 `ga:maxReferenceSubjects` on a [site overlay](site-overlays.md), and the
 subjects beyond the bound are reported as one quality issue that counts them.
+The RDF files may declare at most 1024 distinct prefix bindings, each counted
+once however many files repeat it; `--max-prefixes` or `ga:maxSourcePrefixes`
+changes that limit.
 
 When the selected directory is an unconfigured Cargo package or workspace
 root, a quick build also publishes **Rust source** under `reference/rust-source/`. It

@@ -46,7 +46,7 @@ pub(super) async fn plain(
     extra: Vec<Arc<dyn Collector>>,
     repository: &Repository<'_>,
     overlay: Option<&overlay::SiteOverlay>,
-    subjects: super::subject_bound::SubjectBound,
+    limits: super::reference_limits::ReferenceLimits,
     defined: DefinedSite<'_>,
 ) -> Result<(Dataset, ResolvedPlan)> {
     // The defined project website's profile, else the overlay, refines the
@@ -216,7 +216,7 @@ pub(super) async fn plain(
                 overlay::SiteOverlay::class_diagrams,
             ),
             &super::data_chapter::ConfiguredSpecifications::default(),
-            subjects,
+            limits,
         )
         .await?;
         ensure!(

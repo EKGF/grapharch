@@ -4,4 +4,6 @@
 pub mod description;
 pub mod generated_topic;
 pub mod namespace_bindings;
+mod prefix_declarations;
+pub mod prefix_limit;
 pub mod source_prefixes;

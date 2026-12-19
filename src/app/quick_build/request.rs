@@ -58,6 +58,11 @@ pub struct BuildOptions {
     /// reported as one quality issue (default: every subject).
     #[arg(long, value_name = "COUNT")]
     pub max_subjects: Option<u64>,
+    /// Most distinct prefix bindings the RDF source files may declare
+    /// before the build fails (default 1024).
+    #[arg(long, value_name = "COUNT")]
+    pub max_prefixes:
+        Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Never ask the forge API; use Git and package manifests only.
     #[arg(long)]
     pub offline:      bool,
@@ -222,6 +227,7 @@ impl BuildRequest {
                         extra_collectors: Vec::new(),
                         forge:            self.options.forge_access(),
                         site_url:         self.options.site_url.as_ref(),
+                        max_prefixes:     self.options.max_prefixes,
                     },
                 ))
                 .await?;
@@ -259,6 +265,7 @@ impl BuildRequest {
                         extra_collectors: Vec::new(),
                         forge:            self.options.forge_access(),
                         site_url:         self.options.site_url.as_ref(),
+                        max_prefixes:     self.options.max_prefixes,
                     },
                 ))
                 .await?;
@@ -356,13 +363,20 @@ impl BuildRequest {
                     .transpose()?
                     .unwrap_or_default(),
             );
+        let prefixes = self
+            .options
+            .max_prefixes
+            .or_else(|| {
+                overlay.as_ref().and_then(overlay::SiteOverlay::prefixes)
+            })
+            .unwrap_or_default();
         let (dataset, plan) = Box::pin(plain(
             &inventory,
             project,
             extra,
             &repository,
             overlay.as_ref(),
-            subjects,
+            super::reference_limits::ReferenceLimits { subjects, prefixes },
             super::plain::DefinedSite {
                 title:     defined.title.as_deref(),
                 profile:   defined.profile.as_ref().map(|(profile, _)| profile),
