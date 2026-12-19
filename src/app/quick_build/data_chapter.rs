@@ -23,6 +23,7 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
+    grapharch_documentor_support::prefix_limit::PrefixLimit,
     oxrdf::{NamedNode, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -117,13 +118,20 @@ impl DataSources {
     }
 
     /// Write each RDF file's page at its home; the ontologies are returned
-    /// for their specifications.
+    /// for their specifications. `max_prefixes`, from the command line,
+    /// outranks the project's `ga:maxSourcePrefixes`.
     pub(crate) async fn document(
         &self,
         dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
+        max_prefixes: Option<PrefixLimit>,
     ) -> Result<Ontologies> {
+        let view = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_collected_for(project.as_str()).await?,
+        );
+        let declared = PrefixLimit::read(&view, project).await?;
         let pages = super::rdf_pages::rdf_pages(
             dataset,
             writer,
@@ -131,7 +139,10 @@ impl DataSources {
             &self.inventory,
             ClassDiagrams::local(),
             &ConfiguredSpecifications::read(dataset, project).await?,
-            super::subject_bound::SubjectBound::default(),
+            super::reference_limits::ReferenceLimits {
+                prefixes: max_prefixes.or(declared).unwrap_or_default(),
+                ..Default::default()
+            },
         )
         .await?;
         Ok(Ontologies { homes: pages.ontologies, notes: pages.notes })

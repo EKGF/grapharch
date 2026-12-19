@@ -20,6 +20,7 @@ use {
         theme::{Builtin, Lineage},
         view::RevisionView,
     },
+    grapharch_documentor_support::prefix_limit::PrefixLimit,
     oxrdf::NamedNode,
     std::path::{Path, PathBuf},
 };
@@ -37,6 +38,8 @@ pub(super) struct SiteOverlay {
     pdf:            PdfPolicy,
     /// The `ga:maxReferenceSubjects` bound, when the overlay sets one.
     subjects:       super::subject_bound::SubjectBound,
+    /// The `ga:maxSourcePrefixes` limit, when the overlay sets one.
+    prefixes:       Option<PrefixLimit>,
     /// The overlay's `dct:title`, replacing the discovered site title.
     title:          Option<String>,
     brand:          BrandDiscovery,
@@ -145,6 +148,7 @@ impl SiteOverlay {
             pdf: PdfPolicy::read(view, node).await?,
             subjects: super::subject_bound::SubjectBound::read(view, node)
                 .await?,
+            prefixes: PrefixLimit::read(view, node).await?,
         })
     }
 
@@ -184,6 +188,9 @@ impl SiteOverlay {
     pub(super) fn subjects(&self) -> super::subject_bound::SubjectBound {
         self.subjects
     }
+
+    /// The limit on distinct source prefix bindings, when declared.
+    pub(super) fn prefixes(&self) -> Option<PrefixLimit> { self.prefixes }
 
     pub(super) fn class_diagrams(&self) -> ClassDiagrams {
         self.class_diagrams.clone()

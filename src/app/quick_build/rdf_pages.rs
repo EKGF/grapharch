@@ -13,7 +13,7 @@ use {
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
         rdf_sources::{RdfSource, RdfSources},
-        subject_bound::SubjectBound,
+        reference_limits::ReferenceLimits,
     },
     anyhow::{Result, ensure},
     grapharch_core::{
@@ -85,7 +85,7 @@ pub(super) async fn rdf_pages(
     inventory: &Inventory,
     class_diagrams: ClassDiagrams,
     specified: &ConfiguredSpecifications,
-    bound: SubjectBound,
+    limits: ReferenceLimits,
 ) -> Result<RdfPages> {
     let snapshot = dataset
         .snapshot_document_input_for(project.as_str())
@@ -96,10 +96,10 @@ pub(super) async fn rdf_pages(
         project,
         inventory,
         has_home(dataset, &view).await?,
-        bound,
+        limits.subjects,
     )
     .await?;
-    if let Some(issue) = bound.omission(omitted, project) {
+    if let Some(issue) = limits.subjects.omission(omitted, project) {
         report(writer, project, &snapshot, issue).await?;
     }
     let bindings = NamespaceBindings::well_known()
@@ -108,9 +108,12 @@ pub(super) async fn rdf_pages(
         .read_declarations(dataset, &view)
         .await?
         .with_source_prefixes(
-            &SourcePrefixes::read(sources.iter().map(|source| {
-                (source.path.as_path(), source.relative.as_str())
-            }))
+            &SourcePrefixes::read(
+                sources.iter().map(|source| {
+                    (source.path.as_path(), source.relative.as_str())
+                }),
+                limits.prefixes,
+            )
             .await?,
         );
     // A conflicting prefix binds nothing; each conflict is a quality issue.

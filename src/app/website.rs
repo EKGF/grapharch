@@ -84,12 +84,13 @@ pub async fn collect_from_forge(
         concurrency,
         &grapharch_collectors_image::default_http_image_factory,
         WebsiteBuildOptions {
-            forge:    if offline {
+            forge:        if offline {
                 ForgeAccess::Offline
             } else {
                 ForgeAccess::Online
             },
-            site_url: None,
+            site_url:     None,
+            max_prefixes: None,
         },
     )
     .await
@@ -113,14 +114,21 @@ pub async fn collect_with_asset_factory(
         target,
         concurrency,
         asset_factory,
-        WebsiteBuildOptions { forge: ForgeAccess::Offline, site_url: None },
+        WebsiteBuildOptions {
+            forge:        ForgeAccess::Offline,
+            site_url:     None,
+            max_prefixes: None,
+        },
     )
     .await
 }
 
 pub(crate) struct WebsiteBuildOptions<'a> {
-    pub forge:    ForgeAccess,
+    pub forge:        ForgeAccess,
     pub site_url: Option<&'a grapharch_core::publication_url::PublicationUrl>,
+    /// The command line's limit on distinct source prefix bindings.
+    pub max_prefixes:
+        Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
 }
 
 pub(crate) async fn collect_with_access(
@@ -151,6 +159,7 @@ pub(crate) async fn collect_with_access(
             extra_collectors: Vec::new(),
             forge:            options.forge,
             site_url:         options.site_url,
+            max_prefixes:     options.max_prefixes,
         },
     )
     .await
@@ -169,6 +178,9 @@ pub(crate) enum DataRoot {
 
 pub(crate) struct SourceConfiguration<'a> {
     pub site_url: Option<&'a grapharch_core::publication_url::PublicationUrl>,
+    /// The command line's limit on distinct source prefix bindings.
+    pub max_prefixes:
+        Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     pub collector:        Arc<dyn Collector>,
     pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
@@ -385,7 +397,15 @@ pub(crate) async fn collect_with_configuration(
         collect_all(revisions, &writer, concurrency).await?;
         let ontologies = match &data {
             Some(data) => {
-                Some(data.document(&dataset, &writer, &project_id).await?)
+                Some(
+                    data.document(
+                        &dataset,
+                        &writer,
+                        &project_id,
+                        configuration.max_prefixes,
+                    )
+                    .await?,
+                )
             },
             None => None,
         };

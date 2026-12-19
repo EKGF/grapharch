@@ -29,6 +29,7 @@ mod rdf_models;
 mod rdf_pages;
 mod rdf_sources;
 mod rdf_topics;
+mod reference_limits;
 mod request;
 mod subject_bound;
 
