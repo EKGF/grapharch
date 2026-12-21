@@ -15,6 +15,8 @@ const DOAP: &str = "http://usefulinc.com/ns/doap#";
 const SCHEMA: &str = "https://schema.org/";
 /// Most registry or reference links shown.
 const MAX_LINKS: usize = 16;
+/// Most registry pages the README links or workflows publish to.
+const MAX_CONFIRMED: usize = 8192;
 
 fn predicate(namespace: &str, local: &str) -> NamedNode {
     NamedNode::new_unchecked(format!("{namespace}{local}"))
@@ -144,11 +146,13 @@ impl Software {
         {
             software.push("Homepage", url);
         }
+        let confirmed = Self::confirmed_listings(plan).await?;
         if let Some(Term::NamedNode(package)) =
             view.optional(&project, "primaryPackage").await?
         {
             if let Some(url) =
-                iri(view.optional(&package, "registryPage").await?)
+                iri(view.optional(&package, "registryPage").await?) &&
+                confirmed.contains(&url)
             {
                 software.push_listing(url);
             }
@@ -191,7 +195,9 @@ impl Software {
                     matches!(url.scheme(), "http" | "https") && url.has_host(),
                     "invalid registry listing URL: {resource}"
                 );
-                software.push_listing(resource.as_str().to_owned());
+                if confirmed.contains(resource.as_str()) {
+                    software.push_listing(resource.as_str().to_owned());
+                }
             } else if let Some(page) = catalog.pages.get(resource.as_str()) {
                 if kind == &license && software.licenses.len() < MAX_LINKS {
                     software.licenses.push(FactLink {
@@ -206,32 +212,47 @@ impl Software {
                 }
             }
         }
-        let mut observed = std::collections::HashSet::new(); // bounded: MAX_LINKS registry observations.
+        software.licenses.sort_by(|a, b| a.label.cmp(&b.label));
+        Ok(Some(software))
+    }
+
+    /// The registry pages something shows to exist: the README links them, or
+    /// a workflow publishes to them. A manifest alone proves neither.
+    async fn confirmed_listings(
+        plan: &Plan,
+    ) -> Result<std::collections::HashSet<String>> {
+        let linked = plan.source.pattern(
+            &format!(
+                "?reference {} ?listing",
+                term("linkedRegistryListing")
+            ),
+            0,
+        );
+        let published = plan.source.pattern(
+            &format!(
+                "?deliverable {} ?listing",
+                term("publishedListing")
+            ),
+            1,
+        );
+        let mut confirmed = std::collections::HashSet::new(); // bounded: MAX_CONFIRMED.
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?listing WHERE {{ {} }}",
-                view.pattern("?reference ga:linkedRegistryListing ?listing", 0)
-                    .replace(
-                        "ga:linkedRegistryListing",
-                        &term("linkedRegistryListing").to_string()
-                    )
+                "SELECT DISTINCT ?listing WHERE {{ {{ {linked} }} UNION {{ \
+                 {published} }} }}"
             ))
             .await?;
         while let Some(row) = rows.next().await? {
             if let Term::NamedNode(listing) = &row["listing"] {
                 anyhow::ensure!(
-                    observed.len() < MAX_LINKS,
+                    confirmed.len() < MAX_CONFIRMED,
                     "repository registry observations exceed budget"
                 );
-                observed.insert(listing.as_str().to_owned());
+                confirmed.insert(listing.as_str().to_owned());
             }
         }
-        software
-            .listings
-            .retain(|link| observed.contains(&link.url));
-        software.licenses.sort_by(|a, b| a.label.cmp(&b.label));
-        Ok(Some(software))
+        Ok(confirmed)
     }
 
     async fn packages(

@@ -246,6 +246,30 @@ impl RepositoryRecord {
                 }
             }
         }
+        let declared = facts
+            .manifests
+            .packages()
+            .iter()
+            .filter_map(|package| package.registry_page());
+        let released = facts
+            .deliverables
+            .iter()
+            .filter_map(|deliverable| deliverable.published_listing().cloned());
+        let listings: std::collections::BTreeSet<_> =
+            declared.chain(released).collect(); // bounded: packages and deliverables.
+        for url in listings {
+            let listing = NamedNode::new_unchecked(url.as_str());
+            put(
+                &listing,
+                rdf_type.clone(),
+                term("PackageRegistryListing").into(),
+            );
+            put(
+                &self.project,
+                term("repositoryResource"),
+                listing.into(),
+            );
+        }
         let primary = facts.primary().map(|p| p.manifest.clone());
         for package in facts.manifests.packages() {
             let node = Self::package(&software, package);
@@ -259,19 +283,6 @@ impl RepositoryRecord {
                     &software,
                     term("primaryPackage"),
                     node.clone().into(),
-                );
-            }
-            if let Some(url) = package.registry_page() {
-                let listing = NamedNode::new_unchecked(url.as_str());
-                put(
-                    &listing,
-                    rdf_type.clone(),
-                    term("PackageRegistryListing").into(),
-                );
-                put(
-                    &self.project,
-                    term("repositoryResource"),
-                    listing.into(),
                 );
             }
             package_quads(&mut put, &node, package);

@@ -253,6 +253,8 @@ pub(crate) struct Deliverable {
     pub(crate) runtime:  Option<Runtime>,
     pub(crate) sources:  Vec<SourceModule>, // bounded: MAX_SOURCES.
     pub(crate) evidence: Vec<Evidence>,     // bounded: MAX_EVIDENCE.
+    /// Whether a workflow step publishes this very package to its registry.
+    pub(crate) released: bool,
 }
 
 impl Deliverable {
@@ -272,6 +274,7 @@ impl Deliverable {
             runtime: None,
             sources: Vec::new(),
             evidence: vec![evidence],
+            released: false,
         }
     }
 
@@ -282,6 +285,18 @@ impl Deliverable {
             self.name.as_str().to_owned(),
             self.runtime,
         )
+    }
+
+    /// The registry page of a package a workflow publishes.
+    pub(crate) fn published_listing(&self) -> Option<&Url> {
+        self.url.as_ref().filter(|_| self.released)
+    }
+
+    /// Whether the repository's root manifest declares the deliverable.
+    pub(crate) fn at_root(&self) -> bool {
+        self.package
+            .as_deref()
+            .is_some_and(|manifest| !manifest.contains('/'))
     }
 
     pub(crate) fn add_source(&mut self, source: SourceModule) {
@@ -305,6 +320,7 @@ impl Deliverable {
         self.version = self.version.take().or(other.version);
         self.license = self.license.take().or(other.license);
         self.package = self.package.take().or(other.package);
+        self.released |= other.released;
         for source in other.sources {
             self.add_source(source);
         }

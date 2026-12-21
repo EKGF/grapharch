@@ -213,14 +213,19 @@ impl Deliverables {
                             })
                         })
                 };
-                let mut hit = false;
+                let hits = self.items.values().filter(|d| matches(d)).count();
+                // A step that names neither a package nor a directory does
+                // not say which of several packages it publishes: only the
+                // root package is certain.
+                let exact =
+                    hits == 1 || package.is_some() || directory.is_some();
                 for deliverable in
                     self.items.values_mut().filter(|d| matches(d))
                 {
                     deliverable.add_evidence(evidence.clone());
-                    hit = true;
+                    deliverable.released |= exact || deliverable.at_root();
                 }
-                if hit {
+                if hits > 0 {
                     return Ok(());
                 }
                 let candidates: Vec<RepositoryPath> =
@@ -234,6 +239,7 @@ impl Deliverables {
                         (Ecosystem::PyPI, None) => found.pyprojects.clone(),
                         _ => Vec::new(),
                     };
+                let exact = candidates.len() == 1;
                 for manifest in candidates {
                     let Some(package) =
                         Manifests::read_one(root, manifest.as_str()).await?
@@ -244,6 +250,7 @@ impl Deliverables {
                         package.registry_deliverable(root).await?
                     {
                         deliverable.add_evidence(evidence.clone());
+                        deliverable.released = exact;
                         self.add(deliverable)?;
                     }
                     for executable in package.executables(root).await? {

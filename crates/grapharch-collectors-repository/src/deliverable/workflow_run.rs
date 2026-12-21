@@ -85,6 +85,9 @@ fn command_signals(
         Signal::Publish { ecosystem, directory: directory.cloned(), package }
     };
     let command = words.join(" ");
+    if words.contains(&"--dry-run") {
+        return Vec::new();
+    }
     match words {
         ["cargo", "publish", rest @ ..] => {
             let package = flag_value(rest, &["-p", "--package"]);
