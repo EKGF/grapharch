@@ -12,6 +12,14 @@ use {
     std::collections::BTreeMap,
 };
 
+/// Environment variables that only a registry upload reads. npm's tokens are
+/// absent: installing private packages needs them too.
+const UPLOAD_TOKENS: &[(&str, Ecosystem)] = &[
+    ("CARGO_REGISTRY_TOKEN", Ecosystem::Cargo),
+    ("MATURIN_PYPI_TOKEN", Ecosystem::PyPI),
+    ("UV_PUBLISH_TOKEN", Ecosystem::PyPI),
+];
+
 /// A workflow input or environment value.
 #[derive(Deserialize, Clone, Debug)]
 #[serde(untagged)]
@@ -179,6 +187,20 @@ pub(super) fn observe(
                     workflow_run::signals(run, directory, &expressions)
                 {
                     push(signal, detail);
+                }
+            }
+            // An upload token is only handed to a step that publishes, even
+            // when the step runs a script or an action unknown here.
+            for (token, ecosystem) in UPLOAD_TOKENS {
+                if step.env.contains_key(*token) {
+                    push(
+                        Signal::Publish {
+                            ecosystem: *ecosystem,
+                            directory: None,
+                            package:   None,
+                        },
+                        format!("receives the upload token {token}"),
+                    );
                 }
             }
             let Some(uses) = &step.uses else { continue };

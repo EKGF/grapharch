@@ -100,6 +100,14 @@ ga:registryName a owl:DatatypeProperty ;
     skos:definition "The name of the registry a deliverable is published to, such as crates.io, npm, PyPI, GitHub Releases or a container registry host."@en ;
     dct:description "The name of the registry a deliverable is published to, such as crates.io, npm, PyPI, GitHub Releases or a container registry host."@en .
 
+ga:publishedListing a owl:ObjectProperty ;
+    rdfs:label "Published listing"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:domain ga:Deliverable ;
+    rdfs:range ga:PackageRegistryListing ;
+    skos:definition "Identifies the registry page of a package that a workflow step of the repository publishes."@en ;
+    dct:description "Identifies the registry page of a package that a workflow step of the repository publishes."@en .
+
 ga:builtFrom a owl:ObjectProperty ;
     rdfs:label "Built from"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

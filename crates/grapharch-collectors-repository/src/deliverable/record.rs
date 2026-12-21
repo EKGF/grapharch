@@ -81,6 +81,9 @@ impl Deliverables {
             if let Some(url) = &deliverable.url {
                 put(&node, term("registryPage"), iri(url));
             }
+            if let Some(listing) = deliverable.published_listing() {
+                put(&node, term("publishedListing"), iri(listing));
+            }
             if let Some(version) = &deliverable.version {
                 put(
                     &node,

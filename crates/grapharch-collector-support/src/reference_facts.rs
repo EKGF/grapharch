@@ -255,20 +255,28 @@ pub fn describe(
         ]);
         if repository_readme &&
             context == ReferenceContext::Link &&
-            badge_destinations.contains(&value) &&
             let Some(url) =
                 grapharch_core::repository::resources::listing(&value)
         {
             let listing = oxrdf::NamedNode::new(url.as_str())?;
-            quads.extend([
-                input.quad(&listing, "type", term("PackageRegistryListing")),
-                input.quad(
-                    &input.project,
-                    "repositoryResource",
-                    listing.clone(),
-                ),
-                input.quad(&node, "linkedRegistryListing", listing),
-            ]);
+            // A badge presents the listing as the project's own; a plain link
+            // may name a dependency, so it only confirms a listing that a
+            // manifest of this repository declares.
+            if badge_destinations.contains(&value) {
+                quads.extend([
+                    input.quad(
+                        &listing,
+                        "type",
+                        term("PackageRegistryListing"),
+                    ),
+                    input.quad(
+                        &input.project,
+                        "repositoryResource",
+                        listing.clone(),
+                    ),
+                ]);
+            }
+            quads.push(input.quad(&node, "linkedRegistryListing", listing));
         }
         if let Some(path) =
             local_path(files.boundary(root), &input.path, &value)

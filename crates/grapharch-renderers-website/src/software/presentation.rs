@@ -207,9 +207,22 @@ impl Software {
                 esc(url)
             ));
         }
+        // One link per registry, the project's own package first; the packages
+        // page lists every package.
+        let mut registries = std::collections::HashSet::new(); // bounded: MAX_LINKS.
         for listing in &self.listings {
+            if !registries.insert(listing.label.as_str()) {
+                continue;
+            }
+            // crates.io has no vector mark of its own: the Rust mark stands in.
+            let icon = match listing.label.as_str() {
+                "crates.io" => include_str!("../icons/crates-io.svg"),
+                "npm" => include_str!("../icons/npm.svg"),
+                "PyPI" => include_str!("../icons/pypi.svg"),
+                _ => "",
+            };
             links.push_str(&format!(
-                "<a href=\"{}\">{}</a>",
+                "<a href=\"{}\">{icon}<span>{}</span></a>",
                 esc(&listing.url),
                 esc(&listing.label)
             ));
