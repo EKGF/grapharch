@@ -119,6 +119,7 @@ impl ChapterIssues {
             label:   &title,
             current: (report.id.as_str() == page).into(),
             hint:    None,
+            note:    None,
         }
         .leaf(prefix);
         format!(

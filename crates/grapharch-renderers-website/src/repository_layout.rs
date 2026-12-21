@@ -159,6 +159,7 @@ pub(super) fn render(
                 label:   "Project information",
                 current: false.into(),
                 hint:    None,
+                note:    None,
             }
             .anchor(prefix),
         )

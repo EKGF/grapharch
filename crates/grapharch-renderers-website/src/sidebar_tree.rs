@@ -28,6 +28,34 @@ impl Current {
     }
 }
 
+/// What a sidebar item says after its label: the kind of thing it is, and
+/// how many items are directly beneath it.
+#[derive(Clone, Copy)]
+pub(super) struct Note<'a> {
+    pub(super) kind:  Option<&'a str>,
+    pub(super) count: usize,
+}
+
+impl Note<'_> {
+    fn html(self) -> String {
+        let count = (self.count > 0).then(|| {
+            format!(
+                "<span title=\"{0} directly beneath\">{0}</span>",
+                self.count
+            )
+        });
+        let parts: Vec<String> =
+            self.kind.map(esc).into_iter().chain(count).collect(); // bounded: two.
+        if parts.is_empty() {
+            return String::new();
+        }
+        format!(
+            " <span class=\"sidebar-note\">{}</span>",
+            parts.join(" · ")
+        )
+    }
+}
+
 /// One link of a sidebar tree.
 pub(super) struct SidebarLink<'a> {
     /// Stable identity, which keeps a branch's open state across pages.
@@ -39,6 +67,7 @@ pub(super) struct SidebarLink<'a> {
     /// A secondary description, such as a file's full path, shown as a
     /// tooltip.
     pub(super) hint:    Option<&'a str>,
+    pub(super) note:    Option<Note<'a>>,
 }
 
 /// A resolved presentation item, independent of its authored/generated model.
@@ -48,6 +77,7 @@ pub(super) struct SidebarItem<'a> {
     pub(super) label:   &'a str,
     pub(super) current: Current,
     pub(super) hint:    Option<&'a str>,
+    pub(super) note:    Option<Note<'a>>,
 }
 
 impl SidebarLink<'_> {
@@ -58,6 +88,7 @@ impl SidebarLink<'_> {
             label:   self.label,
             current: self.current,
             hint:    self.hint,
+            note:    self.note,
         }
     }
 
@@ -89,13 +120,14 @@ impl SidebarItem<'_> {
             );
         };
         format!(
-            "<a class=\"sidebar-link\" href=\"{}\"{}{}>{}</a>",
+            "<a class=\"sidebar-link\" href=\"{}\"{}{}>{}{}</a>",
             esc(href),
             self.current.attribute(),
             self.hint
                 .map(|hint| format!(" title=\"{}\"", esc(hint)))
                 .unwrap_or_default(),
-            label(self.label)
+            label(self.label),
+            self.note.map(Note::html).unwrap_or_default()
         )
     }
 

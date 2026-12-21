@@ -99,6 +99,7 @@ impl Navigations {
             label:   &entry.label,
             current: false.into(),
             hint:    None,
+            note:    None,
         }
         .anchor();
         Some(format!(

@@ -22,24 +22,38 @@
 }
 .title-badge{display:inline-block;margin:0 0 1rem;padding:.15rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:.8rem;font-weight:600;line-height:1.6}
 h1:has(+.title-badge),article h1:has(+.title-badge){margin-bottom:.9rem!important}
+.ga-badges .title-badge{margin:0 0 0 .35rem;vertical-align:baseline}
+/* The kind and size of a sidebar item, after its label. */
+.sidebar-note{font-size:.8em;font-weight:400;color:var(--muted);white-space:nowrap}
+[aria-current]>.sidebar-note{color:inherit}
 /* A tree drawn left to right from one nested list. */
-.ga-tree{overflow-x:auto;margin:1rem 0 1.75rem;padding:1rem;border:1px solid var(--line);border-radius:8px;--branch:2.5rem;--link:color-mix(in srgb,var(--muted) 55%,var(--paper));--middle:calc(50% - 1.5px);scrollbar-width:thin}
+.ga-tree{display:flex;overflow-x:auto;margin:1rem 0 1.75rem;padding:1rem;border:1px solid var(--line);border-radius:8px;--branch:1.7rem;--stub:.65rem;--link:color-mix(in srgb,var(--muted) 55%,var(--paper));--middle:calc(50% - .75px);scrollbar-width:thin}
 .ga-tree:focus-visible{outline:3px solid #df9b3a;outline-offset:2px}
+.ga-tree>ul{flex:none}
 .ga-tree ul{list-style:none;margin:0;padding:0;width:max-content;max-width:none;display:flex;flex-direction:column;justify-content:center}
 .ga-tree li{position:relative;display:flex;align-items:center;margin:0;padding:1px 0}
-.ga-tree li>:is(a,strong){flex:none;width:max-content;max-width:15rem;padding:.3rem .6rem;border-radius:6px;font-size:.9rem;line-height:1.35;color:var(--ink);text-decoration:none}
+.ga-tree li>:is(a,strong){box-sizing:border-box;flex:none;width:max-content;max-width:11.5rem;padding:.3rem .5rem;border-radius:6px;font-size:.85rem;line-height:1.3;color:var(--ink);text-decoration:none}
+.ga-tree li:has([aria-current])>a{max-width:9rem}
 .ga-tree li>a:hover{background:var(--soft);color:var(--ink);text-decoration:underline}
 .ga-tree li>a:focus-visible{outline-offset:-2px}
 .ga-tree li>[aria-current]{background:var(--ink);color:var(--paper);font-weight:650}
-/* The parent's stub, then each child's trunk piece and curve. */
-.ga-tree li>ul{position:relative;padding-left:1rem}
-.ga-tree li>ul::before{content:"";position:absolute;left:0;top:var(--middle);width:1rem;border-top:1.5px solid var(--link)}
-.ga-tree li>ul>li{padding-left:calc(var(--branch) - 1rem)}
-.ga-tree li>ul>li::before,.ga-tree li>ul>li::after{content:"";position:absolute;left:0;width:calc(var(--branch) - 1.1rem);box-sizing:border-box;pointer-events:none}
-.ga-tree li>ul>li::before{top:0;height:50%;border-left:1.5px solid var(--link);border-bottom:1.5px solid var(--link);border-bottom-left-radius:12px}
+/* The parent's stub, then each child's piece of the trunk and its branch.
+   A branch bends away from the parent's level, which the script marks: the
+   first is always above it and the last beneath it. */
+.ga-tree li>ul{position:relative;padding-left:var(--stub)}
+.ga-tree li>ul::before{content:"";position:absolute;left:0;top:var(--middle);width:var(--stub);border-top:1.5px solid var(--link)}
+.ga-tree li>ul>li{padding-left:calc(var(--branch) - var(--stub))}
+.ga-tree li>ul>li::before,.ga-tree li>ul>li::after{content:"";position:absolute;left:0;box-sizing:border-box;pointer-events:none}
+.ga-tree li>ul>li::before{top:var(--middle);width:calc(var(--branch) - var(--stub) - .1rem);height:12px;border-top:1.5px solid var(--link)}
 .ga-tree li>ul>li::after{top:0;height:100%;border-left:1.5px solid var(--link)}
-.ga-tree li>ul>li:first-child::before{display:none}
-.ga-tree li>ul>li:first-child::after{top:var(--middle);height:auto;bottom:0;border-top:1.5px solid var(--link);border-top-left-radius:12px}
-.ga-tree li>ul>li:last-child::after{display:none}
-.ga-tree li>ul>li:only-child::before{display:block;border-left:0;border-radius:0}
-@media print{.page-rail{display:none}.ga-tree{overflow:visible}}
+.ga-tree li>ul>li:is([data-bend=up],:first-child:not(:only-child))::before{border-left:1.5px solid var(--link);border-top-left-radius:12px}
+.ga-tree li>ul>li:is([data-bend=down],:last-child:not(:only-child))::before{top:auto;bottom:var(--middle);border-top:0;border-left:1.5px solid var(--link);border-bottom:1.5px solid var(--link);border-bottom-left-radius:12px}
+.ga-tree li>ul>li:first-child::after{top:calc(50% + 11px);height:auto;bottom:0}
+.ga-tree li>ul>li:last-child::after{height:calc(50% - 11px)}
+.ga-tree li>ul>li:only-child::after{display:none}
+/* A fade and an arrow where the tree continues beyond its frame. */
+.ga-tree::before,.ga-tree::after{box-sizing:border-box;position:sticky;z-index:1;flex:none;display:grid;align-items:center;width:2.75rem;margin-block:-1rem;font-size:1.5rem;line-height:1;color:var(--ink);pointer-events:none;visibility:hidden}
+.ga-tree::before{content:"\2039"/"";left:-1rem;margin-right:-2.75rem;padding-left:.5rem;background:linear-gradient(to right,var(--paper) 45%,transparent)}
+.ga-tree::after{content:"\203a"/"";right:-1rem;margin-left:-2.75rem;padding-right:.5rem;justify-items:end;background:linear-gradient(to left,var(--paper) 45%,transparent)}
+.ga-tree[data-more~=before]::before,.ga-tree[data-more~=after]::after{visibility:visible}
+@media print{.page-rail{display:none}.ga-tree{overflow:visible}.ga-tree::before,.ga-tree::after{display:none}}

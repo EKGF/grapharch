@@ -228,6 +228,7 @@ impl Area {
                     label:   item.title(),
                     current: (Some(item) == topic).into(),
                     hint:    None,
+                    note:    None,
                 }
                 .leaf(prefix),
             );

@@ -44,6 +44,9 @@ pub enum Boundary {
         /// What the tree is of, for readers who cannot see it.
         label: String,
     },
+    /// Text in which code spans are badges: the kind of the thing named
+    /// before them. Renderers without badges show the code spans.
+    Badges,
     /// One table cell; the Markdown up to its end boundary is its content.
     Cell,
     End,
@@ -212,6 +215,11 @@ impl Stack {
     /// Whether the innermost open container is a table cell.
     pub fn in_cell(&self) -> bool {
         matches!(self.0.last(), Some(Boundary::Cell))
+    }
+
+    /// Whether the innermost open container has badges.
+    pub fn in_badges(&self) -> bool {
+        matches!(self.0.last(), Some(Boundary::Badges))
     }
 
     /// Whether the innermost open container is a tree.

@@ -35,6 +35,7 @@ impl Catalog {
                         label:   &page.navigation_label,
                         current: (&page.id == active).into(),
                         hint:    None,
+                        note:    None,
                     }
                     .leaf(prefix),
                 );
@@ -46,6 +47,7 @@ impl Catalog {
                 label:   &page.navigation_label,
                 current: (&page.id == active).into(),
                 hint:    None,
+                note:    None,
             }
             .anchor(prefix);
             let items =

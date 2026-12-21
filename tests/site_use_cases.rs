@@ -96,7 +96,7 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
 
     let berths = page(&site, "uc/area/berths");
     assert_eq!(texts(&berths, "h1"), ["Berth management"]);
-    assert_eq!(texts(&berths, ".title-badge"), ["Area"]);
+    assert_eq!(texts(&berths, "h1 + .title-badge"), ["Area"]);
     assert_eq!(rail(&berths), [
         "Overview",
         "Lifecycle Pilot",
@@ -162,7 +162,7 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
     // The sidebar shows use cases only, and marks the one the page is in.
     assert_eq!(
         texts(&story, ".repository-sidebar a[aria-current]"),
-        ["Berth planning"]
+        ["Berth planning Service · 1"]
     );
     Ok(())
 }
@@ -216,6 +216,9 @@ async fn the_overview_shows_the_tree_around_the_use_case() -> Result<()> {
         texts(&repair, "main p")
             .contains(&"Part of Berth management Area".to_owned())
     );
+    assert_eq!(texts(&repair, ".ga-badges .title-badge"), [
+        "Area"
+    ]);
     let issues = std::fs::read_to_string(site.join("quality-issues.html"))?;
     for code in [
         "use-case-unknown-parent",

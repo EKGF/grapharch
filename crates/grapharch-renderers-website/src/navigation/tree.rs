@@ -213,6 +213,7 @@ impl Tree {
                     label: &entry.label,
                     current: (entry.page.as_deref() == Some(active)).into(),
                     hint: None,
+                    note: None,
                 };
                 if self.children.contains_key(&Some(id.clone())) {
                     html.push_str(&item.branch(

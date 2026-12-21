@@ -3,7 +3,7 @@
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
     super::Chapters,
-    crate::sidebar_tree::{Current, SidebarLink, group},
+    crate::sidebar_tree::{Current, Note, SidebarLink, group},
     anyhow::{Result, ensure},
     grapharch_render_engine::markup::html_escape as esc,
     std::collections::BTreeSet,
@@ -109,6 +109,7 @@ impl Chapters {
                 label:   &section.label,
                 current: position.current(index),
                 hint:    None,
+                note:    None,
             }
             .anchor(prefix);
             groups.push_str(&group(&heading, &section.label, &items));
@@ -138,6 +139,12 @@ impl Chapters {
             label: &page.title,
             current: position.current(id),
             hint: page.hint.as_deref(),
+            note: page.railed.then(|| {
+                Note {
+                    kind:  page.badge.as_deref(),
+                    count: self.children.get(id).map_or(0, Vec::len),
+                }
+            }),
         };
         let open = position.ancestors.contains(id);
         let Some(children) = self.children.get(id).filter(|_| whole || open)

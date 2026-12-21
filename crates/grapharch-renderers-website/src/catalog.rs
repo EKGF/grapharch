@@ -636,6 +636,7 @@ impl Catalog {
                 label:   &page.navigation_label,
                 current: (&page.id == active).into(),
                 hint:    None,
+                note:    None,
             };
             if self.ordered(Some(&page.id)).is_empty() {
                 items.push_str(&link.leaf(prefix));

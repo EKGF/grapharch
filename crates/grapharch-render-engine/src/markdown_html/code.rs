@@ -19,6 +19,15 @@ pub(super) fn events<'a>(
                 Event::End(TagEnd::Strong) if containers.in_tree() => {
                     Event::InlineHtml("</strong>".into())
                 },
+                Event::Code(text) if containers.in_badges() => {
+                    Event::InlineHtml(
+                        format!(
+                            "<span class=\"title-badge\">{}</span>",
+                            crate::markup::html_escape(&text)
+                        )
+                        .into(),
+                    )
+                },
                 event => event,
             });
             continue;

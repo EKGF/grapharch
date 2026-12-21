@@ -22,6 +22,11 @@ pub(super) struct Placed {
     pub(super) parent:     Option<String>,
     /// The page's `ga:navigationHint`, shown as a tooltip.
     pub(super) hint:       Option<String>,
+    /// The page's `ga:titleBadge`.
+    pub(super) badge:      Option<String>,
+    /// Whether the page is about a thing with a rail of parts, whose
+    /// sidebar item says what kind of thing it is.
+    pub(super) railed:     bool,
 }
 
 /// The selected pages of every chapter other than Documentation, and which
@@ -55,7 +60,9 @@ impl Chapters {
             OmittedChapters::read(&plan.source, Some(&plan.profile)).await?;
         let inventory =
             ChapterInventory::read(&plan.source, &catalogue).await?;
-        let hints = Self::hints(plan).await?;
+        let hints = Self::values(plan, "navigationHint").await?;
+        let badges = Self::values(plan, "titleBadge").await?;
+        let rails = Self::values(plan, "pageRail").await?;
         let mut present = BTreeSet::new();
         let mut placed = BTreeMap::new();
         let mut project = BTreeSet::new();
@@ -82,6 +89,8 @@ impl Chapters {
                 order: page.order,
                 parent: page.parent.as_ref().map(|p| p.as_str().to_owned()),
                 hint: hints.get(page.id.as_str()).cloned(),
+                badge: badges.get(page.id.as_str()).cloned(),
+                railed: rails.contains_key(page.id.as_str()),
             });
         }
         let mut children: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -125,30 +134,37 @@ impl Chapters {
         Ok(chapters)
     }
 
-    /// Every page's navigation hint.
-    async fn hints(plan: &Plan) -> Result<BTreeMap<String, String>> {
+    /// The value of `property` of every page that states one.
+    async fn values(
+        plan: &Plan,
+        property: &str,
+    ) -> Result<BTreeMap<String, String>> {
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT ?page ?hint WHERE {{ {} }}",
+                "SELECT ?page ?value WHERE {{ {} }}",
                 plan.source.pattern(
                     &format!(
-                        "?page {} ?hint",
-                        grapharch_core::namespace::term("navigationHint")
+                        "?page {} ?value",
+                        grapharch_core::namespace::term(property)
                     ),
                     0
                 )
             ))
             .await?;
-        let mut hints = BTreeMap::new(); // bounded: one per generated page.
+        let mut values = BTreeMap::new(); // bounded: one per generated page.
         while let Some(row) = rows.next().await? {
-            if let (oxrdf::Term::NamedNode(page), oxrdf::Term::Literal(hint)) =
-                (&row["page"], &row["hint"])
-            {
-                hints.insert(page.as_str().to_owned(), hint.value().to_owned());
-            }
+            let oxrdf::Term::NamedNode(page) = &row["page"] else {
+                continue
+            };
+            let value = match &row["value"] {
+                oxrdf::Term::Literal(value) => value.value(),
+                oxrdf::Term::NamedNode(value) => value.as_str(),
+                _ => continue,
+            };
+            values.insert(page.as_str().to_owned(), value.to_owned());
         }
-        Ok(hints)
+        Ok(values)
     }
 
     /// Whether a project theme lays the page out as a project page: in a

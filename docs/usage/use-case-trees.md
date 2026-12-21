@@ -95,6 +95,9 @@ siblings, and two levels beneath it, each a link. At most 12 siblings, 10
 children and 6 use cases beneath each child are drawn, and at most 6
 ancestors; a **+N more** link leads to the page that lists them all.
 
+The sidebar lists every use case with its stereotype and the number of use
+cases directly beneath it.
+
 **Lifecycle** appears with a number of states only when the use case states
 its current one, with `lifecycle:inState`. **Quality** counts checks that the
 RDF answers, such as whether each story names a persona or has a query. It is

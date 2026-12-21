@@ -12,6 +12,7 @@ use {
         vocabulary::{COMPANION, HAS_SCENARIO, STATUS, STORY_PERSONA},
     },
     anyhow::Result,
+    grapharch_core::content_blocks::Boundary,
     oxrdf::NamedNode,
     std::fmt::Write,
 };
@@ -125,6 +126,7 @@ impl CaseBody<'_> {
             .and_then(|iri| self.site.model.cases.get(iri));
         match parent {
             Some(parent) => {
+                body.push_str(&Boundary::Badges.markdown()?);
                 write!(
                     body,
                     "**Part of** {}",
@@ -141,6 +143,7 @@ impl CaseBody<'_> {
                     )?;
                 }
                 body.push_str("\n\n");
+                body.push_str(&Boundary::End.markdown()?);
             },
             None => {
                 writeln!(
