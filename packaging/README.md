@@ -25,7 +25,7 @@ Main CI builds display `PACKAGE (build RUN)`, using the actual compiler workflow
 
 Only the source-verified compiler job prepares `GRAPHARCH_BUILD_CONTEXT`; the build does not infer identity from ambient consumer CI variables. Linux release containers receive that verified context explicitly. Local checkouts display `PACKAGE (local SOURCE)` with a dirty marker when appropriate. Explicitly pinned source installations display `PACKAGE (source SOURCE)` and clear consumer build context. Archives without Git or reviewed revision display `PACKAGE (source archive)` and invent no CI number. Official release artifacts retain canonical package SemVer and a distinct release channel while also exposing their actual build identity. No release/tag is created by this presentation change or by synchronizing main's version metadata.
 
-Configure GitHub environments `release`, `pypi`, `npm`, and `crates-io` with the intended unattended release permissions. Register each registry's trusted publisher for the **calling workflow**, `automatic-release.yml` for automatic releases, and the matching environment; see the exact setup below. npm publishing requires ownership of the product scope and main package. No sibling checkout is modified by builds.
+Configure GitHub environments `release`, `pypi`, `npm`, and `crates-io` with the intended unattended release permissions. Register the PyPI and npm trusted publishers for the **calling workflow**, `automatic-release.yml` for automatic releases, and the matching environment; crates.io uses a token stored in its environment. See the exact setup below. npm publishing requires ownership of the product scope and main package. No sibling checkout is modified by builds.
 
 The registry environments must use custom deployment branch policies allowing
 only the `main` branch. Keep them separate from the native `release`
@@ -195,8 +195,8 @@ Before the first registry publication, an owner must establish:
   `@ekgf/grapharch-win32-x64`, and `@ekgf/grapharch-win32-arm64`: authenticated package
   ownership and GitHub trusted publishing for `EKGF/grapharch`,
   workflow `automatic-release.yml`, environment `npm`, for every package.
-- crates.io crate `grapharch`: ownership and GitHub trusted publishing for
-  `EKGF/grapharch`, workflow `automatic-release.yml`, environment `crates-io`.
+- crates.io: a token that may publish new crates and new versions, as the secret
+  `CRATES_IO_TOKEN` of the environment `crates-io` in `EKGF/grapharch`.
 - Repository Actions permissions allowing the coordinator to update main and
   tags; protection rules must explicitly permit this trusted release workflow.
 
@@ -228,9 +228,9 @@ checksums match the verified local artifact; conflicting bytes fail. Existing
 GitHub release assets are also hash-checked and never overwritten. A fresh
 rebuild with changed producer identity must not replace an immutable version.
 
-If `grapharch` has never been published to crates.io, its owner must perform the
-first authenticated publication of the verified release source, then configure
-trusted publishing for subsequent versions. OIDC cannot bootstrap a nonexistent
-crate; see the [Rust announcement](https://blog.rust-lang.org/2025/07/11/crates-io-development-update/).
-PyPI can instead register a pending publisher for a new project. npm ownership
+crates.io publishes with a token because trusted publishing cannot create a
+crate, and each new workspace crate has to be created by the release that first
+contains it. New crates are rate limited; the publisher waits for the time the
+registry states.
+PyPI can register a pending publisher for a new project. npm ownership
 and publisher registration must cover the unscoped CLI and all platform packages.

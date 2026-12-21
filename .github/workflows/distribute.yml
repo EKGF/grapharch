@@ -404,7 +404,6 @@ jobs:
     environment: crates-io
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -415,8 +414,8 @@ jobs:
       - name: Keep only the pinned Rust toolchain in the cache key
         run: python3 -B packaging/rust_toolchains.py
       - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - id: auth
-        uses: rust-lang/crates-io-auth-action@v1
+      # Trusted publishing cannot create a crate, and every new workspace crate
+      # needs that, so this environment holds a crates.io token instead.
       - run: python3 -B packaging/publish_crate.py
         env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
