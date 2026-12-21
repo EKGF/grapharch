@@ -18,6 +18,11 @@ async fn build(file: &str, root: &Path) -> Result<PathBuf> {
         .join(FIXTURES)
         .join(file);
     tokio::fs::copy(&original, root.join(file)).await?;
+    build_site(root).await
+}
+
+/// Build the website of the sources in `root`.
+async fn build_site(root: &Path) -> Result<PathBuf> {
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
         .args(["build", "--offline"])
         .current_dir(root)
@@ -98,4 +103,26 @@ async fn functional_ontology_page_publishes_every_serialization() -> Result<()>
 #[tokio::test]
 async fn owl_xml_ontology_page_publishes_every_serialization() -> Result<()> {
     assert_published("pizza.owx").await
+}
+
+#[tokio::test]
+async fn an_ontology_larger_than_one_contribution_chunk_is_published()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let mut original = tokio::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join(FIXTURES)
+            .join("pizza.ttl"),
+    )
+    .await?;
+    let line = "# Größe: \"a comment that only makes the file long\"\n";
+    original.push_str(&line.repeat((3 << 20) / line.len()));
+    tokio::fs::write(root.path().join("pizza.ttl"), &original).await?;
+    let site = build_site(root.path()).await?;
+    let (directory, _) = page(&site, "pizza.ttl").await?;
+    assert_eq!(
+        tokio::fs::read_to_string(directory.join("pizza.ttl")).await?,
+        original
+    );
+    Ok(())
 }
