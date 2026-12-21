@@ -2,6 +2,11 @@ version: 2
 updates:
   - package-ecosystem: "cargo"
     directory: "/"
+    # Works around dependabot-core#17352: Dependabot also fetches the root
+    # manifest under this name, loses the real one, and fails every grouped
+    # update with "No Cargo.toml!". Remove once that issue is fixed.
+    exclude-paths:
+      - "../Cargo.toml"
     schedule:
       interval: cron
       cronjob: "51 19 * * *"
