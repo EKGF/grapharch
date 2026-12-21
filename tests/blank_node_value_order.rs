@@ -217,3 +217,35 @@ async fn class_diagrams_ignore_blank_identity_and_triple_order() -> Result<()> {
     }
     Ok(())
 }
+
+/// One anonymous value may state many facts, as a scenario that lists
+/// hundreds of example values does; all of them are documented.
+#[tokio::test]
+async fn an_anonymous_value_with_hundreds_of_facts_is_documented() -> Result<()>
+{
+    let mut source = String::from(
+        "@prefix ex: <https://example.org/> .\n<urn:arrivals> a ex:Story ; \
+         ex:scenario [ a ex:Scenario ; ex:then [ a ex:State",
+    );
+    for vessel in 0..700 {
+        source.push_str(&format!(
+            " ;\n  ex:sighting [ a ex:Sighting ; ex:vessel \
+             \"vessel-{vessel:03}\" ]"
+        ));
+    }
+    source.push_str(" ] ] .\n");
+    let body = body(
+        "urn:arrivals",
+        "arrivals.ttl",
+        &source,
+        "urn:arrivals",
+    )
+    .await?;
+    for vessel in [0, 64, 699] {
+        assert!(
+            body.contains(&format!("vessel-{vessel:03}")),
+            "vessel {vessel} is missing"
+        );
+    }
+    Ok(())
+}
