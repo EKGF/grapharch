@@ -41,6 +41,8 @@ terms! {
     STORY_IMPLEMENTS = "https://ekgf.org/ontology/story#" "implementationOf";
     STORY_PROVIDED_BY = "https://ekgf.org/ontology/story#" "providedBy";
     QUERY_FLAVOR = "https://ekgf.org/ontology/story-impl-sparql#" "flavor";
+    PREFERRED_TERM = "https://ekgf.org/ontology/concept#" "preferredTerm";
+    HAS_TERM = "https://ekgf.org/ontology/concept#" "hasTerm";
     CONCEPT = "https://ekgf.org/ontology/concept#" "hasConcept";
     HAS_SCENARIO =
         "https://ekgf.org/ontology/specification-by-example/" "hasScenario";

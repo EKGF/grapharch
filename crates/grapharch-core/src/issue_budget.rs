@@ -2,7 +2,7 @@
 //! budget, issues are counted by severity and reported as one summary issue
 //! as severe as the most severe of them, so a strict build still fails on
 //! an issue it does not list.
-use grapharch_core::diagnostics::{Diagnostic, Severity};
+use crate::diagnostics::{Diagnostic, Severity};
 
 /// The quality issues a publication lists individually: with the summary,
 /// the 1024 a publication's report reads.
@@ -10,7 +10,7 @@ const LISTED: usize = 1023;
 
 /// The issues listed so far and those counted beyond the budget.
 #[derive(Debug, Default)]
-pub(super) struct IssueBudget {
+pub struct IssueBudget {
     listed:  usize,
     /// Issues beyond the budget, by severity: info, warning, error.
     omitted: [usize; 3],
@@ -18,7 +18,7 @@ pub(super) struct IssueBudget {
 
 impl IssueBudget {
     /// Whether an issue of `severity` is listed; otherwise it is counted.
-    pub(super) fn admit(&mut self, severity: Severity) -> bool {
+    pub fn admit(&mut self, severity: Severity) -> bool {
         if self.listed < LISTED {
             self.listed += 1;
             return true;
@@ -27,8 +27,22 @@ impl IssueBudget {
         false
     }
 
+    /// `issues`, or as many as the budget lists with a summary of the rest.
+    pub fn fit(issues: Vec<Diagnostic>, reference: &str) -> Vec<Diagnostic> {
+        if issues.len() <= LISTED + 1 {
+            return issues;
+        }
+        let mut budget = Self::default();
+        let mut listed: Vec<Diagnostic> = issues
+            .into_iter()
+            .filter(|issue| budget.admit(issue.severity))
+            .collect(); // bounded: LISTED.
+        listed.extend(budget.summary(reference));
+        listed
+    }
+
     /// The summary of the issues beyond the budget, about `reference`.
-    pub(super) fn summary(&self, reference: &str) -> Option<Diagnostic> {
+    pub fn summary(&self, reference: &str) -> Option<Diagnostic> {
         let omitted: usize = self.omitted.iter().sum();
         let severity = [Severity::Error, Severity::Warning, Severity::Info]
             .into_iter()
@@ -56,8 +70,22 @@ impl IssueBudget {
 mod tests {
     use {
         super::{IssueBudget, LISTED},
-        grapharch_core::diagnostics::Severity,
+        crate::diagnostics::{Diagnostic, Severity},
     };
+
+    #[test]
+    fn a_long_list_is_cut_to_the_budget_with_a_summary() {
+        let issues = |count: usize| {
+            vec![
+                Diagnostic::new(Severity::Info, "example", "An issue.", "");
+                count
+            ]
+        };
+        assert_eq!(IssueBudget::fit(issues(1024), "").len(), 1024);
+        let cut = IssueBudget::fit(issues(1500), "");
+        assert_eq!(cut.len(), 1024);
+        assert!(cut[1023].message.starts_with("477 further"));
+    }
 
     #[test]
     fn issues_beyond_the_budget_are_counted_as_severely_as_the_worst() {

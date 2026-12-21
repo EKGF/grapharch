@@ -41,7 +41,8 @@ impl CaptionSource {
 /// Caption text gathered from one query owner in the publication language.
 #[derive(Default)]
 pub struct QueryCaption {
-    // bounded: the owner's facts are capped at 512 by the term documentor.
+    // bounded: the owner's facts are capped at MAX_FACTS by the term
+    // documentor.
     values: [Vec<String>; 3],
 }
 

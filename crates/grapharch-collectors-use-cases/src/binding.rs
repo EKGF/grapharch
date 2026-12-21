@@ -74,7 +74,7 @@ impl Tree {
             return Binding::Unbound;
         };
         let stem = document.file_stem().and_then(|stem| stem.to_str());
-        let only = |keep: &dyn Fn(&(Owner, Option<String>)) -> bool| {
+        let only = |keep: &dyn Fn(&DefinedOwner) -> bool| {
             let mut found = owners.iter().filter(|owner| keep(owner));
             match (found.next(), found.next()) {
                 (Some((owner, _)), None) => Some(owner.iri.clone()),
@@ -93,12 +93,15 @@ impl Tree {
     }
 }
 
+/// A use case or story, and the stem of the file that defines it.
+type DefinedOwner = (Owner, Option<String>);
+
 /// The use cases and stories each directory defines, with the stem of the
 /// file that does.
 #[derive(Debug, Default)]
 pub(crate) struct Defined(
     // bounded: the owners of the claimed files.
-    BTreeMap<PathBuf, Vec<(Owner, Option<String>)>>,
+    BTreeMap<PathBuf, Vec<DefinedOwner>>,
 );
 
 impl Defined {

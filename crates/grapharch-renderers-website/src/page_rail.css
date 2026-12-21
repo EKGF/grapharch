@@ -5,21 +5,23 @@
 .railed-content{min-width:0}.railed-content>:first-child{margin-top:0}
 .page-rail{min-width:0;border-bottom:1px solid var(--line)}
 .page-rail ul{display:flex;gap:.25rem;list-style:none;margin:0;padding:4px 4px 0;max-width:none;overflow-x:auto;scrollbar-width:thin}
-.page-rail li{flex:none;margin:0}
-.page-rail li>*{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;min-height:44px;padding:.7rem .8rem;line-height:1.35;font-size:.9rem;color:var(--muted);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}
+/* Themes space the lists of prose; these are not prose. */
+.page-rail li,.page-rail ul,.ga-tree li,.ga-tree ul{margin:0!important}
+.page-rail li{flex:none}
+.page-rail ul>li>*{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;min-height:44px;padding:.7rem .8rem;line-height:1.35;font-size:.9rem;color:var(--muted);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}
 .page-rail a:hover{color:var(--ink);background:var(--chrome)}
 .page-rail a:focus-visible{outline-offset:-3px}
-.page-rail [aria-current]{color:var(--accent);font-weight:650;border-bottom-color:var(--accent)}
+.page-rail [aria-current]{color:var(--ink);font-weight:650;border-bottom-color:var(--accent)}
 .page-rail .rail-value{font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
 @container (min-width:54rem){
 .railed-frame{grid-template-columns:13.5rem minmax(0,1fr);gap:2.75rem;align-items:start}
 .page-rail{position:sticky;top:128px;border-bottom:0}
 .page-rail ul{flex-direction:column;gap:1px;padding:0;max-height:calc(100vh - 150px);overflow:auto}
-.page-rail li>*{min-height:0;padding:.55rem .75rem;border-bottom:0;border-left:3px solid var(--line);white-space:normal}
+.page-rail ul>li>*{min-height:0;padding:.55rem .75rem;border-bottom:0;border-left:3px solid var(--line);white-space:normal}
 .page-rail [aria-current]{border-left-color:var(--accent);background:var(--soft)}
 }
 .title-badge{display:inline-block;margin:0 0 1rem;padding:.15rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:.8rem;font-weight:600;line-height:1.6}
-h1:has(+.title-badge),.repository-content h1:has(+.title-badge){margin-bottom:.9rem}
+h1:has(+.title-badge),article h1:has(+.title-badge){margin-bottom:.9rem!important}
 /* A tree drawn left to right from one nested list. */
 .ga-tree{overflow-x:auto;margin:1rem 0 1.75rem;padding:1rem;border:1px solid var(--line);border-radius:8px;--branch:2.5rem;--link:color-mix(in srgb,var(--muted) 55%,var(--paper));--middle:calc(50% - 1.5px);scrollbar-width:thin}
 .ga-tree:focus-visible{outline:3px solid #df9b3a;outline-offset:2px}
@@ -28,7 +30,7 @@ h1:has(+.title-badge),.repository-content h1:has(+.title-badge){margin-bottom:.9
 .ga-tree li>:is(a,strong){flex:none;width:max-content;max-width:15rem;padding:.3rem .6rem;border-radius:6px;font-size:.9rem;line-height:1.35;color:var(--ink);text-decoration:none}
 .ga-tree li>a:hover{background:var(--soft);color:var(--ink);text-decoration:underline}
 .ga-tree li>a:focus-visible{outline-offset:-2px}
-.ga-tree li>[aria-current]{background:var(--accent);color:var(--paper);font-weight:650}
+.ga-tree li>[aria-current]{background:var(--ink);color:var(--paper);font-weight:650}
 /* The parent's stub, then each child's trunk piece and curve. */
 .ga-tree li>ul{position:relative;padding-left:1rem}
 .ga-tree li>ul::before{content:"";position:absolute;left:0;top:var(--middle);width:1rem;border-top:1.5px solid var(--link)}

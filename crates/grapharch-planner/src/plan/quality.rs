@@ -1,6 +1,5 @@
 //! Review competing source annotations without imposing RDF cardinalities.
 use {
-    super::issue_budget::IssueBudget,
     anyhow::{Result, ensure},
     grapharch_core::{
         dataset::{CONTROL, Dataset, identity},
@@ -9,6 +8,7 @@ use {
             {self},
         },
         diagnostics::{Diagnostic, Severity, SourceLocation},
+        issue_budget::IssueBudget,
         namespace::term,
         view::RevisionView,
         writer::ContributionStream,

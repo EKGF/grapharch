@@ -6,4 +6,4 @@
 mod key;
 mod order;
 
-pub use order::AnonymousOrder;
+pub use order::{AnonymousOrder, MAX_FACTS};

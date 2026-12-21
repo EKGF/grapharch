@@ -1,9 +1,13 @@
 //! Everything the use case pages read, loaded once from a pinned revision.
 use {
     super::vocabulary::{
+        ANNOTATION_SLUG,
+        API_SLUG,
         CLASSES,
         DESCRIPTIONS,
+        HAS_TERM,
         LABELS,
+        PREFERRED_TERM,
         PROPERTIES,
         QUERY_TEXT,
         RDF_TYPE,
@@ -291,8 +295,20 @@ impl Facts {
 
     /// The label, else a readable form of the IRI's last part.
     pub(super) fn title(&self, subject: &NamedNode) -> String {
-        self.label(subject).map_or_else(
+        // A concept is named by its term.
+        let term = || {
+            [PREFERRED_TERM, HAS_TERM].iter().find_map(|property| {
+                self.nodes(subject, property)
+                    .find_map(|term| self.label(term))
+            })
+        };
+        self.label(subject).or_else(term).map_or_else(
             || {
+                if let Some(slug) =
+                    self.first(subject, &[API_SLUG, ANNOTATION_SLUG])
+                {
+                    return slug.replace(['-', '_'], " ");
+                }
                 let iri = subject.as_str();
                 let local = iri
                     .rsplit(['#', '/', ':'])

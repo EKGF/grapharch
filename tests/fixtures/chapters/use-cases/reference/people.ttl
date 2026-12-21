@@ -7,4 +7,6 @@
 <https://harbour.example/id/berth-name> a concept:DataElementConcept ;
   rdfs:label "Berth name" .
 <https://harbour.example/id/vessel-name> a concept:DataElementConcept ;
+  concept:preferredTerm <https://harbour.example/id/vessel-name-term> .
+<https://harbour.example/id/vessel-name-term> a concept:Term ;
   rdfs:label "Vessel name" .

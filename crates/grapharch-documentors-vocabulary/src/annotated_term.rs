@@ -8,7 +8,7 @@ use {
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
-        anonymous_order::AnonymousOrder,
+        anonymous_order::{AnonymousOrder, MAX_FACTS},
         dataset::{Dataset, Stage, identity},
         documentor::Documentor,
         namespace::{RDF_TYPE, term},
@@ -461,18 +461,19 @@ impl Documentor for AnnotatedTermDocumentor {
         let mut comments = Vec::new();
         let mut notes = Vec::new();
         let mut facts = Vec::new();
-        let mut defining_sources = Vec::new(); // bounded: shared 512-fact term limit.
+        let mut defining_sources = Vec::new(); // bounded: MAX_FACTS.
         let mut types = Vec::new();
         let mut references = HashSet::new();
         let mut hash = Sha256::new();
         let mut examples = Vec::new();
         let mut queries = Queries::default();
         let mut caption = QueryCaption::default();
-        let mut subject_facts = Vec::new(); // bounded: 512 facts.
+        let mut subject_facts = Vec::new(); // bounded: MAX_FACTS.
         while let Some(row) = rows.next().await? {
             ensure!(
-                subject_facts.len() < 512,
-                "annotated term exceeds 512-fact budget"
+                subject_facts.len() < MAX_FACTS,
+                "{} states more than {MAX_FACTS} facts",
+                self.subject
             );
             let Term::NamedNode(predicate) = &row["predicate"] else {
                 anyhow::bail!("term predicate must be an IRI")
@@ -681,7 +682,7 @@ impl Documentor for AnnotatedTermDocumentor {
         let markdown = if self.source_annotations {
             markdown_descriptions.sort();
             markdown_descriptions.dedup();
-            let mut bodies = Vec::new(); // bounded: the 512-fact annotation budget above.
+            let mut bodies = Vec::new(); // bounded: MAX_FACTS above.
             for body in markdown_descriptions {
                 if let Some(body) =
                     grapharch_documentor_support::description::select(

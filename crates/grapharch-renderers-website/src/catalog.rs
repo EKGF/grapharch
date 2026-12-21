@@ -242,11 +242,12 @@ impl Catalog {
                 }
             }
             page_body.push_str(&body);
+            catalog.insert(plan, owner.clone()).await?;
             ensure!(
                 page_body.len() <= 1024 * 1024,
-                "website page exceeds 1 MiB content budget"
+                "website page {} exceeds 1 MiB content budget",
+                catalog.page(&owner)?.source
             );
-            catalog.insert(plan, owner.clone()).await?;
             source_aliases::retain(
                 &mut catalog,
                 fragment,
