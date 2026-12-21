@@ -95,10 +95,28 @@ pub async fn document(
             },
         });
     }
-    let index_body = if catalog.is_empty() {
+    // Files homed in Datasets by another collector, as a file whose
+    // ontology another file documents, have a page but no distribution.
+    let mut undistributed = Vec::new(); // bounded: MAX_FILES.
+    for path in homes.datasets() {
+        if catalog.distributions.contains_key(path) {
+            continue;
+        }
+        let Some(home) = homes.get(path) else {
+            bail!("{path} has no recorded home")
+        };
+        let source = placed.text(&home.page, "sourcePath").await?;
+        undistributed.push((path.to_owned(), format!("../../{source}")));
+    }
+    let listed = entries.len() + undistributed.len();
+    let index_body = if catalog.is_empty() && undistributed.is_empty() {
         None
     } else {
-        Some(markdown::index(&catalog, &targets)?)
+        Some(markdown::index(
+            &catalog,
+            &targets,
+            &undistributed,
+        )?)
     };
     let mut hash = Sha256::new();
     for body in index_body
@@ -124,7 +142,7 @@ pub async fn document(
         &snapshot,
         &labels,
         index_body,
-        entries,
+        (listed, entries),
     )
     .await
     {
@@ -149,7 +167,7 @@ async fn write(
     snapshot: &NamedNode,
     labels: &FileLabels,
     index_body: Option<String>,
-    entries: Vec<Entry<'_>>,
+    (listed, entries): (usize, Vec<Entry<'_>>),
 ) -> Result<()> {
     let project = pages.project;
     let Some(index_body) = index_body else {
@@ -172,13 +190,13 @@ async fn write(
         term("SectionIndexPage").into(),
     )
     .await?;
-    // The landing page counts every listed distribution, not only those
-    // with a page here.
+    // The landing page counts every listed file, not only those with a page
+    // here.
     fact(
         stream,
         &index,
         term("listedEntries"),
-        oxrdf::Literal::from(entries.len() as u32).into(),
+        oxrdf::Literal::from(listed as u32).into(),
     )
     .await?;
     let topics =
