@@ -21,6 +21,10 @@ documented exactly like the same ontology in Turtle or RDF/XML:
 | [OWL/JSON](https://legra-ai.github.io/owl-json-codec/spec/owl-json/), pretty form | `.owj` | `application/owl+json` |
 | [OWL/JSON](https://legra-ai.github.io/owl-json-codec/spec/owl-json/), line form | `.owjl` | `application/owl+jsonl` |
 
+OWL/JSON does not allow carriage returns outside strings. If Git converts line
+endings on Windows, add `*.owj text eol=lf` and `*.owjl text eol=lf` to
+`.gitattributes`.
+
 An `.owl` file holds RDF/XML or OWL/XML: its first bytes decide whether this
 collector or the [RDF File Collector](rdf-files.md) reads it. Directory and
 repository discovery select all of these extensions. The first JSON value of an
