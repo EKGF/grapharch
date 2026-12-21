@@ -26,6 +26,7 @@ grapharch-collectors-owl = { path = "crates/grapharch-collectors-owl", version =
 grapharch-collectors-people = { path = "crates/grapharch-collectors-people", version = "=0.3.11" }
 grapharch-collectors-rdf = { path = "crates/grapharch-collectors-rdf", version = "=0.3.11" }
 grapharch-collectors-repository = { path = "crates/grapharch-collectors-repository", version = "=0.3.11" }
+grapharch-collectors-use-cases = { path = "crates/grapharch-collectors-use-cases", version = "=0.3.11" }
 grapharch-collectors-w3c = { path = "crates/grapharch-collectors-w3c", version = "=0.3.11" }
 grapharch-core = { path = "crates/grapharch-core", version = "=0.3.11" }
 grapharch-documentor-support = { path = "crates/grapharch-documentor-support", version = "=0.3.11" }
@@ -157,6 +158,7 @@ grapharch-collectors-owl.workspace = true
 grapharch-collectors-people.workspace = true
 grapharch-collectors-rdf.workspace = true
 grapharch-collectors-repository.workspace = true
+grapharch-collectors-use-cases.workspace = true
 grapharch-collectors-w3c.workspace = true
 grapharch-core.workspace = true
 grapharch-documentor-support.workspace = true

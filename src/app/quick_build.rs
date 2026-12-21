@@ -32,9 +32,10 @@ mod rdf_topics;
 mod reference_limits;
 mod request;
 mod subject_bound;
+mod use_case_files;
 
 pub(crate) use {
-    data_chapter::DataSources,
+    data_chapter::{ConfiguredSpecifications, DataSources},
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,
 };

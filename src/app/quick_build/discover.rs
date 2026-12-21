@@ -158,7 +158,7 @@ impl Inventory {
             if configuration.as_deref() == Some(path) {
                 return false;
             }
-            quick_source(path) || grapharch_collectors_data::api::supported(path) ||
+            quick_source(path) || grapharch_collectors_use_cases::companion(path) || grapharch_collectors_data::api::supported(path) ||
                 path.strip_prefix(&root).ok().is_some_and(|relative| {
                     Document::at(relative).is_some() ||
                         grapharch_collectors_data::data_file::DataFormat::of(

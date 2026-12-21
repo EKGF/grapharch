@@ -1,0 +1,301 @@
+//! Use case folders become one dataset, with every found file as a
+//! distribution and the queries and documents embedded, and one page per
+//! use case with everything it owns beneath it.
+#[path = "support/site_fixture.rs"]
+mod site_fixture;
+
+use {
+    anyhow::Result,
+    grapharch::{
+        app::website,
+        registry::renderers::{PublishOutcome, Publisher},
+    },
+    grapharch_core::{build_policy::BuildPolicy, dataset::Dataset},
+    scraper::{Html, Selector},
+    site_fixture::{build_in_place, page, prepare, table, tabs, texts},
+    std::collections::BTreeSet,
+};
+
+/// The `(text, href)` of every link `selector` matches.
+fn links(html: &Html, selector: &str) -> Vec<(String, String)> {
+    html.select(&Selector::parse(selector).unwrap())
+        .map(|link| {
+            (
+                link.text().collect::<String>().trim().to_owned(),
+                link.value().attr("href").unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// The rail as `label value` lines.
+fn rail(html: &Html) -> Vec<String> { texts(html, ".page-rail li") }
+
+#[tokio::test]
+async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
+-> Result<()> {
+    let built = build_in_place("use-cases").await?;
+    let site = built.site();
+    let graph = std::fs::read_to_string(built.output.join("documentation.nq"))?;
+
+    // One dataset, a distribution for each file found.
+    assert_eq!(
+        graph
+            .lines()
+            .filter(|line| {
+                line.contains("rdf-syntax-ns#type> ") &&
+                    line.contains("grapharch#UseCaseDataset>")
+            })
+            .filter_map(|line| line.split_whitespace().next())
+            .collect::<BTreeSet<_>>()
+            .len(),
+        1
+    );
+    let dataset = page(&site, "data/datasets/use-cases");
+    let files: Vec<String> = table(&dataset)
+        .into_iter()
+        .map(|(row, _)| row[0].clone())
+        .collect();
+    for file in [
+        "operations/berths/README.md",
+        "operations/berths/use-case.ttl",
+        "operations/berths/planning/stories/list-free-berths/default.rq",
+        "operations/berths/planning/stories/list-free-berths/forgotten.rq",
+        "operations/berths/planning/stories/list-free-berths/impl/sparql.ttl",
+    ] {
+        assert!(
+            files.iter().any(|row| row == file),
+            "{file}: {files:?}"
+        );
+    }
+    assert!(!files.iter().any(|file| file == "reference/people.ttl"));
+    let index = page(&site, "data/datasets");
+    let listed: Vec<String> = table(&index)
+        .into_iter()
+        .map(|(row, _)| row[0].clone())
+        .collect();
+    assert!(
+        !listed.iter().any(|file| file.starts_with("operations/")),
+        "claimed files are not datasets of their own: {listed:?}"
+    );
+    // The texts of queries and documents are statements of that dataset.
+    assert!(graph.contains("story-impl-sparql#sparql> \"SELECT ?berth"));
+    assert!(graph.contains("grapharch#documentText> \"# Planning notes"));
+    // An embedded document is not also an ordinary page.
+    assert!(!site.join("operations").exists());
+
+    let chapter = page(&site, "uc");
+    assert!(tabs(&chapter).contains(&"Use cases".to_owned()));
+    let tree = links(&chapter, "main article li a");
+    assert_eq!(tree[0].0, "Operations");
+    assert_eq!(
+        tree.len(),
+        7,
+        "every use case is listed: {tree:?}"
+    );
+
+    let berths = page(&site, "uc/area/berths");
+    assert_eq!(texts(&berths, "h1"), ["Berth management"]);
+    assert_eq!(texts(&berths, ".title-badge"), ["Area"]);
+    assert_eq!(rail(&berths), [
+        "Overview",
+        "Lifecycle Pilot",
+        "Outcomes 1",
+        "Personas 0",
+        "Stories 1",
+        "Scenarios 0",
+        "Data Elements 0",
+        "Workflows 0",
+        "Datasets 0",
+        "Ownership 2",
+        "Profiles 0",
+        "Dependencies 2",
+        "Quality 3/9",
+    ]);
+    assert_eq!(
+        texts(&berths, ".page-rail a[aria-current=page]"),
+        ["Overview"]
+    );
+    // A part with nothing in it is stated, and leads nowhere.
+    assert_eq!(texts(&berths, ".page-rail li > span").len(), 6);
+    assert!(!site.join("uc/area/berths/personas").exists());
+    // The indentation of the literal is not a code block.
+    assert!(texts(&berths, "main pre").is_empty());
+    assert!(
+        texts(&berths, "main p")
+            .contains(&"A second paragraph, indented like the first.".into())
+    );
+    // Its Markdown file is part of the page, links included.
+    assert!(links(&berths, "main article p a").contains(&(
+        "the planning notes".to_owned(),
+        "../../../uc/service/planning/".to_owned()
+    )));
+    let lifecycle = page(&site, "uc/area/berths/lifecycle");
+    assert_eq!(texts(&lifecycle, "main ol li"), [
+        "Design",
+        "Pilot (current state)"
+    ]);
+
+    let story = page(
+        &site,
+        "uc/service/planning/stories/list-free-berths",
+    );
+    assert!(
+        texts(&story, "main pre")[0]
+            .starts_with("SELECT ?berth WHERE { ?berth a")
+    );
+    assert_eq!(
+        texts(&story, ".page-rail a[aria-current=true]"),
+        ["Stories 1"]
+    );
+    let content = texts(&story, "main article").join(" ");
+    for stated in ["Harbour master", "Vessel name is", "Aurora", "North 3"] {
+        assert!(content.contains(stated), "{stated}: {content}");
+    }
+    // The trail names the use case once.
+    let trail = texts(&story, ".breadcrumbs a, .breadcrumbs > span");
+    assert_eq!(
+        trail.iter().filter(|t| t.contains("planning")).count(),
+        1
+    );
+    assert_eq!(trail.last().unwrap(), "List the free berths");
+    // The sidebar shows use cases only, and marks the one the page is in.
+    assert_eq!(
+        texts(&story, ".repository-sidebar a[aria-current]"),
+        ["Berth planning"]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_overview_shows_the_tree_around_the_use_case() -> Result<()> {
+    let built = build_in_place("use-cases").await?;
+    let site = built.site();
+    let planning = page(&site, "uc/service/planning");
+    assert_eq!(
+        links(&planning, ".ga-tree a"),
+        [
+            ("Operations", "../../../uc/area/operations/"),
+            ("Berth management", "../../../uc/area/berths/"),
+            ("Tide tables", "../../../uc/service/tides/"),
+            ("Moon phases", "../../../uc/service/moon/"),
+            (
+                "Berth repair",
+                "../../../uc/service/planning-90244ab7/"
+            ),
+        ]
+        .map(|(label, href)| (label.to_owned(), href.to_owned()))
+    );
+    assert_eq!(
+        texts(&planning, ".ga-tree [aria-current=page]"),
+        ["Berth planning"]
+    );
+    assert_eq!(
+        planning
+            .select(&Selector::parse(".ga-tree").unwrap())
+            .next()
+            .and_then(|tree| tree.value().attr("aria-label")),
+        Some("Berth planning in the tree of use cases")
+    );
+    // A root has no parent row; a leaf still shows what is above it.
+    let root = page(&site, "uc/area/operations");
+    assert_eq!(
+        texts(&root, ".ga-tree > ul > li > [aria-current=page]"),
+        ["Operations"]
+    );
+    assert!(
+        texts(&root, "main p")
+            .iter()
+            .any(|text| text.starts_with("A use case at the top of the tree"))
+    );
+    let leaf = page(&site, "uc/service/moon");
+    assert_eq!(links(&leaf, ".ga-tree a").len(), 4);
+    // A parent nobody defines is reported; the known one is used.
+    let repair = page(&site, "uc/service/planning-90244ab7");
+    assert!(
+        texts(&repair, "main p")
+            .contains(&"Part of Berth management Area".to_owned())
+    );
+    let issues = std::fs::read_to_string(site.join("quality-issues.html"))?;
+    for code in [
+        "use-case-unknown-parent",
+        "use-case-slug-collision",
+        "use-case-query-unbound",
+        "use-case-query-missing",
+        "use-case-without-stereotype",
+        "story-without-description",
+    ] {
+        assert!(issues.contains(code), "{code}");
+    }
+    Ok(())
+}
+
+/// A configured website of the use cases, whose profile states `profile`.
+async fn configured(
+    profile: &str,
+) -> Result<(tempfile::TempDir, website::CollectedWebsite)> {
+    let (root, source) = prepare("use-cases")?;
+    let definitions = source.join("site.ttl");
+    std::fs::write(
+        &definitions,
+        format!(
+            "@prefix dct: <http://purl.org/dc/terms/> .\n@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:p> a \
+             ga:Project ; dct:title \"Harbour\" ; ga:scope <urn:s> ; \
+             ga:target <urn:t> .\n<urn:t> a ga:Target ; ga:renderer ga:WebsiteRenderer ; \
+             ga:destination \"site\" ; ga:scope <urn:s> ; ga:profile <urn:f> \
+             .\n<urn:s> a ga:Scope .\n<urn:f> a ga:Profile {profile}.\n"
+        ),
+    )?;
+    let built =
+        website::collect(&source, &definitions, "urn:p", "urn:t", 2).await?;
+    Ok((root, built))
+}
+
+#[tokio::test]
+async fn a_configured_website_has_the_pages_from_its_graph_alone() -> Result<()>
+{
+    let (root, built) = configured("").await?;
+    let output = tempfile::tempdir()?;
+    let archive = output.path().join("documentation.nq");
+    built.dataset.export(archive.clone()).await?;
+    drop(root);
+    let restored = Dataset::memory()?;
+    restored.import(archive).await?;
+    let PublishOutcome::Published(site) = Publisher::new(restored)
+        .with_policy(BuildPolicy::Lenient)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
+        .render(&built.plan, output.path())
+        .await?
+    else {
+        panic!("website failed")
+    };
+    let story = page(
+        &site.directory,
+        "uc/service/planning/stories/list-free-berths",
+    );
+    assert_eq!(rail(&story).len(), 13);
+    assert!(texts(&story, "main pre")[0].contains("ontology#Berth"));
+    let planning = page(&site.directory, "uc/service/planning");
+    assert_eq!(links(&planning, ".ga-tree a").len(), 5);
+    assert!(
+        texts(&planning, "main p").contains(&"Plan a week ahead.".to_owned())
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_profile_can_omit_the_use_cases_chapter() -> Result<()> {
+    let (_root, built) =
+        configured("; ga:omitChapter ga:UseCasesChapter ").await?;
+    let output = tempfile::tempdir()?;
+    let PublishOutcome::Published(site) = Publisher::new(built.dataset.clone())
+        .with_policy(BuildPolicy::Lenient)
+        .with_edition(grapharch_core::pdf_name::Edition::Default)
+        .render(&built.plan, output.path())
+        .await?
+    else {
+        panic!("website failed")
+    };
+    assert!(!site.directory.join("uc").exists());
+    Ok(())
+}

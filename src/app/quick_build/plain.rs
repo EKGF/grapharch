@@ -1,6 +1,12 @@
 //! Collect an unconfigured tree of Markdown, RDF and images as one website.
 use {
-    super::{discover, document, graph_source::GraphSource, overlay},
+    super::{
+        discover,
+        document,
+        graph_source::GraphSource,
+        overlay,
+        use_case_files::UseCaseFiles,
+    },
     anyhow::{Result, ensure},
     grapharch_collectors_image::LocalImageFile,
     grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
@@ -49,6 +55,9 @@ pub(super) async fn plain(
     limits: super::reference_limits::ReferenceLimits,
     defined: DefinedSite<'_>,
 ) -> Result<(Dataset, ResolvedPlan)> {
+    // The files of use cases are one dataset with pages of its own.
+    let (use_cases, ordinary) = UseCaseFiles::split(inventory).await?;
+    let inventory = &ordinary;
     // The defined project website's profile, else the overlay, refines the
     // generated target.
     let profile = defined
@@ -162,6 +171,7 @@ pub(super) async fn plain(
                 ));
             }
         }
+        inputs.extend(use_cases.collectors(&inventory.root, &project).await?);
         inputs.extend(extra);
         collect_all(inputs, &writer, 4).await?;
         let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
@@ -222,6 +232,7 @@ pub(super) async fn plain(
         ensure!(
             pages.documented ||
                 has_code ||
+                !use_cases.is_empty() ||
                 inventory
                     .files
                     .iter()

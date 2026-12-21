@@ -74,6 +74,7 @@ the kind, because themes recur across kinds:
 | Asset Collector Suite | `grapharch-collectors-asset` | Text downloads and generated publication artifacts |
 | Repository Collector Suite | `grapharch-collectors-repository` | Repository awareness from Git, the forge and package manifests; repository publications |
 | People Collector Suite | `grapharch-collectors-people` | ORCID and GitHub contributors |
+| Use Case Collector Suite | `grapharch-collectors-use-cases` | Use case, story, query and note files of a use case tree as one DCAT dataset |
 | W3C Specification Collector Suite | `grapharch-collectors-w3c` | Published W3C specifications |
 | Vocabulary Documentor Suite | `grapharch-documentors-vocabulary` | Annotated terms, term tables, vocabulary references, SKOS, SHACL queries, OWL and SHACL resource documentors |
 | Pages Documentor Suite | `grapharch-documentors-pages` | Code, Data, dataset, schema, specification and chapter pages |

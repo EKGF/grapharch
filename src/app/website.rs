@@ -254,18 +254,24 @@ pub(crate) async fn collect_with_configuration(
                 SiteIssue::InvalidOmittedChapter { value: value.0 }
             }),
         );
-        let data = if omitted.shows(&ChapterIri::data()) {
+        let shows_data = omitted.shows(&ChapterIri::data());
+        let data = if shows_data || omitted.shows(&ChapterIri::use_cases()) {
+            let sources = pages::SitePages {
+                source:          &source,
+                repository:      configuration.repository.as_deref(),
+                mkdocs_metadata: configuration.mkdocs_metadata,
+                skip:            Some(&definitions),
+                data:            None,
+                configured:      None,
+            }
+            .data_sources(&view, project, configuration.data_root)
+            .await?;
             Some(
-                pages::SitePages {
-                    source:          &source,
-                    repository:      configuration.repository.as_deref(),
-                    mkdocs_metadata: configuration.mkdocs_metadata,
-                    skip:            Some(&definitions),
-                    data:            None,
-                    configured:      None,
-                }
-                .data_sources(&view, project, configuration.data_root)
-                .await?,
+                if shows_data {
+                    sources
+                } else {
+                    sources.without_data()
+                },
             )
         } else {
             None

@@ -18,6 +18,12 @@ ga:DocumentationChapter a ga:Chapter ;
     ga:sectionOrder 10 ;
     ga:chapterRoute "" .
 
+ga:UseCasesChapter a ga:Chapter ;
+    rdfs:label "Use cases"@en ;
+    dct:description "What the repository is for: each use case with its outcomes, personas, stories, data and dependencies."@en ;
+    ga:sectionOrder 12 ;
+    ga:chapterRoute "uc/" .
+
 ga:CodeChapter a ga:Chapter ;
     rdfs:label "Code"@en ;
     dct:description "What the repository's source code delivers and how it is organised."@en ;
@@ -41,6 +47,13 @@ ga:RepositoryChapter a ga:Chapter ;
     dct:description "Releases, packages, licensing and contribution facts of the repository."@en ;
     ga:sectionOrder 40 ;
     ga:chapterRoute "repository/" .
+
+ga:UseCasesSection a ga:Section ;
+    rdfs:label "All use cases"@en ;
+    dct:description "Use cases, each beneath the use case it is part of."@en ;
+    ga:sectionOf ga:UseCasesChapter ;
+    ga:sectionOrder 10 ;
+    ga:sectionPageClass ga:UseCasePage .
 
 ga:DeliverablesSection a ga:Section ;
     rdfs:label "Deliverables"@en ;

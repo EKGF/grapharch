@@ -7,6 +7,18 @@ use {
     oxrdf::{NamedNode, Term},
 };
 
+/// What `page` is called in a breadcrumb trail, when not by its title.
+pub(super) async fn breadcrumb_label(
+    plan: &Plan,
+    page: &NamedNode,
+) -> Result<Option<String>> {
+    match plan.source.optional(page, "breadcrumbLabel").await? {
+        Some(Term::Literal(label)) => Ok(Some(label.value().to_owned())),
+        Some(other) => bail!("{page} has an invalid breadcrumb label {other}"),
+        None => Ok(None),
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct PageRegions {
     navigation: bool,

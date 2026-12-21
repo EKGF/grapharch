@@ -12,7 +12,15 @@ pub(super) fn events<'a>(
     while let Some(event) = input.next() {
         let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) = &event
         else {
-            output.push(event);
+            output.push(match event {
+                Event::Start(Tag::Strong) if containers.in_tree() => {
+                    Event::InlineHtml("<strong aria-current=\"page\">".into())
+                },
+                Event::End(TagEnd::Strong) if containers.in_tree() => {
+                    Event::InlineHtml("</strong>".into())
+                },
+                event => event,
+            });
             continue;
         };
         let mut fields = info.split_whitespace();

@@ -38,6 +38,89 @@ with the [generated use-case guide](https://ekgf.org/grapharch/showcases/artifac
 and [PDF](https://ekgf.org/grapharch/showcases/artifacts/use-cases/review/document.pdf).
 Open **Customer overview** and follow its ownership and reuse links.
 
+## Use cases as website pages
+
+`grapharch build`, and every configured website, needs no setup for this. An
+RDF file that defines a `uc:UseCase` is recognized by what it states, not by
+its name, and the website gets a **Use cases** chapter.
+
+### Which files belong to the use cases
+
+The topmost directory with a file that defines a use case is the root of a
+tree, and the RDF, SPARQL and Markdown files in it and beneath it are read
+together:
+
+- They become **one** `dcat:Dataset`, with one `dcat:Distribution` for each
+  file found. The dataset has one page, in Data → Datasets, and its files have
+  no pages of their own.
+- A file with an `owl:Ontology` keeps its ontology page and is not claimed.
+- Use cases at the root of the documented directory claim only their own
+  files, so that a repository's other files stay what they are.
+- A file that defines a `uc:UseCaseStereoType` is claimed wherever it is.
+
+| Companion | Belongs to |
+| --- | --- |
+| `.rq`, `.ru`, `.sparql` | the story implementation that names it with `story-impl-sparql#fileName`: the nearest file of that name in the directory of the RDF file that says so, or above it |
+| `.md` | the use case or story its directory defines. When a directory defines several, the one whose slug or RDF file has the same name; a directory that defines none belongs to the nearest one above it that does |
+
+The query text becomes the implementation's `story-impl-sparql#sparql`, the
+Markdown text the distribution's `ga:documentText`. A companion is at most
+256 KiB of UTF-8. A Markdown file that is claimed is part of its use case's
+or story's page and is not an ordinary page as well.
+
+### Routes
+
+| Page | Route |
+| --- | --- |
+| all use cases, as a tree | `/uc/` |
+| a use case | `/uc/<stereotype>/<use-case>/` |
+| one part of it | `/uc/<stereotype>/<use-case>/outcomes/` |
+| a story, with its query | `/uc/<stereotype>/<use-case>/stories/<story>/` |
+
+Each name is the `api:slug`, or is made from the label when there is none. A
+use case without a stereotype is beneath `/uc/use-case/`. When two use cases
+have the same stereotype and slug, the second one, in the order of their IRIs,
+gets a suffix made from its IRI.
+
+### What a page shows
+
+Every page of a use case has the same rail: Overview, Lifecycle, Outcomes,
+Personas, Stories, Scenarios, Data Elements, Workflows, Datasets, Ownership,
+Profiles, Dependencies and Quality, each with its number. A part with nothing
+in it shows 0 and has no page. The rail is a column beside the content in a
+wide window and a strip that scrolls sideways in a narrow one.
+
+The overview draws the use case's place in the tree: its ancestors, its
+siblings, and two levels beneath it, each a link. At most 12 siblings, 10
+children and 6 use cases beneath each child are drawn, and at most 6
+ancestors; a **+N more** link leads to the page that lists them all.
+
+**Lifecycle** appears with a number of states only when the use case states
+its current one, with `lifecycle:inState`. **Quality** counts checks that the
+RDF answers, such as whether each story names a persona or has a query. It is
+not a judgement of the content.
+
+### Quality issues
+
+None of these stops the build.
+
+| Code | Meaning |
+| --- | --- |
+| `use-case-without-description`, `story-without-description` | it has no description, or one that only says to-do |
+| `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
+| `use-case-slug-collision` | another use case or story has the same route |
+| `use-case-unknown-parent` | it is part of something no collected file defines |
+| `use-case-parent-cycle`, `use-case-several-parents` | one parent is used, so that the tree stays a tree |
+| `use-case-unknown-dependency` | it is used in something no collected file defines |
+| `use-case-without-label` | its name is made from its IRI |
+| `story-without-use-case`, `story-unknown-use-case` | the story has no page, or not in every use case it names |
+| `use-case-document-link` | a link in an embedded text leads to no page or file |
+| `use-case-query-missing` | an implementation names a file that is not there |
+| `use-case-query-unbound` | no implementation names this query |
+| `use-case-query-unnamed-implementation` | an implementation names no file and states no query |
+| `use-case-document-unbound`, `use-case-document-ambiguous` | no use case or story, or several, can own this Markdown file |
+| `use-case-document-unreadable` | a companion is too large or not UTF-8 |
+
 ## Supporting collectors
 
 The [RDF File Collector](../collectors/rdf-files.md) retains the native use-case

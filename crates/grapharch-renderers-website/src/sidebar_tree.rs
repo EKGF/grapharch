@@ -4,6 +4,30 @@
 //! Data.
 use grapharch_render_engine::markup::html_escape as esc;
 
+/// How a sidebar item relates to the page that shows the sidebar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Current {
+    Not,
+    /// The item is the page.
+    Page,
+    /// The page has no item of its own; this is the nearest one above it.
+    Within,
+}
+
+impl From<bool> for Current {
+    fn from(page: bool) -> Self { if page { Self::Page } else { Self::Not } }
+}
+
+impl Current {
+    fn attribute(self) -> &'static str {
+        match self {
+            Self::Not => "",
+            Self::Page => " aria-current=\"page\"",
+            Self::Within => " aria-current=\"true\"",
+        }
+    }
+}
+
 /// One link of a sidebar tree.
 pub(super) struct SidebarLink<'a> {
     /// Stable identity, which keeps a branch's open state across pages.
@@ -11,7 +35,7 @@ pub(super) struct SidebarLink<'a> {
     /// Website-relative route of the page.
     pub(super) route:   &'a str,
     pub(super) label:   &'a str,
-    pub(super) current: bool,
+    pub(super) current: Current,
     /// A secondary description, such as a file's full path, shown as a
     /// tooltip.
     pub(super) hint:    Option<&'a str>,
@@ -22,7 +46,7 @@ pub(super) struct SidebarItem<'a> {
     pub(super) id:      &'a str,
     pub(super) href:    Option<&'a str>,
     pub(super) label:   &'a str,
-    pub(super) current: bool,
+    pub(super) current: Current,
     pub(super) hint:    Option<&'a str>,
 }
 
@@ -67,11 +91,7 @@ impl SidebarItem<'_> {
         format!(
             "<a class=\"sidebar-link\" href=\"{}\"{}{}>{}</a>",
             esc(href),
-            if self.current {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
+            self.current.attribute(),
             self.hint
                 .map(|hint| format!(" title=\"{}\"", esc(hint)))
                 .unwrap_or_default(),

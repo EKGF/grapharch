@@ -17,6 +17,10 @@ impl ChapterIri {
     /// leads; the header lists them itself, so the chapter has no tab.
     pub fn project() -> Self { Self(term("ProjectChapter")) }
 
+    /// `ga:UseCasesChapter`, the generated pages of the use cases and their
+    /// stories.
+    pub fn use_cases() -> Self { Self(term("UseCasesChapter")) }
+
     /// `ga:SpecsChapter`, the rendered specification editions a website
     /// publishes.
     pub fn specs() -> Self { Self(term("SpecsChapter")) }

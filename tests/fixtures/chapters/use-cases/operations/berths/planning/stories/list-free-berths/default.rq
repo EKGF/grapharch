@@ -1,0 +1,1 @@
+SELECT ?berth WHERE { ?berth a <https://harbour.example/ontology#Berth> }

@@ -2624,6 +2624,7 @@ dependencies = [
  "grapharch-collectors-people",
  "grapharch-collectors-rdf",
  "grapharch-collectors-repository",
+ "grapharch-collectors-use-cases",
  "grapharch-collectors-w3c",
  "grapharch-core",
  "grapharch-documentor-support",
@@ -2911,6 +2912,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "grapharch-collectors-use-cases"
+version = "0.3.11"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "grapharch-collector-support",
+ "grapharch-core",
+ "hex",
+ "oxrdf",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "grapharch-collectors-w3c"
 version = "0.3.11"
 dependencies = [
@@ -3082,6 +3100,7 @@ dependencies = [
  "grapharch-documentor-support",
  "hex",
  "oxrdf",
+ "pulldown-cmark",
  "sha2 0.11.3",
  "tracing",
  "typst",

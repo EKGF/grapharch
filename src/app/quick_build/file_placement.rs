@@ -9,18 +9,22 @@ use {
     std::collections::BTreeMap,
 };
 
-/// The repository files a property of collected resources names, with the
-/// resource, by path.
+/// The repository files a property names on the resources that match
+/// `selection`, with the resource, by path.
 async fn resources(
     view: &RevisionView,
     path_property: &str,
+    selection: &str,
 ) -> Result<BTreeMap<String, NamedNode>> {
     let mut rows = view
         .dataset()
         .select(format!(
             "SELECT ?resource ?path WHERE {{ {} }} ORDER BY ?path",
             view.pattern(
-                &format!("?resource {} ?path", term(path_property)),
+                &format!(
+                    "{selection} ?resource {} ?path",
+                    term(path_property)
+                ),
                 0
             )
         ))
@@ -57,8 +61,15 @@ pub(super) async fn decide(
             source.page(project),
         )?;
     }
-    let schemas = resources(view, "schemaPath").await?;
-    for (path, distribution) in resources(view, "distributionPath").await? {
+    let schemas = resources(view, "schemaPath", "").await?;
+    // The use case dataset's files have their home on its own page.
+    let catalogued = format!(
+        "{} <http://www.w3.org/ns/dcat#distribution> ?resource .",
+        identity("data-catalog", &[project.as_str()])
+    );
+    for (path, distribution) in
+        resources(view, "distributionPath", &catalogued).await?
+    {
         if homes.get(&path).is_some() || schemas.contains_key(&path) {
             continue;
         }

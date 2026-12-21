@@ -1,0 +1,27 @@
+[package]
+name = "grapharch-collectors-use-cases"
+description = "GraphArch Use Case Collector Suite: use cases, stories and their queries and notes as one dataset"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-collector-support.workspace = true
+grapharch-core.workspace = true
+async-fs-io.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+url.workspace = true
+async-trait.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

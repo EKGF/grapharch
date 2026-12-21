@@ -1,0 +1,19 @@
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix story: <https://ekgf.org/ontology/story#> .
+@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix api: <https://ekgf.org/ontology/api#> .
+@prefix sdlc: <https://ekgf.org/ontology/sdlc#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://harbour.example/id/list-free-berths> a story:Story ;
+  api:slug "list-free-berths" ; rdfs:label "List the free berths" ;
+  rdfs:comment "Shows every berth without a vessel." ;
+  sdlc:status sdlc:Production ;
+  uc:usedIn <https://harbour.example/id/planning> ;
+  story:hasPersona <https://harbour.example/id/harbour-master> ;
+  story:hasOutcome <https://harbour.example/id/no-waiting> ;
+  story:hasInput [ a story:MandatoryParameter ;
+    concept:hasConcept <https://harbour.example/id/vessel-name> ;
+    story:providedBy <https://harbour.example/id/move-vessel> ] ;
+  story:hasOutput [ concept:hasConcept <https://harbour.example/id/berth-name> ] ;
+  story:implementedBy <https://harbour.example/id/list-free-berths-sparql> .

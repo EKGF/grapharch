@@ -4,6 +4,7 @@ use {
         catalog::{Catalog, Distribution},
         markdown,
         route::INDEX_ROUTE,
+        use_cases::UseCaseDataset,
     },
     crate::{file_homes::FileHomes, file_labels::FileLabels},
     anyhow::{Result, bail},
@@ -38,7 +39,8 @@ pub async fn document(
 ) -> Result<()> {
     let snapshot = dataset.snapshot_collected_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let catalog = Catalog::read(&view).await?;
+    let catalog = Catalog::read(&view, project).await?;
+    let use_cases = UseCaseDataset::read(&view, project).await?;
     let placed = RevisionView::new(
         dataset.clone(),
         dataset.snapshot_for(project).await?,
@@ -108,25 +110,36 @@ pub async fn document(
         let source = placed.text(&home.page, "sourcePath").await?;
         undistributed.push((path.to_owned(), format!("../../{source}")));
     }
-    let listed = entries.len() + undistributed.len();
-    let index_body = if catalog.is_empty() && undistributed.is_empty() {
+    let listed =
+        entries.len() + undistributed.len() + usize::from(use_cases.is_some());
+    let index_body = if listed == 0 {
         None
     } else {
         Some(markdown::index(
             &catalog,
             &targets,
             &undistributed,
+            use_cases.as_ref(),
         )?)
     };
+    let use_cases = use_cases
+        .map(|dataset| {
+            Ok::<_, anyhow::Error>((
+                dataset.iri.clone(),
+                dataset.page(links.as_ref())?,
+            ))
+        })
+        .transpose()?;
     let mut hash = Sha256::new();
     for body in index_body
         .iter()
         .chain(entries.iter().map(|entry| &entry.body))
+        .chain(use_cases.iter().map(|(_, body)| body))
     {
         hash.update((body.len() as u64).to_le_bytes());
         hash.update(body.as_bytes());
     }
-    let revision = format!("datasets-v2:{}", hex::encode(hash.finalize()));
+    let revision = format!("datasets-v3:{}", hex::encode(hash.finalize()));
     let mut stream = writer
         .begin_stage(
             project,
@@ -142,7 +155,7 @@ pub async fn document(
         &snapshot,
         &labels,
         index_body,
-        (listed, entries),
+        (listed, entries, use_cases),
     )
     .await
     {
@@ -167,7 +180,11 @@ async fn write(
     snapshot: &NamedNode,
     labels: &FileLabels,
     index_body: Option<String>,
-    (listed, entries): (usize, Vec<Entry<'_>>),
+    (listed, entries, use_cases): (
+        usize,
+        Vec<Entry<'_>>,
+        Option<(NamedNode, String)>,
+    ),
 ) -> Result<()> {
     let project = pages.project;
     let Some(index_body) = index_body else {
@@ -199,6 +216,31 @@ async fn write(
         oxrdf::Literal::from(listed as u32).into(),
     )
     .await?;
+    if let Some((dataset, body)) = use_cases {
+        let id = identity("dataset-page", &[project, dataset.as_str()]);
+        pages
+            .write(
+                stream,
+                &id,
+                UseCaseDataset::TITLE,
+                &UseCaseDataset::route(),
+                body,
+            )
+            .await?;
+        for (predicate, object) in [
+            (
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("DatasetPage").into(),
+            ),
+            (term("parentTopic"), index.clone().into()),
+            (
+                NamedNode::new_unchecked(format!("{DCT}subject")),
+                dataset.into(),
+            ),
+        ] {
+            fact(stream, &id, predicate, object).await?;
+        }
+    }
     let topics =
         GeneratedTopics::begin(stream, project, PROCESSOR, project, snapshot)
             .await?;

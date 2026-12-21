@@ -3,6 +3,7 @@ use {
     super::{
         catalog::{Catalog, Distribution},
         route::INDEX_ROUTE,
+        use_cases::UseCaseDataset,
     },
     anyhow::Result,
     grapharch_core::{plain_text::PlainText, source_link::SourceLinks},
@@ -29,7 +30,7 @@ fn compact(prefixes: &Prefixes, iri: &NamedNode) -> String {
         )
 }
 
-fn cell(text: &str) -> String { PlainText::new(text).cell() }
+pub(super) fn cell(text: &str) -> String { PlainText::new(text).cell() }
 
 fn code(text: &str) -> String {
     let fence = "`"
@@ -41,7 +42,7 @@ fn code(text: &str) -> String {
 }
 
 /// A byte count as readers compare sizes.
-fn size(bytes: u64) -> String {
+pub(super) fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
     let mut value = bytes as f64;
     let mut unit = 0;
@@ -92,12 +93,16 @@ pub(super) fn index(
     catalog: &Catalog,
     targets: &BTreeMap<String, String>,
     undistributed: &[(String, String)],
+    use_cases: Option<&UseCaseDataset>,
 ) -> Result<String> {
     let mut body = String::from(
         "The repository is one DCAT catalogue and dataset; each data file is \
          one distribution.\n\n| File | Format | Size | Modified | Preview \
          |\n| --- | --- | ---: | --- | --- |\n",
     );
+    if let Some(use_cases) = use_cases {
+        body.push_str(&use_cases.row());
+    }
     for distribution in catalog.distributions.values() {
         writeln!(
             body,

@@ -64,6 +64,15 @@ pub(crate) async fn bind(
         project,
     )
     .await?;
+    if omitted.shows(&grapharch_core::chapter::ChapterIri::use_cases()) {
+        grapharch_documentors_use_cases::pages::document(
+            dataset,
+            writer,
+            &GeneratedMarkdownFiles,
+            project,
+        )
+        .await?;
+    }
     // Schema pages exist before Datasets links a schema file's home.
     grapharch_documentors_pages::schemas::document(
         dataset,

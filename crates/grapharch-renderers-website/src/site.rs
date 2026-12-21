@@ -103,7 +103,8 @@ pub async fn write(
             ),
             const_format::concatcp!(
                 include_str!("back_to_top.css"),
-                grapharch_render_engine::shared_assets::ONTOLOGY_CARD_CSS
+                grapharch_render_engine::shared_assets::ONTOLOGY_CARD_CSS,
+                super::page_rail::CSS
             )
         ))
         .as_ref(),

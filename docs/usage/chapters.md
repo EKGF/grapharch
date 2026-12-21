@@ -14,6 +14,7 @@ chapters, always in this order:
 | Chapter | Landing page | Contains |
 | --- | --- | --- |
 | **Documentation** | the home page | the README, guides and every other authored page |
+| **Use cases** | `/uc/` | one page per use case, with everything it owns beneath it, see [use cases as website pages](use-case-trees.md#use-cases-as-website-pages) |
 | **Code** | `/code/` | what the source code delivers, such as its module tree |
 | **Data** | `/data/` | data and metadata, such as declared data elements |
 | **Spec / Specs** | `/spec/`, or the one edition itself | standalone specifications discovered from OWL ontologies or rendered from [publication definitions](#spec) |
@@ -75,6 +76,7 @@ graph, so a site rendered from an exported graph has the same chapters.
 
 | Chapter | Section | Order | Pages |
 | --- | --- | --- | --- |
+| Use cases | All use cases | 10 | one page per use case, beneath the one it is part of; its parts and stories are reached from it |
 | Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
 | Data | Datasets | 10 | one page per data file homed there, see [one home per file](#one-home-per-file) |
@@ -115,6 +117,9 @@ schema preview is read without loading the file:
 | JSON, JSON Lines, JSON-LD | top-level keys of the first object, from at most the first 64 KiB; JSON-LD contexts are never fetched |
 | Other RDF | statement count, and the 64 most used classes and predicates, parsed as a stream |
 | XLSX, ODS, XML, Avro, ORC | no preview; the distribution is recorded without one |
+
+The files of [use case folders](use-case-trees.md#use-cases-as-website-pages)
+are one dataset with one page, `data/datasets/use-cases/`, which lists them.
 
 A preview records at most 256 fields; `ga:previewTruncated` marks one that
 stopped at its budget. The vocabulary is in
@@ -492,9 +497,9 @@ Every built-in chapter is shown unless the profile omits it:
 doc:profile ga:omitChapter ga:CodeChapter, ga:RepositoryChapter .
 ```
 
-`ga:DocumentationChapter`, `ga:CodeChapter`, `ga:DataChapter` and
-`ga:RepositoryChapter` can be omitted. An omitted Code or Data chapter is
-not generated; an omitted Repository chapter has no tab or pages, though
+`ga:DocumentationChapter`, `ga:CodeChapter`, `ga:DataChapter`,
+`ga:UseCasesChapter` and `ga:RepositoryChapter` can be omitted. An omitted
+Code, Data or Use cases chapter is not generated; an omitted Repository chapter has no tab or pages, though
 its facts still describe Code's deliverables; an omitted Documentation
 chapter has no tab, while its pages stay reachable from the home page and
 the navigation. Any other `ga:omitChapter` value is ignored and reported as
