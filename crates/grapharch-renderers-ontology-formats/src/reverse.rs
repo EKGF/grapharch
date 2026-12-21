@@ -1,6 +1,6 @@
 //! The whole-document reverse mapping, pulled one outcome at a time.
 use {
-    grapharch_core::owl_codec::OwlEvent,
+    grapharch_core::owl_codec::{ImportEntry, OwlEvent},
     owl_rdf_mapping::{DocumentItem, HeaderItem},
 };
 
@@ -18,7 +18,7 @@ impl Reversed {
         match item {
             DocumentItem::Ontology(id) => OwlEvent::Ontology(id),
             DocumentItem::Header(HeaderItem::Import(iri)) => {
-                OwlEvent::Import(iri)
+                OwlEvent::Import(ImportEntry::new(iri))
             },
             DocumentItem::Header(HeaderItem::Annotation(annotation)) => {
                 OwlEvent::OntologyAnnotation(Box::new(annotation))

@@ -1,6 +1,6 @@
-//! One streaming writer over the three OWL 2 structural syntaxes.
+//! One streaming writer over the OWL 2 structural syntaxes.
 use {
-    super::{OwlCodecError, OwlEvent},
+    super::{OwlCodecError, OwlEvent, json::JsonWriter},
     crate::rdf_codec::OwlSyntax,
     iri_rfc3987::Iri,
     owl_structural_model::{AnnotationSubject, Axiom, Entity, EntityKind},
@@ -16,7 +16,7 @@ const PREFIXES: usize = 4096;
 
 /// The prefixes OWL 2 Functional-Style Syntax predeclares; a document
 /// redeclaring them is refused, so they are never written.
-const PREDECLARED: [&str; 4] = ["owl", "rdf", "rdfs", "xsd"];
+pub(super) const PREDECLARED: [&str; 4] = ["owl", "rdf", "rdfs", "xsd"];
 
 enum Codec<W> {
     Functional(Box<owl_functional_codec::FunctionalWriter<W>>),
@@ -28,6 +28,7 @@ enum Codec<W> {
         declared: HashMap<Iri<String>, EntityKind>,
     },
     OwlXml(Box<owl_xml_codec::OwlXmlWriter<W>>),
+    Json(Box<JsonWriter<W>>),
 }
 
 /// Writes [`OwlEvent`]s as one OWL 2 document, awaiting the sink for each
@@ -94,6 +95,9 @@ impl<W: AsyncWrite + Unpin> OwlWriter<W> {
                         prefixes:    PREFIXES,
                     },
                 )))
+            },
+            OwlSyntax::OwlJson | OwlSyntax::OwlJsonLines => {
+                Codec::Json(Box::new(JsonWriter::new(sink, syntax)))
             },
         };
         Ok(Self { codec, syntax, header: Header::default() })
@@ -171,7 +175,9 @@ impl<W: AsyncWrite + Unpin> OwlWriter<W> {
                         Event::Prefix { name, namespace }
                     },
                     OwlEvent::Ontology(id) => Event::Ontology(id),
-                    OwlEvent::Import(iri) => Event::Import(iri),
+                    OwlEvent::Import(import) => {
+                        Event::Import(import.iri().clone())
+                    },
                     OwlEvent::OntologyAnnotation(annotation) => {
                         Event::OntologyAnnotation(annotation)
                     },
@@ -189,7 +195,9 @@ impl<W: AsyncWrite + Unpin> OwlWriter<W> {
                         Event::Prefix { name, namespace }
                     },
                     OwlEvent::Ontology(id) => Event::Ontology(id),
-                    OwlEvent::Import(iri) => Event::Import(iri),
+                    OwlEvent::Import(import) => {
+                        Event::Import(import.iri().clone())
+                    },
                     OwlEvent::OntologyAnnotation(annotation) => {
                         Event::OntologyAnnotation(annotation)
                     },
@@ -262,7 +270,9 @@ impl<W: AsyncWrite + Unpin> OwlWriter<W> {
                         }
                     },
                     OwlEvent::Ontology(id) => Event::Ontology(id),
-                    OwlEvent::Import(iri) => Event::Import(iri),
+                    OwlEvent::Import(import) => {
+                        Event::Import(import.iri().clone())
+                    },
                     OwlEvent::OntologyAnnotation(annotation) => {
                         Event::OntologyAnnotation(annotation)
                     },
@@ -273,6 +283,7 @@ impl<W: AsyncWrite + Unpin> OwlWriter<W> {
                     .await
                     .map_err(|e| OwlCodecError::invalid(syntax, e))
             },
+            Codec::Json(writer) => writer.write(event.clone()).await,
         }
     }
 
@@ -306,6 +317,7 @@ impl<W: AsyncWrite + Unpin> OwlWriter<W> {
                     .map_err(|e| OwlCodecError::invalid(syntax, e))?;
                 writer.into_inner()
             },
+            Codec::Json(writer) => writer.finish().await?,
         };
         sink.flush().await.map_err(OwlCodecError::Io)
     }

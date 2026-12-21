@@ -1,6 +1,6 @@
 //! Content sniffing over a bounded document head.
 use {
-    super::{OwlSyntax, RdfSyntax},
+    super::{OwlSyntax, RdfSyntax, json_header::JsonHeader},
     std::path::Path,
     tokio::io::{AsyncRead, AsyncReadExt},
 };
@@ -125,6 +125,11 @@ impl Head {
             .is_some_and(|(local, owl)| local == "Ontology" && owl)
     }
 
+    /// The form of an OWL/JSON document, or `None` for any other document.
+    pub(super) fn owl_json(&self) -> Option<OwlSyntax> {
+        JsonHeader::of(self.text())?.syntax()
+    }
+
     /// The text syntax a document's first keyword reveals.
     fn keyword(&self) -> Option<SourceSyntax> {
         let text = self.text();
@@ -134,6 +139,9 @@ impl Head {
             .filter(|line| !line.is_empty() && !line.starts_with('#'));
         let first = lines.next()?;
         if first.starts_with('{') || first.starts_with('[') {
+            if let Some(owl) = self.owl_json() {
+                return Some(SourceSyntax::Owl(owl))
+            }
             return text
                 .contains("\"@context\"")
                 .then_some(SourceSyntax::Rdf(RdfSyntax::JsonLd))
@@ -190,7 +198,7 @@ impl SourceSyntax {
     /// Detect a document's syntax from its extension, confirmed or
     /// corrected by its first bytes. `.owl` and `.xml` documents hold
     /// RDF/XML or OWL/XML; `.owl` may also hold a text syntax. `.json`
-    /// is JSON-LD only with an `@context`.
+    /// is JSON-LD only with an `@context`, or OWL/JSON with its header.
     pub fn detect(path: &Path, head: &Head) -> Option<Self> {
         let extension = path
             .extension()
@@ -204,12 +212,21 @@ impl SourceSyntax {
                 head.markup().map(Self::Rdf).or_else(|| head.keyword())
             },
             Some("json") => {
-                head.keyword()
-                    .filter(|syntax| *syntax == Self::Rdf(RdfSyntax::JsonLd))
+                // JSON opens with a brace or bracket, so a keyword of a JSON
+                // document names a JSON syntax.
+                head.keyword().filter(|syntax| {
+                    matches!(
+                        syntax,
+                        Self::Rdf(RdfSyntax::JsonLd) |
+                            Self::Owl(
+                                OwlSyntax::OwlJson | OwlSyntax::OwlJsonLines
+                            )
+                    )
+                })
             },
             Some(extension) => {
                 if let Some(owl) = OwlSyntax::from_extension(extension) {
-                    return Some(Self::Owl(owl))
+                    return Some(Self::Owl(owl.sniffed(head)))
                 }
                 match RdfSyntax::from_extension(extension) {
                     Some(rdf) => Some(Self::Rdf(rdf.sniffed(head))),

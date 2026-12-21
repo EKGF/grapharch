@@ -30,6 +30,7 @@ owl-structural-model.workspace = true
 iri-namespace.workspace = true
 owl-rdf-mapping.workspace = true
 owl-functional-codec.workspace = true
+owl-json-codec.workspace = true
 owl-manchester-codec.workspace = true
 owl-xml-codec.workspace = true
 anyhow.workspace = true

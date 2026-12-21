@@ -22,7 +22,7 @@ pub const SHELL: usize = 3 +
     1;
 /// Files an ontology page publishes beside itself: its original and one per
 /// other RDF and OWL 2 serialization.
-pub const ONTOLOGY_DOWNLOADS_PER_PAGE: usize = 10;
+pub const ONTOLOGY_DOWNLOADS_PER_PAGE: usize = 12;
 /// Ontology pages that publish downloads; the full FIBO family has 296.
 pub const ONTOLOGY_DOWNLOAD_PAGES: usize = 512;
 pub const REPOSITORY_PAGES: usize =

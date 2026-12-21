@@ -174,3 +174,38 @@ fn detection_sniffs_ambiguous_extensions() {
         Some(SourceSyntax::Rdf(RdfSyntax::Turtle))
     );
 }
+
+#[test]
+fn the_first_json_value_decides_the_owl_json_form() {
+    let detect = |name: &str, text: &str| {
+        SourceSyntax::detect(
+            Path::new(name),
+            &Head::from_bytes(text.as_bytes()),
+        )
+    };
+    let lines = "{\"owlJson\":\"1\",\"annotations\":[{\"Annotation\":[\"rdfs:\
+                 label\",{\"Literal\":[\"axioms \\\" \
+                 }\"]}]}]}\n{\"Class\":\":A\"}\n";
+    let pretty = "{\"owlJson\":\"1\",\"axioms\":[]}";
+    for name in ["o.owj", "o.owjl", "o.owl", "o.json", "o"] {
+        assert_eq!(
+            detect(name, lines),
+            Some(SourceSyntax::Owl(OwlSyntax::OwlJsonLines)),
+            "{name}"
+        );
+        assert_eq!(
+            detect(name, pretty),
+            Some(SourceSyntax::Owl(OwlSyntax::OwlJson)),
+            "{name}"
+        );
+    }
+    let long = format!(
+        "{{\n  \"owlJson\": \"1\",\n  \"ontology\": \"<https://example.org/{}>\"",
+        "o".repeat(Head::BYTES)
+    );
+    assert_eq!(
+        detect("o.owl", &long),
+        Some(SourceSyntax::Owl(OwlSyntax::OwlJson))
+    );
+    assert_eq!(detect("o.json", "{\"a\":1}"), None);
+}

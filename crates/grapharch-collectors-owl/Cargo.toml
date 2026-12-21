@@ -1,6 +1,6 @@
 [package]
 name = "grapharch-collectors-owl"
-description = "GraphArch OWL Collector Suite: OWL Functional, Manchester and OWL/XML files mapped to RDF"
+description = "GraphArch OWL Collector Suite: OWL Functional, Manchester, OWL/XML and OWL/JSON files mapped to RDF"
 readme = "README.md"
 include = ["/src/**", "/README.md"]
 version.workspace = true
