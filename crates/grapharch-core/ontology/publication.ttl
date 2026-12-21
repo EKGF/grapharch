@@ -741,11 +741,11 @@ ga:outputArtifact a owl:ObjectProperty ;
     rdfs:range ga:BinaryAsset .
 
 ga:chunk a owl:ObjectProperty ;
-    rdfs:label "Ordered artifact content chunk"@en ;
+    rdfs:label "Ordered content chunk"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies an ordered base64 content chunk of a retained binary artifact."@en ;
-    dct:description "Identifies an ordered base64 content chunk of a retained binary artifact."@en ;
-    rdfs:domain ga:BinaryAsset ;
+    skos:definition "Identifies an ordered content chunk of a retained artifact: base64 for a binary artifact, text for a retained RDF source."@en ;
+    dct:description "Identifies an ordered content chunk of a retained artifact: base64 for a binary artifact, text for a retained RDF source."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:RdfSourceText ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:asset a owl:ObjectProperty ;
@@ -1490,7 +1490,7 @@ ga:contentSize a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the nonnegative number of decoded bytes in the complete retained artifact."@en ;
     dct:description "Records the nonnegative number of decoded bytes in the complete retained artifact."@en ;
-    rdfs:domain ga:BinaryAsset ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:BinaryAsset ga:RdfSourceText ) ] ;
     rdfs:range xsd:integer .
 
 ga:original a owl:DatatypeProperty ;
