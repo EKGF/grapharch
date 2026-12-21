@@ -2,7 +2,7 @@
 //! root, shared by website builds and family builds that publish a website.
 use {
     super::discovery,
-    crate::app::quick_build::DataSources,
+    crate::app::quick_build::{ConfiguredSpecifications, DataSources},
     anyhow::{Result, bail, ensure},
     grapharch_collector_scanner::{
         git::{
@@ -22,6 +22,7 @@ use {
             RepositoryPath,
             {self},
         },
+        source_walk::SourceWalk,
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
@@ -82,19 +83,28 @@ impl SitePages<'_> {
         let project = NamedNode::new(project)?;
         let content =
             discovery::content_root(self.source, view, &project).await?;
-        let paths = discovery::discover(self.source, view, &project)
+        let mut paths =
+            discovery::discover(self.source, view, &project).await?;
+        // Query files are no pages; a use case takes the ones it names.
+        paths.extend(
+            SourceWalk::new(
+                self.source,
+                grapharch_collectors_use_cases::companion,
+            )
+            .configured(view, &project)
             .await?
-            .into_iter()
-            .filter(|path| {
-                root == super::DataRoot::SourceTree ||
-                    path.starts_with(&content)
-            })
-            .collect::<Vec<_>>();
-        Ok(DataSources::configured(
-            self.source,
-            &paths,
-            self.skip,
-        ))
+            .files()
+            .await?,
+        );
+        paths.retain(|path| {
+            root == super::DataRoot::SourceTree || path.starts_with(&content)
+        });
+        paths.sort();
+        let configured =
+            ConfiguredSpecifications::from_view(view.dataset(), view, &project)
+                .await?;
+        DataSources::configured(self.source, paths, self.skip, &configured)
+            .await
     }
 
     /// One collector per discovered page or asset, plus the blob provenance of

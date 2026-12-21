@@ -157,8 +157,9 @@ pub(super) fn render(
                 id:      "repository-information",
                 route:   Area::ROUTE,
                 label:   "Project information",
-                current: false,
+                current: false.into(),
                 hint:    None,
+                note:    None,
             }
             .anchor(prefix),
         )

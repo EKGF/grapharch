@@ -154,7 +154,8 @@ impl SiteIssue {
             },
             Self::InvalidOmittedChapter { .. } => {
                 "ga:omitChapter accepts ga:DocumentationChapter, \
-                 ga:CodeChapter, ga:DataChapter or ga:RepositoryChapter"
+                 ga:UseCasesChapter, ga:CodeChapter, ga:DataChapter or \
+                 ga:RepositoryChapter"
             },
             Self::InvalidChapterDeclaration { .. } => {
                 "Give each chapter one rdfs:label, ga:chapterRoute and \

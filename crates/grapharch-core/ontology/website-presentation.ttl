@@ -444,7 +444,7 @@ ga:omitChapter a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Omits a built-in chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
     dct:description "Omits a built-in chapter from a configured website whose profile declares it; every chapter is shown by default."@en ;
-    skos:scopeNote "ga:DocumentationChapter, ga:CodeChapter, ga:DataChapter and ga:RepositoryChapter can be omitted; any other value is ignored and reported as invalid-omitted-chapter."@en ;
+    skos:scopeNote "ga:DocumentationChapter, ga:UseCasesChapter, ga:CodeChapter, ga:DataChapter and ga:RepositoryChapter can be omitted; any other value is ignored and reported as invalid-omitted-chapter."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range ga:Chapter .
 
@@ -642,3 +642,83 @@ ga:mkdocsHeadingAnchors a owl:DatatypeProperty ;
     dct:description "Selects collapsed heading slugs for imported MkDocs websites. Other websites use GitHub-style heading anchors."@en ;
     rdfs:domain ga:Profile ;
     rdfs:range xsd:boolean .
+
+ga:PageRail a owl:Class ;
+    rdfs:label "Page rail"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The list of parts that one documented thing is described in, shown on every page of that thing."@en ;
+    dct:description "The list of parts that one documented thing is described in, shown on every page of that thing."@en ;
+    skos:scopeNote "The website shows it beside the content on a wide screen and as a horizontal strip above the content on a narrow one."@en .
+
+ga:RailEntry a owl:Class ;
+    rdfs:label "Rail entry"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "One part named on a page rail, with the number of things in it and the page that shows them."@en ;
+    dct:description "One part named on a page rail, with the number of things in it and the page that shows them."@en .
+
+ga:pageRail a owl:ObjectProperty ;
+    rdfs:label "Page rail"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the rail, the list of parts, shown on a generated page."@en ;
+    dct:description "Names the rail, the list of parts, shown on a generated page."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range ga:PageRail .
+
+ga:railEntry a owl:ObjectProperty ;
+    rdfs:label "Rail entry"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a page rail to one of its entries, which ga:sectionOrder orders."@en ;
+    dct:description "Links a page rail to one of its entries, which ga:sectionOrder orders."@en ;
+    rdfs:domain ga:PageRail ;
+    rdfs:range ga:RailEntry .
+
+ga:entryCount a owl:DatatypeProperty ;
+    rdfs:label "Entry count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives how many things a rail entry stands for."@en ;
+    dct:description "Gives how many things a rail entry stands for."@en ;
+    skos:scopeNote "An entry that counts nothing, such as an overview, has none."@en ;
+    rdfs:domain ga:RailEntry ;
+    rdfs:range xsd:nonNegativeInteger .
+
+ga:entryNote a owl:DatatypeProperty ;
+    rdfs:label "Entry note"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the short text a rail entry shows in place of a count, such as a current state."@en ;
+    dct:description "Gives the short text a rail entry shows in place of a count, such as a current state."@en ;
+    rdfs:domain ga:RailEntry ;
+    rdfs:range xsd:string .
+
+ga:entryPage a owl:ObjectProperty ;
+    rdfs:label "Entry page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the page of the website that a rail entry links to."@en ;
+    dct:description "Names the page of the website that a rail entry links to."@en ;
+    skos:scopeNote "An entry without a page is shown without a link, as when its count is zero."@en ;
+    rdfs:domain ga:RailEntry ;
+    rdfs:range ga:Page .
+
+ga:currentRailEntry a owl:ObjectProperty ;
+    rdfs:label "Current rail entry"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names the entry of the page rail that a page belongs to."@en ;
+    dct:description "Names the entry of the page rail that a page belongs to."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range ga:RailEntry .
+
+ga:titleBadge a owl:DatatypeProperty ;
+    rdfs:label "Title badge"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the short classification shown beside the title of a page."@en ;
+    dct:description "Gives the short classification shown beside the title of a page."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .
+
+ga:breadcrumbLabel a owl:DatatypeProperty ;
+    rdfs:label "Breadcrumb label"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the name of a page in breadcrumb trails, where the pages above it already say what it is about."@en ;
+    dct:description "Gives the name of a page in breadcrumb trails, where the pages above it already say what it is about."@en ;
+    skos:scopeNote "Without one, the trail shows the title of the page."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .

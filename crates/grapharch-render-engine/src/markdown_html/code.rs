@@ -12,7 +12,24 @@ pub(super) fn events<'a>(
     while let Some(event) = input.next() {
         let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) = &event
         else {
-            output.push(event);
+            output.push(match event {
+                Event::Start(Tag::Strong) if containers.in_tree() => {
+                    Event::InlineHtml("<strong aria-current=\"page\">".into())
+                },
+                Event::End(TagEnd::Strong) if containers.in_tree() => {
+                    Event::InlineHtml("</strong>".into())
+                },
+                Event::Code(text) if containers.in_badges() => {
+                    Event::InlineHtml(
+                        format!(
+                            "<span class=\"title-badge\">{}</span>",
+                            crate::markup::html_escape(&text)
+                        )
+                        .into(),
+                    )
+                },
+                event => event,
+            });
             continue;
         };
         let mut fields = info.split_whitespace();

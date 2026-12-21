@@ -117,8 +117,9 @@ impl ChapterIssues {
             id:      report.id.as_str(),
             route:   &format!("{}.html", report.slug),
             label:   &title,
-            current: report.id.as_str() == page,
+            current: (report.id.as_str() == page).into(),
             hint:    None,
+            note:    None,
         }
         .leaf(prefix);
         format!(

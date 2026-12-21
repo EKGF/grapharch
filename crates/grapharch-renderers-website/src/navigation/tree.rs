@@ -211,8 +211,9 @@ impl Tree {
                     id,
                     href: href.as_deref(),
                     label: &entry.label,
-                    current: entry.page.as_deref() == Some(active),
+                    current: (entry.page.as_deref() == Some(active)).into(),
                     hint: None,
+                    note: None,
                 };
                 if self.children.contains_key(&Some(id.clone())) {
                     html.push_str(&item.branch(

@@ -1,0 +1,12 @@
+@prefix persona: <https://ekgf.org/ontology/persona#> .
+@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://harbour.example/id/harbour-master> a persona:Persona ;
+  rdfs:label "Harbour master" ; rdfs:comment "Decides where each vessel lies." .
+<https://harbour.example/id/berth-name> a concept:DataElementConcept ;
+  rdfs:label "Berth name" .
+<https://harbour.example/id/vessel-name> a concept:DataElementConcept ;
+  concept:preferredTerm <https://harbour.example/id/vessel-name-term> .
+<https://harbour.example/id/vessel-name-term> a concept:Term ;
+  rdfs:label "Vessel name" .

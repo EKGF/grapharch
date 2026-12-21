@@ -3,6 +3,7 @@ use {
     super::route,
     anyhow::{Result, bail, ensure},
     grapharch_core::{
+        dataset::identity,
         namespace::term,
         publication_inventory::model::DCAT,
         view::RevisionView,
@@ -48,7 +49,12 @@ pub(super) struct Catalog {
 }
 
 impl Catalog {
-    pub(super) async fn read(view: &RevisionView) -> Result<Self> {
+    pub(super) async fn read(
+        view: &RevisionView,
+        project: &str,
+    ) -> Result<Self> {
+        // The use case dataset's files are listed on its own page.
+        let catalog = identity("data-catalog", &[project]);
         let p = |pattern: &str, index| view.pattern(pattern, index);
         let mut rows = view
             .dataset()
@@ -57,7 +63,7 @@ impl Catalog {
                  ?truncated ?modified WHERE {{ {} {} {} {} {} OPTIONAL {{ {} \
                  }} OPTIONAL {{ {} }} OPTIONAL {{ {} }} OPTIONAL {{ {} {} }} \
                  }} ORDER BY ?path",
-                p(&format!("?d a <{DCAT}Distribution>"), 0),
+                p(&format!("{catalog} <{DCAT}distribution> ?d"), 0),
                 p(
                     &format!("?d {} ?path", term("distributionPath")),
                     2
@@ -204,8 +210,6 @@ impl Catalog {
         }
         Ok(())
     }
-
-    pub(super) fn is_empty(&self) -> bool { self.distributions.is_empty() }
 }
 
 fn named(term: &Term) -> Result<NamedNode> {

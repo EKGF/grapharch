@@ -97,8 +97,9 @@ impl Navigations {
             id:      root,
             href:    href.as_deref(),
             label:   &entry.label,
-            current: false,
+            current: false.into(),
             hint:    None,
+            note:    None,
         }
         .anchor();
         Some(format!(

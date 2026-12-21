@@ -1,0 +1,62 @@
+# The use cases of a repository as one dataset, and the generated pages that
+# document them.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+
+ga:UseCaseDataset a owl:Class ;
+    rdfs:label "Use case dataset"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The one dataset that holds every RDF, Markdown and SPARQL file of the use cases of a repository, each file as one distribution."@en ;
+    dct:description "The one dataset that holds every RDF, Markdown and SPARQL file of the use cases of a repository, each file as one distribution."@en ;
+    rdfs:subClassOf dcat:Dataset .
+
+ga:companionFile a owl:ObjectProperty ;
+    rdfs:label "Companion file"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a use case, a story or a story implementation to the distribution of a Markdown or SPARQL file that belongs to it."@en ;
+    dct:description "Links a use case, a story or a story implementation to the distribution of a Markdown or SPARQL file that belongs to it."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range dcat:Distribution .
+
+ga:definedIn a owl:ObjectProperty ;
+    rdfs:label "Defined in"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a use case or a story to the distribution of a file that declares it."@en ;
+    dct:description "Links a use case or a story to the distribution of a file that declares it."@en ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range dcat:Distribution .
+
+ga:documentText a owl:DatatypeProperty ;
+    rdfs:label "Document text"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the text of a Markdown file collected as a distribution of the use case dataset."@en ;
+    dct:description "Gives the text of a Markdown file collected as a distribution of the use case dataset."@en ;
+    skos:scopeNote "The text of a SPARQL file is stated on the story implementation that names the file."@en ;
+    rdfs:domain dcat:Distribution ;
+    rdfs:range xsd:string .
+
+ga:UseCasePage a owl:Class ;
+    rdfs:label "Use case page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The generated overview page of one use case."@en ;
+    dct:description "The generated overview page of one use case."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:UseCasePartPage a owl:Class ;
+    rdfs:label "Use case part page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A generated page of one part of a use case, such as its outcomes or its stories."@en ;
+    dct:description "A generated page of one part of a use case, such as its outcomes or its stories."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:StoryPage a owl:Class ;
+    rdfs:label "Story page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The generated page of one story of a use case, with its inputs, outputs, scenarios and query."@en ;
+    dct:description "The generated page of one story of a use case, with its inputs, outputs, scenarios and query."@en ;
+    rdfs:subClassOf ga:Page .

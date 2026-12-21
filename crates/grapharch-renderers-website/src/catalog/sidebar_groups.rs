@@ -33,8 +33,9 @@ impl Catalog {
                         id:      page.id.as_str(),
                         route:   &page.route,
                         label:   &page.navigation_label,
-                        current: &page.id == active,
+                        current: (&page.id == active).into(),
                         hint:    None,
+                        note:    None,
                     }
                     .leaf(prefix),
                 );
@@ -44,8 +45,9 @@ impl Catalog {
                 id:      page.id.as_str(),
                 route:   &page.route,
                 label:   &page.navigation_label,
-                current: &page.id == active,
+                current: (&page.id == active).into(),
                 hint:    None,
+                note:    None,
             }
             .anchor(prefix);
             let items =

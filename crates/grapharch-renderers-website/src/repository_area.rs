@@ -226,8 +226,9 @@ impl Area {
                     id:      Self::id(plan, item).as_str(),
                     route:   &item.route(),
                     label:   item.title(),
-                    current: Some(item) == topic,
+                    current: (Some(item) == topic).into(),
                     hint:    None,
+                    note:    None,
                 }
                 .leaf(prefix),
             );

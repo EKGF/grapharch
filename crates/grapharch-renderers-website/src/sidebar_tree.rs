@@ -4,6 +4,58 @@
 //! Data.
 use grapharch_render_engine::markup::html_escape as esc;
 
+/// How a sidebar item relates to the page that shows the sidebar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Current {
+    Not,
+    /// The item is the page.
+    Page,
+    /// The page has no item of its own; this is the nearest one above it.
+    Within,
+}
+
+impl From<bool> for Current {
+    fn from(page: bool) -> Self { if page { Self::Page } else { Self::Not } }
+}
+
+impl Current {
+    fn attribute(self) -> &'static str {
+        match self {
+            Self::Not => "",
+            Self::Page => " aria-current=\"page\"",
+            Self::Within => " aria-current=\"true\"",
+        }
+    }
+}
+
+/// What a sidebar item says after its label: the kind of thing it is, and
+/// how many items are directly beneath it.
+#[derive(Clone, Copy)]
+pub(super) struct Note<'a> {
+    pub(super) kind:  Option<&'a str>,
+    pub(super) count: usize,
+}
+
+impl Note<'_> {
+    fn html(self) -> String {
+        let count = (self.count > 0).then(|| {
+            format!(
+                "<span title=\"{0} directly beneath\">{0}</span>",
+                self.count
+            )
+        });
+        let parts: Vec<String> =
+            self.kind.map(esc).into_iter().chain(count).collect(); // bounded: two.
+        if parts.is_empty() {
+            return String::new();
+        }
+        format!(
+            " <span class=\"sidebar-note\">{}</span>",
+            parts.join(" · ")
+        )
+    }
+}
+
 /// One link of a sidebar tree.
 pub(super) struct SidebarLink<'a> {
     /// Stable identity, which keeps a branch's open state across pages.
@@ -11,10 +63,11 @@ pub(super) struct SidebarLink<'a> {
     /// Website-relative route of the page.
     pub(super) route:   &'a str,
     pub(super) label:   &'a str,
-    pub(super) current: bool,
+    pub(super) current: Current,
     /// A secondary description, such as a file's full path, shown as a
     /// tooltip.
     pub(super) hint:    Option<&'a str>,
+    pub(super) note:    Option<Note<'a>>,
 }
 
 /// A resolved presentation item, independent of its authored/generated model.
@@ -22,8 +75,9 @@ pub(super) struct SidebarItem<'a> {
     pub(super) id:      &'a str,
     pub(super) href:    Option<&'a str>,
     pub(super) label:   &'a str,
-    pub(super) current: bool,
+    pub(super) current: Current,
     pub(super) hint:    Option<&'a str>,
+    pub(super) note:    Option<Note<'a>>,
 }
 
 impl SidebarLink<'_> {
@@ -34,6 +88,7 @@ impl SidebarLink<'_> {
             label:   self.label,
             current: self.current,
             hint:    self.hint,
+            note:    self.note,
         }
     }
 
@@ -65,17 +120,14 @@ impl SidebarItem<'_> {
             );
         };
         format!(
-            "<a class=\"sidebar-link\" href=\"{}\"{}{}>{}</a>",
+            "<a class=\"sidebar-link\" href=\"{}\"{}{}>{}{}</a>",
             esc(href),
-            if self.current {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
+            self.current.attribute(),
             self.hint
                 .map(|hint| format!(" title=\"{}\"", esc(hint)))
                 .unwrap_or_default(),
-            label(self.label)
+            label(self.label),
+            self.note.map(Note::html).unwrap_or_default()
         )
     }
 

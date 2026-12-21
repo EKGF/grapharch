@@ -1,0 +1,6 @@
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://harbour.example/id/customs> a uc:UseCase ;
+  rdfs:label "Customs Clearance" ;
+  uc:isPartOf <https://harbour.example/id/operations> .

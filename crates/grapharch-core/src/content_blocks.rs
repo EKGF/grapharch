@@ -37,6 +37,16 @@ pub enum Boundary {
     Table {
         columns: Vec<TableColumn>,
     },
+    /// A tree drawn from one nested list of links, in which bold text is
+    /// the thing the page is about. Renderers that draw no tree show the
+    /// list.
+    Tree {
+        /// What the tree is of, for readers who cannot see it.
+        label: String,
+    },
+    /// Text in which code spans are badges: the kind of the thing named
+    /// before them. Renderers without badges show the code spans.
+    Badges,
     /// One table cell; the Markdown up to its end boundary is its content.
     Cell,
     End,
@@ -133,6 +143,12 @@ impl Boundary {
                     "invalid table figure caption or label"
                 )
             },
+            Self::Tree { label } => {
+                ensure!(
+                    !label.trim().is_empty() && label.len() <= 2048,
+                    "invalid tree label"
+                )
+            },
             Self::Table { columns } => {
                 ensure!(
                     (1..=8).contains(&columns.len()) &&
@@ -199,6 +215,16 @@ impl Stack {
     /// Whether the innermost open container is a table cell.
     pub fn in_cell(&self) -> bool {
         matches!(self.0.last(), Some(Boundary::Cell))
+    }
+
+    /// Whether the innermost open container has badges.
+    pub fn in_badges(&self) -> bool {
+        matches!(self.0.last(), Some(Boundary::Badges))
+    }
+
+    /// Whether the innermost open container is a tree.
+    pub fn in_tree(&self) -> bool {
+        matches!(self.0.last(), Some(Boundary::Tree { .. }))
     }
 
     pub fn finish(self) -> Result<()> {

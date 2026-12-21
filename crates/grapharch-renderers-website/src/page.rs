@@ -241,7 +241,9 @@ impl PageWriter<'_> {
                 ));
             }
         }
-        let page_outline = if outline.is_empty() {
+        let rail = super::page_rail::PageRail::read(plan, id, catalog).await?;
+        // The rail takes the place of the outline beside the content.
+        let page_outline = if outline.is_empty() || rail.is_some() {
             String::new()
         } else {
             format!(
@@ -250,12 +252,17 @@ impl PageWriter<'_> {
             )
         };
         let mut breadcrumbs = String::new();
+        let trail_label =
+            super::page_regions::breadcrumb_label(plan, id).await?;
         for ancestor in catalog.ancestors(id)? {
+            let label =
+                super::page_regions::breadcrumb_label(plan, &ancestor.id)
+                    .await?;
             breadcrumbs.push_str(&format!(
                 "<a href=\"{prefix}{}\">{}</a><span \
                  aria-hidden=\"true\">/</span>",
                 esc(&ancestor.route),
-                esc(&ancestor.title)
+                esc(label.as_deref().unwrap_or(&ancestor.title))
             ));
         }
         let previous_next = if !catalog.chapters.contains(id.as_str()) &&
@@ -272,6 +279,13 @@ impl PageWriter<'_> {
             String::new()
         } else {
             format!("<h1>{}</h1>", esc(&page.title))
+        };
+        let heading = if let Some(rail) = &rail {
+            content.html =
+                rail.around(&format!("{heading}{}", content.html), page);
+            String::new()
+        } else {
+            heading
         };
         let panels = project::panels(plan, id).await?;
         let presentation = project::Presentation::read(plan, id).await?;
@@ -352,7 +366,7 @@ impl PageWriter<'_> {
             prefix: &prefix,
             navigation: &navigation,
             breadcrumbs: &breadcrumbs,
-            trail_label: None,
+            trail_label: trail_label.as_deref(),
             heading: &heading,
             body: &match self
                 .catalog

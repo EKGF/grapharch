@@ -52,6 +52,13 @@ fn tone(category: &str) -> &str {
     }
 }
 impl Containers {
+    /// Whether the innermost open container is a tree, whose bold text is
+    /// the thing the page is about.
+    pub fn in_tree(&self) -> bool { self.stack.in_tree() }
+
+    /// Whether the innermost open container shows code spans as badges.
+    pub fn in_badges(&self) -> bool { self.stack.in_badges() }
+
     pub fn html(&mut self, source: &str) -> Result<String> {
         let value = Boundary::parse(source)?;
         let end = matches!(value, Boundary::End);
@@ -66,6 +73,7 @@ impl Containers {
                     self.close_table()?;
                     "</tbody></table></div>\n".into()
                 },
+                Boundary::Tree { .. } | Boundary::Badges => "</div>\n".into(),
                 Boundary::Cell => {
                     let closes = self.current_row_closes()?;
                     if closes { "</td></tr>\n" } else { "</td>\n" }.into()
@@ -126,6 +134,14 @@ impl Containers {
                             .collect::<String>()
                     )
                 },
+                Boundary::Tree { label } => {
+                    format!(
+                        "<div class=\"ga-tree\" role=\"region\" \
+                         aria-label=\"{}\" tabindex=\"0\">\n",
+                        escape(&label)
+                    )
+                },
+                Boundary::Badges => "<div class=\"ga-badges\">\n".into(),
                 Boundary::Cell => {
                     let (opens, _) = self.step_cell()?;
                     if opens { "<tr><td>\n" } else { "<td>\n" }.into()
@@ -276,7 +292,10 @@ impl Containers {
                     self.step_cell()?;
                     "[".into()
                 },
-                Boundary::Alternatives | Boundary::CardGroup => String::new(),
+                Boundary::Alternatives |
+                Boundary::CardGroup |
+                Boundary::Tree { .. } |
+                Boundary::Badges => String::new(),
                 Boundary::Alternative { title, .. } => {
                     format!(
                         "#block(sticky: true, above: 12pt, below: \

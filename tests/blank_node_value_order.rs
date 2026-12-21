@@ -249,3 +249,33 @@ async fn an_anonymous_value_with_hundreds_of_facts_is_documented() -> Result<()>
     }
     Ok(())
 }
+
+/// One term may state hundreds of facts, as the scheme of a large thesaurus
+/// names each of its top concepts.
+#[tokio::test]
+async fn a_term_with_hundreds_of_facts_is_documented() -> Result<()> {
+    let mut source = String::from(
+        "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n<urn:quays> \
+         a skos:ConceptScheme",
+    );
+    for quay in 0..700 {
+        source.push_str(&format!(
+            " ;\n  skos:hasTopConcept <urn:quay-{quay:03}>"
+        ));
+    }
+    source.push_str(" .\n");
+    let body = body(
+        "urn:quays-site",
+        "quays.ttl",
+        &source,
+        "urn:quays",
+    )
+    .await?;
+    for quay in [0, 512, 699] {
+        assert!(
+            body.contains(&format!("quay-{quay:03}")),
+            "quay {quay} is missing"
+        );
+    }
+    Ok(())
+}

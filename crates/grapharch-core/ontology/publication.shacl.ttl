@@ -801,3 +801,29 @@ ga:ExternalRedirectShape a sh:NodeShape ;
     sh:name "External redirect shape"@en ; sh:targetObjectsOf ga:externalRedirect ;
     sh:property [ sh:path ga:redirectRoute ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ] ;
     sh:property [ sh:path ga:url ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:maxLength 2048 ] .
+
+ga:PageWithRailShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:pageRail."@en ;
+    sh:name "Page with a rail shape"@en ; sh:targetSubjectsOf ga:pageRail ;
+    sh:property [ sh:path ga:pageRail ; sh:maxCount 1 ; sh:class ga:PageRail ] ;
+    sh:property [ sh:path ga:currentRailEntry ; sh:maxCount 1 ; sh:class ga:RailEntry ] ;
+    sh:property [ sh:path ga:titleBadge ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ] .
+
+ga:PageRailShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:PageRail."@en ;
+    sh:name "Page rail shape"@en ; sh:targetClass ga:PageRail ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ga:railEntry ; sh:minCount 1 ; sh:maxCount 64 ; sh:class ga:RailEntry ] .
+
+ga:RailEntryShape a sh:NodeShape ;
+    sh:description "Constrains every instance of ga:RailEntry."@en ;
+    sh:name "Rail entry shape"@en ; sh:targetClass ga:RailEntry ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ga:entryCount ; sh:maxCount 1 ; sh:datatype xsd:nonNegativeInteger ] ;
+    sh:property [ sh:path ga:entryNote ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ga:entryPage ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+
+ga:BreadcrumbLabelShape a sh:NodeShape ;
+    sh:description "Constrains every subject of ga:breadcrumbLabel."@en ;
+    sh:name "Breadcrumb label shape"@en ; sh:targetSubjectsOf ga:breadcrumbLabel ;
+    sh:property [ sh:path ga:breadcrumbLabel ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ] .

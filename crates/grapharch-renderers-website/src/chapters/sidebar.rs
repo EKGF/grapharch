@@ -3,7 +3,7 @@
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
     super::Chapters,
-    crate::sidebar_tree::{SidebarLink, group},
+    crate::sidebar_tree::{Current, Note, SidebarLink, group},
     anyhow::{Result, ensure},
     grapharch_render_engine::markup::html_escape as esc,
     std::collections::BTreeSet,
@@ -11,6 +11,33 @@ use {
 
 /// Deepest page tree a section may nest.
 const MAX_DEPTH: usize = 64;
+
+/// Most pages of one section whose whole tree every page shows. Every page
+/// repeats its sidebar, so a larger tree opens only around the current page;
+/// its other branches are links to their own pages.
+const MAX_WHOLE_TREE: usize = 512;
+
+/// The page a sidebar is shown on.
+struct Position<'a> {
+    active:    &'a str,
+    /// The page itself, or the nearest page above it that is listed.
+    // bounded: one page.
+    shown: &'a str,
+    // bounded: MAX_DEPTH + 2 pages.
+    ancestors: BTreeSet<&'a str>,
+}
+
+impl Position<'_> {
+    fn current(&self, id: &str) -> Current {
+        if id == self.active {
+            Current::Page
+        } else if id == self.shown {
+            Current::Within
+        } else {
+            Current::Not
+        }
+    }
+}
 
 impl Chapters {
     /// The sidebar of a page outside Documentation, or `None` for a
@@ -43,6 +70,15 @@ impl Chapters {
             );
             cursor = self.pages.get(id).and_then(|p| p.parent.as_deref());
         }
+        let mut shown = active;
+        while let Some(page) = self.pages.get(shown) &&
+            !page.membership.listed &&
+            !page.membership.index &&
+            let Some(parent) = page.parent.as_deref()
+        {
+            shown = parent;
+        }
+        let position = Position { active, shown, ancestors };
         let mut groups = String::new();
         for section in self.catalogue.sections_of(chapter) {
             let Some((index, page)) = self.pages.iter().find(|(_, page)| {
@@ -51,11 +87,19 @@ impl Chapters {
             }) else {
                 continue
             };
+            let whole = self
+                .pages
+                .values()
+                .filter(|page| {
+                    page.membership.listed &&
+                        page.membership.section.as_ref() ==
+                            Some(&section.iri)
+                })
+                .count() <=
+                MAX_WHOLE_TREE;
             let mut items = String::new();
             for child in self.children.get(index).into_iter().flatten() {
-                items.push_str(
-                    &self.item(child, active, prefix, &ancestors, 0)?,
-                );
+                items.push_str(&self.item(child, &position, prefix, whole, 0)?);
             }
             // The section is the heading, linked to its index page; its
             // pages are the first level beneath it.
@@ -63,8 +107,9 @@ impl Chapters {
                 id:      index,
                 route:   &page.route,
                 label:   &section.label,
-                current: index == active,
+                current: position.current(index),
                 hint:    None,
+                note:    None,
             }
             .anchor(prefix);
             groups.push_str(&group(&heading, &section.label, &items));
@@ -78,9 +123,9 @@ impl Chapters {
     fn item(
         &self,
         id: &str,
-        active: &str,
+        position: &Position<'_>,
         prefix: &str,
-        ancestors: &BTreeSet<&str>,
+        whole: bool,
         depth: usize,
     ) -> Result<String> {
         ensure!(
@@ -92,22 +137,30 @@ impl Chapters {
             id,
             route: &page.route,
             label: &page.title,
-            current: id == active,
+            current: position.current(id),
             hint: page.hint.as_deref(),
+            note: page.railed.then(|| {
+                Note {
+                    kind:  page.badge.as_deref(),
+                    count: self.children.get(id).map_or(0, Vec::len),
+                }
+            }),
         };
-        let Some(children) = self.children.get(id) else {
+        let open = position.ancestors.contains(id);
+        let Some(children) = self.children.get(id).filter(|_| whole || open)
+        else {
             return Ok(link.leaf(prefix))
         };
         let mut nested = String::new();
         for child in children {
             nested.push_str(&self.item(
                 child,
-                active,
+                position,
                 prefix,
-                ancestors,
+                whole,
                 depth + 1,
             )?);
         }
-        Ok(link.branch(prefix, ancestors.contains(id), &nested))
+        Ok(link.branch(prefix, open, &nested))
     }
 }

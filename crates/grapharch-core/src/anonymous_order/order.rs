@@ -14,7 +14,7 @@ const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
 
 /// Most direct facts of one anonymous resource: as many as an RDF collection
 /// may have cells, since either form can list a value's parts.
-const MAX_FACTS: usize = 4096;
+pub const MAX_FACTS: usize = 4096;
 /// Most facts read to describe one anonymous tree.
 const MAX_TREE_FACTS: usize = 16 * 1024;
 

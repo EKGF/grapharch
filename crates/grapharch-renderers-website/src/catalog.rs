@@ -242,11 +242,12 @@ impl Catalog {
                 }
             }
             page_body.push_str(&body);
+            catalog.insert(plan, owner.clone()).await?;
             ensure!(
                 page_body.len() <= 1024 * 1024,
-                "website page exceeds 1 MiB content budget"
+                "website page {} exceeds 1 MiB content budget",
+                catalog.page(&owner)?.source
             );
-            catalog.insert(plan, owner.clone()).await?;
             source_aliases::retain(
                 &mut catalog,
                 fragment,
@@ -633,8 +634,9 @@ impl Catalog {
                 id:      page.id.as_str(),
                 route:   &page.route,
                 label:   &page.navigation_label,
-                current: &page.id == active,
+                current: (&page.id == active).into(),
                 hint:    None,
+                note:    None,
             };
             if self.ordered(Some(&page.id)).is_empty() {
                 items.push_str(&link.leaf(prefix));

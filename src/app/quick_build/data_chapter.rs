@@ -12,6 +12,7 @@ use {
         graph_source::GraphSource,
         ontology_home::OntologyHome,
         ontology_membership::PageNote,
+        use_case_files::UseCaseFiles,
     },
     anyhow::{Result, bail},
     grapharch_core::{
@@ -35,6 +36,7 @@ use {
 /// The data, schema and RDF files of one website's source tree.
 pub(crate) struct DataSources {
     inventory: Inventory,
+    use_cases: UseCaseFiles,
 }
 
 /// The ontologies of the Data chapter, between their pages and their
@@ -46,32 +48,53 @@ pub(crate) struct Ontologies {
 }
 
 impl DataSources {
-    /// The data and RDF files among a configured website's discovered
-    /// sources beneath `root`, without its configuration file `skip`.
-    pub(crate) fn configured(
+    /// The data, RDF and use case files among a configured website's
+    /// `discovered` sources beneath `root`, without its configuration file
+    /// `skip`. A file the configuration already collects belongs to its own
+    /// documentors, never to a use case found here.
+    pub(crate) async fn configured(
         root: &Path,
-        discovered: &[PathBuf],
+        discovered: Vec<PathBuf>,
         skip: Option<&Path>,
-    ) -> Self {
-        let files = discovered
-            .iter()
-            .filter(|path| Some(path.as_path()) != skip && discover::rdf(path))
-            .cloned()
-            .collect();
-        Self {
-            inventory: Inventory {
-                root: root.to_owned(),
-                files,
-                mkdocs: None,
-                mdbook: None,
-                python: false,
-            },
+        configured: &ConfiguredSpecifications,
+    ) -> Result<Self> {
+        let mut files = Vec::new(); // bounded: the discovery source budget.
+        let mut collected = Vec::new(); // bounded: the discovery source budget.
+        for path in discovered {
+            if Some(path.as_path()) == skip {
+                continue;
+            }
+            let relative = grapharch_core::page::source_path(root, &path)?;
+            if configured.collected.contains(&relative) {
+                collected.push(path);
+            } else {
+                files.push(path);
+            }
         }
+        let (use_cases, mut inventory) = UseCaseFiles::split(&Inventory {
+            root: root.to_owned(),
+            files,
+            mkdocs: None,
+            mdbook: None,
+            python: false,
+        })
+        .await?;
+        inventory.files.extend(collected);
+        inventory.files.retain(|path| discover::rdf(path));
+        inventory.files.sort();
+        Ok(Self { inventory, use_cases })
+    }
+
+    /// Only the use case files, for a website without a Data chapter.
+    pub(crate) fn without_data(mut self) -> Self {
+        self.inventory.files.clear();
+        self
     }
 
     /// Whether `path` is collected here rather than as a page or download.
     pub(crate) fn contains(&self, path: &Path) -> bool {
-        self.inventory.files.iter().any(|file| file == path)
+        self.use_cases.contains(path) ||
+            self.inventory.files.iter().any(|file| file == path)
     }
 
     /// The distribution and RDF collectors of every file. A file a
@@ -86,7 +109,10 @@ impl DataSources {
         let configured =
             ConfiguredSpecifications::from_view(dataset, view, project).await?;
         // bounded: the discovery source budget, two collectors per file.
-        let mut work: Vec<Arc<dyn Collector>> = Vec::new();
+        let mut work = self
+            .use_cases
+            .collectors(&self.inventory.root, project)
+            .await?;
         for path in &self.inventory.files {
             if let Some(data) =
                 grapharch_collectors_data::data_file::DataFile::new(

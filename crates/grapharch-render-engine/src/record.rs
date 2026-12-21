@@ -129,7 +129,11 @@ async fn finish(
     });
     let diagnostics = match result {
         Ok(PublishOutcome::Published(publication)) => {
-            publication.manifest.diagnostics.clone()
+            // Rendering adds its own issues to those the plan lists.
+            grapharch_core::issue_budget::IssueBudget::fit(
+                publication.manifest.diagnostics.clone(),
+                plan.target.as_str(),
+            )
         },
         Err(error) => {
             vec![Diagnostic::new(

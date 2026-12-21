@@ -22,6 +22,7 @@ mod metadata;
 mod navigation;
 mod ontology_downloads;
 mod page;
+mod page_rail;
 mod page_regions;
 mod project;
 mod redirects;

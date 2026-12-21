@@ -15,6 +15,7 @@ homepage.workspace = true
 grapharch-core.workspace = true
 grapharch-documentor-support.workspace = true
 oxrdf.workspace = true
+pulldown-cmark.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 async-trait.workspace = true

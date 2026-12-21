@@ -1,0 +1,4 @@
+@prefix impl: <https://ekgf.org/ontology/story-impl-sparql#> .
+
+<https://harbour.example/id/list-free-berths-sparql> a impl:SELECT ;
+  impl:flavor impl:SPARQL11 ; impl:fileName "default.rq" .
