@@ -237,13 +237,3 @@ hayro.workspace = true
 # own code keeps the unoptimized debug profile.
 [profile.dev.package."*"]
 opt-level = 1
-
-# Backtraces need file names and lines of GraphArch's own code only. Complete
-# debug information in more than 200 test executables exceeds the size budget
-# of the CI archive and fills the runner's disk.
-[profile.test]
-debug = "line-tables-only"
-
-[profile.test.package."*"]
-debug = false
-opt-level = 1

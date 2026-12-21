@@ -186,8 +186,11 @@ def build(root, revision, suite, manifest, native, docs=False):
         arguments += ['--test', 'persistent_family']
     manifest.parent.mkdir(parents=True, exist_ok=True)
     archive = manifest.parent / 'candidate-tests.tar.zst'
+    # The test executables share most of their code; long-distance matching
+    # stores much of it once.
     command = ['cargo', 'nextest', 'archive', '--locked', '--all-features',
                '--cargo-profile', 'test', '--cargo-message-format', 'json',
+               '--zstd-level', '6', '--zstd-long',
                '--archive-file', str(archive), *arguments]
     print('Building candidate once: ' + ' '.join(command), flush=True)
     # Bounded Cargo metadata stream; retain only executable artifact records.
