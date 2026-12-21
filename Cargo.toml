@@ -237,3 +237,8 @@ hayro.workspace = true
 # own code keeps the unoptimized debug profile.
 [profile.dev.package."*"]
 opt-level = 1
+
+# Backtraces need file names and lines only. Complete debug information of
+# more than 200 test executables exceeds the size budget of the CI archive.
+[profile.test]
+debug = "line-tables-only"
