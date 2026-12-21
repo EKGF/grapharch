@@ -114,7 +114,7 @@ impl Chapters {
             .anchor(prefix);
             groups.push_str(&group(
                 index,
-                GroupPlace::after(&groups),
+                GroupPlace::beneath(&groups),
                 &heading,
                 &section.label,
                 &items,

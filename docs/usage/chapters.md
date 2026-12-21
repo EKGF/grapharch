@@ -51,12 +51,13 @@ already shows:
 
 Each heading collapses its group: its name still links the group's page,
 and the chevron at the end of the row opens or closes it. A group starts
-collapsed, except the first group of the sidebar and the group that holds the
+collapsed, except the top level of the sidebar and the group that holds the
 current page, which is always open so a reader never lands on a page whose
-entry is hidden. A reader's own choice is kept per site in the browser and
-applies on every page, except that the current page's group always opens.
-Without JavaScript, the groups start the same way and still open and close.
-Printing expands every group.
+entry is hidden. The top level is the list of pages without a heading; in a
+sidebar without such pages it is the first group. A reader's own choice is kept
+per site in the browser and applies on every page, except that the current
+page's group always opens. Without JavaScript, the groups start the same way
+and still open and close. Printing expands every group.
 
 Heading and item text align with the site title in the header and footer;
 the current-page highlight extends to the left of that edge. Labels wrap only
