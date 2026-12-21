@@ -85,10 +85,13 @@ fn summary(distribution: &Distribution) -> String {
 }
 
 /// The index body; each row links the file's home page, at the relative
-/// source path that `targets` gives by repository path.
+/// source path that `targets` gives by repository path. A file without a
+/// distribution, as `undistributed` lists with its page's relative source
+/// path, is a row without a preview.
 pub(super) fn index(
     catalog: &Catalog,
     targets: &BTreeMap<String, String>,
+    undistributed: &[(String, String)],
 ) -> Result<String> {
     let mut body = String::from(
         "The repository is one DCAT catalogue and dataset; each data file is \
@@ -105,6 +108,13 @@ pub(super) fn index(
             size(distribution.bytes),
             date(distribution.modified.as_ref()),
             cell(&summary(distribution)),
+        )?;
+    }
+    for (path, target) in undistributed {
+        writeln!(
+            body,
+            "| [{}]({target}) | — | — | — | — |",
+            cell(path)
         )?;
     }
     Ok(body)
