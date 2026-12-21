@@ -49,6 +49,15 @@ already shows:
   have their own **ADRs** group. Pages outside any group come first,
   without a heading; a flat set of pages has no heading at all.
 
+Each heading collapses its group: its name still links the group's page,
+and the chevron at the end of the row opens or closes it. A group starts
+collapsed, except the first group of the sidebar and the group that holds the
+current page, which is always open so a reader never lands on a page whose
+entry is hidden. A reader's own choice is kept per site in the browser and
+applies on every page, except that the current page's group always opens.
+Without JavaScript, the groups start the same way and still open and close.
+Printing expands every group.
+
 Heading and item text align with the site title in the header and footer;
 the current-page highlight extends to the left of that edge. Labels wrap only
 after `/` or `-`. A page documenting a file is labelled with the file name;

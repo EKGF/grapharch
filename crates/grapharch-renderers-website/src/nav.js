@@ -9,12 +9,15 @@
   const browse = sidebar.querySelector(':scope > details');
   const scope = [sidebar.dataset.project, sidebar.dataset.target];
   const key = 'grapharch:navigation:v1:' + JSON.stringify(scope);
-  const branches = [...navigation.querySelectorAll('details[data-id]')].map(branch => ({
+  // Titled groups are branches too, each with a tree of its own.
+  const branches = [...sidebar.querySelectorAll('details[data-id]')].map(branch => ({
     branch,
     key: 'grapharch:navigation-branch:v1:' + JSON.stringify([...scope, branch.dataset.id]),
     observedOpen: branch.open,
   }));
+  let printing = false;
   const saveBranch = state => {
+    if (printing) return;
     if (state.branch.open === state.observedOpen) return;
     localStorage.setItem(state.key, String(state.branch.open));
     state.observedOpen = state.branch.open;
@@ -25,7 +28,13 @@
   const restore = () => {
     for (const state of branches) {
       const saved = localStorage.getItem(state.key);
-      if (saved !== null) state.branch.open = saved === 'true';
+      // The group of the current page always shows it, and so does a group
+      // whose heading the layout hides.
+      const containsCurrent = state.branch.classList.contains('sidebar-group') &&
+        state.branch.querySelector('[aria-current]') !== null;
+      const headingHidden = state.branch.classList.contains('sidebar-group') &&
+        state.branch.querySelector(':scope > summary').getClientRects().length === 0;
+      if (saved !== null && !containsCurrent && !headingHidden) state.branch.open = saved === 'true';
       state.observedOpen = state.branch.open;
     }
     const saved = JSON.parse(sessionStorage.getItem(key));
@@ -55,6 +64,18 @@
     // A pending native toggle event may not run before the document is hidden.
     branches.forEach(saveBranch);
     save();
+  });
+  // Print shows every group expanded, without changing the reader's choice.
+  addEventListener('beforeprint', () => {
+    printing = true;
+    for (const state of branches) {
+      state.printOpen = state.branch.open;
+      state.branch.open = true;
+    }
+  });
+  addEventListener('afterprint', () => {
+    for (const state of branches) state.branch.open = state.printOpen;
+    setTimeout(() => { printing = false; });
   });
   addEventListener('pageshow', event => { if (event.persisted) restore(); });
   save();
