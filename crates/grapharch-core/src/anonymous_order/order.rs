@@ -12,6 +12,12 @@ const SKOLEM: &str = "urn:grapharch:skolem:";
 const SH: &str = "http://www.w3.org/ns/shacl#";
 const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
 
+/// Most direct facts of one anonymous resource: as many as an RDF collection
+/// may have cells, since either form can list a value's parts.
+const MAX_FACTS: usize = 4096;
+/// Most facts read to describe one anonymous tree.
+const MAX_TREE_FACTS: usize = 16 * 1024;
+
 /// One retained fact of a described resource.
 pub(crate) type Fact = (NamedNode, Term);
 
@@ -31,7 +37,7 @@ impl<'a> AnonymousOrder<'a> {
         matches!(term, Term::NamedNode(node) if node.as_str().starts_with(SKOLEM))
     }
 
-    /// The direct facts of an anonymous resource, at most sixty-four.
+    /// The direct facts of an anonymous resource, at most 4096.
     pub async fn facts(&self, node: &NamedNode) -> Result<Vec<Fact>> {
         let pattern =
             self.view.pattern(&format!("{node} ?predicate ?object"), 3);
@@ -39,13 +45,14 @@ impl<'a> AnonymousOrder<'a> {
             .dataset
             .select(format!(
                 "SELECT DISTINCT ?predicate ?object WHERE {{ {pattern} }} \
-                 ORDER BY ?predicate ?object LIMIT 65"
+                 ORDER BY ?predicate ?object LIMIT {}",
+                MAX_FACTS + 1
             ))
             .await?;
-        let mut facts = Vec::new(); // bounded: sixty-four facts plus sentinel.
+        let mut facts = Vec::new(); // bounded: MAX_FACTS.
         while let Some(row) = rows.next().await? {
             ensure!(
-                facts.len() < 64,
+                facts.len() < MAX_FACTS,
                 "anonymous RDF expression exceeds fact budget for {node}"
             );
             let Term::NamedNode(predicate) = &row["predicate"] else {
@@ -138,7 +145,7 @@ impl<'a> AnonymousOrder<'a> {
     async fn key(&self, node: &NamedNode) -> Result<ContentKey> {
         let facts = self.facts(node).await?;
         let mut order = None;
-        let mut labels = Vec::new(); // bounded: sixty-four facts.
+        let mut labels = Vec::new(); // bounded: MAX_FACTS.
         for (predicate, value) in &facts {
             match predicate.as_str().strip_prefix(SH) {
                 Some("order") => {
@@ -181,12 +188,12 @@ impl<'a> AnonymousOrder<'a> {
                 depth <= 24,
                 "anonymous RDF expression exceeds depth budget"
             );
-            let mut cells = Vec::new(); // bounded: 4096 list cells.
+            let mut cells = Vec::new(); // bounded: MAX_FACTS list cells.
             let entry = path.len();
             let mut cell = node;
             loop {
                 ensure!(
-                    cells.len() < 4096,
+                    cells.len() < MAX_FACTS,
                     "RDF collection exceeds budget"
                 );
                 // A cycle is described by the stack position it returns to,
@@ -201,10 +208,10 @@ impl<'a> AnonymousOrder<'a> {
                 let facts = self.facts(&cell).await?;
                 *facts_read += facts.len();
                 ensure!(
-                    *facts_read <= 16 * 1024,
+                    *facts_read <= MAX_TREE_FACTS,
                     "anonymous RDF expression exceeds ordering budget"
                 );
-                let mut pairs = Vec::new(); // bounded: sixty-four facts.
+                let mut pairs = Vec::new(); // bounded: MAX_FACTS.
                 let mut next = None;
                 for (predicate, value) in facts {
                     if predicate.as_str() == REST &&
