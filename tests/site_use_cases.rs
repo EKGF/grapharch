@@ -116,6 +116,13 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         texts(&berths, ".page-rail a[aria-current=page]"),
         ["Overview"]
     );
+    // Beside each other, the content's first line and the first part share a
+    // baseline.
+    let style = std::fs::read_to_string(site.join("style.css"))?;
+    assert!(style.contains(
+        ".railed-frame{grid-template-columns:13.5rem \
+         minmax(0,1fr);gap:2.75rem;align-items:baseline}"
+    ));
     // A part with nothing in it is stated, and leads nowhere.
     assert_eq!(texts(&berths, ".page-rail li > span").len(), 6);
     assert!(!site.join("uc/area/berths/personas").exists());

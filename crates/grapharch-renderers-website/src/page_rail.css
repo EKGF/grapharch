@@ -14,7 +14,8 @@
 .page-rail [aria-current]{color:var(--ink);font-weight:650;border-bottom-color:var(--accent)}
 .page-rail .rail-value{font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
 @container (min-width:54rem){
-.railed-frame{grid-template-columns:13.5rem minmax(0,1fr);gap:2.75rem;align-items:start}
+/* The first line of the content shares its baseline with the first part. */
+.railed-frame{grid-template-columns:13.5rem minmax(0,1fr);gap:2.75rem;align-items:baseline}
 .page-rail{position:sticky;top:128px;border-bottom:0}
 .page-rail ul{flex-direction:column;gap:1px;padding:0;max-height:calc(100vh - 150px);overflow:auto}
 .page-rail ul>li>*{min-height:0;padding:.55rem .75rem;border-bottom:0;border-left:3px solid var(--line);white-space:normal}
