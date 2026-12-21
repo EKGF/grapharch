@@ -2948,6 +2948,7 @@ dependencies = [
  "iri-rfc3987",
  "jiff",
  "owl-functional-codec",
+ "owl-json-codec",
  "owl-manchester-codec",
  "owl-rdf-mapping",
  "owl-structural-model",
@@ -4190,9 +4191,9 @@ checksum = "ddc24109865250148c2e0f3d25d4f0f479571723792d3802153c60922a4fb708"
 
 [[package]]
 name = "iri-namespace"
-version = "0.2.30"
+version = "0.2.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df186daa90d141d663ebbb9924d07e115dd1e12f83a2e1372832a295d6a025ad"
+checksum = "5bc116c6b6ca0874eee73d6dfe584029232f5a81e55bb588214c0c2b14a6a8db"
 dependencies = [
  "borrow-or-share",
  "iri-rfc3987",
@@ -4203,9 +4204,9 @@ dependencies = [
 
 [[package]]
 name = "iri-rfc3987"
-version = "0.3.23"
+version = "0.3.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2d02bf2e01cc5bce52826f06cdad9e175213a8a5904c61c315b8a5ef1597656"
+checksum = "b3686161b8149d5d934892ccf3974154217fa15c55517a6d95de6a2979f0498d"
 dependencies = [
  "borrow-or-share",
  "ref-cast",
@@ -4789,35 +4790,57 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "owl-functional-codec"
-version = "0.0.4"
+version = "0.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f2e8f8c341ca2921c766fbc8cc218451c26c289cacfbe0eeefea2dfa4c20c85"
+checksum = "f7c6d46bef43a462d0174581270fd7b89e8b8dc61eb7c22e77691b9bd1429273"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",
  "owl-structural-model",
  "rdf-structural-model",
+ "rdf-winnow",
+ "tokio",
+ "winnow 1.0.5",
+]
+
+[[package]]
+name = "owl-json-codec"
+version = "0.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69d83d7890f64aa6c538f35fb3dfa54f8b6bebb13abe60a6c750b29d68d52738"
+dependencies = [
+ "futures-util",
+ "iri-namespace",
+ "iri-rfc3987",
+ "memchr",
+ "owl-structural-model",
+ "rdf-structural-model",
+ "serde",
+ "sort-governor",
+ "thiserror",
  "tokio",
 ]
 
 [[package]]
 name = "owl-manchester-codec"
-version = "0.0.4"
+version = "0.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa5e6659f4ae647cb6d7ed8d3cb9770ff3dcbac14b844a09ef7795ca7f414bd9"
+checksum = "3934e246cbfd2bd6fd13289bba0d2a16b018c2bee2d4a520885c4e1bd0352d5c"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",
  "owl-structural-model",
  "rdf-structural-model",
+ "rdf-winnow",
  "tokio",
+ "winnow 1.0.5",
 ]
 
 [[package]]
 name = "owl-rdf-mapping"
-version = "0.0.22"
+version = "0.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56ac7092ad98945f27b9095a60efcd9c22ac5c6a4bb0c7f43494abc840690d62"
+checksum = "97c8f120205f123ab5e7514cf1e904290b85d5dbdbb8a9681c6c0f72867a1be3"
 dependencies = [
  "async-fs-io",
  "blake3",
@@ -4839,9 +4862,9 @@ dependencies = [
 
 [[package]]
 name = "owl-structural-model"
-version = "2.3.32"
+version = "2.3.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b256214d372b562b0b23c84c2fa560d070ee4b72f38fc8dbde2e4cc8e796b41f"
+checksum = "5dccfc6c066599947f3c7a0b7bd7374707406bf7f5f062b2ee2f69626ca69b2c"
 dependencies = [
  "futures-core",
  "iri-rfc3987",
@@ -4882,15 +4905,18 @@ dependencies = [
 
 [[package]]
 name = "owl-xml-codec"
-version = "0.0.6"
+version = "0.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99f2174d867e58d697cf1c164f371115b44fd733a14ffe9ea21d9276b318ca42"
+checksum = "cd8b9df97f82f841cc742b8f9c1f50ad6f6e3676939bcde967c63fdef22b2e7d"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",
+ "memchr",
  "owl-structural-model",
  "quick-xml 0.42.0",
  "rdf-structural-model",
+ "rustc-hash",
+ "smallvec",
  "thiserror",
  "tokio",
 ]
@@ -5718,9 +5744,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-structural-model"
-version = "0.7.33"
+version = "0.7.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7199751273691d244141e76c989e592c5d82d970fa7edd9f8774f7d469a5976f"
+checksum = "0584e98994ff626bb7dc9618514c56748f724fcb2c00031056ae767c203335fc"
 dependencies = [
  "borrow-or-share",
  "iri-rfc3987",
@@ -5744,10 +5770,12 @@ dependencies = [
 
 [[package]]
 name = "rdf-winnow"
-version = "0.1.4"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "438f8527fb9deaebdcd2cc82c37072c6aa854c78b6f95df5e133a2f8ff611b67"
+checksum = "7b468048ad373fc7ff9abd88444e9f77a9de393ca413e011949ad70212e68a30"
 dependencies = [
+ "iri-namespace",
+ "iri-rfc3987",
  "memchr",
  "rhusky",
  "winnow 1.0.5",
@@ -6697,9 +6725,9 @@ dependencies = [
 
 [[package]]
 name = "sort-governor"
-version = "0.4.16"
+version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89e4d46ad701a53a0791dc4e36d5b5b1e31e1dd554dade96208fdb21e41d844c"
+checksum = "8d8be8d12adcfe94438dbf40efd6379d53ccbcfa285ded404fa647e0d0e02b77"
 dependencies = [
  "async-fs-io",
  "ciborium",

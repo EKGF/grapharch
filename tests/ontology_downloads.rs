@@ -9,8 +9,9 @@ use {
 
 const FIXTURES: &str = "tests/fixtures/ontology-formats";
 
-const EXTENSIONS: [&str; 8] =
-    ["ttl", "owl", "rdf", "nt", "jsonld", "ofn", "omn", "owx"];
+const EXTENSIONS: [&str; 10] = [
+    "ttl", "owl", "rdf", "nt", "jsonld", "ofn", "omn", "owx", "owj", "owjl",
+];
 
 /// Build a website of one fixture and return the ontology page's directory.
 async fn build(file: &str, root: &Path) -> Result<PathBuf> {
@@ -84,6 +85,8 @@ async fn assert_published(file: &str) -> Result<()> {
     }
     assert!(html.contains("type=\"text/turtle\" download"));
     assert!(html.contains("type=\"application/owl+xml\" download"));
+    assert!(html.contains("type=\"application/owl+json\" download"));
+    assert!(html.contains("type=\"application/owl+jsonl\" download"));
     // A source without named graphs has no N-Quads serialization.
     assert!(!directory.join("pizza.nq").exists());
     Ok(())
@@ -125,4 +128,10 @@ async fn an_ontology_larger_than_one_contribution_chunk_is_published()
         original
     );
     Ok(())
+}
+
+#[tokio::test]
+async fn owl_json_ontology_page_publishes_every_serialization() -> Result<()> {
+    assert_published("pizza.owj").await?;
+    assert_published("pizza.owjl").await
 }

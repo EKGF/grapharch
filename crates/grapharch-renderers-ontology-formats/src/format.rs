@@ -22,11 +22,15 @@ pub enum DownloadFormat {
     Manchester,
     /// OWL 2 XML Serialization, `.owx`.
     OwlXml,
+    /// OWL/JSON, one JSON text, `.owj`.
+    OwlJson,
+    /// OWL/JSON, one axiom per line, `.owjl`.
+    OwlJsonLines,
 }
 
 impl DownloadFormat {
     /// Every format, in the order the downloads are listed.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Turtle,
         Self::OwlRdfXml,
         Self::RdfXml,
@@ -36,6 +40,8 @@ impl DownloadFormat {
         Self::Functional,
         Self::Manchester,
         Self::OwlXml,
+        Self::OwlJson,
+        Self::OwlJsonLines,
     ];
 
     /// The syntax the format writes.
@@ -51,6 +57,8 @@ impl DownloadFormat {
             Self::Functional => SourceSyntax::Owl(OwlSyntax::Functional),
             Self::Manchester => SourceSyntax::Owl(OwlSyntax::Manchester),
             Self::OwlXml => SourceSyntax::Owl(OwlSyntax::OwlXml),
+            Self::OwlJson => SourceSyntax::Owl(OwlSyntax::OwlJson),
+            Self::OwlJsonLines => SourceSyntax::Owl(OwlSyntax::OwlJsonLines),
         }
     }
 

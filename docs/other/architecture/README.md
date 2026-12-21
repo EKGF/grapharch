@@ -67,7 +67,7 @@ the kind, because themes recur across kinds:
 | --- | --- | --- |
 | Markdown Collector Suite | `grapharch-collectors-markdown` | Authored Markdown and SPARQL pages, MkDocs and mdBook imports, page navigation, ADRs, abbreviations, authored use cases |
 | Image Collector Suite | `grapharch-collectors-image` | HTTP and local images, and the image references, variants and fragments of authored Markdown |
-| OWL Collector Suite | `grapharch-collectors-owl` | OWL file collector: OWL 2 Functional, Manchester and OWL/XML documents mapped to RDF |
+| OWL Collector Suite | `grapharch-collectors-owl` | OWL file collector: OWL 2 Functional, Manchester, OWL/XML and OWL/JSON documents mapped to RDF |
 | RDF Collector Suite | `grapharch-collectors-rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
 | Diagram Collector Suite | `grapharch-collectors-diagram` | PlantUML and Fletcher collectors |
 | Data Collector Suite | `grapharch-collectors-data` | Data files, data schemas, tabular sources, APIs, Python declarations |

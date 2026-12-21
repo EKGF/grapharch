@@ -1,6 +1,6 @@
-//! The OWL Collector Suite maps OWL Functional, Manchester and OWL/XML
-//! documents to the same statements the RDF serializations of the ontology
-//! contribute, and reports what it cannot map.
+//! The OWL Collector Suite maps OWL Functional, Manchester, OWL/XML and
+//! OWL/JSON documents to the same statements the RDF serializations of the
+//! ontology contribute, and reports what it cannot map.
 use {
     grapharch_collectors_owl::OwlFile,
     grapharch_collectors_rdf::RdfFile,
@@ -74,7 +74,13 @@ async fn every_owl_syntax_maps_to_the_turtle_statements() -> anyhow::Result<()>
     ))
     .await?;
     assert_eq!(expected.len(), 25);
-    for file in ["pizza.ofn", "pizza.omn", "pizza.owx"] {
+    for file in [
+        "pizza.ofn",
+        "pizza.omn",
+        "pizza.owx",
+        "pizza.owj",
+        "pizza.owjl",
+    ] {
         let (statements, codes) = collect(owl(file)?).await?;
         assert_eq!(statements, expected, "{file}");
         assert!(codes.is_empty(), "{file} reported {codes:?}");
@@ -163,6 +169,47 @@ async fn an_unmapped_axiom_is_reported_and_the_rest_is_kept()
         codes
             .iter()
             .any(|code| code.contains("owl-construct-not-mapped")),
+        "{codes:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn import_locations_the_graph_cannot_hold_are_reported()
+-> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("imports.owjl");
+    async_fs_io::write_bytes(
+        &path,
+        concat!(
+            r#"{"owlJson":"1","ontology":"<https://example.org/pizza>","#,
+            r#""imports":["<https://example.org/a>","#,
+            r#"["<https://example.org/b>","b.owjl"]]}"#,
+            "\n"
+        )
+        .as_bytes(),
+    )
+    .await?;
+    let (statements, codes) = collect(Arc::new(
+        OwlFile::new("urn:project:test", "urn:collector:owl", path)?
+            .as_content(),
+    ))
+    .await?;
+    for imported in ["a", "b"] {
+        assert!(
+            statements.contains(&format!(
+                "<https://example.org/pizza> \
+                 <http://www.w3.org/2002/07/owl#imports> \
+                 <https://example.org/{imported}>"
+            )),
+            "{statements:?}"
+        );
+    }
+    assert_eq!(codes.len(), 1, "{codes:?}");
+    assert!(
+        codes
+            .iter()
+            .any(|code| code.contains("owl-import-locations-dropped")),
         "{codes:?}"
     );
     Ok(())

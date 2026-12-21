@@ -1,0 +1,30 @@
+{
+  "owlJson": "1",
+  "prefixes": {"": "https://example.org/pizza#", "dct": "http://purl.org/dc/terms/"},
+  "ontology": "<https://example.org/pizza>",
+  "annotations": [{"Annotation": ["rdfs:label", {"Literal": ["Pizza fixture", "@en"]}]}, {"Annotation": ["dct:description", {"Literal": ["A small ontology that every syntax publishes identically.", "@en"]}]}, {"Annotation": ["owl:versionInfo", {"Literal": ["1.0"]}]}],
+  "axioms": [
+    {"AnnotationProperty": "dct:description"},
+    {"Class": ":Food"},
+    {"Class": ":Pizza"},
+    {"Class": ":Topping"},
+    {"ObjectProperty": ":hasTopping"},
+    {"DataProperty": ":calories"},
+    {"NamedIndividual": ":margherita"},
+    {"AnnotationAssertion": ["rdfs:label", ":Food", {"Literal": ["Food", "@en"]}]},
+    {"AnnotationAssertion": ["rdfs:label", ":Pizza", {"Literal": ["Pizza", "@en"]}]},
+    {"AnnotationAssertion": ["rdfs:comment", ":Pizza", {"Literal": ["A baked dish with toppings.", "@en"]}]},
+    {"AnnotationAssertion": ["rdfs:label", ":Topping", {"Literal": ["Topping", "@en"]}]},
+    {"AnnotationAssertion": ["rdfs:label", ":hasTopping", {"Literal": ["has topping", "@en"]}]},
+    {"AnnotationAssertion": ["rdfs:label", ":calories", {"Literal": ["calories", "@en"]}]},
+    {"AnnotationAssertion": ["rdfs:label", ":margherita", {"Literal": ["Margherita", "@en"]}]},
+    {"SubClassOf": [":Pizza", ":Food"]},
+    {"SubClassOf": [":Topping", ":Food"]},
+    {"ObjectPropertyDomain": [":hasTopping", ":Pizza"]},
+    {"ObjectPropertyRange": [":hasTopping", ":Topping"]},
+    {"DataPropertyDomain": [":calories", ":Food"]},
+    {"DataPropertyRange": [":calories", "xsd:integer"]},
+    {"ClassAssertion": [":Pizza", ":margherita"]},
+    {"DataPropertyAssertion": [":calories", ":margherita", {"Literal": ["800", "xsd:integer"]}]}
+  ]
+}

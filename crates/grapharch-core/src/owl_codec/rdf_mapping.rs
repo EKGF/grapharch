@@ -222,8 +222,9 @@ impl OwlToRdf {
         match event {
             OwlEvent::Prefix { .. } => Ok(Mapped::Triples(Vec::new())),
             OwlEvent::Ontology(id) => self.header(id).await,
-            OwlEvent::Import(iri) => {
-                self.header_item(HeaderItem::Import(iri.clone())).await
+            OwlEvent::Import(import) => {
+                self.header_item(HeaderItem::Import(import.iri().clone()))
+                    .await
             },
             OwlEvent::OntologyAnnotation(annotation) => {
                 self.header_item(HeaderItem::Annotation(

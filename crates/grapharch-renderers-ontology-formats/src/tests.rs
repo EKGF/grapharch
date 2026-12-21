@@ -122,6 +122,8 @@ async fn every_format_holds_the_ontology(name: &str, syntax: SourceSyntax) {
         "pizza.ofn",
         "pizza.omn",
         "pizza.owx",
+        "pizza.owj",
+        "pizza.owjl",
     ]
     .into_iter()
     .collect::<BTreeSet<_>>();
@@ -154,6 +156,16 @@ async fn a_functional_ontology_is_published_in_every_format() {
 }
 
 #[tokio::test]
+async fn an_owl_json_ontology_is_published_in_every_format() {
+    for (name, syntax) in [
+        ("pizza.owj", OwlSyntax::OwlJson),
+        ("pizza.owjl", OwlSyntax::OwlJsonLines),
+    ] {
+        every_format_holds_the_ontology(name, SourceSyntax::Owl(syntax)).await;
+    }
+}
+
+#[tokio::test]
 async fn a_dataset_keeps_its_graphs_and_names_the_formats_that_cannot() {
     let (_, downloads) =
         publish("pizza.trig", SourceSyntax::Rdf(RdfSyntax::TriG)).await;
@@ -169,7 +181,7 @@ async fn a_dataset_keeps_its_graphs_and_names_the_formats_that_cannot() {
             .iter()
             .all(|skipped| skipped.reason == SkipReason::NamedGraphs)
     );
-    assert_eq!(downloads.skipped.len(), 7);
+    assert_eq!(downloads.skipped.len(), 9);
 }
 
 #[tokio::test]
@@ -194,7 +206,9 @@ async fn rdf_that_is_not_an_ontology_document_skips_the_owl_syntaxes() {
     assert_eq!(skipped, [
         DownloadFormat::Functional,
         DownloadFormat::Manchester,
-        DownloadFormat::OwlXml
+        DownloadFormat::OwlXml,
+        DownloadFormat::OwlJson,
+        DownloadFormat::OwlJsonLines
     ]);
     assert!(matches!(
         downloads.skipped[0].reason,

@@ -12,7 +12,7 @@ use {
     },
     grapharch_core::{
         Collector,
-        owl_codec::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
+        owl_codec::{Mapped, OwlEvent, OwlReadBounds, OwlReader, OwlToRdf},
         rdf_codec::{Head, OwlSyntax, SourceSyntax, TermBridge},
         writer::ContributionStream,
     },
@@ -21,8 +21,8 @@ use {
     tokio::io::{AsyncRead, BufReader},
 };
 
-/// Collects one OWL Functional, Manchester or OWL/XML document. Each axiom
-/// is mapped to RDF on its own, so the document is never held whole.
+/// Collects one OWL Functional, Manchester, OWL/XML or OWL/JSON document. Each
+/// axiom is mapped to RDF on its own, so the document is never held whole.
 pub struct OwlFile {
     input:   FileInput,
     content: bool,
@@ -83,7 +83,7 @@ impl OwlFile {
         }
     }
 
-    fn reader<R: AsyncRead + Unpin>(
+    fn reader<R: AsyncRead + Unpin + Send>(
         input: R,
         syntax: OwlSyntax,
         base: &str,
@@ -166,6 +166,9 @@ impl Collector for OwlFile {
         let mut contribution =
             RdfContribution::new(&self.input, &revision, self.content)?;
         while let Some(event) = reader.next_event().await? {
+            if let OwlEvent::Import(import) = &event {
+                issues.import(stream, import).await?;
+            }
             match mapping.event(&event).await? {
                 Mapped::Triples(triples) => {
                     // Every statement of the event is validated before the

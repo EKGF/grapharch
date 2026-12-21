@@ -5,7 +5,7 @@ use {
     grapharch_core::{
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
-        owl_codec::Unmapped,
+        owl_codec::{ImportEntry, ImportLocation, Unmapped},
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
@@ -16,6 +16,9 @@ pub(crate) const INVALID_OWL: &str = "invalid-owl-file-skipped";
 
 /// Stable diagnostic code of an OWL construct the RDF mapping left out.
 pub(crate) const OWL_NOT_MAPPED: &str = "owl-construct-not-mapped";
+
+/// Stable diagnostic code of the import locations RDF cannot state.
+pub(crate) const LOCATIONS_DROPPED: &str = "owl-import-locations-dropped";
 
 /// How many unmapped constructs one source reports one by one; the rest are
 /// counted in a final issue.
@@ -75,6 +78,39 @@ impl<'a> OwlIssues<'a> {
                 source,
             )
             .suggest("Fix the reported OWL syntax error"),
+        )
+        .await
+    }
+
+    /// The locations an OWL/JSON import states, which neither RDF nor any
+    /// other OWL syntax can hold: only the import IRI is kept.
+    pub(crate) async fn import(
+        &self,
+        stream: &mut ContributionStream,
+        import: &ImportEntry,
+    ) -> Result<()> {
+        if import.locations().is_empty() {
+            return Ok(())
+        }
+        // bounded: the locations of one import entry.
+        let locations = import
+            .locations()
+            .iter()
+            .map(ImportLocation::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.report(
+            stream,
+            Diagnostic::new(
+                Severity::Info,
+                LOCATIONS_DROPPED,
+                format!(
+                    "the import of {} keeps its IRI, but its locations are \
+                     not stated in the knowledge graph: {locations}",
+                    import.iri()
+                ),
+                self.input.source()?,
+            ),
         )
         .await
     }

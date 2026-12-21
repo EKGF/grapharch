@@ -1,6 +1,6 @@
-//! One pull reader over the three OWL 2 structural syntaxes.
+//! One pull reader over the OWL 2 structural syntaxes.
 use {
-    super::{OwlCodecError, OwlEvent},
+    super::{OwlCodecError, OwlEvent, json::JsonReader},
     crate::rdf_codec::OwlSyntax,
     iri_rfc3987::Iri,
     std::num::NonZeroUsize,
@@ -33,6 +33,7 @@ enum Codec<R> {
     Functional(Box<owl_functional_codec::FunctionalReader<R>>),
     Manchester(Box<owl_manchester_codec::ManchesterReader<R>>),
     OwlXml(Box<owl_xml_codec::OwlXmlReader<R>>),
+    Json(Box<JsonReader<R>>),
 }
 
 /// Reads one OWL 2 document as [`OwlEvent`]s.
@@ -42,7 +43,7 @@ pub struct OwlReader<R> {
     ended:  bool,
 }
 
-impl<R: AsyncRead + Unpin> OwlReader<R> {
+impl<R: AsyncRead + Unpin + Send> OwlReader<R> {
     /// Read `input` as `syntax`. The base IRI resolves relative OWL/XML IRIs
     /// and scopes the document's anonymous individuals.
     pub fn new(
@@ -88,6 +89,11 @@ impl<R: AsyncRead + Unpin> OwlReader<R> {
                     )
                     .with_state_limits(bounds.item_bytes, bounds.prefixes)
                     .with_blank_node_scope(base),
+                )))
+            },
+            OwlSyntax::OwlJson | OwlSyntax::OwlJsonLines => {
+                Codec::Json(Box::new(JsonReader::new(
+                    input, syntax, base, bounds,
                 )))
             },
         };
@@ -155,6 +161,7 @@ impl<R: AsyncRead + Unpin> OwlReader<R> {
                     },
                 }
             },
+            Codec::Json(reader) => reader.next_event().await?,
         };
         if event.is_none() {
             self.ended = true;

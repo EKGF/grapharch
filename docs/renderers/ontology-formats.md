@@ -23,6 +23,8 @@ other serialization is written beside it, in the page's own directory:
 | OWL 2 Functional-Style Syntax | `.ofn` | `text/owl-functional` |
 | OWL 2 Manchester Syntax | `.omn` | `text/owl-manchester` |
 | OWL 2 XML Serialization | `.owx` | `application/owl+xml` |
+| [OWL/JSON](https://legra-ai.github.io/owl-json-codec/spec/owl-json/), pretty form | `.owj` | `application/owl+json` |
+| [OWL/JSON](https://legra-ai.github.io/owl-json-codec/spec/owl-json/), line form | `.owjl` | `application/owl+jsonl` |
 
 A format whose file name is the original's is the original itself. The page
 ends with a Downloads table that links each file with its media type, and
@@ -39,6 +41,9 @@ statement by statement. The OWL 2 syntaxes meet RDF through
 - An RDF original is reverse-mapped as a whole document, with the
   declarations of every ontology on the website typing the entities a file
   only uses.
+- The locations an OWL/JSON original states for its imports are kept in the other
+  OWL/JSON form, as written. A relative location is not adjusted to the
+  published address. The other formats state only the import IRI.
 
 The collector retains the original's text in the knowledge graph, so the
 files are rebuilt from a restored graph without the source tree.

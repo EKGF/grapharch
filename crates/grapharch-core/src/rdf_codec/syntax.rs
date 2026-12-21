@@ -3,6 +3,7 @@
 //! first bytes.
 use {
     super::sniff::Head,
+    owl_json_codec::DocumentForm,
     std::{fmt, path::Path},
 };
 
@@ -183,12 +184,21 @@ pub enum OwlSyntax {
     Manchester,
     /// OWL 2 XML Serialization (`owl-xml-codec`).
     OwlXml,
+    /// OWL/JSON in its pretty form, one JSON text (`owl-json-codec`).
+    OwlJson,
+    /// OWL/JSON in its line form, one axiom per line (`owl-json-codec`).
+    OwlJsonLines,
 }
 
 impl OwlSyntax {
     /// Every OWL syntax, in a stable order.
-    pub const ALL: [Self; 3] =
-        [Self::Functional, Self::Manchester, Self::OwlXml];
+    pub const ALL: [Self; 5] = [
+        Self::Functional,
+        Self::Manchester,
+        Self::OwlXml,
+        Self::OwlJson,
+        Self::OwlJsonLines,
+    ];
 
     /// The human name of the syntax.
     pub const fn name(self) -> &'static str {
@@ -196,6 +206,8 @@ impl OwlSyntax {
             Self::Functional => "OWL Functional Syntax",
             Self::Manchester => "OWL Manchester Syntax",
             Self::OwlXml => "OWL/XML",
+            Self::OwlJson => "OWL/JSON",
+            Self::OwlJsonLines => "OWL/JSON Lines",
         }
     }
 
@@ -205,6 +217,8 @@ impl OwlSyntax {
             Self::Functional => "text/owl-functional",
             Self::Manchester => "text/owl-manchester",
             Self::OwlXml => "application/owl+xml",
+            Self::OwlJson => DocumentForm::Pretty.media_type(),
+            Self::OwlJsonLines => DocumentForm::Lines.media_type(),
         }
     }
 
@@ -214,22 +228,22 @@ impl OwlSyntax {
             Self::Functional => "ofn",
             Self::Manchester => "omn",
             Self::OwlXml => "owx",
+            Self::OwlJson => DocumentForm::Pretty.file_extension(),
+            Self::OwlJsonLines => DocumentForm::Lines.file_extension(),
         }
     }
 
     /// The OWL syntax a file extension names unambiguously.
     pub fn from_extension(extension: &str) -> Option<Self> {
-        Some(match extension.to_ascii_lowercase().as_str() {
-            "ofn" => Self::Functional,
-            "omn" => Self::Manchester,
-            "owx" => Self::OwlXml,
-            _ => return None,
-        })
+        Self::ALL
+            .into_iter()
+            .find(|syntax| syntax.extension().eq_ignore_ascii_case(extension))
     }
 
     /// Whether a path may name an OWL document source discovery collects:
-    /// `.ofn`, `.omn` and `.owx`, and `.owl`, which holds RDF/XML or an OWL
-    /// structural syntax that [`SourceSyntax::detect`] tells apart.
+    /// `.ofn`, `.omn`, `.owx`, `.owj` and `.owjl`, and `.owl`, which holds
+    /// RDF/XML or an OWL structural syntax that [`SourceSyntax::detect`] tells
+    /// apart.
     ///
     /// [`SourceSyntax::detect`]: super::SourceSyntax::detect
     pub fn discovered(path: &Path) -> bool {
@@ -239,6 +253,18 @@ impl OwlSyntax {
                 extension.eq_ignore_ascii_case("owl") ||
                     Self::from_extension(extension).is_some()
             })
+    }
+
+    /// Correct an extension-derived syntax from the document's first bytes.
+    /// The extension of an OWL/JSON file does not decide its form: the first
+    /// JSON value does.
+    pub(super) fn sniffed(self, head: &Head) -> Self {
+        match self {
+            Self::OwlJson | Self::OwlJsonLines => {
+                head.owl_json().unwrap_or(self)
+            },
+            _ => self,
+        }
     }
 
     /// The OWL syntax a media type names, ignoring parameters.

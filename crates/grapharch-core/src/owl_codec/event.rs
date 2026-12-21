@@ -1,6 +1,7 @@
 //! The document events every OWL syntax reader yields.
 use {
     iri_rfc3987::Iri,
+    owl_json_codec::ImportEntry,
     owl_structural_model::{Annotation, Axiom, OntologyId},
 };
 
@@ -16,8 +17,9 @@ pub enum OwlEvent {
     },
     /// The ontology's identity.
     Ontology(OntologyId),
-    /// A direct import.
-    Import(Iri<String>),
+    /// A direct import, with the locations OWL/JSON may state for it; no
+    /// other syntax has them. Reading a document never fetches them.
+    Import(ImportEntry),
     /// An annotation of the ontology.
     OntologyAnnotation(Box<Annotation>),
     /// One structural axiom.
@@ -34,7 +36,7 @@ impl OwlEvent {
                 Self::Prefix { name, namespace }
             },
             Event::Ontology(id) => Self::Ontology(id),
-            Event::Import(iri) => Self::Import(iri),
+            Event::Import(iri) => Self::Import(ImportEntry::new(iri)),
             Event::OntologyAnnotation(annotation) => {
                 Self::OntologyAnnotation(annotation)
             },
@@ -52,7 +54,7 @@ impl OwlEvent {
                 Self::Prefix { name, namespace }
             },
             Event::Ontology(id) => Self::Ontology(id),
-            Event::Import(iri) => Self::Import(iri),
+            Event::Import(iri) => Self::Import(ImportEntry::new(iri)),
             Event::OntologyAnnotation(annotation) => {
                 Self::OntologyAnnotation(annotation)
             },
@@ -71,7 +73,7 @@ impl OwlEvent {
                 }
             },
             Event::Ontology(id) => Self::Ontology(id),
-            Event::Import(iri) => Self::Import(iri),
+            Event::Import(iri) => Self::Import(ImportEntry::new(iri)),
             Event::OntologyAnnotation(annotation) => {
                 Self::OntologyAnnotation(annotation)
             },
