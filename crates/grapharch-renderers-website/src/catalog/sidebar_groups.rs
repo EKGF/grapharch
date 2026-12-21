@@ -4,7 +4,7 @@
 //! part) is a titled group. A flat set of pages has no heading at all.
 use {
     super::Catalog,
-    crate::sidebar_tree::{SidebarLink, group, list},
+    crate::sidebar_tree::{GroupPlace, SidebarLink, group, list},
     anyhow::Result,
     oxrdf::NamedNode,
     std::collections::HashSet,
@@ -52,7 +52,13 @@ impl Catalog {
             .anchor(prefix);
             let items =
                 self.nav_items(Some(&page.id), active, prefix, &ancestors);
-            groups.push_str(&group(&heading, &page.navigation_label, &items));
+            groups.push_str(&group(
+                page.id.as_str(),
+                GroupPlace::after(&groups),
+                &heading,
+                &page.navigation_label,
+                &items,
+            ));
         }
         let loose = if loose.is_empty() {
             String::new()

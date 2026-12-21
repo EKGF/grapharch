@@ -162,11 +162,44 @@ pub(super) fn label(text: &str) -> String {
     esc(text).replace('/', "/<wbr>").replace('-', "-<wbr>")
 }
 
-/// One titled group: the heading every sidebar uses, over its tree.
-pub(super) fn group(heading: &str, label: &str, items: &str) -> String {
+/// Where a titled group stands among the groups of its sidebar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum GroupPlace {
+    /// The first group of the sidebar, its top level.
+    First,
+    Later,
+}
+
+impl GroupPlace {
+    /// The place of the group that follows `rendered` groups.
+    pub(super) fn after(rendered: &str) -> Self {
+        if rendered.is_empty() {
+            Self::First
+        } else {
+            Self::Later
+        }
+    }
+}
+
+/// One titled group: the heading every sidebar uses, over its tree. The
+/// group is a branch like the others, with its state kept by `id`. It starts
+/// collapsed, except the first group and the group of the current page, so
+/// that no reader lands on a page whose entry is hidden.
+pub(super) fn group(
+    id: &str,
+    place: GroupPlace,
+    heading: &str,
+    label: &str,
+    items: &str,
+) -> String {
+    let current = |html: &str| html.contains(" aria-current=\"");
+    let open = place == GroupPlace::First || current(heading) || current(items);
     format!(
-        "<div class=\"sidebar-group\">{}<nav aria-label=\"{}\">{}</nav></div>",
-        self::heading(heading),
+        "<details class=\"sidebar-group\" data-id=\"{}\"{}><summary \
+         class=\"sidebar-heading\">{heading}</summary><nav \
+         aria-label=\"{}\">{}</nav></details>",
+        esc(id),
+        if open { " open" } else { "" },
         esc(label),
         list(items)
     )

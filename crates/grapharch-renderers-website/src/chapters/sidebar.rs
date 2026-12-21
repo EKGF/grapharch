@@ -3,7 +3,7 @@
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
     super::Chapters,
-    crate::sidebar_tree::{Current, Note, SidebarLink, group},
+    crate::sidebar_tree::{Current, GroupPlace, Note, SidebarLink, group},
     anyhow::{Result, ensure},
     grapharch_render_engine::markup::html_escape as esc,
     std::collections::BTreeSet,
@@ -112,7 +112,13 @@ impl Chapters {
                 note:    None,
             }
             .anchor(prefix);
-            groups.push_str(&group(&heading, &section.label, &items));
+            groups.push_str(&group(
+                index,
+                GroupPlace::after(&groups),
+                &heading,
+                &section.label,
+                &items,
+            ));
         }
         Ok(format!(
             "<div class=\"section-sidebar\" data-section=\"{}\">{groups}</div>",
