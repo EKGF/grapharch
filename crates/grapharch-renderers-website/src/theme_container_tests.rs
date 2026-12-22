@@ -175,3 +175,26 @@ fn the_documentation_mark_overhangs_only_where_it_has_room() {
     let before = DOCUMENTATION[..at].trim_end();
     assert!(before.ends_with("@media(min-width:100em){"));
 }
+
+#[test]
+fn the_ekgf_site_mark_overhangs_only_where_it_has_room() {
+    let mark = ".repository-controls .identity-mark[data-edge-anchored]";
+    for (name, css) in [("ekgf_site.css", SITE), ("container", CONTAINER)] {
+        let mut rules = css.match_indices(mark);
+        let (at, _) = rules.next().expect(name);
+        assert!(
+            rules.next().is_none(),
+            "{name} has one overhang rule"
+        );
+        let query = css[..at].rfind("@media").expect(name);
+        let query = &css[query..at];
+        assert!(
+            query.starts_with("@media(min-width:100em){"),
+            "{name}"
+        );
+        assert!(
+            !query.contains('}'),
+            "{name}: the rule left its query"
+        );
+    }
+}

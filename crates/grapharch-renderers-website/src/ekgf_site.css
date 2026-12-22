@@ -25,8 +25,10 @@ body.ekgf-site{--ink:#333;--muted:#62626d;--accent:#4051b5;font-family:Roboto,Ar
 .ekgf-site .repository-controls .identity-mark img{display:block;width:auto;height:var(--identity-mark-height)}
 /* The mark overhangs the header's edge by its ga:edgeAnchor share; in this
    one-row header the overhang is taken from the controls' column instead of
-   shifting the mark away from them, so the controls keep ekgf.org's gap. */
-@media(min-width:1440px){html body.ekgf-site .repository-controls .identity-mark[data-edge-anchored][style*="--mark-aspect"]{transform:none;margin-right:calc(-1 * (1 - var(--edge-anchor)) * var(--mark-aspect) * var(--identity-mark-height))}}
+   shifting the mark away from them, so the controls keep ekgf.org's gap.
+   The overhang (77px) is wider than the gutter, so until 100em the whole
+   mark ends on the header's edge instead. */
+@media(min-width:100em){html body.ekgf-site .repository-controls .identity-mark[data-edge-anchored][style*="--mark-aspect"]{transform:none;margin-right:calc(-1 * (1 - var(--edge-anchor)) * var(--mark-aspect) * var(--identity-mark-height))}}
 @media(min-width:1050px){.ekgf-site .repository-controls .identity-marks{display:flex;align-items:center}}
 
 /* The footer's content sits in the shared container, its text on line A as
