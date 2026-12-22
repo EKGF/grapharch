@@ -164,3 +164,14 @@ fn project_breadcrumbs_start_on_the_same_line_as_the_introduction() {
          var(--site-container-inset);"
     ));
 }
+
+#[test]
+fn the_documentation_mark_overhangs_only_where_it_has_room() {
+    let overhang = ".documentation-identity-row \
+                    .identity-mark[data-edge-anchored]{transform:";
+    assert_eq!(DOCUMENTATION.matches(overhang).count(), 1);
+    assert!(
+        DOCUMENTATION
+            .contains(&format!("@media(min-width:100em){{\n{overhang}"))
+    );
+}
