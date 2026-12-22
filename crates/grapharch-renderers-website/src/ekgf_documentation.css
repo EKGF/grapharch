@@ -101,9 +101,13 @@ html body.ekgf-documentation{--grid-width:var(--grid-max);--documentation-gutter
 .documentation-identity-row .brand-identity[data-edge-anchored]{margin-left:calc(-1 * (1 - var(--edge-anchor)) * (1.875rem + 0.5rem))}
 }
 /* The partner mark overhangs the shared reading edge only when the viewport
-   has room. Draw the rule at the same gutter on landing and reading pages. */
-@media(min-width:1440px){
+   has room. Its overhang (39.5% of its 251px, 276px from 100em) is wider than
+   the gutter, so until 100em the whole mark ends on the edge instead. */
+@media(min-width:100em){
 .documentation-identity-row .identity-mark[data-edge-anchored]{transform:translateX(calc((1 - var(--edge-anchor)) * 100%))}
+}
+/* Draw the rule at the same gutter on landing and reading pages. */
+@media(min-width:1440px){
 html body.ekgf-documentation[data-content-edge-rule]>:is(.site-layout,.project-layout){position:relative}
 html body.ekgf-documentation[data-content-edge-rule]>.site-layout>.page-outline{padding-inline-end:1rem}
 html body.ekgf-documentation[data-content-edge-rule]>:is(.site-layout,.project-layout)::after{content:"";position:absolute;inset-block:0;right:var(--documentation-gutter);border-right:1px solid var(--line);pointer-events:none}
