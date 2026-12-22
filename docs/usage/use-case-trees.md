@@ -84,12 +84,19 @@ The pages read the terms the EKGF ontologies have now:
 | outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or `story:contributesTo` |
 | inputs and outputs of a story | `story:hasInputConcept` and `story:hasOutputConcept`, each a usage that names its data element with `concept:hasConcept`; an input is optional unless it states `story:isMandatory true` |
 | a data element a use case uses | `concept:usedInUseCase` |
-| the state of a use case or story | `lifecycle:inState` |
+| who or what provides a story | `story:providedBy` on the story |
+| the state of a use case or story | `lifecycle:inState`, with a `lifecycle:StateTransition` whose `lifecycle:currentState` is the state |
+| the datasets of a scenario | `sbe:dataset` on the state it is given and the state that follows |
 | scenarios | the terms of `specification-by-example#` |
 
 A term these ontologies no longer have, such as `uc:isPartOf` or
-`story:hasPersona`, has no effect. Each file that uses one is reported, with
+`story:hasPersona`, has no effect, and neither has a current one in a place
+it does not have, such as `story:providedBy` on an input or `lifecycle:inState`
+directly with a state. Each file that uses one is reported, with
 the term that replaced it: the first 500 by name, the others as a number.
+
+**Dependencies** come from `uc:usedIn` alone. What provides a story is shown
+on the story, and does not make one use case depend on another.
 
 ### Routes
 
@@ -128,7 +135,7 @@ The sidebar lists every use case with its stereotype and the number of use
 cases directly beneath it.
 
 **Lifecycle** appears with a number of states only when the use case states
-its current one, with `lifecycle:inState`. **Quality** counts checks that the
+its current one. **Quality** counts checks that the
 RDF answers, such as whether each story names a persona or has a query. It is
 not a judgement of the content.
 
@@ -157,7 +164,7 @@ None of these stops the build.
 | `use-case-without-description`, `story-without-description` | it has no description, or one that only says to-do |
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
 | `use-case-unknown-stereotype` | no collected file describes the stereotype, so its name is made from its IRI |
-| `use-case-retired-term` | a file uses terms the EKGF ontologies no longer have; the issue names each one's replacement |
+| `use-case-retired-term` | a file uses terms the EKGF ontologies no longer have, or have in another place; the issue names each one's replacement |
 | `use-case-slug-collision` | another use case or story has the same route |
 | `use-case-unknown-parent` | it is part of something no collected file defines |
 | `use-case-parent-cycle`, `use-case-several-parents` | one parent is used, so that the tree stays a tree |

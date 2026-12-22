@@ -411,17 +411,15 @@ impl CaseBody<'_> {
             }
             writeln!(
                 body,
-                "### {title}\n\n| Use case | Stated | Stories that take input \
-                 |\n| --- | --- | --- |"
+                "### {title}\n\n| Use case | Description |\n| --- | --- |"
             )?;
             let dependencies: Vec<_> = dependencies.iter().collect(); // bounded: one use case's contents.
-            rows(body, &dependencies, |body, (iri, dependency)| {
+            rows(body, &dependencies, |body, iri| {
                 writeln!(
                     body,
-                    "| {} | {} | {} |",
+                    "| {} | {} |",
                     self.site.name(iri, route),
-                    if dependency.stated { "Yes" } else { "—" },
-                    self.site.names(&dependency.stories, route)
+                    self.site.summary(iri)
                 )?;
                 Ok(())
             })?;

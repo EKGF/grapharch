@@ -13,8 +13,9 @@
   story:playedBy <https://harbour.example/id/harbour-master> ;
   story:contributesTo <https://harbour.example/id/no-waiting> ;
   story:hasInputConcept [ a story:StoryInput ; story:isMandatory true ;
-    concept:hasConcept <https://harbour.example/id/vessel-name> ;
-    story:providedBy <https://harbour.example/id/move-vessel> ] ;
+    concept:hasConcept <https://harbour.example/id/vessel-name> ] ;
   story:hasOutputConcept [ a story:StoryOutput ;
     concept:hasConcept <https://harbour.example/id/berth-name> ] ;
+  story:providedBy <https://harbour.example/id/quay-office> ;
   story:implementedBy <https://harbour.example/id/list-free-berths-sparql> .
+<https://harbour.example/id/quay-office> rdfs:label "Quay office" .

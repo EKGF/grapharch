@@ -66,6 +66,10 @@ impl StoryBody<'_> {
                 site.names(facts.nodes(iri, STORY_PERSONA), route),
             ),
             ("Outcome", site.names(outcomes(facts, iri), route)),
+            (
+                "Provided by",
+                site.names(facts.nodes(iri, STORY_PROVIDED_BY), route),
+            ),
             ("Status", status(site, iri)),
             (
                 "Kind",
@@ -126,8 +130,7 @@ impl StoryBody<'_> {
         }
         writeln!(
             body,
-            "### {title}\n\n| Data element | Needed | Provided by |\n| --- | \
-             --- | --- |"
+            "### {title}\n\n| Data element | Needed |\n| --- | --- |"
         )?;
         for parameter in parameters {
             // An input that does not say it is mandatory is optional.
@@ -143,13 +146,11 @@ impl StoryBody<'_> {
             };
             writeln!(
                 body,
-                "| {} | {needed} | {} |",
+                "| {} | {needed} |",
                 element(facts, parameter).map_or_else(
                     || "—".to_owned(),
                     |element| self.site.name(element, route)
-                ),
-                self.site
-                    .names(facts.nodes(parameter, STORY_PROVIDED_BY), route)
+                )
             )?;
         }
         body.push('\n');

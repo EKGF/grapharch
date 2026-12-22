@@ -32,7 +32,7 @@ use {
             STORY_INPUT,
             STORY_OUTPUT,
             STORY_PERSONA,
-            STORY_PROVIDED_BY,
+            THEN,
             UC_USED_IN,
             WORKFLOW,
         },
@@ -59,15 +59,6 @@ pub(super) struct ElementUse {
     pub(super) outputs: Vec<NamedNode>,
 }
 
-/// Why one use case depends on another.
-#[derive(Default)]
-pub(super) struct Dependency {
-    /// A `uc:usedIn` states it.
-    pub(super) stated:  bool,
-    // bounded: the stories that take input from the other's stories.
-    pub(super) stories: BTreeSet<NamedNode>,
-}
-
 /// One state of the lifecycle a use case follows.
 pub(super) struct State {
     pub(super) iri:     NamedNode,
@@ -87,8 +78,8 @@ pub(super) struct Contents {
     pub(super) sets:       BTreeSet<NamedNode>,
     pub(super) profiles:   BTreeSet<NamedNode>,
     /// Use cases this one uses, and that use this one.
-    pub(super) uses:       BTreeMap<NamedNode, Dependency>,
-    pub(super) used_by:    BTreeMap<NamedNode, Dependency>,
+    pub(super) uses:       BTreeSet<NamedNode>,
+    pub(super) used_by:    BTreeSet<NamedNode>,
     /// The states of its lifecycle, in order, when one of them is current.
     pub(super) states:     Vec<State>,
     pub(super) defined_in: Vec<NamedNode>,
@@ -107,7 +98,7 @@ impl Contents {
         for story in
             case.stories.iter().filter_map(|iri| model.stories.get(iri))
         {
-            contents.story(facts, model, case, story);
+            contents.story(facts, story);
         }
         contents.dependencies(facts, model, case);
         contents
@@ -153,13 +144,7 @@ impl Contents {
         }
     }
 
-    fn story(
-        &mut self,
-        facts: &Facts,
-        model: &Model,
-        case: &UseCase,
-        story: &Story,
-    ) {
+    fn story(&mut self, facts: &Facts, story: &Story) {
         let iri = &story.iri;
         for outcome in outcomes(facts, iri) {
             self.outcomes
@@ -177,8 +162,12 @@ impl Contents {
         }
         for scenario in facts.nodes(iri, HAS_SCENARIO) {
             self.scenarios.push((iri.clone(), scenario.clone()));
-            for given in facts.nodes(scenario, GIVEN) {
-                for dataset in facts.nodes(given, SCENARIO_DATASET) {
+            // The state before the request and the one after it.
+            for state in facts
+                .nodes(scenario, GIVEN)
+                .chain(facts.nodes(scenario, THEN))
+            {
+                for dataset in facts.nodes(state, SCENARIO_DATASET) {
                     let stories = &mut self
                         .datasets
                         .entry(dataset.clone())
@@ -213,39 +202,20 @@ impl Contents {
                     .push(iri.clone());
             }
         }
-        for provider in providers(facts, iri) {
-            if let Some(provider) = model.stories.get(provider) &&
-                !provider.use_cases.contains(&case.iri)
-            {
-                self.uses
-                    .entry(provider.use_case.clone())
-                    .or_default()
-                    .stories
-                    .insert(iri.clone());
-            }
-        }
-        for consumer in consumers(facts, iri) {
-            if let Some(consumer) = model.stories.get(consumer) &&
-                !consumer.use_cases.contains(&case.iri)
-            {
-                self.used_by
-                    .entry(consumer.use_case.clone())
-                    .or_default()
-                    .stories
-                    .insert(consumer.iri.clone());
-            }
-        }
     }
 
+    /// The use cases that `uc:usedIn` links this one to. Nothing a story
+    /// states makes one use case depend on another: what provides a story is
+    /// not thereby a story of another use case.
     fn dependencies(&mut self, facts: &Facts, model: &Model, case: &UseCase) {
         for user in facts.nodes(&case.iri, UC_USED_IN) {
             if model.cases.contains_key(user) {
-                self.used_by.entry(user.clone()).or_default().stated = true;
+                self.used_by.insert(user.clone());
             }
         }
         for used in facts.naming(UC_USED_IN, &case.iri) {
             if model.cases.contains_key(used) {
-                self.uses.entry(used.clone()).or_default().stated = true;
+                self.uses.insert(used.clone());
             }
         }
     }
@@ -270,29 +240,6 @@ pub(super) fn implementations<'a>(
     facts.nodes(story, STORY_IMPLEMENTED_BY).collect() // bounded: one story's facts.
 }
 
-/// The stories whose output a story takes as input.
-fn providers<'a>(
-    facts: &'a Facts,
-    story: &NamedNode,
-) -> BTreeSet<&'a NamedNode> {
-    facts
-        .nodes(story, STORY_INPUT)
-        .flat_map(|input| facts.nodes(input, STORY_PROVIDED_BY))
-        .collect() // bounded: one story's facts.
-}
-
-/// The stories that take a story's output as input.
-fn consumers<'a>(
-    facts: &'a Facts,
-    story: &NamedNode,
-) -> BTreeSet<&'a NamedNode> {
-    facts
-        .naming(STORY_PROVIDED_BY, story)
-        .iter()
-        .flat_map(|input| facts.naming(STORY_INPUT, input))
-        .collect() // bounded: the stories of the website.
-}
-
 /// The data element one story input or output names.
 pub(super) fn element<'a>(
     facts: &'a Facts,
@@ -314,21 +261,15 @@ fn elements(
         .collect() // bounded: one story's facts.
 }
 
-/// The states a use case or story is in now.
+/// The states a use case or story is in now: what it is in is the occurrence
+/// of entering a state, which names the state.
 pub(super) fn current_states<'a>(
     facts: &'a Facts,
     iri: &NamedNode,
 ) -> BTreeSet<&'a NamedNode> {
     facts
         .nodes(iri, IN_STATE)
-        .flat_map(|state| {
-            let mut states =
-                facts.nodes(state, CURRENT_STATE).collect::<Vec<_>>(); // bounded: one resource's facts.
-            if states.is_empty() {
-                states.push(state);
-            }
-            states
-        })
+        .flat_map(|entered| facts.nodes(entered, CURRENT_STATE))
         .collect() // bounded: one resource's facts.
 }
 
