@@ -162,17 +162,19 @@ pub(super) fn label(text: &str) -> String {
     esc(text).replace('/', "/<wbr>").replace('-', "-<wbr>")
 }
 
-/// Where a titled group stands among the groups of its sidebar.
+/// Where a titled group stands in its sidebar.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum GroupPlace {
-    /// The first group of the sidebar, its top level.
+    /// The top level of the sidebar: its first group, with no untitled
+    /// items above it.
     First,
     Later,
 }
 
 impl GroupPlace {
-    /// The place of the group that follows `rendered` groups.
-    pub(super) fn after(rendered: &str) -> Self {
+    /// The place of the group that follows `rendered`, the untitled items
+    /// and groups above it.
+    pub(super) fn beneath(rendered: &str) -> Self {
         if rendered.is_empty() {
             Self::First
         } else {
@@ -183,7 +185,7 @@ impl GroupPlace {
 
 /// One titled group: the heading every sidebar uses, over its tree. The
 /// group is a branch like the others, with its state kept by `id`. It starts
-/// collapsed, except the first group and the group of the current page, so
+/// collapsed, except the top-level group and the group of the current page, so
 /// that no reader lands on a page whose entry is hidden.
 pub(super) fn group(
     id: &str,
