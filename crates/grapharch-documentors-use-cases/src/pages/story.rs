@@ -14,14 +14,10 @@ use {
             DEFINED_IN,
             GIVEN,
             HAS_SCENARIO,
-            KEY,
-            MANDATORY,
-            OPTIONAL,
             QUERY_FLAVOR,
             SCENARIO_DATASET,
-            STORY_IN_CONCEPT,
             STORY_INPUT,
-            STORY_OUT_CONCEPT,
+            STORY_MANDATORY,
             STORY_OUTPUT,
             STORY_PERSONA,
             STORY_PROVIDED_BY,
@@ -85,13 +81,8 @@ impl StoryBody<'_> {
             }
         }
         body.push('\n');
-        self.parameters(&mut body, "Inputs", STORY_INPUT, STORY_IN_CONCEPT)?;
-        self.parameters(
-            &mut body,
-            "Outputs",
-            STORY_OUTPUT,
-            STORY_OUT_CONCEPT,
-        )?;
+        self.parameters(&mut body, "Inputs", STORY_INPUT)?;
+        self.parameters(&mut body, "Outputs", STORY_OUTPUT)?;
         self.scenarios(&mut body)?;
         self.query(&mut body)?;
         for (path, text) in self.notes {
@@ -126,14 +117,11 @@ impl StoryBody<'_> {
         body: &mut String,
         title: &str,
         property: &str,
-        concepts: &str,
     ) -> Result<()> {
         let (facts, route) = (self.site.facts, &self.story.route);
         let parameters: Vec<&NamedNode> =
             facts.nodes(&self.story.iri, property).collect(); // bounded: one story's facts.
-        let direct: Vec<&NamedNode> =
-            facts.nodes(&self.story.iri, concepts).collect(); // bounded: one story's facts.
-        if parameters.is_empty() && direct.is_empty() {
+        if parameters.is_empty() {
             return Ok(());
         }
         writeln!(
@@ -142,12 +130,16 @@ impl StoryBody<'_> {
              --- | --- |"
         )?;
         for parameter in parameters {
-            let needed = if facts.is_a(parameter, MANDATORY) {
-                "Yes"
-            } else if facts.is_a(parameter, OPTIONAL) {
-                "Optional"
-            } else {
+            // An input that does not say it is mandatory is optional.
+            let needed = if property != STORY_INPUT {
                 "—"
+            } else if facts
+                .text(parameter, STORY_MANDATORY)
+                .is_some_and(|value| matches!(value, "true" | "1"))
+            {
+                "Yes"
+            } else {
+                "Optional"
             };
             writeln!(
                 body,
@@ -158,13 +150,6 @@ impl StoryBody<'_> {
                 ),
                 self.site
                     .names(facts.nodes(parameter, STORY_PROVIDED_BY), route)
-            )?;
-        }
-        for concept in direct {
-            writeln!(
-                body,
-                "| {} | — | — |",
-                self.site.name(concept, route)
             )?;
         }
         body.push('\n');
@@ -220,8 +205,7 @@ impl StoryBody<'_> {
             let name = facts
                 .nodes(value, CONCEPT)
                 .next()
-                .map(|concept| self.site.name(concept, route))
-                .or_else(|| facts.text(value, KEY).map(code));
+                .map(|concept| self.site.name(concept, route));
             let given = facts.terms(value, VALUE).iter().map(|term| {
                 match term {
                     Term::NamedNode(iri) => {

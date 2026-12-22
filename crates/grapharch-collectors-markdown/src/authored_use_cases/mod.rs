@@ -157,7 +157,7 @@ impl Collector for AuthoredUseCase {
                 stream.write(quad).await?;
             }
             for (predicate, references) in
-                [("isPartOf", parent), ("isUsedIn", metadata.usage)]
+                [("partOf", parent), ("usedIn", metadata.usage)]
             {
                 for reference in references {
                     let id = paths::resolve(&self.id, &reference)?;

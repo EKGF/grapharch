@@ -1,3 +1,4 @@
+mod claimed_files;
 mod decisions;
 mod footer;
 mod metadata;
@@ -292,6 +293,7 @@ impl Catalog {
         catalog.chapters = std::sync::Arc::new(
             super::chapters::Chapters::read(plan, &catalog.pages).await?,
         );
+        claimed_files::read(plan, &mut catalog).await?;
         references::read(plan, &mut catalog).await?;
         repository_sections::read(plan, &mut catalog).await?;
         catalog.rustdoc = super::rustdoc::Index::read(plan, &catalog).await?;

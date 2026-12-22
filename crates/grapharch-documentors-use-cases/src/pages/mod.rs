@@ -8,6 +8,7 @@ mod model;
 mod part;
 mod printed;
 mod quality;
+mod retired;
 mod routes;
 mod site;
 mod story;

@@ -1,7 +1,13 @@
 //! The Markdown of each part of a use case.
 use {
     super::{
-        contents::{Contents, Stated, implementations, outcomes},
+        contents::{
+            Contents,
+            Stated,
+            current_states,
+            implementations,
+            outcomes,
+        },
         issues::{Issues, Problem},
         model::{Model, UseCase},
         part::Part,
@@ -9,7 +15,7 @@ use {
         site::{Site, link},
         text::cell,
         tree::Neighborhood,
-        vocabulary::{COMPANION, HAS_SCENARIO, STATUS, STORY_PERSONA},
+        vocabulary::{COMPANION, HAS_SCENARIO, STORY_PERSONA},
     },
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
@@ -259,7 +265,7 @@ impl CaseBody<'_> {
                 "| {} | {} | {} |",
                 self.site.name(iri, route),
                 self.site.summary(iri),
-                if stated.stories.is_empty() {
+                if stated.by_case && stated.stories.is_empty() {
                     "The use case itself".to_owned()
                 } else {
                     self.site.names(&stated.stories, route)
@@ -502,7 +508,7 @@ pub(super) fn files<'a>(
 }
 
 pub(super) fn status(site: &Site<'_>, story: &NamedNode) -> String {
-    site.names(site.facts.nodes(story, STATUS), "")
+    site.names(current_states(site.facts, story), "")
 }
 
 /// Write one table row per item, or count those beyond [`MAX_ROWS`].

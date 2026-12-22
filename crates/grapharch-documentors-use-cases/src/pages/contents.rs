@@ -6,40 +6,33 @@ use {
         model::{Model, Story, UseCase},
         vocabulary::{
             CONCEPT,
+            CONCEPT_USED_IN,
             CONFORMS_TO,
             CURRENT_STATE,
-            DATASETS,
+            DATA_ELEMENT,
+            DATASET,
             DEFINED_IN,
             GIVEN,
+            HAS_OUTCOME,
             HAS_SCENARIO,
             IN_LIFECYCLE,
             IN_STATE,
+            INVOLVED_PERSONA,
+            INVOLVEMENT_USE_CASE,
+            LIFECYCLE_STATE,
             ORDER,
             OUTCOME_TARGET,
             OUTCOME_USE_CASE,
+            OWNS_CONCEPTS,
+            PERSONA_INVOLVED,
+            PERSONA_PART_OF,
             SCENARIO_DATASET,
-            STATES,
             STORY_CONTRIBUTES,
             STORY_IMPLEMENTED_BY,
-            STORY_IMPLEMENTS,
-            STORY_IN_CONCEPT,
             STORY_INPUT,
-            STORY_OUT_CONCEPT,
-            STORY_OUTCOME,
             STORY_OUTPUT,
             STORY_PERSONA,
             STORY_PROVIDED_BY,
-            STORY_USAGE,
-            UC_CONCEPT,
-            UC_CONCEPT_OF,
-            UC_INVOLVED_IN,
-            UC_LIFECYCLE_ORDER,
-            UC_LIFECYCLE_STATE,
-            UC_OUTCOME,
-            UC_OUTCOME_LINK,
-            UC_OWNS,
-            UC_PERSONA,
-            UC_USED_BY,
             UC_USED_IN,
             WORKFLOW,
         },
@@ -69,7 +62,7 @@ pub(super) struct ElementUse {
 /// Why one use case depends on another.
 #[derive(Default)]
 pub(super) struct Dependency {
-    /// A `uc:isUsedIn` states it.
+    /// A `uc:usedIn` states it.
     pub(super) stated:  bool,
     // bounded: the stories that take input from the other's stories.
     pub(super) stories: BTreeSet<NamedNode>,
@@ -104,7 +97,7 @@ pub(super) struct Contents {
 impl Contents {
     pub(super) fn of(facts: &Facts, model: &Model, case: &UseCase) -> Self {
         let mut contents = Self {
-            sets: facts.nodes(&case.iri, UC_OWNS).cloned().collect(),
+            sets: facts.nodes(&case.iri, OWNS_CONCEPTS).cloned().collect(),
             profiles: facts.nodes(&case.iri, CONFORMS_TO).cloned().collect(),
             states: states(facts, &case.iri),
             defined_in: facts.nodes(&case.iri, DEFINED_IN).cloned().collect(),
@@ -124,38 +117,38 @@ impl Contents {
     /// attach to it.
     fn stated(&mut self, facts: &Facts, case: &UseCase) {
         let iri = &case.iri;
-        let mut outcomes: Vec<&NamedNode> =
-            facts.nodes(iri, UC_OUTCOME).collect(); // bounded: see the type.
-        for link in facts.nodes(iri, UC_OUTCOME_LINK) {
-            outcomes.extend(facts.nodes(link, OUTCOME_TARGET));
-        }
-        for link in facts.naming(OUTCOME_USE_CASE, iri) {
-            let mut targets = facts.nodes(link, OUTCOME_TARGET).peekable();
-            if targets.peek().is_none() {
-                outcomes.push(link);
-            }
-            outcomes.extend(targets);
-        }
+        let outcomes = facts.nodes(iri, HAS_OUTCOME).chain(
+            facts
+                .naming(OUTCOME_USE_CASE, iri)
+                .iter()
+                .flat_map(|link| facts.nodes(link, OUTCOME_TARGET)),
+        );
         for outcome in outcomes {
             self.outcomes.entry(outcome.clone()).or_default().by_case = true;
         }
-        for persona in facts
-            .nodes(iri, UC_PERSONA)
-            .chain(facts.naming(UC_INVOLVED_IN, iri))
-        {
+        let personas = facts.naming(PERSONA_INVOLVED, iri).iter().chain(
+            facts
+                .naming(INVOLVEMENT_USE_CASE, iri)
+                .iter()
+                .flat_map(|link| facts.nodes(link, INVOLVED_PERSONA)),
+        );
+        for persona in personas {
             self.personas.entry(persona.clone()).or_default().by_case = true;
         }
-        for element in facts
-            .nodes(iri, UC_CONCEPT)
-            .chain(facts.naming(UC_CONCEPT_OF, iri))
-        {
+        // Owning a persona does not say that the use case involves it.
+        for persona in facts.naming(PERSONA_PART_OF, iri) {
+            self.personas.entry(persona.clone()).or_default();
+        }
+        for element in facts.naming(CONCEPT_USED_IN, iri) {
             self.elements.entry(element.clone()).or_default().by_case = true;
         }
         for used in facts.naming(UC_USED_IN, iri) {
-            if DATASETS.iter().any(|class| facts.is_a(used, class)) {
+            if facts.is_a(used, DATASET) {
                 self.datasets.entry(used.clone()).or_default().by_case = true;
             } else if facts.is_a(used, WORKFLOW) {
                 self.workflows.entry(used.clone()).or_default().by_case = true;
+            } else if facts.is_a(used, DATA_ELEMENT) {
+                self.elements.entry(used.clone()).or_default().by_case = true;
             }
         }
     }
@@ -197,14 +190,14 @@ impl Contents {
                 }
             }
         }
-        for element in elements(facts, iri, STORY_INPUT, STORY_IN_CONCEPT) {
+        for element in elements(facts, iri, STORY_INPUT) {
             self.elements
                 .entry(element)
                 .or_default()
                 .inputs
                 .push(iri.clone());
         }
-        for element in elements(facts, iri, STORY_OUTPUT, STORY_OUT_CONCEPT) {
+        for element in elements(facts, iri, STORY_OUTPUT) {
             self.elements
                 .entry(element)
                 .or_default()
@@ -245,12 +238,12 @@ impl Contents {
     }
 
     fn dependencies(&mut self, facts: &Facts, model: &Model, case: &UseCase) {
-        for user in facts.nodes(&case.iri, UC_USED_BY) {
+        for user in facts.nodes(&case.iri, UC_USED_IN) {
             if model.cases.contains_key(user) {
                 self.used_by.entry(user.clone()).or_default().stated = true;
             }
         }
-        for used in facts.naming(UC_USED_BY, &case.iri) {
+        for used in facts.naming(UC_USED_IN, &case.iri) {
             if model.cases.contains_key(used) {
                 self.uses.entry(used.clone()).or_default().stated = true;
             }
@@ -264,7 +257,7 @@ pub(super) fn outcomes<'a>(
     story: &NamedNode,
 ) -> BTreeSet<&'a NamedNode> {
     facts
-        .nodes(story, STORY_OUTCOME)
+        .nodes(story, HAS_OUTCOME)
         .chain(facts.nodes(story, STORY_CONTRIBUTES))
         .collect() // bounded: one story's facts.
 }
@@ -274,10 +267,7 @@ pub(super) fn implementations<'a>(
     facts: &'a Facts,
     story: &NamedNode,
 ) -> BTreeSet<&'a NamedNode> {
-    facts
-        .nodes(story, STORY_IMPLEMENTED_BY)
-        .chain(facts.naming(STORY_IMPLEMENTS, story))
-        .collect() // bounded: one story's facts.
+    facts.nodes(story, STORY_IMPLEMENTED_BY).collect() // bounded: one story's facts.
 }
 
 /// The stories whose output a story takes as input.
@@ -308,11 +298,7 @@ pub(super) fn element<'a>(
     facts: &'a Facts,
     parameter: &NamedNode,
 ) -> Option<&'a NamedNode> {
-    facts.nodes(parameter, CONCEPT).next().or_else(|| {
-        facts
-            .nodes(parameter, STORY_USAGE)
-            .find_map(|usage| facts.nodes(usage, CONCEPT).next())
-    })
+    facts.nodes(parameter, CONCEPT).next()
 }
 
 /// The data elements of a story's inputs or outputs.
@@ -320,31 +306,36 @@ fn elements(
     facts: &Facts,
     story: &NamedNode,
     parameters: &str,
-    concepts: &str,
 ) -> BTreeSet<NamedNode> {
     facts
         .nodes(story, parameters)
         .filter_map(|parameter| element(facts, parameter))
-        .chain(facts.nodes(story, concepts))
         .cloned()
         .collect() // bounded: one story's facts.
 }
 
-/// The states of the lifecycle `case` is in, in order, with the current
-/// one marked; none when no current state is stated.
-fn states(facts: &Facts, case: &NamedNode) -> Vec<State> {
-    let current: BTreeSet<&NamedNode> = facts
-        .nodes(case, IN_STATE)
+/// The states a use case or story is in now.
+pub(super) fn current_states<'a>(
+    facts: &'a Facts,
+    iri: &NamedNode,
+) -> BTreeSet<&'a NamedNode> {
+    facts
+        .nodes(iri, IN_STATE)
         .flat_map(|state| {
             let mut states =
-                facts.nodes(state, CURRENT_STATE).collect::<Vec<_>>(); // bounded: one use case's facts.
+                facts.nodes(state, CURRENT_STATE).collect::<Vec<_>>(); // bounded: one resource's facts.
             if states.is_empty() {
                 states.push(state);
             }
             states
         })
-        .chain(facts.nodes(case, UC_LIFECYCLE_STATE))
-        .collect(); // bounded: one use case's facts.
+        .collect() // bounded: one resource's facts.
+}
+
+/// The states of the lifecycle `case` is in, in order, with the current
+/// one marked; none when no current state is stated.
+fn states(facts: &Facts, case: &NamedNode) -> Vec<State> {
+    let current = current_states(facts, case);
     if current.is_empty() {
         return Vec::new();
     }
@@ -352,12 +343,10 @@ fn states(facts: &Facts, case: &NamedNode) -> Vec<State> {
         .iter()
         .flat_map(|state| facts.nodes(state, IN_LIFECYCLE))
         .collect(); // bounded: one use case's facts.
-    // The states of the same lifecycle, when the current state names one;
-    // else those of the same class.
-    let mut states: Vec<&NamedNode> = STATES
+    // The states of the same lifecycle, when the current state names one.
+    let mut states: Vec<&NamedNode> = facts
+        .instances(LIFECYCLE_STATE)
         .iter()
-        .filter(|class| current.iter().any(|state| facts.is_a(state, class)))
-        .flat_map(|class| facts.instances(class))
         .filter(|state| {
             lifecycles.is_empty() ||
                 facts
@@ -370,9 +359,8 @@ fn states(facts: &Facts, case: &NamedNode) -> Vec<State> {
     states.dedup();
     states.sort_by_key(|state| {
         (
-            [ORDER, UC_LIFECYCLE_ORDER]
-                .iter()
-                .find_map(|order| facts.text(state, order))
+            facts
+                .text(state, ORDER)
                 .and_then(|order| order.trim().parse::<i64>().ok())
                 .unwrap_or(i64::MAX),
             facts.title(state),

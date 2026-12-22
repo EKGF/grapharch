@@ -173,7 +173,7 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
 async fn invalid_authored_relationships_fail_with_source_evidence() -> Result<()>
 {
     for (parent, expected) in [
-        ("/missing", "unresolved isPartOf"),
+        ("/missing", "unresolved partOf"),
         ("/child", "cycle"),
         (
             "..",

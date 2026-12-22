@@ -1,12 +1,12 @@
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
-@prefix api: <https://ekgf.org/ontology/api#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 <https://harbour.example/id/tides> a uc:UseCase ;
   uc:hasStereoType <https://harbour.example/id/stereotype-service> ;
-  api:slug "tides" ; rdfs:label "Tide tables" ;
-  uc:isPartOf <https://harbour.example/id/planning> .
+  annotation:slug "tides" ; rdfs:label "Tide tables" ;
+  uc:partOf <https://harbour.example/id/planning> .
 <https://harbour.example/id/moon> a uc:UseCase ;
   uc:hasStereoType <https://harbour.example/id/stereotype-service> ;
-  api:slug "moon" ; rdfs:label "Moon phases" ;
-  uc:isPartOf <https://harbour.example/id/tides> .
+  annotation:slug "moon" ; rdfs:label "Moon phases" ;
+  uc:partOf <https://harbour.example/id/tides> .

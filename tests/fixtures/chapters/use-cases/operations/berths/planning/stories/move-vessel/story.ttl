@@ -1,11 +1,10 @@
-@prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix story: <https://ekgf.org/ontology/story#> .
 @prefix impl: <https://ekgf.org/ontology/story-impl-sparql#> .
-@prefix api: <https://ekgf.org/ontology/api#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 <https://harbour.example/id/move-vessel> a story:Story ;
-  api:slug "move-vessel" ; rdfs:label "Move a vessel" ;
-  uc:usedIn <https://harbour.example/id/berths> ;
+  annotation:slug "move-vessel" ; rdfs:label "Move a vessel" ;
+  story:partOfUseCase <https://harbour.example/id/berths> ;
   story:implementedBy <https://harbour.example/id/move-vessel-sparql> .
 <https://harbour.example/id/move-vessel-sparql> a impl:UPDATE ; impl:fileName "absent.rq" .

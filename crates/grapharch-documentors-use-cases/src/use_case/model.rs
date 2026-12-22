@@ -5,8 +5,30 @@ use {
     std::collections::{BTreeMap, HashSet},
 };
 pub(super) const UC: &str = "https://ekgf.org/ontology/use-case#";
+/// What a use case states about others.
+const STATED: [(&str, &str); 2] = [
+    (
+        "https://ekgf.org/ontology/use-case#hasStereoType",
+        "ekg-use-case:hasStereoType",
+    ),
+    (
+        "https://ekgf.org/ontology/outcome#hasOutcome",
+        "ekg-outcome:hasOutcome",
+    ),
+];
+/// What others state about a use case.
+const STATED_ON_IT: [(&str, &str); 2] = [
+    (
+        "https://ekgf.org/ontology/persona#involvedInUseCase",
+        "ekg-persona:involvedInUseCase",
+    ),
+    (
+        "https://ekgf.org/ontology/concept#usedInUseCase",
+        "ekg-concept:usedInUseCase",
+    ),
+];
 pub(super) struct Related {
-    pub predicate:   String,
+    pub predicate:   &'static str,
     pub subject:     NamedNode,
     pub label:       String,
     pub description: String,
@@ -69,7 +91,22 @@ pub(super) async fn related(
     view: &RevisionView,
     id: &NamedNode,
 ) -> Result<Vec<Related>> {
-    let facts = view.pattern(&format!("{id} ?predicate ?target"), 0);
+    let facts = [
+        (format!("{id} ?predicate ?target"), 0, STATED),
+        (
+            format!("?target ?predicate {id}"),
+            3,
+            STATED_ON_IT,
+        ),
+    ]
+    .map(|(pattern, index, relations)| {
+        format!(
+            "{{ {} VALUES ?predicate {{ {} }} }}",
+            view.pattern(&pattern, index),
+            relations.map(|(iri, _)| format!("<{iri}>")).join(" ")
+        )
+    })
+    .join(" UNION ");
     let labels = view.pattern(
         "?target <http://www.w3.org/2000/01/rdf-schema#label> ?label",
         1,
@@ -81,10 +118,8 @@ pub(super) async fn related(
     let mut rows = dataset
         .select(format!(
             "SELECT DISTINCT ?predicate ?target ?label ?description WHERE {{ \
-             {facts} VALUES ?predicate {{ <{UC}hasStereoType> \
-             <{UC}involvesPersona> <{UC}hasOutcome> <{UC}usesConcept> }} \
-             OPTIONAL {{ {labels} {} }} OPTIONAL {{ {descriptions} {} }} }} \
-             ORDER BY ?predicate ?target LIMIT 513",
+             {facts} OPTIONAL {{ {labels} {} }} OPTIONAL {{ {descriptions} {} \
+             }} }} ORDER BY ?predicate ?target LIMIT 513",
             english("?label"),
             english("?description")
         ))
@@ -101,10 +136,16 @@ pub(super) async fn related(
         else {
             anyhow::bail!("use-case relation requires an IRI: {id}")
         };
+        let Some((_, name)) = STATED
+            .iter()
+            .chain(&STATED_ON_IT)
+            .find(|(iri, _)| *iri == predicate.as_str())
+        else {
+            anyhow::bail!("unexpected use-case relation: {predicate}")
+        };
         ensure!(
             !result.iter().any(|r: &Related| {
-                r.predicate == predicate.as_str().trim_start_matches(UC) &&
-                    &r.subject == target
+                r.predicate == *name && &r.subject == target
             }),
             "ambiguous related-resource labels or descriptions: {target}"
         );
@@ -127,7 +168,7 @@ pub(super) async fn related(
             "use-case related-resource text budget exceeded"
         );
         result.push(Related {
-            predicate: predicate.as_str().strip_prefix(UC).unwrap().into(),
+            predicate: name,
             subject: target.clone(),
             label: label.value().into(),
             description,
@@ -185,8 +226,8 @@ impl Tree {
         let mut rows = dataset
             .select(format!(
                 "SELECT DISTINCT ?subject ?predicate ?target WHERE {{ {typed} \
-                 {facts} VALUES ?predicate {{ <{UC}isPartOf> <{UC}isUsedIn> \
-                 }} }} ORDER BY ?subject ?predicate ?target LIMIT 65537"
+                 {facts} VALUES ?predicate {{ <{UC}partOf> <{UC}usedIn> }} }} \
+                 ORDER BY ?subject ?predicate ?target LIMIT 65537"
             ))
             .await?;
         let mut edges = 0;
@@ -216,7 +257,7 @@ impl Tree {
             let node = nodes
                 .get_mut(id)
                 .ok_or_else(|| anyhow::anyhow!("unknown use case: {id}"))?;
-            if predicate.as_str() == format!("{UC}isPartOf") {
+            if predicate.as_str() == format!("{UC}partOf") {
                 ensure!(
                     node.parent.is_none(),
                     "multiple ownership parents: {id}"

@@ -112,7 +112,7 @@ impl<'a> Site<'a> {
             model,
             elements,
             shown,
-            links: SourceLinks::read(view, project).await?,
+            links: SourceLinks::read_from_root(view, project).await?,
         })
     }
 

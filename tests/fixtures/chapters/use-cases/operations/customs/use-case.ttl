@@ -3,4 +3,4 @@
 
 <https://harbour.example/id/customs> a uc:UseCase ;
   rdfs:label "Customs Clearance" ;
-  uc:isPartOf <https://harbour.example/id/operations> .
+  uc:partOf <https://harbour.example/id/operations> .

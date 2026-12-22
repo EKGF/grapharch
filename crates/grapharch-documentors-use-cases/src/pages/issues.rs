@@ -12,6 +12,9 @@ use {
 
 /// Most issues of one kind that are listed; the rest are counted.
 const MAX_LISTED: usize = 50;
+/// Most files with retired terms that are named: each is a file to change,
+/// and the report has room for them.
+const MAX_RETIRED: usize = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Problem {
@@ -21,12 +24,15 @@ pub(super) enum Problem {
     SeveralParents,
     UnknownUser,
     NoStereotype,
+    UnknownStereotype,
     NoLabel,
     NoDescription,
     StoryNoDescription,
     StoryWithoutUseCase,
+    StorySeveralUseCases,
     UnknownStoryUseCase,
     DocumentLink,
+    RetiredTerm,
 }
 
 impl Problem {
@@ -38,12 +44,22 @@ impl Problem {
             Self::SeveralParents => "use-case-several-parents",
             Self::UnknownUser => "use-case-unknown-dependency",
             Self::NoStereotype => "use-case-without-stereotype",
+            Self::UnknownStereotype => "use-case-unknown-stereotype",
             Self::NoLabel => "use-case-without-label",
             Self::NoDescription => "use-case-without-description",
             Self::StoryNoDescription => "story-without-description",
             Self::StoryWithoutUseCase => "story-without-use-case",
+            Self::StorySeveralUseCases => "story-several-use-cases",
             Self::UnknownStoryUseCase => "story-unknown-use-case",
             Self::DocumentLink => "use-case-document-link",
+            Self::RetiredTerm => "use-case-retired-term",
+        }
+    }
+
+    fn most_listed(self) -> usize {
+        match self {
+            Self::RetiredTerm => MAX_RETIRED,
+            _ => MAX_LISTED,
         }
     }
 
@@ -52,36 +68,46 @@ impl Problem {
             Self::NoDescription |
             Self::StoryNoDescription |
             Self::NoStereotype |
-            Self::SeveralParents => Severity::Info,
+            Self::SeveralParents |
+            Self::StorySeveralUseCases => Severity::Info,
             _ => Severity::Warning,
         }
     }
 
     fn suggestion(self) -> &'static str {
         match self {
-            Self::SlugCollision => "Give each its own api:slug",
+            Self::SlugCollision => "Give each its own annotation:slug",
             Self::UnknownParent => {
-                "Collect the file that defines the parent, or correct \
-                 uc:isPartOf"
+                "Collect the file that defines the parent, or correct uc:partOf"
             },
-            Self::ParentCycle => "Remove one uc:isPartOf of the cycle",
-            Self::SeveralParents => "State one uc:isPartOf",
+            Self::ParentCycle => "Remove one uc:partOf of the cycle",
+            Self::SeveralParents => "State one uc:partOf",
             Self::UnknownUser => {
                 "Collect the file that defines the use case, or correct \
-                 uc:isUsedIn"
+                 uc:usedIn"
             },
             Self::NoStereotype => "Give the use case a uc:hasStereoType",
+            Self::UnknownStereotype => {
+                "Collect the file that defines the stereotype, or correct \
+                 uc:hasStereoType"
+            },
             Self::NoLabel => "Give it an rdfs:label",
             Self::NoDescription | Self::StoryNoDescription => {
                 "Describe it with annotation:markdownDescription or \
                  rdfs:comment"
             },
             Self::StoryWithoutUseCase => {
-                "Name the use case it belongs to with uc:usedIn"
+                "Name the use case it belongs to with story:partOfUseCase"
+            },
+            Self::StorySeveralUseCases => {
+                "State one story:partOfUseCase, and uc:usedIn for the others"
             },
             Self::UnknownStoryUseCase => {
                 "Collect the file that defines the use case, or correct \
-                 uc:usedIn"
+                 story:partOfUseCase"
+            },
+            Self::RetiredTerm => {
+                "Replace each term with the one named after it"
             },
             Self::DocumentLink => {
                 "Link to a file of the repository or a page of the website"
@@ -93,7 +119,7 @@ impl Problem {
 /// The issues found while the pages are written.
 #[derive(Default)]
 pub(super) struct Issues {
-    // bounded: MAX_LISTED per problem.
+    // bounded: `Problem::most_listed` per problem.
     found: BTreeMap<Problem, (Vec<(NamedNode, String)>, usize)>,
 }
 
@@ -106,7 +132,7 @@ impl Issues {
     ) {
         let (listed, count) = self.found.entry(problem).or_default();
         *count += 1;
-        if listed.len() < MAX_LISTED {
+        if listed.len() < problem.most_listed() {
             listed.push((about.clone(), message));
         }
     }
