@@ -4,7 +4,7 @@ use {
     super::{
         facts::Facts,
         model::{Model, UseCase},
-        outline::{brief, counted},
+        outline::{brief, counted, counts},
         routes::ROOT,
         site::link,
         text::cell,
@@ -24,10 +24,9 @@ pub(super) struct PrintedUseCases<'a> {
 impl PrintedUseCases<'_> {
     pub(super) fn markdown(&self) -> String {
         let mut body = format!(
-            "{} and {}, each use case beneath the one it is part of. The \
-             website documents each use case in full.\n\n",
-            counted(self.model.cases.len(), "use case", "use cases"),
-            counted(self.model.stories.len(), "story", "stories"),
+            "{}, each use case beneath the one it is part of. The website \
+             documents each use case in full.\n\n",
+            counts(self.model.cases.len(), self.model.stories.len()),
         );
         let mut pending: Vec<(usize, &NamedNode)> =
             self.model.roots.iter().rev().map(|iri| (0, iri)).collect(); // bounded: the use cases.

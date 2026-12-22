@@ -1,5 +1,8 @@
 /* A table whose rows are a tree. The first column is indented by level, with
-   a line for each level above it. */
+   a line for each level above it. Its page has no outline of headings, so
+   the table takes that column too, clear of the rule at the page's edge. */
+.site-layout:has(>.site-navigation):not(:has(>.page-outline)):has(>main>article>.ga-outline)>main{grid-column:2/-1}
+@media(min-width:1440px){html body[data-content-edge-rule] .site-layout:not(:has(>.page-outline))>main:has(>article>.ga-outline){padding-inline-end:1.5rem}}
 .ga-outline{container-type:inline-size;margin:1.5rem 0 2rem}
 .ga-outline .table-scroll{margin:0}
 .ga-outline table{--step:1.25rem;--indent:.5rem;font-size:.85rem;line-height:1.45}
@@ -18,7 +21,7 @@
 /* The page of the use case has the rest of a description. */
 .ga-outline td:nth-child(3) .ga-cell{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 @media print{.ga-outline td:nth-child(3) .ga-cell{display:block}}
-.ga-outline :is(th,td):last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ga-outline :is(th,td):nth-child(4){font-variant-numeric:tabular-nums;white-space:nowrap}
 @container (max-width:54rem){
 .ga-outline :is(th,td):first-child{min-width:13rem}
 .ga-outline td:nth-child(2){min-width:6.5rem;white-space:normal}

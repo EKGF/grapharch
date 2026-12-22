@@ -19,7 +19,15 @@ use {
     grapharch_core::{build_policy::BuildPolicy, dataset::Dataset},
     pdf_pages::PdfPages,
     scraper::{Html, Selector},
-    site_fixture::{build_in_place, page, prepare, table, tabs, texts},
+    site_fixture::{
+        build_in_place,
+        build_prepared,
+        page,
+        prepare,
+        table,
+        tabs,
+        texts,
+    },
     std::collections::BTreeSet,
 };
 
@@ -201,6 +209,39 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         texts(&story, ".repository-sidebar a[aria-current]"),
         ["Berth planning Service · 1"]
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn without_stories_the_table_does_not_mention_them() -> Result<()> {
+    let (root, source) = prepare("use-cases")?;
+    std::fs::remove_dir_all(source.join("operations/berths/planning/stories"))?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    let chapter = page(&site, "uc");
+    assert_eq!(texts(&chapter, ".ga-outline th"), [
+        "Use case",
+        "Stereotype",
+        "Description"
+    ]);
+    assert_eq!(
+        texts(&chapter, ".ga-outline tr:nth-child(2) td"),
+        [
+            "Level 2 Berth management",
+            "Area",
+            "Knows which vessel lies where."
+        ]
+    );
+    assert!(texts(&chapter, "main p").contains(
+        &"7 use cases, each use case beneath the one it is part of.".into()
+    ));
+    // The table takes the column an outline of headings would have.
+    let style = std::fs::read_to_string(site.join("style.css"))?;
+    assert!(texts(&chapter, ".page-outline").is_empty());
+    assert!(style.contains(
+        ".site-layout:has(>.site-navigation):not(:has(>.page-outline)):\
+         has(>main>article>.ga-outline)>main{grid-column:2/-1}"
+    ));
     Ok(())
 }
 
