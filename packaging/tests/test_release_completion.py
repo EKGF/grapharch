@@ -87,6 +87,15 @@ class Completion(unittest.TestCase):
         self.assertIn("needs.distribute.outputs.released == 'true'", section)
         self.assertIn("needs.publish-npm.result == 'success'", workflow.split('  action-refs:', 1)[1])
 
+    def test_crates_are_published_with_a_token_that_can_create_crates(self):
+        root = Path(__file__).parents[2]
+        workflow = (root / '.github/workflows/distribute.yml').read_text()
+        section = re.split(r'\n  [a-z]', workflow.split('\n  publish-crate:\n', 1)[1], maxsplit=1)[0]
+        self.assertIn('environment: crates-io', section)
+        self.assertIn('CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}', section)
+        self.assertNotIn('crates-io-auth-action', section)
+        self.assertNotIn('id-token: write', section)
+
     def test_registries_publish_independently_but_action_refs_need_all(self):
         root = Path(__file__).parents[2]
         workflow = (root / '.github/workflows/automatic-release.yml').read_text()
