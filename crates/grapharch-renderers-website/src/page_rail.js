@@ -1,20 +1,28 @@
 {
 const middle = (box) => box.top + box.height / 2;
+/* States on `frame` on which sides `box` has more than it shows. */
+const more = (frame, box) => {
+  const rest = box.scrollWidth - box.clientWidth - box.scrollLeft;
+  frame.dataset.more = [box.scrollLeft > 4 && 'before', rest > 4 && 'after'].filter(Boolean).join(' ');
+};
 /* Shows the current entry of a scrolling rail. */
 for (const box of document.querySelectorAll('.page-rail ul')) {
+  const frame = box.closest('.page-rail');
   const current = box.querySelector('[aria-current]');
-  if (!current || box.scrollWidth <= box.clientWidth) continue;
-  const outer = box.getBoundingClientRect(), inner = current.getBoundingClientRect();
-  box.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+  const show = () => {
+    if (current && box.scrollWidth > box.clientWidth) {
+      const outer = box.getBoundingClientRect(), inner = current.getBoundingClientRect();
+      box.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+    }
+    more(frame, box);
+  };
+  box.addEventListener('scroll', () => more(frame, box), { passive: true });
+  new ResizeObserver(show).observe(box);
 }
 for (const tree of document.querySelectorAll('.ga-tree')) {
   const list = tree.querySelector('ul');
   const current = tree.querySelector('[aria-current]');
   if (!list || !current) continue;
-  const more = () => {
-    const rest = tree.scrollWidth - tree.clientWidth - tree.scrollLeft;
-    tree.dataset.more = [tree.scrollLeft > 4 && 'before', rest > 4 && 'after'].filter(Boolean).join(' ');
-  };
   /* Narrows each name that wraps to its longest line. */
   const narrow = () => {
     const items = [...list.querySelectorAll('a,strong')];
@@ -47,11 +55,11 @@ for (const tree of document.querySelectorAll('.ga-tree')) {
     const first = above.slice(1).find((item) => end - item.getBoundingClientRect().left + 2 * inset <= tree.clientWidth) || current;
     tree.scrollLeft += first.getBoundingClientRect().left - tree.getBoundingClientRect().left - inset;
   };
-  const draw = () => { narrow(); bend(); place(); more(); };
+  const draw = () => { narrow(); bend(); place(); more(tree, tree); };
   draw();
   document.fonts.ready.then(draw);
-  tree.addEventListener('scroll', more, { passive: true });
-  new ResizeObserver(() => { bend(); more(); }).observe(list);
-  new ResizeObserver(more).observe(tree);
+  tree.addEventListener('scroll', () => more(tree, tree), { passive: true });
+  new ResizeObserver(() => { bend(); more(tree, tree); }).observe(list);
+  new ResizeObserver(() => more(tree, tree)).observe(tree);
 }
 }

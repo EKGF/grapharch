@@ -1,3 +1,8 @@
+/* A page with a rail and no outline takes the empty outline column, which
+   makes room for its rail beside the content. */
+@media(min-width:761px){.site-layout:has(>.site-navigation):not(:has(>.page-outline)):has(>main>article>.railed)>main{grid-column:2/-1}}
+/* The content keeps clear of the rule at the edge of the page. */
+@media(min-width:1440px){html body[data-content-edge-rule] .site-layout:not(:has(>.page-outline))>main:has(>article>.railed){padding-inline-end:1.5rem}}
 /* A page rail: one list of parts, a strip above the content that scrolls
    sideways, and a column beside it where there is room. */
 .railed{container-type:inline-size;margin-top:1.5rem}
@@ -13,6 +18,18 @@
 .page-rail a:focus-visible{outline-offset:-3px}
 .page-rail [aria-current]{color:var(--ink);font-weight:650;border-bottom-color:var(--accent)}
 .page-rail .rail-value{font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
+/* The strip fades where parts continue, and an arrow points to them. Without
+   the script that finds that out, it keeps its scrollbar. */
+.page-rail{position:relative}
+.page-rail::before,.page-rail::after{position:absolute;z-index:1;inset-block:0;display:grid;align-items:center;font-size:1.5rem;line-height:1;color:var(--ink);pointer-events:none;visibility:hidden}
+.page-rail::before{content:"\2039"/"";left:0}
+.page-rail::after{content:"\203a"/"";right:0}
+@container (max-width:53.99rem){
+.page-rail[data-more] ul{scrollbar-width:none;--before:0rem;--after:0rem;mask-image:linear-gradient(to right,transparent calc(var(--before)/3),#000 var(--before),#000 calc(100% - var(--after)),transparent calc(100% - var(--after)/3))}
+.page-rail[data-more~=before] ul{--before:3rem}
+.page-rail[data-more~=after] ul{--after:3rem}
+.page-rail[data-more~=before]::before,.page-rail[data-more~=after]::after{visibility:visible}
+}
 @container (min-width:54rem){
 /* The first line of the content shares its baseline with the first part. */
 .railed-frame{grid-template-columns:13.5rem minmax(0,1fr);gap:2.75rem;align-items:baseline}
@@ -24,8 +41,8 @@
 .title-badge{display:inline-block;margin:0 0 1rem;padding:.15rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:.8rem;font-weight:600;line-height:1.6}
 h1:has(+.title-badge),article h1:has(+.title-badge){margin-bottom:.9rem!important}
 .ga-badges .title-badge{margin:0 0 0 .35rem;vertical-align:baseline}
-/* The kind and size of a sidebar item, after its label. */
-.sidebar-note{font-size:.8em;font-weight:400;color:var(--muted);white-space:nowrap}
+/* The kind and size of a sidebar item, on the line beneath its label. */
+.sidebar-note{display:block;font-size:.8em;font-weight:400;line-height:1.35;color:var(--muted)}
 [aria-current]>.sidebar-note{color:inherit}
 /* A tree drawn left to right from one nested list. */
 .ga-tree{display:flex;overflow-x:auto;margin:1rem 0 1.75rem;padding:1rem;border:1px solid var(--line);border-radius:8px;--branch:1.7rem;--stub:.65rem;--link:color-mix(in srgb,var(--muted) 55%,var(--paper));--middle:calc(50% - .75px);scrollbar-width:thin}
