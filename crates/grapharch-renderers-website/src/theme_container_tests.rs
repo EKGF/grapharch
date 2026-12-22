@@ -6,6 +6,27 @@ const SITE: &str = include_str!("ekgf_site.css");
 const UMBRELLA: &str = include_str!("umbrella.css");
 const EKGF: &str = include_str!("ekgf.css");
 const DOCUMENTATION: &str = include_str!("ekgf_documentation.css");
+const REPOSITORY: &str = include_str!("repository_site.css");
+
+/// Without these rules the general navigation styles pushed the Repository
+/// tab to the far end, lowered every tab but the first and drew the marker of
+/// the current tab twice. The ekgf.org site has its own tabs.
+#[test]
+fn project_page_tabs_line_up_with_the_chapter_tabs() {
+    let tabs = "body:not(.ekgf-site) .repository-tabs>.primary-navigation";
+    for rule in [
+        "{flex:0 1 auto;width:auto;margin:0;padding:0;gap:inherit}",
+        ">ul{gap:inherit}",
+        " li{margin:0}",
+        " a{display:flex;padding:3px 0 0;font-size:15px}",
+        " a.active-section{box-shadow:none}",
+    ] {
+        assert!(
+            REPOSITORY.contains(&format!("{tabs}{rule}")),
+            "{rule}"
+        );
+    }
+}
 
 #[test]
 fn every_ekgf_website_theme_carries_the_shared_container() {
