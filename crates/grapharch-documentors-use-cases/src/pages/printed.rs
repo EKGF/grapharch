@@ -4,13 +4,16 @@ use {
     super::{
         facts::Facts,
         model::{Model, UseCase},
-        quality::says,
+        outline::{brief, counted},
         routes::ROOT,
         site::link,
-        text::{cell, paragraph, summary},
+        text::cell,
     },
     oxrdf::NamedNode,
 };
+
+/// Characters of a printed description.
+const LONGEST: usize = 240;
 
 /// The use cases of a website, for readers of its PDF.
 pub(super) struct PrintedUseCases<'a> {
@@ -62,26 +65,8 @@ impl PrintedUseCases<'_> {
         }
         entry.push_str(&format!(
             "\\\n{indent}  {}\n",
-            self.description(&case.iri)
+            brief(self.facts, &case.iri, LONGEST)
         ));
         entry
     }
-
-    /// One short paragraph that says what the use case is.
-    fn description(&self, iri: &NamedNode) -> String {
-        [self.facts.description(iri), self.facts.subtitle(iri)]
-            .into_iter()
-            .flatten()
-            .map(str::to_owned)
-            .chain(self.facts.markdown(iri).and_then(paragraph))
-            .find(|text| says(text))
-            .map_or_else(
-                || "*Not described yet.*".to_owned(),
-                |text| summary(&text),
-            )
-    }
-}
-
-fn counted(count: usize, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
 }

@@ -47,6 +47,10 @@ pub enum Boundary {
     /// Text in which code spans are badges: the kind of the thing named
     /// before them. Renderers without badges show the code spans.
     Badges,
+    /// A Markdown table whose rows are a tree: each row's first cell starts
+    /// with one [`OUTLINE_LEVEL`] per level it is beneath the top. Renderers
+    /// that draw no outline show the cell with that indentation.
+    Outline,
     /// One table cell; the Markdown up to its end boundary is its content.
     Cell,
     End,
@@ -59,6 +63,9 @@ pub struct TableColumn {
     pub title:   String,
     pub percent: u8,
 }
+
+/// An em space, the indentation of one level in an [`Boundary::Outline`].
+pub const OUTLINE_LEVEL: char = '\u{2003}';
 
 /// Links to this prefix followed by a table figure label are numbered
 /// cross-references; their link text is the reference in renderers that
@@ -220,6 +227,11 @@ impl Stack {
     /// Whether the innermost open container has badges.
     pub fn in_badges(&self) -> bool {
         matches!(self.0.last(), Some(Boundary::Badges))
+    }
+
+    /// Whether the innermost open container is an outline.
+    pub fn in_outline(&self) -> bool {
+        matches!(self.0.last(), Some(Boundary::Outline))
     }
 
     /// Whether the innermost open container is a tree.

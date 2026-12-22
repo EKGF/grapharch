@@ -72,7 +72,7 @@ or story's page and is not an ordinary page as well.
 
 | Page | Route |
 | --- | --- |
-| all use cases, as a tree | `/uc/` |
+| all use cases, as a table | `/uc/` |
 | a use case | `/uc/<stereotype>/<use-case>/` |
 | one part of it | `/uc/<stereotype>/<use-case>/outcomes/` |
 | a story, with its query | `/uc/<stereotype>/<use-case>/stories/<story>/` |
@@ -83,6 +83,11 @@ have the same stereotype and slug, the second one, in the order of their IRIs,
 gets a suffix made from its IRI.
 
 ### What a page shows
+
+The page of all use cases is a table with a row for each: its name, indented
+beneath the use case it is part of, its stereotype, a short description and
+its number of stories. The description is the same as
+[in the PDF](#in-the-pdf), and shorter.
 
 Every page of a use case has the same rail: Overview, Lifecycle, Outcomes,
 Personas, Stories, Scenarios, Data Elements, Workflows, Datasets, Ownership,

@@ -15,8 +15,11 @@ use {
 pub(super) fn cell(text: &str) -> String { PlainText::new(text).cell() }
 
 /// The first paragraph of a plain description, for a table cell.
-pub(super) fn summary(text: &str) -> String {
-    const LONGEST: usize = 240;
+pub(super) fn summary(text: &str) -> String { shortened(text, 240) }
+
+/// The first paragraph of a plain description, cut between words when it has
+/// more than `longest` characters.
+pub(super) fn shortened(text: &str, longest: usize) -> String {
     let first = text
         .trim()
         .split("\n\n")
@@ -25,10 +28,10 @@ pub(super) fn summary(text: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>() // bounded: one literal.
         .join(" ");
-    if first.chars().count() <= LONGEST {
+    if first.chars().count() <= longest {
         return cell(&first);
     }
-    let short: String = first.chars().take(LONGEST).collect();
+    let short: String = first.chars().take(longest).collect();
     let end = short.rfind(' ').unwrap_or(short.len());
     format!("{}…", cell(&short[..end]))
 }

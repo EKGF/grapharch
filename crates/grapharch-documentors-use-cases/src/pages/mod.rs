@@ -5,6 +5,7 @@ mod contents;
 mod facts;
 mod issues;
 mod model;
+mod outline;
 mod part;
 mod printed;
 mod quality;

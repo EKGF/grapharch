@@ -1,0 +1,35 @@
+/* A table whose rows are a tree. The first column is indented by level, with
+   a line for each level above it. */
+.ga-outline{container-type:inline-size;margin:1.5rem 0 2rem}
+.ga-outline .table-scroll{margin:0}
+.ga-outline table{--step:1.25rem;--indent:.5rem;font-size:.85rem;line-height:1.45}
+.ga-outline :is(th,td){padding:.4rem .75rem;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);vertical-align:baseline}
+.ga-outline th{background:var(--paper);color:var(--muted);font-size:.78rem;border-bottom-color:var(--line);white-space:nowrap}
+.ga-outline :is(th,td):first-child{position:relative;padding-left:var(--indent);min-width:15rem}
+.ga-outline .ga-level{display:block;padding-left:calc(var(--level)*var(--step))}
+.ga-outline .ga-level::before{content:"";position:absolute;inset:0 auto 0 calc(var(--indent) + .3rem);width:max(0px,var(--level)*var(--step) - 3px);background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px var(--step));pointer-events:none}
+.ga-outline .ga-level-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ga-outline .ga-level a{color:var(--ink);font-weight:500;text-decoration:none}
+.ga-outline .ga-level a:hover{color:var(--accent);text-decoration:underline}
+.ga-outline tbody tr:hover{background:var(--soft)}
+.ga-outline td:nth-child(n+2){color:var(--muted)}
+.ga-outline td:nth-child(2){white-space:nowrap}
+.ga-outline td em{opacity:.75}
+/* The page of the use case has the rest of a description. */
+.ga-outline td:nth-child(3) .ga-cell{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media print{.ga-outline td:nth-child(3) .ga-cell{display:block}}
+.ga-outline :is(th,td):last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+@container (max-width:54rem){
+.ga-outline :is(th,td):first-child{min-width:13rem}
+.ga-outline td:nth-child(2){min-width:6.5rem;white-space:normal}
+}
+/* Beside a name there is no room for a description on a phone; the page of
+   the use case has it. */
+@container (max-width:40rem){
+.ga-outline table{--step:.8rem;--indent:.25rem}
+.ga-outline :is(th,td){padding:.45rem .5rem}
+.ga-outline :is(th,td):first-child{min-width:0}
+.ga-outline :is(th,td):nth-child(3){display:none}
+.ga-outline td:nth-child(2){min-width:6rem;font-size:.75rem;white-space:normal}
+}
+@media print{.ga-outline table{font-size:8.5pt}.ga-outline tr{break-inside:avoid}.ga-outline thead{display:table-header-group}}

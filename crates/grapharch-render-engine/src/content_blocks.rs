@@ -59,6 +59,9 @@ impl Containers {
     /// Whether the innermost open container shows code spans as badges.
     pub fn in_badges(&self) -> bool { self.stack.in_badges() }
 
+    /// Whether the innermost open container is a table whose rows are a tree.
+    pub fn in_outline(&self) -> bool { self.stack.in_outline() }
+
     pub fn html(&mut self, source: &str) -> Result<String> {
         let value = Boundary::parse(source)?;
         let end = matches!(value, Boundary::End);
@@ -73,7 +76,9 @@ impl Containers {
                     self.close_table()?;
                     "</tbody></table></div>\n".into()
                 },
-                Boundary::Tree { .. } | Boundary::Badges => "</div>\n".into(),
+                Boundary::Tree { .. } |
+                Boundary::Badges |
+                Boundary::Outline => "</div>\n".into(),
                 Boundary::Cell => {
                     let closes = self.current_row_closes()?;
                     if closes { "</td></tr>\n" } else { "</td>\n" }.into()
@@ -142,6 +147,7 @@ impl Containers {
                     )
                 },
                 Boundary::Badges => "<div class=\"ga-badges\">\n".into(),
+                Boundary::Outline => "<div class=\"ga-outline\">\n".into(),
                 Boundary::Cell => {
                     let (opens, _) = self.step_cell()?;
                     if opens { "<tr><td>\n" } else { "<td>\n" }.into()
@@ -295,7 +301,8 @@ impl Containers {
                 Boundary::Alternatives |
                 Boundary::CardGroup |
                 Boundary::Tree { .. } |
-                Boundary::Badges => String::new(),
+                Boundary::Badges |
+                Boundary::Outline => String::new(),
                 Boundary::Alternative { title, .. } => {
                     format!(
                         "#block(sticky: true, above: 12pt, below: \

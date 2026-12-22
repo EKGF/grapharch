@@ -1,11 +1,12 @@
 //! Writing the use case pages as one generated contribution.
 use {
     super::{
-        body::{CaseBody, index, queries},
+        body::{CaseBody, queries},
         contents::Contents,
         facts::Facts,
         issues::{Issues, Problem},
         model::Model,
+        outline::index,
         part::{Part, Rail},
         printed::PrintedUseCases,
         quality::{Quality, described},

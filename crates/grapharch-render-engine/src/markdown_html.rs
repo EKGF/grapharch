@@ -1,6 +1,7 @@
 //! Shared presentation of semantic Markdown events after source validation.
 mod code;
 mod figure;
+mod outline;
 
 use {
     super::callouts,
