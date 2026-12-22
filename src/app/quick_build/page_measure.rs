@@ -62,10 +62,12 @@ impl PageMeasures {
             view.pattern(&format!("?fragment a {}", term("TextAsset")), 1);
         let body =
             view.pattern(&format!("?fragment {} ?body", term("body")), 2);
+        // Each branch looks up its own bodies: joined to the union, every body
+        // is compared with every fragment.
         let mut rows = dataset
             .select(format!(
-                "SELECT ?page ?fragment ?body WHERE {{ {{ {topics} }} UNION \
-                 {{ {assets} BIND(?fragment AS ?page) }} {body} }}"
+                "SELECT ?page ?fragment ?body WHERE {{ {{ {topics} {body} }} \
+                 UNION {{ {assets} {body} BIND(?fragment AS ?page) }} }}"
             ))
             .await?;
         let mut measures = Self::default();
