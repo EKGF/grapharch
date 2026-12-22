@@ -25,6 +25,13 @@
 .repository-tabs>.primary-navigation{min-width:0;align-self:stretch;display:flex;align-items:stretch}
 .repository-tabs .primary-navigation>ul{align-items:stretch;height:100%}
 .repository-tabs .primary-navigation li{display:flex;align-items:stretch}
+/* Project pages are tabs like the chapters after them: one row, one spacing, one marker. */
+body:not(.ekgf-site) .repository-tabs>.primary-navigation{flex:0 1 auto;width:auto;margin:0;padding:0;gap:inherit}
+body:not(.ekgf-site) .repository-tabs>.primary-navigation>ul{gap:inherit}
+body:not(.ekgf-site) .repository-tabs>.primary-navigation li{margin:0}
+body:not(.ekgf-site) .repository-tabs>.primary-navigation a{display:flex;padding:3px 0 0;font-size:15px}
+@media(max-width:760px){body:not(.ekgf-site) .repository-tabs>.primary-navigation a{font-size:14px}}
+body:not(.ekgf-site) .repository-tabs>.primary-navigation a.active-section{box-shadow:none}
 .repository-site[data-sidebar-hidden] .repository-frame{display:block}
 
 .repository-content .breadcrumbs{gap:.6em;margin-bottom:1.5rem;color:var(--muted)}
