@@ -8,10 +8,15 @@ pub(super) fn events<'a>(
     // bounded: input and output represent a single capped Markdown fragment.
     let mut output = Vec::new();
     let mut containers = super::super::content_blocks::Containers::default();
+    let mut outline = super::outline::Rows::default();
     let mut input = input.into_iter();
     while let Some(event) = input.next() {
         let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) = &event
         else {
+            if containers.in_outline() {
+                outline.event(event, &mut output);
+                continue;
+            }
             output.push(match event {
                 Event::Start(Tag::Strong) if containers.in_tree() => {
                     Event::InlineHtml("<strong aria-current=\"page\">".into())

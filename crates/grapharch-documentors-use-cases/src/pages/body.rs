@@ -3,7 +3,7 @@ use {
     super::{
         contents::{Contents, Stated, implementations, outcomes},
         issues::{Issues, Problem},
-        model::{Model, UseCase},
+        model::UseCase,
         part::Part,
         quality::Quality,
         site::{Site, link},
@@ -506,7 +506,7 @@ pub(super) fn status(site: &Site<'_>, story: &NamedNode) -> String {
 }
 
 /// Write one table row per item, or count those beyond [`MAX_ROWS`].
-fn rows<T>(
+pub(super) fn rows<T>(
     body: &mut String,
     items: &[T],
     mut row: impl FnMut(&mut String, &T) -> Result<()>,
@@ -523,46 +523,6 @@ fn rows<T>(
     }
     body.push('\n');
     Ok(())
-}
-
-/// The chapter page: every use case beneath the one it is part of.
-pub(super) fn index(site: &Site<'_>) -> Result<String> {
-    let model: &Model = site.model;
-    let mut body = format!(
-        "{} use cases and {} stories, each use case beneath the one it is \
-         part of.\n\n",
-        model.cases.len(),
-        model.stories.len()
-    );
-    let mut pending: Vec<(usize, &NamedNode)> =
-        model.roots.iter().rev().map(|iri| (0, iri)).collect(); // bounded: the use cases.
-    while let Some((depth, iri)) = pending.pop() {
-        let Some(case) = model.cases.get(iri) else {
-            continue
-        };
-        write!(
-            body,
-            "{}- {}",
-            "    ".repeat(depth),
-            link(&case.title, super::routes::ROOT, &case.route)
-        )?;
-        if let Some(stereotype) = &case.stereotype {
-            write!(body, " · {}", cell(stereotype))?;
-        }
-        if !case.stories.is_empty() {
-            write!(body, " · {} stories", case.stories.len())?;
-        }
-        body.push('\n');
-        pending.extend(case.children.iter().rev().map(|iri| (depth + 1, iri)));
-    }
-    if !model.unclaimed.is_empty() {
-        body.push_str("\n## Stories without a use case\n\n");
-        rows(&mut body, &model.unclaimed, |body, story| {
-            writeln!(body, "- {}", cell(&site.facts.title(story)))?;
-            Ok(())
-        })?;
-    }
-    Ok(body)
 }
 
 /// Whether the story has an implementation that states its query.

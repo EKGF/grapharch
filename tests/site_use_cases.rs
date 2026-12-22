@@ -93,12 +93,29 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
 
     let chapter = page(&site, "uc");
     assert!(tabs(&chapter).contains(&"Use cases".to_owned()));
-    let tree = links(&chapter, "main article li a");
-    assert_eq!(tree[0].0, "Operations");
+    // A row for every use case, beneath the one it is part of.
+    let rows: Vec<Vec<String>> =
+        table(&chapter).into_iter().map(|(row, _)| row).collect();
     assert_eq!(
-        tree.len(),
+        links(&chapter, ".ga-outline tbody td:first-child a").len(),
         7,
-        "every use case is listed: {tree:?}"
+        "{rows:?}"
+    );
+    assert_eq!(rows[0], [
+        "Level 1 Operations",
+        "Area",
+        "Everything that happens at the quay.",
+        ""
+    ]);
+    assert_eq!(rows[1], [
+        "Level 2 Berth management",
+        "Area",
+        "Knows which vessel lies where.",
+        "1"
+    ]);
+    assert!(
+        rows.iter().any(|row| row[2] == "Not described yet."),
+        "{rows:?}"
     );
 
     let berths = page(&site, "uc/area/berths");
@@ -354,12 +371,6 @@ async fn the_pdf_has_a_summary_of_the_use_cases_and_no_page_of_theirs()
     }
     // The other chapters stay, and so do the website's own pages.
     assert!(words.contains("Harbour ontology"));
-    let chapter = page(&built.site(), "uc");
-    assert!(
-        !texts(&chapter, "main article")
-            .join(" ")
-            .contains("Everything that happens at the quay.")
-    );
     assert!(built.site().join("uc/area/berths/index.html").exists());
     Ok(())
 }
