@@ -141,7 +141,7 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         "Datasets 0",
         "Ownership 2",
         "Profiles 0",
-        "Dependencies 2",
+        "Dependencies 1",
         "Quality 3/9",
     ]);
     assert_eq!(

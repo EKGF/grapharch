@@ -99,12 +99,9 @@ async fn use_cases_have_what_the_current_terms_state() -> Result<()> {
         &site,
         "uc/service/planning/stories/list-free-berths",
     );
-    assert_eq!(table(&story)[0].0, [
-        "Vessel name",
-        "Yes",
-        "Move a vessel"
-    ]);
+    assert_eq!(table(&story)[0].0, ["Vessel name", "Yes"]);
     let text = texts(&story, "main article").join(" ");
+    assert!(text.contains("Provided by Quay office"), "{text}");
     assert!(text.contains("Status Pilot"), "{text}");
     assert!(text.contains("Berth name is North 3"), "{text}");
     let issues = issues(&site);
@@ -199,6 +196,103 @@ h:old-story a story:Story ; rdfs:label \"Old story\" ;
     // A story says which use case it belongs to with its own term.
     assert!(text.contains("story-without-use-case"));
     assert!(text.contains("story:partOfUseCase"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_term_in_a_place_it_no_longer_has_is_reported() -> Result<()> {
+    let built = harbour(&[(
+        "operations/tugs/use-case.ttl",
+        "@prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
+@prefix by: \
+         <https://ekgf.org/ontology/specification-by-example#> .
+h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf h:operations ;
+  lifecycle:inState h:pilot .
+h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
+  story:partOfUseCase h:tugs ; lifecycle:hasState h:pilot ;
+  story:hasImplementation h:book-tug-sparql ;
+  story:hasInputConcept [ a story:StoryInput ;
+    concept:hasConcept h:vessel-name ; story:providedBy h:move-vessel ] ;
+  by:hasScenario [ a by:Scenario ; rdfs:label \"A tug is booked\" ;
+    by:given [ a by:State ; by:dataset h:tugs-before ] ;
+    by:then [ a by:State ; by:dataset h:tugs-after ] ] .
+h:tugs-before rdfs:label \"Tugs before\" .
+h:tugs-after rdfs:label \"Tugs after\" .\n",
+    )])
+    .await?;
+    let site = built.site();
+    let text = issues(&site);
+    let issue = text
+        .split("tugs/use-case.ttl uses terms that")
+        .nth(1)
+        .unwrap_or_else(|| panic!("{text}"));
+    for stated in [
+        "story#providedBy on an input or anything else that is not a story \
+         (now story#providedBy on the story)",
+        "lifecycle#inState with a state (now lifecycle#inState with a \
+         lifecycle#StateTransition that has the state as its \
+         lifecycle#currentState)",
+        "lifecycle#hasState (now lifecycle#inState",
+        "story#hasImplementation (now story#implementedBy)",
+    ] {
+        assert!(issue.contains(stated), "{stated}: {issue}");
+    }
+    // The rest of the harbour states both where they belong.
+    assert_eq!(
+        text.matches("uses terms that").count(),
+        1,
+        "{text}"
+    );
+    // What is stated in the wrong place has no effect.
+    let story = page(&site, "uc/use-case/tugs/stories/book-a-tug");
+    let shown = texts(&story, "main article").join(" ");
+    for absent in ["Move a vessel", "Provided by", "Status"] {
+        assert!(!shown.contains(absent), "{absent}: {shown}");
+    }
+    assert!(!site.join("uc/use-case/tugs/lifecycle").exists());
+    assert!(!site.join("uc/use-case/tugs/dependencies").exists());
+    // A state before or after the request depends on its dataset.
+    let datasets = page(&site, "uc/use-case/tugs/datasets");
+    let named: Vec<String> = table(&datasets)
+        .into_iter()
+        .map(|(row, _)| row[0].clone())
+        .collect();
+    assert_eq!(named, ["Tugs after", "Tugs before"]);
+    Ok(())
+}
+
+/// Only `uc:usedIn` makes one use case depend on another.
+#[tokio::test]
+async fn a_provider_of_a_story_is_no_dependency() -> Result<()> {
+    let built = harbour(&[(
+        "operations/tugs/use-case.ttl",
+        "h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf h:operations ;
+  uc:usedIn h:berths .
+h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
+  story:partOfUseCase h:tugs ; story:providedBy h:move-vessel .\n",
+    )])
+    .await?;
+    let site = built.site();
+    let named = |route: &str| -> Vec<String> {
+        table(&page(&site, route))
+            .into_iter()
+            .map(|(row, _)| row[0].clone())
+            .collect()
+    };
+    assert_eq!(named("uc/use-case/tugs/dependencies"), [
+        "Berth management"
+    ]);
+    // Tugs, which it uses, and customs, which uses it.
+    assert_eq!(named("uc/area/berths/dependencies"), [
+        "Tugs",
+        "Customs Clearance"
+    ]);
+    let story = page(&site, "uc/use-case/tugs/stories/book-a-tug");
+    let shown = texts(&story, "main article").join(" ");
+    assert!(
+        shown.contains("Provided by Move a vessel"),
+        "{shown}"
+    );
     Ok(())
 }
 

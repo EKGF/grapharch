@@ -1,6 +1,6 @@
-//! Terms the EKGF ontologies no longer have. The pages read only current
-//! terms, so a statement with a retired one is reported, never silently
-//! without effect.
+//! Terms the EKGF ontologies no longer have, or have in another place. The
+//! pages read only what is current, so any other statement is reported, never
+//! silently without effect.
 use {
     super::{
         issues::{Issues, Problem},
@@ -28,13 +28,17 @@ const fn retired(term: &'static str, now: &'static str) -> Retired {
     Retired { term, now }
 }
 
-const TERMS: [Retired; 35] = [
+const TERMS: [Retired; 37] = [
     retired("api#slug", "annotation#slug"),
     retired("concept#concept", "concept#hasConcept"),
     retired("concept#hasTerm", "concept#hasManifestation"),
     retired(
         "concept#preferredTerm",
         "concept#preferredBusinessTerm",
+    ),
+    retired(
+        "lifecycle#hasState",
+        "lifecycle#inState with a lifecycle#StateTransition",
     ),
     retired("sdlc#status", "lifecycle#inState"),
     retired(
@@ -69,6 +73,7 @@ const TERMS: [Retired; 35] = [
         "specification-by-example/when",
         "specification-by-example#when",
     ),
+    retired("story#hasImplementation", "story#implementedBy"),
     retired("story#hasInput", "story#hasInputConcept"),
     retired("story#hasOutcome", "story#contributesTo"),
     retired("story#hasOutput", "story#hasOutputConcept"),
@@ -121,50 +126,113 @@ const TERMS: [Retired; 35] = [
     retired("use-case#LifecycleState", "lifecycle#State"),
 ];
 
+/// A term beneath [`ONTOLOGIES`] that is still there, stated where its
+/// current domain and range have no place for it.
+struct Misplaced {
+    term:    &'static str,
+    place:   &'static str,
+    now:     &'static str,
+    /// What holds of a statement `?s ?p ?o` that is in place.
+    current: &'static str,
+}
+
+const MISPLACED: [Misplaced; 2] = [
+    Misplaced {
+        term:    "story#providedBy",
+        place:   "on an input or anything else that is not a story",
+        now:     "story#providedBy on the story",
+        current: "?s a <https://ekgf.org/ontology/story#Story>",
+    },
+    Misplaced {
+        term:    "lifecycle#inState",
+        place:   "with a state",
+        now:     "lifecycle#inState with a lifecycle#StateTransition that has \
+                  the state as its lifecycle#currentState",
+        current: "?o <https://ekgf.org/ontology/lifecycle#currentState> \
+                  ?_state",
+    },
+];
+
+/// The patterns that find every retired use, each with `?term` bound.
+fn uses(view: &RevisionView) -> Vec<String> {
+    let terms = TERMS
+        .iter()
+        .map(|retired| format!("<{ONTOLOGIES}{}>", retired.term))
+        .collect::<Vec<_>>() // bounded: TERMS.
+        .join(" ");
+    let gone = ["?s ?term ?o".to_owned(), format!("?s <{RDF_TYPE}> ?term")];
+    gone.iter()
+        .map(|statement| {
+            format!(
+                "VALUES ?term {{ {terms} }} {}",
+                view.pattern(statement, 0)
+            )
+        })
+        .chain(MISPLACED.iter().map(|misplaced| {
+            format!(
+                "VALUES ?term {{ <{ONTOLOGIES}{}> }} {} FILTER NOT EXISTS {{ \
+                 {} }}",
+                misplaced.term,
+                view.pattern("?s ?term ?o", 0),
+                view.pattern(misplaced.current, 1)
+            )
+        }))
+        .collect() // bounded: MISPLACED and two more.
+}
+
+/// A retired use of `term`, and what says the same now.
+fn replaced(term: &str) -> Option<String> {
+    let term = term.strip_prefix(ONTOLOGIES)?;
+    TERMS
+        .iter()
+        .find(|retired| retired.term == term)
+        .map(|retired| format!("{term} (now {})", retired.now))
+        .or_else(|| {
+            MISPLACED
+                .iter()
+                .find(|misplaced| misplaced.term == term)
+                .map(|misplaced| {
+                    format!(
+                        "{term} {} (now {})",
+                        misplaced.place, misplaced.now
+                    )
+                })
+        })
+}
+
 /// A collected file, as an issue names it.
 struct File {
     path:         String,
     distribution: NamedNode,
 }
 
-/// The files that use a retired term, with the terms each uses.
+/// Report the files with a retired use of a term, and the uses of each.
 pub(super) async fn report(
     view: &RevisionView,
     project: &NamedNode,
     issues: &mut Issues,
 ) -> Result<()> {
-    let mut used: BTreeMap<String, BTreeSet<&'static str>> = BTreeMap::new(); // bounded: the collected files, TERMS each.
-    for statement in ["?s ?term ?o", "?s a ?term"] {
-        let terms = TERMS
-            .iter()
-            .map(|retired| format!("<{ONTOLOGIES}{}>", retired.term))
-            .collect::<Vec<_>>() // bounded: TERMS.
-            .join(" ");
-        let statement = statement.replace(" a ", &format!(" <{RDF_TYPE}> "));
+    let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new(); // bounded: the collected files, TERMS and MISPLACED each.
+    for found in uses(view) {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT DISTINCT ?term ?source WHERE {{ VALUES ?term {{ \
-                 {terms} }} {} GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \
-                 \"collect\" ; {} ?source }} }}",
-                view.pattern(&statement, 0),
+                "SELECT DISTINCT ?term ?source WHERE {{ {found} GRAPH \
+                 <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} ?source }} \
+                 }}",
                 Dataset::logical_attempt(0),
                 term("stage"),
                 term("source")
             ))
             .await?;
         while let Some(row) = rows.next().await? {
-            let (Term::NamedNode(found), Term::Literal(source)) =
-                (&row["term"], &row["source"])
-            else {
-                continue;
-            };
-            if let Some(retired) = TERMS.iter().find(|retired| {
-                found.as_str().strip_prefix(ONTOLOGIES) == Some(retired.term)
-            }) {
+            if let (Term::NamedNode(found), Term::Literal(source)) =
+                (&row["term"], &row["source"]) &&
+                let Some(replaced) = replaced(found.as_str())
+            {
                 used.entry(source.value().to_owned())
                     .or_default()
-                    .insert(retired.term);
+                    .insert(replaced);
             }
         }
     }
@@ -185,18 +253,14 @@ pub(super) async fn report(
             },
             |file| file.path.as_str(),
         );
-        let terms = TERMS
-            .iter()
-            .filter(|retired| terms.contains(retired.term))
-            .map(|retired| format!("{} (now {})", retired.term, retired.now))
-            .collect::<Vec<_>>() // bounded: TERMS.
-            .join(", ");
+        let terms = terms.into_iter().collect::<Vec<_>>().join(", "); // bounded: TERMS and MISPLACED.
         issues.add(
             Problem::RetiredTerm,
             file.map_or(project, |file| &file.distribution),
             format!(
-                "{path} uses terms that {ONTOLOGIES} no longer has, so what \
-                 it states with them is not shown: {terms}"
+                "{path} uses terms that {ONTOLOGIES} no longer has, or has in \
+                 another place, so what it states with them is not shown: \
+                 {terms}"
             ),
         );
     }
