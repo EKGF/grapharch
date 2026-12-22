@@ -35,12 +35,15 @@ impl ReadBounds {
     }
 }
 
+/// The state of an N-Triples or N-Quads document.
+struct LineReader<R: AsyncRead + Unpin> {
+    records: rdf_line_codec::RecordReader<R>,
+    syntax:  rdf_line_codec::LineSyntax,
+    quads:   bool,
+}
+
 enum Codec<R: AsyncRead + Unpin> {
-    Line {
-        records: rdf_line_codec::RecordReader<R>,
-        syntax:  rdf_line_codec::LineSyntax,
-        quads:   bool,
-    },
+    Line(Box<LineReader<R>>),
     Turtle(Box<rdf_turtle_codec::TurtleReader<R>>),
     RdfXml(Box<rdf_xml_codec::RdfXmlReader<R>>),
     JsonLd(Box<rdf_jsonld_codec::JsonLdReader<R>>),
@@ -70,7 +73,7 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
         let scope = base_iri.clone();
         let codec = match syntax {
             RdfSyntax::NTriples | RdfSyntax::NQuads => {
-                Codec::Line {
+                Codec::Line(Box::new(LineReader {
                     records: rdf_line_codec::RecordReader::new(
                         input,
                         bounds.item_bytes,
@@ -81,7 +84,7 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                         rdf_structural_model::MAX_TRIPLE_TERM_DEPTH.get(),
                     ),
                     quads:   syntax == RdfSyntax::NQuads,
-                }
+                }))
             },
             RdfSyntax::Turtle | RdfSyntax::TriG => {
                 Codec::Turtle(Box::new(
@@ -197,7 +200,8 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
             RdfCodecError::invalid(syntax, error)
         };
         match &mut self.codec {
-            Codec::Line { records, syntax: line, quads } => {
+            Codec::Line(reader) => {
+                let LineReader { records, syntax: line, quads } = &mut **reader;
                 let next = if *quads {
                     line.next_nquad(records)
                         .await
