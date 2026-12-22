@@ -1,6 +1,8 @@
 /* A page with a rail and no outline takes the empty outline column, which
    makes room for its rail beside the content. */
 @media(min-width:761px){.site-layout:has(>.site-navigation):not(:has(>.page-outline)):has(>main>article>.railed)>main{grid-column:2/-1}}
+/* The content keeps clear of the rule at the edge of the page. */
+@media(min-width:1440px){html body[data-content-edge-rule] .site-layout:not(:has(>.page-outline))>main:has(>article>.railed){padding-inline-end:1.5rem}}
 /* A page rail: one list of parts, a strip above the content that scrolls
    sideways, and a column beside it where there is room. */
 .railed{container-type:inline-size;margin-top:1.5rem}

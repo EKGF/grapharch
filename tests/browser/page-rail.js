@@ -20,6 +20,7 @@ async (page) => {
           beside: rail.right <= content.left,
           content: content.width,
           unused: layout.getBoundingClientRect().right - parseFloat(getComputedStyle(layout).paddingRight) - main.right,
+          clear: !document.body.hasAttribute('data-content-edge-rule') || innerWidth < 1440 || main.right - content.right >= 16,
           visible: current.left >= rail.left - 1 && current.right <= rail.right + 1,
           scrolls: list.scrollWidth > list.clientWidth,
           more: document.querySelector('.page-rail').dataset.more,
@@ -32,6 +33,7 @@ async (page) => {
       check(measured.visible, `The current part is out of view at ${viewport}`);
       check(measured.notes, `Sidebar notes share a line with names at ${viewport}`);
       check(measured.unused < 2, `A page without an outline leaves ${measured.unused}px unused at ${viewport}`);
+      check(measured.clear, `The content touches the edge rule at ${viewport}`);
       if (width >= 1280) {
         check(measured.beside && measured.content > 600, `The rail is not beside the content at ${viewport}`);
       } else {
