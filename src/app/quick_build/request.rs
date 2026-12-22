@@ -8,7 +8,7 @@ use {
         overlay,
         plain::{Repository, plain},
     },
-    crate::registry::renderers::{PublishOutcome, Publisher},
+    crate::registry::renderers::{Publication, PublishOutcome, Publisher},
     anyhow::{Result, ensure},
     clap::Args,
     grapharch_collector_scanner::source_checkout::SourceCheckout,
@@ -27,6 +27,7 @@ use {
         resolved_plan::ResolvedPlan,
         source_link::{CommitId, RepositoryPath},
     },
+    grapharch_preview::Pdfs,
     std::{path::PathBuf, sync::Arc},
 };
 
@@ -66,6 +67,9 @@ pub struct BuildOptions {
     /// Never ask the forge API; use Git and package manifests only.
     #[arg(long)]
     pub offline:      bool,
+    /// Whether PDFs are compiled now; only a preview defers them.
+    #[arg(skip)]
+    pub pdfs:         Pdfs,
 }
 
 impl BuildOptions {
@@ -91,22 +95,55 @@ impl BuildOptions {
     }
 }
 
+/// A complete site and the issues its build found.
+pub(crate) struct BuiltSite {
+    publication:          Box<Publication>,
+    // bounded: each specification publication's issue budget.
+    specification_issues: Vec<grapharch_core::diagnostics::Diagnostic>,
+}
+
+impl BuiltSite {
+    pub(crate) fn directory(&self) -> &std::path::Path {
+        &self.publication.directory
+    }
+
+    /// Report every issue; fail when the build's policy says so.
+    pub(crate) fn conclude(&self) -> Result<()> {
+        self.publication.conclude_with(&self.specification_issues)
+    }
+}
+
 impl BuildRequest {
     /// Collect, plan, and publish; invalid explicit configuration is never
     /// ignored. Content and source errors become quality issues; `policy`
     /// decides, after all output is written, whether they fail the build.
     pub async fn build(&self, policy: BuildPolicy) -> Result<()> {
+        let site = Box::pin(self.publish(policy)).await?;
+        println!(
+            "Open {}",
+            async_fs_io::canonicalize(site.directory().join("index.html"))
+                .await?
+                .display()
+        );
+        site.conclude()
+    }
+
+    /// [`Self::build`] up to its report: the complete site with the issues
+    /// found, whatever the policy makes of them.
+    pub(crate) async fn publish(
+        &self,
+        policy: BuildPolicy,
+    ) -> Result<BuiltSite> {
         // Sub-builds are boxed: their futures would otherwise nest inline,
         // and a debug build overflows Windows' 1 MiB main-thread stack.
         let (dataset, plan, specifications) =
             Box::pin(self.collect_publication()).await?;
-        let PublishOutcome::Published(publication) = Box::pin(
-            Publisher::new(dataset.clone())
-                .with_edition(grapharch_core::pdf_name::Edition::Default)
-                .with_policy(policy)
-                .render(&plan, &self.output),
-        )
-        .await?
+        let publisher = Publisher::new(dataset.clone())
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .with_policy(policy)
+            .with_pdfs(self.options.pdfs);
+        let PublishOutcome::Published(publication) =
+            Box::pin(publisher.render(&plan, &self.output)).await?
         else {
             anyhow::bail!("publication was superseded")
         };
@@ -133,7 +170,7 @@ impl BuildRequest {
                 &title,
                 &skin,
                 &project,
-                policy,
+                &publisher,
             ))
             .await?;
         }
@@ -145,13 +182,7 @@ impl BuildRequest {
             .directory
             .join(grapharch_core::reference::RECORD_FILE);
         references::append(&graph, &references).await?;
-        println!(
-            "Open {}",
-            async_fs_io::canonicalize(publication.directory.join("index.html"))
-                .await?
-                .display()
-        );
-        publication.conclude_with(&extra_issues)
+        Ok(BuiltSite { publication, specification_issues: extra_issues })
     }
 
     /// Retain the complete plan so it can be rendered after source removal.
@@ -228,6 +259,7 @@ impl BuildRequest {
                         forge:            self.options.forge_access(),
                         site_url:         self.options.site_url.as_ref(),
                         max_prefixes:     self.options.max_prefixes,
+                        pdfs:             self.options.pdfs,
                     },
                 ))
                 .await?;
@@ -266,6 +298,7 @@ impl BuildRequest {
                         forge:            self.options.forge_access(),
                         site_url:         self.options.site_url.as_ref(),
                         max_prefixes:     self.options.max_prefixes,
+                        pdfs:             self.options.pdfs,
                     },
                 ))
                 .await?;
@@ -316,6 +349,7 @@ impl BuildRequest {
             web:      facts.forge.as_ref().map(|forge| forge.web_url()),
             images:   self.options.image_cache_mode(),
             site_url: self.options.site_url.as_ref(),
+            pdfs:     self.options.pdfs,
         };
         if source == inventory.root &&
             let Some(rust) = RustSource::new(

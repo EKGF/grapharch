@@ -130,6 +130,7 @@ pub async fn configured(
         &grapharch_collectors_image::default_http_image_factory,
         website::SourceConfiguration {
             max_prefixes: None,
+            pdfs: grapharch_preview::Pdfs::Compiled,
             site_url: None,
             collector: Arc::new(importer),
             data_root: crate::app::website::DataRoot::ContentRoot,

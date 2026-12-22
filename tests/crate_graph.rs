@@ -1,6 +1,7 @@
 //! The stage fence, as documented in the architecture's code layout, is the
 //! dependency graph of the workspace crates: `grapharch-core` depends on no
-//! stage; the planner, support crates and suites depend only on core, their
+//! stage; the preview server depends only on core and no stage depends on
+//! it; the planner, support crates and suites depend only on core, their
 //! kind's support crate and the suites listed here; the `grapharch` app
 //! depends on everything. Cargo enforces each edge at compile time; this
 //! test keeps the graph equal to the documented one. Test-only code may use
@@ -101,6 +102,7 @@ struct Dependency {
 enum Place {
     Core,
     Planner,
+    Preview,
     App,
     Support(&'static str),
     Suite(&'static str),
@@ -111,6 +113,7 @@ impl Place {
         Ok(match name {
             "grapharch-core" => Self::Core,
             "grapharch-planner" => Self::Planner,
+            "grapharch-preview" => Self::Preview,
             "grapharch" => Self::App,
             "grapharch-collector-support" => Self::Support("collector"),
             // The scanner is a collector suite that feeds other suites.
@@ -144,7 +147,7 @@ impl Place {
         }
         let declared = SUITE_EDGES.contains(&(from, to));
         match self {
-            Self::Core | Self::Planner => false,
+            Self::Core | Self::Planner | Self::Preview => false,
             Self::Support(_) => declared,
             Self::Suite(kind) => {
                 declared ||

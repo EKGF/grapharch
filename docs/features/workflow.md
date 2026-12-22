@@ -48,6 +48,7 @@ remain, and `--fail-fast` stops at the first one; see the
 approved standard. Issues remain visible in the output, manifest and KG.
 
 Rebuild time depends on source size, queries, and PDF complexity. Large books
-can take materially longer than an HTML-only reference. Continuous file
-watching and a live editor extension are not current CLI features; local work
-uses explicit rebuilds.
+can take materially longer than an HTML-only reference. While writing, use
+[`grapharch serve`](../usage/local-preview.md): it rebuilds the website when a
+source changes and reloads the open pages. A live editor extension is not
+available.

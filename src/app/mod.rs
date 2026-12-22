@@ -10,6 +10,7 @@ pub mod ontology_family;
 pub(crate) mod ontology_specification;
 pub mod quick_build;
 pub mod revision_build;
+pub mod serve;
 pub(crate) mod showcase_configuration;
 pub mod showcases;
 pub(crate) mod showcases_mkdocs;

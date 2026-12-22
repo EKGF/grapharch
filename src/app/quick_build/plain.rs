@@ -33,6 +33,8 @@ pub(super) struct Repository<'a> {
     pub(super) web:      Option<url::Url>,
     /// Whether remote images are fetched or read only from the cache.
     pub(super) images:   grapharch_core::remote_image::CacheMode,
+    /// Whether PDFs are compiled now.
+    pub(super) pdfs:     grapharch_preview::Pdfs,
 }
 
 /// What the selected publication definitions contribute to the site: the
@@ -275,6 +277,7 @@ pub(super) async fn plain(
                     pdf:      overlay
                         .map(overlay::SiteOverlay::pdf)
                         .unwrap_or_default(),
+                    pdfs:     repository.pdfs,
                 },
                 defined.collected,
             ),

@@ -31,6 +31,7 @@ use {
         writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
+    grapharch_preview::Pdfs,
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
 };
@@ -91,6 +92,7 @@ pub async fn collect_from_forge(
             },
             site_url:     None,
             max_prefixes: None,
+            pdfs:         Pdfs::Compiled,
         },
     )
     .await
@@ -118,6 +120,7 @@ pub async fn collect_with_asset_factory(
             forge:        ForgeAccess::Offline,
             site_url:     None,
             max_prefixes: None,
+            pdfs:         Pdfs::Compiled,
         },
     )
     .await
@@ -129,6 +132,8 @@ pub(crate) struct WebsiteBuildOptions<'a> {
     /// The command line's limit on distinct source prefix bindings.
     pub max_prefixes:
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
+    /// Whether the PDFs of its ontology specifications are compiled now.
+    pub pdfs:         Pdfs,
 }
 
 pub(crate) async fn collect_with_access(
@@ -160,6 +165,7 @@ pub(crate) async fn collect_with_access(
             forge:            options.forge,
             site_url:         options.site_url,
             max_prefixes:     options.max_prefixes,
+            pdfs:             options.pdfs,
         },
     )
     .await
@@ -181,6 +187,8 @@ pub(crate) struct SourceConfiguration<'a> {
     /// The command line's limit on distinct source prefix bindings.
     pub max_prefixes:
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
+    /// Whether the PDFs of its ontology specifications are compiled now.
+    pub pdfs:             Pdfs,
     pub collector:        Arc<dyn Collector>,
     pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
@@ -440,6 +448,7 @@ pub(crate) async fn collect_with_configuration(
                 .as_ref()
                 .map(|ontologies| ontologies.member_paths())
                 .unwrap_or_default(),
+            configuration.pdfs,
         )
         .await?;
         // Only generated specifications name the site as their publisher.
@@ -477,6 +486,7 @@ pub(crate) async fn collect_with_configuration(
                         title: &title,
                         disabled,
                         pdf: super::quick_build::PdfPolicy::default(),
+                        pdfs: configuration.pdfs,
                     },
                     &[],
                 )

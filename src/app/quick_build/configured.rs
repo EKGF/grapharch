@@ -104,6 +104,7 @@ impl BuildRequest {
                     forge:        self.options.forge_access(),
                     site_url:     self.options.site_url.as_ref(),
                     max_prefixes: self.options.max_prefixes,
+                    pdfs:         self.options.pdfs,
                 },
             )
             .await?;

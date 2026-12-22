@@ -184,6 +184,10 @@ and sitemap URLs. If the source declares a website URL, the deployment URL
 must agree with it.
 
 
+To see your changes while you write, run
+[`grapharch serve`](local-preview.md) instead: it serves the website on your
+computer and rebuilds it on every change.
+
 Open `output/grapharch/site/index.html` (or `output/preview/site/index.html`
 with the override). The output also contains `documentation.nq`: source content,
 provenance, inferred publication definitions, and the resolved plan. HTML is
