@@ -15,7 +15,33 @@ use {
     std::fmt,
 };
 
-const PROCESSOR: &str = "urn:grapharch:site-issues";
+/// The part of a build that records site issues. Each replaces only what it
+/// recorded itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IssueRecorder {
+    /// The pages of RDF files.
+    RdfPages,
+    /// The subjects that the pages of RDF files leave out.
+    RdfPageLimits,
+    /// The configured website and its chapters.
+    Website,
+    /// The published specifications.
+    Specifications,
+    /// The grouped ontology PDFs.
+    GroupedPdfs,
+}
+
+impl IssueRecorder {
+    fn processor(self) -> &'static str {
+        match self {
+            Self::RdfPages => "urn:grapharch:site-issues:rdf-pages",
+            Self::RdfPageLimits => "urn:grapharch:site-issues:rdf-page-limits",
+            Self::Website => "urn:grapharch:site-issues:website",
+            Self::Specifications => "urn:grapharch:site-issues:specifications",
+            Self::GroupedPdfs => "urn:grapharch:site-issues:grouped-pdfs",
+        }
+    }
+}
 
 /// One source problem and the fallback that was applied.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +99,11 @@ pub enum SiteIssue {
         shown:   usize,
         omitted: usize,
     },
+    /// Links do not lead to some subjects of the RDF files: `linked` is as
+    /// many as a website's link index holds.
+    UnlinkedSubjects { linked: usize, unlinked: usize },
+    /// A grouped PDF was not rendered; its ontologies have their own.
+    GroupedPdfFailed { group: String, reason: String },
 }
 
 impl SiteIssue {
@@ -103,6 +134,8 @@ impl SiteIssue {
                 "ambiguous-ontology-membership"
             },
             Self::OmittedSubjects { limit, .. } => limit.code(),
+            Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
+            Self::GroupedPdfFailed { .. } => "pdf-group-failed",
         }
     }
 
@@ -114,7 +147,8 @@ impl SiteIssue {
             Self::DuplicateSpecificationTarget { .. } |
             Self::DuplicateSpecificationRoute { .. } |
             Self::EmptyChapter { .. } |
-            Self::OmittedSubjects { .. } => Severity::Error,
+            Self::OmittedSubjects { .. } |
+            Self::UnlinkedSubjects { .. } => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -133,7 +167,9 @@ impl SiteIssue {
             Self::InvalidOmittedChapter { .. } |
             Self::InvalidChapterDeclaration { .. } |
             Self::EmptyChapter { .. } |
-            Self::MissingSiteTitle { .. } => None,
+            Self::MissingSiteTitle { .. } |
+            Self::UnlinkedSubjects { .. } |
+            Self::GroupedPdfFailed { .. } => None,
         }
     }
 
@@ -194,6 +230,14 @@ impl SiteIssue {
             Self::OmittedSubjects { .. } => {
                 "Split the file into files that each fit one page, or leave it \
                  out with ga:excludeSourcePath or ga:excludeSourcePattern"
+            },
+            Self::UnlinkedSubjects { .. } => {
+                "Leave files whose subjects need no pages out with \
+                 ga:excludeSourcePath or ga:excludeSourcePattern"
+            },
+            Self::GroupedPdfFailed { .. } => {
+                "Group fewer ontologies with ga:pdfGranularity or \
+                 ga:pdfTermBound"
             },
         }
     }
@@ -263,6 +307,7 @@ impl SiteIssue {
     /// Record `issues`, each about its reference, as quality issues of
     /// `project`'s next revision.
     pub async fn record(
+        recorder: IssueRecorder,
         issues: &[(Self, NamedNode)],
         dataset: &crate::dataset::Dataset,
         writer: &GraphWriter,
@@ -275,7 +320,7 @@ impl SiteIssue {
         let mut stream = writer
             .begin_stage(
                 project,
-                PROCESSOR,
+                recorder.processor(),
                 project,
                 snapshot.as_str(),
                 Stage::Document,
@@ -314,6 +359,22 @@ impl fmt::Display for SiteIssue {
                     "{file} has {} subjects; {shown} are documented and \
                      {omitted} are not, because {limit}",
                     shown + omitted
+                )
+            },
+            Self::UnlinkedSubjects { linked, unlinked } => {
+                write!(
+                    formatter,
+                    "the RDF files have {} subjects; links lead to {linked} \
+                     of them and not to the other {unlinked}, because one \
+                     website links at most {linked}",
+                    linked + unlinked
+                )
+            },
+            Self::GroupedPdfFailed { group, reason } => {
+                write!(
+                    formatter,
+                    "the grouped PDF {group} is not published, because \
+                     {reason}; its ontologies have PDFs of their own"
                 )
             },
             Self::CollidingDataRoute { route, first, second, fallback } => {

@@ -160,12 +160,31 @@ pub struct IssueLedger {
     issues:     std::sync::Mutex<Reported>,
 }
 
-/// The issues listed and those beyond the budget, which are counted.
+/// Most reported issues one ledger recognizes when they are found again: as
+/// many as a publication has links. Beyond it a repeat is counted again.
+const RECOGNIZED: usize = crate::family_limits::LINK_INDEX_ENTRIES;
+
+/// The issues to list, the number of the others, and which were reported.
 #[derive(Debug, Default)]
 struct Reported {
-    // bounded: the issue budget.
-    listed: Vec<Diagnostic>,
-    budget: super::issue_budget::IssueBudget,
+    shortlist: super::issue_budget::IssueShortlist<Diagnostic>,
+    // bounded: RECOGNIZED digests.
+    seen:      std::collections::HashSet<u64>,
+}
+
+impl Reported {
+    /// Whether `issue` is reported for the first time.
+    fn first(&mut self, issue: &Diagnostic) -> bool {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hasher = DefaultHasher::new();
+        format!("{issue:?}").hash(&mut hasher);
+        let digest = hasher.finish();
+        if self.seen.len() < RECOGNIZED {
+            self.seen.insert(digest)
+        } else {
+            !self.seen.contains(&digest)
+        }
+    }
 }
 
 impl IssueLedger {
@@ -185,10 +204,8 @@ impl IssueLedger {
             .issues
             .lock()
             .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?;
-        if !reported.listed.contains(&issue) &&
-            reported.budget.admit(issue.severity)
-        {
-            reported.listed.push(issue);
+        if reported.first(&issue) {
+            reported.shortlist.offer(issue.severity, issue);
         }
         Ok(())
     }
@@ -200,8 +217,9 @@ impl IssueLedger {
             .issues
             .lock()
             .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?;
-        let mut issues = reported.listed.clone();
-        issues.extend(reported.budget.summary("website"));
+        // bounded: the shortlist and its summary.
+        let mut issues: Vec<_> = reported.shortlist.iter().cloned().collect();
+        issues.extend(reported.shortlist.summary("website"));
         issues.sort_by(|a, b| {
             b.severity
                 .cmp(&a.severity)
@@ -287,7 +305,8 @@ mod tests {
             BuildPolicy::Lenient,
             super::super::issue_severity::SeverityOverrides::default(),
         );
-        for number in 0..1500 {
+        // Each is found twice, also those that are only counted.
+        for number in (0..1500).chain(0..1500) {
             ledger
                 .report(Diagnostic::new(
                     Severity::Error,

@@ -56,25 +56,24 @@ impl Area {
         }
         let mut entries = Entries::new(plan).await?;
         let mut current = None;
-        // bounded: concatenate one selected source page, at most 1 MiB.
-        let mut body = String::new();
+        let mut body = super::page_text::PageText::default();
         while let Some(entry) = entries.next(plan).await? {
             let owner = catalog.owner(&entry.fragment)?;
             if current.as_ref().is_some_and(|previous| previous != &owner) {
-                area.retain_page(catalog, current.as_ref().unwrap(), &body)?;
+                area.retain_page(
+                    catalog,
+                    current.as_ref().unwrap(),
+                    body.as_str(),
+                )?;
                 body.clear();
             }
             current = Some(owner.clone());
             if area.resources.contains_key(&catalog.page(&owner)?.route) {
-                ensure!(
-                    body.len() + entry.body.len() <= 1024 * 1024,
-                    "repository source page exceeds 1 MiB content budget"
-                );
-                body.push_str(&entry.body);
+                body.push(catalog.page(&owner)?, &entry)?;
             }
         }
         if let Some(owner) = current {
-            area.retain_page(catalog, &owner, &body)?;
+            area.retain_page(catalog, &owner, body.as_str())?;
         }
         people::add(
             plan,

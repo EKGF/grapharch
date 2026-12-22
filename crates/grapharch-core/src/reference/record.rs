@@ -4,11 +4,16 @@ use {
     super::{form::ReferenceForm, kind::Classification},
     crate::{
         dataset::identity,
+        diagnostics::{Diagnostic, Severity},
         namespace::{RDF_TYPE, term},
     },
-    anyhow::{Result, ensure},
+    anyhow::Result,
     oxrdf::{GraphName, Literal, NamedNode, Quad},
-    std::sync::Mutex,
+    std::{
+        collections::HashSet,
+        hash::{DefaultHasher, Hash, Hasher},
+        sync::Mutex,
+    },
 };
 
 /// Published file holding the reference records.
@@ -29,30 +34,79 @@ struct Recorded {
     reason:   Option<String>,
 }
 
+/// The distinct references kept and the number of links beyond them.
+#[derive(Default)]
+struct Records {
+    // bounded: at most LINK_INDEX_ENTRIES references.
+    entries: Vec<Recorded>,
+    // bounded: one digest per entry.
+    seen:    HashSet<u64>,
+    omitted: usize,
+}
+
 /// The references decided while rendering one publication.
 #[derive(Default)]
 pub struct ReferenceRecorder {
-    // bounded: at most LINK_INDEX_ENTRIES references.
-    entries: Mutex<Vec<Recorded>>,
+    records:  Mutex<Records>,
+    capacity: Option<usize>,
 }
 
 impl ReferenceRecorder {
+    fn capacity(&self) -> usize {
+        self.capacity
+            .unwrap_or(crate::family_limits::LINK_INDEX_ENTRIES)
+    }
+
+    /// The quality issue of the links of `target` that have no record,
+    /// which work like any other.
+    pub fn omission(&self, target: &NamedNode) -> Result<Option<Diagnostic>> {
+        let omitted = self
+            .records
+            .lock()
+            .map_err(|_| anyhow::anyhow!("reference recorder"))?
+            .omitted;
+        Ok((omitted > 0).then(|| {
+            Diagnostic::new(
+                Severity::Warning,
+                "references-not-recorded",
+                format!(
+                    "{omitted} links of the website are not recorded in \
+                     {FILE}, because it holds at most {} references; the \
+                     links themselves work",
+                    self.capacity()
+                ),
+                target.as_str(),
+            )
+            .suggest(
+                "Leave files whose subjects need no pages out with \
+                 ga:excludeSourcePath or ga:excludeSourcePattern",
+            )
+        }))
+    }
+
+    /// Record a reference, or only count it when there is no room.
     pub fn record(
         &self,
         source: &str,
         original: &str,
         classification: &Classification,
     ) -> Result<()> {
-        let mut entries = self
-            .entries
+        let mut hasher = DefaultHasher::new();
+        (source, original).hash(&mut hasher);
+        let digest = hasher.finish();
+        let mut records = self
+            .records
             .lock()
             .map_err(|_| anyhow::anyhow!("reference recorder"))?;
-        ensure!(
-            entries.len() < crate::family_limits::LINK_INDEX_ENTRIES,
-            "reference records exceed {}",
-            crate::family_limits::LINK_INDEX_ENTRIES
-        );
-        entries.push(Recorded {
+        if records.seen.contains(&digest) {
+            return Ok(());
+        }
+        if records.entries.len() >= self.capacity() {
+            records.omitted += 1;
+            return Ok(());
+        }
+        records.seen.insert(digest);
+        records.entries.push(Recorded {
             source:   source.to_owned(),
             original: original.to_owned(),
             form:     ReferenceForm::parse(original).term(),
@@ -69,16 +123,12 @@ impl ReferenceRecorder {
     /// The records as N-Quads in `graph`, one `ga:Reference` per distinct
     /// source and original form.
     pub fn nquads(&self, graph: &NamedNode) -> Result<String> {
-        let entries = self
-            .entries
+        let records = self
+            .records
             .lock()
             .map_err(|_| anyhow::anyhow!("reference recorder"))?;
         let mut out = String::new();
-        let mut seen = std::collections::BTreeSet::new(); // bounded: entries.
-        for entry in entries.iter() {
-            if !seen.insert((&entry.source, &entry.original)) {
-                continue;
-            }
+        for entry in &records.entries {
             let node = identity("reference", &[&entry.source, &entry.original]);
             let mut put = |predicate: NamedNode, object: oxrdf::Term| {
                 out.push_str(
@@ -120,5 +170,37 @@ impl ReferenceRecorder {
             }
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Classification, NamedNode, ReferenceRecorder};
+
+    #[test]
+    fn links_beyond_the_record_are_counted_and_repeats_are_not() {
+        let recorder =
+            ReferenceRecorder { capacity: Some(2), ..Default::default() };
+        let target = NamedNode::new_unchecked("urn:example:site");
+        let link = Classification {
+            kind: crate::reference::ReferenceKind::External,
+            href: None,
+        };
+        for original in ["a", "b", "a"] {
+            recorder.record("page", original, &link).unwrap();
+        }
+        assert!(recorder.omission(&target).unwrap().is_none());
+        for original in ["c", "b", "d"] {
+            recorder.record("page", original, &link).unwrap();
+        }
+        let issue = recorder.omission(&target).unwrap().unwrap();
+        assert_eq!(issue.code, "references-not-recorded");
+        assert!(
+            issue.message.starts_with("2 links"),
+            "{}",
+            issue.message
+        );
+        let quads = recorder.nquads(&super::graph(&target)).unwrap();
+        assert_eq!(quads.matches("originalReference").count(), 2);
     }
 }

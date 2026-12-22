@@ -2,228 +2,318 @@
 //! website, can hold no more: each page counts what it omits, each omission
 //! is one quality issue, and links to an omitted subject lead to the page
 //! that counts it.
+//!
+//! The pages are written before the rest of the website, whose size is not
+//! known then. So each page first takes the subjects that fit when it is
+//! alone, and [`RdfPageLimits::settle`] gives room back once everything else
+//! is written.
 use {
-    super::{quads::quad, rdf_sources::RdfSource},
+    super::{
+        page_measure::PageMeasures,
+        rdf_page::{PageWriter, RdfPage, ShownSubject},
+        rdf_sources::RdfSource,
+    },
     anyhow::Result,
     grapharch_core::{
-        dataset::Stage,
-        family_limits::{
-            LINK_INDEX_ENTRIES,
-            PUBLICATION_CONTENT_BYTES,
-            PUBLICATION_ENTRIES,
-        },
+        dataset::Dataset,
         limits::{PAGE_ANCHORS, PAGE_CONTENT_BYTES},
-        site_issue::SiteIssue,
+        publication_capacity::PublicationCapacity,
+        site_issue::{IssueRecorder, SiteIssue},
         subject_limit::SubjectLimit,
         writer::GraphWriter,
     },
     oxrdf::NamedNode,
-    std::collections::HashSet,
+    std::{collections::HashSet, sync::Arc},
 };
 
-/// Room on each page for its summary, its distribution and its headings.
-const PAGE_RESERVE: usize = 64 * 1024;
-/// Room in the website for everything but the subjects of RDF files.
-const WEBSITE_RESERVE: usize = 16 * 1024 * 1024;
-/// Fragments of the website for everything but the subjects of RDF files.
-const ENTRIES_RESERVE: usize = 4096;
-/// Subjects links lead to, shown or omitted: three quarters of the website's
-/// link index, which also holds every other fragment's subject.
-const LINKED_SUBJECTS: usize = LINK_INDEX_ENTRIES / 4 * 3;
-
-/// What the RDF pages of one website may still hold together.
-struct WebsiteBudget {
+/// The RDF pages of one website and the room they share.
+#[derive(Debug, Default)]
+pub(crate) struct RdfPageLimits {
+    capacity: PublicationCapacity,
+    /// The size of the subjects shown on all pages.
     bytes:    usize,
-    subjects: usize,
-}
-
-/// What one page may still hold.
-pub(super) struct PageBudget {
-    bytes:    usize,
-    subjects: usize,
-}
-
-impl Default for PageBudget {
-    fn default() -> Self {
-        Self {
-            bytes:    PAGE_CONTENT_BYTES - PAGE_RESERVE,
-            subjects: PAGE_ANCHORS,
-        }
-    }
-}
-
-/// The subjects links lead to although a page leaves them out, and its
-/// fragment that says so.
-struct Omission {
-    note:     NamedNode,
-    // bounded: LINKED_SUBJECTS over all pages.
-    subjects: Vec<NamedNode>,
-}
-
-/// The budget and the omissions of one website's RDF pages.
-pub(super) struct RdfPageLimits {
-    website:   WebsiteBudget,
+    /// The fragments of the subjects shown on all pages.
+    entries:  usize,
     // bounded: one per collected RDF file.
-    omissions: Vec<Omission>,
-    // bounded: one per collected RDF file.
-    issues:    Vec<SiteIssue>,
-}
-
-impl Default for RdfPageLimits {
-    fn default() -> Self {
-        Self {
-            website:   WebsiteBudget {
-                bytes:    PUBLICATION_CONTENT_BYTES as usize - WEBSITE_RESERVE,
-                subjects: PUBLICATION_ENTRIES as usize - ENTRIES_RESERVE,
-            },
-            omissions: Vec::new(),
-            issues:    Vec::new(),
-        }
-    }
+    pages:    Vec<RdfPage>,
+    /// The subjects links lead to, shown or omitted.
+    linked:   Arc<HashSet<NamedNode>>,
+    /// The subjects no link leads to.
+    unlinked: usize,
 }
 
 impl RdfPageLimits {
-    /// Take room for a topic of `bytes` on `page`, or name the limit that
-    /// has no room for it.
+    /// The limits of the pages of `sources`. Links lead to each page's
+    /// subjects in page order: first those their pages can show, then others
+    /// while the link index has room. A link to any other subject keeps its
+    /// IRI.
+    pub(super) fn new<'a>(
+        capacity: PublicationCapacity,
+        sources: impl Iterator<Item = &'a RdfSource> + Clone,
+    ) -> Self {
+        let linked: HashSet<NamedNode> = sources
+            .clone()
+            .flat_map(|page| page.documented().take(PAGE_ANCHORS))
+            .chain(
+                sources
+                    .clone()
+                    .flat_map(|page| page.documented().skip(PAGE_ANCHORS)),
+            )
+            .take(capacity.links)
+            .cloned()
+            .collect(); // bounded: the link index.
+        // Each subject is documented by one file.
+        let subjects: usize =
+            sources.map(|page| page.documented().count()).sum();
+        Self {
+            capacity,
+            unlinked: subjects.saturating_sub(linked.len()),
+            linked: Arc::new(linked),
+            ..Self::default()
+        }
+    }
+
+    /// The subjects links lead to.
+    pub(super) fn linked(&self) -> &Arc<HashSet<NamedNode>> { &self.linked }
+
+    /// Show `subject` on `page`, or name the limit that has no room for it.
     pub(super) fn admit(
         &mut self,
-        page: &mut PageBudget,
-        bytes: usize,
+        page: &mut RdfPage,
+        subject: ShownSubject,
     ) -> Result<(), SubjectLimit> {
-        if page.subjects == 0 {
-            return Err(SubjectLimit::PageSubjects);
+        if let Some(limit) = self.exhausted(page) {
+            return Err(limit);
         }
-        if page.bytes < bytes {
+        if page.bytes() + subject.bytes > PAGE_CONTENT_BYTES {
             return Err(SubjectLimit::PageBytes);
         }
-        if self.website.subjects == 0 || self.website.bytes < bytes {
+        if self.bytes + subject.bytes > self.capacity.content_bytes {
             return Err(SubjectLimit::Website);
         }
-        page.subjects -= 1;
-        page.bytes -= bytes;
-        self.website.subjects -= 1;
-        self.website.bytes -= bytes;
+        self.bytes += subject.bytes;
+        self.entries += 1;
+        page.show(subject);
         Ok(())
     }
 
     /// Whether `page` has no room for any subject, whatever its size.
-    pub(super) fn exhausted(&self, page: &PageBudget) -> Option<SubjectLimit> {
-        if page.subjects == 0 {
+    pub(super) fn exhausted(&self, page: &RdfPage) -> Option<SubjectLimit> {
+        if page.subjects() >= PAGE_ANCHORS {
             Some(SubjectLimit::PageSubjects)
-        } else if self.website.subjects == 0 {
+        } else if self.entries >= self.capacity.entries {
             Some(SubjectLimit::Website)
         } else {
             None
         }
     }
 
-    /// The subjects of the RDF pages that links lead to, each page's in page
-    /// order: first those their pages can show, then others while the link
-    /// index has room. A link to any other subject keeps its IRI.
-    pub(super) fn linked<'a>(
-        pages: impl Iterator<Item = &'a RdfSource> + Clone,
-    ) -> HashSet<NamedNode> {
-        pages
-            .clone()
-            .flat_map(|page| page.documented().take(PAGE_ANCHORS))
-            .chain(pages.flat_map(|page| page.documented().skip(PAGE_ANCHORS)))
-            .take(LINKED_SUBJECTS)
-            .cloned()
-            .collect()
-    }
+    /// Keep `page`, which is written.
+    pub(super) fn keep(&mut self, page: RdfPage) { self.pages.push(page); }
 
-    /// Record that the page of `file`, whose fragment `note` says so,
-    /// leaves out `omitted` subjects; links lead to those in `linked`.
-    pub(super) fn omit(
+    /// Leave out the last subjects of each page, and of the last pages, that
+    /// have no room beside the rest of the website, and report every page
+    /// that leaves subjects out. Everything the website shows must have been
+    /// written.
+    pub(crate) async fn settle(
         &mut self,
-        file: &str,
-        limit: SubjectLimit,
-        shown: usize,
-        note: NamedNode,
-        omitted: usize,
-        linked: impl Iterator<Item = NamedNode>,
-    ) {
-        self.issues.push(SiteIssue::OmittedSubjects {
-            file: file.to_owned(),
-            limit,
-            shown,
-            omitted,
-        });
-        self.omissions
-            .push(Omission { note, subjects: linked.collect() });
-    }
-
-    /// One quality issue per page that leaves subjects out.
-    pub(super) fn issues(&self) -> &[SiteIssue] { &self.issues }
-
-    /// Let links to the omitted subjects lead to the fragments that count
-    /// them.
-    pub(super) async fn link(
-        &self,
+        dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
-        snapshot: &NamedNode,
     ) -> Result<()> {
-        if self.omissions.is_empty() {
+        if self.pages.is_empty() {
             return Ok(());
         }
-        let mut stream = writer
-            .begin_stage(
-                project.as_str(),
-                "urn:grapharch:quick-rdf-omitted-subjects",
-                project.as_str(),
-                snapshot.as_str(),
-                Stage::Document,
-            )
+        let measures =
+            PageMeasures::read(dataset, project, &self.pages).await?;
+        let snapshot = dataset
+            .snapshot_document_input_for(project.as_str())
             .await?;
-        let links = self.omissions.iter().flat_map(|omission| {
-            omission
-                .subjects
-                .iter()
-                .map(|subject| (&omission.note, subject))
-        });
-        for (note, subject) in links {
-            if let Err(error) = stream
-                .write(quad(note, "omittedSubject", subject.clone()))
-                .await
-            {
-                stream.abort().await?;
-                return Err(error);
+        let pages = PageWriter {
+            writer,
+            project,
+            snapshot: &snapshot,
+            linked: &self.linked,
+        };
+        for (page, removed) in
+            Self::fit(&mut self.pages, &measures, self.capacity)
+        {
+            for subject in removed {
+                pages.remove(dataset, &subject).await?;
+            }
+            pages.write(&self.pages[page]).await?;
+        }
+        // bounded: one per collected RDF file, and one for the website.
+        let mut issues: Vec<_> = self
+            .pages
+            .iter()
+            .filter_map(|page| Some((page.issue()?, page.page.clone())))
+            .collect();
+        if self.unlinked > 0 {
+            issues.push((
+                SiteIssue::UnlinkedSubjects {
+                    linked:   self.linked.len(),
+                    unlinked: self.unlinked,
+                },
+                project.clone(),
+            ));
+        }
+        SiteIssue::record(
+            IssueRecorder::RdfPageLimits,
+            &issues,
+            dataset,
+            writer,
+            project.as_str(),
+        )
+        .await
+    }
+
+    /// Leave out what has no room, and return the index of each changed page
+    /// with the subjects it no longer shows.
+    fn fit(
+        pages: &mut [RdfPage],
+        measures: &PageMeasures,
+        capacity: PublicationCapacity,
+    ) -> Vec<(usize, Vec<NamedNode>)> {
+        // bounded: one per page, with the page's subjects.
+        let mut removed: Vec<Vec<NamedNode>> = vec![Vec::new(); pages.len()];
+        for (page, removed) in pages.iter_mut().zip(&mut removed) {
+            let other = measures.page(&page.page);
+            loop {
+                let limit = if page.subjects() + other.anchors > PAGE_ANCHORS {
+                    SubjectLimit::PageSubjects
+                } else if page.bytes() + other.bytes > PAGE_CONTENT_BYTES {
+                    SubjectLimit::PageBytes
+                } else {
+                    break;
+                };
+                let Some(subject) = page.leave_out_last(limit) else {
+                    break;
+                };
+                removed.push(subject);
             }
         }
-        stream.complete().await
+        let mut bytes =
+            measures.bytes + pages.iter().map(RdfPage::bytes).sum::<usize>();
+        let mut entries = measures.entries +
+            pages.iter().map(RdfPage::entries).sum::<usize>();
+        for (page, removed) in pages.iter_mut().zip(&mut removed).rev() {
+            while bytes > capacity.content_bytes || entries > capacity.entries {
+                let before = (page.bytes(), page.entries());
+                let Some(subject) = page.leave_out_last(SubjectLimit::Website)
+                else {
+                    break;
+                };
+                removed.push(subject);
+                bytes = bytes - before.0 + page.bytes();
+                entries = entries - before.1 + page.entries();
+            }
+        }
+        removed
+            .into_iter()
+            .enumerate()
+            .filter(|(_, removed)| !removed.is_empty())
+            .collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{PageBudget, RdfPageLimits, SubjectLimit};
+    use {
+        super::{
+            NamedNode,
+            PAGE_ANCHORS,
+            PAGE_CONTENT_BYTES,
+            PageMeasures,
+            PublicationCapacity,
+            RdfPage,
+            RdfPageLimits,
+            ShownSubject,
+            SubjectLimit,
+        },
+        crate::app::quick_build::page_measure::Measure,
+    };
+
+    fn subject(number: usize, bytes: usize) -> ShownSubject {
+        ShownSubject {
+            subject: NamedNode::new_unchecked(format!("urn:berth:{number}")),
+            bytes,
+            instance: true,
+        }
+    }
+
+    fn page(name: &str, subjects: usize) -> RdfPage {
+        RdfPage::new(
+            name.into(),
+            NamedNode::new_unchecked(format!("urn:page:{name}")),
+            subjects,
+        )
+    }
 
     #[test]
     fn each_limit_is_named_and_refuses_without_taking_room() {
         let mut limits = RdfPageLimits::default();
-        let mut page = PageBudget { bytes: 10, subjects: 2 };
-        assert_eq!(limits.admit(&mut page, 8), Ok(()));
+        let mut full = page("a", 2);
+        let half = PAGE_CONTENT_BYTES / 2;
+        assert_eq!(limits.admit(&mut full, subject(0, half)), Ok(()));
         assert_eq!(
-            limits.admit(&mut page, 3),
+            limits.admit(&mut full, subject(1, half + 1)),
             Err(SubjectLimit::PageBytes)
         );
-        assert_eq!(limits.admit(&mut page, 2), Ok(()));
+        for number in 1..PAGE_ANCHORS {
+            assert_eq!(
+                limits.admit(&mut full, subject(number, 1)),
+                Ok(())
+            );
+        }
         assert_eq!(
-            limits.admit(&mut page, 0),
-            Err(SubjectLimit::PageSubjects)
+            limits.exhausted(&full),
+            Some(SubjectLimit::PageSubjects)
         );
-        limits.website.bytes = 1;
-        let mut page = PageBudget::default();
+        let mut next = page("b", 2);
+        assert_eq!(limits.exhausted(&next), None);
+        limits.capacity.content_bytes = limits.bytes + 1;
         assert_eq!(
-            limits.admit(&mut page, 2),
+            limits.admit(&mut next, subject(5000, 2)),
             Err(SubjectLimit::Website)
         );
-        assert_eq!(limits.exhausted(&page), None);
-        limits.website.subjects = 0;
+        limits.capacity.entries = limits.entries;
         assert_eq!(
-            limits.exhausted(&page),
+            limits.exhausted(&next),
             Some(SubjectLimit::Website)
         );
+    }
+
+    #[test]
+    fn only_what_the_rest_of_the_website_needs_is_left_out() {
+        let capacity = PublicationCapacity {
+            content_bytes: PAGE_CONTENT_BYTES * 2,
+            ..PublicationCapacity::default()
+        };
+        let quarter = PAGE_CONTENT_BYTES / 4;
+        let mut pages = [page("a", 4), page("b", 4)];
+        for page in &mut pages {
+            for number in 0..4 {
+                // The heading of the instances also takes room.
+                page.show(subject(number, quarter - 32));
+            }
+        }
+        let mut measures = PageMeasures::default();
+        assert!(RdfPageLimits::fit(&mut pages, &measures, capacity).is_empty());
+        measures.add(&pages[0].page.clone(), Measure {
+            bytes:   1000,
+            anchors: 0,
+        });
+        let changed = RdfPageLimits::fit(&mut pages, &measures, capacity);
+        assert_eq!(changed.len(), 1);
+        assert_eq!((changed[0].0, changed[0].1.len()), (0, 1));
+        measures.add(
+            &NamedNode::new_unchecked("urn:page:other"),
+            Measure { bytes: PAGE_CONTENT_BYTES / 2, anchors: 0 },
+        );
+        let changed = RdfPageLimits::fit(&mut pages, &measures, capacity);
+        // The last page gives the room.
+        assert_eq!((changed[0].0, changed[0].1.len()), (1, 2));
+        assert!(pages[1].issue().is_some());
     }
 }

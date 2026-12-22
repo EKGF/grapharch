@@ -71,14 +71,31 @@ impl GeneratedTopics {
 
     /// The fragment of the topic `key` on `page`.
     pub fn fragment(&self, page: &NamedNode, key: &str) -> NamedNode {
-        identity("generated-topic-fragment", &[self
-            .topic(page, key)
-            .as_str()])
+        Self::fragment_identity(self.processor.as_str(), page, key)
+    }
+
+    /// The fragment of the topic `key` that `processor` adds to `page`.
+    pub fn fragment_identity(
+        processor: &str,
+        page: &NamedNode,
+        key: &str,
+    ) -> NamedNode {
+        identity("generated-topic-fragment", &[
+            Self::topic_identity(processor, page, key).as_str(),
+        ])
     }
 
     fn topic(&self, page: &NamedNode, key: &str) -> NamedNode {
+        Self::topic_identity(self.processor.as_str(), page, key)
+    }
+
+    fn topic_identity(
+        processor: &str,
+        page: &NamedNode,
+        key: &str,
+    ) -> NamedNode {
         identity("generated-topic", &[
-            self.processor.as_str(),
+            processor,
             page.as_str(),
             key,
         ])

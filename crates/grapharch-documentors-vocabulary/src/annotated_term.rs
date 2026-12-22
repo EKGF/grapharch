@@ -352,10 +352,19 @@ impl AnnotatedTermDocumentor {
 
     /// Stable fragment identity, independent of output format and placement.
     pub fn fragment_id(&self) -> NamedNode {
+        Self::fragment_identity(&self.project, &self.subject, &self.language)
+    }
+
+    /// The fragment of the topic about `subject`.
+    pub fn fragment_identity(
+        project: &NamedNode,
+        subject: &NamedNode,
+        language: &str,
+    ) -> NamedNode {
         identity("annotated-term-fragment", &[
-            self.project.as_str(),
-            self.subject.as_str(),
-            &self.language,
+            project.as_str(),
+            subject.as_str(),
+            language,
         ])
     }
 

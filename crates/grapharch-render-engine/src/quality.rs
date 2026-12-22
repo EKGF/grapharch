@@ -6,6 +6,7 @@ use {
     anyhow::{Result, ensure},
     grapharch_core::{
         diagnostics::{Diagnostic, Severity, SourceLocation},
+        issue_budget::FURTHER_VALUES,
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
@@ -80,15 +81,21 @@ pub async fn read(
     for issue in &result {
         ensure!(
             issue.code != "competing-source-annotations" ||
-                !evidence.get(issue).is_empty(),
+                !evidence.get(issue).is_empty() ||
+                further_values(issue),
             "competing annotation diagnostic has no structured evidence"
         );
     }
     Ok((result, evidence))
 }
 
-pub fn inline(
-    body: &str,
+/// Whether the publication lists only some of the values of `issue`.
+fn further_values(issue: &Diagnostic) -> bool {
+    issue.message.ends_with(FURTHER_VALUES)
+}
+
+/// The review warnings shown above the fragment, or nothing.
+pub fn review(
     subject: &NamedNode,
     fragment: &NamedNode,
     issues: &[Diagnostic],
@@ -113,10 +120,12 @@ pub fn inline(
             }
         } else {
             result.push_str(&presentation::markdown(entries));
+            if further_values(issue) {
+                result.push_str(&format!("> {FURTHER_VALUES}\n"));
+            }
         }
         result.push('\n');
     }
-    result.push_str(body);
     result
 }
 
@@ -256,6 +265,12 @@ pub async fn html_heading(
             if !entries.is_empty() {
                 file.write_all(presentation::html(entries).as_bytes())
                     .await?;
+                if further_values(issue) {
+                    file.write_all(
+                        format!("<p>{FURTHER_VALUES}</p>").as_bytes(),
+                    )
+                    .await?;
+                }
             } else if group.detail(issue) {
                 file.write_all(
                     format!(
@@ -334,6 +349,13 @@ pub async fn typst(
             if !entries.is_empty() {
                 file.write_all(presentation::typst(entries).as_bytes())
                     .await?;
+                if further_values(issue) {
+                    file.write_all(
+                        format!("#parbreak()#text({FURTHER_VALUES:?})")
+                            .as_bytes(),
+                    )
+                    .await?;
+                }
             } else if group.detail(issue) {
                 file.write_all(
                     format!(
@@ -400,7 +422,6 @@ mod tests {
     #[test]
     fn source_documentor_callouts_are_not_repeated_by_rendering() {
         let subject = oxrdf::NamedNode::new_unchecked("urn:quality:subject");
-        let body = "> [!WARNING]\n> Missing source definition.\n";
         let issue = grapharch_core::diagnostics::Diagnostic::new(
             grapharch_core::diagnostics::Severity::Info,
             "missing-source-definition",
@@ -409,14 +430,13 @@ mod tests {
         )
         .in_fragment("urn:quality:fragment");
         assert_eq!(
-            super::inline(
-                body,
+            super::review(
                 &subject,
                 &oxrdf::NamedNode::new_unchecked("urn:quality:fragment"),
                 &[issue],
                 &super::EvidenceIndex::default()
             ),
-            body
+            ""
         );
     }
 }

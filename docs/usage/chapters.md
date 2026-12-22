@@ -496,8 +496,9 @@ grouping or change the bound:
 ```
 
 With the PDF opt-out (`ga:disableRenderer ga:TypstRenderer`), the site
-publishes no PDF at all, grouped or not. A group that fails to render is
-logged as `pdf-group-failed`, and its ontologies keep their own PDFs.
+publishes no PDF at all, grouped or not. A group that fails to render,
+or has an ontology of more than 8 MiB as N-Triples, is reported as a
+`pdf-group-failed` warning, and its ontologies keep their own PDFs.
 
 ### Omitting a chapter
 

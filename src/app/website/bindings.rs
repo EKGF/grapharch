@@ -16,7 +16,19 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
 
+/// Write every generated page of the website and bind all its pages.
 pub(crate) async fn bind(
+    dataset: &Dataset,
+    writer: &GraphWriter,
+    project: &str,
+    target: &str,
+) -> Result<()> {
+    document(dataset, writer, project, target).await?;
+    place(dataset, writer, project, target).await
+}
+
+/// Write every generated page of the website.
+pub(crate) async fn document(
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
@@ -109,7 +121,16 @@ pub(crate) async fn bind(
         project,
     )
     .await?;
-    super::navigation::bind(dataset, writer, project).await?;
+    super::navigation::bind(dataset, writer, project).await
+}
+
+/// Bind every page of the website, all of which are written, to `target`.
+pub(crate) async fn place(
+    dataset: &Dataset,
+    writer: &GraphWriter,
+    project: &str,
+    target: &str,
+) -> Result<()> {
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let target = NamedNode::new(target)?;

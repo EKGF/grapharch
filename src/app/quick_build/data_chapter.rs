@@ -12,6 +12,7 @@ use {
         graph_source::GraphSource,
         ontology_home::OntologyHome,
         ontology_membership::PageNote,
+        rdf_page_limits::RdfPageLimits,
         use_case_files::UseCaseFiles,
     },
     anyhow::{Result, bail},
@@ -144,7 +145,8 @@ impl DataSources {
     }
 
     /// Write each RDF file's page at its home; the ontologies are returned
-    /// for their specifications. `max_prefixes`, from the command line,
+    /// for their specifications, and the pages' limits to settle when the
+    /// rest of the website is written. `max_prefixes`, from the command line,
     /// outranks the project's `ga:maxSourcePrefixes`.
     pub(crate) async fn document(
         &self,
@@ -152,7 +154,7 @@ impl DataSources {
         writer: &GraphWriter,
         project: &NamedNode,
         max_prefixes: Option<PrefixLimit>,
-    ) -> Result<Ontologies> {
+    ) -> Result<(Ontologies, RdfPageLimits)> {
         let view = RevisionView::new(
             dataset.clone(),
             dataset.snapshot_collected_for(project.as_str()).await?,
@@ -171,7 +173,10 @@ impl DataSources {
             },
         )
         .await?;
-        Ok(Ontologies { homes: pages.ontologies, notes: pages.notes })
+        Ok((
+            Ontologies { homes: pages.ontologies, notes: pages.notes },
+            pages.limits,
+        ))
     }
 }
 

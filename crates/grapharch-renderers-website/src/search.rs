@@ -15,9 +15,9 @@ use {
     serde::Serialize,
     std::path::Path,
 };
-const MAX_BYTES: usize = 32 * 1024 * 1024;
-/// Room for the titles of pages whose text no longer fits.
-const TITLES_BYTES: usize = 2 * 1024 * 1024;
+/// The part of the index kept for the titles of pages whose text no longer
+/// fits: one sixteenth.
+const TITLES: usize = 16;
 /// Stable diagnostic code of pages that search finds by title only.
 const OVER_BUDGET: &str = "search-text-over-budget";
 #[derive(Serialize)]
@@ -39,10 +39,14 @@ pub(super) async fn write(
             "search artifact collides with publication output: {name}"
         );
     }
-    let mut index = Index::create(&stage.join("search-index.json")).await?;
+    let mut index = Index::create(
+        &stage.join("search-index.json"),
+        plan.capacity.search_bytes,
+    )
+    .await?;
     let mut entries = Entries::new(plan).await?;
     let mut current: Option<oxrdf::NamedNode> = None;
-    let mut body = String::new(); // bounded: one selected page, maximum 1 MiB.
+    let mut body = super::page_text::PageText::default();
     while let Some(entry) = entries.next(plan).await? {
         let owner = catalog.owner(&entry.fragment)?;
         if current.as_ref().is_some_and(|id| id != &owner) {
@@ -50,23 +54,19 @@ pub(super) async fn write(
             index
                 .page(
                     &catalog.pages[id.as_str()],
-                    &catalog.abbreviations.clean(&body)?,
+                    &catalog.abbreviations.clean(body.as_str())?,
                 )
                 .await?;
             body.clear();
         }
+        body.push(catalog.page(&owner)?, &entry)?;
         current = Some(owner);
-        body.push_str(&entry.body);
-        ensure!(
-            body.len() <= grapharch_core::limits::PAGE_CONTENT_BYTES,
-            "search page exceeds 1 MiB content budget"
-        );
     }
     if let Some(id) = current {
         index
             .page(
                 &catalog.pages[id.as_str()],
-                &catalog.abbreviations.clean(&body)?,
+                &catalog.abbreviations.clean(body.as_str())?,
             )
             .await?;
     }
@@ -104,16 +104,24 @@ pub(super) async fn write(
 struct Index {
     output:     async_fs_io::AsyncFile,
     bytes:      usize,
+    /// The most bytes the index may have.
+    capacity:   usize,
     count:      usize,
     /// Pages whose text no longer fits.
     title_only: usize,
 }
 
 impl Index {
-    async fn create(path: &Path) -> Result<Self> {
+    async fn create(path: &Path, capacity: usize) -> Result<Self> {
         let mut output = async_fs_io::AsyncFile::create(path).await?;
         output.write_all(b"[").await?;
-        Ok(Self { output, bytes: 2, count: 0, title_only: 0 })
+        Ok(Self {
+            output,
+            bytes: 2,
+            capacity,
+            count: 0,
+            title_only: 0,
+        })
     }
 
     async fn page(&mut self, page: &Page, body: &str) -> Result<()> {
@@ -130,14 +138,15 @@ impl Index {
 
     async fn record(&mut self, record: Record<'_>) -> Result<()> {
         let mut data = serde_json::to_vec(&record)?;
-        if self.bytes + data.len() + 1 > MAX_BYTES - TITLES_BYTES {
+        if self.bytes + data.len() + 1 > self.capacity - self.capacity / TITLES
+        {
             self.title_only += 1;
             data =
                 serde_json::to_vec(&Record { text: String::new(), ..record })?;
         }
         self.bytes += data.len() + 1;
         ensure!(
-            self.bytes <= MAX_BYTES && self.count < 10000,
+            self.bytes <= self.capacity && self.count < 10000,
             "search index exceeds 32 MiB or 10000-page budget"
         );
         if self.count > 0 {
@@ -163,7 +172,7 @@ impl Index {
                      by title",
                     self.title_only,
                     self.count,
-                    MAX_BYTES / (1024 * 1024)
+                    self.capacity / (1024 * 1024)
                 ),
                 "website",
             )

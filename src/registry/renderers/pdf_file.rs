@@ -55,7 +55,12 @@ impl Publisher {
             let (diagnostics, document_files) =
                 RendererSuite::write_document(plan, &stage).await?;
             files.extend(document_files);
-            let pdf = self.compile(&stage).await?;
+            let pdf = self.compile(&stage).await.map_err(|error| {
+                match PdfLimit::caused(error) {
+                    Ok(limit) => limit.failure(plan.target.as_str(), &name),
+                    Err(error) => error,
+                }
+            })?;
             async_fs_io::write_bytes(stage.join(&name), (pdf).as_ref()).await?;
             files.push(grapharch_core::icon::write_licenses(&stage).await?);
             files.push("main.typ".into());
@@ -152,11 +157,12 @@ impl Publisher {
         if self.pdfs == Pdfs::Deferred {
             return Ok(DeferredPdf::BYTES.to_vec());
         }
+        let source = async_fs_io::metadata(stage.join("main.typ")).await?.len();
         ensure!(
-            async_fs_io::metadata(stage.join("main.typ")).await?.len() <=
-                grapharch_core::family_limits::TYPST_SOURCE_BYTES,
-            PdfLimit::Source
+            source <= self.capacity.typst_bytes,
+            PdfLimit::Source(self.capacity.typst_bytes)
         );
+        tracing::info!(bytes = source, "Typst source written");
         let assets = self
             .assets
             .get_or_try_init(engine::Assets::load)
@@ -169,8 +175,8 @@ impl Publisher {
         )
         .await?;
         ensure!(
-            pdf.len() as u64 <= self.pdf_bytes,
-            PdfLimit::Artifact(self.pdf_bytes)
+            pdf.len() as u64 <= self.capacity.pdf_bytes,
+            PdfLimit::Artifact(self.capacity.pdf_bytes)
         );
         Ok(pdf)
     }

@@ -39,6 +39,8 @@ pub(super) struct Page {
     pub parent:           Option<NamedNode>,
     pub parent_title:     Option<String>,
     pub headings:         HashSet<String>,
+    /// The size of the page's own Markdown.
+    pub bytes:            usize,
 }
 pub struct Catalog {
     pub(super) rustdoc:            super::rustdoc::Index,
@@ -93,6 +95,7 @@ impl Catalog {
         body: &str,
     ) -> Result<()> {
         let page = self.pages.get_mut(id.as_str()).expect("selected page");
+        page.bytes = body.len();
         if page.asset {
             return Ok(());
         }
@@ -487,6 +490,7 @@ impl Catalog {
                 .transpose()?,
             parent_title,
             headings: HashSet::new(),
+            bytes: 0,
         });
         Ok(())
     }

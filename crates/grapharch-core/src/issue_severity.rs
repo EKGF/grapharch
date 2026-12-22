@@ -99,7 +99,7 @@ impl SeverityOverrides {
     }
 
     /// The severity of an issue of `code` that was found as `found`.
-    pub(crate) fn severity(&self, code: &str, found: Severity) -> Severity {
+    pub fn severity(&self, code: &str, found: Severity) -> Severity {
         self.0.get(code).copied().unwrap_or(found)
     }
 }

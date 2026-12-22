@@ -10,6 +10,7 @@ use {
     scraper::Html,
     site_fixture::{page, texts},
     std::{
+        collections::{HashMap, HashSet},
         fmt::Write,
         path::{Path, PathBuf},
     },
@@ -89,13 +90,45 @@ impl Built {
         walk(&self.site(), text)
     }
 
-    /// A page of a build that succeeded and reports `code` once.
-    fn reporting(&self, code: &str, route: &str) -> Html {
-        assert!(self.success, "{}", self.stderr);
+    /// The issues of `code` in the quality report.
+    fn issues(&self, code: &str) -> Vec<String> {
         let report =
             std::fs::read_to_string(self.site().join("quality-issues.html"))
                 .unwrap();
-        assert!(report.contains(code), "{code}: {}", self.stderr);
+        texts(
+            &Html::parse_document(&report),
+            &format!("#quality-{code} li.quality-issue"),
+        )
+    }
+
+    /// Build `files` with `--strict`, which publishes the same site and then
+    /// fails because of `code`.
+    async fn fails_strictly(
+        files: &[(&str, String)],
+        code: &str,
+    ) -> Result<()> {
+        let strict = Self::new(files, &["--strict"]).await?;
+        assert!(!strict.success, "{code} fails a strict build");
+        assert!(
+            strict.stderr.contains(&format!("error: {code}: ")) &&
+                strict.stderr.contains("strict build failed"),
+            "{}",
+            strict.stderr
+        );
+        assert_eq!(strict.issues(code).len(), 1);
+        assert!(strict.site().join("index.html").exists());
+        Ok(())
+    }
+
+    /// A page of a build that succeeded and reports `code` once.
+    fn reporting(&self, code: &str, route: &str) -> Html {
+        assert!(self.success, "{}", self.stderr);
+        assert_eq!(
+            self.issues(code).len(),
+            1,
+            "{code}: {}",
+            self.stderr
+        );
         assert!(
             texts(&page(&self.site(), ""), "main p")
                 .contains(&"The berths follow.".to_owned())
@@ -123,6 +156,7 @@ fn berths(count: usize, text: &str) -> String {
 fn assert_links(site: &Path, route: &str) {
     let html = page(site, route);
     let here = site.join(route);
+    let mut pages = HashMap::new();
     for link in html.select(&scraper::Selector::parse("main a[href]").unwrap())
     {
         let href = link.value().attr("href").unwrap();
@@ -132,17 +166,24 @@ fn assert_links(site: &Path, route: &str) {
         let (path, anchor) = href.split_once('#').unwrap_or((href, ""));
         let target = here.join(path);
         assert!(target.exists(), "{href}");
-        if !anchor.is_empty() && path.is_empty() {
-            assert!(
-                html.select(
-                    &scraper::Selector::parse(&format!("[id=\"{anchor}\"]"))
-                        .unwrap()
-                )
-                .next()
-                .is_some(),
-                "{href}"
-            );
+        if anchor.is_empty() {
+            continue;
         }
+        let target = if target.is_dir() {
+            target.join("index.html")
+        } else {
+            target
+        };
+        // bounded: the pages of one test site.
+        let anchors = pages.entry(target.clone()).or_insert_with(|| {
+            let html = Html::parse_document(
+                &std::fs::read_to_string(&target).unwrap(),
+            );
+            html.select(&scraper::Selector::parse("[id]").unwrap())
+                .map(|node| node.value().attr("id").unwrap().to_owned())
+                .collect::<HashSet<_>>()
+        });
+        assert!(anchors.contains(anchor), "{href}");
     }
 }
 
@@ -193,23 +234,20 @@ async fn subjects_beyond_a_page_are_counted_and_their_links_still_lead_there()
     }
     assert!(!built.stderr.contains("unresolved-reference"));
 
-    let strict = Built::new(&files, &["--strict"]).await?;
-    assert!(!strict.success);
-    assert!(
-        strict.stderr.contains("strict build failed"),
-        "{}",
-        strict.stderr
-    );
-    assert!(strict.site().join("index.html").exists());
-    Ok(())
+    Built::fails_strictly(&files, "rdf-page-too-many-subjects").await
 }
 
 #[tokio::test]
 async fn a_page_stops_before_its_byte_limit() -> Result<()> {
-    let files = [(
-        "berths.ttl",
-        berths(900, &"A long quay. ".repeat(160)),
-    )];
+    let mut turtle = berths(900, &"A long quay. ".repeat(160));
+    // The table of predicates takes more room than one subject.
+    for predicate in 0..100 {
+        writeln!(
+            turtle,
+            "ex:b00000 ex:predicate{predicate:050} \"Quiet.\" ."
+        )?;
+    }
+    let files = [("berths.ttl", turtle)];
     let built = Built::new(&files, &[]).await?;
     let html =
         built.reporting("rdf-page-too-large", "data/datasets/berths.ttl");
@@ -224,6 +262,151 @@ async fn a_page_stops_before_its_byte_limit() -> Result<()> {
         text.contains(&format!("{} subjects are not shown", 900 - shown)),
         "{shown}"
     );
+    Built::fails_strictly(&files, "rdf-page-too-large").await
+}
+
+#[tokio::test]
+async fn a_page_that_just_fits_beside_its_metadata_is_complete() -> Result<()> {
+    // The subjects alone take more than 960 KiB of the page's 1 MiB.
+    let files = [("berths.ttl", berths(200, &"d".repeat(4680)))];
+    let built = Built::new(&files, &["--strict"]).await?;
+    assert!(built.success, "{}", built.stderr);
+    assert!(built.mentions("Berth 00199"));
+    assert!(!built.mentions("not shown"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn review_warnings_do_not_push_a_full_page_over_its_limit() -> Result<()>
+{
+    let mut turtle = berths(600, &"d".repeat(2200));
+    for berth in 0..40 {
+        // Competing labels, each repeated in a warning above its subject.
+        writeln!(
+            turtle,
+            "ex:b{berth:05} rdfs:label \"{}\", \"{}\" .",
+            "L".repeat(1500),
+            "M".repeat(1500)
+        )?;
+    }
+    let files = [("berths.ttl", turtle)];
+    let built = Built::new(&files, &[]).await?;
+    built.reporting("rdf-page-too-large", "data/datasets/berths.ttl");
+    assert_eq!(
+        built.issues("competing-source-annotations").len(),
+        40
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_list_too_long_for_a_subject_is_reported() -> Result<()> {
+    use {
+        grapharch_collectors_rdf::RdfFile,
+        grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+        grapharch_documentors_vocabulary::{
+            AnnotatedTermDocumentor,
+            skos::Decoration,
+        },
+        std::{collections::BTreeMap, sync::Arc},
+    };
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("quays.ttl");
+    std::fs::write(
+        &path,
+        format!(
+            "{PREFIXES}ex:quays a ex:Scheme ; rdfs:label \"Quays\" ; \
+             rdfs:comment \"All quays.\" ."
+        ),
+    )?;
+    let project = "urn:example:project";
+    let dataset = Dataset::memory()?;
+    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 8, 4 * MIB)?;
+    RdfFile::new(project, "urn:example:quays", path)?
+        .collect(&writer)
+        .await?;
+    // As the documentor of a concept scheme adds its concepts.
+    let list = "- A quay.\n".repeat(30 * 1024);
+    AnnotatedTermDocumentor::new(
+        dataset.clone(),
+        dataset.snapshot_collected_for(project).await?,
+        project,
+        oxrdf::NamedNode::new("https://example.org/v#quays")?,
+        "en",
+        Arc::new(BTreeMap::new()),
+        Arc::new(std::collections::HashSet::new()),
+    )?
+    .with_source_annotations()
+    .with_arrangement(Decoration {
+        body: format!("\n\n**Concepts in this scheme**\n\n{list}"),
+        ..Decoration::default()
+    })
+    .topic()
+    .await?
+    .write(&writer)
+    .await?;
+    drop(writer);
+    worker.await??;
+    let ga = "https://ekgf.org/ontology/grapharch#";
+    let mut rows = dataset
+        .select(format!(
+            "SELECT DISTINCT ?message ?severity ?body WHERE {{ GRAPH ?g {{ \
+             ?issue <{ga}code> \"rdf-subject-too-many-facts\" ; \
+             <{ga}severity> ?severity ; <{ga}message> ?message }} GRAPH ?h {{ \
+             ?fragment <{ga}body> ?body FILTER(CONTAINS(?body, \"RDF \
+             predicate\")) }} }}"
+        ))
+        .await?;
+    let row = rows.next().await?.expect("the list is reported");
+    assert!(row["severity"].to_string().contains("error"));
+    for text in ["message", "body"] {
+        assert!(
+            row[text]
+                .to_string()
+                .contains("the related terms are not shown"),
+            "{}",
+            row[text]
+        );
+    }
+    let body = row["body"].to_string();
+    assert!(body.contains("All quays."), "{body}");
+    assert!(rows.next().await?.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_issue_raised_to_an_error_fails_a_strict_build_wherever_it_is()
+-> Result<()> {
+    // More informational findings than a report lists come first.
+    let unnamed = |prefix: &str| {
+        (0..1024).fold(PREFIXES.to_owned(), |mut turtle, berth| {
+            writeln!(
+                turtle,
+                "ex:{prefix}{berth:04} a ex:Berth ; rdfs:label \"Berth\" ."
+            )
+            .unwrap();
+            turtle
+        })
+    };
+    let files = [
+        ("a.ttl", unnamed("a")),
+        ("b.ttl", unnamed("b")),
+        (
+            "z.ttl",
+            "<https://zzz.example/1> a <https://zzz.example/Berth> ; \
+             <http://www.w3.org/2000/01/rdf-schema#comment> \"No label.\" .\n"
+                .to_owned(),
+        ),
+    ];
+    let overlay = OVERLAY.replace(
+        "ga:TypstRenderer .",
+        "ga:TypstRenderer ;\n    ga:issueSeverity [ ga:issueCode \
+         \"missing-source-label\" ; ga:issueLevel ga:Error ] .",
+    );
+    let built = Built::configured(&files, &overlay, &["--strict"]).await?;
+    assert!(!built.success, "{}", built.stderr);
+    assert_eq!(built.issues("missing-source-label").len(), 1);
+    assert_eq!(built.issues("quality-issues-not-listed").len(), 1);
     Ok(())
 }
 
@@ -238,7 +421,8 @@ async fn facts_beyond_a_subject_are_counted_and_its_label_is_kept() -> Result<()
         // Sorts before rdfs:label, which must not be crowded out.
         writeln!(many, "ex:harbour ex:berth ex:b{berth:05} .")?;
     }
-    let built = Built::new(&[("harbour.ttl", many)], &[]).await?;
+    let files = [("harbour.ttl", many)];
+    let built = Built::new(&files, &[]).await?;
     let html = built.reporting(
         "rdf-subject-too-many-facts",
         "data/datasets/harbour.ttl",
@@ -255,7 +439,7 @@ async fn facts_beyond_a_subject_are_counted_and_its_label_is_kept() -> Result<()
         )),
         "{shown}"
     );
-    Ok(())
+    Built::fails_strictly(&files, "rdf-subject-too-many-facts").await
 }
 
 #[tokio::test]
@@ -282,10 +466,12 @@ async fn a_very_long_text_or_list_does_not_stop_a_build() -> Result<()> {
         ),
     ];
     let built = Built::new(&files, &[]).await?;
-    let log = built.reporting(
-        "rdf-subject-too-many-facts",
-        "data/datasets/log.ttl",
+    assert!(built.success, "{}", built.stderr);
+    assert_eq!(
+        built.issues("rdf-subject-too-many-facts").len(),
+        2
     );
+    let log = page(&built.site(), "data/datasets/log.ttl");
     assert!(texts(&log, "main").join(" ").contains("not shown"));
     let list = page(&built.site(), "data/datasets/list.ttl");
     let text = texts(&list, "main").join(" ");
@@ -314,14 +500,11 @@ async fn a_file_beyond_the_read_limit_keeps_its_page_and_its_count()
     let (berths, count) = above_file_limit(PREFIXES, |berth| {
         format!("ex:b{berth} a ex:Berth ; rdfs:comment \"{comment}\" .\n")
     });
-    let built = Built::new(
-        &[
-            ("berths.ttl", berths),
-            ("quay.ttl", self::berths(2, "Small.")),
-        ],
-        &[],
-    )
-    .await?;
+    let files = [
+        ("berths.ttl", berths),
+        ("quay.ttl", self::berths(2, "Small.")),
+    ];
+    let built = Built::new(&files, &[]).await?;
     let html =
         built.reporting("rdf-file-too-large", "data/datasets/berths.ttl");
     let text = texts(&html, "main").join(" ");
@@ -337,6 +520,33 @@ async fn a_file_beyond_the_read_limit_keeps_its_page_and_its_count()
         )
         .join(" ")
         .contains("Berth 00001")
+    );
+    Built::fails_strictly(&files, "rdf-file-too-large").await
+}
+
+#[tokio::test]
+async fn a_json_ld_file_beyond_the_read_limit_says_so_on_its_page() -> Result<()>
+{
+    let note = "n".repeat(900);
+    let (mut json, _) = above_file_limit(
+        "{\"@context\":{\"ex\":\"https://example.org/v#\"},\"@graph\":[{}",
+        |berth| {
+            format!(
+                ",{{\"@id\":\"ex:b{berth}\",\"@type\":\"ex:Berth\",\"ex:note\"\
+                 :\"{note}\"}}"
+            )
+        },
+    );
+    json.push_str("]}");
+    let built = Built::new(&[("berths.jsonld", json)], &[]).await?;
+    let html = built.reporting(
+        "rdf-file-too-large",
+        "data/datasets/berths.jsonld",
+    );
+    assert!(
+        texts(&html, "main")
+            .join(" ")
+            .contains("its statements are not documented")
     );
     Ok(())
 }

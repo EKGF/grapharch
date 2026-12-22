@@ -14,7 +14,7 @@ use {
         },
         registry::renderers::{PublishOutcome, Publisher},
     },
-    anyhow::{Context, Result, bail},
+    anyhow::{Context, Result, bail, ensure},
     grapharch_collectors_asset::published_artifact::{
         MAX_ARTIFACT_BYTES,
         PublishedArtifactFile,
@@ -22,18 +22,45 @@ use {
     grapharch_core::{
         Collector,
         collect_all,
+        limits::MAX_RDF_BYTES,
         pdf_name::Edition,
         writer::GraphWriter,
     },
     oxrdf::{BlankNode, Literal, NamedNode, NamedOrBlankNode, Term, Triple},
     oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
-    std::{path::Path, sync::Arc},
+    std::{fmt, path::Path, sync::Arc},
 };
 
 const SH: &str = "http://www.w3.org/ns/shacl#";
 const GOVERNANCE: &str = "https://ekgf.org/ontology/artifact-governance#";
 const PROJECT: &str = "urn:grapharch:pdf-group-project";
 const TARGET: &str = "urn:grapharch:pdf-group-target";
+
+/// An ontology whose triples a grouped PDF cannot read.
+#[derive(Debug)]
+struct MemberTooLarge(NamedNode);
+
+impl fmt::Display for MemberTooLarge {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{} has more than {} MiB of N-Triples",
+            self.0,
+            MAX_RDF_BYTES / (1024 * 1024)
+        )
+    }
+}
+
+impl std::error::Error for MemberTooLarge {}
+
+/// Why a grouped PDF is not published, for its quality issue. Another cause
+/// may name temporary files, so only the build log has it.
+pub(super) fn failure(error: &anyhow::Error) -> String {
+    error.downcast_ref::<MemberTooLarge>().map_or_else(
+        || "it could not be rendered; the build log has the cause".to_owned(),
+        ToString::to_string,
+    )
+}
 
 /// One grouped PDF and the ontologies it covers.
 pub(in crate::app::quick_build) struct GroupEdition<'a> {
@@ -175,7 +202,14 @@ impl GroupEdition<'_> {
         for triple in &extra {
             serializer.serialize_triple(triple)?;
         }
-        async_fs_io::write_bytes(path, &serializer.finish()?).await?;
+        let staged = serializer.finish()?;
+        // N-Triples repeats every IRI: a source within the limit may exceed
+        // it here, and the family build would leave the ontology out.
+        ensure!(
+            staged.len() as u64 <= MAX_RDF_BYTES,
+            MemberTooLarge(ontology.clone())
+        );
+        async_fs_io::write_bytes(path, &staged).await?;
         Ok(())
     }
 

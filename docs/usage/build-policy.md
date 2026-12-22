@@ -81,15 +81,26 @@ or subject and the limit; the rest of the file and of the site is published.
 | `rdf-file-too-large` | An RDF or OWL file has at most 8 MiB | A data file's page keeps its metadata and counts its statements, classes and predicates; none of its subjects are documented |
 | `rdf-page-too-many-subjects` | A page documents at most 1,024 subjects | The first subjects, and the exact number of the others |
 | `rdf-page-too-large` | A page holds at most 1 MiB of Markdown | The subjects that fit, and the exact number of the others |
-| `rdf-pages-too-large` | The RDF pages of one site together hold at most 112 MiB of Markdown and 61,440 subjects | The pages of the files that come first in path order; every later page counts the subjects it leaves out |
-| `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, and the exact number of those left out |
-| `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 256 MiB of Typst source | The pages, without a PDF and without links to one |
+| `rdf-pages-too-large` | All pages of one site together hold at most 128 MiB of Markdown in 65,536 parts, of which each subject is one | Every other page, and the subjects of the files that come first in path order; every later file's page counts the subjects it leaves out |
+| `rdf-subjects-not-linked` | Links lead to at most 98,304 subjects of RDF files | Every page; other subjects are named by their IRI, without a link |
+| `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms |
+| `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 16 MiB of Typst source, because compiling more takes too much memory | The pages, without a PDF and without links to one |
+| `references-not-recorded` (a `warning`) | `references.nq` records at most 131,072 references of a website | Every page and every link; the other links have no record |
 | `search-text-over-budget` | The search index holds at most 32 MiB | Every page; search finds the pages whose text does not fit by their title only |
 
 A link to a subject that is not shown leads to the section of its file's page
 that counts the subjects left out. To document everything, split the file. To
 leave a file out, use `ga:excludeSourcePath` or `ga:excludeSourcePattern` on the
 [site overlay](site-overlays.md).
+
+The rest of the site takes its room first: a file's page gives up its last
+subjects for the page's own metadata, and never the other way round. A review
+warning is left out of a page that has no room for it; the quality report lists
+it as well.
+
+A website is published without a PDF that is too large. A target that publishes
+only a PDF has nothing else to publish, so there the same limits stop the build;
+select a smaller scope for that target, or publish the scope as a website.
 
 A configuration file above 8 MiB still stops the build.
 

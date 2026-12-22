@@ -51,14 +51,14 @@ pub struct BuildRequest {
 pub struct BuildOptions {
     /// Public URL of the deployed website, ending in a slash.
     #[arg(long, value_name = "URL")]
-    pub site_url:     Option<PublicationUrl>,
+    pub site_url:        Option<PublicationUrl>,
     /// Most sources discovery selects before failing (default 16384).
     #[arg(long, value_name = "COUNT")]
-    pub max_sources:  Option<u64>,
+    pub max_sources:     Option<u64>,
     /// Most named typed subjects the RDF reference documents; the rest are
     /// reported as one quality issue (default: every subject).
     #[arg(long, value_name = "COUNT")]
-    pub max_subjects: Option<u64>,
+    pub max_subjects:    Option<u64>,
     /// Most distinct prefix bindings the RDF source files may declare
     /// before the build fails (default 1024).
     #[arg(long, value_name = "COUNT")]
@@ -66,10 +66,14 @@ pub struct BuildOptions {
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Never ask the forge API; use Git and package manifests only.
     #[arg(long)]
-    pub offline:      bool,
+    pub offline:         bool,
     /// Whether PDFs are compiled now; only a preview defers them.
     #[arg(skip)]
-    pub pdfs:         Pdfs,
+    pub pdfs:            Pdfs,
+    /// What one publication may hold. Not an option of the command line.
+    #[arg(skip)]
+    pub(crate) capacity:
+        grapharch_core::publication_capacity::PublicationCapacity,
 }
 
 impl BuildOptions {
@@ -141,6 +145,7 @@ impl BuildRequest {
         let publisher = Publisher::new(dataset.clone())
             .with_edition(grapharch_core::pdf_name::Edition::Default)
             .with_policy(policy)
+            .with_capacity(self.options.capacity)
             .with_pdfs(self.options.pdfs);
         let PublishOutcome::Published(publication) =
             Box::pin(publisher.render(&plan, &self.output)).await?
@@ -410,7 +415,11 @@ impl BuildRequest {
             extra,
             &repository,
             overlay.as_ref(),
-            super::reference_limits::ReferenceLimits { subjects, prefixes },
+            super::reference_limits::ReferenceLimits {
+                subjects,
+                prefixes,
+                capacity: self.options.capacity,
+            },
             super::plain::DefinedSite {
                 title:     defined.title.as_deref(),
                 profile:   defined.profile.as_ref().map(|(profile, _)| profile),

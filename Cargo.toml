@@ -111,6 +111,7 @@ clap = { version = "4.5.32", features = ["derive"] }
 clap-verbosity-flag = { version = "3.0.2", features = ["tracing"] }
 syntect = { version = "5.2.0", default-features = false, features = ["parsing", "regex-fancy", "yaml-load"] }
 typst = "=0.15.1"
+comemo = "0.5.1"
 typst-pdf = "0.15.1"
 typst-layout = "0.15.1"
 typst-svg = "=0.15.1"

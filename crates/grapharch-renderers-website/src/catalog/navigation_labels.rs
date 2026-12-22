@@ -92,6 +92,7 @@ mod tests {
             parent:           None,
             parent_title:     None,
             headings:         HashSet::new(),
+            bytes:            0,
         })
     }
 

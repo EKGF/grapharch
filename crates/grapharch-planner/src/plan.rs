@@ -235,16 +235,22 @@ impl TargetPlanner {
             Some(Term::Literal(value)) if value.value() == "selected" => true,
             _ => bail!("profile qualityScope must be all or selected"),
         };
-        quality::append(
-            &self.dataset,
-            &view,
-            &self.revision,
-            &project,
-            &plan,
-            selected_quality
+        let severities =
+            grapharch_core::issue_severity::SeverityOverrides::read(
+                &view, &project, &profile,
+            )
+            .await?;
+        quality::QualityReview {
+            dataset:    &self.dataset,
+            view:       &view,
+            revision:   &self.revision,
+            project:    &project,
+            plan:       &plan,
+            selected:   selected_quality
                 .then_some((selection.scope_snapshot, selection.scope_plan)),
-            &mut stream,
-        )
+            severities: &severities,
+        }
+        .append(&mut stream)
         .await?;
         let receipt = stream.commit().await?;
         let snapshot = self.dataset.pin(&receipt).await?;

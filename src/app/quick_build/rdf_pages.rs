@@ -77,6 +77,9 @@ pub(super) struct RdfPages {
     pub(super) documented: bool,
     /// What each file page says of the ontologies it belongs to.
     pub(super) notes:      Vec<PageNote>,
+    /// The subjects each page shows, to settle once the rest of the website
+    /// is written.
+    pub(super) limits:     RdfPageLimits,
 }
 
 pub(super) async fn rdf_pages(
@@ -192,8 +195,9 @@ pub(super) async fn rdf_pages(
     // documents: not to terms other collectors contributed, nor to those of
     // a file (or a member of an ontology) a configured specification
     // documents instead.
-    let known = Arc::new(RdfPageLimits::linked(sources.iter().filter(
-        |source| {
+    let mut page_limits = RdfPageLimits::new(
+        limits.capacity,
+        sources.iter().filter(|source| {
             !specification_publishes(
                 &specifications,
                 &membership,
@@ -201,8 +205,9 @@ pub(super) async fn rdf_pages(
             ) && !specified.documents(&source.relative, &membership) &&
                 (provenance.publishes() ||
                     !vendored.contains(&source.relative.as_str()))
-        },
-    )));
+        }),
+    );
+    let known = page_limits.linked().clone();
     let context = Context {
         dataset,
         writer,
@@ -226,7 +231,6 @@ pub(super) async fn rdf_pages(
         provenance,
     };
     let mut models = ModelIndexes::default();
-    let mut page_limits = RdfPageLimits::default();
     // bounded: one per ontology page, within the model index budget.
     let mut ontologies = Vec::new();
     // bounded: one per collected RDF file.
@@ -238,7 +242,6 @@ pub(super) async fn rdf_pages(
         written.push(page);
     }
     models.write(writer, project).await?;
-    page_limits.link(writer, project, &context.snapshot).await?;
     // Each issue is reported against the page of the file it is about.
     let issues = context
         .routes
@@ -246,7 +249,6 @@ pub(super) async fn rdf_pages(
         .iter()
         .chain(context.membership.issues())
         .chain(specified.issues())
-        .chain(page_limits.issues())
         .map(|issue| {
             let page = issue
                 .file()
@@ -257,12 +259,20 @@ pub(super) async fn rdf_pages(
             (issue.clone(), page)
         })
         .collect::<Vec<_>>(); // bounded: a few per collected RDF file.
-    SiteIssue::record(&issues, dataset, writer, project.as_str()).await?;
+    SiteIssue::record(
+        grapharch_core::site_issue::IssueRecorder::RdfPages,
+        &issues,
+        dataset,
+        writer,
+        project.as_str(),
+    )
+    .await?;
     let notes = context.membership.attach(&mut ontologies, &written);
     Ok(RdfPages {
         ontologies,
         documented: sources.iter().any(RdfSource::has_subjects),
         notes,
+        limits: page_limits,
     })
 }
 
@@ -600,7 +610,7 @@ impl Context<'_> {
                     class_diagrams: &self.class_diagrams,
                     page:           &page,
                 }
-                .write(&mut stream, source, limits)
+                .write(source, limits)
                 .await?;
             }
             for fact in facts {

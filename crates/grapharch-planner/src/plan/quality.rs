@@ -1,4 +1,6 @@
-//! Review competing source annotations without imposing RDF cardinalities.
+//! Review competing source annotations without imposing RDF cardinalities,
+//! and choose the quality issues the plan lists: the most severe of all
+//! producers, by the severity the project declares for their code.
 use {
     anyhow::Result,
     grapharch_core::{
@@ -8,7 +10,8 @@ use {
             {self},
         },
         diagnostics::{Diagnostic, Severity, SourceLocation},
-        issue_budget::IssueBudget,
+        issue_budget::{FURTHER_VALUES, IssueShortlist},
+        issue_severity::SeverityOverrides,
         namespace::term,
         view::RevisionView,
         writer::ContributionStream,
@@ -16,86 +19,205 @@ use {
     oxrdf::{NamedNode, Quad, Term},
 };
 
-pub(super) async fn append(
-    dataset: &Dataset,
-    view: &RevisionView,
-    revision: &NamedNode,
-    project: &NamedNode,
-    plan: &NamedNode,
-    selected: Option<(&NamedNode, &NamedNode)>,
-    stream: &mut ContributionStream,
-) -> Result<()> {
-    let pattern = view.pattern("?subject ?predicate ?value", 0);
-    let selection = selection_pattern(dataset, selected, "?subject");
-    let fields = [
-        "http://www.w3.org/2000/01/rdf-schema#label",
-        "http://www.w3.org/2004/02/skos/core#prefLabel",
-        "http://purl.org/dc/terms/title",
-        "http://purl.org/dc/elements/1.1/title",
-        "http://www.w3.org/ns/shacl#name",
-        "http://www.w3.org/ns/shacl#description",
-        "http://purl.org/dc/elements/1.1/description",
-        "http://www.w3.org/ns/prov#definition",
-        "http://purl.org/dc/terms/description",
-        "http://www.w3.org/2004/02/skos/core#definition",
-        "https://ekgf.org/ontology/annotation#markdownDescription",
-    ]
-    .map(|iri| format!("<{iri}>"))
-    .join(" ");
-    let source = format!(
-        "GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" }}",
-        Dataset::logical_attempt(0),
-        term("stage")
-    );
-    let mut groups = dataset
-        .select(format!(
-            "SELECT ?subject ?predicate ?language ?datatype WHERE {{ \
-             {pattern} {source} {selection} VALUES ?predicate {{ {fields} }} \
-             FILTER(isIRI(?subject) && isLiteral(?value)) \
-             BIND(LCASE(LANG(?value)) AS ?language) BIND(DATATYPE(?value) AS \
-             ?datatype) }} GROUP BY ?subject ?predicate ?language ?datatype \
-             HAVING(COUNT(DISTINCT ?value) > 1) ORDER BY ?subject ?predicate \
-             ?language"
-        ))
-        .await?;
-    let mut budget = IssueBudget::default();
-    // The sources' own issues come first, errors before review findings.
-    retain_source_issues(
-        dataset,
-        revision,
-        project,
-        plan,
-        selected,
-        stream,
-        &mut budget,
-    )
-    .await?;
-    while let Some(row) = groups.next().await? {
-        if !budget.admit(Severity::Info) {
-            continue;
+const COMPETING: &str = "competing-source-annotations";
+/// Most values one competing-annotation issue lists.
+const VALUES: usize = 128;
+/// Most text of one competing-annotation issue.
+const MESSAGE_BYTES: usize = 255 * 1024;
+/// Most text of the values all issues list, within the 16 MiB a report
+/// reads.
+const EVIDENCE_BYTES: usize = 12 * 1024 * 1024;
+
+/// The values of one annotation that compete in one language.
+struct Competing {
+    subject:   NamedNode,
+    predicate: Term,
+    language:  Term,
+    datatype:  Term,
+}
+
+/// An issue the plan may list. What it takes to describe a competing
+/// annotation is read only when it is listed.
+enum Finding {
+    Competing(Competing),
+    /// Another issue, the subject it is about and the identity of its job.
+    Known {
+        issue:  Box<Diagnostic>,
+        about:  NamedNode,
+        source: String,
+        job:    String,
+    },
+}
+
+/// Everything that determines the quality issues of one plan.
+pub(super) struct QualityReview<'a> {
+    pub(super) dataset:    &'a Dataset,
+    pub(super) view:       &'a RevisionView,
+    pub(super) revision:   &'a NamedNode,
+    pub(super) project:    &'a NamedNode,
+    pub(super) plan:       &'a NamedNode,
+    /// The snapshot and plan of the selection, when only its issues count.
+    pub(super) selected:   Option<(&'a NamedNode, &'a NamedNode)>,
+    /// The severities the project and the profile declare.
+    pub(super) severities: &'a SeverityOverrides,
+}
+
+impl QualityReview<'_> {
+    /// Write the issues the plan lists, and a summary of the others.
+    pub(super) async fn append(
+        &self,
+        stream: &mut ContributionStream,
+    ) -> Result<()> {
+        let mut shortlist = IssueShortlist::default();
+        self.offer_source_issues(&mut shortlist).await?;
+        self.offer_competing(&mut shortlist).await?;
+        self.offer_markdown_issues(&mut shortlist).await?;
+        let (findings, summary) = shortlist.finish(self.project.as_str());
+        let mut evidence = EVIDENCE_BYTES;
+        for finding in findings {
+            match finding {
+                Finding::Competing(competing) => {
+                    self.write_competing(&competing, &mut evidence, stream)
+                        .await?;
+                },
+                Finding::Known { issue, about, source, job } => {
+                    self.write(&job, *issue, about, source, stream).await?;
+                },
+            }
         }
-        let Term::NamedNode(subject) = &row["subject"] else {
-            anyhow::bail!("quality subject must be an IRI")
+        if let Some(summary) = summary {
+            let job = identity("quality-issues-not-listed", &[
+                self.revision.as_str(),
+                self.plan.as_str(),
+            ])
+            .into_string();
+            self.write(
+                &job,
+                self.severities.apply(summary),
+                self.project.clone(),
+                self.project.as_str().into(),
+                stream,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    /// Write one issue of the plan.
+    async fn write(
+        &self,
+        job: &str,
+        issue: Diagnostic,
+        about: NamedNode,
+        source: String,
+        stream: &mut ContributionStream,
+    ) -> Result<()> {
+        let context = Context {
+            graph: self.plan.clone(),
+            id: self.plan.clone(),
+            project: self.project.clone(),
+            about,
+            revision: self.revision.clone(),
+            processor: NamedNode::new_unchecked(
+                "urn:grapharch:quality-inspector",
+            ),
+            source,
         };
-        let predicate = &row["predicate"];
-        let language = &row["language"];
-        let datatype = &row["datatype"];
-        let values = view.pattern(&format!("{subject} {predicate} ?value"), 0);
-        let location = view.pattern(
+        for quad in diagnostic_graph::quads(&context, job, &[issue])?
+            .into_iter()
+            .filter(|q| q.predicate != term("diagnosticCount"))
+        {
+            stream.write(quad).await?;
+        }
+        Ok(())
+    }
+
+    async fn offer_competing(
+        &self,
+        shortlist: &mut IssueShortlist<Finding>,
+    ) -> Result<()> {
+        let pattern = self.view.pattern("?subject ?predicate ?value", 0);
+        let selection =
+            selection_pattern(self.dataset, self.selected, "?subject");
+        let fields = [
+            "http://www.w3.org/2000/01/rdf-schema#label",
+            "http://www.w3.org/2004/02/skos/core#prefLabel",
+            "http://purl.org/dc/terms/title",
+            "http://purl.org/dc/elements/1.1/title",
+            "http://www.w3.org/ns/shacl#name",
+            "http://www.w3.org/ns/shacl#description",
+            "http://purl.org/dc/elements/1.1/description",
+            "http://www.w3.org/ns/prov#definition",
+            "http://purl.org/dc/terms/description",
+            "http://www.w3.org/2004/02/skos/core#definition",
+            "https://ekgf.org/ontology/annotation#markdownDescription",
+        ]
+        .map(|iri| format!("<{iri}>"))
+        .join(" ");
+        let source = format!(
+            "GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" }}",
+            Dataset::logical_attempt(0),
+            term("stage")
+        );
+        let mut groups = self
+            .dataset
+            .select(format!(
+                "SELECT ?subject ?predicate ?language ?datatype WHERE {{ \
+                 {pattern} {source} {selection} VALUES ?predicate {{ {fields} \
+                 }} FILTER(isIRI(?subject) && isLiteral(?value)) \
+                 BIND(LCASE(LANG(?value)) AS ?language) BIND(DATATYPE(?value) \
+                 AS ?datatype) }} GROUP BY ?subject ?predicate ?language \
+                 ?datatype HAVING(COUNT(DISTINCT ?value) > 1) ORDER BY \
+                 ?subject ?predicate ?language"
+            ))
+            .await?;
+        let severity = self.severities.severity(COMPETING, Severity::Info);
+        while let Some(row) = groups.next().await? {
+            let Term::NamedNode(subject) = &row["subject"] else {
+                anyhow::bail!("quality subject must be an IRI")
+            };
+            shortlist.offer(
+                severity,
+                Finding::Competing(Competing {
+                    subject:   subject.clone(),
+                    predicate: row["predicate"].clone(),
+                    language:  row["language"].clone(),
+                    datatype:  row["datatype"].clone(),
+                }),
+            );
+        }
+        Ok(())
+    }
+
+    /// Write the issue of `competing` and, within `evidence` bytes, the
+    /// values that compete.
+    async fn write_competing(
+        &self,
+        competing: &Competing,
+        evidence: &mut usize,
+        stream: &mut ContributionStream,
+    ) -> Result<()> {
+        let Competing { subject, predicate, language, datatype } = competing;
+        let values = self
+            .view
+            .pattern(&format!("{subject} {predicate} ?value"), 0);
+        let location = self.view.pattern(
             "?artifact <http://www.w3.org/ns/prov#atLocation> ?location",
             1,
         );
-        let mut rows = dataset
+        let mut rows = self
+            .dataset
             .select(format!(
                 "SELECT DISTINCT ?value ?origin ?location WHERE {{ {values} \
                  GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} \
                  ?origin }} FILTER(isLiteral(?value) && LCASE(LANG(?value)) = \
                  {language} && DATATYPE(?value) = {datatype}) \
                  BIND(IRI(STR(?origin)) AS ?artifact) OPTIONAL {{ {location} \
-                 }} }} ORDER BY ?value ?origin ?location LIMIT 129",
+                 }} }} ORDER BY ?value ?origin ?location LIMIT {}",
                 Dataset::logical_attempt(0),
                 term("stage"),
-                term("source")
+                term("source"),
+                VALUES + 1
             ))
             .await?;
         let mut message = format!(
@@ -103,355 +225,297 @@ pub(super) async fn append(
              ({language}). All values are retained for review; multiple \
              values are not automatically an RDF error."
         );
-        let mut provenance = Vec::new(); // bounded: 128 value/source records per issue.
+        let mut provenance = Vec::new(); // bounded: VALUES per issue.
         while let Some(row) = rows.next().await? {
             let origin = row.get("location").unwrap_or(&row["origin"]).clone();
             let listed = format!("\n{} — source: {origin}", row["value"]);
-            if provenance.len() == 128 ||
-                message.len() + listed.len() > 255 * 1024
+            let bytes = listed.len() + predicate.to_string().len();
+            if provenance.len() == VALUES ||
+                message.len() + listed.len() > MESSAGE_BYTES ||
+                bytes > *evidence
             {
-                message.push_str("\nFurther values are not listed here.");
+                message.push('\n');
+                message.push_str(FURTHER_VALUES);
                 break;
             }
+            *evidence -= bytes;
             message.push_str(&listed);
             provenance.push((row["value"].clone(), origin));
         }
         let job = identity("quality-issue", &[
-            revision.as_str(),
+            self.revision.as_str(),
             subject.as_str(),
             &predicate.to_string(),
             &language.to_string(),
         ])
         .into_string();
-        let context = Context {
-            graph:     plan.clone(),
-            id:        plan.clone(),
-            project:   project.clone(),
-            about:     subject.clone(),
-            revision:  revision.clone(),
-            processor: NamedNode::new_unchecked(
-                "urn:grapharch:quality-inspector",
-            ),
-            source:    subject.as_str().into(),
-        };
-        let diagnostic = Diagnostic::new(
+        let issue = self.severities.apply(Diagnostic::new(
             Severity::Info,
-            "competing-source-annotations",
+            COMPETING,
             message,
             subject.as_str(),
-        );
-        for quad in diagnostic_graph::quads(&context, &job, &[diagnostic])?
-            .into_iter()
-            .filter(|q| q.predicate != term("diagnosticCount"))
-        {
-            stream.write(quad).await?;
-        }
+        ));
+        self.write(
+            &job,
+            issue,
+            subject.clone(),
+            subject.as_str().into(),
+            stream,
+        )
+        .await?;
         let id = NamedNode::new(format!("urn:grapharch:diagnostic:{job}:0"))?;
         for (value, origin) in provenance {
-            let statement = identity("quality-statement", &[
-                revision.as_str(),
-                subject.as_str(),
-                &predicate.to_string(),
-                &value.to_string(),
-                &origin.to_string(),
-            ]);
-            for (predicate, object) in [
-                (
-                    "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
-                    Term::NamedNode(NamedNode::new_unchecked(
-                        "http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement",
-                    )),
-                ),
-                (
-                    "http://www.w3.org/1999/02/22-rdf-syntax-ns#subject",
-                    Term::NamedNode(subject.clone()),
-                ),
-                (
-                    "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate",
-                    predicate.clone(),
-                ),
-                (
-                    "http://www.w3.org/1999/02/22-rdf-syntax-ns#object",
-                    value,
-                ),
-                ("http://purl.org/dc/terms/source", origin.clone()),
-            ] {
-                stream
-                    .write(Quad::new(
-                        statement.clone(),
-                        NamedNode::new_unchecked(predicate),
-                        object,
-                        plan.clone(),
-                    ))
-                    .await?;
-            }
-            stream
-                .write(Quad::new(
-                    id.clone(),
-                    NamedNode::new_unchecked(
-                        "http://www.w3.org/ns/prov#wasDerivedFrom",
-                    ),
-                    statement,
-                    plan.clone(),
-                ))
-                .await?;
-            stream
-                .write(Quad::new(
-                    id.clone(),
-                    NamedNode::new_unchecked("http://purl.org/dc/terms/source"),
-                    origin,
-                    plan.clone(),
-                ))
+            self.write_evidence(&id, competing, value, origin, stream)
                 .await?;
         }
+        Ok(())
     }
-    markdown_issues(
-        dataset,
-        view,
-        revision,
-        project,
-        plan,
-        selected,
-        stream,
-        &mut budget,
-    )
-    .await?;
-    match budget.summary(project.as_str()) {
-        None => Ok(()),
-        Some(summary) => {
-            let job = identity("quality-issues-not-listed", &[
-                revision.as_str(),
-                plan.as_str(),
-            ])
-            .into_string();
-            let context = Context {
-                graph:     plan.clone(),
-                id:        plan.clone(),
-                project:   project.clone(),
-                about:     project.clone(),
-                revision:  revision.clone(),
-                processor: NamedNode::new_unchecked(
-                    "urn:grapharch:quality-inspector",
-                ),
-                source:    project.as_str().into(),
-            };
-            for quad in diagnostic_graph::quads(&context, &job, &[summary])?
-                .into_iter()
-                .filter(|q| q.predicate != term("diagnosticCount"))
-            {
-                stream.write(quad).await?;
-            }
-            Ok(())
-        },
-    }
-}
 
-/// Report Markdown the outline-based outputs cannot represent as authored:
-/// skipped heading levels and raw HTML. Rendering applies the fallbacks.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the shared quality stage inputs"
-)]
-async fn markdown_issues(
-    dataset: &Dataset,
-    view: &RevisionView,
-    revision: &NamedNode,
-    project: &NamedNode,
-    plan: &NamedNode,
-    selected: Option<(&NamedNode, &NamedNode)>,
-    stream: &mut ContributionStream,
-    budget: &mut IssueBudget,
-) -> Result<()> {
-    let fragments = view.pattern(
-        &format!(
-            "?fragment {} \"text/markdown\" ; {} ?body ; {} ?subject",
-            term("format"),
-            term("body"),
-            term("subject")
-        ),
-        0,
-    );
-    let path = view.pattern(
-        &format!("?fragment {} ?path", term("sourcePath")),
-        1,
-    );
-    let selection = selection_pattern(dataset, selected, "?subject");
-    let mut rows = dataset
-        .select(format!(
-            "SELECT DISTINCT ?fragment ?subject ?body ?path WHERE {{ \
-             {fragments} {selection} OPTIONAL {{ {path} }} \
-             FILTER(isIRI(?subject) && (CONTAINS(?body, \"#\") || \
-             CONTAINS(?body, \"<\"))) }}"
-        ))
-        .await?;
-    // Each fragment is inspected as it streams; issue identities derive from
-    // the fragment, so the order the store returns them in does not matter.
-    while let Some(row) = rows.next().await? {
-        let (
-            Term::NamedNode(fragment),
-            Term::NamedNode(subject),
-            Term::Literal(body),
-        ) = (&row["fragment"], &row["subject"], &row["body"])
-        else {
-            anyhow::bail!("Markdown fragment, subject and body must be typed")
-        };
-        let location = match row.get("path") {
-            Some(Term::Literal(path)) => {
-                Some(SourceLocation::file(path.value()))
-            },
-            _ => None,
-        };
-        for (index, mut issue) in
-            grapharch_core::markdown_outline::MarkdownFindings::inspect(
-                body.value(),
-                subject.as_str(),
-            )?
-            .into_issues()
-            .into_iter()
-            .enumerate()
-        {
-            if !budget.admit(issue.severity) {
-                continue;
-            }
-            issue.source_fragment = Some(fragment.as_str().into());
-            issue.location = location.clone();
-            let job = identity("markdown-quality-issue", &[
-                revision.as_str(),
-                fragment.as_str(),
-                &issue.code,
-                &index.to_string(),
-            ])
-            .into_string();
-            let context = Context {
-                graph:     plan.clone(),
-                id:        plan.clone(),
-                project:   project.clone(),
-                about:     subject.clone(),
-                revision:  revision.clone(),
-                processor: NamedNode::new_unchecked(
-                    "urn:grapharch:quality-inspector",
-                ),
-                source:    fragment.as_str().into(),
-            };
-            for quad in diagnostic_graph::quads(&context, &job, &[issue])?
-                .into_iter()
-                .filter(|q| q.predicate != term("diagnosticCount"))
-            {
-                stream.write(quad).await?;
-            }
-        }
-    }
-    Ok(())
-}
-
-async fn retain_source_issues(
-    dataset: &Dataset,
-    revision: &NamedNode,
-    project: &NamedNode,
-    plan: &NamedNode,
-    selected: Option<(&NamedNode, &NamedNode)>,
-    stream: &mut ContributionStream,
-    budget: &mut IssueBudget,
-) -> Result<()> {
-    let ga = "https://ekgf.org/ontology/grapharch#";
-    let view = RevisionView::new(dataset.clone(), revision.clone());
-    let findings = view.pattern(
-        &format!(
-            "?issue a <{ga}Diagnostic> ; <{ga}severity> ?severity ; \
-             <{ga}code> ?code ; <{ga}message> ?message ; \
-             <{ga}unresolvedReference> ?reference"
-        ),
-        0,
-    );
-    let optional = |field: &str, variable: &str, index: u16| {
-        format!(
-            "OPTIONAL {{ {} }}",
-            view.pattern(
-                &format!("?issue <{ga}{field}> ?{variable}"),
-                index
-            )
-        )
-    };
-    let fragment = optional("sourceFragment", "fragment", 1);
-    let file = optional("sourceFile", "file", 2);
-    let line = optional("sourceLine", "line", 3);
-    let fix = optional("suggestedFix", "fix", 4);
-    let selection = selection_pattern(dataset, selected, "?selectedSubject");
-    let mut rows = dataset
-        .select(format!(
-            "SELECT DISTINCT ?severity ?code ?message ?reference ?fragment \
-             ?file ?line ?fix WHERE {{ {findings} BIND(IRI(?reference) AS \
-             ?selectedSubject) {selection} {fragment} {file} {line} {fix} }} \
-             ORDER BY IF(?severity = \"error\", 0, IF(?severity = \
-             \"warning\", 1, 2)) ?reference ?code ?message"
-        ))
-        .await?;
-    while let Some(row) = rows.next().await? {
-        let text = |name: &str| -> Result<String> {
-            match &row[name] {
-                Term::Literal(v) => Ok(v.value().into()),
-                _ => anyhow::bail!("diagnostic {name} must be a literal"),
-            }
-        };
-        let severity: Severity = text("severity")?.parse()?;
-        if !budget.admit(severity) {
-            continue;
-        }
-        let reference = text("reference")?;
-        let code = text("code")?;
-        let message = text("message")?;
-        let about =
-            NamedNode::new(&reference).unwrap_or_else(|_| project.clone());
-        let job = identity("retained-quality-issue", &[
-            revision.as_str(),
-            &reference,
-            &code,
-            &message,
-        ])
-        .into_string();
-        let context = Context {
-            graph: plan.clone(),
-            id: plan.clone(),
-            project: project.clone(),
-            about,
-            revision: revision.clone(),
-            processor: NamedNode::new_unchecked(
-                "urn:grapharch:quality-inspector",
+    /// Record that the issue `id` derives from the statement of `value`.
+    async fn write_evidence(
+        &self,
+        id: &NamedNode,
+        competing: &Competing,
+        value: Term,
+        origin: Term,
+        stream: &mut ContributionStream,
+    ) -> Result<()> {
+        let Competing { subject, predicate, .. } = competing;
+        let statement = identity("quality-statement", &[
+            self.revision.as_str(),
+            subject.as_str(),
+            &predicate.to_string(),
+            &value.to_string(),
+            &origin.to_string(),
+        ]);
+        for (field, object) in [
+            (
+                "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+                Term::NamedNode(NamedNode::new_unchecked(
+                    "http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement",
+                )),
             ),
-            source: reference.clone(),
-        };
-        let source_fragment = match row.get("fragment") {
-            Some(Term::NamedNode(v)) => Some(v.as_str().into()),
-            None => None,
-            _ => anyhow::bail!("source fragment must be an IRI"),
-        };
-        let optional_text = |name: &str| -> Result<Option<String>> {
-            match row.get(name) {
-                None => Ok(None),
-                Some(Term::Literal(v)) => Ok(Some(v.value().into())),
-                Some(_) => anyhow::bail!("diagnostic {name} must be a literal"),
-            }
-        };
-        let mut diagnostic =
-            Diagnostic::new(severity, code, message, reference);
-        diagnostic.source_fragment = source_fragment;
-        diagnostic.location =
-            match (optional_text("file")?, optional_text("line")?) {
-                (Some(file), Some(line)) => {
-                    Some(SourceLocation::line(file, line.parse()?))
-                },
-                (Some(file), None) => Some(SourceLocation::file(file)),
-                (None, _) => None,
-            };
-        diagnostic.suggestion = optional_text("fix")?;
-        for quad in diagnostic_graph::quads(&context, &job, &[diagnostic])?
-            .into_iter()
-            .filter(|q| q.predicate != term("diagnosticCount"))
-        {
-            stream.write(quad).await?;
+            (
+                "http://www.w3.org/1999/02/22-rdf-syntax-ns#subject",
+                Term::NamedNode(subject.clone()),
+            ),
+            (
+                "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate",
+                predicate.clone(),
+            ),
+            (
+                "http://www.w3.org/1999/02/22-rdf-syntax-ns#object",
+                value,
+            ),
+            ("http://purl.org/dc/terms/source", origin.clone()),
+        ] {
+            stream
+                .write(Quad::new(
+                    statement.clone(),
+                    NamedNode::new_unchecked(field),
+                    object,
+                    self.plan.clone(),
+                ))
+                .await?;
         }
+        for (field, object) in [
+            (
+                "http://www.w3.org/ns/prov#wasDerivedFrom",
+                Term::from(statement),
+            ),
+            ("http://purl.org/dc/terms/source", origin),
+        ] {
+            stream
+                .write(Quad::new(
+                    id.clone(),
+                    NamedNode::new_unchecked(field),
+                    object,
+                    self.plan.clone(),
+                ))
+                .await?;
+        }
+        Ok(())
     }
-    Ok(())
+
+    /// Offer the issues of Markdown that the outline-based outputs cannot
+    /// represent as authored: skipped heading levels and raw HTML. Rendering
+    /// applies the fallbacks.
+    async fn offer_markdown_issues(
+        &self,
+        shortlist: &mut IssueShortlist<Finding>,
+    ) -> Result<()> {
+        let fragments = self.view.pattern(
+            &format!(
+                "?fragment {} \"text/markdown\" ; {} ?body ; {} ?subject",
+                term("format"),
+                term("body"),
+                term("subject")
+            ),
+            0,
+        );
+        let path = self.view.pattern(
+            &format!("?fragment {} ?path", term("sourcePath")),
+            1,
+        );
+        let selection =
+            selection_pattern(self.dataset, self.selected, "?subject");
+        let mut rows = self
+            .dataset
+            .select(format!(
+                "SELECT DISTINCT ?fragment ?subject ?body ?path WHERE {{ \
+                 {fragments} {selection} OPTIONAL {{ {path} }} \
+                 FILTER(isIRI(?subject) && (CONTAINS(?body, \"#\") || \
+                 CONTAINS(?body, \"<\"))) }}"
+            ))
+            .await?;
+        // Each fragment is inspected as it streams; issue identities derive
+        // from the fragment, so the order the store returns them in does not
+        // matter.
+        while let Some(row) = rows.next().await? {
+            let (
+                Term::NamedNode(fragment),
+                Term::NamedNode(subject),
+                Term::Literal(body),
+            ) = (&row["fragment"], &row["subject"], &row["body"])
+            else {
+                anyhow::bail!(
+                    "Markdown fragment, subject and body must be typed"
+                )
+            };
+            let location = match row.get("path") {
+                Some(Term::Literal(path)) => {
+                    Some(SourceLocation::file(path.value()))
+                },
+                _ => None,
+            };
+            for (index, issue) in
+                grapharch_core::markdown_outline::MarkdownFindings::inspect(
+                    body.value(),
+                    subject.as_str(),
+                )?
+                .into_issues()
+                .into_iter()
+                .enumerate()
+            {
+                let mut issue = self.severities.apply(issue);
+                issue.source_fragment = Some(fragment.as_str().into());
+                issue.location = location.clone();
+                let job = identity("markdown-quality-issue", &[
+                    self.revision.as_str(),
+                    fragment.as_str(),
+                    &issue.code,
+                    &index.to_string(),
+                ])
+                .into_string();
+                shortlist.offer(issue.severity, Finding::Known {
+                    issue: Box::new(issue),
+                    about: subject.clone(),
+                    source: fragment.as_str().into(),
+                    job,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Offer the issues that collection and documentation recorded.
+    async fn offer_source_issues(
+        &self,
+        shortlist: &mut IssueShortlist<Finding>,
+    ) -> Result<()> {
+        let view =
+            RevisionView::new(self.dataset.clone(), self.revision.clone());
+        let findings = view.pattern(
+            &format!(
+                "?issue a {} ; {} ?severity ; {} ?code ; {} ?message ; {} \
+                 ?reference",
+                term("Diagnostic"),
+                term("severity"),
+                term("code"),
+                term("message"),
+                term("unresolvedReference")
+            ),
+            0,
+        );
+        let optional = |field: &str, variable: &str, index: u16| {
+            format!(
+                "OPTIONAL {{ {} }}",
+                view.pattern(
+                    &format!("?issue {} ?{variable}", term(field)),
+                    index
+                )
+            )
+        };
+        let fragment = optional("sourceFragment", "fragment", 1);
+        let file = optional("sourceFile", "file", 2);
+        let line = optional("sourceLine", "line", 3);
+        let fix = optional("suggestedFix", "fix", 4);
+        let selection =
+            selection_pattern(self.dataset, self.selected, "?selectedSubject");
+        let mut rows = self
+            .dataset
+            .select(format!(
+                "SELECT DISTINCT ?severity ?code ?message ?reference \
+                 ?fragment ?file ?line ?fix WHERE {{ {findings} \
+                 BIND(IRI(?reference) AS ?selectedSubject) {selection} \
+                 {fragment} {file} {line} {fix} }} ORDER BY ?reference ?code \
+                 ?message"
+            ))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            let text = |name: &str| -> Result<String> {
+                match &row[name] {
+                    Term::Literal(v) => Ok(v.value().into()),
+                    _ => anyhow::bail!("diagnostic {name} must be a literal"),
+                }
+            };
+            let optional_text = |name: &str| -> Result<Option<String>> {
+                match row.get(name) {
+                    None => Ok(None),
+                    Some(Term::Literal(v)) => Ok(Some(v.value().into())),
+                    Some(_) => {
+                        anyhow::bail!("diagnostic {name} must be a literal")
+                    },
+                }
+            };
+            let reference = text("reference")?;
+            let mut issue = self.severities.apply(Diagnostic::new(
+                text("severity")?.parse()?,
+                text("code")?,
+                text("message")?,
+                reference.clone(),
+            ));
+            issue.source_fragment = match row.get("fragment") {
+                Some(Term::NamedNode(v)) => Some(v.as_str().into()),
+                None => None,
+                _ => anyhow::bail!("source fragment must be an IRI"),
+            };
+            issue.location =
+                match (optional_text("file")?, optional_text("line")?) {
+                    (Some(file), Some(line)) => {
+                        Some(SourceLocation::line(file, line.parse()?))
+                    },
+                    (Some(file), None) => Some(SourceLocation::file(file)),
+                    (None, _) => None,
+                };
+            issue.suggestion = optional_text("fix")?;
+            let job = identity("retained-quality-issue", &[
+                self.revision.as_str(),
+                &reference,
+                &issue.code,
+                &issue.message,
+            ])
+            .into_string();
+            shortlist.offer(issue.severity, Finding::Known {
+                issue: Box::new(issue),
+                about: NamedNode::new(&reference)
+                    .unwrap_or_else(|_| self.project.clone()),
+                source: reference,
+                job,
+            });
+        }
+        Ok(())
+    }
 }
 
 fn selection_pattern(

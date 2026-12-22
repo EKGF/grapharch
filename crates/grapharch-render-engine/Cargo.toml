@@ -27,6 +27,7 @@ resvg.workspace = true
 hex.workspace = true
 syntect.workspace = true
 typst.workspace = true
+comemo.workspace = true
 typst-pdf.workspace = true
 typst-layout.workspace = true
 jiff.workspace = true

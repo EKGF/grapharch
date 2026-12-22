@@ -219,6 +219,18 @@ pub(super) fn detail(
             &distribution.predicates,
         )?;
     }
+    if distribution.statements.is_none() &&
+        distribution.rdf() &&
+        distribution.bytes > MAX_RDF_BYTES
+    {
+        writeln!(
+            body,
+            "\n{} RDF content\n\nThe file is larger than the {} of one RDF \
+             source, so its statements are not documented.",
+            h(2),
+            size(MAX_RDF_BYTES)
+        )?;
+    }
     if distribution.truncated {
         body.push_str(
             "\nThe preview stops at its budget; the file has further fields \

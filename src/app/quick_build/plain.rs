@@ -218,7 +218,7 @@ pub(super) async fn plain(
         )
         .await?;
         collect_all(revisions, &writer, 4).await?;
-        let pages = super::rdf_pages::rdf_pages(
+        let mut pages = super::rdf_pages::rdf_pages(
             &dataset,
             &writer,
             &project,
@@ -283,7 +283,15 @@ pub(super) async fn plain(
             ),
         )
         .await?;
-        crate::app::website::bind(
+        crate::app::website::document(
+            &dataset,
+            &writer,
+            project.as_str(),
+            target.as_str(),
+        )
+        .await?;
+        pages.limits.settle(&dataset, &writer, &project).await?;
+        crate::app::website::place(
             &dataset,
             &writer,
             project.as_str(),
