@@ -1,7 +1,7 @@
 //! `grapharch serve` as a user runs it: the site is served, an edit replaces
 //! it, a failed build keeps it, and PDFs are compiled when they are opened.
 use {
-    anyhow::{Context, Result, ensure},
+    anyhow::{Context, Result},
     reqwest::{Client, StatusCode},
     std::{path::Path, process::Stdio, time::Duration},
     tokio::{
@@ -23,7 +23,15 @@ fn write(root: &Path, path: &str, body: &str) {
 struct Serving {
     sources: tempfile::TempDir,
     /// The server's temporary directory, which holds only its builds.
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "only the Ctrl-C test reads it")
+    )]
     scratch: tempfile::TempDir,
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "only the Ctrl-C test reads it")
+    )]
     child:   Child,
     _output: Lines<BufReader<ChildStdout>>,
     url:     String,
@@ -219,7 +227,7 @@ async fn ctrl_c_ends_the_run_and_removes_its_builds() -> Result<()> {
         .args(["-INT", &process])
         .status()
         .await?;
-    ensure!(sent.success(), "send the interrupt");
+    assert!(sent.success(), "send the interrupt");
     let ended = timeout(PATIENCE, serving.child.wait()).await??;
     assert!(ended.success(), "{ended}");
     assert!(serving.scratch.path().read_dir()?.next().is_none());
