@@ -105,6 +105,7 @@ html body.ekgf-documentation{--grid-width:var(--grid-max);--documentation-gutter
 @media(min-width:1440px){
 .documentation-identity-row .identity-mark[data-edge-anchored]{transform:translateX(calc((1 - var(--edge-anchor)) * 100%))}
 html body.ekgf-documentation[data-content-edge-rule]>:is(.site-layout,.project-layout){position:relative}
+html body.ekgf-documentation[data-content-edge-rule]>.site-layout>.page-outline{padding-inline-end:1rem}
 html body.ekgf-documentation[data-content-edge-rule]>:is(.site-layout,.project-layout)::after{content:"";position:absolute;inset-block:0;right:var(--documentation-gutter);border-right:1px solid var(--line);pointer-events:none}
 }
 /* Material grid cards use a numbered disc and an accent title. */
