@@ -11,7 +11,7 @@ pub enum Commands {
     /// changes, and reload the open pages.
     Serve {
         #[command(flatten)]
-        request: crate::app::serve::ServeRequest,
+        request: Box<crate::app::serve::ServeRequest>,
     },
     /// Operate on the shared RDF documentation dataset.
     Publication {
