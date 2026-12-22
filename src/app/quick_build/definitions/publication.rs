@@ -178,15 +178,16 @@ impl DefinedPublication {
     }
 
     /// Render every specification into the website directory `site`, whose
-    /// title and `skin` the specification pages' site bar shows, under
-    /// `policy`. Returns every specification's quality issues.
+    /// title and `skin` the specification pages' site bar shows, under the
+    /// policy of the website's `build`. Returns every specification's quality
+    /// issues.
     pub(in crate::app::quick_build) async fn render(
         &self,
         site: &Path,
         title: &str,
         skin: &grapharch_render_engine::SiteBarSkin,
         project: &NamedNode,
-        policy: grapharch_core::build_policy::BuildPolicy,
+        build: &crate::registry::renderers::Publisher,
     ) -> Result<Vec<grapharch_core::diagnostics::Diagnostic>> {
         let landing = SpecificationFacts::of(project, &self.builds)
             .await?
@@ -208,7 +209,7 @@ impl DefinedPublication {
                 .collect(); // bounded: the placed builds.
             issues.extend(
                 placed
-                    .render(site, title, landing, skin, &editions, policy)
+                    .render(site, title, landing, skin, &editions, build)
                     .await?,
             );
         }

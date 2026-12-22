@@ -64,6 +64,8 @@ pub(crate) struct HostSite<'a> {
     pub(crate) disabled: DisabledRenderers,
     /// How the site groups its ontology PDFs.
     pub(crate) pdf:      PdfPolicy,
+    /// Whether those PDFs are compiled now.
+    pub(crate) pdfs:     grapharch_preview::Pdfs,
 }
 
 /// Summarise each discovered ontology on its page and publish the
@@ -481,6 +483,7 @@ impl DiscoveredSpecification<'_> {
                     collector:    &source,
                     policy:       SourcePolicy::Discovered { status: &status },
                     pdf_link:     Some(self.pdf_href()),
+                    pdfs:         self.site.pdfs,
                     term_targets: Some(self.term_targets),
                 }
                 .render(),

@@ -7,6 +7,12 @@ pub enum Commands {
         #[command(flatten)]
         request: crate::app::quick_build::BuildRequest,
     },
+    /// Serve the website on this computer: build it, rebuild it when a source
+    /// changes, and reload the open pages.
+    Serve {
+        #[command(flatten)]
+        request: crate::app::serve::ServeRequest,
+    },
     /// Operate on the shared RDF documentation dataset.
     Publication {
         #[command(subcommand)]

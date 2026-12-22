@@ -18,6 +18,9 @@ async fn run() -> anyhow::Result<()> {
         Commands::Build { request } => {
             Box::pin(request.build(cli.policy())).await
         },
+        Commands::Serve { request } => {
+            Box::pin(request.serve(cli.policy())).await
+        },
         Commands::Publication { command } => {
             Box::pin(grapharch::app::cli::run(command, cli.policy())).await
         },

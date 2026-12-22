@@ -1,0 +1,80 @@
+//! Noticing that the sources may have changed.
+use {
+    anyhow::{Context, Result},
+    notify::{
+        Config,
+        EventKindMask,
+        RecommendedWatcher,
+        RecursiveMode,
+        Watcher,
+    },
+    std::{path::Path, time::Duration},
+    tokio::{
+        sync::mpsc,
+        time::{Instant, timeout_at},
+    },
+};
+
+/// Edits closer together than this are one change: an editor writes a file
+/// in several steps, and a branch switch touches many files.
+const QUIET: Duration = Duration::from_millis(150);
+/// The longest a steady stream of edits postpones a build.
+const LONGEST: Duration = Duration::from_secs(2);
+
+/// File system notifications beneath the sources. They only say that
+/// something may have changed; the source fingerprint decides.
+pub(crate) struct Changes {
+    /// Holds at most one pending notification: any number of them ask for
+    /// the same single comparison.
+    pending:  mpsc::Receiver<()>,
+    _watcher: RecommendedWatcher,
+}
+
+impl Changes {
+    /// Watch `source`, a directory with everything beneath it, or a file.
+    pub(crate) fn watch(source: &Path) -> Result<Self> {
+        let (sender, pending) = mpsc::channel(1);
+        let mut watcher = RecommendedWatcher::new(
+            move |event: notify::Result<notify::Event>| {
+                if let Err(error) = event {
+                    tracing::warn!("watching the sources: {error}");
+                }
+                // A full channel already announces a change.
+                let _ = sender.try_send(());
+            },
+            Config::default().with_event_kinds(EventKindMask::CORE),
+        )
+        .context("start watching the sources")?;
+        // An editor may replace a file, which ends a watch on the file
+        // itself, so a single file is watched through its directory.
+        let (path, mode) = if source.is_file() {
+            (
+                source.parent().context("a file has a directory")?,
+                RecursiveMode::NonRecursive,
+            )
+        } else {
+            (source, RecursiveMode::Recursive)
+        };
+        watcher.watch(path, mode).with_context(|| {
+            format!(
+                "watch {}; `--no-watch` serves it without watching",
+                path.display()
+            )
+        })?;
+        Ok(Self { pending, _watcher: watcher })
+    }
+
+    /// Wait for the next change and for the edits around it to end.
+    pub(crate) async fn settled(&mut self) -> Result<()> {
+        self.pending.recv().await.context("the watcher stopped")?;
+        let limit = Instant::now() + LONGEST;
+        while Instant::now() < limit {
+            let quiet = limit.min(Instant::now() + QUIET);
+            match timeout_at(quiet, self.pending.recv()).await {
+                Ok(change) => change.context("the watcher stopped")?,
+                Err(_) => break,
+            }
+        }
+        Ok(())
+    }
+}

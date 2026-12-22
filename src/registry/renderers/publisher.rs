@@ -44,6 +44,8 @@ pub struct Publisher {
     pub book_executable: Option<PathBuf>,
     pub book_jobs:       usize,
     pub policy:          grapharch_core::build_policy::BuildPolicy,
+    /// Whether PDFs are compiled now or when a preview opens them.
+    pub pdfs:            grapharch_preview::Pdfs,
     pub dataset:         Dataset,
     pub session:         String,
     pub sequence:        Arc<AtomicU64>,
@@ -67,6 +69,7 @@ impl Publisher {
             book_executable: None,
             book_jobs: 2,
             policy: grapharch_core::build_policy::BuildPolicy::default(),
+            pdfs: grapharch_preview::Pdfs::Compiled,
             dataset,
             session: Uuid::new_v4().to_string(),
             sequence: Arc::new(AtomicU64::new(1)),
@@ -87,6 +90,12 @@ impl Publisher {
         policy: grapharch_core::build_policy::BuildPolicy,
     ) -> Self {
         self.policy = policy;
+        self
+    }
+
+    /// Choose whether PDFs are compiled now. Default is now.
+    pub(crate) fn with_pdfs(mut self, pdfs: grapharch_preview::Pdfs) -> Self {
+        self.pdfs = pdfs;
         self
     }
 

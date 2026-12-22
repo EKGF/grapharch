@@ -6,9 +6,14 @@
 //! instead of a fixed cap.
 mod budget;
 mod defaults;
+mod fingerprint;
 mod walker;
 
-pub use {budget::SourceBudget, walker::SourceWalk};
+pub use {
+    budget::SourceBudget,
+    fingerprint::SourceFingerprint,
+    walker::SourceWalk,
+};
 
 #[cfg(test)]
 mod tests;

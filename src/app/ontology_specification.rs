@@ -15,6 +15,7 @@ use {
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
+    grapharch_preview::Pdfs,
     oxrdf::{Literal, NamedNode, Term},
     std::{
         collections::{BTreeMap, HashSet},
@@ -35,13 +36,15 @@ pub(crate) use {
 
 /// Build every configured specification. `members` gives, for an
 /// `ga:ontologySource` path, the other files whose terms belong to its
-/// ontology; the specification covers them too.
+/// ontology; the specification covers them too. `pdfs` says whether their PDF
+/// editions are compiled now.
 pub(crate) async fn collect(
     root: &Path,
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
     members: &BTreeMap<String, Vec<PathBuf>>,
+    pdfs: Pdfs,
 ) -> Result<()> {
     let view = RevisionView::new(
         dataset.clone(),
@@ -70,11 +73,27 @@ pub(crate) async fn collect(
             .map(Vec::as_slice)
             .unwrap_or_default();
         build(
-            root, dataset, writer, project, &target, &source, others,
+            root,
+            dataset,
+            writer,
+            project,
+            ConfiguredSource {
+                target:  &target,
+                path:    &source,
+                members: others,
+            },
+            pdfs,
         )
         .await?;
     }
     Ok(())
+}
+
+/// One configured specification target and the files of its ontology.
+struct ConfiguredSource<'a> {
+    target:  &'a NamedNode,
+    path:    &'a str,
+    members: &'a [PathBuf],
 }
 
 async fn build(
@@ -82,10 +101,10 @@ async fn build(
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
-    target: &NamedNode,
-    source: &str,
-    members: &[PathBuf],
+    source: ConfiguredSource<'_>,
+    pdfs: Pdfs,
 ) -> Result<()> {
+    let ConfiguredSource { target, path: source, members } = source;
     let path = async_fs_io::canonicalize(root.join(source)).await?;
     ensure!(
         path.starts_with(root),
@@ -105,6 +124,7 @@ async fn build(
         collector: &collector,
         policy: SourcePolicy::Configured,
         pdf_link: None,
+        pdfs,
         term_targets: None,
     }
     .render()
@@ -138,6 +158,8 @@ pub(crate) struct SpecificationBuild<'a> {
     /// Where the embedding website moves the PDF edition, linked from the
     /// edition's pages.
     pub(crate) pdf_link:     Option<String>,
+    /// Whether the PDF edition is compiled now.
+    pub(crate) pdfs:         Pdfs,
     /// Term destinations provided by the website that publishes this edition.
     pub(crate) term_targets:
         Option<&'a Arc<grapharch_core::reference::NamespaceTargets>>,
@@ -148,7 +170,8 @@ impl SpecificationBuild<'_> {
     /// the embedding website moves it.
     fn publisher(&self) -> Publisher {
         let publisher = Publisher::new(self.dataset.clone())
-            .with_edition(grapharch_core::pdf_name::Edition::Default);
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .with_pdfs(self.pdfs);
         let publisher = match self.term_targets {
             Some(targets) => publisher.with_term_targets(targets.clone()),
             None => publisher,
@@ -170,6 +193,7 @@ impl SpecificationBuild<'_> {
             collector,
             policy,
             pdf_link: _,
+            pdfs: _,
             term_targets,
         } = *self;
         let snapshot = dataset.snapshot_for(project).await?;

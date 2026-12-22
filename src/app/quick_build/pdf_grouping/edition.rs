@@ -75,6 +75,7 @@ impl GroupEdition<'_> {
         let PublishOutcome::Published(publication) = Box::pin(
             Publisher::new(built.dataset)
                 .with_edition(Edition::Default)
+                .with_pdfs(self.site.pdfs)
                 .render(&built.plan, &output),
         )
         .await?

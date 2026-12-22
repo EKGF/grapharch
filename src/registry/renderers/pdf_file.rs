@@ -5,6 +5,7 @@
 use {
     super::{Publication, PublishOutcome, Publisher, suite::RendererSuite},
     anyhow::{Context, Result, ensure},
+    grapharch_preview::{DeferredPdf, Pdfs},
     grapharch_render_engine::{
         compile_engine as engine,
         model::Plan,
@@ -116,6 +117,9 @@ impl Publisher {
         catalog: &grapharch_renderers_website::Catalog,
         site_stage: &Path,
     ) -> Result<Vec<u8>> {
+        if self.pdfs == Pdfs::Deferred {
+            return Ok(DeferredPdf::BYTES.to_vec());
+        }
         let stage =
             grapharch_render_engine::staging::Staging::new(site_stage).await?;
         let result = async {
@@ -136,7 +140,12 @@ impl Publisher {
         stage.finish(result).await
     }
 
+    /// The PDF of the Typst document in `stage`, or its stand-in when a
+    /// preview defers it.
     pub async fn compile(&self, stage: &Path) -> Result<Vec<u8>> {
+        if self.pdfs == Pdfs::Deferred {
+            return Ok(DeferredPdf::BYTES.to_vec());
+        }
         ensure!(
             async_fs_io::metadata(stage.join("main.typ")).await?.len() <=
                 grapharch_core::family_limits::TYPST_SOURCE_BYTES,

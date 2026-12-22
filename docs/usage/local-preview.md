@@ -1,0 +1,64 @@
+---
+title: Local preview
+parent: Usage
+nav_order: 2
+permalink: /usage/local-preview/
+grapharch:
+  subject: urn:grapharch:docs:topic:usage:local-preview
+---
+
+# Preview a website while you write
+
+`grapharch serve` builds the website that `grapharch build` generates, serves
+it on your computer, rebuilds it when a source changes, and reloads the open
+pages:
+
+```sh
+grapharch serve
+grapharch serve ./my-project --open
+grapharch serve ./ontology.ttl --port 9000
+```
+
+It prints the address, `http://127.0.0.1:8770/` unless you choose another port,
+and runs until you press Ctrl-C.
+
+| Option | Effect |
+| --- | --- |
+| `--port 9000` | Listen on another port; `0` takes any free one |
+| `--open` | Open the website in the default browser once it is built |
+| `--no-watch` | Build once, without rebuilding on changes |
+
+The options of `grapharch build` that shape the website, such as `--offline`,
+`--site-url` and `--fail-fast`, work here too. The source must be one that
+`grapharch build` accepts; a project that declares several publication targets
+needs the [`publication` commands](publication-pipeline.md).
+
+## When a rebuild happens
+
+Any change to a file beneath the source directory starts a rebuild, except in
+files that `.gitignore`, `.ignore` or `.grapharchignore` exclude. Edits made
+close together count as one. Every rebuild collects and renders the whole
+website, so a large project takes as long as `grapharch build` does without its
+PDFs.
+
+For a single source file, only that file is watched.
+
+While a rebuild runs, the previous website stays available. If a build fails,
+the open pages show the error and keep the last good version; the next change
+tries again. With `--no-watch`, a failed build ends the command with an error.
+
+## PDFs
+
+A preview does not compile the PDFs of the website on every change. Opening a
+PDF link builds them for the current version, so the first one takes as long as
+a complete build.
+
+## What the preview leaves behind
+
+Nothing. Each version is built in a temporary directory that is removed when
+the next one replaces it. `serve` never writes to the output directory of
+`grapharch build`, and the script that reloads pages is added while a page is
+served, never to a generated file.
+
+The server accepts connections from your own computer only. It is a preview,
+not a way to host the website; see [static hosting](static-hosting.md).

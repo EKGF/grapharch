@@ -38,6 +38,7 @@ grapharch-documentors-pages = { path = "crates/grapharch-documentors-pages", ver
 grapharch-documentors-use-cases = { path = "crates/grapharch-documentors-use-cases", version = "=0.3.18" }
 grapharch-documentors-vocabulary = { path = "crates/grapharch-documentors-vocabulary", version = "=0.3.18" }
 grapharch-planner = { path = "crates/grapharch-planner", version = "=0.3.18" }
+grapharch-preview = { path = "crates/grapharch-preview", version = "=0.3.18" }
 grapharch-render-engine = { path = "crates/grapharch-render-engine", version = "=0.3.18" }
 grapharch-renderers-bookshelf = { path = "crates/grapharch-renderers-bookshelf", version = "=0.3.18" }
 grapharch-renderers-class-diagram = { path = "crates/grapharch-renderers-class-diagram", version = "=0.3.18" }
@@ -49,6 +50,11 @@ grapharch-renderers-specification = { path = "crates/grapharch-renderers-specifi
 grapharch-renderers-website = { path = "crates/grapharch-renderers-website", version = "=0.3.18" }
 
 async-fs-io = "0.2.17"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+notify = "9.0.1"
+open = "5.4.5"
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tower-http = { version = "0.7.1", default-features = false, features = ["fs"] }
 owl-uml-class-diagram = "0.0.3"
 owl-uml-class-diagram-svg = "0.0.3"
 inference-engine = { version = "0.1.7", default-features = false }
@@ -170,6 +176,7 @@ grapharch-documentors-pages.workspace = true
 grapharch-documentors-use-cases.workspace = true
 grapharch-documentors-vocabulary.workspace = true
 grapharch-planner.workspace = true
+grapharch-preview.workspace = true
 grapharch-render-engine.workspace = true
 grapharch-renderers-bookshelf.workspace = true
 grapharch-renderers-html.workspace = true

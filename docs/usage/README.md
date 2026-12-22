@@ -17,6 +17,7 @@ Begin with [Getting started](getting-started.md), then run one of these workflow
 
 | Task | Guide |
 |---|---|
+| Preview a website while you write | [Local preview](local-preview.md) |
 | Brand and link a zero-configuration site | [Refine a zero-configuration site](site-overlays.md) |
 | Adjust colours, logo, fonts and footer of the standard theme | [Customising the standard theme](standard-theme.md) |
 | Understand the Documentation, Code, Data and Repository tabs | [Chapters](chapters.md) |
@@ -30,7 +31,19 @@ Begin with [Getting started](getting-started.md), then run one of these workflow
 | Document separately declared class validation shapes | [SHACL views of classes](shacl-class-views.md) |
 | Build an ontology family in CI or publish it to Pages | [GitHub Actions](github-actions.md) |
 
-The `publication` commands provide the current publishing workflows. See
+## Defaults and overrides
+
+`grapharch build` needs no GraphArch configuration. It infers a complete
+publication from the repository and records those defaults as RDF in the
+documentation graph. Override them with RDF, such as a
+[site overlay](site-overlays.md), or with hints in the frontmatter of a page.
+`grapharch serve` previews the same website.
+
+The `grapharch publication` commands name one project and target among several,
+build ontology families, and run single stages (collect, assemble, plan,
+render) against a retained knowledge graph.
+
+See
 [Getting started](getting-started.md) for prebuilt installation options, current
 release availability, and the contributor-only source-build path.
 

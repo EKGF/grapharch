@@ -17,7 +17,8 @@ impl PlacedBuild {
     /// Render every target into a staging root beside `site`, then move each
     /// target's output to its website folder. Specification pages carry the
     /// website's bar in its `skin`: its `title`, and a link back to the Specs
-    /// landing page when the section has one, else to the home page.
+    /// landing page when the section has one, else to the home page. The
+    /// policy and the PDF rendering are those of the website's `build`.
     pub(in crate::app::quick_build) async fn render(
         &self,
         site: &Path,
@@ -25,7 +26,7 @@ impl PlacedBuild {
         landing: bool,
         skin: &SiteBarSkin,
         editions: &[(String, EditionRoute)],
-        policy: grapharch_core::build_policy::BuildPolicy,
+        build: &Publisher,
     ) -> Result<Vec<grapharch_core::diagnostics::Diagnostic>> {
         let mut issues = Vec::new(); // bounded: each target's 1024-issue budget.
         let own = self.edition().map(|edition| edition.route.clone());
@@ -41,7 +42,8 @@ impl PlacedBuild {
             let edition = Some(&placed.route) == own.as_ref();
             let publisher = Publisher::new(self.dataset().clone())
                 .with_edition(Edition::Default)
-                .with_policy(policy)
+                .with_policy(build.policy)
+                .with_pdfs(build.pdfs)
                 .with_site_bar(SiteBar {
                     site:      title.to_owned(),
                     site_root: up.clone(),

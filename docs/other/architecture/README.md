@@ -55,6 +55,7 @@ package:
 | `grapharch-documentors-<suite>` | `crates/grapharch-documentors-<suite>` | Document | Documentor suites (`ga:Documentor`), which turn collected RDF into fragments |
 | `grapharch-planner` | `crates/grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and plan |
 | `grapharch-renderers-<suite>` | `crates/grapharch-renderers-<suite>` | Render | Renderer suites, which write HTML, PDF and other outputs from a resolved plan |
+| `grapharch-preview` | `crates/grapharch-preview` | — | The preview server behind `grapharch serve`: it watches the sources, asks the application to build, serves each complete site and reloads open pages |
 | `grapharch` | the repository root (`src/`) | — | The application: the CLI, builds, galleries, showcases, hosting, the MCP server and the stage registries |
 
 A **suite** holds one or more components of a single kind, never mixed: a
@@ -121,7 +122,8 @@ each `Renderer` to a `RendererSuite` and hands it the plan. The kind enums
 Dependencies point one way: `grapharch-core` ← suites, support crates and the
 planner ← `grapharch`. Cargo enforces every edge, and
 `tests/crate_graph.rs` keeps the graph equal to this list: the planner
-depends only on core; a suite depends only on core, its kind's support crate
+depends only on core; the preview server depends only on core, and only the
+app depends on it; a suite depends only on core, its kind's support crate
 and these declared suites:
 
 - the collector scanner depends on the Markdown, Image and RDF collector
