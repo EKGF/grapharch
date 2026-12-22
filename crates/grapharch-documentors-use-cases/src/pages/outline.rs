@@ -20,12 +20,21 @@ const LONGEST: usize = 130;
 
 pub(super) fn index(site: &Site<'_>) -> Result<String> {
     let model = site.model;
-    let mut body = introduction(model.cases.len(), model.stories.len());
+    let mut body = format!(
+        "{}, each use case beneath the one it is part of.\n\n",
+        counts(model.cases.len(), model.stories.len())
+    );
+    // A column that is empty for every use case says nothing.
+    let stories = model.cases.values().any(|case| !case.stories.is_empty());
     if !model.cases.is_empty() {
         body.push_str(&Boundary::Outline.markdown()?);
         body.push_str(
-            "| Use case | Stereotype | Description | Stories |\n| --- | --- | \
-             --- | ---: |\n",
+            if stories {
+                "| Use case | Stereotype | Description | Stories |\n| --- | \
+                 --- | --- | ---: |\n"
+            } else {
+                "| Use case | Stereotype | Description |\n| --- | --- | --- |\n"
+            },
         );
         let mut pending: Vec<(usize, &NamedNode)> =
             model.roots.iter().rev().map(|iri| (0, iri)).collect(); // bounded: the use cases.
@@ -33,18 +42,20 @@ pub(super) fn index(site: &Site<'_>) -> Result<String> {
             let Some(case) = model.cases.get(iri) else {
                 continue
             };
-            writeln!(
+            write!(
                 body,
-                "| {}{} | {} | {} | {} |",
+                "| {}{} | {} | {} |",
                 OUTLINE_LEVEL.to_string().repeat(depth),
                 link(&case.title, ROOT, &case.route),
                 case.stereotype.as_deref().map(cell).unwrap_or_default(),
-                brief(site.facts, iri, LONGEST),
-                match case.stories.len() {
-                    0 => String::new(),
-                    stories => stories.to_string(),
-                }
+                brief(site.facts, iri, LONGEST)
             )?;
+            match case.stories.len() {
+                _ if !stories => {},
+                0 => body.push_str(" |"),
+                count => write!(body, " {count} |")?,
+            }
+            body.push('\n');
             pending
                 .extend(case.children.iter().rev().map(|iri| (depth + 1, iri)));
         }
@@ -60,12 +71,14 @@ pub(super) fn index(site: &Site<'_>) -> Result<String> {
     Ok(body)
 }
 
-fn introduction(cases: usize, stories: usize) -> String {
-    format!(
-        "{} and {}, each use case beneath the one it is part of.\n\n",
-        counted(cases, "use case", "use cases"),
-        counted(stories, "story", "stories")
-    )
+/// How many use cases there are, and how many stories if any.
+pub(super) fn counts(cases: usize, stories: usize) -> String {
+    let mut counts = counted(cases, "use case", "use cases");
+    if stories > 0 {
+        counts.push_str(" and ");
+        counts.push_str(&counted(stories, "story", "stories"));
+    }
+    counts
 }
 
 /// One short paragraph that says what the use case is: its first text that
@@ -89,11 +102,12 @@ pub(super) fn counted(count: usize, one: &str, many: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::introduction;
+    use super::counts;
 
     #[test]
-    fn one_use_case_and_one_story_are_singular() {
-        assert!(introduction(1, 1).starts_with("1 use case and 1 story, "));
-        assert!(introduction(2, 0).starts_with("2 use cases and 0 stories, "));
+    fn one_is_singular_and_no_stories_are_not_counted() {
+        assert_eq!(counts(1, 1), "1 use case and 1 story");
+        assert_eq!(counts(2, 3), "2 use cases and 3 stories");
+        assert_eq!(counts(2, 0), "2 use cases");
     }
 }

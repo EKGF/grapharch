@@ -86,7 +86,8 @@ gets a suffix made from its IRI.
 
 The page of all use cases is a table with a row for each: its name, indented
 beneath the use case it is part of, its stereotype, a short description and
-its number of stories. The description is the same as
+its number of stories, if any use case has stories. The description is the
+same as
 [in the PDF](#in-the-pdf), and shorter.
 
 Every page of a use case has the same rail: Overview, Lifecycle, Outcomes,
