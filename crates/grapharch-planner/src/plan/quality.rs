@@ -1,6 +1,6 @@
 //! Review competing source annotations without imposing RDF cardinalities.
 use {
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_core::{
         dataset::{CONTROL, Dataset, identity},
         diagnostic_graph::{
