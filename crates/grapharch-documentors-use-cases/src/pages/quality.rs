@@ -32,13 +32,23 @@ pub(super) fn described(facts: &Facts, iri: &NamedNode) -> bool {
         facts.subtitle(iri).is_some_and(says)
 }
 
-/// Whether a text is more than a reminder to write one.
+/// Whether a text is more than a reminder to write one, such as `TODO` or
+/// `TBD: describe this`.
 pub(super) fn says(text: &str) -> bool {
-    let word = text
-        .trim()
-        .trim_matches(|c: char| !c.is_alphanumeric())
-        .to_lowercase();
-    !word.is_empty() && !matches!(word.as_str(), "todo" | "tbd" | "tba")
+    let text = text.trim_start_matches(|c: char| !c.is_alphanumeric());
+    let end = text
+        .find(|c: char| !c.is_alphanumeric())
+        .unwrap_or(text.len());
+    let (word, rest) = text.split_at(end);
+    let reminder = matches!(
+        word.to_lowercase().as_str(),
+        "todo" | "tbd" | "tba"
+    );
+    // A sentence may start with such a word: "Todo lists of a team".
+    let alone = !rest.contains(char::is_alphanumeric) ||
+        rest.trim_start().starts_with(':') ||
+        word.chars().all(char::is_uppercase);
+    !(word.is_empty() || reminder && alone)
 }
 
 impl Quality {
@@ -148,5 +158,31 @@ impl Quality {
     /// The checks met of those made, as the rail shows it.
     pub(super) fn summary(&self) -> String {
         format!("{}/{}", self.met(), self.total())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::says;
+
+    #[test]
+    fn a_reminder_to_write_a_description_is_not_one() {
+        for reminder in [
+            "",
+            "  - ",
+            "TODO",
+            "*tbd*",
+            "TODO: Add description here.",
+            "TODO add a description",
+            "todo: later",
+            "(TBA)",
+        ] {
+            assert!(!says(reminder), "{reminder:?}");
+        }
+        for description in
+            ["Todo lists of a team.", "Plans berths.", "3 cranes"]
+        {
+            assert!(says(description), "{description:?}");
+        }
     }
 }
