@@ -170,8 +170,8 @@ fn the_documentation_mark_overhangs_only_where_it_has_room() {
     let overhang = ".documentation-identity-row \
                     .identity-mark[data-edge-anchored]{transform:";
     assert_eq!(DOCUMENTATION.matches(overhang).count(), 1);
-    assert!(
-        DOCUMENTATION
-            .contains(&format!("@media(min-width:100em){{\n{overhang}"))
-    );
+    let at = DOCUMENTATION.find(overhang).expect("the overhang rule");
+    // Windows checkouts end lines with CRLF.
+    let before = DOCUMENTATION[..at].trim_end();
+    assert!(before.ends_with("@media(min-width:100em){"));
 }
