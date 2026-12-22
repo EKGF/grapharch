@@ -12,6 +12,7 @@ use {
         permalinks::Permalinks,
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
+        rdf_page_limits::RdfPageLimits,
         rdf_sources::{RdfSource, RdfSources},
         reference_limits::ReferenceLimits,
     },
@@ -191,22 +192,17 @@ pub(super) async fn rdf_pages(
     // documents: not to terms other collectors contributed, nor to those of
     // a file (or a member of an ontology) a configured specification
     // documents instead.
-    let known = Arc::new(
-        sources
-            .iter()
-            .filter(|source| {
-                !specification_publishes(
-                    &specifications,
-                    &membership,
-                    &source.relative,
-                ) && !specified.documents(&source.relative, &membership) &&
-                    (provenance.publishes() ||
-                        !vendored.contains(&source.relative.as_str()))
-            })
-            .flat_map(|source| source.terms.iter().chain(&source.instances))
-            .cloned()
-            .collect::<HashSet<_>>(),
-    );
+    let known = Arc::new(RdfPageLimits::linked(sources.iter().filter(
+        |source| {
+            !specification_publishes(
+                &specifications,
+                &membership,
+                &source.relative,
+            ) && !specified.documents(&source.relative, &membership) &&
+                (provenance.publishes() ||
+                    !vendored.contains(&source.relative.as_str()))
+        },
+    )));
     let context = Context {
         dataset,
         writer,
@@ -230,16 +226,19 @@ pub(super) async fn rdf_pages(
         provenance,
     };
     let mut models = ModelIndexes::default();
+    let mut page_limits = RdfPageLimits::default();
     // bounded: one per ontology page, within the model index budget.
     let mut ontologies = Vec::new();
     // bounded: one per collected RDF file.
     let mut written = Vec::new();
     for source in sources.iter().filter(|source| source.has_page()) {
-        let (ontology, page) = context.write(source, &mut models).await?;
+        let (ontology, page) =
+            context.write(source, &mut models, &mut page_limits).await?;
         ontologies.extend(ontology);
         written.push(page);
     }
     models.write(writer, project).await?;
+    page_limits.link(writer, project, &context.snapshot).await?;
     // Each issue is reported against the page of the file it is about.
     let issues = context
         .routes
@@ -247,6 +246,7 @@ pub(super) async fn rdf_pages(
         .iter()
         .chain(context.membership.issues())
         .chain(specified.issues())
+        .chain(page_limits.issues())
         .map(|issue| {
             let page = issue
                 .file()
@@ -399,6 +399,7 @@ impl Context<'_> {
         &self,
         source: &RdfSource,
         models: &mut ModelIndexes,
+        limits: &mut RdfPageLimits,
     ) -> Result<(Option<OntologyHome>, WrittenPage)> {
         let relative = source.relative.as_str();
         let placement = self
@@ -599,7 +600,7 @@ impl Context<'_> {
                     class_diagrams: &self.class_diagrams,
                     page:           &page,
                 }
-                .write(&mut stream, source)
+                .write(&mut stream, source, limits)
                 .await?;
             }
             for fact in facts {

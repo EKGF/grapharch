@@ -4,12 +4,15 @@ use {
     super::{
         query_caption::QueryCaption,
         shacl_queries::{Queries, QueryOwner},
+        term_body::{OmittedFacts, Part, Row, TermBody},
+        term_facts::TermFacts,
     },
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
-        anonymous_order::{AnonymousOrder, MAX_FACTS},
+        anonymous_order::{AnonymousOrder, ExpressionLimit},
         dataset::{Dataset, Stage, identity},
+        diagnostics::Severity,
         documentor::Documentor,
         namespace::{RDF_TYPE, term},
         view::RevisionView,
@@ -171,8 +174,10 @@ impl AnnotatedTermDocumentor {
         loop {
             ensure!(
                 items.len() < 4096,
-                "RDF collection exceeds 4096-item budget for {}",
-                self.subject
+                ExpressionLimit::new(format!(
+                    "RDF collection exceeds 4096-item budget for {}",
+                    self.subject
+                ))
             );
             let first: Vec<_> =
                 facts.iter().filter(|(p, _)| p.as_str() == FIRST).collect();
@@ -405,7 +410,7 @@ impl AnnotatedTermDocumentor {
             }
             ensure!(
                 members.len() < 64,
-                "OWL union exceeds member budget"
+                ExpressionLimit::new("OWL union exceeds member budget")
             );
             let Term::NamedNode(iri) = &row["member"] else {
                 anyhow::bail!("OWL union members must be named resources")
@@ -438,20 +443,125 @@ impl AnnotatedTermDocumentor {
         )
     }
 }
+
+/// The topic of one term, composed but not yet written, so that its page
+/// can decide whether it still has room for it.
+pub struct TermTopic<'a> {
+    documentor:         &'a AnnotatedTermDocumentor,
+    body:               String,
+    revision:           String,
+    // bounded: the facts shown and their anonymous values.
+    references:         HashSet<NamedNode>,
+    missing_label:      bool,
+    missing_definition: bool,
+    omitted:            Option<OmittedFacts>,
+}
+
 #[async_trait]
 impl Documentor for AnnotatedTermDocumentor {
     async fn document(&self, writer: &GraphWriter) -> Result<()> {
+        self.topic().await?.write(writer).await
+    }
+}
+
+impl AnnotatedTermDocumentor {
+    /// Render one fact's value; `None` when it is too large to describe,
+    /// which leaves no trace of it in `references` or `queries`.
+    async fn fact_value(
+        &self,
+        view: &RevisionView,
+        predicate: &NamedNode,
+        value: &Term,
+        references: &mut HashSet<NamedNode>,
+        queries: &mut Queries,
+    ) -> Result<Option<String>> {
+        let captured = queries.len();
+        let mut found = HashSet::new(); // bounded: one value's description.
+        let rendered = self
+            .rendered_value(view, predicate, value, &mut found, queries)
+            .await;
+        match rendered {
+            Ok(text) => {
+                references.extend(found);
+                Ok(Some(text))
+            },
+            Err(error) if ExpressionLimit::caused(&error) => {
+                queries.truncate(captured);
+                Ok(None)
+            },
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn rendered_value(
+        &self,
+        view: &RevisionView,
+        predicate: &NamedNode,
+        value: &Term,
+        references: &mut HashSet<NamedNode>,
+        queries: &mut Queries,
+    ) -> Result<String> {
+        if let Some(code) =
+            queries.capture(predicate, value, QueryOwner::Subject)?
+        {
+            return Ok(code)
+        }
+        // A defining source is always shown as the source states it.
+        if self.source_annotations ||
+            predicate.as_str() ==
+                "http://www.w3.org/2000/01/rdf-schema#isDefinedBy"
+        {
+            return self
+                .source_value(
+                    view,
+                    value,
+                    references,
+                    &mut HashSet::new(),
+                    0,
+                    queries,
+                )
+                .await
+        }
+        Ok(match value {
+            Term::NamedNode(iri) if self.documented.contains(iri) => {
+                references.insert(iri.clone());
+                format!(
+                    "[{}]({})",
+                    escape(&self.compact(iri)),
+                    iri.as_str()
+                )
+            },
+            Term::NamedNode(iri)
+                if iri.as_str().starts_with("urn:grapharch:skolem:") =>
+            {
+                self.union(view, predicate, value, references).await?
+            },
+            Term::NamedNode(iri) => self.undocumented(iri),
+            Term::Literal(value) => {
+                let suffix = if let Some(language) = value.language() {
+                    format!(" (@{})", escape(language))
+                } else if value.datatype().as_str() !=
+                    "http://www.w3.org/2001/XMLSchema#string"
+                {
+                    format!(
+                        " ({})",
+                        code(&self.compact(&value.datatype().into_owned()))
+                    )
+                } else {
+                    String::new()
+                };
+                format!("{}{}", literal_value(value)?, suffix)
+            },
+            Term::BlankNode(_) => {
+                self.union(view, predicate, value, references).await?
+            },
+        })
+    }
+
+    /// Compose the term's topic without writing it.
+    pub async fn topic(&self) -> Result<TermTopic<'_>> {
         let view =
             RevisionView::new(self.dataset.clone(), self.snapshot.clone());
-        let pattern =
-            view.pattern(&format!("{} ?predicate ?object", self.subject), 0);
-        let mut rows = self
-            .dataset
-            .select(format!(
-                "SELECT DISTINCT ?predicate ?object WHERE {{ {pattern} }} \
-                 ORDER BY ?predicate ?object"
-            ))
-            .await?;
         let mut label = Vec::new();
         let mut preferred_labels = Vec::new();
         let mut shape_names = Vec::new();
@@ -468,23 +578,14 @@ impl Documentor for AnnotatedTermDocumentor {
         let mut examples = Vec::new();
         let mut queries = Queries::default();
         let mut caption = QueryCaption::default();
-        let mut subject_facts = Vec::new(); // bounded: MAX_FACTS.
-        while let Some(row) = rows.next().await? {
-            ensure!(
-                subject_facts.len() < MAX_FACTS,
-                "{} states more than {MAX_FACTS} facts",
-                self.subject
-            );
-            let Term::NamedNode(predicate) = &row["predicate"] else {
-                anyhow::bail!("term predicate must be an IRI")
-            };
-            subject_facts.push((predicate.clone(), row["object"].clone()));
-        }
-        let subject_facts = AnonymousOrder::new(&self.dataset, &view)
-            .arrange(subject_facts)
-            .await
-            .with_context(|| format!("ordering facts of {}", self.subject))?;
-        for (predicate, object) in &subject_facts {
+        let TermFacts { kept, stated } =
+            TermFacts::read(&self.dataset, &view, &self.subject)
+                .await
+                .with_context(|| {
+                    format!("reading facts of {}", self.subject)
+                })?;
+        let mut unread = stated - kept.len();
+        for (predicate, object) in &kept {
             let value = object;
             hash.update(format!("{predicate} {value}\n"));
             caption.observe(predicate, value, &self.language)?;
@@ -566,81 +667,43 @@ impl Documentor for AnnotatedTermDocumentor {
                     continue;
                 }
             }
-            let value = if let Some(code) =
-                queries.capture(predicate, value, QueryOwner::Subject)?
-            {
-                code
-            } else if self.source_annotations {
-                self.source_value(
+            let Some(value) = self
+                .fact_value(
                     &view,
+                    predicate,
                     value,
                     &mut references,
-                    &mut HashSet::new(),
-                    0,
                     &mut queries,
                 )
                 .await?
-            } else {
-                match value {
-                    Term::NamedNode(iri) if self.documented.contains(iri) => {
-                        references.insert(iri.clone());
-                        format!(
-                            "[{}]({})",
-                            escape(&self.compact(iri)),
-                            iri.as_str()
-                        )
-                    },
-                    Term::NamedNode(iri)
-                        if iri
-                            .as_str()
-                            .starts_with("urn:grapharch:skolem:") =>
-                    {
-                        self.union(&view, predicate, value, &mut references)
-                            .await?
-                    },
-                    Term::NamedNode(iri) => self.undocumented(iri),
-                    Term::Literal(value) => {
-                        let suffix =
-                            if let Some(language) = value.language() {
-                                format!(" (@{})", escape(language))
-                            } else if value.datatype().as_str() !=
-                                "http://www.w3.org/2001/XMLSchema#string"
-                            {
-                                format!(
-                                    " ({})",
-                                    code(&self.compact(
-                                        &value.datatype().into_owned()
-                                    ))
-                                )
-                            } else {
-                                String::new()
-                            };
-                        format!("{}{}", literal_value(value)?, suffix)
-                    },
-                    Term::BlankNode(_) => {
-                        self.union(&view, predicate, value, &mut references)
-                            .await?
-                    },
-                }
+            else {
+                unread += 1;
+                continue;
             };
             if predicate.as_str() == RDF_TYPE &&
                 let Term::NamedNode(iri) = object
             {
                 types.push((iri.clone(), value.clone()));
             }
-            facts.push(format!(
-                "| {} | {value} |",
-                code(&self.compact(predicate))
-            ));
+            facts.push(Row {
+                text: format!(
+                    "| {} | {value} |",
+                    code(&self.compact(predicate))
+                ),
+                fact: true,
+            });
         }
         let defined_by = NamedNode::new_unchecked(
             "http://www.w3.org/2000/01/rdf-schema#isDefinedBy",
         );
         if defining_sources.is_empty() && self.ontology_context.is_some() {
-            facts.push(format!(
-                "| {} | Not declared in collected sources. |",
-                code(&self.compact(&defined_by))
-            ));
+            facts.push(Row {
+                text: format!(
+                    "| {} | Not declared in collected sources. |",
+                    code(&self.compact(&defined_by))
+                ),
+                fact: false,
+            });
         } else if !self.ontology_context.as_ref().is_some_and(|ontology| {
             !defining_sources.is_empty() &&
                 defining_sources
@@ -648,20 +711,26 @@ impl Documentor for AnnotatedTermDocumentor {
                     .all(|value| value == &Term::NamedNode(ontology.clone()))
         }) {
             for value in &defining_sources {
-                let value = self
-                    .source_value(
+                let Some(value) = self
+                    .fact_value(
                         &view,
+                        &defined_by,
                         value,
                         &mut references,
-                        &mut HashSet::new(),
-                        0,
                         &mut queries,
                     )
-                    .await?;
-                facts.push(format!(
-                    "| {} | {value} |",
-                    code(&self.compact(&defined_by))
-                ));
+                    .await?
+                else {
+                    unread += 1;
+                    continue;
+                };
+                facts.push(Row {
+                    text: format!(
+                        "| {} | {value} |",
+                        code(&self.compact(&defined_by))
+                    ),
+                    fact: true,
+                });
             }
         }
         ensure!(
@@ -679,6 +748,7 @@ impl Documentor for AnnotatedTermDocumentor {
                 shape_names
             };
         }
+        let described = markdown_descriptions.len();
         let markdown = if self.source_annotations {
             markdown_descriptions.sort();
             markdown_descriptions.dedup();
@@ -725,6 +795,11 @@ impl Documentor for AnnotatedTermDocumentor {
         );
         let missing_label = label.is_empty();
         let missing_definition = markdown.is_none() && definitions.is_empty();
+        let defined = if markdown.is_some() {
+            described
+        } else {
+            definitions.len()
+        };
         let mut distinct_definitions = HashSet::new();
         definitions.retain(|definition| {
             distinct_definitions.insert(definition.clone())
@@ -809,54 +884,14 @@ impl Documentor for AnnotatedTermDocumentor {
                 ));
             }
         }
-        let body = format!(
-            "{} {}\n\n{}{individual_summary}\n\n{}{}\n\n{}\n\n{}| RDF \
-             predicate | Value |\n| --- | --- |\n{}\n",
-            "#".repeat(
-                self.arrangement
-                    .depth
-                    .unwrap_or(if self.family_reference { 2 } else { 1 })
-                    as usize +
-                    1
-            ),
-            escape(&heading),
-            self.term_anchor
-                .as_ref()
-                .map(|anchor| {
-                    format!(
-                        "[]({}{anchor})\n\n",
-                        grapharch_core::anchor::PREFIX
-                    )
-                })
-                .unwrap_or_default(),
-            definition_text,
-            gaps,
-            notes
-                .iter()
-                .map(|note| format!("**Note:** {}", escape(note)))
-                .collect::<Vec<_>>()
-                .join("\n\n"),
-            grapharch_core::table_subject::Subject::new(
-                if self.label_heading {
-                    self.subject.as_str().to_owned()
-                } else {
-                    self.compact(&self.subject)
-                },
-                self.subject.as_str().to_owned()
-            )?
-            .markdown()?,
-            facts.join("\n")
-        );
-        let mut body = body;
-        queries.append(
-            &mut body,
-            self.arrangement
-                .depth
-                .unwrap_or(if self.family_reference { 2 } else { 1 })
-                as usize +
-                2,
-            &caption,
-        );
+        let depth = self
+            .arrangement
+            .depth
+            .unwrap_or(if self.family_reference { 2 } else { 1 })
+            as usize;
+        let mut query_sections = String::new();
+        queries.append(&mut query_sections, depth + 2, &caption);
+        let mut diagram = String::new();
         if self.class_diagrams.enabled() &&
             types.iter().any(|(kind, _)| {
                 kind.as_str() == "http://www.w3.org/2002/07/owl#Class"
@@ -876,11 +911,12 @@ impl Documentor for AnnotatedTermDocumentor {
                 &self.subject,
                 &self.prefixes,
                 &self.documented,
-                &mut body,
+                &mut diagram,
             )
             .await?;
         }
-        body.push_str(&self.arrangement.body);
+        let exemplified = examples.len();
+        let mut example_blocks = String::new();
         for example in examples {
             let width = example
                 .split(|c| c != '`')
@@ -890,14 +926,50 @@ impl Documentor for AnnotatedTermDocumentor {
                 .max(2) +
                 1;
             let fence = "`".repeat(width);
-            body.push_str(&format!(
+            example_blocks.push_str(&format!(
                 "\n\n**Example:**\n\n{fence}turtle\n{example}\n{fence}\n"
             ));
         }
-        ensure!(
-            body.len() <= 256 * 1024,
-            "annotated term fragment exceeds byte budget"
-        );
+        let (body, omitted) = TermBody {
+            marks: "#".repeat(depth + 1),
+            heading: escape(&heading),
+            anchor: self
+                .term_anchor
+                .as_ref()
+                .map(|anchor| {
+                    format!(
+                        "[]({}{anchor})\n\n",
+                        grapharch_core::anchor::PREFIX
+                    )
+                })
+                .unwrap_or_default(),
+            summary: Part::new(individual_summary, 0),
+            definition: Part::new(definition_text, defined),
+            gaps,
+            notes: Part::new(
+                notes
+                    .iter()
+                    .map(|note| format!("**Note:** {}", escape(note)))
+                    .collect::<Vec<_>>()
+                    .join("\n\n"),
+                notes.len(),
+            ),
+            subject: grapharch_core::table_subject::Subject::new(
+                if self.label_heading {
+                    self.subject.as_str().to_owned()
+                } else {
+                    self.compact(&self.subject)
+                },
+                self.subject.as_str().to_owned(),
+            )?
+            .markdown()?,
+            rows: facts,
+            queries: query_sections,
+            diagram,
+            extra: self.arrangement.body.clone(),
+            examples: Part::new(example_blocks, exemplified),
+        }
+        .compose(stated, unread);
         hash.update([
             u8::from(self.source_annotations),
             u8::from(self.label_heading),
@@ -908,23 +980,52 @@ impl Documentor for AnnotatedTermDocumentor {
             self.language,
             hex::encode(hash.finalize())
         );
-        let processor =
-            Self::processor_identity(self.project.as_str(), &self.language);
+        Ok(TermTopic {
+            documentor: self,
+            body,
+            revision,
+            references,
+            missing_label,
+            missing_definition,
+            omitted,
+        })
+    }
+}
+
+impl TermTopic<'_> {
+    /// The size of the topic's Markdown.
+    pub fn bytes(&self) -> usize { self.body.len() }
+
+    /// Write the topic as its own contribution.
+    pub async fn write(self, writer: &GraphWriter) -> Result<()> {
+        let Self {
+            documentor: term_documentor,
+            body,
+            revision,
+            references,
+            missing_label,
+            missing_definition,
+            omitted,
+        } = self;
+        let processor = AnnotatedTermDocumentor::processor_identity(
+            term_documentor.project.as_str(),
+            &term_documentor.language,
+        );
         let contribution = identity("contribution", &[
-            self.project.as_str(),
+            term_documentor.project.as_str(),
             processor.as_str(),
-            self.subject.as_str(),
+            term_documentor.subject.as_str(),
         ]);
         let mut stream = writer
             .begin_stage(
-                self.project.as_str(),
+                term_documentor.project.as_str(),
                 processor.as_str(),
-                self.subject.as_str(),
+                term_documentor.subject.as_str(),
                 &revision,
                 Stage::Document,
             )
             .await?;
-        let fragment = self.fragment_id();
+        let fragment = term_documentor.fragment_id();
         let metadata: [(NamedNode, NamedNode, Term); 11] = [
             (
                 processor.clone(),
@@ -939,7 +1040,7 @@ impl Documentor for AnnotatedTermDocumentor {
             (
                 contribution.clone(),
                 term("project"),
-                self.project.clone().into(),
+                term_documentor.project.clone().into(),
             ),
             (
                 contribution.clone(),
@@ -949,7 +1050,8 @@ impl Documentor for AnnotatedTermDocumentor {
             (
                 contribution.clone(),
                 term("source"),
-                Literal::new_simple_literal(self.subject.as_str()).into(),
+                Literal::new_simple_literal(term_documentor.subject.as_str())
+                    .into(),
             ),
             (
                 contribution.clone(),
@@ -964,7 +1066,7 @@ impl Documentor for AnnotatedTermDocumentor {
             (
                 fragment.clone(),
                 term("subject"),
-                self.subject.clone().into(),
+                term_documentor.subject.clone().into(),
             ),
             (
                 fragment.clone(),
@@ -992,12 +1094,16 @@ impl Documentor for AnnotatedTermDocumentor {
                 ))
                 .await?;
         }
-        if self.family_reference || self.arrangement.depth.is_some() {
+        if term_documentor.family_reference ||
+            term_documentor.arrangement.depth.is_some()
+        {
             stream
                 .write(Quad::new(
                     fragment.clone(),
                     term("headingDepth"),
-                    Literal::from(self.arrangement.depth.unwrap_or(2u32)),
+                    Literal::from(
+                        term_documentor.arrangement.depth.unwrap_or(2u32),
+                    ),
                     GraphName::DefaultGraph,
                 ))
                 .await?;
@@ -1012,8 +1118,11 @@ impl Documentor for AnnotatedTermDocumentor {
                 ))
                 .await?;
         }
-        if self.source_annotations || !self.arrangement.warnings.is_empty() {
-            for (missing, code, message) in
+        if term_documentor.source_annotations ||
+            !term_documentor.arrangement.warnings.is_empty() ||
+            omitted.is_some()
+        {
+            for (severity, missing, code, message) in
                 [
                     (
                         missing_label,
@@ -1021,7 +1130,7 @@ impl Documentor for AnnotatedTermDocumentor {
                         grapharch_documentor_support::description::missing_annotations(
                             true,
                             false,
-                            &self.language,
+                            &term_documentor.language,
                         )
                         .unwrap(),
                     ),
@@ -1031,7 +1140,7 @@ impl Documentor for AnnotatedTermDocumentor {
                         grapharch_documentor_support::description::missing_annotations(
                             false,
                             true,
-                            &self.language,
+                            &term_documentor.language,
                         )
                         .unwrap(),
                     ),
@@ -1039,14 +1148,35 @@ impl Documentor for AnnotatedTermDocumentor {
                 .into_iter()
                 .map(|(missing, code, message)| {
                     (
-                        missing && self.source_annotations,
+                        Severity::Info,
+                        missing && term_documentor.source_annotations,
                         code.to_owned(),
                         message,
                     )
                 })
-                .chain(self.arrangement.warnings.iter().map(
-                    |(code, message)| (true, code.clone(), message.clone()),
+                .chain(term_documentor.arrangement.warnings.iter().map(
+                    |(code, message)| {
+                        (
+                            Severity::Info,
+                            true,
+                            code.clone(),
+                            message.clone(),
+                        )
+                    },
                 ))
+                .chain(omitted.iter().map(|omitted| {
+                    (
+                        Severity::Error,
+                        true,
+                        OmittedFacts::CODE.to_owned(),
+                        format!(
+                            "{}: {}, because {}",
+                            term_documentor.subject,
+                            omitted.sentence(),
+                            OmittedFacts::limits()
+                        ),
+                    )
+                }))
             {
                 if missing {
                     let context =
@@ -1055,22 +1185,22 @@ impl Documentor for AnnotatedTermDocumentor {
                                 "urn:grapharch:quality",
                             ),
                             id:        contribution.clone(),
-                            project:   self.project.clone(),
-                            about:     self.subject.clone(),
-                            revision:  self.snapshot.clone(),
+                            project:   term_documentor.project.clone(),
+                            about:     term_documentor.subject.clone(),
+                            revision:  term_documentor.snapshot.clone(),
                             processor: processor.clone(),
-                            source:    self.subject.as_str().into(),
+                            source:    term_documentor.subject.as_str().into(),
                         };
                     let diagnostic =
                         grapharch_core::diagnostics::Diagnostic::new(
-                            grapharch_core::diagnostics::Severity::Info,
+                            severity,
                             code.clone(),
                             message,
-                            self.subject.as_str(),
+                            term_documentor.subject.as_str(),
                         )
-                        .in_fragment(self.fragment_id().into_string());
+                        .in_fragment(term_documentor.fragment_id().into_string());
                     let job = identity("source-quality", &[
-                        self.subject.as_str(),
+                        term_documentor.subject.as_str(),
                         &code,
                         &revision,
                     ])

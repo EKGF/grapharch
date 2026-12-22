@@ -4,6 +4,7 @@ use {
     async_trait::async_trait,
     grapharch_collector_support::{
         hashing_reader::HashingReader,
+        oversized::Oversized,
         rdf_contribution::RdfContribution,
         retained_text::RetainedText,
         source::{FileInput, MAX_RDF_BYTES},
@@ -80,12 +81,8 @@ impl RdfFile {
         base: &str,
     ) -> Result<Option<String>> {
         let file = File::open(&self.0.path).await?;
-        let mut reader = QuadReader::new(
-            BufReader::new(file).take(MAX_RDF_BYTES),
-            syntax,
-            base,
-            bounds(),
-        )?;
+        let mut reader =
+            QuadReader::new(BufReader::new(file), syntax, base, bounds())?;
         loop {
             match reader.next_quad().await {
                 Ok(Some(_)) => {},
@@ -102,17 +99,11 @@ impl RdfFile {
         let mut file = File::open(&self.0.path).await?;
         let mut buffer = [0; 16384];
         let mut hash = Sha256::new();
-        let mut size = 0;
         loop {
             let count = file.read(&mut buffer).await?;
             if count == 0 {
                 break;
             }
-            size += count as u64;
-            ensure!(
-                size <= MAX_RDF_BYTES,
-                "RDF source exceeds configured byte limit"
-            );
             hash.update(&buffer[..count]);
         }
         Ok(format!("rdf-v2:{}", hex::encode(hash.finalize())))
@@ -127,7 +118,20 @@ impl Collector for RdfFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let format = self.syntax().await?;
+        let oversized = Oversized::of_file(&self.0.path).await?;
+        ensure!(
+            self.2 || oversized.is_none(),
+            "{} has more than {MAX_RDF_BYTES} bytes, the limit of one RDF \
+             source",
+            self.0.path.display()
+        );
         let raw_revision = self.digest().await?;
+        if let Some(oversized) = oversized {
+            oversized
+                .report(stream, self.0.identity()?, &self.0.file_name())
+                .await?;
+            return Ok(format!("{raw_revision}:skipped"))
+        }
         let base = url::Url::from_file_path(
             async_fs_io::canonicalize(&self.0.path).await?,
         )

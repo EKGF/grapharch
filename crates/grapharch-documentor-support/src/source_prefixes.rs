@@ -149,6 +149,13 @@ impl SourcePrefixes {
             else {
                 continue;
             };
+            // A file above the limit contributes no statements that a prefix
+            // could shorten; its collector reports it.
+            if async_fs_io::metadata(path).await?.len() >
+                grapharch_core::MAX_RDF_BYTES
+            {
+                continue;
+            }
             let text = async_fs_io::read_bounded(
                 path,
                 grapharch_core::MAX_RDF_BYTES.try_into()?,
@@ -259,26 +266,22 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn prefix_discovery_rejects_oversized_rdf_sources()
-    -> anyhow::Result<()> {
+    async fn prefix_discovery_skips_oversized_rdf_sources() -> anyhow::Result<()>
+    {
         let directory =
             async_fs_io::TempDir::create(std::env::temp_dir()).await?;
         let path = directory.path().join("oversized.ttl");
         // bounded: exactly one byte beyond the existing RDF input budget.
-        let bytes = vec![b' '; MAX_RDF_BYTES as usize + 1];
+        let mut bytes = b"@prefix test: <https://example.test/> .\n".to_vec();
+        bytes.resize(MAX_RDF_BYTES as usize + 1, b' ');
         async_fs_io::write_bytes(&path, &bytes).await?;
-        let result = SourcePrefixes::read(
+        let prefixes = SourcePrefixes::read(
             [(path.as_path(), "oversized.ttl")],
             PrefixLimit::DEFAULT,
         )
         .await;
         directory.remove().await?;
-        let error = result
-            .expect_err("prefix discovery accepted an oversized RDF file");
-        assert!(matches!(
-            error.downcast_ref::<async_fs_io::FsError>(),
-            Some(async_fs_io::FsError::InvalidRequest(_))
-        ));
+        assert!(prefixes?.found.is_empty());
         Ok(())
     }
 

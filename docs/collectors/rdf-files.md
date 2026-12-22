@@ -21,7 +21,9 @@ JSON-LD and N3; HTML pages are read only as configured sources. Blank-node ident
 are normalised for source isolation, and source graph information is retained.
 Malformed input fails collection, or is skipped with an
 `invalid-rdf-file-skipped` quality issue when the file is content; imports
-are not fetched implicitly.
+are not fetched implicitly. A content file of more than 8 MiB is skipped with an
+`rdf-file-too-large` quality issue; see
+[Large RDF files](../usage/build-policy.md#large-rdf-files).
 
 ## What it documents
 

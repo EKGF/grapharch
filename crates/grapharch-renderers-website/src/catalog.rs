@@ -245,7 +245,7 @@ impl Catalog {
             page_body.push_str(&body);
             catalog.insert(plan, owner.clone()).await?;
             ensure!(
-                page_body.len() <= 1024 * 1024,
+                page_body.len() <= grapharch_core::limits::PAGE_CONTENT_BYTES,
                 "website page {} exceeds 1 MiB content budget",
                 catalog.page(&owner)?.source
             );

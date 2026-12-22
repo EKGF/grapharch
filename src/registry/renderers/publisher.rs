@@ -41,25 +41,27 @@ use {
 /// assets.
 #[derive(Clone)]
 pub struct Publisher {
-    pub book_executable: Option<PathBuf>,
-    pub book_jobs:       usize,
-    pub policy:          grapharch_core::build_policy::BuildPolicy,
+    pub book_executable:  Option<PathBuf>,
+    pub book_jobs:        usize,
+    pub policy:           grapharch_core::build_policy::BuildPolicy,
     /// Whether PDFs are compiled now or when a preview opens them.
-    pub pdfs:            grapharch_preview::Pdfs,
-    pub dataset:         Dataset,
-    pub session:         String,
-    pub sequence:        Arc<AtomicU64>,
-    pub coordination:    Arc<Mutex<()>>,
-    pub workers:         Arc<Semaphore>,
-    pub compile_slots:   Arc<Semaphore>,
-    pub assets:          Arc<OnceCell<Arc<engine::Assets>>>,
-    pub edition:         Option<grapharch_core::pdf_name::Edition>,
+    pub pdfs: grapharch_preview::Pdfs,
+    pub dataset:          Dataset,
+    pub session:          String,
+    pub sequence:         Arc<AtomicU64>,
+    pub coordination:     Arc<Mutex<()>>,
+    pub workers:          Arc<Semaphore>,
+    pub compile_slots:    Arc<Semaphore>,
+    pub assets:           Arc<OnceCell<Arc<engine::Assets>>>,
+    pub edition:          Option<grapharch_core::pdf_name::Edition>,
     /// The website bar atop specification pages embedded in a website.
-    pub site_bar:        Option<site_bar::SiteBar>,
+    pub site_bar:         Option<site_bar::SiteBar>,
     /// Where an embedding website moves the PDF edition, as linked from the
     /// edition's pages.
-    pub pdf_link:        Option<String>,
+    pub pdf_link:         Option<String>,
     pub term_targets: Option<Arc<grapharch_core::reference::NamespaceTargets>>,
+    /// The most bytes one PDF may have.
+    pub(super) pdf_bytes: u64,
 }
 
 impl Publisher {
@@ -81,6 +83,7 @@ impl Publisher {
             site_bar: None,
             pdf_link: None,
             term_targets: None,
+            pdf_bytes: grapharch_core::family_limits::ARTIFACT_BYTES,
         }
     }
 

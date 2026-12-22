@@ -90,9 +90,9 @@ BIND(<{RDFS}subClassOf> AS ?p) BIND(?s AS ?group)
     let focus = node(metadata, &order, subject, prefixes, documented).await?;
     ids.insert(focus.id.clone());
     nodes.insert(subject.clone(), focus.clone());
-    let mut overflow = false;
+    let (selected, mut overflow) = order.groups(&selection).await?;
     let mut rows = Vec::new(); // bounded: ninety-six facts plus one sentinel.
-    'groups: for group in order.groups(&selection).await? {
+    'groups: for group in selected {
         let mut facts = dataset
             .select(format!(
                 "SELECT DISTINCT ?s ?p ?o WHERE {{ {selection} FILTER(?group \

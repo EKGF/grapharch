@@ -59,6 +59,17 @@ pub(super) async fn append(
         ))
         .await?;
     let mut budget = IssueBudget::default();
+    // The sources' own issues come first, errors before review findings.
+    retain_source_issues(
+        dataset,
+        revision,
+        project,
+        plan,
+        selected,
+        stream,
+        &mut budget,
+    )
+    .await?;
     while let Some(row) = groups.next().await? {
         if !budget.admit(Severity::Info) {
             continue;
@@ -94,16 +105,15 @@ pub(super) async fn append(
         );
         let mut provenance = Vec::new(); // bounded: 128 value/source records per issue.
         while let Some(row) = rows.next().await? {
-            ensure!(
-                provenance.len() < 128,
-                "quality annotation exceeds 128 value/source records"
-            );
             let origin = row.get("location").unwrap_or(&row["origin"]).clone();
-            message.push_str(&format!("\n{} — source: {origin}", row["value"]));
-            ensure!(
-                message.len() <= 256 * 1024,
-                "quality issue exceeds message byte budget"
-            );
+            let listed = format!("\n{} — source: {origin}", row["value"]);
+            if provenance.len() == 128 ||
+                message.len() + listed.len() > 255 * 1024
+            {
+                message.push_str("\nFurther values are not listed here.");
+                break;
+            }
+            message.push_str(&listed);
             provenance.push((row["value"].clone(), origin));
         }
         let job = identity("quality-issue", &[
@@ -198,16 +208,6 @@ pub(super) async fn append(
     markdown_issues(
         dataset,
         view,
-        revision,
-        project,
-        plan,
-        selected,
-        stream,
-        &mut budget,
-    )
-    .await?;
-    retain_source_issues(
-        dataset,
         revision,
         project,
         plan,
@@ -382,7 +382,8 @@ async fn retain_source_issues(
             "SELECT DISTINCT ?severity ?code ?message ?reference ?fragment \
              ?file ?line ?fix WHERE {{ {findings} BIND(IRI(?reference) AS \
              ?selectedSubject) {selection} {fragment} {file} {line} {fix} }} \
-             ORDER BY ?reference ?code ?message"
+             ORDER BY IF(?severity = \"error\", 0, IF(?severity = \
+             \"warning\", 1, 2)) ?reference ?code ?message"
         ))
         .await?;
     while let Some(row) = rows.next().await? {

@@ -157,12 +157,16 @@ impl Verdict {
 pub struct IssueLedger {
     policy:     BuildPolicy,
     severities: super::issue_severity::SeverityOverrides,
-    // bounded: at most ISSUE_BUDGET issues.
-    issues:     std::sync::Mutex<Vec<Diagnostic>>,
+    issues:     std::sync::Mutex<Reported>,
 }
 
-/// Most issues one publication reports.
-const ISSUE_BUDGET: usize = 1024;
+/// The issues listed and those beyond the budget, which are counted.
+#[derive(Debug, Default)]
+struct Reported {
+    // bounded: the issue budget.
+    listed: Vec<Diagnostic>,
+    budget: super::issue_budget::IssueBudget,
+}
 
 impl IssueLedger {
     /// An empty ledger deciding under `policy`.
@@ -177,28 +181,27 @@ impl IssueLedger {
     /// once for the quality report.
     pub fn report(&self, issue: Diagnostic) -> Result<()> {
         let issue = self.policy.admit(self.severities.apply(issue))?;
-        let mut issues = self
+        let mut reported = self
             .issues
             .lock()
             .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?;
-        if issues.contains(&issue) {
-            return Ok(())
+        if !reported.listed.contains(&issue) &&
+            reported.budget.admit(issue.severity)
+        {
+            reported.listed.push(issue);
         }
-        anyhow::ensure!(
-            issues.len() < ISSUE_BUDGET,
-            "publication exceeds {ISSUE_BUDGET} quality issues"
-        );
-        issues.push(issue);
         Ok(())
     }
 
-    /// The issues reported so far, in report order.
+    /// The issues reported so far, in report order, with a summary of those
+    /// beyond the budget.
     pub fn issues(&self) -> Result<Vec<Diagnostic>> {
-        let mut issues = self
+        let reported = self
             .issues
             .lock()
-            .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?
-            .clone();
+            .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?;
+        let mut issues = reported.listed.clone();
+        issues.extend(reported.budget.summary("website"));
         issues.sort_by(|a, b| {
             b.severity
                 .cmp(&a.severity)
@@ -276,6 +279,30 @@ mod tests {
             "A test issue.",
             "urn:test",
         )
+    }
+
+    #[test]
+    fn a_ledger_counts_the_issues_beyond_its_budget() {
+        let ledger = super::IssueLedger::new(
+            BuildPolicy::Lenient,
+            super::super::issue_severity::SeverityOverrides::default(),
+        );
+        for number in 0..1500 {
+            ledger
+                .report(Diagnostic::new(
+                    Severity::Error,
+                    "test-issue",
+                    format!("Issue {number}."),
+                    "urn:test",
+                ))
+                .unwrap();
+        }
+        let issues = ledger.issues().unwrap();
+        assert_eq!(issues.len(), 1024);
+        assert!(issues.iter().any(|issue| {
+            issue.code == "quality-issues-not-listed" &&
+                issue.message.starts_with("477 further")
+        }));
     }
 
     #[test]

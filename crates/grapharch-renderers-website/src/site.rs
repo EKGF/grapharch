@@ -270,7 +270,7 @@ pub async fn write(
         body.push_str(&entry.body);
         fragments.push(entry.fragment);
         ensure!(
-            body.len() <= 1024 * 1024,
+            body.len() <= grapharch_core::limits::PAGE_CONTENT_BYTES,
             "website page exceeds 1 MiB content budget"
         );
     }

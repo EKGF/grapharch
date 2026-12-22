@@ -5,6 +5,7 @@ use {
     async_trait::async_trait,
     grapharch_collector_support::{
         blank_nodes::BlankNodes,
+        oversized::Oversized,
         source::MAX_RDF_BYTES,
     },
     grapharch_core::{
@@ -641,13 +642,12 @@ impl Collector for GitRdfFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (path, id) = (self.repository.clone(), self.blob);
-        let bytes = tokio::task::spawn_blocking(move || -> Result<Vec<u8>> {
+        let read = tokio::task::spawn_blocking(move || -> Result<_> {
             let repo = gix::open(path)?;
             let header = repo.find_header(id)?;
-            ensure!(
-                header.size() <= MAX_RDF_BYTES,
-                "Git RDF blob exceeds byte budget"
-            );
+            if let Some(oversized) = Oversized::of(header.size()) {
+                return Ok(Err(oversized));
+            }
             let mut object = repo.find_object(id)?;
             ensure!(
                 object.kind == gix::objs::Kind::Blob,
@@ -657,19 +657,28 @@ impl Collector for GitRdfFile {
                 object.data.len() as u64 <= MAX_RDF_BYTES,
                 "Git RDF blob exceeds byte budget"
             );
-            Ok(std::mem::take(&mut object.data))
+            Ok(Ok(std::mem::take(&mut object.data)))
         })
         .await??;
+        let revision = format!(
+            "git-rdf-v2:{}:{}",
+            self.revision.commit, self.blob
+        );
+        let bytes = match read {
+            Ok(bytes) => bytes,
+            Err(oversized) => {
+                oversized
+                    .report(stream, self.identity()?, &self.relative)
+                    .await?;
+                return Ok(format!("{revision}:skipped"));
+            },
+        };
         let Some(SourceSyntax::Rdf(format)) = SourceSyntax::detect(
             Path::new(&self.relative),
             &Head::from_bytes(&bytes),
         ) else {
             anyhow::bail!("unsupported RDF blob format: {}", self.relative)
         };
-        let revision = format!(
-            "git-rdf-v2:{}:{}",
-            self.revision.commit, self.blob
-        );
         let mut blanks = BlankNodes::new(
             &self.project,
             &self.processor,

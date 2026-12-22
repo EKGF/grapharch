@@ -6,6 +6,7 @@ use {
     super::{
         dataset::{Stage, identity},
         diagnostics::{Diagnostic, Severity},
+        subject_limit::SubjectLimit,
         writer::GraphWriter,
     },
     crate::namespace::{RDF_TYPE, term},
@@ -65,6 +66,13 @@ pub enum SiteIssue {
         file:       String,
         ontologies: Vec<NamedNode>,
     },
+    /// A file's page documents only the subjects that fit.
+    OmittedSubjects {
+        file:    String,
+        limit:   SubjectLimit,
+        shown:   usize,
+        omitted: usize,
+    },
 }
 
 impl SiteIssue {
@@ -94,6 +102,7 @@ impl SiteIssue {
             Self::AmbiguousOntologyMembership { .. } => {
                 "ambiguous-ontology-membership"
             },
+            Self::OmittedSubjects { limit, .. } => limit.code(),
         }
     }
 
@@ -104,7 +113,8 @@ impl SiteIssue {
             Self::DuplicateOntologyDeclaration { .. } |
             Self::DuplicateSpecificationTarget { .. } |
             Self::DuplicateSpecificationRoute { .. } |
-            Self::EmptyChapter { .. } => Severity::Error,
+            Self::EmptyChapter { .. } |
+            Self::OmittedSubjects { .. } => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -117,7 +127,8 @@ impl SiteIssue {
             Self::DuplicateSpecificationTarget { source: file, .. } |
             Self::TooManyDefiningOntologies { file, .. } |
             Self::UndeclaredOntology { file, .. } |
-            Self::AmbiguousOntologyMembership { file, .. } => Some(file),
+            Self::AmbiguousOntologyMembership { file, .. } |
+            Self::OmittedSubjects { file, .. } => Some(file),
             Self::DuplicateSpecificationRoute { .. } |
             Self::InvalidOmittedChapter { .. } |
             Self::InvalidChapterDeclaration { .. } |
@@ -179,6 +190,10 @@ impl SiteIssue {
             Self::AmbiguousOntologyMembership { .. } => {
                 "Let the file's terms name one defining ontology, or declare \
                  the file's own owl:Ontology"
+            },
+            Self::OmittedSubjects { .. } => {
+                "Split the file into files that each fit one page, or leave it \
+                 out with ga:excludeSourcePath or ga:excludeSourcePattern"
             },
         }
     }
@@ -293,6 +308,14 @@ impl fmt::Display for SiteIssue {
                 .join(", ")
         };
         match self {
+            Self::OmittedSubjects { file, limit, shown, omitted } => {
+                write!(
+                    formatter,
+                    "{file} has {} subjects; {shown} are documented and \
+                     {omitted} are not, because {limit}",
+                    shown + omitted
+                )
+            },
             Self::CollidingDataRoute { route, first, second, fallback } => {
                 write!(
                     formatter,

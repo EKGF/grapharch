@@ -2,6 +2,7 @@
 use {
     super::query_caption::QueryCaption,
     anyhow::{Result, ensure},
+    grapharch_core::anonymous_order::ExpressionLimit,
     oxrdf::{NamedNode, NamedNodeRef, Term},
 };
 
@@ -59,6 +60,15 @@ pub struct Queries {
     bytes:  usize,
 }
 impl Queries {
+    /// How many queries are captured.
+    pub fn len(&self) -> usize { self.values.len() }
+
+    /// Forget every query after the first `count`.
+    pub fn truncate(&mut self, count: usize) {
+        self.values.truncate(count);
+        self.bytes = self.values.iter().map(|query| query.source.len()).sum();
+    }
+
     pub fn capture(
         &mut self,
         predicate: &NamedNode,
@@ -72,11 +82,14 @@ impl Queries {
         let Term::Literal(value) = value else {
             anyhow::bail!("SHACL {keyword} query must be a literal")
         };
-        self.bytes += value.value().len();
+        let bytes = self.bytes + value.value().len();
         ensure!(
-            self.values.len() < 64 && self.bytes <= 256 * 1024,
-            "SHACL query code exceeds per-resource budget"
+            self.values.len() < 64 && bytes <= 256 * 1024,
+            ExpressionLimit::new(
+                "SHACL query code exceeds per-resource budget"
+            )
         );
+        self.bytes = bytes;
         self.values.push(Query {
             kind,
             source: value.value().into(),

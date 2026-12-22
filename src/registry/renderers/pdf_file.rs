@@ -3,7 +3,13 @@
 //! Typst source and notices live in the output root's coordination area, so
 //! the shared directory holds only published PDFs.
 use {
-    super::{Publication, PublishOutcome, Publisher, suite::RendererSuite},
+    super::{
+        Publication,
+        PublishOutcome,
+        Publisher,
+        pdf_limit::PdfLimit,
+        suite::RendererSuite,
+    },
     anyhow::{Context, Result, ensure},
     grapharch_preview::{DeferredPdf, Pdfs},
     grapharch_render_engine::{
@@ -149,7 +155,7 @@ impl Publisher {
         ensure!(
             async_fs_io::metadata(stage.join("main.typ")).await?.len() <=
                 grapharch_core::family_limits::TYPST_SOURCE_BYTES,
-            "Typst source exceeds compilation budget"
+            PdfLimit::Source
         );
         let assets = self
             .assets
@@ -163,8 +169,8 @@ impl Publisher {
         )
         .await?;
         ensure!(
-            pdf.len() as u64 <= grapharch_core::family_limits::ARTIFACT_BYTES,
-            "PDF exceeds artifact byte budget"
+            pdf.len() as u64 <= self.pdf_bytes,
+            PdfLimit::Artifact(self.pdf_bytes)
         );
         Ok(pdf)
     }

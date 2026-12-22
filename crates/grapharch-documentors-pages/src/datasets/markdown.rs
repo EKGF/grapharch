@@ -6,7 +6,11 @@ use {
         use_cases::UseCaseDataset,
     },
     anyhow::Result,
-    grapharch_core::{plain_text::PlainText, source_link::SourceLinks},
+    grapharch_core::{
+        MAX_RDF_BYTES,
+        plain_text::PlainText,
+        source_link::SourceLinks,
+    },
     oxrdf::{NamedNode, Term},
     std::{collections::BTreeMap, fmt::Write},
 };
@@ -192,6 +196,14 @@ pub(super) fn detail(
             "\n{} RDF content\n\n{statements} statements.",
             h(2)
         )?;
+        if distribution.bytes > MAX_RDF_BYTES {
+            writeln!(
+                body,
+                "\nThe file is larger than the {} of one RDF source, so its \
+                 statements are counted but not documented.",
+                size(MAX_RDF_BYTES)
+            )?;
+        }
         usages(
             &mut body,
             prefixes,

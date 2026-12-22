@@ -371,8 +371,13 @@ pub(super) fn discover(
         if selected.is_some_and(|selected| Path::new(path) != selected) {
             continue;
         }
+        let size = repo.find_header(*id)?.size();
+        if selected.is_none() && size > MAX_RDF_BYTES {
+            // The file's collector reports it.
+            continue;
+        }
         ensure!(
-            repo.find_header(*id)?.size() <= MAX_RDF_BYTES,
+            size <= MAX_RDF_BYTES,
             "publication hints RDF blob exceeds byte budget: {path}"
         );
         let object = repo.find_object(*id)?;
@@ -409,6 +414,12 @@ pub async fn discover_files(
     let mut index = Index::default();
     for path in paths {
         if selected.as_ref().is_some_and(|selected| selected != path) {
+            continue;
+        }
+        if selected.is_none() &&
+            async_fs_io::metadata(path).await?.len() > MAX_RDF_BYTES
+        {
+            // The file's collector reports it.
             continue;
         }
         let bytes = async_fs_io::read_bounded(path, MAX_RDF_BYTES as usize)

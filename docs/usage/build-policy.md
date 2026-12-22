@@ -69,6 +69,30 @@ validation are dropped with an issue, never published.
 | `warning` | Content was published with a fallback | A heading that skips a level, raw HTML, an SVG style that references an external resource, a prefix bound to several namespaces (shown in full), an undeclared GraphArch term in content, an unreadable package manifest or CI workflow |
 | `info` | A review finding | Competing source annotations, a missing label or description, an unreachable or offline forge |
 
+## Large RDF files
+
+A large RDF file never stops a lenient build. GraphArch keeps its memory use
+bounded, so one page, one subject and one file each have a limit. What exceeds a
+limit is left out, counted, and reported as an `error` issue that names the file
+or subject and the limit; the rest of the file and of the site is published.
+
+| Code | Limit | What is still published |
+| --- | --- | --- |
+| `rdf-file-too-large` | An RDF or OWL file has at most 8 MiB | A data file's page keeps its metadata and counts its statements, classes and predicates; none of its subjects are documented |
+| `rdf-page-too-many-subjects` | A page documents at most 1,024 subjects | The first subjects, and the exact number of the others |
+| `rdf-page-too-large` | A page holds at most 1 MiB of Markdown | The subjects that fit, and the exact number of the others |
+| `rdf-pages-too-large` | The RDF pages of one site together hold at most 112 MiB of Markdown and 61,440 subjects | The pages of the files that come first in path order; every later page counts the subjects it leaves out |
+| `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, and the exact number of those left out |
+| `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 256 MiB of Typst source | The pages, without a PDF and without links to one |
+| `search-text-over-budget` | The search index holds at most 32 MiB | Every page; search finds the pages whose text does not fit by their title only |
+
+A link to a subject that is not shown leads to the section of its file's page
+that counts the subjects left out. To document everything, split the file. To
+leave a file out, use `ga:excludeSourcePath` or `ga:excludeSourcePattern` on the
+[site overlay](site-overlays.md).
+
+A configuration file above 8 MiB still stops the build.
+
 ## Declare the severity of an issue code
 
 An upstream vocabulary can produce many issues of one code, such as terms

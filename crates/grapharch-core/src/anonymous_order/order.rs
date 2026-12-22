@@ -1,6 +1,9 @@
 //! Reads anonymous descriptions and arranges facts by content.
 use {
-    super::key::{ContentKey, Rank, ShaclOrder, TermKey},
+    super::{
+        key::{ContentKey, Rank, ShaclOrder, TermKey},
+        limit::ExpressionLimit,
+    },
     crate::{dataset::Dataset, view::RevisionView},
     anyhow::{Result, ensure},
     futures::future::BoxFuture,
@@ -53,7 +56,9 @@ impl<'a> AnonymousOrder<'a> {
         while let Some(row) = rows.next().await? {
             ensure!(
                 facts.len() < MAX_FACTS,
-                "anonymous RDF expression exceeds fact budget for {node}"
+                ExpressionLimit::new(format!(
+                    "anonymous RDF expression exceeds fact budget for {node}"
+                ))
             );
             let Term::NamedNode(predicate) = &row["predicate"] else {
                 anyhow::bail!("RDF predicate must be named")
@@ -66,11 +71,37 @@ impl<'a> AnonymousOrder<'a> {
     /// Stable-sort `facts` by predicate, then by content-derived value rank.
     /// The caller bounds `facts`.
     pub async fn arrange(&self, facts: Vec<Fact>) -> Result<Vec<Fact>> {
+        self.ranked(facts, false).await
+    }
+
+    /// Arrange `facts` without those whose anonymous value is too large to
+    /// describe. The caller counts what is missing.
+    pub async fn arrange_describable(
+        &self,
+        facts: Vec<Fact>,
+    ) -> Result<Vec<Fact>> {
+        self.ranked(facts, true).await
+    }
+
+    async fn ranked(
+        &self,
+        facts: Vec<Fact>,
+        omit_oversized: bool,
+    ) -> Result<Vec<Fact>> {
         let mut ranked = Vec::new(); // bounded: the caller's fact budget.
         for (index, (predicate, value)) in facts.into_iter().enumerate() {
             let rank = match &value {
                 Term::NamedNode(node) if Self::is_anonymous(&value) => {
-                    Rank::Anonymous(self.key(node).await?)
+                    match self.key(node).await {
+                        Ok(key) => Rank::Anonymous(key),
+                        Err(error)
+                            if omit_oversized &&
+                                ExpressionLimit::caused(&error) =>
+                        {
+                            continue
+                        },
+                        Err(error) => return Err(error),
+                    }
                 },
                 _ => Rank::Plain(index),
             };
@@ -82,18 +113,26 @@ impl<'a> AnonymousOrder<'a> {
         Ok(ranked.into_iter().map(|(p, _, v)| (p, v)).collect())
     }
 
-    /// The distinct `?group` resources selected by `selection`, at most 256,
-    /// in content order.
-    pub async fn groups(&self, selection: &str) -> Result<Vec<NamedNode>> {
+    /// The distinct `?group` resources selected by `selection`, in content
+    /// order: the first 256 by IRI, and whether there are more.
+    pub async fn groups(
+        &self,
+        selection: &str,
+    ) -> Result<(Vec<NamedNode>, bool)> {
         let mut rows = self
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?group WHERE {{ {selection} }} LIMIT 257"
+                "SELECT DISTINCT ?group WHERE {{ {selection} }} ORDER BY \
+                 ?group LIMIT 257"
             ))
             .await?;
-        let mut groups = Vec::new(); // bounded: 256 groups plus sentinel.
+        let mut groups = Vec::new(); // bounded: 256 groups.
+        let mut more = false;
         while let Some(row) = rows.next().await? {
-            ensure!(groups.len() < 256, "selection exceeds 256 groups");
+            if groups.len() == 256 {
+                more = true;
+                break;
+            }
             let Term::NamedNode(group) = &row["group"] else {
                 anyhow::bail!("selected group must be a resource")
             };
@@ -101,7 +140,10 @@ impl<'a> AnonymousOrder<'a> {
             groups.push((key, group.clone()));
         }
         groups.sort_by(|a, b| a.0.cmp(&b.0));
-        Ok(groups.into_iter().map(|(_, group)| group).collect())
+        Ok((
+            groups.into_iter().map(|(_, group)| group).collect(),
+            more,
+        ))
     }
 
     /// Sort `[subject, predicate, object]` rows by the content keys of their
@@ -194,7 +236,7 @@ impl<'a> AnonymousOrder<'a> {
             loop {
                 ensure!(
                     cells.len() < MAX_FACTS,
-                    "RDF collection exceeds budget"
+                    ExpressionLimit::new("RDF collection exceeds budget")
                 );
                 // A cycle is described by the stack position it returns to,
                 // never by the skolem identity.
@@ -209,7 +251,9 @@ impl<'a> AnonymousOrder<'a> {
                 *facts_read += facts.len();
                 ensure!(
                     *facts_read <= MAX_TREE_FACTS,
-                    "anonymous RDF expression exceeds ordering budget"
+                    ExpressionLimit::new(
+                        "anonymous RDF expression exceeds ordering budget"
+                    )
                 );
                 let mut pairs = Vec::new(); // bounded: MAX_FACTS.
                 let mut next = None;

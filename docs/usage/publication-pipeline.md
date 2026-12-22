@@ -217,7 +217,9 @@ records the source location, such as a revision-qualified repository URL.
 Supply a stable local source path across collections to update the same
 contribution.
 
-Authored files are capped at 256 KiB, RDF files at 8 MiB. Each producer buffers
+Authored files are capped at 256 KiB, RDF files at 8 MiB. A larger RDF content
+file is skipped with an `rdf-file-too-large` quality issue; see
+[Large RDF files](build-policy.md#large-rdf-files). Each producer buffers
 at most 256 quads and 1 MiB of accounted chunk data. The writer separately bounds
 queued messages and bytes, including metadata. These are initial explicit limits,
 not measured performance claims. Every attempt is registered before source I/O;

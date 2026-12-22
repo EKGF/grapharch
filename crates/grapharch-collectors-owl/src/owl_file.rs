@@ -6,6 +6,7 @@ use {
     async_trait::async_trait,
     grapharch_collector_support::{
         hashing_reader::HashingReader,
+        oversized::Oversized,
         rdf_contribution::RdfContribution,
         retained_text::RetainedText,
         source::{FileInput, MAX_RDF_BYTES},
@@ -102,7 +103,7 @@ impl OwlFile {
     /// The document's revision: the digest of its bytes.
     async fn digest(&self) -> Result<String> {
         let file = File::open(&self.input.path).await?;
-        let mut observed = HashingReader::new(file, MAX_RDF_BYTES);
+        let mut observed = HashingReader::new(file, u64::MAX);
         tokio::io::copy(&mut observed, &mut tokio::io::sink()).await?;
         Ok(observed.revision().replacen("rdf-v2:", "owl-v1:", 1))
     }
@@ -141,7 +142,24 @@ impl Collector for OwlFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let syntax = self.syntax().await?;
+        let oversized = Oversized::of_file(&self.input.path).await?;
+        anyhow::ensure!(
+            self.content || oversized.is_none(),
+            "{} has more than {MAX_RDF_BYTES} bytes, the limit of one OWL \
+             source",
+            self.input.path.display()
+        );
         let raw_revision = self.digest().await?;
+        if let Some(oversized) = oversized {
+            oversized
+                .report(
+                    stream,
+                    self.input.identity()?,
+                    &self.input.file_name(),
+                )
+                .await?;
+            return Ok(format!("{raw_revision}:skipped"))
+        }
         let base = url::Url::from_file_path(
             async_fs_io::canonicalize(&self.input.path).await?,
         )

@@ -1633,6 +1633,14 @@ ga:rowSubject a owl:ObjectProperty ;
     rdfs:domain ga:Fragment ;
     rdfs:range rdfs:Resource .
 
+ga:omittedSubject a owl:ObjectProperty ;
+    rdfs:label "Omitted subject"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Identifies a resource that the publication does not document because its page is full, on the fragment that counts such resources; links to the resource resolve to that fragment."@en ;
+    dct:description "Identifies a resource that the publication does not document because its page is full, on the fragment that counts such resources; links to the resource resolve to that fragment."@en ;
+    rdfs:domain ga:Fragment ;
+    rdfs:range rdfs:Resource .
+
 
 ga:OntologyModule a owl:Class ;
     rdfs:label "Ontology module"@en ;

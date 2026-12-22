@@ -412,6 +412,12 @@ impl TargetPlanner {
             &format!("?fragment {} ?subject", term("subject")),
             3,
         );
+        // A subject a full page leaves out is outside the scope, and still
+        // has the fragment that counts it to link to.
+        let omitted = view.pattern(
+            &format!("?fragment {} ?subject", term("omittedSubject")),
+            5,
+        );
         let scope = Dataset::logical_pattern(
             scope_snapshot,
             &format!("{scope_plan} {} ?subject", term("member")),
@@ -419,7 +425,8 @@ impl TargetPlanner {
         );
         self.named_index(format!(
             "SELECT DISTINCT ?subject WHERE {{ {placements} {components} \
-             {fragments} {subjects} {scope} }}"
+             {fragments} {{ {{ {subjects} {scope} }} UNION {{ {omitted} }} }} \
+             }}"
         ))
         .await
     }

@@ -27,11 +27,14 @@ impl IssueBudget {
         false
     }
 
-    /// `issues`, or as many as the budget lists with a summary of the rest.
+    /// `issues`, or as many as the budget lists, the most severe first, with
+    /// a summary of the rest.
     pub fn fit(issues: Vec<Diagnostic>, reference: &str) -> Vec<Diagnostic> {
         if issues.len() <= LISTED + 1 {
             return issues;
         }
+        let mut issues = issues;
+        issues.sort_by_key(|issue| std::cmp::Reverse(issue.severity));
         let mut budget = Self::default();
         let mut listed: Vec<Diagnostic> = issues
             .into_iter()
@@ -85,6 +88,14 @@ mod tests {
         let cut = IssueBudget::fit(issues(1500), "");
         assert_eq!(cut.len(), 1024);
         assert!(cut[1023].message.starts_with("477 further"));
+        let mut mixed = issues(1500);
+        mixed.push(Diagnostic::new(
+            Severity::Error,
+            "large",
+            "Too large.",
+            "",
+        ));
+        assert_eq!(IssueBudget::fit(mixed, "")[0].code, "large");
     }
 
     #[test]

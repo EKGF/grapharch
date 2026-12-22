@@ -83,8 +83,9 @@ the source repositories. If several perspectives are intentional, the report
 keeps them visible. Consumers that enforce stricter editorial rules can inspect
 the manifest's diagnostic codes and severities in their own CI policy.
 
-A report lists the first 1,023 findings of a target. Any further findings are
-counted, by severity, in one `quality-issues-not-listed` finding as severe as
-the worst of them, so a strict build still fails on an error it does not list.
-A competing-annotation finding records at most 128 value/source records;
-exceeding that fails explicitly.
+A report lists the first 1,023 findings of a target. The issues of its sources
+come before the review findings, errors first. Any further findings are counted,
+by severity, in one `quality-issues-not-listed` finding as severe as the worst
+of them, so a strict build still fails on an error it does not list.
+A competing-annotation finding lists at most 128 values with their sources, and
+says so when there are more.

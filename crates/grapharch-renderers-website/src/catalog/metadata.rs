@@ -21,10 +21,11 @@ impl Fragment {
             .dataset
             .select(format!(
                 "SELECT DISTINCT ?predicate ?value WHERE {{ VALUES ?predicate \
-                 {{ <{RDF_TYPE}> {} {} {} {} }} {pattern} }}",
+                 {{ <{RDF_TYPE}> {} {} {} {} {} }} {pattern} }}",
                 term("partOf"),
                 term("body"),
                 term("subject"),
+                term("omittedSubject"),
                 term("sourcePath")
             ))
             .await?;
@@ -69,7 +70,9 @@ impl Fragment {
             } else if predicate == &term("partOf") {
                 ambiguous_owner |= owner.is_some();
                 owner = Some(value.clone());
-            } else if predicate == &term("subject") {
+            } else if predicate == &term("subject") ||
+                predicate == &term("omittedSubject")
+            {
                 subjects.push(value.clone());
             } else if predicate == &term("sourcePath") {
                 paths.push(value.clone());

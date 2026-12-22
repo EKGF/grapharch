@@ -506,8 +506,13 @@ impl Plan {
             ),
             1,
         );
+        // An omitted subject links to the fragment that counts it.
         let subjects = self.source.pattern(
-            &format!("?fragment {} ?subject", term("subject")),
+            &format!(
+                "?fragment {}|{} ?subject",
+                term("subject"),
+                term("omittedSubject")
+            ),
             2,
         );
         let mut rows = self
