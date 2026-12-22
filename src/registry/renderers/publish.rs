@@ -1,7 +1,13 @@
 //! Promote one arranged generation: the renderer suite writes the stage, then
 //! the shared style, PDF edition and manifest complete it.
 use {
-    super::{Publication, PublishOutcome, Publisher, suite::RendererSuite},
+    super::{
+        Publication,
+        PublishOutcome,
+        Publisher,
+        pdf_limit::PdfLimit,
+        suite::RendererSuite,
+    },
     anyhow::{Result, ensure},
     grapharch_render_engine::{
         files::{
@@ -37,6 +43,36 @@ impl Publisher {
         {
             return Ok(PublishOutcome::Superseded);
         }
+        let first = Box::pin(self.generation(
+            plan,
+            destination.clone(),
+            ticket.clone(),
+            job,
+        ))
+        .await;
+        let limit = match first {
+            Err(error) => PdfLimit::caused(error)?,
+            published => return published,
+        };
+        // The pages link the PDF they cannot have, so they are written again
+        // without it.
+        let issue = limit.issue(plan.target.as_str());
+        plan.quality
+            .push(self.policy.admit(plan.issue_severities.apply(issue))?);
+        plan.companion_pdf = false;
+        plan.pdf_file = None;
+        plan.pdf_link = None;
+        Box::pin(self.generation(plan, destination, ticket, job)).await
+    }
+
+    /// Write one generation to a stage and promote it.
+    async fn generation(
+        &self,
+        plan: &mut Plan,
+        destination: PathBuf,
+        ticket: Ticket,
+        job: &str,
+    ) -> Result<PublishOutcome> {
         let stage = Staging::new(&destination).await?;
         let suite = RendererSuite::of(plan.renderer);
         let result = async {

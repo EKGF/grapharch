@@ -3213,6 +3213,7 @@ dependencies = [
  "anyhow",
  "async-fs-io",
  "base64 0.23.1",
+ "comemo",
  "grapharch-core",
  "grapharch-renderers-class-diagram",
  "hex",

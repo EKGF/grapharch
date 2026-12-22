@@ -10,6 +10,10 @@ pub const PUBLICATION_FILES: usize = SPECIFICATION_PAGES * 5 + 260;
 pub const SPECIFICATION_ANCHORS: usize = 262_144;
 pub const SPECIFICATION_LINKS: usize = 1_048_576;
 pub const TYPST_SOURCE_BYTES: u64 = 256 * 1024 * 1024;
+/// The Typst source of one PDF that is compiled. Compiling takes 0.5 GB of
+/// memory per megabyte of prose and 1.1 GB per megabyte of link tables, so
+/// this keeps a build of prose below 10 GB and one of tables below 20 GB.
+pub const PDF_SOURCE_BYTES: u64 = 16 * 1024 * 1024;
 pub const ARTIFACT_BYTES: u64 = 128 * 1024 * 1024;
 pub const RETAINED_ASSET_BYTES: u64 = 512 * 1024 * 1024;
 // A website combines two independently bounded producers. Retained showcase

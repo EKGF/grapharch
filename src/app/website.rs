@@ -8,7 +8,7 @@ mod bindings;
 mod custom_chapters;
 mod data_chapter;
 mod navigation;
-pub(crate) use bindings::bind;
+pub(crate) use bindings::{bind, document, place};
 use {
     anyhow::{Result, ensure},
     custom_chapters::CustomChapters,
@@ -409,19 +409,19 @@ pub(crate) async fn collect_with_configuration(
             )
             .await?;
         collect_all(revisions, &writer, concurrency).await?;
-        let ontologies = match &data {
+        let (ontologies, mut rdf_pages) = match &data {
             Some(data) => {
-                Some(
-                    data.document(
+                let (ontologies, limits) = data
+                    .document(
                         &dataset,
                         &writer,
                         &project_id,
                         configuration.max_prefixes,
                     )
-                    .await?,
-                )
+                    .await?;
+                (Some(ontologies), Some(limits))
             },
-            None => None,
+            None => (None, None),
         };
         let images =
             grapharch_collectors_image::http_image_collectors_with_factory(
@@ -502,7 +502,14 @@ pub(crate) async fn collect_with_configuration(
                 (issue, reference)
             })
             .collect::<Vec<_>>(); // bounded: as above.
-        SiteIssue::record(&issues, &dataset, &writer, project).await?;
+        SiteIssue::record(
+            grapharch_core::site_issue::IssueRecorder::Website,
+            &issues,
+            &dataset,
+            &writer,
+            project,
+        )
+        .await?;
         let source_view = RevisionView::new(
             dataset.clone(),
             dataset.snapshot_for(project).await?,
@@ -520,7 +527,11 @@ pub(crate) async fn collect_with_configuration(
                 async_fs_io::canonicalize(source.join(path.value())).await?;
             super::gallery::collect(&root, &dataset, &writer, project).await?;
         }
-        bind(&dataset, &writer, project, target).await?;
+        document(&dataset, &writer, project, target).await?;
+        if let Some(pages) = &mut rdf_pages {
+            pages.settle(&dataset, &writer, &project_id).await?;
+        }
+        place(&dataset, &writer, project, target).await?;
         let revision =
             Assembler::new(dataset.clone()).assemble(project).await?;
         TargetPlanner::new(dataset.clone(), revision)

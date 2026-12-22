@@ -43,11 +43,13 @@ pub(crate) struct QueryReference {
 #[derive(Debug)]
 pub(crate) struct FileScan {
     pub(crate) syntax:      RdfSyntax,
-    /// Statements read, or `None` when the file has a syntax error.
+    /// Statements read, or `None` when the file has a syntax error or is too
+    /// large to count without holding it.
     pub(crate) statements:  Option<u64>,
     pub(crate) ontology:    bool,
     pub(crate) stereotypes: bool,
-    // bounded: the statements of one file of at most MAX_RDF_BYTES.
+    // bounded: the statements of one file of at most MAX_RDF_BYTES; a larger
+    // file has none.
     pub(crate) owners:      Vec<Owner>,
     pub(crate) queries:     BTreeSet<QueryReference>,
 }
@@ -65,15 +67,13 @@ impl FileScan {
                 .map_err(|()| {
                     anyhow::anyhow!("invalid source URL: {}", path.display())
                 })?;
-        let mut reader = QuadReader::new(
-            BufReader::new(File::open(path).await?).take(MAX_RDF_BYTES),
-            syntax,
-            base.as_str(),
-            ReadBounds::for_document(
-                std::num::NonZeroUsize::new(MAX_RDF_BYTES as usize)
-                    .context("the RDF byte limit is positive")?,
-            ),
-        )?;
+        let bytes = async_fs_io::metadata(path).await?.len();
+        let limit = std::num::NonZeroUsize::new(MAX_RDF_BYTES as usize)
+            .context("the RDF byte limit is positive")?;
+        let mut bounds = ReadBounds::for_document(limit);
+        // The RDF collector reports a file above the limit and collects none
+        // of its statements: here they are only counted, one at a time.
+        let counted_only = bytes > MAX_RDF_BYTES;
         let mut scan = Self {
             syntax,
             statements: Some(0),
@@ -82,6 +82,20 @@ impl FileScan {
             owners: Vec::new(),
             queries: BTreeSet::new(),
         };
+        if counted_only {
+            if !Self::streams(syntax) {
+                scan.statements = None;
+                return Ok(Some(scan));
+            }
+            bounds.document_bytes =
+                usize::try_from(bytes)?.max(1).try_into()?;
+        }
+        let mut reader = QuadReader::new(
+            BufReader::new(File::open(path).await?),
+            syntax,
+            base.as_str(),
+            bounds,
+        )?;
         let mut owners = BTreeMap::new(); // bounded: see `owners`.
         let mut slugs: BTreeMap<NamedNode, String> = BTreeMap::new(); // bounded: see `owners`.
         loop {
@@ -99,6 +113,13 @@ impl FileScan {
                 *count += 1;
             }
             let predicate = quad.predicate.as_str();
+            if counted_only {
+                // An ontology is no use case file, whatever its size.
+                scan.ontology |= predicate == RDF_TYPE &&
+                    matches!(&quad.object, Term::NamedNode(class)
+                        if class.as_str() == OWL_ONTOLOGY);
+                continue;
+            }
             match (&quad.subject, &quad.object) {
                 (subject, Term::NamedNode(class)) if predicate == RDF_TYPE => {
                     let class = class.as_str();
@@ -153,6 +174,14 @@ impl FileScan {
         Ok(Some(scan))
     }
 
+    /// Whether statements of `syntax` are read without holding the document.
+    fn streams(syntax: RdfSyntax) -> bool {
+        !matches!(
+            syntax,
+            RdfSyntax::JsonLd | RdfSyntax::HtmlRdfa | RdfSyntax::XhtmlRdfa
+        )
+    }
+
     pub(crate) fn defines_use_case(&self) -> bool {
         self.owners
             .iter()
@@ -163,7 +192,7 @@ impl FileScan {
 /// Whether `path` names the use case ontology at all. A file that does not
 /// cannot define a use case, so it is not parsed twice.
 pub(crate) async fn mentions_use_cases(path: &Path) -> Result<bool> {
-    let mut file = File::open(path).await?.take(MAX_RDF_BYTES);
+    let mut file = File::open(path).await?;
     let mut window = Vec::new(); // bounded: one chunk plus the marker.
     let mut chunk = vec![0_u8; 64 * 1024]; // bounded: one read chunk.
     loop {

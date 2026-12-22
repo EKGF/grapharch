@@ -235,16 +235,22 @@ impl TargetPlanner {
             Some(Term::Literal(value)) if value.value() == "selected" => true,
             _ => bail!("profile qualityScope must be all or selected"),
         };
-        quality::append(
-            &self.dataset,
-            &view,
-            &self.revision,
-            &project,
-            &plan,
-            selected_quality
+        let severities =
+            grapharch_core::issue_severity::SeverityOverrides::read(
+                &view, &project, &profile,
+            )
+            .await?;
+        quality::QualityReview {
+            dataset:    &self.dataset,
+            view:       &view,
+            revision:   &self.revision,
+            project:    &project,
+            plan:       &plan,
+            selected:   selected_quality
                 .then_some((selection.scope_snapshot, selection.scope_plan)),
-            &mut stream,
-        )
+            severities: &severities,
+        }
+        .append(&mut stream)
         .await?;
         let receipt = stream.commit().await?;
         let snapshot = self.dataset.pin(&receipt).await?;
@@ -412,6 +418,12 @@ impl TargetPlanner {
             &format!("?fragment {} ?subject", term("subject")),
             3,
         );
+        // A subject a full page leaves out is outside the scope, and still
+        // has the fragment that counts it to link to.
+        let omitted = view.pattern(
+            &format!("?fragment {} ?subject", term("omittedSubject")),
+            5,
+        );
         let scope = Dataset::logical_pattern(
             scope_snapshot,
             &format!("{scope_plan} {} ?subject", term("member")),
@@ -419,7 +431,8 @@ impl TargetPlanner {
         );
         self.named_index(format!(
             "SELECT DISTINCT ?subject WHERE {{ {placements} {components} \
-             {fragments} {subjects} {scope} }}"
+             {fragments} {{ {{ {subjects} {scope} }} UNION {{ {omitted} }} }} \
+             }}"
         ))
         .await
     }

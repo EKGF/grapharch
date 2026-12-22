@@ -2,7 +2,10 @@
 use {
     super::catalog::{Catalog, Page},
     anyhow::{Result, ensure},
-    grapharch_core::content_blocks::{Boundary, LANGUAGE},
+    grapharch_core::{
+        content_blocks::{Boundary, LANGUAGE},
+        diagnostics::{Diagnostic, Severity},
+    },
     grapharch_render_engine::{
         content::Entries,
         markup::html_escape as esc,
@@ -12,7 +15,11 @@ use {
     serde::Serialize,
     std::path::Path,
 };
-const MAX_BYTES: usize = 32 * 1024 * 1024;
+/// The part of the index kept for the titles of pages whose text no longer
+/// fits: one sixteenth.
+const TITLES: usize = 16;
+/// Stable diagnostic code of pages that search finds by title only.
+const OVER_BUDGET: &str = "search-text-over-budget";
 #[derive(Serialize)]
 struct Record<'a> {
     title: &'a str,
@@ -32,44 +39,36 @@ pub(super) async fn write(
             "search artifact collides with publication output: {name}"
         );
     }
-    let mut output =
-        async_fs_io::AsyncFile::create(stage.join("search-index.json")).await?;
-    output.write_all(b"[").await?;
+    let mut index = Index::create(
+        &stage.join("search-index.json"),
+        plan.capacity.search_bytes,
+    )
+    .await?;
     let mut entries = Entries::new(plan).await?;
     let mut current: Option<oxrdf::NamedNode> = None;
-    let mut body = String::new(); // bounded: one selected page, maximum 1 MiB.
-    let mut bytes = 2usize;
-    let mut count = 0usize;
+    let mut body = super::page_text::PageText::default();
     while let Some(entry) = entries.next(plan).await? {
         let owner = catalog.owner(&entry.fragment)?;
         if current.as_ref().is_some_and(|id| id != &owner) {
             let id = current.take().unwrap();
-            append(
-                &mut output,
-                &catalog.pages[id.as_str()],
-                &catalog.abbreviations.clean(&body)?,
-                &mut bytes,
-                &mut count,
-            )
-            .await?;
+            index
+                .page(
+                    &catalog.pages[id.as_str()],
+                    &catalog.abbreviations.clean(body.as_str())?,
+                )
+                .await?;
             body.clear();
         }
+        body.push(catalog.page(&owner)?, &entry)?;
         current = Some(owner);
-        body.push_str(&entry.body);
-        ensure!(
-            body.len() <= 1024 * 1024,
-            "search page exceeds 1 MiB content budget"
-        );
     }
     if let Some(id) = current {
-        append(
-            &mut output,
-            &catalog.pages[id.as_str()],
-            &catalog.abbreviations.clean(&body)?,
-            &mut bytes,
-            &mut count,
-        )
-        .await?;
+        index
+            .page(
+                &catalog.pages[id.as_str()],
+                &catalog.abbreviations.clean(body.as_str())?,
+            )
+            .await?;
     }
     if let Some(area) = &header.repository_area {
         let software = header.software.as_ref().expect("repository metadata");
@@ -80,17 +79,18 @@ pub(super) async fn write(
                 // bounded: one capped repository topic body.
                 document.root_element().text().collect::<Vec<_>>().join(" ")
             };
-            append_record(
-                &mut output,
-                Record { title: topic.title(), route: &topic.route(), text },
-                &mut bytes,
-                &mut count,
-            )
-            .await?;
+            index
+                .record(Record {
+                    title: topic.title(),
+                    route: &topic.route(),
+                    text,
+                })
+                .await?;
         }
     }
-    output.write_all(b"]").await?;
-    output.flush().await?;
+    if let Some(issue) = index.finish().await? {
+        catalog.issues.report(issue)?;
+    }
     async_fs_io::write_bytes(
         stage.join("search.js"),
         (include_str!("search.js")).as_ref(),
@@ -99,42 +99,91 @@ pub(super) async fn write(
     files.extend(["search-index.json".into(), "search.js".into()]);
     Ok(())
 }
-async fn append(
-    output: &mut async_fs_io::AsyncFile,
-    page: &Page,
-    body: &str,
-    bytes: &mut usize,
-    count: &mut usize,
-) -> Result<()> {
-    if page.asset || page.hidden || page.noindex {
-        return Ok(());
-    }
-    let record = Record {
-        title: &page.title,
-        route: &page.route,
-        text:  text(body)?,
-    };
-    append_record(output, record, bytes, count).await
+
+/// The search index being written, one record at a time.
+struct Index {
+    output:     async_fs_io::AsyncFile,
+    bytes:      usize,
+    /// The most bytes the index may have.
+    capacity:   usize,
+    count:      usize,
+    /// Pages whose text no longer fits.
+    title_only: usize,
 }
-async fn append_record(
-    output: &mut async_fs_io::AsyncFile,
-    record: Record<'_>,
-    bytes: &mut usize,
-    count: &mut usize,
-) -> Result<()> {
-    let data = serde_json::to_vec(&record)?;
-    *bytes += data.len() + 1;
-    ensure!(
-        *bytes <= MAX_BYTES && *count < 10000,
-        "search index exceeds 32 MiB or 10000-page budget"
-    );
-    if *count > 0 {
-        output.write_all(b",").await?;
+
+impl Index {
+    async fn create(path: &Path, capacity: usize) -> Result<Self> {
+        let mut output = async_fs_io::AsyncFile::create(path).await?;
+        output.write_all(b"[").await?;
+        Ok(Self {
+            output,
+            bytes: 2,
+            capacity,
+            count: 0,
+            title_only: 0,
+        })
     }
-    output.write_all(&data).await?;
-    *count += 1;
-    Ok(())
+
+    async fn page(&mut self, page: &Page, body: &str) -> Result<()> {
+        if page.asset || page.hidden || page.noindex {
+            return Ok(());
+        }
+        self.record(Record {
+            title: &page.title,
+            route: &page.route,
+            text:  text(body)?,
+        })
+        .await
+    }
+
+    async fn record(&mut self, record: Record<'_>) -> Result<()> {
+        let mut data = serde_json::to_vec(&record)?;
+        if self.bytes + data.len() + 1 > self.capacity - self.capacity / TITLES
+        {
+            self.title_only += 1;
+            data =
+                serde_json::to_vec(&Record { text: String::new(), ..record })?;
+        }
+        self.bytes += data.len() + 1;
+        ensure!(
+            self.bytes <= self.capacity && self.count < 10000,
+            "search index exceeds 32 MiB or 10000-page budget"
+        );
+        if self.count > 0 {
+            self.output.write_all(b",").await?;
+        }
+        self.output.write_all(&data).await?;
+        self.count += 1;
+        Ok(())
+    }
+
+    /// Close the index; the issue says which part of the website it leaves
+    /// out.
+    async fn finish(mut self) -> Result<Option<Diagnostic>> {
+        self.output.write_all(b"]").await?;
+        self.output.flush().await?;
+        Ok((self.title_only > 0).then(|| {
+            Diagnostic::new(
+                Severity::Error,
+                OVER_BUDGET,
+                format!(
+                    "the text of {} of {} pages is not searchable, because \
+                     the search index holds at most {} MiB; search finds them \
+                     by title",
+                    self.title_only,
+                    self.count,
+                    self.capacity / (1024 * 1024)
+                ),
+                "website",
+            )
+            .suggest(
+                "Leave large data files out with ga:excludeSourcePath or \
+                 ga:excludeSourcePattern",
+            )
+        }))
+    }
 }
+
 fn text(body: &str) -> Result<String> {
     let mut result = String::new();
     let mut boundary = false;

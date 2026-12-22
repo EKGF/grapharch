@@ -165,6 +165,11 @@ impl RdfSource {
         Ok(subjects)
     }
 
+    /// The subjects the file documents, in the order of its page.
+    pub(super) fn documented(&self) -> impl Iterator<Item = &NamedNode> {
+        self.terms.iter().chain(&self.instances)
+    }
+
     /// Whether the file documents subjects of its own.
     pub(super) fn has_subjects(&self) -> bool {
         !self.terms.is_empty() || !self.instances.is_empty()

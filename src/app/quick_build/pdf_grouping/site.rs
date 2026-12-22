@@ -2,7 +2,7 @@
 //! rendered before the specifications that link them, and recorded as RDF.
 use {
     super::{
-        edition::GroupEdition,
+        edition::{GroupEdition, failure},
         plan::{Candidate, PdfPlan},
     },
     crate::app::quick_build::{
@@ -12,6 +12,7 @@ use {
     anyhow::Result,
     grapharch_core::{
         dataset::{Dataset, Stage},
+        site_issue::{IssueRecorder, SiteIssue},
         stable_route::PdfRoute,
         vendored::Registry,
         view::RevisionView,
@@ -29,6 +30,8 @@ pub(in crate::app::quick_build) struct SitePdfs {
     /// The index in the site's ontologies of each candidate.
     homes:      Vec<usize>,
     plan:       PdfPlan,
+    // bounded: one per group.
+    issues:     Vec<SiteIssue>,
 }
 
 impl SitePdfs {
@@ -57,7 +60,7 @@ impl SitePdfs {
         } else {
             PdfPlan::decide(site.pdf, &candidates)
         };
-        Ok(Self { candidates, homes, plan })
+        Ok(Self { candidates, homes, plan, issues: Vec::new() })
     }
 
     /// The grouped PDF that publishes ontology `index` of the site, if any.
@@ -79,6 +82,7 @@ impl SitePdfs {
         site: HostSite<'_>,
     ) -> Result<()> {
         let mut failed = Vec::new();
+        let mut issues = Vec::new();
         for (position, group) in self.plan.groups.iter().enumerate() {
             let homes = group
                 .members
@@ -100,21 +104,40 @@ impl SitePdfs {
                      keep PDFs of their own: {error:#}"
                 );
                 failed.push(position);
+                issues.push(SiteIssue::GroupedPdfFailed {
+                    group:  group.route().as_str().to_owned(),
+                    reason: failure(&error),
+                });
             }
         }
         for position in failed.into_iter().rev() {
             self.plan.groups.remove(position);
         }
+        self.issues = issues;
         Ok(())
     }
 
-    /// Record the grouping in the website's graph.
+    /// Record the grouping, and each group that failed, in the website's
+    /// graph.
     pub(in crate::app::quick_build) async fn record(
         &self,
         dataset: &Dataset,
         writer: &GraphWriter,
         project: &NamedNode,
     ) -> Result<()> {
+        let issues: Vec<_> = self
+            .issues
+            .iter()
+            .map(|issue| (issue.clone(), project.clone()))
+            .collect(); // bounded: one per group.
+        SiteIssue::record(
+            IssueRecorder::GroupedPdfs,
+            &issues,
+            dataset,
+            writer,
+            project.as_str(),
+        )
+        .await?;
         if self.plan.groups.is_empty() {
             return Ok(());
         }

@@ -49,6 +49,7 @@ sources are.
 | Code | Severity | When |
 | --- | --- | --- |
 | `invalid-owl-file-skipped` | Error | A content file does not parse; it contributes nothing else. |
+| `rdf-file-too-large` | Error | A content file has more than 8 MiB; it contributes nothing else. |
 | `owl-construct-not-mapped` | Warning | One axiom, or the annotations on an ontology annotation, has no RDF mapping; the rest of the ontology is kept. The first 256 are reported one by one, then a count. |
 | `owl-import-locations-dropped` | Info | An OWL/JSON import states locations. The import is kept; the message lists its locations. |
 

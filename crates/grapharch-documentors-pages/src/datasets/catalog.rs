@@ -42,6 +42,23 @@ pub(super) struct Distribution {
     pub(super) predicates: Vec<(NamedNode, u64)>,
 }
 
+impl Distribution {
+    /// Whether the file is in an RDF syntax, whose statements a site
+    /// documents.
+    pub(super) fn rdf(&self) -> bool {
+        [
+            "turtle",
+            "n-triples",
+            "n-quads",
+            "trig",
+            "ld+json",
+            "rdf+xml",
+        ]
+        .iter()
+        .any(|syntax| self.media_type.as_str().ends_with(syntax))
+    }
+}
+
 /// Every distribution, by repository path.
 pub(super) struct Catalog {
     // bounded: MAX_DISTRIBUTIONS, each with bounded previews.

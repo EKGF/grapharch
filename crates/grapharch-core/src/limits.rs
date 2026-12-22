@@ -2,6 +2,12 @@
 
 /// Maximum size of one RDF source.
 pub const MAX_RDF_BYTES: u64 = 8 * 1024 * 1024;
+/// Maximum Markdown of one website page.
+pub const PAGE_CONTENT_BYTES: usize = 1024 * 1024;
+/// Maximum explicit anchors of one website page.
+pub const PAGE_ANCHORS: usize = 1024;
+/// Maximum Markdown of one term's topic.
+pub const FRAGMENT_BYTES: usize = 256 * 1024;
 /// Maximum collector uses one project may configure over a Git tree.
 pub const COLLECTOR_USES: usize = 64;
 /// Maximum size of one Fletcher diagram source.

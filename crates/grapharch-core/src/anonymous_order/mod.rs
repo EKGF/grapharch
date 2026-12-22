@@ -4,6 +4,10 @@
 //! parser encounter order, so they never decide presentation order.
 
 mod key;
+mod limit;
 mod order;
 
-pub use order::{AnonymousOrder, MAX_FACTS};
+pub use {
+    limit::ExpressionLimit,
+    order::{AnonymousOrder, MAX_FACTS},
+};

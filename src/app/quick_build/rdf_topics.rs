@@ -2,22 +2,23 @@
 //! label, then the file's instances under one "N instances" heading, so the
 //! page outline lists the terms and a single entry for the instances.
 use {
-    super::{quads::quad, rdf_sources::RdfSource},
+    super::{
+        rdf_page::{LANGUAGE, PageWriter, RdfPage, ShownSubject},
+        rdf_page_limits::RdfPageLimits,
+        rdf_sources::RdfSource,
+    },
     anyhow::Result,
     grapharch_core::{
         class_diagram::ClassDiagrams,
-        dataset::{Dataset, identity},
-        documentor::Documentor,
-        namespace::term,
+        dataset::Dataset,
         stable_route::TermAnchors,
-        writer::{ContributionStream, GraphWriter},
+        writer::GraphWriter,
     },
-    grapharch_documentor_support::generated_topic::GeneratedTopics,
     grapharch_documentors_vocabulary::{
         AnnotatedTermDocumentor,
         skos::Decoration,
     },
-    oxrdf::{Literal, NamedNode},
+    oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, HashSet},
         sync::Arc,
@@ -39,77 +40,93 @@ pub(super) struct Topics<'a> {
     pub(super) page:           &'a NamedNode,
 }
 
+/// One subject and how its topic is arranged on the page.
+struct Entry<'a> {
+    subject:  &'a NamedNode,
+    instance: bool,
+}
+
 impl Topics<'_> {
+    /// Write the topics of `source` that its page and the website have room
+    /// for, in order, and the page that shows them and counts the others.
     pub(super) async fn write(
         &self,
-        stream: &mut ContributionStream,
         source: &RdfSource,
+        limits: &mut RdfPageLimits,
     ) -> Result<()> {
-        // Order 0 is the ontology summary's, on an ontology's page.
-        let mut order = 1u32;
         let anchors = TermAnchors::new(
             source.model.as_ref().and_then(|(_, root)| root.as_ref()),
             source.terms.iter().chain(&source.instances),
         );
-        for subject in &source.terms {
-            self.subject(stream, subject, None, order, &anchors).await?;
-            order += 1;
+        let mut page = RdfPage::new(
+            source.relative.clone(),
+            self.page.clone(),
+            source.instances.len(),
+        );
+        let mut entries = source
+            .terms
+            .iter()
+            .map(|subject| Entry { subject, instance: false })
+            .chain(
+                source
+                    .instances
+                    .iter()
+                    .map(|subject| Entry { subject, instance: true }),
+            );
+        while let Some(entry) = entries.next() {
+            let refused = match limits.exhausted(&page) {
+                Some(limit) => Some(limit),
+                None => {
+                    let documentor = self.documentor(&entry, &anchors)?;
+                    let topic = documentor.topic().await?;
+                    let shown = ShownSubject {
+                        subject:  entry.subject.clone(),
+                        bytes:    topic.bytes(),
+                        instance: entry.instance,
+                    };
+                    match limits.admit(&mut page, shown) {
+                        Err(limit) => Some(limit),
+                        Ok(()) => {
+                            topic.write(self.writer).await?;
+                            None
+                        },
+                    }
+                },
+            };
+            if let Some(limit) = refused {
+                page.leave_out(
+                    limit,
+                    std::iter::once(entry)
+                        .chain(entries)
+                        .map(|entry| entry.subject.clone()),
+                );
+                break;
+            }
         }
-        if source.instances.is_empty() {
-            return Ok(());
+        PageWriter {
+            writer:   self.writer,
+            project:  self.project,
+            snapshot: self.snapshot,
+            linked:   self.known,
         }
-        let count = source.instances.len();
-        let generated = GeneratedTopics::begin(
-            stream,
-            self.project.as_str(),
-            "urn:grapharch:quick-rdf-instances",
-            &source.relative,
-            self.snapshot,
-        )
+        .write(&page)
         .await?;
-        generated
-            .add(
-                stream,
-                self.page,
-                "instances",
-                &format!(
-                    "## {count} {}\n",
-                    if count == 1 { "instance" } else { "instances" }
-                ),
-                order,
-            )
-            .await?;
-        for subject in &source.instances {
-            order += 1;
-            self.subject(
-                stream,
-                subject,
-                Some(Decoration {
-                    depth: Some(INSTANCE_DEPTH),
-                    ..Decoration::default()
-                }),
-                order,
-                &anchors,
-            )
-            .await?;
-        }
+        limits.keep(page);
         Ok(())
     }
 
-    async fn subject(
+    fn documentor(
         &self,
-        stream: &mut ContributionStream,
-        subject: &NamedNode,
-        arrangement: Option<Decoration>,
-        order: u32,
+        entry: &Entry<'_>,
         anchors: &TermAnchors,
-    ) -> Result<()> {
-        let mut documentor = AnnotatedTermDocumentor::new(
+    ) -> Result<AnnotatedTermDocumentor> {
+        let subject = entry.subject;
+        let documentor = AnnotatedTermDocumentor::new(
             self.dataset.clone(),
             self.snapshot.clone(),
             self.project.as_str(),
             subject.clone(),
-            "en",
+            LANGUAGE,
             self.prefixes.clone(),
             self.known.clone(),
         )?
@@ -122,33 +139,13 @@ impl Topics<'_> {
                 .expect("every documented subject is anchored")
                 .as_str(),
         );
-        if let Some(arrangement) = arrangement {
-            documentor = documentor.with_arrangement(arrangement);
-        }
-        documentor.document(self.writer).await?;
-        let fragment = documentor.fragment_id();
-        let topic = identity("quick-rdf-topic", &[
-            self.page.as_str(),
-            subject.as_str(),
-        ]);
-        for q in [
-            quad(self.page, "topic", topic.clone()),
-            quad(&topic, "fragment", fragment.clone()),
-            quad(&fragment, "partOf", self.page.clone()),
-            quad(&fragment, "order", Literal::from(order)),
-            quad(&topic, "type", term("Topic")),
-        ] {
-            stream.write(q).await?;
-        }
-        // Scope follows the real documented subject, not a synthetic class
-        // assertion.
-        stream
-            .write(quad(
-                &identity("quick-scope", &[self.project.as_str()]),
-                "include",
-                subject.clone(),
-            ))
-            .await?;
-        Ok(())
+        Ok(if entry.instance {
+            documentor.with_arrangement(Decoration {
+                depth: Some(INSTANCE_DEPTH),
+                ..Decoration::default()
+            })
+        } else {
+            documentor
+        })
     }
 }

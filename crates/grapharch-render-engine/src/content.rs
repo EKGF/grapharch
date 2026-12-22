@@ -10,6 +10,7 @@ use {
 const MAX_ENTRIES: u64 = grapharch_core::family_limits::PUBLICATION_ENTRIES;
 const MAX_CONTENT_BYTES: u64 =
     grapharch_core::family_limits::PUBLICATION_CONTENT_BYTES;
+const MAX_FRAGMENT_BYTES: usize = grapharch_core::limits::PAGE_CONTENT_BYTES;
 
 pub struct Entry {
     pub fragment:     NamedNode,
@@ -18,7 +19,10 @@ pub struct Entry {
     pub title:        String,
     pub kind:         String,
     pub adr_index:    bool,
+    /// The review warnings, then the fragment's own content.
     pub body:         String,
+    /// The length of the review warnings at the start of `body`.
+    pub review_bytes: usize,
     pub format:       String,
     pub first:        bool,
     pub depth:        usize,
@@ -26,6 +30,12 @@ pub struct Entry {
     pub legal:        bool,
     /// The anchor of a removed title heading, carried by the chapter heading.
     pub title_anchor: Option<String>,
+}
+
+impl Entry {
+    /// The fragment without its review warnings, which the quality report
+    /// lists as well.
+    pub fn content(&self) -> &str { &self.body[self.review_bytes..] }
 }
 
 pub struct Entries {
@@ -100,24 +110,12 @@ impl Entries {
         let placement = node(&row["placement"])?.clone();
         let component = node(&row["component"])?;
         let body = plan.source.text(&fragment, "body").await?;
-        let body = if self.quality &&
-            !plan.quality.is_empty() &&
-            plan.source.text(&fragment, "format").await? == "text/markdown"
-        {
-            super::quality::inline(
-                &body,
-                &plan.source.node(&fragment, "subject").await?,
-                &fragment,
-                &plan.quality,
-                &plan.quality_evidence,
-            )
-        } else {
-            body
-        };
         ensure!(
-            body.len() <= 1024 * 1024,
+            body.len() <= MAX_FRAGMENT_BYTES,
             "fragment exceeds the 1 MiB rendering budget"
         );
+        // The budgets are for the content: warnings never use up the room
+        // of content that fits, and are left out where they do not fit.
         self.bytes += body.len() as u64;
         ensure!(
             self.bytes <= MAX_CONTENT_BYTES,
@@ -125,6 +123,26 @@ impl Entries {
              publication scope",
             MAX_CONTENT_BYTES
         );
+        let review = if self.quality &&
+            !plan.quality.is_empty() &&
+            plan.source.text(&fragment, "format").await? == "text/markdown"
+        {
+            super::quality::review(
+                &plan.source.node(&fragment, "subject").await?,
+                &fragment,
+                &plan.quality,
+                &plan.quality_evidence,
+            )
+        } else {
+            String::new()
+        };
+        let (body, review_bytes) = if review.is_empty() ||
+            body.len() + review.len() > MAX_FRAGMENT_BYTES
+        {
+            (body, 0)
+        } else {
+            (format!("{review}{body}"), review.len())
+        };
         let first = self.previous.as_ref() != Some(&placement);
         let rank = match row.get("sectionRank") {
             Some(oxrdf::Term::Literal(rank)) => rank.value().parse::<u8>()?,
@@ -186,6 +204,7 @@ impl Entries {
             fragment,
             placement: placement.clone(),
             body,
+            review_bytes,
             kind,
             first,
             contents: if adr_index || adr_record {

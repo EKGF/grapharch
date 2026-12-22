@@ -67,6 +67,14 @@ impl FileInput {
         })
     }
 
+    /// The name of the file, as a reader recognizes it in a message.
+    pub fn file_name(&self) -> String {
+        self.path.file_name().map_or_else(
+            || self.path.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        )
+    }
+
     pub fn with_source_identity(mut self, source: &str) -> Result<Self> {
         NamedNode::new(source)?;
         self.source_uri = Some(source.to_owned());

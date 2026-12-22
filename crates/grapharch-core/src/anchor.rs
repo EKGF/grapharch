@@ -15,7 +15,7 @@ pub(crate) fn valid(value: &str) -> bool {
 }
 pub fn labels(body: &str) -> anyhow::Result<Vec<String>> {
     use pulldown_cmark::{Event, Parser, Tag, TagEnd};
-    let mut labels = Vec::new(); // bounded: caller's 1 MiB page budget, at most 1024 anchors.
+    let mut labels = Vec::new(); // bounded: caller's 1 MiB page budget, at most PAGE_ANCHORS.
     let mut events = Parser::new_ext(body, crate::markdown::options());
     while let Some(event) = events.next() {
         if let Event::Start(Tag::Link { dest_url, .. }) = event &&
@@ -28,8 +28,9 @@ pub fn labels(body: &str) -> anyhow::Result<Vec<String>> {
                 "explicit anchor must have no link body"
             );
             anyhow::ensure!(
-                labels.len() < 1024,
-                "page exceeds 1024 explicit anchors"
+                labels.len() < crate::limits::PAGE_ANCHORS,
+                "page exceeds {} explicit anchors",
+                crate::limits::PAGE_ANCHORS
             );
             labels.push(value.to_string());
         }

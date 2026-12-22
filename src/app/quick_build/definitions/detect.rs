@@ -58,6 +58,11 @@ impl DefinitionFiles {
             .iter()
             .filter(|path| super::super::discover::rdf(path))
         {
+            // Too large to configure anything; as content it is reported
+            // with an rdf-file-too-large issue.
+            if async_fs_io::metadata(path).await?.len() > MAX_RDF_BYTES {
+                continue;
+            }
             let bytes = async_fs_io::read_bounded(path, MAX_RDF_BYTES as usize)
                 .await
                 .with_context(|| format!("read {}", path.display()))?;

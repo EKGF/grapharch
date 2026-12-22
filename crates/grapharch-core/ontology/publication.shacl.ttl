@@ -172,6 +172,7 @@ ga:FragmentShape a sh:NodeShape ;
     sh:property [ sh:path ga:contentSuffix ; sh:datatype xsd:string ; sh:maxLength 65536 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:headingDepth ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 4 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:rowSubject ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ga:omittedSubject ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path ga:order ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 4294967295 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:subject ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ;
     sh:property [ sh:path ga:body ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;

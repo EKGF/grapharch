@@ -39,6 +39,8 @@ pub(super) struct Page {
     pub parent:           Option<NamedNode>,
     pub parent_title:     Option<String>,
     pub headings:         HashSet<String>,
+    /// The size of the page's own Markdown.
+    pub bytes:            usize,
 }
 pub struct Catalog {
     pub(super) rustdoc:            super::rustdoc::Index,
@@ -93,6 +95,7 @@ impl Catalog {
         body: &str,
     ) -> Result<()> {
         let page = self.pages.get_mut(id.as_str()).expect("selected page");
+        page.bytes = body.len();
         if page.asset {
             return Ok(());
         }
@@ -245,7 +248,7 @@ impl Catalog {
             page_body.push_str(&body);
             catalog.insert(plan, owner.clone()).await?;
             ensure!(
-                page_body.len() <= 1024 * 1024,
+                page_body.len() <= grapharch_core::limits::PAGE_CONTENT_BYTES,
                 "website page {} exceeds 1 MiB content budget",
                 catalog.page(&owner)?.source
             );
@@ -487,6 +490,7 @@ impl Catalog {
                 .transpose()?,
             parent_title,
             headings: HashSet::new(),
+            bytes: 0,
         });
         Ok(())
     }

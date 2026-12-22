@@ -60,6 +60,9 @@ pub struct Publisher {
     /// edition's pages.
     pub pdf_link:        Option<String>,
     pub term_targets: Option<Arc<grapharch_core::reference::NamespaceTargets>>,
+    /// What one publication may hold.
+    pub(super) capacity:
+        grapharch_core::publication_capacity::PublicationCapacity,
 }
 
 impl Publisher {
@@ -81,6 +84,7 @@ impl Publisher {
             site_bar: None,
             pdf_link: None,
             term_targets: None,
+            capacity: Default::default(),
         }
     }
 
@@ -96,6 +100,15 @@ impl Publisher {
     /// Choose whether PDFs are compiled now. Default is now.
     pub(crate) fn with_pdfs(mut self, pdfs: grapharch_preview::Pdfs) -> Self {
         self.pdfs = pdfs;
+        self
+    }
+
+    /// Publish within `capacity` instead of the default limits.
+    pub(crate) fn with_capacity(
+        mut self,
+        capacity: grapharch_core::publication_capacity::PublicationCapacity,
+    ) -> Self {
+        self.capacity = capacity;
         self
     }
 
@@ -225,6 +238,7 @@ impl Publisher {
         }
         let mut plan = Plan::read(self.dataset.clone(), handle).await?;
         plan.policy = self.policy;
+        plan.capacity = self.capacity;
         let paired_pdf =
             paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
                 .await?;

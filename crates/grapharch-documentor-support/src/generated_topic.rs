@@ -69,6 +69,38 @@ impl GeneratedTopics {
         })
     }
 
+    /// The fragment of the topic `key` on `page`.
+    pub fn fragment(&self, page: &NamedNode, key: &str) -> NamedNode {
+        Self::fragment_identity(self.processor.as_str(), page, key)
+    }
+
+    /// The fragment of the topic `key` that `processor` adds to `page`.
+    pub fn fragment_identity(
+        processor: &str,
+        page: &NamedNode,
+        key: &str,
+    ) -> NamedNode {
+        identity("generated-topic-fragment", &[
+            Self::topic_identity(processor, page, key).as_str(),
+        ])
+    }
+
+    fn topic(&self, page: &NamedNode, key: &str) -> NamedNode {
+        Self::topic_identity(self.processor.as_str(), page, key)
+    }
+
+    fn topic_identity(
+        processor: &str,
+        page: &NamedNode,
+        key: &str,
+    ) -> NamedNode {
+        identity("generated-topic", &[
+            processor,
+            page.as_str(),
+            key,
+        ])
+    }
+
     /// Add a Markdown topic to `page` at `order` among its fragments.
     pub async fn add(
         &self,
@@ -91,12 +123,8 @@ impl GeneratedTopics {
         order: u32,
         subject: Option<&NamedNode>,
     ) -> Result<()> {
-        let topic = identity("generated-topic", &[
-            self.processor.as_str(),
-            page.as_str(),
-            key,
-        ]);
-        let fragment = identity("generated-topic-fragment", &[topic.as_str()]);
+        let topic = self.topic(page, key);
+        let fragment = self.fragment(page, key);
         for (subject, field, object) in [
             (&page.clone(), "topic", Term::from(topic.clone())),
             (&topic, "type", term("Topic").into()),

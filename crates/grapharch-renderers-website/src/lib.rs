@@ -24,6 +24,7 @@ mod ontology_downloads;
 mod page;
 mod page_rail;
 mod page_regions;
+mod page_text;
 mod project;
 mod redirects;
 mod reference_lookup;

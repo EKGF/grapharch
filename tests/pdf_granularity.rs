@@ -73,6 +73,40 @@ async fn a_small_family_publishes_one_pdf() -> Result<()> {
 }
 
 #[tokio::test]
+async fn a_family_with_a_member_too_large_to_group_keeps_every_ontology()
+-> Result<()> {
+    let (root, source) = prepare("pdf-granularity")?;
+    // Within the limit as Turtle, but not once every IRI is written out.
+    let long = "x".repeat(250);
+    let mut agents =
+        std::fs::read_to_string(source.join("fibo/fnd/agents.ttl"))?;
+    agents.push_str(&format!(
+        "@prefix x: <https://example.org/{long}/> .\n"
+    ));
+    for link in 0..12_000 {
+        agents.push_str(&format!("x:a{link} x:next x:b{link} .\n"));
+    }
+    std::fs::write(source.join("fibo/fnd/agents.ttl"), agents)?;
+    // The issue is a warning, so the strict build succeeds.
+    let built = build_prepared(root, source).await?;
+    let pdfs = pdfs(&built.site())?;
+    assert!(!pdfs.contains(&"fibo.pdf".to_owned()), "{pdfs:?}");
+    assert_eq!(
+        pdfs.len(),
+        4,
+        "every ontology has a PDF: {pdfs:?}"
+    );
+    let report =
+        std::fs::read_to_string(built.site().join("quality-issues.html"))?;
+    assert!(
+        report.contains("quality-pdf-group-failed") &&
+            report.contains("has more than 8 MiB of N-Triples"),
+        "{report}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_large_family_publishes_one_pdf_per_module() -> Result<()> {
     let (root, source) = prepare("pdf-granularity")?;
     // The family's six terms exceed the bound; Foundations' four do not.

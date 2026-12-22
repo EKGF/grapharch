@@ -235,7 +235,7 @@ pub async fn write(
     let mut diagrams = false;
     let mut entries = Entries::new(plan).await?;
     // bounded: one page's selected fragments, never the complete site's bodies.
-    let mut body = String::new();
+    let mut body = super::page_text::PageText::default();
     let mut current = None;
     let mut fragments = Vec::new();
     let mut tab_files = 0;
@@ -251,7 +251,7 @@ pub async fn write(
             pages
                 .write(
                     &page,
-                    &body,
+                    body.as_str(),
                     &fragments,
                     &mut files,
                     &mut tab_files,
@@ -265,20 +265,16 @@ pub async fn write(
                 seen.insert(owner.clone(), ()).is_none(),
                 "website page fragments must occupy contiguous placements"
             );
-            current = Some(owner);
+            current = Some(owner.clone());
         }
-        body.push_str(&entry.body);
+        body.push(catalog.page(&owner)?, &entry)?;
         fragments.push(entry.fragment);
-        ensure!(
-            body.len() <= 1024 * 1024,
-            "website page exceeds 1 MiB content budget"
-        );
     }
     if let Some(page) = current {
         pages
             .write(
                 &page,
-                &body,
+                body.as_str(),
                 &fragments,
                 &mut files,
                 &mut tab_files,
@@ -311,6 +307,13 @@ pub async fn write(
         .write(plan, stage, &catalog, &header)
         .await?;
         files.push(grapharch_render_engine::diagram_notes::ROUTE.into());
+    }
+    // The search index is written before the report, which lists its issue.
+    if header.chrome.search() {
+        search::write(plan, &catalog, &header, stage, &mut files).await?;
+    }
+    if let Some(issue) = catalog.recorder.omission(&plan.target)? {
+        catalog.issues.report(issue)?;
     }
     // Every issue: those the plan recorded and those found while rendering.
     let mut issues = plan.quality.clone();
@@ -373,9 +376,6 @@ pub async fn write(
     .await?;
     files.push("provenance.html".into());
     pages.write_assets(&mut files).await?;
-    if header.chrome.search() {
-        search::write(plan, &catalog, &header, stage, &mut files).await?;
-    }
     async_fs_io::write_bytes(
         stage.join(grapharch_core::reference::RECORD_FILE),
         (catalog

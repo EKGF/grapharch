@@ -57,6 +57,15 @@ impl Assets {
     }
 }
 
+/// Typst memoizes layout in a cache that lives as long as the process and
+/// grows with every document. Dropping this empties it, whether or not the
+/// document compiled: the next document shares nothing with it.
+struct TypstCache;
+
+impl Drop for TypstCache {
+    fn drop(&mut self) { comemo::evict(0); }
+}
+
 struct DocumentWorld<'fs> {
     filesystem: &'fs async_fs_io::BlockingFs,
     root:       PathBuf,
@@ -132,6 +141,7 @@ pub async fn compile_file(
     let permit = slots.acquire_owned().await?;
     async_fs_io::with_blocking_fs(move |filesystem| {
         let _permit = permit;
+        let _cache = TypstCache;
         let world = DocumentWorld {
             filesystem,
             root,

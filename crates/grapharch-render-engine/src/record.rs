@@ -130,7 +130,7 @@ async fn finish(
     let diagnostics = match result {
         Ok(PublishOutcome::Published(publication)) => {
             // Rendering adds its own issues to those the plan lists.
-            grapharch_core::issue_budget::IssueBudget::fit(
+            grapharch_core::issue_budget::IssueShortlist::fit(
                 publication.manifest.diagnostics.clone(),
                 plan.target.as_str(),
             )

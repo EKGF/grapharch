@@ -12,6 +12,7 @@ use {
         permalinks::Permalinks,
         quads::{quad, title_quad},
         rdf_models::{ModelIndexes, ModelKind},
+        rdf_page_limits::RdfPageLimits,
         rdf_sources::{RdfSource, RdfSources},
         reference_limits::ReferenceLimits,
     },
@@ -76,6 +77,9 @@ pub(super) struct RdfPages {
     pub(super) documented: bool,
     /// What each file page says of the ontologies it belongs to.
     pub(super) notes:      Vec<PageNote>,
+    /// The subjects each page shows, to settle once the rest of the website
+    /// is written.
+    pub(super) limits:     RdfPageLimits,
 }
 
 pub(super) async fn rdf_pages(
@@ -191,22 +195,19 @@ pub(super) async fn rdf_pages(
     // documents: not to terms other collectors contributed, nor to those of
     // a file (or a member of an ontology) a configured specification
     // documents instead.
-    let known = Arc::new(
-        sources
-            .iter()
-            .filter(|source| {
-                !specification_publishes(
-                    &specifications,
-                    &membership,
-                    &source.relative,
-                ) && !specified.documents(&source.relative, &membership) &&
-                    (provenance.publishes() ||
-                        !vendored.contains(&source.relative.as_str()))
-            })
-            .flat_map(|source| source.terms.iter().chain(&source.instances))
-            .cloned()
-            .collect::<HashSet<_>>(),
+    let mut page_limits = RdfPageLimits::new(
+        limits.capacity,
+        sources.iter().filter(|source| {
+            !specification_publishes(
+                &specifications,
+                &membership,
+                &source.relative,
+            ) && !specified.documents(&source.relative, &membership) &&
+                (provenance.publishes() ||
+                    !vendored.contains(&source.relative.as_str()))
+        }),
     );
+    let known = page_limits.linked().clone();
     let context = Context {
         dataset,
         writer,
@@ -235,7 +236,8 @@ pub(super) async fn rdf_pages(
     // bounded: one per collected RDF file.
     let mut written = Vec::new();
     for source in sources.iter().filter(|source| source.has_page()) {
-        let (ontology, page) = context.write(source, &mut models).await?;
+        let (ontology, page) =
+            context.write(source, &mut models, &mut page_limits).await?;
         ontologies.extend(ontology);
         written.push(page);
     }
@@ -257,12 +259,20 @@ pub(super) async fn rdf_pages(
             (issue.clone(), page)
         })
         .collect::<Vec<_>>(); // bounded: a few per collected RDF file.
-    SiteIssue::record(&issues, dataset, writer, project.as_str()).await?;
+    SiteIssue::record(
+        grapharch_core::site_issue::IssueRecorder::RdfPages,
+        &issues,
+        dataset,
+        writer,
+        project.as_str(),
+    )
+    .await?;
     let notes = context.membership.attach(&mut ontologies, &written);
     Ok(RdfPages {
         ontologies,
         documented: sources.iter().any(RdfSource::has_subjects),
         notes,
+        limits: page_limits,
     })
 }
 
@@ -399,6 +409,7 @@ impl Context<'_> {
         &self,
         source: &RdfSource,
         models: &mut ModelIndexes,
+        limits: &mut RdfPageLimits,
     ) -> Result<(Option<OntologyHome>, WrittenPage)> {
         let relative = source.relative.as_str();
         let placement = self
@@ -599,7 +610,7 @@ impl Context<'_> {
                     class_diagrams: &self.class_diagrams,
                     page:           &page,
                 }
-                .write(&mut stream, source)
+                .write(source, limits)
                 .await?;
             }
             for fact in facts {

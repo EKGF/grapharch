@@ -34,7 +34,14 @@ pub async fn document(
         .iter()
         .map(|issue| (issue.clone(), NamedNode::new_unchecked(project)))
         .collect::<Vec<_>>(); // bounded: MAX_SPECIFICATIONS.
-    SiteIssue::record(&issues, dataset, writer, project).await?;
+    SiteIssue::record(
+        grapharch_core::site_issue::IssueRecorder::Specifications,
+        &issues,
+        dataset,
+        writer,
+        project,
+    )
+    .await?;
     if specifications.is_empty() {
         return Ok(());
     }

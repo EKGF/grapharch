@@ -29,6 +29,8 @@ pub struct Plan {
     pub conformance:      super::normative::Conformance,
     /// What quality issues found while rendering do to the publication.
     pub policy:           grapharch_core::build_policy::BuildPolicy,
+    /// What the publication may hold.
+    pub capacity: grapharch_core::publication_capacity::PublicationCapacity,
     /// The severities the project declares per issue code.
     pub issue_severities: grapharch_core::issue_severity::SeverityOverrides,
     pub images:           super::collected_images::Images,
@@ -219,6 +221,7 @@ impl Plan {
             abbreviations: Default::default(),
             conformance,
             policy: Default::default(),
+            capacity: Default::default(),
             issue_severities,
             quality,
             quality_evidence,
@@ -506,8 +509,13 @@ impl Plan {
             ),
             1,
         );
+        // An omitted subject links to the fragment that counts it.
         let subjects = self.source.pattern(
-            &format!("?fragment {} ?subject", term("subject")),
+            &format!(
+                "?fragment {}|{} ?subject",
+                term("subject"),
+                term("omittedSubject")
+            ),
             2,
         );
         let mut rows = self
