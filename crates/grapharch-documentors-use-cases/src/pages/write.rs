@@ -7,6 +7,7 @@ use {
         issues::{Issues, Problem},
         model::Model,
         part::{Part, Rail},
+        printed::PrintedUseCases,
         quality::{Quality, described},
         routes::ROOT,
         site::Site,
@@ -132,10 +133,19 @@ impl Output<'_> {
             body:   index(self.site)?,
             class:  "SectionIndexPage",
             parent: None,
-            facts:  vec![(
-                NamedNode::new_unchecked(RDF_TYPE),
-                term("ChapterLandingPage").into(),
-            )],
+            facts:  vec![
+                (
+                    NamedNode::new_unchecked(RDF_TYPE),
+                    term("ChapterLandingPage").into(),
+                ),
+                (
+                    term("printedBody"),
+                    Literal::new_simple_literal(
+                        PrintedUseCases { facts, model }.markdown(),
+                    )
+                    .into(),
+                ),
+            ],
         })
         .await?;
         for case in model.cases.values() {
@@ -309,6 +319,8 @@ impl Output<'_> {
             ),
         ]);
         if let Some(parent) = page.parent {
+            // The chapter page prints a summary of everything beneath it.
+            facts.push((term("websiteOnly"), Literal::from(true).into()));
             facts.push((term("parentTopic"), parent.into()));
         }
         for (predicate, object) in facts {

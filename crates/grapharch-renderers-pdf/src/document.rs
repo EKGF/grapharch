@@ -16,6 +16,7 @@ use {
             {self},
         },
         model::Plan,
+        printed_pages::PrintedPages,
         quality,
         site_links,
     },
@@ -53,7 +54,21 @@ pub async fn write(
     } else {
         CompanionContents::default()
     };
+    let printed = if site.is_some() {
+        PrintedPages::read(plan).await?
+    } else {
+        PrintedPages::default()
+    };
     while let Some(mut entry) = entries.next(plan).await? {
+        if let Some(catalog) = site &&
+            let Some(body) = printed.body(&catalog.owner(&entry.fragment)?)
+        {
+            // The first fragment of the page carries what is printed for all.
+            if !entry.first {
+                continue;
+            }
+            entry.body = body.to_owned();
+        }
         if let Some(catalog) = site &&
             entry.contents == Contents::All
         {

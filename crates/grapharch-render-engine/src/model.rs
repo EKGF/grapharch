@@ -342,7 +342,14 @@ impl Plan {
             1,
         );
         let (rank, classification) = if companion_pdf {
-            ("?sectionRank", self.companion_order())
+            (
+                "?sectionRank",
+                format!(
+                    "{} {}",
+                    self.companion_pages(),
+                    self.companion_order()
+                ),
+            )
         } else {
             ("", String::new())
         };
@@ -354,6 +361,17 @@ impl Plan {
                  ORDER BY {rank} ?order ?fragmentOrder ?entry"
             ))
             .await
+    }
+
+    /// Leaves out the pages that only the website shows.
+    fn companion_pages(&self) -> String {
+        let owner = self
+            .source
+            .pattern(&format!("?fragment {} ?page", term("partOf")), 6);
+        let website_only = self
+            .source
+            .pattern(&format!("?page {} true", term("websiteOnly")), 7);
+        format!("FILTER NOT EXISTS {{ {website_only} {owner} }}")
     }
 
     fn companion_order(&self) -> String {

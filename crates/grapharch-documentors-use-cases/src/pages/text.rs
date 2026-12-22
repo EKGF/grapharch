@@ -33,6 +33,30 @@ pub(super) fn summary(text: &str) -> String {
     format!("{}…", cell(&short[..end]))
 }
 
+/// The words of the first paragraph of a Markdown text that has any.
+pub(super) fn paragraph(text: &str) -> Option<String> {
+    let text = dedented(text);
+    let mut words = String::new();
+    let mut inside = false;
+    for event in Parser::new_ext(&text, options()) {
+        match event {
+            Event::Start(Tag::Paragraph) => inside = true,
+            Event::End(TagEnd::Paragraph) => {
+                if !words.trim().is_empty() {
+                    return Some(words);
+                }
+                inside = false;
+            },
+            Event::Text(part) | Event::Code(part) if inside => {
+                words.push_str(&part)
+            },
+            Event::SoftBreak | Event::HardBreak if inside => words.push(' '),
+            _ => {},
+        }
+    }
+    None
+}
+
 /// A fenced code block that no line of `text` can close.
 pub(super) fn fenced(language: &str, text: &str) -> String {
     let longest = text
@@ -245,6 +269,19 @@ fn flattened(text: &str, level: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_paragraph_is_its_words_alone() {
+        assert_eq!(
+            super::paragraph(
+                "    # Berths\n\n    Keeps **every [berth](x.md)** in\n    \
+                 `view`.\n\n    More."
+            )
+            .as_deref(),
+            Some("Keeps every berth in view.")
+        );
+        assert_eq!(super::paragraph("# Only a title"), None);
+    }
 
     #[test]
     fn shared_indentation_is_layout_but_nested_code_stays_code() {
