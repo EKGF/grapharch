@@ -6,6 +6,7 @@ mod facts;
 mod issues;
 mod model;
 mod part;
+mod printed;
 mod quality;
 mod routes;
 mod site;

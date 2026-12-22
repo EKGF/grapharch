@@ -233,6 +233,11 @@ async fn write(
                 term("DatasetPage").into(),
             ),
             (term("parentTopic"), index.clone().into()),
+            // A list of files is for the website, not for the PDF.
+            (
+                term("websiteOnly"),
+                oxrdf::Literal::from(true).into(),
+            ),
             (
                 NamedNode::new_unchecked(format!("{DCT}subject")),
                 dataset.into(),

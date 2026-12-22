@@ -27,18 +27,18 @@ pub(super) struct Quality {
 
 /// Whether a description says something: `TODO` and its like do not.
 pub(super) fn described(facts: &Facts, iri: &NamedNode) -> bool {
-    let says = |text: Option<&str>| {
-        text.is_some_and(|text| {
-            let word = text
-                .trim()
-                .trim_matches(|c: char| !c.is_alphanumeric())
-                .to_lowercase();
-            !word.is_empty() && !matches!(word.as_str(), "todo" | "tbd" | "tba")
-        })
-    };
-    says(facts.markdown(iri)) ||
-        says(facts.description(iri)) ||
-        says(facts.subtitle(iri))
+    facts.markdown(iri).is_some_and(says) ||
+        facts.description(iri).is_some_and(says) ||
+        facts.subtitle(iri).is_some_and(says)
+}
+
+/// Whether a text is more than a reminder to write one.
+pub(super) fn says(text: &str) -> bool {
+    let word = text
+        .trim()
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase();
+    !word.is_empty() && !matches!(word.as_str(), "todo" | "tbd" | "tba")
 }
 
 impl Quality {

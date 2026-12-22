@@ -103,6 +103,22 @@ its current one, with `lifecycle:inState`. **Quality** counts checks that the
 RDF answers, such as whether each story names a persona or has a query. It is
 not a judgement of the content.
 
+### In the PDF
+
+The website's PDF has a summary of the use cases rather than their pages: the
+whole tree, each use case with its stereotype, its number of stories and a
+short description, and a link to its page on the website. The description is
+the plain one, the subtitle, or the first paragraph of the Markdown one,
+whichever comes first and says something. The page that lists the files of
+the use case dataset is on the website only as well.
+
+The links lead to the website's address when the project states it, and
+otherwise to the pages beside the PDF.
+
+Any generated page can state the same: `ga:websiteOnly true` leaves it out of
+the PDF, and `ga:printedBody` gives the Markdown the PDF prints instead of
+the page's own content.
+
 ### Quality issues
 
 None of these stops the build.

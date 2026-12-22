@@ -1,6 +1,12 @@
 //! Use case folders become one dataset, with every found file as a
 //! distribution and the queries and documents embedded, and one page per
 //! use case with everything it owns beneath it.
+#[allow(dead_code)]
+#[path = "support/pdf.rs"]
+mod pdf;
+#[allow(dead_code, unused_imports)]
+#[path = "support/pdf_pages/mod.rs"]
+mod pdf_pages;
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
 
@@ -11,6 +17,7 @@ use {
         registry::renderers::{PublishOutcome, Publisher},
     },
     grapharch_core::{build_policy::BuildPolicy, dataset::Dataset},
+    pdf_pages::PdfPages,
     scraper::{Html, Selector},
     site_fixture::{build_in_place, page, prepare, table, tabs, texts},
     std::collections::BTreeSet,
@@ -307,5 +314,52 @@ async fn a_profile_can_omit_the_use_cases_chapter() -> Result<()> {
         panic!("website failed")
     };
     assert!(!site.directory.join("uc").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_pdf_has_a_summary_of_the_use_cases_and_no_page_of_theirs()
+-> Result<()> {
+    let built = build_in_place("use-cases").await?;
+    let bytes = std::fs::read(built.site().join("harbour-ontology.pdf"))?;
+    let pdf = PdfPages::read(bytes)?;
+    let mut text = String::new();
+    for index in 0..pdf.len() {
+        for line in pdf.text(index)?.lines {
+            text.push_str(&line.text);
+            text.push('\n');
+        }
+    }
+    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    for stated in [
+        "Operations · Area",
+        "Everything that happens at the quay.",
+        "Berth management · Area · 1 story",
+        "Knows which vessel lies where.",
+        "Moon phases",
+        "Not described yet.",
+    ] {
+        assert!(words.contains(stated), "{stated}: {words}");
+    }
+    for detail in [
+        // The parts of a use case, its queries, and the list of its files.
+        "Ownership · Operations",
+        "Quality · Berth planning",
+        "List the free berths",
+        "SELECT ?berth",
+        "impl/sparql.ttl",
+        "A second paragraph, indented like the first.",
+    ] {
+        assert!(!words.contains(detail), "{detail}: {words}");
+    }
+    // The other chapters stay, and so do the website's own pages.
+    assert!(words.contains("Harbour ontology"));
+    let chapter = page(&built.site(), "uc");
+    assert!(
+        !texts(&chapter, "main article")
+            .join(" ")
+            .contains("Everything that happens at the quay.")
+    );
+    assert!(built.site().join("uc/area/berths/index.html").exists());
     Ok(())
 }

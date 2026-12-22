@@ -722,3 +722,20 @@ ga:breadcrumbLabel a owl:DatatypeProperty ;
     skos:scopeNote "Without one, the trail shows the title of the page."@en ;
     rdfs:domain ga:Page ;
     rdfs:range xsd:string .
+
+ga:websiteOnly a owl:DatatypeProperty ;
+    rdfs:label "Website only"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "States that the PDF of a website leaves a page out."@en ;
+    dct:description "States that the PDF of a website leaves a page out."@en ;
+    skos:scopeNote "Links to the page from the PDF lead to the website."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:boolean .
+
+ga:printedBody a owl:DatatypeProperty ;
+    rdfs:label "Printed body"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the Markdown that the PDF of a website prints as the content of a page, in place of what the website shows."@en ;
+    dct:description "Gives the Markdown that the PDF of a website prints as the content of a page, in place of what the website shows."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .

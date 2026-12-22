@@ -827,3 +827,9 @@ ga:BreadcrumbLabelShape a sh:NodeShape ;
     sh:description "Constrains every subject of ga:breadcrumbLabel."@en ;
     sh:name "Breadcrumb label shape"@en ; sh:targetSubjectsOf ga:breadcrumbLabel ;
     sh:property [ sh:path ga:breadcrumbLabel ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 2048 ] .
+
+ga:PrintedPageShape a sh:NodeShape ;
+    sh:description "Constrains how the PDF of a website prints a page."@en ;
+    sh:name "Printed page shape"@en ; sh:targetSubjectsOf ga:websiteOnly , ga:printedBody ;
+    sh:property [ sh:path ga:websiteOnly ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path ga:printedBody ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] .

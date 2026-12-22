@@ -39,6 +39,7 @@ pub mod page_route;
 pub mod pdf_download;
 pub mod pdf_standard;
 pub mod people;
+pub mod printed_pages;
 pub mod project_description;
 pub mod provenance;
 pub(crate) mod publication;
