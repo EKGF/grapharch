@@ -1,7 +1,7 @@
 async (page) => {
   const reports = [];
   for (const site of ['principles', 'method', 'catalog', 'maturity']) {
-    const path = site === 'catalog' ? 'catalog/use-case/client-360/' : `${site}/`;
+    const path = `${site}/`;
     await page.goto(`http://localhost:8850/${path}`);
     await page.evaluate(() => localStorage.setItem('grapharch:color-scheme', 'light'));
     await page.reload();

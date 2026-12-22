@@ -47,7 +47,8 @@ pub async fn document(
     );
     let homes = FileHomes::read(&placed).await?;
     let labels = FileLabels::read(&view, homes.datasets()).await?;
-    let links = SourceLinks::read(&view, &NamedNode::new(project)?).await?;
+    let links =
+        SourceLinks::read_from_root(&view, &NamedNode::new(project)?).await?;
     let prefixes = grapharch_documentor_support::namespace_bindings::NamespaceBindings::well_known()
         .read_declarations(dataset, &view)
         .await?

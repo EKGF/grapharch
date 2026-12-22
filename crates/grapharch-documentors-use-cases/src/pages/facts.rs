@@ -1,16 +1,16 @@
 //! Everything the use case pages read, loaded once from a pinned revision.
 use {
     super::vocabulary::{
-        ANNOTATION_SLUG,
-        API_SLUG,
+        BUSINESS_TERM,
         CLASSES,
         DESCRIPTIONS,
-        HAS_TERM,
         LABELS,
-        PREFERRED_TERM,
+        MANIFESTATION,
+        PREFERRED_MANIFESTATION,
         PROPERTIES,
         QUERY_TEXT,
         RDF_TYPE,
+        SLUG,
         SUBTITLE,
     },
     anyhow::{Result, bail, ensure},
@@ -216,6 +216,12 @@ impl Facts {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// Whether a collected file states anything the pages read about
+    /// `subject`.
+    pub(super) fn describes(&self, subject: &NamedNode) -> bool {
+        self.subjects.contains_key(subject)
+    }
+
     /// The resources `property` names on `subject`.
     pub(super) fn nodes<'a>(
         &'a self,
@@ -297,16 +303,16 @@ impl Facts {
     pub(super) fn title(&self, subject: &NamedNode) -> String {
         // A concept is named by its term.
         let term = || {
-            [PREFERRED_TERM, HAS_TERM].iter().find_map(|property| {
-                self.nodes(subject, property)
-                    .find_map(|term| self.label(term))
-            })
+            [BUSINESS_TERM, PREFERRED_MANIFESTATION, MANIFESTATION]
+                .iter()
+                .find_map(|property| {
+                    self.nodes(subject, property)
+                        .find_map(|term| self.label(term))
+                })
         };
         self.label(subject).or_else(term).map_or_else(
             || {
-                if let Some(slug) =
-                    self.first(subject, &[API_SLUG, ANNOTATION_SLUG])
-                {
+                if let Some(slug) = self.text(subject, SLUG) {
                     return slug.replace(['-', '_'], " ");
                 }
                 let iri = subject.as_str();

@@ -92,6 +92,47 @@ impl RepositoryPath {
 
     pub fn as_str(&self) -> &str { &self.0 }
 
+    /// The directory of a project's pages beneath its source root: its
+    /// `ga:contentSource`, or the root itself when it declares none.
+    pub async fn content_source(
+        view: &RevisionView,
+        project: &NamedNode,
+    ) -> Result<Self> {
+        match view.optional(project, "contentSource").await? {
+            None => Ok(Self::default()),
+            Some(Term::Literal(path)) => {
+                Self::try_new(
+                    &path
+                        .value()
+                        .split('/')
+                        .filter(|part| !matches!(*part, "" | "."))
+                        .collect::<Vec<_>>() // bounded: components of one path.
+                        .join("/"),
+                )
+            },
+            Some(_) => bail!("ga:contentSource must be a literal"),
+        }
+    }
+
+    /// `path` relative to this directory, when it is beneath it.
+    pub fn beneath<'a>(&self, path: &'a str) -> Option<&'a str> {
+        if self.0.is_empty() {
+            return Some(path);
+        }
+        path.strip_prefix(&self.0)?.strip_prefix('/')
+    }
+
+    /// The directory this one is `inner` of; itself when it is not.
+    fn above(&self, inner: &Self) -> Self {
+        match self.0.strip_suffix(&inner.0) {
+            Some("") => Self::default(),
+            Some(outer) if outer.ends_with('/') => {
+                Self(outer.trim_end_matches('/').to_owned())
+            },
+            _ => self.clone(),
+        }
+    }
+
     /// Resolve the relative link `target` from the file at `self`, refusing
     /// any target that leaves the repository.
     fn resolve(&self, target: &str) -> Result<Self> {
@@ -210,6 +251,22 @@ impl SourceLinks {
         )))
     }
 
+    /// The source links for paths relative to the project's source root
+    /// rather than to its `ga:contentSource` beneath it.
+    pub async fn read_from_root(
+        view: &RevisionView,
+        project: &NamedNode,
+    ) -> Result<Option<Self>> {
+        let Some(links) = Self::read(view, project).await? else {
+            return Ok(None);
+        };
+        let pages = RepositoryPath::content_source(view, project).await?;
+        Ok(Some(Self {
+            content: links.content.above(&pages),
+            ..links
+        }))
+    }
+
     /// Links derived from the repository discovery recorded for `project`.
     async fn discovered(
         view: &RevisionView,
@@ -247,7 +304,7 @@ impl SourceLinks {
             .await?
         {
             Some(Term::Literal(path)) => RepositoryPath::try_new(path.value())?,
-            _ => RepositoryPath::default(),
+            _ => RepositoryPath::content_source(view, project).await?,
         };
         Ok(Some(Self::new(
             SourceLinkBase::try_new(browse.as_str())?,
@@ -306,6 +363,26 @@ mod tests {
             CommitId::try_new(COMMIT).unwrap(),
             RepositoryPath::try_new(content).unwrap(),
         )
+    }
+
+    #[test]
+    fn a_content_directory_is_told_apart_from_the_source_root() {
+        let path = |value| RepositoryPath::try_new(value).unwrap();
+        for (content, pages, root) in [
+            ("docs", "docs", ""),
+            ("site/docs", "docs", "site"),
+            ("docs", "", "docs"),
+            ("mydocs", "docs", "mydocs"),
+            ("", "", ""),
+        ] {
+            assert_eq!(path(content).above(&path(pages)), path(root));
+        }
+        assert_eq!(
+            path("docs").beneath("docs/a/b.md"),
+            Some("a/b.md")
+        );
+        assert_eq!(path("docs").beneath("docsets/a.md"), None);
+        assert_eq!(path("").beneath("a.md"), Some("a.md"));
     }
 
     #[test]

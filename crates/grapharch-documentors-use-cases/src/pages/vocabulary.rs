@@ -1,4 +1,5 @@
-//! The terms of use cases, stories and what they refer to.
+//! The terms of use cases, stories and what they refer to, as the current
+//! EKGF ontologies name them.
 pub(super) const RDF_TYPE: &str = grapharch_core::namespace::RDF_TYPE;
 
 macro_rules! terms {
@@ -10,54 +11,45 @@ macro_rules! terms {
 }
 
 terms! {
-    API_SLUG = "https://ekgf.org/ontology/api#" "slug";
-    ANNOTATION_SLUG = "https://ekgf.org/ontology/annotation#" "slug";
+    SLUG = "https://ekgf.org/ontology/annotation#" "slug";
     UC_STEREOTYPE = "https://ekgf.org/ontology/use-case#" "hasStereoType";
-    UC_PART_OF = "https://ekgf.org/ontology/use-case#" "isPartOf";
-    UC_USED_BY = "https://ekgf.org/ontology/use-case#" "isUsedIn";
-    UC_OUTCOME = "https://ekgf.org/ontology/use-case#" "hasOutcome";
-    UC_OUTCOME_LINK = "https://ekgf.org/ontology/use-case#" "outcomeLink";
-    UC_PERSONA = "https://ekgf.org/ontology/use-case#" "involvesPersona";
-    UC_INVOLVED_IN =
-        "https://ekgf.org/ontology/use-case#" "isInvolvedInUseCase";
-    UC_CONCEPT = "https://ekgf.org/ontology/use-case#" "usesConcept";
-    UC_CONCEPT_OF = "https://ekgf.org/ontology/use-case#" "isUsedInUseCase";
-    UC_OWNS = "https://ekgf.org/ontology/use-case#" "ownsConceptSet";
+    UC_PART_OF = "https://ekgf.org/ontology/use-case#" "partOf";
     UC_USED_IN = "https://ekgf.org/ontology/use-case#" "usedIn";
-    UC_LIFECYCLE_STATE =
-        "https://ekgf.org/ontology/use-case#" "hasLifecycleState";
-    UC_LIFECYCLE_PHASE = "https://ekgf.org/ontology/use-case#" "lifecyclePhase";
-    UC_LIFECYCLE_ORDER = "https://ekgf.org/ontology/use-case#" "lifecycleOrder";
-    STORY_STEREOTYPE = "https://ekgf.org/ontology/story#" "hasStereoType";
-    STORY_PERSONA = "https://ekgf.org/ontology/story#" "hasPersona";
-    STORY_OUTCOME = "https://ekgf.org/ontology/story#" "hasOutcome";
-    STORY_CONTRIBUTES = "https://ekgf.org/ontology/story#" "contributesTo";
-    STORY_INPUT = "https://ekgf.org/ontology/story#" "hasInput";
-    STORY_OUTPUT = "https://ekgf.org/ontology/story#" "hasOutput";
-    STORY_USAGE = "https://ekgf.org/ontology/story#" "hasConceptUsage";
-    STORY_IN_CONCEPT = "https://ekgf.org/ontology/story#" "hasInputConcept";
-    STORY_OUT_CONCEPT = "https://ekgf.org/ontology/story#" "hasOutputConcept";
-    STORY_IMPLEMENTED_BY = "https://ekgf.org/ontology/story#" "implementedBy";
-    STORY_IMPLEMENTS = "https://ekgf.org/ontology/story#" "implementationOf";
-    STORY_PROVIDED_BY = "https://ekgf.org/ontology/story#" "providedBy";
-    QUERY_FLAVOR = "https://ekgf.org/ontology/story-impl-sparql#" "flavor";
-    PREFERRED_TERM = "https://ekgf.org/ontology/concept#" "preferredTerm";
-    HAS_TERM = "https://ekgf.org/ontology/concept#" "hasTerm";
-    CONCEPT = "https://ekgf.org/ontology/concept#" "hasConcept";
-    HAS_SCENARIO =
-        "https://ekgf.org/ontology/specification-by-example/" "hasScenario";
-    GIVEN = "https://ekgf.org/ontology/specification-by-example/" "given";
-    WHEN = "https://ekgf.org/ontology/specification-by-example/" "when";
-    THEN = "https://ekgf.org/ontology/specification-by-example/" "then";
-    CONCEPT_VALUE =
-        "https://ekgf.org/ontology/specification-by-example/" "conceptValue";
-    KEY = "https://ekgf.org/ontology/specification-by-example/" "key";
-    VALUE = "https://ekgf.org/ontology/specification-by-example/" "value";
-    SCENARIO_DATASET =
-        "https://ekgf.org/ontology/specification-by-example/" "dataset";
+    HAS_OUTCOME = "https://ekgf.org/ontology/outcome#" "hasOutcome";
     OUTCOME_USE_CASE = "https://ekgf.org/ontology/outcome#" "useCase";
     OUTCOME_TARGET = "https://ekgf.org/ontology/outcome#" "targetOutcome";
-    STATUS = "https://ekgf.org/ontology/sdlc#" "status";
+    PERSONA_INVOLVED = "https://ekgf.org/ontology/persona#" "involvedInUseCase";
+    PERSONA_PART_OF = "https://ekgf.org/ontology/persona#" "partOfUseCase";
+    INVOLVEMENT_USE_CASE = "https://ekgf.org/ontology/persona#" "useCase";
+    INVOLVED_PERSONA = "https://ekgf.org/ontology/persona#" "involvedPersona";
+    CONCEPT_USED_IN = "https://ekgf.org/ontology/concept#" "usedInUseCase";
+    OWNS_CONCEPTS = "https://ekgf.org/ontology/concept#" "ownsConceptSet";
+    STORY_PART_OF = "https://ekgf.org/ontology/story#" "partOfUseCase";
+    STORY_STEREOTYPE = "https://ekgf.org/ontology/story#" "hasStereoType";
+    STORY_PERSONA = "https://ekgf.org/ontology/story#" "playedBy";
+    STORY_CONTRIBUTES = "https://ekgf.org/ontology/story#" "contributesTo";
+    STORY_INPUT = "https://ekgf.org/ontology/story#" "hasInputConcept";
+    STORY_OUTPUT = "https://ekgf.org/ontology/story#" "hasOutputConcept";
+    STORY_MANDATORY = "https://ekgf.org/ontology/story#" "isMandatory";
+    STORY_IMPLEMENTED_BY = "https://ekgf.org/ontology/story#" "implementedBy";
+    STORY_PROVIDED_BY = "https://ekgf.org/ontology/story#" "providedBy";
+    QUERY_FLAVOR = "https://ekgf.org/ontology/story-impl-sparql#" "flavor";
+    BUSINESS_TERM =
+        "https://ekgf.org/ontology/concept#" "preferredBusinessTerm";
+    PREFERRED_MANIFESTATION =
+        "https://ekgf.org/ontology/concept#" "preferredManifestation";
+    MANIFESTATION = "https://ekgf.org/ontology/concept#" "hasManifestation";
+    CONCEPT = "https://ekgf.org/ontology/concept#" "hasConcept";
+    HAS_SCENARIO =
+        "https://ekgf.org/ontology/specification-by-example#" "hasScenario";
+    GIVEN = "https://ekgf.org/ontology/specification-by-example#" "given";
+    WHEN = "https://ekgf.org/ontology/specification-by-example#" "when";
+    THEN = "https://ekgf.org/ontology/specification-by-example#" "then";
+    CONCEPT_VALUE =
+        "https://ekgf.org/ontology/specification-by-example#" "conceptValue";
+    VALUE = "https://ekgf.org/ontology/specification-by-example#" "value";
+    SCENARIO_DATASET =
+        "https://ekgf.org/ontology/specification-by-example#" "dataset";
     IN_STATE = "https://ekgf.org/ontology/lifecycle#" "inState";
     CURRENT_STATE = "https://ekgf.org/ontology/lifecycle#" "currentState";
     PHASE = "https://ekgf.org/ontology/lifecycle#" "phase";
@@ -74,32 +66,27 @@ pub(super) const QUERY_TEXT: &str =
     "https://ekgf.org/ontology/story-impl-sparql#sparql";
 
 pub(super) const USE_CASE: &str = "https://ekgf.org/ontology/use-case#UseCase";
+pub(super) const STEREOTYPE: &str =
+    "https://ekgf.org/ontology/use-case#UseCaseStereoType";
 pub(super) const STORY: &str = "https://ekgf.org/ontology/story#Story";
 pub(super) const WORKFLOW: &str =
     "https://ekgf.org/ontology/story#WorkflowImplementation";
-const LIFECYCLE_STATE: &str = "https://ekgf.org/ontology/lifecycle#State";
-const LEGACY_STATE: &str = "https://ekgf.org/ontology/use-case#LifecycleState";
-pub(super) const STATES: [&str; 2] = [LIFECYCLE_STATE, LEGACY_STATE];
-pub(super) const DATASETS: [&str; 2] = [
-    "http://www.w3.org/ns/dcat#Dataset",
-    "https://ekgf.org/ontology/dataset/Dataset",
-];
+pub(super) const LIFECYCLE_STATE: &str =
+    "https://ekgf.org/ontology/lifecycle#State";
+pub(super) const DATASET: &str = "http://www.w3.org/ns/dcat#Dataset";
+pub(super) const DATA_ELEMENT: &str =
+    "https://ekgf.org/ontology/concept#DataElementConcept";
 /// The classes whose instances the pages look for.
-pub(super) const CLASSES: [&str; 11] = [
+pub(super) const CLASSES: [&str; 8] = [
     USE_CASE,
+    STEREOTYPE,
     STORY,
     WORKFLOW,
     LIFECYCLE_STATE,
-    LEGACY_STATE,
-    DATASETS[0],
-    DATASETS[1],
-    "https://ekgf.org/ontology/use-case#UseCaseStereoType",
-    "https://ekgf.org/ontology/story#MandatoryParameter",
-    "https://ekgf.org/ontology/story#OptionalParameter",
+    DATASET,
+    DATA_ELEMENT,
     "http://www.w3.org/ns/dx/prof/Profile",
 ];
-pub(super) const MANDATORY: &str = CLASSES[8];
-pub(super) const OPTIONAL: &str = CLASSES[9];
 
 /// Labels, best first.
 pub(super) const LABELS: [&str; 3] = [

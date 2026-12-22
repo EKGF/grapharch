@@ -22,11 +22,11 @@ ex:CustomerInsight a uc:UseCase ;
 ex:CustomerOverview a uc:UseCase ;
     rdfs:label "Customer overview"@en ;
     rdfs:comment "Present a consolidated customer overview."@en ;
-    uc:isPartOf ex:CustomerInsight .
+    uc:partOf ex:CustomerInsight .
 ex:ReferenceInformation a uc:UseCase ;
     rdfs:label "Reference information"@en ;
     rdfs:comment "Supply reusable reference information."@en ;
-    uc:isUsedIn ex:CustomerOverview .
+    uc:usedIn ex:CustomerOverview .
 ```
 
 **Customer overview** belongs to **Customer insight**. **Reference information**
@@ -66,7 +66,30 @@ together:
 The query text becomes the implementation's `story-impl-sparql#sparql`, the
 Markdown text the distribution's `ga:documentText`. A companion is at most
 256 KiB of UTF-8. A Markdown file that is claimed is part of its use case's
-or story's page and is not an ordinary page as well.
+or story's page and is not an ordinary page as well. A link to the file from
+any other page leads to the use case's or story's page, and a link to one of
+its headings to that heading there.
+
+### Which terms are read
+
+The pages read the terms the EKGF ontologies have now:
+
+| Fact | Stated as |
+| --- | --- |
+| the parent of a use case, and use cases it is used in | `uc:partOf`, `uc:usedIn` |
+| the one use case a story belongs to | `story:partOfUseCase`; `uc:usedIn` for others that use it |
+| who a story is for | `story:playedBy` |
+| a persona a use case involves | `persona:involvedInUseCase`, or a `persona:UseCaseInvolvement` |
+| a persona a use case owns | `persona:partOfUseCase` |
+| outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or `story:contributesTo` |
+| inputs and outputs of a story | `story:hasInputConcept` and `story:hasOutputConcept`, each a usage that names its data element with `concept:hasConcept`; an input is optional unless it states `story:isMandatory true` |
+| a data element a use case uses | `concept:usedInUseCase` |
+| the state of a use case or story | `lifecycle:inState` |
+| scenarios | the terms of `specification-by-example#` |
+
+A term these ontologies no longer have, such as `uc:isPartOf` or
+`story:hasPersona`, has no effect. Each file that uses one is reported, with
+the term that replaced it: the first 500 by name, the others as a number.
 
 ### Routes
 
@@ -77,10 +100,10 @@ or story's page and is not an ordinary page as well.
 | one part of it | `/uc/<stereotype>/<use-case>/outcomes/` |
 | a story, with its query | `/uc/<stereotype>/<use-case>/stories/<story>/` |
 
-Each name is the `api:slug`, or is made from the label when there is none. A
-use case without a stereotype is beneath `/uc/use-case/`. When two use cases
-have the same stereotype and slug, the second one, in the order of their IRIs,
-gets a suffix made from its IRI.
+Each name is the `annotation:slug`, or is made from the label when there is
+none, or else from the name in the IRI. A use case without a stereotype is
+beneath `/uc/use-case/`. When two use cases have the same stereotype and slug,
+the second one, in the order of their IRIs, gets a suffix made from its IRI.
 
 ### What a page shows
 
@@ -133,12 +156,15 @@ None of these stops the build.
 | --- | --- |
 | `use-case-without-description`, `story-without-description` | it has no description, or one that only says to-do |
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
+| `use-case-unknown-stereotype` | no collected file describes the stereotype, so its name is made from its IRI |
+| `use-case-retired-term` | a file uses terms the EKGF ontologies no longer have; the issue names each one's replacement |
 | `use-case-slug-collision` | another use case or story has the same route |
 | `use-case-unknown-parent` | it is part of something no collected file defines |
 | `use-case-parent-cycle`, `use-case-several-parents` | one parent is used, so that the tree stays a tree |
 | `use-case-unknown-dependency` | it is used in something no collected file defines |
 | `use-case-without-label` | its name is made from its IRI |
 | `story-without-use-case`, `story-unknown-use-case` | the story has no page, or not in every use case it names |
+| `story-several-use-cases` | it is part of more than one use case; its page is beneath the first |
 | `use-case-document-link` | a link in an embedded text leads to no page or file |
 | `use-case-query-missing` | an implementation names a file that is not there |
 | `use-case-query-unbound` | no implementation names this query |
@@ -181,9 +207,9 @@ pinned collected revision and emits fragments and SVG assets into the KG.
 Renderers read the resolved plan, generated fragments, and retained assets.
 They never reopen the source RDF or invoke Python to draw diagrams.
 
-- `isPartOf` is ownership, with zero or one parent per documented use case.
+- `partOf` is ownership, with zero or one parent per documented use case.
   Multiple independent roots are supported; no synthetic root is added.
-- `isUsedIn` is reuse and may link a reusable use case to multiple consumers.
+- `usedIn` is reuse and may link a reusable use case to multiple consumers.
   It is not converted into ownership.
 - Stereotypes, personas, outcomes, and concepts retain their source identities,
   labels, and supplied descriptions in reference tables.

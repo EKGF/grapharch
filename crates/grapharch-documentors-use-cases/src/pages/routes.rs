@@ -16,7 +16,8 @@ pub(super) const NO_STEREOTYPE: &str = "use-case";
 pub(super) struct Segment(String);
 
 impl Segment {
-    /// The segment `slug` or `title` spells, else one made from the IRI.
+    /// The segment `slug` or `title` spells, else the name in the IRI, else
+    /// one that only identifies the IRI.
     pub(super) fn of(
         slug: Option<&str>,
         title: Option<&str>,
@@ -25,6 +26,7 @@ impl Segment {
         slug.into_iter()
             .chain(title)
             .find_map(Self::spelled)
+            .or_else(|| Self::spelled(&words(local_name(iri)?)))
             .unwrap_or_else(|| Self(digest(iri)))
     }
 
@@ -41,6 +43,38 @@ impl Segment {
     }
 
     pub(super) fn as_str(&self) -> &str { &self.0 }
+}
+
+/// The last part of `iri` when it is a name; an identifier, such as a hash
+/// or a UUID, is not.
+fn local_name(iri: &NamedNode) -> Option<&str> {
+    let name = iri
+        .as_str()
+        .rsplit(['#', '/', ':'])
+        .find(|part| !part.is_empty())?;
+    let hexadecimal = name.len() >= 8 &&
+        name.chars().any(|c| c.is_ascii_digit()) &&
+        name.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+    (!hexadecimal && name.contains(|c: char| c.is_ascii_alphabetic()))
+        .then_some(name)
+}
+
+/// `name` with a space where a new word starts with a capital letter.
+fn words(name: &str) -> String {
+    let characters: Vec<char> = name.chars().collect(); // bounded: one IRI.
+    let mut words = String::new();
+    for (index, character) in characters.iter().enumerate() {
+        if index > 0 && character.is_uppercase() {
+            let next_is_lower =
+                characters.get(index + 1).is_some_and(|c| c.is_lowercase());
+            let previous = characters[index - 1];
+            if !previous.is_uppercase() || next_is_lower {
+                words.push(' ');
+            }
+        }
+        words.push(*character);
+    }
+    words
 }
 
 /// Eight hexadecimal digits that identify `iri`.
@@ -107,7 +141,35 @@ mod tests {
             Segment::of(None, Some("Quay & crane"), &iri("x")).as_str(),
             "quay-crane"
         );
-        assert_eq!(segment("港").as_str().len(), 8);
+        // The IRI's own name comes before a hash of it.
+        for (iri, spelled) in [
+            (
+                "https://harbour.example/id/LoadingArea",
+                "loading-area",
+            ),
+            (
+                "https://harbour.example/ontology#KYCCheck2",
+                "kyc-check2",
+            ),
+            ("urn:harbour:tide-tables", "tide-tables"),
+        ] {
+            let iri = NamedNode::new_unchecked(iri);
+            assert_eq!(
+                Segment::of(None, Some("港"), &iri).as_str(),
+                spelled
+            );
+        }
+        for iri in [
+            "https://harbour.example/id/3f2a9c1e-77aa-4b1e-9d1c-0a1b2c3d4e5f",
+            "https://harbour.example/id/1234",
+            "https://harbour.example/id/港",
+        ] {
+            let iri = NamedNode::new_unchecked(iri);
+            assert_eq!(
+                Segment::of(None, None, &iri).as_str(),
+                digest(&iri)
+            );
+        }
         let mut segments = Segments::default();
         assert_eq!(
             segments.assign(segment("berth"), &iri("a")),

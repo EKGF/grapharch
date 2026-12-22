@@ -1,8 +1,8 @@
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
-@prefix api: <https://ekgf.org/ontology/api#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 <https://harbour.example/id/stereotype-area> a uc:UseCaseStereoType ;
-  api:slug "area" ; rdfs:label "Area" .
+  annotation:slug "area" ; rdfs:label "Area" .
 <https://harbour.example/id/stereotype-service> a uc:UseCaseStereoType ;
-  api:slug "service" ; rdfs:label "Service" .
+  annotation:slug "service" ; rdfs:label "Service" .

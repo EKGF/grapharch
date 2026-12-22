@@ -206,8 +206,10 @@ pub async fn document(
         .await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let mut index = Index::default();
-    let links =
-        grapharch_core::source_link::SourceLinks::read(&view, project).await?;
+    let links = grapharch_core::source_link::SourceLinks::read_from_root(
+        &view, project,
+    )
+    .await?;
     read::rust(&view, &mut index).await?;
     read::python(&view, project, &mut index).await?;
     index.label_roots()?;

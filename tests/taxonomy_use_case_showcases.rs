@@ -206,9 +206,9 @@ async fn semantic_showcases_render_from_restored_kg_after_deleting_sources()
 async fn use_case_ownership_cycles_and_dangling_links_fail_before_publication()
 -> Result<()> {
     for assertion in [
-        "ex:CustomerInsight uc:isPartOf ex:CheckIdentity .",
-        "ex:CustomerInsight uc:isPartOf ex:Missing .",
-        "ex:CheckIdentity uc:isPartOf ex:CustomerOverview .",
+        "ex:CustomerInsight uc:partOf ex:CheckIdentity .",
+        "ex:CustomerInsight uc:partOf ex:Missing .",
+        "ex:CheckIdentity uc:partOf ex:CustomerOverview .",
     ] {
         let temp = tempfile::tempdir()?;
         async_fs_io::copy(
@@ -260,8 +260,8 @@ async fn removed_use_cases_retire_generated_fragments_and_assets() -> Result<()>
         &path,
         (format!(
             "{parent}\n<urn:child> a uc:UseCase;rdfs:label \
-             \"Child\"@en;rdfs:comment \"A child.\"@en;uc:isPartOf \
-             <urn:parent> ."
+             \"Child\"@en;rdfs:comment \"A child.\"@en;uc:partOf <urn:parent> \
+             ."
         ))
         .as_ref(),
     )

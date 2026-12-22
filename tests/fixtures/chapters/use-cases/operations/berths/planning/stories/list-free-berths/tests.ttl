@@ -1,4 +1,4 @@
-@prefix sbe: <https://ekgf.org/ontology/specification-by-example/> .
+@prefix sbe: <https://ekgf.org/ontology/specification-by-example#> .
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix concept: <https://ekgf.org/ontology/concept#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -8,5 +8,6 @@
   sbe:given [ a sbe:State ; sbe:dataset <https://harbour.example/id/quay-data> ] ;
   sbe:when [ a sbe:StoryRequest ; sbe:conceptValue [
     concept:hasConcept <https://harbour.example/id/vessel-name> ; sbe:value "Aurora" ] ] ;
-  sbe:then [ a sbe:StoryRequest ; sbe:conceptValue [ sbe:key "berth" ; sbe:value "North 3" ] ] ] .
+  sbe:then [ a sbe:StoryRequest ; sbe:conceptValue [
+    concept:hasConcept <https://harbour.example/id/berth-name> ; sbe:value "North 3" ] ] ] .
 <https://harbour.example/id/quay-data> rdfs:label "Quay example data" .

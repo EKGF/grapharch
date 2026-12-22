@@ -24,11 +24,7 @@ pub(crate) fn is_story(iri: &str) -> bool {
 }
 
 pub(crate) fn is_slug(iri: &str) -> bool {
-    matches!(
-        iri,
-        "https://ekgf.org/ontology/api#slug" |
-            "https://ekgf.org/ontology/annotation#slug"
-    )
+    iri == "https://ekgf.org/ontology/annotation#slug"
 }
 
 pub(crate) fn is_file_name(iri: &str) -> bool {

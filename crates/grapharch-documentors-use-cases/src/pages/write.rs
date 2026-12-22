@@ -10,6 +10,7 @@ use {
         part::{Part, Rail},
         printed::PrintedUseCases,
         quality::{Quality, described},
+        retired,
         routes::ROOT,
         site::Site,
         story::StoryBody,
@@ -49,6 +50,7 @@ pub async fn document(
     }
     let project = NamedNode::new(project)?;
     let mut issues = Issues::default();
+    retired::report(&view, &project, &mut issues).await?;
     let facts = Facts::read(&view).await?;
     let model = Model::new(&facts, &mut issues)?;
     if model.cases.is_empty() {

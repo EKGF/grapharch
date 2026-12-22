@@ -5,12 +5,11 @@ use {
         issues::{Issues, Problem},
         routes::{NO_STEREOTYPE, ROOT, Segment, Segments},
         vocabulary::{
-            ANNOTATION_SLUG,
-            API_SLUG,
+            SLUG,
             STORY,
+            STORY_PART_OF,
             UC_PART_OF,
             UC_STEREOTYPE,
-            UC_USED_BY,
             UC_USED_IN,
             USE_CASE,
         },
@@ -46,7 +45,7 @@ pub(super) struct Story {
     pub(super) title:     String,
     pub(super) route:     String,
     pub(super) use_case:  NamedNode,
-    /// Every use case that uses it, the first one its home.
+    /// The use case it is part of, then the others it is used in.
     pub(super) use_cases: Vec<NamedNode>,
 }
 
@@ -55,7 +54,7 @@ pub(super) struct Model {
     pub(super) cases:     BTreeMap<NamedNode, UseCase>,
     // bounded: MAX_STORIES.
     pub(super) stories:   BTreeMap<NamedNode, Story>,
-    /// Stories no use case of the website uses.
+    /// Stories that are part of no use case of the website.
     pub(super) unclaimed: Vec<NamedNode>,
     /// Use cases that are part of no other, by title.
     pub(super) roots:     Vec<NamedNode>,
@@ -84,6 +83,7 @@ impl Model {
             let case = Self::case(facts, issues, &mut segments, &known, iri);
             model.cases.insert((*iri).clone(), case);
         }
+        model.check_stereotypes(facts, issues);
         model.break_cycles(issues);
         model.connect();
         model.read_stories(facts, issues)?;
@@ -141,7 +141,7 @@ impl Model {
                 ),
             );
         }
-        for user in facts.nodes(iri, UC_USED_BY) {
+        for user in facts.nodes(iri, UC_USED_IN) {
             if !known.contains(user) {
                 issues.add(
                     Problem::UnknownUser,
@@ -200,6 +200,31 @@ impl Model {
             also_in,
             children: Vec::new(),
             stories: Vec::new(),
+        }
+    }
+
+    /// Report each stereotype no collected file describes, which leaves the
+    /// use cases that have it with only the name in its IRI.
+    fn check_stereotypes(&self, facts: &Facts, issues: &mut Issues) {
+        let mut unknown: BTreeMap<&NamedNode, usize> = BTreeMap::new(); // bounded: MAX_CASES.
+        for iri in self.cases.keys() {
+            if let Some(stereotype) = facts.nodes(iri, UC_STEREOTYPE).next() &&
+                !facts.describes(stereotype)
+            {
+                *unknown.entry(stereotype).or_default() += 1;
+            }
+        }
+        for (stereotype, count) in unknown {
+            issues.add(
+                Problem::UnknownStereotype,
+                stereotype,
+                format!(
+                    "{count} use case{} the stereotype {}, which no collected \
+                     file describes",
+                    if count == 1 { " has" } else { "s have" },
+                    stereotype.as_str()
+                ),
+            );
         }
     }
 
@@ -282,26 +307,52 @@ impl Model {
         let mut segments: BTreeMap<NamedNode, Segments> = BTreeMap::new(); // bounded: MAX_CASES.
         for (title, iri) in &stories {
             let mut use_cases = Vec::new(); // bounded: MAX_CASES.
-            for case in facts.nodes(iri, UC_USED_IN) {
+            let homes = facts.nodes(iri, STORY_PART_OF);
+            for case in homes.chain(facts.nodes(iri, UC_USED_IN)) {
                 if self.cases.contains_key(case) {
-                    use_cases.push(case.clone());
+                    if !use_cases.contains(case) {
+                        use_cases.push(case.clone());
+                    }
                 } else {
                     issues.add(
                         Problem::UnknownStoryUseCase,
                         iri,
                         format!(
-                            "story {title:?} is used in {case}, which no \
-                             collected file defines as a use case"
+                            "story {title:?} names {case}, which no collected \
+                             file defines as a use case"
                         ),
                     );
                 }
             }
-            let Some(home) = use_cases.first().cloned() else {
+            let mut homes = facts
+                .nodes(iri, STORY_PART_OF)
+                .filter(|case| self.cases.contains_key(*case));
+            let home = homes.next().cloned();
+            if homes.next().is_some() {
                 issues.add(
-                    Problem::StoryWithoutUseCase,
+                    Problem::StorySeveralUseCases,
                     iri,
-                    format!("story {title:?} belongs to no use case"),
+                    format!(
+                        "story {title:?} is part of several use cases; its \
+                         page is beneath the first"
+                    ),
                 );
+            }
+            let Some(home) = home else {
+                issues.add(Problem::StoryWithoutUseCase, iri, match use_cases
+                    .first()
+                {
+                    Some(case) => {
+                        format!(
+                            "story {title:?} is used in {:?} but does not say \
+                             which use case it is part of",
+                            facts.title(case)
+                        )
+                    },
+                    None => {
+                        format!("story {title:?} is part of no use case")
+                    },
+                });
                 self.unclaimed.push((*iri).clone());
                 continue;
             };
@@ -365,8 +416,5 @@ impl Model {
 
 /// The slug a resource states, the first in value order.
 fn slug<'a>(facts: &'a Facts, iri: &NamedNode) -> Option<&'a str> {
-    [API_SLUG, ANNOTATION_SLUG]
-        .iter()
-        .find_map(|property| facts.literals(iri, property).next())
-        .map(oxrdf::Literal::value)
+    facts.literals(iri, SLUG).next().map(oxrdf::Literal::value)
 }

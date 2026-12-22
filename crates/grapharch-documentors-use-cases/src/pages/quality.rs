@@ -104,7 +104,9 @@ impl Quality {
                 own(
                     "Involves a persona",
                     "The use case or one of its stories",
-                    !contents.personas.is_empty(),
+                    contents.personas.values().any(|stated| {
+                        stated.by_case || !stated.stories.is_empty()
+                    }),
                 ),
                 each(
                     "Is described",

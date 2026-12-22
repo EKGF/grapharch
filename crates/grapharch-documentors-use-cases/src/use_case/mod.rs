@@ -204,7 +204,7 @@ impl Documentor for UseCaseDocumentor {
                 );
                 for related in &related_resources {
                     body.push_str(&format!(
-                        "| `ekg-use-case:{}` | **{}** — {} (`{}`) |\n",
+                        "| `{}` | **{}** — {} (`{}`) |\n",
                         related.predicate,
                         escape(&related.label),
                         escape(&related.description),
