@@ -88,7 +88,8 @@ Every page of a use case has the same rail: Overview, Lifecycle, Outcomes,
 Personas, Stories, Scenarios, Data Elements, Workflows, Datasets, Ownership,
 Profiles, Dependencies and Quality, each with its number. A part with nothing
 in it shows 0 and has no page. The rail is a column beside the content in a
-wide window and a strip that scrolls sideways in a narrow one.
+wide window and a strip that scrolls sideways in a narrow one, with an arrow
+on each side where more parts follow.
 
 The overview draws the use case's place in the tree: its ancestors, its
 siblings, and two levels beneath it, each a link. At most 12 siblings, 10

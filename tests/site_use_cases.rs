@@ -130,6 +130,12 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         ".railed-frame{grid-template-columns:13.5rem \
          minmax(0,1fr);gap:2.75rem;align-items:baseline}"
     ));
+    // The page has no outline, so its content takes that column too.
+    assert!(texts(&berths, ".page-outline").is_empty());
+    assert!(style.contains(
+        ".site-layout:has(>.site-navigation):not(:has(>.page-outline)):\
+         has(>main>article>.railed)>main{grid-column:2/-1}"
+    ));
     // A part with nothing in it is stated, and leads nowhere.
     assert_eq!(texts(&berths, ".page-rail li > span").len(), 6);
     assert!(!site.join("uc/area/berths/personas").exists());
