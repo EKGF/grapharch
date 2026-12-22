@@ -50,7 +50,7 @@ pub(super) struct RdfPage {
     bytes:           usize,
     // bounded: the subjects of one RDF source.
     omitted:         Vec<NamedNode>,
-    /// The first limit that left a subject out.
+    /// The limit that decides how many subjects are shown.
     limit:           Option<SubjectLimit>,
 }
 
@@ -89,7 +89,8 @@ impl RdfPage {
     ) -> Option<NamedNode> {
         let last = self.shown.pop()?;
         self.bytes -= last.bytes;
-        self.limit.get_or_insert(limit);
+        // The latest limit leaves the least room, so it decides the count.
+        self.limit = Some(limit);
         self.omitted.push(last.subject.clone());
         Some(last.subject)
     }

@@ -229,6 +229,7 @@ mod tests {
             RdfPage,
             RdfPageLimits,
             ShownSubject,
+            SiteIssue,
             SubjectLimit,
         },
         crate::app::quick_build::page_measure::Measure,
@@ -315,5 +316,30 @@ mod tests {
         // The last page gives the room.
         assert_eq!((changed[0].0, changed[0].1.len()), (1, 2));
         assert!(pages[1].issue().is_some());
+    }
+
+    #[test]
+    fn a_page_names_the_limit_that_decides_what_it_shows() {
+        let capacity = PublicationCapacity {
+            entries: 1,
+            ..PublicationCapacity::default()
+        };
+        let mut pages = [page("a", 0)];
+        for number in 0..3 {
+            pages[0]
+                .show(ShownSubject { instance: false, ..subject(number, 1) });
+        }
+        pages[0].leave_out(
+            SubjectLimit::PageSubjects,
+            std::iter::once(NamedNode::new_unchecked("urn:berth:3")),
+        );
+        RdfPageLimits::fit(&mut pages, &PageMeasures::default(), capacity);
+        assert!(matches!(
+            pages[0].issue(),
+            Some(SiteIssue::OmittedSubjects {
+                limit: SubjectLimit::Website,
+                ..
+            })
+        ));
     }
 }
