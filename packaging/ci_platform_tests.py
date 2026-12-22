@@ -1,6 +1,6 @@
 """Run the Windows and macOS test suite: unit tests plus the integration suites
 whose behaviour depends on the platform (Git checkouts and line endings, paths,
-the CLI, PDFs and images). Linux runs every integration suite."""
+the CLI, file watching, PDFs and images). Linux runs every integration suite."""
 import subprocess
 import sys
 
@@ -16,6 +16,7 @@ PLATFORM_TESTS = (
     'quick_build',
     'publication_cli',
     'cli_command_layout',
+    'serve',
     'build_identity',
     'hosting_package',
     'root_relative_images',
