@@ -43,7 +43,8 @@ async fn plans_declaring(
         "urn:example:intro-fragment",
         "https://ekgf.org/ontology/grapharch#body",
         Literal::new_simple_literal(body).into(),
-    )?;
+    )
+    .await?;
     let titles = "\n@prefix dct: <http://purl.org/dc/terms/> . \
                   ex:ontology-project dct:title \"Documentation graph\" . \
                   ex:spec dct:title \"Specification\" . ex:pdf dct:title \

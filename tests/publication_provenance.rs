@@ -1,3 +1,7 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 #[path = "support/definitions.rs"]
 mod definitions;
 
@@ -71,7 +75,8 @@ async fn render(
         definitions::iri(&format!(
             "https://ekgf.org/ontology/grapharch#{renderer}"
         ))?,
-    )?;
+    )
+    .await?;
     async_fs_io::write_bytes(&path, (format!("{fixture}\n{evidence}\n<urn:documented-repo> a <https://schema.org/SoftwareSourceCode> ; <https://schema.org/codeRepository> <https://example.org/not-a-build-source> ; <http://www.w3.org/ns/prov#hadMember> <urn:not-a-build-commit> .")).as_ref()).await?;
     let (dataset, _) = showcases::specification(&path).await?;
     if !evidence.is_empty() {
@@ -83,9 +88,7 @@ async fn render(
                 "fixture-commit",
             )
             .await?;
-        let quads = oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-            .for_slice(evidence.as_bytes())
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let quads = turtle::quads(evidence).await?;
         attempt.push(quads).await?;
         attempt.complete().await?;
     }

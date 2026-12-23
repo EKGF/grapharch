@@ -1,3 +1,7 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 use {
     anyhow::Result,
     grapharch::{
@@ -400,20 +404,18 @@ async fn family_accepts_native_rdfxml_and_namespace_hints_without_parsing_xml_ca
     Ok(())
 }
 
-#[test]
-fn offline_family_example_uses_the_registered_family_name() -> Result<()> {
+#[tokio::test]
+async fn offline_family_example_uses_the_registered_family_name() -> Result<()>
+{
     use oxrdf::Term;
-    let titles = oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-        .for_reader(
-            include_bytes!("../examples/ekg-ontologies/project.ttl").as_slice(),
-        )
-        .collect::<std::result::Result<Vec<_>, _>>()?
-        .into_iter()
-        .filter(|quad| {
-            quad.predicate.as_str() == "http://purl.org/dc/terms/title"
-        })
-        .map(|quad| quad.object)
-        .collect::<Vec<_>>();
+    let titles = turtle::quads(include_bytes!(
+        "../examples/ekg-ontologies/project.ttl"
+    ))
+    .await?
+    .into_iter()
+    .filter(|quad| quad.predicate.as_str() == "http://purl.org/dc/terms/title")
+    .map(|quad| quad.object)
+    .collect::<Vec<_>>();
     assert_eq!(titles.len(), 2);
     assert!(titles.iter().all(|title| matches!(title, Term::Literal(value) if value.value() == "EKGF Ontologies")));
     Ok(())

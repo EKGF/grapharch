@@ -1,4 +1,8 @@
 //! The vocabulary is the public contract for both authored and exported RDF.
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 #[path = "support/family_repository.rs"]
 mod family_repository;
 #[path = "support/revision_fixture.rs"]
@@ -6,17 +10,18 @@ mod revision_fixture;
 
 use {
     anyhow::Result,
-    oxigraph::{io::RdfFormat, sparql::QueryResults, store::Store},
+    oxigraph::{sparql::QueryResults, store::Store},
     regex::Regex,
     std::{collections::BTreeSet, path::Path},
 };
 
-fn ontology() -> Result<Store> {
+async fn ontology() -> Result<Store> {
     let store = Store::new()?;
-    store.load_from_reader(
-        RdfFormat::Turtle,
-        include_bytes!("../docs/other/ontology/publication.ttl").as_slice(),
-    )?;
+    turtle::load(
+        &store,
+        include_bytes!("../docs/other/ontology/publication.ttl"),
+    )
+    .await?;
     for catalogue in [
         include_bytes!("../docs/other/ontology/reasoning.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/issue-kinds.ttl").as_slice(),
@@ -40,7 +45,7 @@ fn ontology() -> Result<Store> {
         include_bytes!("../docs/other/ontology/use-cases.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/vendoring.ttl").as_slice(),
     ] {
-        store.load_from_reader(RdfFormat::Turtle, catalogue)?;
+        turtle::load(&store, catalogue).await?;
     }
     Ok(store)
 }
@@ -56,19 +61,19 @@ fn ask(store: &Store, pattern: &str) -> Result<bool> {
     Ok(value)
 }
 
-#[test]
-fn ontology_version_tracks_the_application_release() -> Result<()> {
+#[tokio::test]
+async fn ontology_version_tracks_the_application_release() -> Result<()> {
     let release = env!("CARGO_PKG_VERSION");
-    assert!(ask(&ontology()?, &format!(
+    assert!(ask(&ontology().await?, &format!(
         "<https://ekgf.org/ontology/grapharch> owl:versionIRI <https://ekgf.org/ontology/grapharch/{release}> ; owl:versionInfo ?status . FILTER(STRSTARTS(STR(?status), '{release} '))"
     ))?, "ontology version metadata must track Cargo.toml, including its draft status");
     Ok(())
 }
 
-#[test]
-fn publishing_authorities_reuse_the_imported_governance_class_directly()
+#[tokio::test]
+async fn publishing_authorities_reuse_the_imported_governance_class_directly()
 -> Result<()> {
-    let store = ontology()?;
+    let store = ontology().await?;
     assert!(
         !ask(&store, "ga:Authority ?predicate ?object")?,
         "GraphArch must not declare a duplicate Authority class or \
@@ -80,11 +85,11 @@ fn publishing_authorities_reuse_the_imported_governance_class_directly()
         !ask(&store, "?subject ?predicate ga:Authority")?,
         "ontology properties must refer directly to the imported class"
     );
-    store.load_from_reader(
-        RdfFormat::Turtle,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl")
-            .as_slice(),
-    )?;
+    turtle::load(
+        &store,
+        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+    )
+    .await?;
     assert!(ask(&store, "ga:AuthorityShape <http://www.w3.org/ns/shacl#targetClass> <https://ekgf.org/ontology/artifact-governance#Authority>")?);
     assert!(ask(&store, "?shape <http://www.w3.org/ns/shacl#path> ga:publisher ; <http://www.w3.org/ns/shacl#class> <https://ekgf.org/ontology/artifact-governance#Authority>")?);
     assert!(
@@ -94,30 +99,30 @@ fn publishing_authorities_reuse_the_imported_governance_class_directly()
     Ok(())
 }
 
-#[test]
-fn git_revision_hint_has_public_metadata_and_collector_constraints()
+#[tokio::test]
+async fn git_revision_hint_has_public_metadata_and_collector_constraints()
 -> Result<()> {
-    let store = ontology()?;
+    let store = ontology().await?;
     assert!(ask(&store, "ga:gitRef a owl:DatatypeProperty ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; rdfs:domain/owl:unionOf/<http://www.w3.org/1999/02/22-rdf-syntax-ns#rest>*/<http://www.w3.org/1999/02/22-rdf-syntax-ns#first> ga:CollectorUse, ga:Showcase ; rdfs:range <http://www.w3.org/2001/XMLSchema#string> ; rdfs:label ?label ; skos:definition ?definition ; dct:description ?definition ; skos:example ?example . FILTER(lang(?label) = 'en' && lang(?definition) = 'en' && STRLEN(STR(?definition)) > 40 && CONTAINS(STR(?example), 'HEAD'))")?, "the Git revision hint needs a complete source-owned vocabulary definition");
-    store.load_from_reader(
-        RdfFormat::Turtle,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl")
-            .as_slice(),
-    )?;
+    turtle::load(
+        &store,
+        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+    )
+    .await?;
     assert!(ask(&store, "ga:CollectorUseShape <http://www.w3.org/ns/shacl#property> ?shape . ?shape <http://www.w3.org/ns/shacl#path> ga:gitRef ; <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> ; <http://www.w3.org/ns/shacl#minLength> 1 ; <http://www.w3.org/ns/shacl#maxCount> 1")?, "CollectorShape must constrain optional Git revision hints");
     assert!(ask(&store, "ga:CollectorUseShape <http://www.w3.org/ns/shacl#or> ?choices . ?choices <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest>*/<http://www.w3.org/1999/02/22-rdf-syntax-ns#first> ?choice . ?choice <http://www.w3.org/ns/shacl#property> ?ref, ?path . ?ref <http://www.w3.org/ns/shacl#path> ga:gitRef ; <http://www.w3.org/ns/shacl#minCount> 1 . ?path <http://www.w3.org/ns/shacl#path> ga:sourcePath ; <http://www.w3.org/ns/shacl#minCount> 1")?, "configured Git RDF files require a revision and source path");
     Ok(())
 }
 
-#[test]
-fn fragment_contributing_collector_uses_require_a_scope_inclusion() -> Result<()>
-{
-    let store = ontology()?;
-    store.load_from_reader(
-        RdfFormat::Turtle,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl")
-            .as_slice(),
-    )?;
+#[tokio::test]
+async fn fragment_contributing_collector_uses_require_a_scope_inclusion()
+-> Result<()> {
+    let store = ontology().await?;
+    turtle::load(
+        &store,
+        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+    )
+    .await?;
     let choice = "ga:IncludedInFragmentShape <http://www.w3.org/ns/shacl#targetClass> ga:CollectorUse ; <http://www.w3.org/ns/shacl#xone> ?choices . ?choices <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest>*/<http://www.w3.org/1999/02/22-rdf-syntax-ns#first> ?choice . ?choice <http://www.w3.org/ns/shacl#property> ?fragment, ?inclusion . ?fragment <http://www.w3.org/ns/shacl#path> ga:fragment ; <http://www.w3.org/ns/shacl#maxCount> ?fragments . ?inclusion <http://www.w3.org/ns/shacl#path> ga:includedIn";
     assert!(
         ask(&store, &format!("{choice} ; <http://www.w3.org/ns/shacl#minCount> 1 . ?fragment <http://www.w3.org/ns/shacl#minCount> 1"))?,
@@ -136,9 +141,10 @@ fn fragment_contributing_collector_uses_require_a_scope_inclusion() -> Result<()
     Ok(())
 }
 
-#[test]
-fn ontology_has_publication_metadata_and_human_definitions() -> Result<()> {
-    let store = ontology()?;
+#[tokio::test]
+async fn ontology_has_publication_metadata_and_human_definitions() -> Result<()>
+{
+    let store = ontology().await?;
     assert!(ask(
         &store,
         "<https://ekgf.org/ontology/grapharch> a owl:Ontology ; \
@@ -178,8 +184,9 @@ fn sources(path: &Path, output: &mut String) -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
+#[tokio::test]
+async fn implementation_terms_are_declared_in_the_public_vocabulary()
+-> Result<()> {
     let mut source = String::new();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     sources(&root.join("src"), &mut source)?;
@@ -198,7 +205,7 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                 .to_owned()
         })
         .collect();
-    let store = ontology()?;
+    let store = ontology().await?;
     let mut missing = Vec::new();
     for name in used {
         if !ask(
@@ -228,9 +235,9 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn embedded_turtle_examples_are_parseable() -> Result<()> {
-    let store = ontology()?;
+#[tokio::test]
+async fn embedded_turtle_examples_are_parseable() -> Result<()> {
+    let store = ontology().await?;
     let QueryResults::Solutions(examples) = oxigraph::sparql::SparqlEvaluator::new().parse_query(
         "SELECT ?term ?example WHERE { ?term <http://www.w3.org/2004/02/skos/core#example> ?example }",
     )?.on_store(&store).execute()? else { panic!("expected examples") };
@@ -240,8 +247,7 @@ fn embedded_turtle_examples_are_parseable() -> Result<()> {
         let oxrdf::Term::Literal(value) = &example["example"] else {
             panic!("example must be Turtle text")
         };
-        Store::new()?
-            .load_from_reader(RdfFormat::Turtle, value.value().as_bytes())?;
+        turtle::load(&Store::new()?, value.value()).await?;
         count += 1;
     }
     assert!(
@@ -259,7 +265,7 @@ async fn collected_dataset_uses_declared_property_kinds() -> Result<()> {
     let (dataset, _) = fixture
         .collect(grapharch::app::revision_build::TargetSelection::All)
         .await?;
-    let store = ontology()?;
+    let store = ontology().await?;
     let mut rows = dataset.select(
         "SELECT DISTINCT ?predicate (isLiteral(?value) AS ?literal) WHERE { GRAPH ?g { ?s ?predicate ?value } FILTER(STRSTARTS(STR(?predicate), 'https://ekgf.org/ontology/grapharch#')) }".into()
     ).await?;
@@ -284,10 +290,10 @@ async fn collected_dataset_uses_declared_property_kinds() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn retained_asset_references_do_not_classify_authored_fragments_as_plans()
+#[tokio::test]
+async fn retained_asset_references_do_not_classify_authored_fragments_as_plans()
 -> Result<()> {
-    let store = ontology()?;
+    let store = ontology().await?;
     assert!(
         ask(
             &store,
@@ -300,10 +306,10 @@ fn retained_asset_references_do_not_classify_authored_fragments_as_plans()
     Ok(())
 }
 
-#[test]
-fn heading_anchor_presentation_reuses_one_canonical_term_definition()
+#[tokio::test]
+async fn heading_anchor_presentation_reuses_one_canonical_term_definition()
 -> Result<()> {
-    let store = ontology()?;
+    let store = ontology().await?;
     for predicate in ["rdfs:label", "skos:definition", "dct:description"] {
         assert!(
             !ask(
@@ -320,10 +326,10 @@ fn heading_anchor_presentation_reuses_one_canonical_term_definition()
     Ok(())
 }
 
-#[test]
-fn rdf_formats_declare_media_types_and_extensions_in_the_catalogue()
+#[tokio::test]
+async fn rdf_formats_declare_media_types_and_extensions_in_the_catalogue()
 -> Result<()> {
-    let store = ontology()?;
+    let store = ontology().await?;
     for (format, media_type, extension) in [
         ("TurtleFormat", "text/turtle", "ttl"),
         ("NTriplesFormat", "application/n-triples", "nt"),
@@ -355,11 +361,11 @@ fn rdf_formats_declare_media_types_and_extensions_in_the_catalogue()
         &store,
         "ga:RdfRenderer a ga:PublicationRenderer"
     )?);
-    store.load_from_reader(
-        RdfFormat::Turtle,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl")
-            .as_slice(),
-    )?;
+    turtle::load(
+        &store,
+        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+    )
+    .await?;
     assert!(ask(
         &store,
         "ga:TargetShape <http://www.w3.org/ns/shacl#xone> ?choices . ?choices \

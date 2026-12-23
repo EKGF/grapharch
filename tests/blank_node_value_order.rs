@@ -8,12 +8,12 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
+        rdf_codec::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
         view::RevisionView,
         writer::GraphWriter,
     },
     grapharch_documentors_vocabulary::AnnotatedTermDocumentor,
-    oxrdf::{BlankNode, NamedNode, NamedOrBlankNode, Term, Triple},
-    oxttl::{NTriplesSerializer, TurtleParser},
+    oxrdf::{BlankNode, GraphName, NamedNode, NamedOrBlankNode, Term, Triple},
     std::{
         collections::{BTreeMap, HashMap, HashSet},
         sync::Arc,
@@ -39,11 +39,13 @@ const ORDERED: &str = r#"
 
 /// Rewrite Turtle as N-Triples with permuted blank-node labels and the
 /// triples in a different order.
-fn permuted(turtle: &str, rotate: usize) -> Result<String> {
-    let mut triples = Vec::new();
-    for triple in TurtleParser::new().for_slice(turtle.as_bytes()) {
-        triples.push(triple?);
-    }
+async fn permuted(turtle: &str, rotate: usize) -> Result<String> {
+    let triples: Vec<_> = RdfDocument::turtle(turtle, "urn:test:permuted")
+        .quads()
+        .await?
+        .into_iter()
+        .map(Triple::from)
+        .collect();
     let mut labels = HashMap::new();
     for triple in &triples {
         for term in [Term::from(triple.subject.clone()), triple.object.clone()]
@@ -75,11 +77,18 @@ fn permuted(turtle: &str, rotate: usize) -> Result<String> {
     triples.reverse();
     let rotate = rotate % triples.len();
     triples.rotate_left(rotate);
-    let mut serializer = NTriplesSerializer::new().for_writer(Vec::new());
-    for triple in &triples {
-        serializer.serialize_triple(triple)?;
+    let mut writer = DatasetWriter::new(
+        Vec::new(),
+        RdfSyntax::NTriples,
+        &Prefixes::default(),
+    )
+    .await?;
+    for triple in triples {
+        writer
+            .write(&triple.in_graph(GraphName::DefaultGraph))
+            .await?;
     }
-    Ok(String::from_utf8(serializer.finish())?)
+    Ok(String::from_utf8(writer.finish().await?)?)
 }
 
 /// Document `subject` from one source collected under `source`.
@@ -138,7 +147,7 @@ async fn anonymous_values_ignore_blank_identity_and_triple_order() -> Result<()>
         let variant = body(
             &format!("urn:source-{rotate}"),
             "schedule.nt",
-            &permuted(DPROD, rotate)?,
+            &permuted(DPROD, rotate).await?,
             DPROD_SHAPE,
         )
         .await?;
@@ -209,7 +218,7 @@ async fn class_diagrams_ignore_blank_identity_and_triple_order() -> Result<()> {
         let variant = body(
             &format!("urn:class-{rotate}"),
             "class.nt",
-            &permuted(CLASS, rotate)?,
+            &permuted(CLASS, rotate).await?,
             subject,
         )
         .await?;

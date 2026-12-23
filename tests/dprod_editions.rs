@@ -55,7 +55,8 @@ async fn render_dual_editions(
         "urn:dprod-showcase:pdf",
         "https://ekgf.org/ontology/grapharch#destination",
         definitions::literal("pdf"),
-    )?;
+    )
+    .await?;
     ttl.push_str(include_str!("fixtures/submission-theme.ttl"));
     ttl.push_str(
         r##"

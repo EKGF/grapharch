@@ -1,3 +1,7 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 use {
     anyhow::Result,
     grapharch::registry::renderers::{PublishOutcome, Publisher},
@@ -113,10 +117,7 @@ async fn schedule_queries_retain_code_lines_in_restored_html_and_pdf()
     let restored = Dataset::memory()?;
     restored.import(archive).await?;
     let mut expected = Vec::new();
-    let mut quads = oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-        .for_slice(original.as_bytes());
-    for quad in &mut quads {
-        let quad = quad?;
+    for quad in turtle::quads(original).await? {
         if quad.predicate.as_str() == "http://www.w3.org/ns/shacl#select" {
             let Term::Literal(value) = quad.object else {
                 panic!("literal query")

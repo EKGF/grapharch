@@ -407,7 +407,8 @@ async fn a_failed_build_from_another_checkout_does_not_leave_unmanaged_inputs()
         "urn:target",
         "https://ekgf.org/ontology/grapharch#renderer",
         definitions::literal("unsupported"),
-    )?;
+    )
+    .await?;
     std::fs::write(&definitions, invalid)?;
     assert!(broken.build(dataset.clone()).await.is_err());
     let recovered = Fixture::new()?;

@@ -1,3 +1,7 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 #[path = "support/http.rs"]
 mod http;
 
@@ -19,18 +23,15 @@ fn git_source_dependency(source: &str) -> String {
     )
 }
 
-#[test]
-fn configured_git_source_literals_preserve_windows_paths() -> Result<()> {
+#[tokio::test]
+async fn configured_git_source_literals_preserve_windows_paths() -> Result<()> {
     let path = r"C:\Users\RUNNER~1\AppData\Local\Temp\repository";
     let source = format!(
         "@prefix ga:<https://ekgf.org/ontology/grapharch#> .\n{}",
         git_source_dependency(path)
     );
-    let quads = oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-        .for_slice(source.as_bytes());
     let mut observed = false;
-    for quad in quads {
-        let quad = quad?;
+    for quad in turtle::quads(source).await? {
         if quad.predicate.as_str() ==
             "https://ekgf.org/ontology/grapharch#source"
         {

@@ -34,7 +34,7 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
             &std::fs::read_to_string(&definitions)?,
             &["showcasesSource", "collector", "include"],
             None,
-        )? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow>, <urn:grapharch:docs:homepage-flow-dark>, <urn:grapharch:docs:homepage-flow-vertical>, <urn:grapharch:docs:homepage-flow-vertical-dark> .\n",
+        ).await? + "\n<urn:grapharch:docs> <https://ekgf.org/ontology/grapharch#collector> <urn:grapharch:docs:homepage-flow>, <urn:grapharch:docs:homepage-flow-dark>, <urn:grapharch:docs:homepage-flow-vertical>, <urn:grapharch:docs:homepage-flow-vertical-dark> .\n",
     )?;
     let built = recorded_images::collect_site(
         &docs,
@@ -479,7 +479,7 @@ fn copy_documentation(source: &Path, destination: &Path) -> Result<()> {
     Ok(())
 }
 
-fn setup(source: &Path, home: &str) -> Result<()> {
+async fn setup(source: &Path, home: &str) -> Result<()> {
     std::fs::write(
         source.join("grapharch.ttl"),
         definitions_fixture::edit_definitions(
@@ -493,7 +493,8 @@ fn setup(source: &Path, home: &str) -> Result<()> {
                 "layout",
             ],
             None,
-        )?,
+        )
+        .await?,
     )?;
     std::fs::write(
         source.join("index.md"),
@@ -522,7 +523,8 @@ async fn logical_topics_and_examples_survive_source_moves() -> Result<()> {
     setup(
         source.path(),
         "Intro.\n\n## Build\n\n```sh\ncargo build\n```",
-    )?;
+    )
+    .await?;
     let first = collect_case(source.path()).await?;
     std::fs::create_dir(source.path().join("chapters"))?;
     std::fs::rename(
@@ -555,7 +557,7 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    setup(source.path(), "Valid initial content.")?;
+    setup(source.path(), "Valid initial content.").await?;
     let first = collect_case(source.path()).await?;
     Publisher::new(first.dataset)
         .with_edition(grapharch_core::pdf_name::Edition::Default)
@@ -567,7 +569,7 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
         "[Missing heading](#absent)",
         "<script>alert(1)</script>",
     ] {
-        setup(source.path(), body)?;
+        setup(source.path(), body).await?;
         let broken = collect_case(source.path()).await?;
         assert!(
             Publisher::new(broken.dataset)
@@ -590,7 +592,8 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
     setup(
         source.path(),
         "[Missing](missing.md)\n\n<script>alert(1)</script>",
-    )?;
+    )
+    .await?;
     let lenient = collect_case(source.path()).await?;
     Publisher::new(lenient.dataset)
         .with_edition(grapharch_core::pdf_name::Edition::Default)
@@ -600,7 +603,7 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
     assert!(page.contains("Missing") && !page.contains("<script>alert"));
     assert!(output.path().join("site/quality-issues.html").is_file());
     let original = std::fs::read(output.path().join("site/index.html"))?;
-    setup(source.path(), "Valid again.")?;
+    setup(source.path(), "Valid again.").await?;
     std::fs::write(
         source.path().join("other.md"),
         "---\ntitle: Other\npermalink: /\n---\nOther",
@@ -627,7 +630,7 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
 async fn website_ownership_rejects_unowned_nested_files() -> Result<()> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    setup(source.path(), "Initial")?;
+    setup(source.path(), "Initial").await?;
     std::fs::write(
         source.path().join("child.md"),
         "---\ntitle: Child\n---\n# Child",
@@ -667,7 +670,7 @@ async fn callouts_render_labels_without_leaking_markers_or_changing_regular_quot
         "> Ordinary quotation.\n\nAn inline marker [!NOTE] stays \
          literal.\n\n```text\n> [!WARNING]\n```\n",
     );
-    setup(source.path(), &body)?;
+    setup(source.path(), &body).await?;
     let built = collect_case(source.path()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
         .with_edition(grapharch_core::pdf_name::Edition::Default)
@@ -725,7 +728,8 @@ async fn gfm_task_lists_preserve_completion_states_and_mixed_nested_list_semanti
          Ordinary bullet\n\n1. [x] Ordered task\n2. Ordinary numbered \
          item\n\n~~Removed text~~\n\n| Column | Value |\n| --- | --- |\n| One \
          | Two |",
-    )?;
+    )
+    .await?;
     let built = collect_case(source.path()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
         .with_edition(grapharch_core::pdf_name::Edition::Default)
@@ -761,7 +765,7 @@ async fn repository_link_and_icon_follow_pinned_project_metadata() -> Result<()>
 {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
-    setup(source.path(), "Repository metadata")?;
+    setup(source.path(), "Repository metadata").await?;
     let definitions = definitions_fixture::edit_definitions(
         include_str!("../docs/grapharch.ttl"),
         &[
@@ -776,7 +780,8 @@ async fn repository_link_and_icon_follow_pinned_project_metadata() -> Result<()>
             "urn:grapharch:docs",
             "https://github.com/example/another-project",
         )),
-    )?;
+    )
+    .await?;
     std::fs::write(source.path().join("grapharch.ttl"), &definitions)?;
     let built = collect_case(source.path()).await?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)
@@ -812,7 +817,7 @@ async fn repository_link_and_icon_follow_pinned_project_metadata() -> Result<()>
 #[tokio::test]
 async fn generation_credit_is_in_the_footer_not_the_navigation() -> Result<()> {
     let source = tempfile::tempdir()?;
-    setup(source.path(), "Welcome to the documentation.")?;
+    setup(source.path(), "Welcome to the documentation.").await?;
     let built = collect_case(source.path()).await?;
     let output = tempfile::tempdir()?;
     let PublishOutcome::Published(publication) = Publisher::new(built.dataset)

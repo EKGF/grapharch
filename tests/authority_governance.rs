@@ -1,3 +1,7 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 #[path = "support/definitions.rs"]
 mod definitions;
 
@@ -52,7 +56,7 @@ async fn canonical_governance_authority_renders_as_a_role_with_a_distinct_player
             }
         }
         Ok(())
-    })?;
+    }).await?;
     let fixture = format!("{fixture}\n<{role}> <https://www.omg.org/spec/Commons/RolesAndCompositions/isPlayedBy> <{organization}> .\n<{organization}> a <https://www.omg.org/spec/Commons/Organizations/Organization> .\n");
     std::fs::write(&path, &fixture)?;
     let (dataset, plans) = showcases::specification(Path::new(&path)).await?;
@@ -91,7 +95,8 @@ async fn grapharch_authority_alias_is_rejected() -> Result<()> {
             }
         }
         Ok(())
-    })?;
+    })
+    .await?;
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
     std::fs::write(&path, fixture)?;
@@ -103,14 +108,16 @@ async fn grapharch_authority_alias_is_rejected() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn publication_imports_authority_without_redeclaring_an_alias() -> Result<()> {
-    use oxigraph::{io::RdfFormat, sparql::QueryResults, store::Store};
+#[tokio::test]
+async fn publication_imports_authority_without_redeclaring_an_alias()
+-> Result<()> {
+    use oxigraph::{sparql::QueryResults, store::Store};
     let store = Store::new()?;
-    store.load_from_reader(
-        RdfFormat::Turtle,
-        include_bytes!("../docs/other/ontology/publication.ttl").as_slice(),
-    )?;
+    turtle::load(
+        &store,
+        include_bytes!("../docs/other/ontology/publication.ttl"),
+    )
+    .await?;
     let QueryResults::Boolean(imported) = oxigraph::sparql::SparqlEvaluator::new().parse_query("ASK { ?ontology <http://www.w3.org/2002/07/owl#imports> <https://ekgf.org/ontology/artifact-governance#> FILTER NOT EXISTS { <https://ekgf.org/ontology/grapharch#Authority> ?predicate ?object } }")?.on_store(&store).execute()? else { panic!("ASK required") };
     assert!(
         imported,

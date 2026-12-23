@@ -60,7 +60,6 @@ owl-uml-class-diagram-svg = "0.0.3"
 inference-engine = { version = "0.1.7", default-features = false }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
-oxrdfio = { version = "0.2.2", features = ["async-tokio"] }
 oxttl = { version = "0.2.2", features = ["async-tokio"] }
 iri-rfc3987 = "0.3.23"
 rdf-structural-model = "0.7.33"
@@ -225,8 +224,6 @@ disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
 grapharch-core = { workspace = true, features = ["select-counter"] }
-oxrdfio.workspace = true
-oxttl.workspace = true
 roxmltree.workspace = true
 base64.workspace = true
 image.workspace = true

@@ -274,9 +274,10 @@ async fn incomplete_or_unsafe_specification_metadata_preserves_previous_output()
                 &fixture,
                 "urn:specification:target",
                 "https://ekgf.org/ontology/grapharch#publicationStatus",
-            )?
+            )
+            .await?
         } else {
-            definitions::replace_values(&fixture, before, after)?
+            definitions::replace_values(&fixture, before, after).await?
         };
         async_fs_io::write_bytes(&source, (changed).as_ref()).await?;
         let (dataset, plans) = support::specification(&source).await?;
@@ -320,14 +321,16 @@ async fn specification_authority_controls_branding_without_changing_renderer()
             &fixture,
             "Enterprise Knowledge Graph Forum",
             name,
-        )?;
+        )
+        .await?;
         let text = definitions::set_property(
             &text,
             "urn:uuid:6c1408aa-039c-42f9-8dee-9c3f0009d61a",
             "https://ekgf.org/ontology/grapharch#shortName",
             definitions::literal(short),
-        )?;
-        let text = definitions::replace_values(&text, "#2b5f9f", color)?;
+        )
+        .await?;
+        let text = definitions::replace_values(&text, "#2b5f9f", color).await?;
         async_fs_io::write_bytes(&source, (text).as_ref()).await?;
         let (dataset, plans) = support::specification(&source).await?;
         support::publish(

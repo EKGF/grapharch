@@ -1,9 +1,13 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 #[path = "support/frontmatter.rs"]
 mod frontmatter;
 
 use {
     anyhow::Result,
-    oxigraph::{io::RdfFormat, store::Store},
+    oxigraph::store::Store,
     pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd},
 };
 
@@ -59,10 +63,7 @@ async fn documentable_guides_have_examples_with_source_and_generated_output()
                 },
                 Event::End(TagEnd::CodeBlock) => {
                     if language == "turtle" {
-                        Store::new()?.load_from_reader(
-                            RdfFormat::Turtle,
-                            snippet.as_bytes(),
-                        )?;
+                        turtle::load(&Store::new()?, &snippet).await?;
                     }
                     language.clear();
                 },

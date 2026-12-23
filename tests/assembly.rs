@@ -63,8 +63,9 @@ async fn invalid_update_preserves_last_valid_revision_and_historical_content()
             source,
             "urn:example:spec",
             "https://ekgf.org/ontology/grapharch#scope",
-        )?)
-        .as_ref(),
+        )
+        .await?)
+            .as_ref(),
     )
     .await?;
     collector.collect(&writer).await?;

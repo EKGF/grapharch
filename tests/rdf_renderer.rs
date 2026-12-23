@@ -8,10 +8,10 @@ mod rdf_targets;
 mod revision_fixture;
 
 use {
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     grapharch::app::hosting,
+    grapharch_core::rdf_codec::{RdfDocument, RdfSyntax},
     oxrdf::Quad,
-    oxrdfio::{JsonLdProfileSet, RdfFormat, RdfParser},
     rdf_targets::{TARGETS, build},
     revision_fixture::RevisionFixture,
     std::{collections::HashSet, path::Path},
@@ -28,31 +28,30 @@ const FILES: [(&str, &str); 7] = [
     ("dprod-all.rdf", "application/rdf+xml"),
 ];
 
-fn parse(
+/// Add the statements of one document to `into`; `base` keeps the blank
+/// nodes of different documents apart.
+async fn parse(
     bytes: &[u8],
-    format: RdfFormat,
+    syntax: RdfSyntax,
+    base: &str,
     into: &mut HashSet<Quad>,
 ) -> Result<usize> {
-    let mut count = 0;
-    for quad in RdfParser::from_format(format)
-        .with_base_iri("https://www.omg.org/spec/DPROD/")?
-        .for_slice(bytes)
-    {
-        into.insert(quad?);
-        count += 1;
-    }
+    let quads = RdfDocument::new(bytes, syntax, base).quads().await?;
+    let count = quads.len();
+    into.extend(quads);
     Ok(count)
 }
 
-fn count(bytes: &[u8], media_type: &str) -> Result<usize> {
-    let format = match RdfFormat::from_media_type(media_type) {
-        Some(RdfFormat::JsonLd { .. }) => {
-            RdfFormat::JsonLd { profile: JsonLdProfileSet::empty() }
-        },
-        Some(format) => format,
-        None => anyhow::bail!("no parser for {media_type}"),
-    };
-    parse(bytes, format, &mut HashSet::new())
+async fn count(bytes: &[u8], media_type: &str) -> Result<usize> {
+    let syntax = RdfSyntax::from_media_type(media_type)
+        .with_context(|| format!("no parser for {media_type}"))?;
+    parse(
+        bytes,
+        syntax,
+        "urn:test:published",
+        &mut HashSet::new(),
+    )
+    .await
 }
 
 #[tokio::test]
@@ -73,16 +72,28 @@ async fn rdf_targets_publish_every_format_and_route_by_media_type() -> Result<()
         "the exact source text is the collected file, byte for byte"
     );
     let mut merged = HashSet::new();
-    let ontology = parse(&source, RdfFormat::Turtle, &mut merged)?;
+    let ontology = parse(
+        &source,
+        RdfSyntax::Turtle,
+        "urn:test:ontology",
+        &mut merged,
+    )
+    .await?;
     let shapes = std::fs::read("examples/dprod/content/shapes.ttl")?;
-    parse(&shapes, RdfFormat::Turtle, &mut merged)?;
+    parse(
+        &shapes,
+        RdfSyntax::Turtle,
+        "urn:test:shapes",
+        &mut merged,
+    )
+    .await?;
     assert!(
         merged.len() > ontology,
         "the merged graph adds the shapes"
     );
     for (name, media_type) in FILES.iter().skip(1) {
         assert_eq!(
-            count(&std::fs::read(rdf.join(name))?, media_type)?,
+            count(&std::fs::read(rdf.join(name))?, media_type).await?,
             merged.len(),
             "{name} serializes every merged statement"
         );

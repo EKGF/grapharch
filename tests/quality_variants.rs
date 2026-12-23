@@ -28,7 +28,8 @@ async fn authored(renderer: &str) -> Result<String> {
         definitions::iri(&format!(
             "https://ekgf.org/ontology/grapharch#{renderer}"
         ))?,
-    )?;
+    )
+    .await?;
     async_fs_io::write_bytes(
         &path,
         (format!(
