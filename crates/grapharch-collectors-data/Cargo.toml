@@ -16,6 +16,7 @@ grapharch-collector-support.workspace = true
 grapharch-core.workspace = true
 async-fs-io.workspace = true
 oxrdf.workspace = true
+rdf-structural-model.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 url.workspace = true
