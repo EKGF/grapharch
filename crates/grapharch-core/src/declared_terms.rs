@@ -7,12 +7,18 @@ use {
         dataset::{CONTROL, Dataset},
         view::RevisionView,
     },
-    crate::namespace::{NAMESPACE, RDF_TYPE, term},
-    anyhow::{Result, bail},
+    crate::{
+        namespace::{NAMESPACE, RDF_TYPE, term},
+        rdf_codec::RdfDocument,
+    },
+    anyhow::{Context, Result, bail},
     oxrdf::{NamedOrBlankNode, Term},
-    oxrdfio::{RdfFormat, RdfParser},
-    std::{collections::HashSet, fmt, sync::LazyLock},
+    std::{collections::HashSet, fmt},
+    tokio::sync::OnceCell,
 };
+
+/// The base IRI of the shipped sources, which name every term absolutely.
+const NAMESPACE_DOCUMENT: &str = "https://ekgf.org/ontology/grapharch";
 
 /// The vocabulary, shapes and catalogues that declare GraphArch terms.
 const DECLARATIONS: [&str; 22] = [
@@ -39,24 +45,6 @@ const DECLARATIONS: [&str; 22] = [
     include_str!("../ontology/use-cases.ttl"),
     include_str!("../ontology/vendoring.ttl"),
 ];
-
-// bounded: the compile-time vocabulary, independent of any corpus.
-static DECLARED: LazyLock<HashSet<String>> = LazyLock::new(|| {
-    let mut declared = HashSet::new();
-    for source in DECLARATIONS {
-        for quad in RdfParser::from_format(RdfFormat::Turtle)
-            .for_slice(source.as_bytes())
-        {
-            let quad = quad.expect("shipped vocabulary is valid Turtle");
-            if let NamedOrBlankNode::NamedNode(subject) = quad.subject &&
-                subject.as_str().starts_with(NAMESPACE)
-            {
-                declared.insert(subject.into_string());
-            }
-        }
-    }
-    declared
-});
 
 /// How a statement uses a GraphArch term.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,22 +124,55 @@ impl fmt::Display for UnknownTerm {
 impl std::error::Error for UnknownTerm {}
 
 /// The GraphArch namespace as this release declares it.
-pub struct Vocabulary;
+#[derive(Debug)]
+pub struct Vocabulary {
+    // bounded: the compile-time vocabulary, independent of any corpus.
+    declared: HashSet<String>,
+}
 
 impl Vocabulary {
+    /// The vocabulary this release ships, read once.
+    pub async fn shipped() -> Result<&'static Self> {
+        static SHIPPED: OnceCell<Vocabulary> = OnceCell::const_new();
+        SHIPPED.get_or_try_init(Self::read).await
+    }
+
+    async fn read() -> Result<Self> {
+        let mut declared = HashSet::new();
+        for source in DECLARATIONS {
+            let mut statements =
+                RdfDocument::turtle(source, NAMESPACE_DOCUMENT).reader()?;
+            while let Some(quad) = statements
+                .next_quad()
+                .await
+                .context("shipped GraphArch vocabulary")?
+            {
+                if let NamedOrBlankNode::NamedNode(subject) = quad.subject &&
+                    subject.as_str().starts_with(NAMESPACE)
+                {
+                    declared.insert(subject.into_string());
+                }
+            }
+        }
+        Ok(Self { declared })
+    }
+
     /// Whether `iri` belongs to the GraphArch namespace.
     pub(crate) fn owns(iri: &str) -> bool { iri.starts_with(NAMESPACE) }
 
     /// Whether this release declares `iri`.
-    pub(crate) fn declares(iri: &str) -> bool { DECLARED.contains(iri) }
+    pub(crate) fn declares(&self, iri: &str) -> bool {
+        self.declared.contains(iri)
+    }
 
     /// Reject `iri` when it is a GraphArch term this release does not declare.
     pub(crate) fn require(
+        &self,
         iri: &str,
         role: TermRole,
         source: &str,
     ) -> Result<()> {
-        if Self::owns(iri) && !Self::declares(iri) {
+        if Self::owns(iri) && !self.declares(iri) {
             bail!(UnknownTerm::new(iri, role, source))
         }
         Ok(())
@@ -159,9 +180,9 @@ impl Vocabulary {
 
     /// The first undeclared GraphArch term `quad` uses as a predicate, class
     /// or individual, if any.
-    pub fn unknown_in(quad: &oxrdf::Quad) -> Option<(String, TermRole)> {
+    pub fn unknown_in(&self, quad: &oxrdf::Quad) -> Option<(String, TermRole)> {
         let predicate = quad.predicate.as_str();
-        if Self::owns(predicate) && !Self::declares(predicate) {
+        if Self::owns(predicate) && !self.declares(predicate) {
             return Some((predicate.to_owned(), TermRole::Predicate))
         }
         let Term::NamedNode(object) = &quad.object else {
@@ -174,19 +195,20 @@ impl Vocabulary {
         } else {
             return None
         };
-        (Self::owns(object.as_str()) && !Self::declares(object.as_str()))
+        (Self::owns(object.as_str()) && !self.declares(object.as_str()))
             .then(|| (object.as_str().to_owned(), role))
     }
 
     /// Reject every undeclared GraphArch term a definitions store uses;
     /// `source` names the file the definitions were read from.
     pub fn require_store(
+        &self,
         store: &oxigraph::store::Store,
         source: &str,
     ) -> Result<()> {
         for quad in store.iter() {
             let quad = quad?;
-            Self::require(
+            self.require(
                 quad.predicate.as_str(),
                 TermRole::Predicate,
                 source,
@@ -194,9 +216,9 @@ impl Vocabulary {
             let ga_predicate = Self::owns(quad.predicate.as_str());
             if let Term::NamedNode(object) = &quad.object {
                 if quad.predicate.as_str() == RDF_TYPE {
-                    Self::require(object.as_str(), TermRole::Class, source)?;
+                    self.require(object.as_str(), TermRole::Class, source)?;
                 } else if ga_predicate {
-                    Self::require(
+                    self.require(
                         object.as_str(),
                         TermRole::Individual,
                         source,
@@ -213,6 +235,7 @@ impl RevisionView {
     /// predicate, class or individual. A mention of such an IRI as the value
     /// of a foreign predicate is content and passes.
     pub async fn require_declared_terms(&self) -> Result<()> {
+        let vocabulary = Vocabulary::shipped().await?;
         for role in TermRole::ALL {
             let pattern = self.pattern(&role.pattern(), 0);
             let mut rows = self
@@ -234,7 +257,7 @@ impl RevisionView {
                     Some(Term::Literal(origin)) => origin.value().to_owned(),
                     _ => "the project definitions".to_owned(),
                 };
-                Vocabulary::require(term.as_str(), role, &source)?;
+                vocabulary.require(term.as_str(), role, &source)?;
             }
         }
         Ok(())

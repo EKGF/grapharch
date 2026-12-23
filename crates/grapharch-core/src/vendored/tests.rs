@@ -8,9 +8,8 @@ use {
         TermDigests,
         VendoringOverrides,
     },
-    crate::repository::forge::ForgeRepository,
+    crate::{rdf_codec::RdfSyntax, repository::forge::ForgeRepository},
     oxrdf::NamedNode,
-    oxrdfio::RdfFormat,
 };
 
 const SKOS: &str = "http://www.w3.org/2004/02/skos/core";
@@ -27,11 +26,17 @@ skos:broader a owl:ObjectProperty ; rdfs:label "has broader"@en ;
     owl:inverseOf [ a owl:ObjectProperty ] .
 "#;
 
-fn triples(text: &str) -> Vec<oxrdf::Triple> {
-    OntologyEvidence::parse_as(RdfFormat::Turtle, text.as_bytes()).unwrap()
+async fn triples(text: &str) -> Vec<oxrdf::Triple> {
+    OntologyEvidence::parse_as(
+        RdfSyntax::Turtle,
+        text.as_bytes(),
+        "urn:test:copy",
+    )
+    .await
+    .unwrap()
 }
 
-fn registry(authoritative: &str) -> Registry {
+async fn registry(authoritative: &str) -> Registry {
     let descriptions = format!(
         r#"
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
@@ -58,10 +63,13 @@ kv:skos-2009 owl:versionInfo "2009-08-18" ;
 kv:skos-2009-rdf ga:retrievedFrom <http://www.w3.org/2004/02/skos/core.rdf> .
 "#
     );
-    let vocabulary =
-        Registry::parse(&descriptions, "").unwrap().vocabularies[0].clone();
+    let vocabulary = Registry::parse(&descriptions, "")
+        .await
+        .unwrap()
+        .vocabularies[0]
+        .clone();
     let upstream = OntologyEvidence::of_triples(
-        &triples(UPSTREAM),
+        &triples(UPSTREAM).await,
         &NamedNode::new_unchecked(SKOS),
         &vocabulary,
     );
@@ -72,10 +80,10 @@ kv:skos-2009-rdf ga:retrievedFrom <http://www.w3.org/2004/02/skos/core.rdf> .
         upstream.hash,
         upstream.terms.render()
     );
-    Registry::parse(&descriptions, &digests).unwrap()
+    Registry::parse(&descriptions, &digests).await.unwrap()
 }
 
-fn decide(
+async fn decide(
     registry: &Registry,
     copy: &str,
     repository: Option<&str>,
@@ -83,8 +91,11 @@ fn decide(
 ) -> Provenance {
     let ontology = NamedNode::new_unchecked(SKOS);
     let vocabulary = registry.by_ontology(&ontology).unwrap();
-    let evidence =
-        OntologyEvidence::of_triples(&triples(copy), &ontology, vocabulary);
+    let evidence = OntologyEvidence::of_triples(
+        &triples(copy).await,
+        &ontology,
+        vocabulary,
+    );
     let repository = repository
         .map(|remote| ForgeRepository::from_remote(remote).unwrap().unwrap());
     registry
@@ -111,10 +122,11 @@ s:Concept <http://www.w3.org/2000/01/rdf-schema#comment> "An idea or notion;\na 
 <http://www.w3.org/2004/02/skos/core> a <http://www.w3.org/2002/07/owl#Ontology> .
 "#;
 
-#[test]
-fn identical_copy_is_vendored_whatever_its_formatting() {
-    let registry = registry("");
-    let decision = decide(&registry, REFORMATTED, None, &Default::default());
+#[tokio::test]
+async fn identical_copy_is_vendored_whatever_its_formatting() {
+    let registry = registry("").await;
+    let decision =
+        decide(&registry, REFORMATTED, None, &Default::default()).await;
     let Provenance::Vendored { vocabulary, version } = &decision else {
         panic!("{decision:?}")
     };
@@ -123,8 +135,8 @@ fn identical_copy_is_vendored_whatever_its_formatting() {
     assert!(decision.is_vendored());
 }
 
-#[test]
-fn modified_copy_is_own_with_its_differences() {
+#[tokio::test]
+async fn modified_copy_is_own_with_its_differences() {
     let copy = UPSTREAM
         .replace("\"Concept\"@en ;", "\"Idea\"@en ;")
         .replace(
@@ -132,7 +144,13 @@ fn modified_copy_is_own_with_its_differences() {
              label\"@en .",
             "skos:hiddenNote a owl:AnnotationProperty .",
         );
-    let decision = decide(&registry(""), &copy, None, &Default::default());
+    let decision = decide(
+        &registry("").await,
+        &copy,
+        None,
+        &Default::default(),
+    )
+    .await;
     let Provenance::Modified { diff: Some(diff), version, .. } = &decision
     else {
         panic!("{decision:?}")
@@ -151,16 +169,18 @@ fn modified_copy_is_own_with_its_differences() {
     );
 }
 
-#[test]
-fn authoritative_source_repository_is_own_even_when_identical() {
+#[tokio::test]
+async fn authoritative_source_repository_is_own_even_when_identical() {
     let registry =
-        registry("ga:authoritativeSource <https://github.com/EKGF/skos> ;");
+        registry("ga:authoritativeSource <https://github.com/EKGF/skos> ;")
+            .await;
     let decision = decide(
         &registry,
         UPSTREAM,
         Some("git@github.com:ekgf/SKOS.git"),
         &Default::default(),
-    );
+    )
+    .await;
     assert!(
         matches!(decision, Provenance::Authoritative { .. }),
         "{decision:?}"
@@ -170,17 +190,18 @@ fn authoritative_source_repository_is_own_even_when_identical() {
         UPSTREAM,
         Some("https://github.com/someone/skos"),
         &Default::default(),
-    );
+    )
+    .await;
     assert!(elsewhere.is_vendored(), "{elsewhere:?}");
 }
 
-#[test]
-fn overlay_declarations_override_both_ways() {
-    let registry = registry("");
+#[tokio::test]
+async fn overlay_declarations_override_both_ways() {
+    let registry = registry("").await;
     let namespace = NamedNode::new_unchecked("http://www.w3.org/2004/02/skos/");
     let own = VendoringOverrides::declared(vec![namespace], vec![], None);
     assert!(matches!(
-        decide(&registry, UPSTREAM, None, &own),
+        decide(&registry, UPSTREAM, None, &own).await,
         Provenance::DeclaredOwn { .. }
     ));
     // An ontology GraphArch does not know is declared vendored.
@@ -209,9 +230,9 @@ fn overlay_declarations_override_both_ways() {
     assert!(decision.is_vendored());
 }
 
-#[test]
-fn shipped_registry_is_complete() {
-    let registry = Registry::shipped().unwrap();
+#[tokio::test]
+async fn shipped_registry_is_complete() {
+    let registry = Registry::shipped().await.unwrap();
     for vocabulary in registry.vocabularies() {
         for version in &vocabulary.versions {
             assert!(
@@ -235,26 +256,27 @@ fn shipped_registry_is_complete() {
     assert!(TermDigests::parse("a=0123456789abcdef").is_ok());
 }
 
-#[test]
-fn a_windows_checkout_with_crlf_literals_is_still_identical() {
+#[tokio::test]
+async fn a_windows_checkout_with_crlf_literals_is_still_identical() {
     // Git's core.autocrlf rewrites the line breaks inside a multi-line
     // literal; the copy is still the published version.
     let checkout = UPSTREAM.replace('\n', "\r\n");
     let decision = decide(
-        &registry(""),
+        &registry("").await,
         &checkout,
         None,
         &Default::default(),
-    );
+    )
+    .await;
     assert!(
         matches!(decision, Provenance::Vendored { .. }),
         "{decision:?}"
     );
 }
 
-#[test]
-fn fibo_ontologies_are_placed_in_their_module() -> anyhow::Result<()> {
-    let registry = super::Registry::shipped()?;
+#[tokio::test]
+async fn fibo_ontologies_are_placed_in_their_module() -> anyhow::Result<()> {
+    let registry = super::Registry::shipped().await?;
     let placement = registry
         .placement(&oxrdf::NamedNode::new(
             "https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/",

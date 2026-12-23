@@ -250,7 +250,7 @@ pub(super) async fn publish(
         return Err(error);
     }
     stream.complete().await?;
-    let term_targets = Arc::new(term_targets(ontologies)?);
+    let term_targets = Arc::new(term_targets(ontologies).await?);
     // Grouped PDFs are rendered first: a member's specification links its
     // group's PDF only once the group has one.
     let mut pdfs = SitePdfs::decide(ontologies, site).await?;
@@ -379,8 +379,8 @@ pub(super) async fn committed(
 
 /// A republished vocabulary's local specification takes precedence over its
 /// official specification for links across editions of this website.
-fn term_targets(ontologies: &[OntologyHome]) -> Result<NamespaceTargets> {
-    let registry = grapharch_core::vendored::Registry::shipped()?;
+async fn term_targets(ontologies: &[OntologyHome]) -> Result<NamespaceTargets> {
+    let registry = grapharch_core::vendored::Registry::shipped().await?;
     let mut targets = NamespaceTargets::default();
     for home in ontologies {
         if home.republished.is_none() ||

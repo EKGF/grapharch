@@ -67,7 +67,8 @@ impl<'a> RdfContribution<'a> {
     ) -> Result<()> {
         let quad = self.blanks.normalize(quad);
         if self.content &&
-            let Some((term, role)) = Vocabulary::unknown_in(&quad)
+            let Some((term, role)) =
+                Vocabulary::shipped().await?.unknown_in(&quad)
         {
             if self.unknown.len() < MAX_UNKNOWN_TERMS &&
                 self.unknown.insert(term.clone())

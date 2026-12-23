@@ -1,6 +1,7 @@
 //! Common stage operations. Remote transactions never mirror data into a local
 //! store.
 use {
+    crate::rdf_codec::NQuadLineWriter,
     oxigraph::{
         sparql::{QueryResults, SparqlEvaluator},
         store::{StorageError, Store, Transaction as EmbeddedTransaction},
@@ -176,33 +177,24 @@ impl BackendStore {
         }
     }
 
-    pub fn dump_to_writer<W: Write>(
-        &self,
-        format: oxrdfio::RdfFormat,
-        writer: W,
-    ) -> io::Result<W> {
+    /// Write every statement as N-Quads, in the store's own order.
+    pub fn dump_to_writer<W: Write>(&self, writer: W) -> io::Result<W> {
+        let mut output = NQuadLineWriter::new(writer)?;
         match self {
             Self::Embedded(s) => {
-                s.dump_to_writer(format, writer).map_err(error)
+                for quad in s.iter() {
+                    output.write(&quad.map_err(error)?)?;
+                }
             },
             Self::Remote(s) => {
-                if format != oxrdfio::RdfFormat::NQuads {
-                    return Err(io::Error::other(
-                        "external dataset export requires N-Quads",
-                    ));
-                }
                 let session = s.session()?;
-                let mut serializer =
-                    oxrdfio::RdfSerializer::from_format(format)
-                        .for_writer(writer);
                 for quad in session.quads_for_pattern(None, None, None, None) {
-                    serializer.serialize_quad(&quad?)?;
+                    output.write(&quad?)?;
                 }
-                let writer = serializer.finish()?;
                 session.rollback()?;
-                Ok(writer)
             },
         }
+        Ok(output.into_inner())
     }
 }
 impl Transaction<'_, '_> {

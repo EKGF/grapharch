@@ -1,7 +1,7 @@
 use {
     super::*,
-    oxrdf::{NamedOrBlankNode, Term},
-    oxrdfio::{RdfFormat, RdfParser},
+    crate::rdf_codec::RdfDocument,
+    oxrdf::{NamedOrBlankNode, Quad, Term},
     std::collections::BTreeMap,
 };
 
@@ -11,13 +11,18 @@ const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 const COMMENT: &str = "http://www.w3.org/2000/01/rdf-schema#comment";
 const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
+/// The statements of the shipped issue kinds.
+async fn statements() -> Vec<Quad> {
+    RdfDocument::turtle(DEFINITIONS, "urn:test:issue-kinds")
+        .quads()
+        .await
+        .expect("issue-kinds.ttl parses")
+}
+
 /// Each defined kind and the predicates stated about it.
-fn definitions() -> BTreeMap<String, BTreeMap<String, Vec<Term>>> {
+async fn definitions() -> BTreeMap<String, BTreeMap<String, Vec<Term>>> {
     let mut kinds = BTreeMap::<String, BTreeMap<String, Vec<Term>>>::new();
-    for quad in RdfParser::from_format(RdfFormat::Turtle)
-        .for_slice(DEFINITIONS.as_bytes())
-    {
-        let quad = quad.expect("issue-kinds.ttl parses");
+    for quad in statements().await {
         let NamedOrBlankNode::NamedNode(subject) = quad.subject else {
             continue;
         };
@@ -38,9 +43,9 @@ fn definitions() -> BTreeMap<String, BTreeMap<String, Vec<Term>>> {
     kinds
 }
 
-#[test]
-fn every_kind_is_named_by_its_code() {
-    let kinds = definitions();
+#[tokio::test]
+async fn every_kind_is_named_by_its_code() {
+    let kinds = definitions().await;
     assert!(kinds.len() > 90, "only {} kinds", kinds.len());
     for (iri, facts) in &kinds {
         let [Term::Literal(code)] = facts[NOTATION].as_slice() else {
@@ -57,9 +62,9 @@ fn every_kind_is_named_by_its_code() {
     }
 }
 
-#[test]
-fn every_kind_has_a_label_and_an_explanation() {
-    for (iri, facts) in definitions() {
+#[tokio::test]
+async fn every_kind_has_a_label_and_an_explanation() {
+    for (iri, facts) in definitions().await {
         for predicate in [LABEL, COMMENT] {
             let values = facts.get(predicate).map(Vec::as_slice).unwrap_or(&[]);
             let [Term::Literal(text)] = values else {
@@ -98,15 +103,12 @@ fn only_defined_codes_are_known() {
     assert!(!IssueKind::is_defined("no-such-issue"));
 }
 
-#[test]
-fn every_kind_is_in_exactly_one_group() {
+#[tokio::test]
+async fn every_kind_is_in_exactly_one_group() {
     const GROUP: &str = "https://ekgf.org/ontology/data-quality#IssueGroup";
     const MEMBER: &str = "http://www.w3.org/2004/02/skos/core#member";
     let mut groups = BTreeMap::<String, Vec<String>>::new();
-    for quad in RdfParser::from_format(RdfFormat::Turtle)
-        .for_slice(DEFINITIONS.as_bytes())
-    {
-        let quad = quad.expect("issue-kinds.ttl parses");
+    for quad in statements().await {
         let NamedOrBlankNode::NamedNode(group) = quad.subject else {
             continue;
         };
@@ -124,7 +126,7 @@ fn every_kind_is_in_exactly_one_group() {
             assert!(group.as_str().starts_with(crate::namespace::NAMESPACE));
         }
     }
-    let kinds = definitions();
+    let kinds = definitions().await;
     for iri in kinds.keys() {
         assert_eq!(
             groups.get(iri).map(Vec::len),

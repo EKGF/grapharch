@@ -41,7 +41,7 @@ impl SitePdfs {
         ontologies: &[OntologyHome],
         site: HostSite<'_>,
     ) -> Result<Self> {
-        let registry = Registry::shipped()?;
+        let registry = Registry::shipped().await?;
         let mut candidates = Vec::new();
         let mut homes = Vec::new();
         for (index, home) in ontologies.iter().enumerate() {

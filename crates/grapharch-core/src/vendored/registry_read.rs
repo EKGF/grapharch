@@ -9,11 +9,11 @@ use {
     crate::{
         namespace::{RDF_TYPE, term},
         pdf_name::Slug,
+        rdf_codec::RdfDocument,
         repository::forge::ForgeRepository,
     },
     anyhow::{Context, Result, bail},
     oxrdf::{Graph, NamedNode, NamedOrBlankNodeRef, Term, TermRef},
-    oxrdfio::{RdfFormat, RdfParser},
 };
 
 const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
@@ -23,15 +23,23 @@ const VANN: &str = "http://purl.org/vocab/vann/";
 
 impl Registry {
     /// The registry the Turtle `descriptions` and generated `digests` state.
-    pub(crate) fn parse(descriptions: &str, digests: &str) -> Result<Self> {
+    pub(crate) async fn parse(
+        descriptions: &str,
+        digests: &str,
+    ) -> Result<Self> {
         // bounded: the registry's own statements.
         let mut graph = Graph::new();
-        for source in [descriptions, digests] {
-            for quad in RdfParser::from_format(RdfFormat::Turtle)
-                .for_slice(source.as_bytes())
+        for (source, base) in [
+            (descriptions, "urn:grapharch:known-vocabularies"),
+            (digests, "urn:grapharch:known-vocabulary-digests"),
+        ] {
+            let mut statements = RdfDocument::turtle(source, base).reader()?;
+            while let Some(quad) = statements
+                .next_quad()
+                .await
+                .context("known vocabulary registry")?
             {
-                graph
-                    .insert(&quad.context("known vocabulary registry")?.into());
+                graph.insert(&quad.into());
             }
         }
         let reader = Reader { graph: &graph };

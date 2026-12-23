@@ -1,8 +1,8 @@
 use {
     super::Dataset,
+    crate::rdf_codec::NQuadLines,
     anyhow::{Result, ensure},
     async_fs_io::AsyncFile,
-    oxigraph::io::{RdfFormat, RdfParser},
     std::{
         cell::RefCell,
         io::{self, BufReader, BufWriter, Seek, SeekFrom, Write},
@@ -64,11 +64,8 @@ impl Dataset {
                         ));
                     }
                     drop(existing);
-                    for quad in RdfParser::from_format(RdfFormat::NQuads)
-                        .for_reader(BufReader::new(&mut *file))
-                    {
-                        let quad = quad.map_err(io::Error::other)?;
-                        transaction.insert(quad.as_ref())?;
+                    for quad in NQuadLines::new(BufReader::new(&mut *file))? {
+                        transaction.insert(quad?.as_ref())?;
                     }
                     Ok(())
                 })?;
@@ -84,7 +81,7 @@ fn dump_to_writer<W: Write>(
     writer: W,
 ) -> Result<W> {
     let writer = BufWriter::with_capacity(64 * 1024, writer);
-    let writer = store.dump_to_writer(RdfFormat::NQuads, writer)?;
+    let writer = store.dump_to_writer(writer)?;
     Ok(writer.into_inner().map_err(|error| error.into_error())?)
 }
 
