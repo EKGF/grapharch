@@ -6,12 +6,14 @@
 //! depends on everything. Cargo enforces each edge at compile time; this
 //! test keeps the graph equal to the documented one. Test-only code may use
 //! another stage's crates as fixtures (dev-dependencies), but never the app
-//! and never in a cycle.
+//! and never in a cycle. The manifests also keep RDF parsing and writing in
+//! our own codecs.
 use {
     anyhow::{Context, Result, ensure},
     serde::Deserialize,
     std::{
         collections::{BTreeMap, BTreeSet},
+        path::{Path, PathBuf},
         process::Command,
     },
 };
@@ -235,5 +237,64 @@ fn crate_dependencies_follow_the_stage_fence() -> Result<()> {
         );
         order.extend(ready);
     }
+    Ok(())
+}
+
+/// Third-party crates that parse or write RDF.
+const FOREIGN_RDF: &[&str] = &[
+    "oxrdfio", "oxttl", "oxrdfxml", "oxjsonld", "rio_api", "sophia",
+];
+
+/// The one module that parses RDF with a third-party crate: N3, which none
+/// of our codecs reads.
+const N3: &str = "crates/grapharch-core/src/rdf_codec/n3.rs";
+
+#[test]
+fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
+    let mut manifests = Vec::new();
+    for package in &metadata()?.packages {
+        for dependency in &package.dependencies {
+            if FOREIGN_RDF.contains(&dependency.name.as_str()) {
+                manifests.push((package.name.clone(), dependency.name.clone()));
+            }
+        }
+    }
+    assert_eq!(
+        manifests,
+        [("grapharch-core".to_owned(), "oxttl".to_owned())],
+        "read and write RDF through grapharch_core::rdf_codec"
+    );
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut pending: Vec<PathBuf> = ["src", "crates", "tests"]
+        .map(|name| root.join(name))
+        .into();
+    let mut uses = Vec::new();
+    while let Some(directory) = pending.pop() {
+        for entry in std::fs::read_dir(directory)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs") ||
+                path.ends_with("tests/crate_graph.rs")
+            {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path)?;
+            // Oxigraph re-exports its parsers and loads files with them.
+            if ["oxttl::", "oxigraph::io", ".load_from_reader("]
+                .iter()
+                .any(|name| text.contains(name))
+            {
+                uses.push(path.strip_prefix(root)?.to_owned());
+            }
+        }
+    }
+    assert_eq!(
+        uses,
+        [Path::new(N3)],
+        "RDF parsed outside rdf_codec"
+    );
     Ok(())
 }

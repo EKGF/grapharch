@@ -15,7 +15,7 @@ const PAGE_SLUG: &str = "https://ekgf.org/ontology/grapharch#pageSlug";
 
 /// Publish the standards example with the paginated renderer after `edit`.
 async fn publish(
-    edit: impl FnOnce(String) -> Result<String>,
+    edit: impl AsyncFnOnce(String) -> Result<String>,
 ) -> Result<(tempfile::TempDir, Publication)> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("project.ttl");
@@ -26,8 +26,9 @@ async fn publish(
         definitions::iri(
             "https://ekgf.org/ontology/grapharch#SpecificationPagesRenderer",
         )?,
-    )?;
-    async_fs_io::write_bytes(&path, (edit(fixture)?).as_ref()).await?;
+    )
+    .await?;
+    async_fs_io::write_bytes(&path, edit(fixture).await?.as_bytes()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     source.close()?;
     let output = tempfile::tempdir()?;
@@ -43,19 +44,21 @@ async fn publish(
 
 #[tokio::test]
 async fn paginated_pages_are_routed_by_title_or_explicit_slug() -> Result<()> {
-    let (_output, publication) = publish(|fixture| {
+    let (_output, publication) = publish(async |fixture| {
         let fixture = definitions::set_property(
             &fixture,
             "urn:specification:target",
             "https://ekgf.org/ontology/grapharch#publicationUrl",
             definitions::iri("https://example.org/published/spec/")?,
-        )?;
+        )
+        .await?;
         definitions::set_property(
             &fixture,
             "urn:specification:changes",
             PAGE_SLUG,
             definitions::literal("changes"),
         )
+        .await
     })
     .await?;
     let mut pages: Vec<_> = publication
@@ -143,13 +146,14 @@ async fn paginated_pages_are_routed_by_title_or_explicit_slug() -> Result<()> {
 
 #[tokio::test]
 async fn paginated_page_slug_collisions_are_errors() -> Result<()> {
-    let error = publish(|fixture| {
+    let error = publish(async |fixture| {
         definitions::set_property(
             &fixture,
             "urn:specification:model",
             PAGE_SLUG,
             definitions::literal("references"),
         )
+        .await
     })
     .await
     .err()
@@ -166,13 +170,14 @@ async fn paginated_page_slug_collisions_are_errors() -> Result<()> {
 
 #[tokio::test]
 async fn invalid_explicit_page_slugs_are_errors() -> Result<()> {
-    let error = publish(|fixture| {
+    let error = publish(async |fixture| {
         definitions::set_property(
             &fixture,
             "urn:specification:changes",
             PAGE_SLUG,
             definitions::literal("Change History"),
         )
+        .await
     })
     .await
     .err()

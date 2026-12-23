@@ -85,7 +85,8 @@ async fn missing_references_and_overlapping_destinations_fail_explicitly()
                 "urn:example:reader",
                 "https://ekgf.org/ontology/grapharch#destination",
                 definitions::literal("build/spec/reader"),
-            )?;
+            )
+            .await?;
         } else {
             source.push_str(suffix);
         }

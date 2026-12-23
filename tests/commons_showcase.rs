@@ -190,7 +190,7 @@ async fn published_commons_inventory_is_a_verified_pinned_copy_of_the_omg_urls()
     // www.omg.org refuses non-browser clients, so the showcase reads pinned
     // copies; each keeps its authoritative URL and a SHA-256 digest.
     let documents =
-        showcase_rdf::documents("examples/omg-commons/showcase.ttl")?;
+        showcase_rdf::documents("examples/omg-commons/showcase.ttl").await?;
     assert_eq!(documents.len(), 24);
     for (url, format) in &documents {
         assert!(

@@ -24,7 +24,8 @@ async fn authored_example_and_notes_survive_kg_restore_in_html_and_pdf()
         "urn:specification:model-body",
         "https://ekgf.org/ontology/grapharch#body",
         definitions::literal(EXAMPLE),
-    )?;
+    )
+    .await?;
     async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let saved = tempfile::tempdir()?;

@@ -344,7 +344,8 @@ async fn single_ontology_front_matter_prefers_the_rich_annotation() -> Result<()
             "layout",
         ],
         None,
-    )?;
+    )
+    .await?;
     std::fs::write(source.path().join("grapharch.ttl"), definition)?;
     let annotation = Literal::new_language_tagged_literal(
         "## Ontology narrative\n\nA **rich ontology explanation**.",

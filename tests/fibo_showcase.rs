@@ -13,7 +13,8 @@ const COMMIT: &str = "33a92cd34285d532c158da97bb42add089f135d3";
 #[tokio::test]
 async fn fibo_be_inventory_is_complete_pinned_and_does_not_collect_other_domains()
 -> Result<()> {
-    let documents = showcase_rdf::documents("examples/fibo-be/showcase.ttl")?;
+    let documents =
+        showcase_rdf::documents("examples/fibo-be/showcase.ttl").await?;
     assert_eq!(documents.len(), 48);
     let mut urls = std::collections::BTreeSet::new(); // bounded: the 48 explicitly registered source documents.
     for (url, format) in &documents {

@@ -76,14 +76,16 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
         ekgf_case,
         "https://ekgf.org/ontology/grapharch#previewPath",
         definitions::literal("specification/index.html"),
-    )?;
+    )
+    .await?;
     // The local corpus selects only its specification target, with no
     // separately configured PDF edition at the live production path.
     let text = definitions::remove_property(
         &text,
         ekgf_case,
         "https://ekgf.org/ontology/grapharch#pdfPath",
-    )?;
+    )
+    .await?;
     async_fs_io::write_bytes(&registry, (text).as_ref()).await?;
     // Live HTTP corpora use explicit synthetic local transports in this offline
     // gallery test; their dedicated acceptance tests exercise original sources.
@@ -178,7 +180,8 @@ async fn gallery_preserves_live_showcase_artifacts_in_the_exported_graph()
                 "include",
             ],
             None,
-        )?,
+        )
+        .await?,
     )?;
     let configuration =
         tokio::fs::read_to_string(docs.join("grapharch.ttl")).await?;

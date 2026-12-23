@@ -1,4 +1,13 @@
-use {anyhow::Result, std::path::Path};
+use {
+    anyhow::Result,
+    grapharch_core::rdf_codec::{
+        DatasetWriter,
+        Prefixes,
+        RdfDocument,
+        RdfSyntax,
+    },
+    std::path::Path,
+};
 
 pub async fn configure(
     family: &Path,
@@ -9,10 +18,7 @@ pub async fn configure(
     // bounded: explicit showcase definition members, never a live dataset scan.
     let mut members = std::collections::BTreeSet::new();
     let definitions = tokio::fs::read(family.join("project.ttl")).await?;
-    for quad in oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-        .for_slice(&definitions)
-    {
-        let quad = quad?;
+    for quad in turtle(&definitions).await? {
         if quad.predicate.as_str() ==
             "https://ekgf.org/ontology/artifact-governance#inFamily" &&
             quad.object.to_string() == format!("<{family_iri}>")
@@ -51,10 +57,7 @@ pub async fn configure(
     let ga = "https://ekgf.org/ontology/grapharch#";
     let mut showcase = None;
     let mut quads = Vec::new(); // bounded: one small showcase configuration.
-    for quad in oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-        .for_slice(&tokio::fs::read(&configuration).await?)
-    {
-        let quad = quad?;
+    for quad in turtle(&tokio::fs::read(&configuration).await?).await? {
         if quad.object.to_string() == format!("<{ga}Showcase>") {
             showcase = Some(quad.subject.clone());
         }
@@ -73,13 +76,24 @@ pub async fn configure(
             oxrdf::GraphName::DefaultGraph,
         ));
     }
-    let mut serializer =
-        oxrdfio::RdfSerializer::from_format(oxrdfio::RdfFormat::Turtle)
-            .for_writer(Vec::new());
+    let mut writer = DatasetWriter::new(
+        Vec::new(),
+        RdfSyntax::Turtle,
+        &Prefixes::default(),
+    )
+    .await?;
     for quad in &quads {
-        serializer.serialize_quad(quad)?;
+        writer.write(quad).await?;
     }
-    async_fs_io::write_bytes(&configuration, (serializer.finish()?).as_ref())
-        .await?;
+    async_fs_io::write_bytes(&configuration, &writer.finish().await?).await?;
     Ok(repository)
+}
+
+/// The statements of one Turtle fixture.
+async fn turtle(bytes: &[u8]) -> anyhow::Result<Vec<oxrdf::Quad>> {
+    Ok(
+        RdfDocument::new(bytes, RdfSyntax::Turtle, "urn:grapharch:showcase")
+            .quads()
+            .await?,
+    )
 }

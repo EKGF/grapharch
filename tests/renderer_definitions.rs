@@ -1,30 +1,31 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 use {
     anyhow::Result,
     grapharch_core::definitions::{Renderer, Target},
-    oxigraph::{
-        io::{RdfFormat, RdfParser},
-        store::Store,
-    },
+    oxigraph::store::Store,
     oxrdf::NamedNode,
 };
 
-fn target(renderer: &str) -> Result<Target> {
+async fn target(renderer: &str) -> Result<Target> {
     let store = Store::new()?;
-    store.load_from_reader(
-        RdfParser::from_format(RdfFormat::Turtle),
+    turtle::load(
+        &store,
         format!(
             "@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:t> \
              ga:scope <urn:s>; ga:profile <urn:p>; ga:destination \"site\"; \
              ga:renderer {renderer}. <urn:custom:WebsiteRenderer> a \
              ga:Renderer."
-        )
-        .as_bytes(),
-    )?;
+        ),
+    )
+    .await?;
     Target::read(&store, NamedNode::new("urn:t")?)
 }
 
-#[test]
-fn renderer_definitions_have_exact_shared_iri_identities() -> Result<()> {
+#[tokio::test]
+async fn renderer_definitions_have_exact_shared_iri_identities() -> Result<()> {
     for (name, expected) in [
         ("HtmlRenderer", Renderer::Html),
         ("WebsiteRenderer", Renderer::Website),
@@ -36,45 +37,54 @@ fn renderer_definitions_have_exact_shared_iri_identities() -> Result<()> {
         ("BookshelfRenderer", Renderer::Bookshelf),
         ("TypstRenderer", Renderer::Typst),
     ] {
-        assert_eq!(target(&format!("ga:{name}"))?.renderer, expected);
+        assert_eq!(
+            target(&format!("ga:{name}")).await?.renderer,
+            expected
+        );
     }
     Ok(())
 }
 
-#[test]
-fn rdf_renderer_targets_name_sources_instead_of_a_scope() -> Result<()> {
+#[tokio::test]
+async fn rdf_renderer_targets_name_sources_instead_of_a_scope() -> Result<()> {
     let store = Store::new()?;
-    store.load_from_reader(
-        RdfParser::from_format(RdfFormat::Turtle),
+    turtle::load(
+        &store,
         "@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:rdf> \
-         ga:destination \"rdf\"; ga:renderer ga:RdfRenderer."
-            .as_bytes(),
-    )?;
+         ga:destination \"rdf\"; ga:renderer ga:RdfRenderer.",
+    )
+    .await?;
     let target = Target::read(&store, NamedNode::new("urn:rdf")?)?;
     assert_eq!(target.renderer, Renderer::Rdf);
     assert_eq!((target.scope, target.profile), (None, None));
-    let error = target_rdf_with_scope().unwrap_err().to_string();
+    let error = target_rdf_with_scope().await.unwrap_err().to_string();
     assert!(error.contains("declares no ga:scope"), "{error}");
     Ok(())
 }
 
-fn target_rdf_with_scope() -> Result<Target> { target("ga:RdfRenderer") }
+async fn target_rdf_with_scope() -> Result<Target> {
+    target("ga:RdfRenderer").await
+}
 
-#[test]
-fn literals_and_unknown_renderer_iris_are_rejected() {
+#[tokio::test]
+async fn literals_and_unknown_renderer_iris_are_rejected() {
     for renderer in [
         "\"website\"",
         "<urn:custom:WebsiteRenderer>",
         "ga:UnknownRenderer",
         "[]",
     ] {
-        assert!(target(renderer).is_err(), "accepted {renderer}");
+        assert!(
+            target(renderer).await.is_err(),
+            "accepted {renderer}"
+        );
     }
 }
 
-#[test]
-fn fragment_renderer_cannot_be_a_publication_target() {
+#[tokio::test]
+async fn fragment_renderer_cannot_be_a_publication_target() {
     let error = target("ga:OwlClassDiagramRenderer")
+        .await
         .unwrap_err()
         .to_string();
     assert!(error.contains("fragment renderer"), "{error}");
@@ -153,7 +163,7 @@ async fn shared_definition_and_distinct_target_settings_survive_source_removal()
         .await?
     );
     assert!(
-        target("ga:OwlClassDiagramRenderer").is_err(),
+        target("ga:OwlClassDiagramRenderer").await.is_err(),
         "fragment renderers cannot be publication targets"
     );
     let mut labels = view

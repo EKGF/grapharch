@@ -258,7 +258,8 @@ async fn image_metadata_is_inherited_from_the_retained_source_fragment()
             GraphName::DefaultGraph,
         ));
         Ok(())
-    })?;
+    })
+    .await?;
     std::fs::write(&path, fixture)?;
     let (dataset, plans) = showcases::specification(&path).await?;
     let output = tempfile::tempdir()?;

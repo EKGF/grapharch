@@ -1,16 +1,20 @@
 //! Read the RDF documents a showcase configuration collects.
 use {
     anyhow::Result,
-    oxigraph::{io::RdfFormat, sparql::QueryResults, store::Store},
+    grapharch_core::rdf_codec::{RdfDocument, RdfSyntax},
+    oxigraph::{sparql::QueryResults, store::Store},
 };
 
 /// Every `ga:rdfDocument` URL of the configured showcase with its media type.
-pub fn documents(configuration: &str) -> Result<Vec<(String, String)>> {
+pub async fn documents(configuration: &str) -> Result<Vec<(String, String)>> {
     let store = Store::new()?;
-    store.load_from_reader(
-        RdfFormat::Turtle,
+    RdfDocument::new(
         std::fs::read(configuration)?.as_slice(),
-    )?;
+        RdfSyntax::Turtle,
+        "urn:grapharch:showcase",
+    )
+    .load(&store)
+    .await?;
     let QueryResults::Solutions(rows) =
         oxigraph::sparql::SparqlEvaluator::new()
             .parse_query(

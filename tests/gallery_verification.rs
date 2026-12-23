@@ -1,9 +1,13 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 #[path = "support/definitions.rs"]
 mod definitions;
 
 use {anyhow::Result, std::path::Path};
 
-fn docs(root: &Path) -> Result<std::path::PathBuf> {
+async fn docs(root: &Path) -> Result<std::path::PathBuf> {
     let docs = root.join("docs");
     std::fs::create_dir_all(&docs)?;
     std::fs::write(
@@ -18,7 +22,8 @@ fn docs(root: &Path) -> Result<std::path::PathBuf> {
                 "include",
             ],
             None,
-        )?,
+        )
+        .await?,
     )?;
     std::fs::write(
         docs.join("index.md"),
@@ -40,17 +45,14 @@ fn registry(root: &Path, cases: &str) -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn reduced_gallery_fixture_does_not_activate_external_collectors() -> Result<()>
-{
+#[tokio::test]
+async fn reduced_gallery_fixture_does_not_activate_external_collectors()
+-> Result<()> {
     let root = tempfile::tempdir()?;
-    let docs = docs(root.path())?;
+    let docs = docs(root.path()).await?;
     let bytes = std::fs::read(docs.join("grapharch.ttl"))?;
     let mut active = false;
-    for quad in oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-        .for_slice(&bytes)
-    {
-        let quad = quad?;
+    for quad in turtle::quads(&bytes).await? {
         active |= quad.subject.to_string() == "<urn:grapharch:docs>" &&
             quad.predicate.as_str() ==
                 "https://ekgf.org/ontology/grapharch#collector";
@@ -74,7 +76,7 @@ async fn website_reports_every_failed_showcase_instead_of_abandoning_later_cases
 <urn:case:second> a ga:Showcase;ga:slug "second";ga:showcaseRunner ga:AuthoredShowcaseRunner;ga:source "missing-second.ttl" .
 "#,
     )?;
-    let docs = docs(root.path())?;
+    let docs = docs(root.path()).await?;
     let failure = grapharch::app::website::collect(
         &docs,
         &docs.join("grapharch.ttl"),
@@ -111,7 +113,7 @@ async fn showcase_kind_literals_are_rejected_instead_of_selecting_a_runner()
 "#
             ),
         )?;
-        let docs = docs(root.path())?;
+        let docs = docs(root.path()).await?;
         let failure = grapharch::app::website::collect(
             &docs,
             &docs.join("grapharch.ttl"),

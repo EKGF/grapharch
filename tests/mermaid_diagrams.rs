@@ -32,7 +32,8 @@ async fn a_documented_mermaid_fragment_is_shared_by_specification_html_and_pdf()
             "## Pipeline\n\n```mermaid\nflowchart LR\n A[Collect] --> \
              B[Publish]\n```\n",
         ),
-    )?;
+    )
+    .await?;
     async_fs_io::write_bytes(&path, (definitions).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) =

@@ -1,16 +1,21 @@
+#[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
 #[path = "support/definitions.rs"]
 mod definitions;
 
 use anyhow::Result;
 
-#[test]
-fn published_family_showcase_follows_the_remote_repository_instead_of_corpus()
+#[tokio::test]
+async fn published_family_showcase_follows_the_remote_repository_instead_of_corpus()
 -> Result<()> {
     let store = oxigraph::store::Store::new()?;
-    store.load_from_reader(
-        oxigraph::io::RdfFormat::Turtle,
-        include_bytes!("../examples/ekg-ontologies/showcase.ttl").as_slice(),
-    )?;
+    turtle::load(
+        &store,
+        include_bytes!("../examples/ekg-ontologies/showcase.ttl"),
+    )
+    .await?;
     let oxigraph::sparql::QueryResults::Solutions(mut rows) =
         oxigraph::sparql::SparqlEvaluator::new()
             .parse_query(
@@ -240,7 +245,8 @@ async fn repository_publication_hints_can_live_inside_an_ontology_without_local_
         "urn:example:target",
         "https://ekgf.org/ontology/grapharch#destination",
         definitions::literal("upstream/spec"),
-    )?;
+    )
+    .await?;
     let source = root.path().join("ontology");
     std::fs::create_dir(&source)?;
     std::fs::write(

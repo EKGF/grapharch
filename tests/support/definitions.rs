@@ -1,8 +1,24 @@
-use anyhow::Result;
+use {
+    anyhow::Result,
+    grapharch_core::rdf_codec::{
+        DatasetWriter,
+        Prefixes,
+        RdfDocument,
+        RdfSyntax,
+    },
+};
+
+/// The base IRI of an edited fixture.
+const BASE: &str = "urn:grapharch:fixture";
+
+/// Every statement of a Turtle fixture.
+async fn statements(source: &str) -> Result<Vec<oxrdf::Quad>> {
+    Ok(RdfDocument::turtle(source, BASE).quads().await?)
+}
 
 /// Prepare a reduced publication fixture without depending on its source
 /// layout.
-pub fn edit_definitions(
+pub async fn edit_definitions(
     source: &str,
     removed: &[&str],
     repository: Option<(&str, &str)>,
@@ -10,7 +26,6 @@ pub fn edit_definitions(
     use {
         anyhow::ensure,
         oxrdf::{NamedNode, NamedOrBlankNode, Term},
-        oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
     };
     const NAMESPACE: &str = "https://ekgf.org/ontology/grapharch#";
     let removed = removed
@@ -29,12 +44,13 @@ pub fn edit_definitions(
         )
         .transpose()?;
     let mut changed_repository = repository.is_none();
-    let mut serializer =
-        RdfSerializer::from_format(RdfFormat::Turtle).for_writer(Vec::new());
-    for quad in
-        RdfParser::from_format(RdfFormat::Turtle).for_slice(source.as_bytes())
-    {
-        let mut quad = quad?;
+    let mut writer = DatasetWriter::new(
+        Vec::new(),
+        RdfSyntax::Turtle,
+        &Prefixes::default(),
+    )
+    .await?;
+    for mut quad in statements(source).await? {
         if let Some(index) = removed
             .iter()
             .position(|predicate| predicate == &quad.predicate)
@@ -50,7 +66,7 @@ pub fn edit_definitions(
             quad.object = replacement.clone();
             changed_repository = true;
         }
-        serializer.serialize_quad(&quad)?;
+        writer.write(&quad).await?;
     }
     ensure!(
         seen.iter().all(|found| *found),
@@ -60,12 +76,12 @@ pub fn edit_definitions(
         changed_repository,
         "the fixture project has no repository statement to replace"
     );
-    Ok(String::from_utf8(serializer.finish()?)?)
+    Ok(String::from_utf8(writer.finish().await?)?)
 }
 
-#[test]
-fn fixture_edits_ignore_line_ending_and_layout_differences() -> Result<()> {
-    use oxrdfio::{RdfFormat, RdfParser};
+#[tokio::test]
+async fn fixture_edits_ignore_line_ending_and_layout_differences() -> Result<()>
+{
     let source = include_str!("../../docs/grapharch.ttl").replace("\r\n", "\n");
     for input in [
         source.clone(),
@@ -76,10 +92,9 @@ fn fixture_edits_ignore_line_ending_and_layout_differences() -> Result<()> {
             &input,
             &["ontologySource", "showcasesSource"],
             None,
-        )?;
-        let quads = RdfParser::from_format(RdfFormat::Turtle)
-            .for_slice(output.as_bytes())
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        )
+        .await?;
+        let quads = statements(&output).await?;
         assert!(
             !quads.iter().any(|quad| {
                 matches!(
@@ -100,10 +115,9 @@ fn fixture_edits_ignore_line_ending_and_layout_differences() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn repository_edit_preserves_other_subjects_and_literal_contents() -> Result<()>
-{
-    use oxrdfio::{RdfFormat, RdfParser};
+#[tokio::test]
+async fn repository_edit_preserves_other_subjects_and_literal_contents()
+-> Result<()> {
     let source = r#"@prefix ga:<https://ekgf.org/ontology/grapharch#> .
 <urn:grapharch:docs> ga:repository <https://github.com/EKGF/grapharch> ; ga:body "https://github.com/EKGF/grapharch" .
 <urn:unrelated> ga:repository <https://github.com/EKGF/grapharch> ."#;
@@ -111,10 +125,9 @@ fn repository_edit_preserves_other_subjects_and_literal_contents() -> Result<()>
         source,
         &[],
         Some(("urn:grapharch:docs", "https://example.org/repo")),
-    )?;
-    let quads = RdfParser::from_format(RdfFormat::Turtle)
-        .for_slice(output.as_bytes())
-        .collect::<std::result::Result<Vec<_>, _>>()?;
+    )
+    .await?;
+    let quads = statements(&output).await?;
     assert!(quads.iter().any(|quad| {
         quad.subject.to_string() == "<urn:unrelated>" &&
             quad.object.to_string() == "<https://github.com/EKGF/grapharch>"
@@ -127,28 +140,23 @@ fn repository_edit_preserves_other_subjects_and_literal_contents() -> Result<()>
 
 /// Edit fixture statements as RDF, retaining prefix declarations for appended
 /// test data.
-pub fn edit_quads(
+pub async fn edit_quads(
     source: &str,
     edit: impl FnOnce(&mut Vec<oxrdf::Quad>) -> Result<()>,
 ) -> Result<String> {
-    use oxrdfio::{RdfFormat, RdfParser, RdfSerializer};
-    let mut parser =
-        RdfParser::from_format(RdfFormat::Turtle).for_slice(source.as_bytes());
-    let mut quads = parser
-        .by_ref()
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let mut serializer = RdfSerializer::from_format(RdfFormat::Turtle);
-    let mut prefixes = parser.prefixes().collect::<Vec<_>>();
-    prefixes.sort_unstable();
-    for (prefix, iri) in prefixes {
-        serializer = serializer.with_prefix(prefix, iri)?;
+    let mut reader = RdfDocument::turtle(source, BASE).reader()?;
+    let mut quads = Vec::new(); // bounded: one fixture.
+    while let Some(quad) = reader.next_quad().await? {
+        quads.push(quad);
     }
+    let prefixes = reader.prefixes();
     edit(&mut quads)?;
-    let mut output = serializer.for_writer(Vec::new());
+    let mut writer =
+        DatasetWriter::new(Vec::new(), RdfSyntax::Turtle, &prefixes).await?;
     for quad in quads {
-        output.serialize_quad(&quad)?;
+        writer.write(&quad).await?;
     }
-    Ok(String::from_utf8(output.finish()?)?)
+    Ok(String::from_utf8(writer.finish().await?)?)
 }
 
 pub fn iri(value: &str) -> Result<oxrdf::Term> {
@@ -159,7 +167,7 @@ pub fn literal(value: &str) -> oxrdf::Term {
 }
 
 /// Set one property on an existing named fixture subject.
-pub fn set_property(
+pub async fn set_property(
     source: &str,
     subject: &str,
     predicate: &str,
@@ -187,9 +195,10 @@ pub fn set_property(
         ));
         Ok(())
     })
+    .await
 }
 
-pub fn remove_property(
+pub async fn remove_property(
     source: &str,
     subject: &str,
     predicate: &str,
@@ -208,12 +217,12 @@ pub fn remove_property(
         );
         Ok(())
     })
+    .await
 }
 
-#[test]
-fn structural_fixture_edits_preserve_prefixes_and_literal_contents_across_layouts()
+#[tokio::test]
+async fn structural_fixture_edits_preserve_prefixes_and_literal_contents_across_layouts()
 -> Result<()> {
-    use oxrdfio::{RdfFormat, RdfParser};
     let source = "@prefix ga:<https://ekgf.org/ontology/grapharch#> \
                   .\n@prefix ex:<urn:example:> .\nex:target a ga:Target; \
                   ga:destination \"old\";ga:body \"ga:destination old\" .\n";
@@ -223,29 +232,30 @@ fn structural_fixture_edits_preserve_prefixes_and_literal_contents_across_layout
         source.replace("; ", ";\n"),
     ] {
         let unchanged_body =
-            replace_values(&source, "does not occur", "unused")?;
+            replace_values(&source, "does not occur", "unused").await?;
         assert!(unchanged_body.contains("ga:destination old"));
         let edited = set_property(
             &source,
             "urn:example:target",
             "https://ekgf.org/ontology/grapharch#destination",
             literal("new"),
-        )?;
+        )
+        .await?;
         let edited = set_property(
             &edited,
             "urn:example:target",
             "https://ekgf.org/ontology/grapharch#reference",
             iri("urn:example:reference")?,
-        )?;
+        )
+        .await?;
         let edited = remove_property(
             &edited,
             "urn:example:target",
             "https://ekgf.org/ontology/grapharch#body",
-        )?;
+        )
+        .await?;
         let extended = format!("{edited}\nex:extra a ga:Target .");
-        let quads = RdfParser::from_format(RdfFormat::Turtle)
-            .for_slice(extended.as_bytes())
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let quads = statements(&extended).await?;
         assert!(quads.iter().any(|quad| quad.object == literal("new")));
         assert!(!quads.iter().any(|quad| {
             quad.predicate.as_str() ==
@@ -257,7 +267,7 @@ fn structural_fixture_edits_preserve_prefixes_and_literal_contents_across_layout
 
 /// Replace fixture object values without rewriting Turtle tokens or datatype
 /// syntax.
-pub fn replace_values(
+pub async fn replace_values(
     source: &str,
     before: &str,
     after: &str,
@@ -289,4 +299,5 @@ pub fn replace_values(
         }
         Ok(())
     })
+    .await
 }

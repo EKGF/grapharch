@@ -4,6 +4,10 @@
 //! two heading levels unless RDF asks for more; and the licence is the last
 //! appendix, typeset as justified notice text rather than a code block.
 #[allow(dead_code)]
+#[path = "support/turtle.rs"]
+mod turtle;
+
+#[allow(dead_code)]
 #[path = "support/pdf.rs"]
 mod pdf;
 #[allow(dead_code, unused_imports)]
@@ -462,9 +466,7 @@ async fn configured_website_pdf_uses_target_or_project_title() -> Result<()> {
     let project = "urn:test:companion";
     let target = "urn:test:companion:site";
     let definitions =
-        oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::Turtle)
-            .for_slice(include_bytes!("../docs/grapharch.ttl"))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        turtle::quads(include_bytes!("../docs/grapharch.ttl")).await?;
     let grapharch_title = definitions
         .into_iter()
         .find(|quad| {

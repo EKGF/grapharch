@@ -2685,8 +2685,6 @@ dependencies = [
  "mermaid-rs-renderer",
  "oxigraph",
  "oxrdf",
- "oxrdfio",
- "oxttl",
  "pulldown-cmark",
  "regex",
  "reqwest 0.12.28",
@@ -4478,9 +4476,6 @@ name = "json-event-parser"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "73267b6bffa5356bd46cfa89386673e9a7f62f4eb3adcb45b1bd031892357853"
-dependencies = [
- "tokio",
-]
 
 [[package]]
 name = "json5"
@@ -5196,7 +5191,6 @@ dependencies = [
  "oxiri",
  "oxrdf",
  "thiserror",
- "tokio",
 ]
 
 [[package]]
@@ -5225,7 +5219,6 @@ dependencies = [
  "oxrdfxml",
  "oxttl",
  "thiserror",
- "tokio",
 ]
 
 [[package]]
@@ -5239,7 +5232,6 @@ dependencies = [
  "oxrdf",
  "quick-xml 0.37.1",
  "thiserror",
- "tokio",
 ]
 
 [[package]]
@@ -5712,7 +5704,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f22f29bdff3987b4d8632ef95fd6424ec7e4e0a57e2f4fc63e489e75357f6a03"
 dependencies = [
  "memchr",
- "tokio",
 ]
 
 [[package]]

@@ -20,13 +20,15 @@ async fn overview_pdf_uses_editorial_presentation_from_its_pinned_profile()
         "urn:showcase:spec-profile",
         "https://ekgf.org/ontology/grapharch#theme",
         definitions::iri("https://ekgf.org/ontology/grapharch#OverviewTheme")?,
-    )?;
+    )
+    .await?;
     let fixture = definitions::set_property(
         &fixture,
         "urn:showcase:spec-profile",
         "https://ekgf.org/ontology/grapharch#showProvenance",
         oxrdf::Literal::from(false).into(),
-    )?;
+    )
+    .await?;
     async_fs_io::write_bytes(&path, (fixture).as_ref()).await?;
     let (dataset, plans) = showcases::authored(&path).await?;
     let archive = source.path().join("source.nq");
@@ -67,7 +69,8 @@ async fn reader_pdf_style_is_selected_from_the_pinned_profile() -> Result<()> {
         "urn:showcase:pdf",
         "https://ekgf.org/ontology/grapharch#profile",
         definitions::iri("urn:showcase:reader-profile")?,
-    )?;
+    )
+    .await?;
     let fixture = fixture.replace("Literal brackets such as", r"## Coverage\n\n| Term | Count |\n| --- | ---: |\n| Document | 28 |\n\n> [!WARNING]\n> Review annotations must stay together.\n\nLiteral brackets such as");
     let shape_label = "ex-shapes:RejectMixedLifecycleStatusOnOfferShape";
     let fixture = fixture.replace("Literal brackets such as", &format!(r"| Path | Constraints | Shape |\n| --- | --- | --- |\n| status | maxCount: 0 | [{shape_label}](https://example.org/shapes/reject) |\n\nLiteral brackets such as"));
@@ -240,7 +243,8 @@ async fn unsupported_pdf_style_is_rejected() -> Result<()> {
             "urn:showcase:spec-profile",
             "https://ekgf.org/ontology/grapharch#theme",
             definitions::iri("urn:example:undeclared-theme")?,
-        )?,
+        )
+        .await?,
     )?;
     let (dataset, plans) = showcases::authored(&path).await?;
     let plan = &plans[2];
@@ -269,7 +273,8 @@ async fn malformed_pdf_publisher_is_rejected() -> Result<()> {
         "urn:showcase:pdf",
         "https://ekgf.org/ontology/grapharch#publisher",
         definitions::literal("invalid publisher"),
-    )?;
+    )
+    .await?;
     std::fs::write(&path, fixture)?;
     let (dataset, plans) = showcases::authored(&path).await?;
     let out = tempfile::tempdir()?;
@@ -295,13 +300,15 @@ async fn long_authority_and_status_fit_the_pdf_ribbon() -> Result<()> {
         "urn:uuid:6c1408aa-039c-42f9-8dee-9c3f0009d61a",
         "https://ekgf.org/ontology/grapharch#shortName",
         definitions::literal(authority),
-    )?;
+    )
+    .await?;
     let fixture = definitions::set_property(
         &fixture,
         "urn:specification:target",
         "https://ekgf.org/ontology/grapharch#publicationStatus",
         definitions::literal(status),
-    )?;
+    )
+    .await?;
     std::fs::write(&path, fixture)?;
     let (dataset, plans) = showcases::specification(&path).await?;
     std::fs::remove_file(path)?;
@@ -339,7 +346,8 @@ async fn independent_standards_pdf_preserves_publication_metadata() -> Result<()
         "urn:specification:target",
         "https://ekgf.org/ontology/grapharch#renderer",
         definitions::iri("https://ekgf.org/ontology/grapharch#TypstRenderer")?,
-    )?;
+    )
+    .await?;
     let fixture =
         format!("{fixture}\nex:profile ga:theme ga:SpecificationTheme .\n");
     std::fs::write(&path, fixture)?;
