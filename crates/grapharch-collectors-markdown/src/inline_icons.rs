@@ -2,9 +2,12 @@
 //! image references. An icon the bundle lacks stays literal with a warning.
 use {
     anyhow::{Result, ensure},
-    grapharch_collector_support::source::FileInput,
-    grapharch_core::icon::{Icon, IconPresentation, IconShortcode},
-    oxrdf::{Literal, NamedNode, Quad},
+    grapharch_core::{
+        diagnostics::{Diagnostic, Severity},
+        icon::{Icon, IconPresentation, IconShortcode},
+        quality_result::QualityResult,
+    },
+    oxrdf::{NamedNode, Quad},
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     regex::Regex,
 };
@@ -33,37 +36,19 @@ pub struct IconWarning {
     pub message: String,
 }
 impl IconWarning {
-    pub fn quads(&self, input: &FileInput, about: &NamedNode) -> Vec<Quad> {
-        let diagnostic =
-            grapharch_core::dataset::identity("icon-diagnostic", &[
-                about.as_str(),
-                self.code.as_str(),
-                &self.message,
-            ]);
-        vec![
-            input.quad(about, "diagnostic", diagnostic.clone()),
-            input.quad(
-                &diagnostic,
-                "type",
-                grapharch_core::namespace::term("Diagnostic"),
-            ),
-            input.quad(
-                &diagnostic,
-                "severity",
-                Literal::new_simple_literal("warning"),
-            ),
-            input.quad(
-                &diagnostic,
-                "code",
-                Literal::new_simple_literal(self.code.as_str()),
-            ),
-            input.quad(
-                &diagnostic,
-                "message",
-                Literal::new_simple_literal(&self.message),
-            ),
-            input.quad(&diagnostic, "about", about.clone()),
-        ]
+    pub fn quads(&self, about: &NamedNode) -> Result<Vec<Quad>> {
+        let id = grapharch_core::dataset::identity("icon-diagnostic", &[
+            about.as_str(),
+            self.code.as_str(),
+            &self.message,
+        ]);
+        let issue = Diagnostic::new(
+            Severity::Warning,
+            self.code.as_str(),
+            &self.message,
+            about.as_str(),
+        );
+        QualityResult::contributed(about, id, &issue)
     }
 }
 

@@ -9,7 +9,9 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
+        diagnostics::{Diagnostic, Severity},
         namespace::RDF_TYPE,
+        quality_result::QualityResult,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -128,30 +130,15 @@ impl AbbreviationFile {
                 fragment.as_str(),
                 &message,
             ]);
-            for quad in [
-                self.input.quad(&fragment, "diagnostic", diagnostic.clone()),
-                self.input.quad(
-                    &diagnostic,
-                    "severity",
-                    Literal::new_simple_literal("warning"),
-                ),
-                self.input.quad(
-                    &diagnostic,
-                    "code",
-                    Literal::new_simple_literal("abbreviation-redefined"),
-                ),
-                self.input.quad(
-                    &diagnostic,
-                    "message",
-                    Literal::new_simple_literal(&message),
-                ),
-                self.input.quad(&diagnostic, "about", fragment.clone()),
-                standard(
-                    &diagnostic,
-                    RDF_TYPE,
-                    grapharch_core::namespace::term("Diagnostic"),
-                ),
-            ] {
+            let issue = Diagnostic::new(
+                Severity::Warning,
+                "abbreviation-redefined",
+                message,
+                fragment.as_str(),
+            );
+            for quad in
+                QualityResult::contributed(&fragment, diagnostic, &issue)?
+            {
                 stream.write(quad).await?;
             }
         }

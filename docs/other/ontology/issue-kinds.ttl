@@ -1,0 +1,603 @@
+# The kinds of quality issue GraphArch reports.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ekg-data-quality: <https://ekgf.org/ontology/data-quality#> .
+
+<https://ekgf.org/ontology/grapharch/issue-kinds> a owl:Ontology ;
+    dct:title "GraphArch issue kinds"@en ;
+    dct:description "The kinds of quality issue GraphArch reports. A SHACL validation result in a GraphArch quality report names its kind with sh:sourceConstraintComponent. Each kind has a label, an explanation and, as its skos:notation, the code GraphArch prints and a project uses with ga:issueCode to declare its severity."@en ;
+    owl:imports <https://ekgf.org/ontology/data-quality#> ;
+    dct:license <https://spdx.org/licenses/MIT> .
+
+# Each kind's IRI is its code in PascalCase.
+
+ga:AbbreviationRedefined a ekg-data-quality:IssueKind ;
+    rdfs:label "Redefined abbreviation"@en ;
+    rdfs:comment "A Markdown file defines the same abbreviation more than once. Only one definition can apply, so the abbreviation list shows a single meaning."@en ;
+    skos:notation "abbreviation-redefined" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:AmbiguousOntologyMembership a ekg-data-quality:IssueKind ;
+    rdfs:label "Terms of a file in several ontologies"@en ;
+    rdfs:comment "The terms of an RDF file belong to several ontologies, and the file declares no ontology of its own. Its page is placed beneath the first of them."@en ;
+    skos:notation "ambiguous-ontology-membership" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ApiStaticResolution a ekg-data-quality:IssueKind ;
+    rdfs:label "API route not resolved from the source"@en ;
+    rdfs:comment "An API router in the source code could not be read without running the code, so some of its routes or methods are not documented."@en ;
+    skos:notation "api-static-resolution" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ApiUnresolvedRouter a ekg-data-quality:IssueKind ;
+    rdfs:label "Unresolved API router mount"@en ;
+    rdfs:comment "A mounted API router matches no collected API declaration. No operation paths are guessed for the mount."@en ;
+    skos:notation "api-unresolved-router" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:BookRenderFailed a ekg-data-quality:IssueKind ;
+    rdfs:label "Book PDF not generated"@en ;
+    rdfs:comment "The PDF of a book could not be generated. The book is published without its PDF."@en ;
+    skos:notation "book-render-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:CollectionFailed a ekg-data-quality:IssueKind ;
+    rdfs:label "Source not collected"@en ;
+    rdfs:comment "Reading a source failed, so nothing it states is in the knowledge graph."@en ;
+    skos:notation "collection-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:CollidingDataRoute a ekg-data-quality:IssueKind ;
+    rdfs:label "Two data files at one route"@en ;
+    rdfs:comment "Two files would be published at the same route on the website. The second is published at another route instead."@en ;
+    skos:notation "colliding-data-route" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:CompetingSourceAnnotations a ekg-data-quality:IssueKind ;
+    rdfs:label "Competing annotations of a term"@en ;
+    rdfs:comment "The sources give a term several values for the same annotation in the same language. All values are kept and listed for review; several values are not necessarily an error."@en ;
+    skos:notation "competing-source-annotations" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ConflictingNamespacePrefix a ekg-data-quality:IssueKind ;
+    rdfs:label "Prefix bound to several namespaces"@en ;
+    rdfs:comment "The sources bind one prefix to different namespaces. IRIs in these namespaces are shown in full instead of with the prefix."@en ;
+    skos:notation "conflicting-namespace-prefix" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:DuplicateOntologyDeclaration a ekg-data-quality:IssueKind ;
+    rdfs:label "Ontology declared by two files"@en ;
+    rdfs:comment "Two files declare the same ontology. The first one is used as its declaration."@en ;
+    skos:notation "duplicate-ontology-declaration" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:DuplicateSpecificationRoute a ekg-data-quality:IssueKind ;
+    rdfs:label "Specifications sharing a slug"@en ;
+    rdfs:comment "Two published specifications have the same slug. The first is listed and the other is skipped."@en ;
+    skos:notation "duplicate-specification-route" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:DuplicateSpecificationTarget a ekg-data-quality:IssueKind ;
+    rdfs:label "Two specification targets for one source"@en ;
+    rdfs:comment "Two specification targets document the same source. One is kept and the other is skipped."@en ;
+    skos:notation "duplicate-specification-target" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:EmptyChapter a ekg-data-quality:IssueKind ;
+    rdfs:label "Chapter without pages"@en ;
+    rdfs:comment "A declared chapter has no section with pages, so it is left out of the website."@en ;
+    skos:notation "empty-chapter" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:IconAttributeIgnored a ekg-data-quality:IssueKind ;
+    rdfs:label "Icon attribute not reproduced"@en ;
+    rdfs:comment "An icon shortcode in Markdown has an attribute GraphArch does not reproduce. The icon is shown without it."@en ;
+    skos:notation "icon-attribute-ignored" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:IconUnknown a ekg-data-quality:IssueKind ;
+    rdfs:label "Unknown icon"@en ;
+    rdfs:comment "An icon shortcode in Markdown names an icon that is not in the bundled icon set. The shortcode is left as text."@en ;
+    skos:notation "icon-unknown" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ImageDarkVariantMissing a ekg-data-quality:IssueKind ;
+    rdfs:label "Missing dark variant of an image"@en ;
+    rdfs:comment "An image marked as having a dark variant has no dark version beside it. The same image is shown in the light and the dark colour scheme."@en ;
+    skos:notation "image-dark-variant-missing" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InvalidChapterDeclaration a ekg-data-quality:IssueKind ;
+    rdfs:label "Invalid chapter declaration"@en ;
+    rdfs:comment "A chapter or one of its sections is not declared completely or correctly, for example without a label, route, order or the path of its pages."@en ;
+    skos:notation "invalid-chapter-declaration" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InvalidImageSkipped a ekg-data-quality:IssueKind ;
+    rdfs:label "Unreadable image"@en ;
+    rdfs:comment "An image could not be read. It is not published, and the places that show it show its alternative text instead."@en ;
+    skos:notation "invalid-image-skipped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InvalidOmittedChapter a ekg-data-quality:IssueKind ;
+    rdfs:label "Unknown chapter to omit"@en ;
+    rdfs:comment "The project asks to omit a chapter that is not one of the chapters that can be omitted. The request is ignored."@en ;
+    skos:notation "invalid-omitted-chapter" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InvalidOwlFileSkipped a ekg-data-quality:IssueKind ;
+    rdfs:label "Invalid OWL file"@en ;
+    rdfs:comment "An OWL file has a syntax error, so it is skipped and none of its statements are documented."@en ;
+    skos:notation "invalid-owl-file-skipped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:InvalidRdfFileSkipped a ekg-data-quality:IssueKind ;
+    rdfs:label "Invalid RDF file"@en ;
+    rdfs:comment "An RDF file has a syntax error, so it is skipped and none of its statements are documented."@en ;
+    skos:notation "invalid-rdf-file-skipped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MarkdownHeadingLevelSkipped a ekg-data-quality:IssueKind ;
+    rdfs:label "Skipped heading level"@en ;
+    rdfs:comment "A Markdown heading skips a level, for example a level three heading directly below a level one heading. The website keeps it as written; the PDF outline places it one level below the previous heading."@en ;
+    skos:notation "markdown-heading-level-skipped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MdbookOutputNotProduced a ekg-data-quality:IssueKind ;
+    rdfs:label "mdBook output not produced"@en ;
+    rdfs:comment "The mdBook configuration asks for an output that GraphArch does not produce. GraphArch publishes its own website instead."@en ;
+    skos:notation "mdbook-output-not-produced" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MdbookPreprocessorNotExecuted a ekg-data-quality:IssueKind ;
+    rdfs:label "mdBook preprocessor not run"@en ;
+    rdfs:comment "The mdBook configuration names a preprocessor. GraphArch never runs mdBook preprocessors, so their changes to the pages are missing."@en ;
+    skos:notation "mdbook-preprocessor-not-executed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MdbookPresentationSubstitution a ekg-data-quality:IssueKind ;
+    rdfs:label "mdBook presentation setting replaced"@en ;
+    rdfs:comment "An mdBook presentation setting is kept as source information only, because GraphArch controls the presentation itself."@en ;
+    skos:notation "mdbook-presentation-substitution" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MissingSiteTitle a ekg-data-quality:IssueKind ;
+    rdfs:label "Missing site title"@en ;
+    rdfs:comment "Neither the project nor the publication target has a title to name the publisher of generated specifications. A fallback name is used."@en ;
+    skos:notation "missing-site-title" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MissingSourceDefinition a ekg-data-quality:IssueKind ;
+    rdfs:label "Term without a description"@en ;
+    rdfs:comment "A term has no description in its sources, so its documentation cannot say what it means."@en ;
+    skos:notation "missing-source-definition" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MissingSourceLabel a ekg-data-quality:IssueKind ;
+    rdfs:label "Term without a label"@en ;
+    rdfs:comment "A term has no label in its sources, so it is shown by its IRI or local name."@en ;
+    skos:notation "missing-source-label" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MkdocsNativeEquivalent a ekg-data-quality:IssueKind ;
+    rdfs:label "MkDocs plugin replaced"@en ;
+    rdfs:comment "An MkDocs plugin is replaced by a capability GraphArch has built in."@en ;
+    skos:notation "mkdocs-native-equivalent" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MkdocsNotExecuted a ekg-data-quality:IssueKind ;
+    rdfs:label "MkDocs code not run"@en ;
+    rdfs:comment "The MkDocs configuration names Python, JavaScript or a template. GraphArch never runs or includes them."@en ;
+    skos:notation "mkdocs-not-executed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MkdocsPresentationSubstitution a ekg-data-quality:IssueKind ;
+    rdfs:label "MkDocs presentation setting replaced"@en ;
+    rdfs:comment "An MkDocs presentation setting is replaced by GraphArch's own presentation."@en ;
+    skos:notation "mkdocs-presentation-substitution" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MkdocsUnknownYamlTag a ekg-data-quality:IssueKind ;
+    rdfs:label "Unknown YAML tag in the MkDocs configuration"@en ;
+    rdfs:comment "The MkDocs configuration uses a YAML tag that is not a known Material or pymdownx value. Its value is read as plain data and nothing is run."@en ;
+    skos:notation "mkdocs-unknown-yaml-tag" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OntologyDownloadsOverBudget a ekg-data-quality:IssueKind ;
+    rdfs:label "Ontology downloads over the limit"@en ;
+    rdfs:comment "The website publishes downloads for a limited number of ontology pages. The pages beyond that number publish no downloads."@en ;
+    skos:notation "ontology-downloads-over-budget" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OntologyFormatSkipped a ekg-data-quality:IssueKind ;
+    rdfs:label "Ontology download format not published"@en ;
+    rdfs:comment "An ontology could not be published in one of the download formats. Its other formats are still offered."@en ;
+    skos:notation "ontology-format-skipped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OntologyOriginalNotRetained a ekg-data-quality:IssueKind ;
+    rdfs:label "Ontology source text not kept"@en ;
+    rdfs:comment "The original text of an ontology file was not kept, so its downloads are not published."@en ;
+    skos:notation "ontology-original-not-retained" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OwlConstructNotMapped a ekg-data-quality:IssueKind ;
+    rdfs:label "OWL construct not mapped to RDF"@en ;
+    rdfs:comment "An OWL file contains constructs that GraphArch cannot express in RDF. They are left out of the knowledge graph."@en ;
+    skos:notation "owl-construct-not-mapped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:OwlImportLocationsDropped a ekg-data-quality:IssueKind ;
+    rdfs:label "Locations of an OWL import not kept"@en ;
+    rdfs:comment "An OWL file states where an imported ontology can be found. The import keeps its IRI, but these locations are not in the knowledge graph."@en ;
+    skos:notation "owl-import-locations-dropped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:PdfGroupFailed a ekg-data-quality:IssueKind ;
+    rdfs:label "Grouped PDF not published"@en ;
+    rdfs:comment "A PDF that groups several ontologies could not be generated. Each ontology still has a PDF of its own."@en ;
+    skos:notation "pdf-group-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:PdfTooLarge a ekg-data-quality:IssueKind ;
+    rdfs:label "PDF too large"@en ;
+    rdfs:comment "A PDF, or the source it is made from, is larger than GraphArch can compile within its memory limits. The pages are published without a PDF."@en ;
+    skos:notation "pdf-too-large" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:PublicationFailed a ekg-data-quality:IssueKind ;
+    rdfs:label "Publication failed"@en ;
+    rdfs:comment "A publication could not be produced. Its pages and files are not published."@en ;
+    skos:notation "publication-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:PublicationRequirementFailed a ekg-data-quality:IssueKind ;
+    rdfs:label "Publication requirement not met"@en ;
+    rdfs:comment "A requirement that a publication target depends on could not be met, so the target is not published."@en ;
+    skos:notation "publication-requirement-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:QualifiedOntologySlug a ekg-data-quality:IssueKind ;
+    rdfs:label "Ontology slug made unique"@en ;
+    rdfs:comment "Two ontologies or concept schemes would get the same slug, so one is published with a slug made unique by a hash. Declaring a slug or preferred namespace prefix chooses a better one."@en ;
+    skos:notation "qualified-ontology-slug" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:QualityIssuesNotListed a ekg-data-quality:IssueKind ;
+    rdfs:label "Quality issues not listed"@en ;
+    rdfs:comment "The report lists only the most severe issues, because there are more than it can hold. This issue counts the others."@en ;
+    skos:notation "quality-issues-not-listed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RawHtmlDropped a ekg-data-quality:IssueKind ;
+    rdfs:label "Raw HTML dropped"@en ;
+    rdfs:comment "Markdown contains raw HTML that the published Markdown and the PDF cannot represent. The HTML is dropped and its Markdown content remains."@en ;
+    skos:notation "raw-html-dropped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfFileTooLarge a ekg-data-quality:IssueKind ;
+    rdfs:label "RDF file too large"@en ;
+    rdfs:comment "An RDF file is larger than GraphArch reads from one source. None of its statements are documented."@en ;
+    skos:notation "rdf-file-too-large" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfPageTooLarge a ekg-data-quality:IssueKind ;
+    rdfs:label "RDF page text over the limit"@en ;
+    rdfs:comment "An RDF file has more text than one page can hold. Some of its subjects are not documented on its page."@en ;
+    skos:notation "rdf-page-too-large" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfPageTooManySubjects a ekg-data-quality:IssueKind ;
+    rdfs:label "Too many subjects for one RDF page"@en ;
+    rdfs:comment "An RDF file has more subjects than one page documents. The others are not documented on its page."@en ;
+    skos:notation "rdf-page-too-many-subjects" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfPagesTooLarge a ekg-data-quality:IssueKind ;
+    rdfs:label "RDF pages over the website limit"@en ;
+    rdfs:comment "The RDF pages together hold as much as one website may. Subjects beyond that are not documented."@en ;
+    skos:notation "rdf-pages-too-large" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfSubjectTooManyFacts a ekg-data-quality:IssueKind ;
+    rdfs:label "Too many facts for one subject"@en ;
+    rdfs:comment "A subject states more facts than its documentation can show. Some facts or sections are not shown."@en ;
+    skos:notation "rdf-subject-too-many-facts" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RdfSubjectsNotLinked a ekg-data-quality:IssueKind ;
+    rdfs:label "RDF subjects without links"@en ;
+    rdfs:comment "The RDF files have more subjects than one website links to. Some subjects get no links."@en ;
+    skos:notation "rdf-subjects-not-linked" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ReasoningBudgetExhausted a ekg-data-quality:IssueKind ;
+    rdfs:label "Reasoning over its limits"@en ;
+    rdfs:comment "Reasoning over a graph exceeded its limits. The graph is published without the subclass generalizations that reasoning would add."@en ;
+    skos:notation "reasoning-budget-exhausted" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ReasoningFailed a ekg-data-quality:IssueKind ;
+    rdfs:label "Reasoning failed"@en ;
+    rdfs:comment "Reasoning over a graph failed. The graph is published without the subclass generalizations that reasoning would add."@en ;
+    skos:notation "reasoning-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ReferenceSubjectsOmitted a ekg-data-quality:IssueKind ;
+    rdfs:label "Subjects left out of the quick reference"@en ;
+    rdfs:comment "The quick reference documents a configured number of named, typed subjects. The others are left out."@en ;
+    skos:notation "reference-subjects-omitted" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ReferencesNotRecorded a ekg-data-quality:IssueKind ;
+    rdfs:label "Links not recorded"@en ;
+    rdfs:comment "The website has more links than its list of references can record. The links themselves work."@en ;
+    skos:notation "references-not-recorded" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RemoteImageDisallowed a ekg-data-quality:IssueKind ;
+    rdfs:label "Remote image from a host not allowed"@en ;
+    rdfs:comment "An image comes from a host that the project does not list as an allowed source of remote images. Its alternative text is shown instead."@en ;
+    skos:notation "remote-image-disallowed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RemoteImageNotCached a ekg-data-quality:IssueKind ;
+    rdfs:label "Remote image not cached"@en ;
+    rdfs:comment "A remote image is not cached and an offline build does not fetch it. It is linked instead of embedded."@en ;
+    skos:notation "remote-image-not-cached" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RemoteImageUnavailable a ekg-data-quality:IssueKind ;
+    rdfs:label "Remote image unavailable"@en ;
+    rdfs:comment "A remote image could not be fetched. It is linked instead of embedded, or its alternative text is shown."@en ;
+    skos:notation "remote-image-unavailable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RemoteRdfUnavailable a ekg-data-quality:IssueKind ;
+    rdfs:label "Remote RDF document unavailable"@en ;
+    rdfs:comment "A remote RDF document could not be fetched. The build continues without its statements."@en ;
+    skos:notation "remote-rdf-unavailable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryDeliverableSourceInvalid a ekg-data-quality:IssueKind ;
+    rdfs:label "Deliverables of a repository unreadable"@en ;
+    rdfs:comment "A CI workflow or build file of the repository could not be read, so the deliverables it describes are unknown."@en ;
+    skos:notation "repository-deliverable-source-invalid" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryForgeOffline a ekg-data-quality:IssueKind ;
+    rdfs:label "Forge not consulted offline"@en ;
+    rdfs:comment "The build is offline, so no information about the repository is requested from its forge. Only Git and the manifests are used."@en ;
+    skos:notation "repository-forge-offline" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryForgeUnavailable a ekg-data-quality:IssueKind ;
+    rdfs:label "Forge information unavailable"@en ;
+    rdfs:comment "The forge of the repository could not be reached or returned unusable data. Only Git and the manifests are used."@en ;
+    skos:notation "repository-forge-unavailable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryGitUnreadable a ekg-data-quality:IssueKind ;
+    rdfs:label "Git repository unreadable"@en ;
+    rdfs:comment "The Git repository could not be read, so its history and revision information are missing."@en ;
+    skos:notation "repository-git-unreadable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryManifestInvalid a ekg-data-quality:IssueKind ;
+    rdfs:label "Invalid package manifest"@en ;
+    rdfs:comment "A package manifest of the repository could not be read. It is ignored."@en ;
+    skos:notation "repository-manifest-invalid" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryProfileMismatch a ekg-data-quality:IssueKind ;
+    rdfs:label "Repository settings differ from its profile"@en ;
+    rdfs:comment "A setting of the repository on the forge differs from what its declared repository profile requires."@en ;
+    skos:notation "repository-profile-mismatch" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryProfileUnverified a ekg-data-quality:IssueKind ;
+    rdfs:label "Repository profile not verified"@en ;
+    rdfs:comment "The repository profile could not be checked, because the declaration could not be read or the forge did not report a required setting."@en ;
+    skos:notation "repository-profile-unverified" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:RepositoryReadmeUnreadable a ekg-data-quality:IssueKind ;
+    rdfs:label "README unreadable"@en ;
+    rdfs:comment "The README of the repository could not be read, so it gives no summary."@en ;
+    skos:notation "repository-readme-unreadable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:SearchTextOverBudget a ekg-data-quality:IssueKind ;
+    rdfs:label "Search index full"@en ;
+    rdfs:comment "The search index holds a limited amount of text. The text of the pages beyond that is not searchable; search finds them by title."@en ;
+    skos:notation "search-text-over-budget" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ShowcaseBuildFailed a ekg-data-quality:IssueKind ;
+    rdfs:label "Showcase build failed"@en ;
+    rdfs:comment "A project of the showcase could not be built, so it is not shown."@en ;
+    skos:notation "showcase-build-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:SkosHierarchyCycle a ekg-data-quality:IssueKind ;
+    rdfs:label "Cycle in a concept hierarchy"@en ;
+    rdfs:comment "The broader and narrower relations of a concept scheme form a cycle. The repeated concepts are linked, without inventing a tree."@en ;
+    skos:notation "skos-hierarchy-cycle" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:SkosHierarchyDepth a ekg-data-quality:IssueKind ;
+    rdfs:label "Concept hierarchy too deep to show"@en ;
+    rdfs:comment "A concept hierarchy is deeper than eight levels. The deeper concepts are listed separately; their relations remain in their own entries."@en ;
+    skos:notation "skos-hierarchy-depth" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:StorySeveralUseCases a ekg-data-quality:IssueKind ;
+    rdfs:label "Story in several use cases"@en ;
+    rdfs:comment "A story is part of several use cases. Its page is placed beneath the first."@en ;
+    skos:notation "story-several-use-cases" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:StoryUnknownUseCase a ekg-data-quality:IssueKind ;
+    rdfs:label "Story in an unknown use case"@en ;
+    rdfs:comment "A story names a use case that no collected file defines."@en ;
+    skos:notation "story-unknown-use-case" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:StoryWithoutDescription a ekg-data-quality:IssueKind ;
+    rdfs:label "Story without a description"@en ;
+    rdfs:comment "A story is not described."@en ;
+    skos:notation "story-without-description" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:StoryWithoutUseCase a ekg-data-quality:IssueKind ;
+    rdfs:label "Story without a use case"@en ;
+    rdfs:comment "A story does not say which use case it is part of."@en ;
+    skos:notation "story-without-use-case" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:SvgExternalStyleDropped a ekg-data-quality:IssueKind ;
+    rdfs:label "External style removed from an SVG image"@en ;
+    rdfs:comment "An SVG image has style rules that refer to external resources. They are removed and the image is published without them."@en ;
+    skos:notation "svg-external-style-dropped" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:TooManyDefiningOntologies a ekg-data-quality:IssueKind ;
+    rdfs:label "Too many defining ontologies in a file"@en ;
+    rdfs:comment "The terms of an RDF file name more defining ontologies than GraphArch tracks for one file. Only the first ones are used."@en ;
+    skos:notation "too-many-defining-ontologies" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UndeclaredOntology a ekg-data-quality:IssueKind ;
+    rdfs:label "Undeclared ontology"@en ;
+    rdfs:comment "Terms of a file say they are defined by an ontology that no collected file declares."@en ;
+    skos:notation "undeclared-ontology" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UnknownGrapharchTerm a ekg-data-quality:IssueKind ;
+    rdfs:label "Unknown GraphArch term"@en ;
+    rdfs:comment "A source uses a term in the GraphArch namespace that this release does not declare. The statements that use it are left out."@en ;
+    skos:notation "unknown-grapharch-term" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UnresolvedNativeReference a ekg-data-quality:IssueKind ;
+    rdfs:label "Unresolved reference in a specification"@en ;
+    rdfs:comment "A link in a specification points at an anchor that none of its selected content defines. The link is shown as text."@en ;
+    skos:notation "unresolved-native-reference" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UnresolvedReference a ekg-data-quality:IssueKind ;
+    rdfs:label "Broken link"@en ;
+    rdfs:comment "A link points at no page, heading or file of the publication. It is shown as text."@en ;
+    skos:notation "unresolved-reference" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UnsupportedMermaidDiagram a ekg-data-quality:IssueKind ;
+    rdfs:label "Unsupported Mermaid diagram"@en ;
+    rdfs:comment "A Mermaid diagram uses something GraphArch cannot render. The diagram is shown as its source."@en ;
+    skos:notation "unsupported-mermaid-diagram" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseDocumentAmbiguous a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case document for several use cases"@en ;
+    rdfs:comment "A Markdown document could describe several use cases or stories of its directory, so it is not shown with any of them."@en ;
+    skos:notation "use-case-document-ambiguous" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseDocumentLink a ekg-data-quality:IssueKind ;
+    rdfs:label "Unresolved link in a use case"@en ;
+    rdfs:comment "A use case or story description links to something that is neither a page nor a file of a known repository."@en ;
+    skos:notation "use-case-document-link" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseDocumentUnbound a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case document for no use case"@en ;
+    rdfs:comment "A Markdown document describes no use case or story of its directory or a directory above it, so it is not shown."@en ;
+    skos:notation "use-case-document-unbound" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseDocumentUnreadable a ekg-data-quality:IssueKind ;
+    rdfs:label "Unreadable use case document"@en ;
+    rdfs:comment "A use case document is not text GraphArch can read, or is too large, so its text is not shown."@en ;
+    skos:notation "use-case-document-unreadable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseParentCycle a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case that is part of itself"@en ;
+    rdfs:comment "A use case is, through its parents, part of itself. The tree of use cases shows it at the top."@en ;
+    skos:notation "use-case-parent-cycle" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseQueryMissing a ekg-data-quality:IssueKind ;
+    rdfs:label "Missing query file of a story"@en ;
+    rdfs:comment "A story implementation names a query file that is not in its directory or a directory above it."@en ;
+    skos:notation "use-case-query-missing" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseQueryUnbound a ekg-data-quality:IssueKind ;
+    rdfs:label "Query file of no story"@en ;
+    rdfs:comment "A query file is named by no story implementation, so it is not shown."@en ;
+    skos:notation "use-case-query-unbound" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseQueryUnnamedImplementation a ekg-data-quality:IssueKind ;
+    rdfs:label "Query file of an unnamed implementation"@en ;
+    rdfs:comment "A query file is named by a story implementation without an IRI, so its text has no implementation to belong to."@en ;
+    skos:notation "use-case-query-unnamed-implementation" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseRetiredTerm a ekg-data-quality:IssueKind ;
+    rdfs:label "Retired use case term"@en ;
+    rdfs:comment "A file uses use case terms that the use case ontologies no longer have, or have in another place. What it states with them is not shown."@en ;
+    skos:notation "use-case-retired-term" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseSeveralParents a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case with several parents"@en ;
+    rdfs:comment "A use case is part of several use cases. The tree of use cases shows it beneath one of them."@en ;
+    skos:notation "use-case-several-parents" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseSlugCollision a ekg-data-quality:IssueKind ;
+    rdfs:label "Use cases sharing a slug"@en ;
+    rdfs:comment "Two use cases, or two stories of one use case, would be published at the same route. One is published at another route."@en ;
+    skos:notation "use-case-slug-collision" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseUnknownDependency a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case used in an unknown use case"@en ;
+    rdfs:comment "A use case says it is used in a use case that no collected file defines."@en ;
+    skos:notation "use-case-unknown-dependency" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseUnknownParent a ekg-data-quality:IssueKind ;
+    rdfs:label "Unknown parent of a use case"@en ;
+    rdfs:comment "A use case is part of a use case that no collected file defines."@en ;
+    skos:notation "use-case-unknown-parent" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseUnknownStereotype a ekg-data-quality:IssueKind ;
+    rdfs:label "Unknown stereotype of a use case"@en ;
+    rdfs:comment "Use cases have a stereotype that no collected file describes."@en ;
+    skos:notation "use-case-unknown-stereotype" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseWithoutDescription a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case without a description"@en ;
+    rdfs:comment "A use case is not described."@en ;
+    skos:notation "use-case-without-description" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseWithoutLabel a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case without a label"@en ;
+    rdfs:comment "A use case has no label."@en ;
+    skos:notation "use-case-without-label" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCaseWithoutStereotype a ekg-data-quality:IssueKind ;
+    rdfs:label "Use case without a stereotype"@en ;
+    rdfs:comment "A use case states no stereotype, so it is grouped with the use cases without one."@en ;
+    skos:notation "use-case-without-stereotype" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .

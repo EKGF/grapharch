@@ -12,7 +12,9 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
+        diagnostics::{Diagnostic, Severity},
         namespace::term,
+        quality_result::QualityResult,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -84,14 +86,13 @@ impl MdBook {
             &self.source,
             &message,
         ]);
-        for quad in [
-            q(source, "diagnostic", diagnostic.clone()),
-            q(&diagnostic, "type", term("Diagnostic")),
-            q(&diagnostic, "severity", lit("warning")),
-            q(&diagnostic, "code", lit(warning.code())),
-            q(&diagnostic, "message", lit(&message)),
-            q(&diagnostic, "about", source.clone()),
-        ] {
+        let issue = Diagnostic::new(
+            Severity::Warning,
+            warning.code(),
+            message,
+            source.as_str(),
+        );
+        for quad in QualityResult::contributed(source, diagnostic, &issue)? {
             stream.write(quad).await?;
         }
         Ok(())

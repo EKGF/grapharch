@@ -16,6 +16,7 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
 
 ga:softwareProject a owl:ObjectProperty ;
     rdfs:label "Documented software project"@en ;
@@ -822,11 +823,11 @@ ga:rustModuleStatus a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 ga:sourceFile a owl:DatatypeProperty ;
-    rdfs:label "Diagnostic source file"@en ;
+    rdfs:label "Source file of an issue"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Records the source file in which a diagnostic was observed, relative to the source root where known."@en ;
     dct:description "Records the source file in which a diagnostic was observed, relative to the source root where known."@en ;
-    rdfs:domain ga:Diagnostic ;
+    rdfs:domain sh:ValidationResult ;
     rdfs:range xsd:string ;
     skos:scopeNote "ga:sourceLine gives the one-based line within the file, when known."@en .
 
@@ -835,7 +836,7 @@ ga:suggestedFix a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Describes how to change the source so that a diagnostic no longer occurs."@en ;
     dct:description "Describes how to change the source so that a diagnostic no longer occurs."@en ;
-    rdfs:domain ga:Diagnostic ;
+    rdfs:domain sh:ValidationResult ;
     rdfs:range xsd:string .
 
 ga:Severity a owl:Class ;
@@ -897,7 +898,7 @@ ga:sourceLine a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The one-based line of the source observation."@en ;
     dct:description "The one-based line of the source observation."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration ga:Diagnostic ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustModule ga:RustDeclaration sh:ValidationResult ) ] ;
     rdfs:range xsd:positiveInteger .
 
 ga:sourceColumn a owl:DatatypeProperty ;

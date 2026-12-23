@@ -10,6 +10,7 @@ use {
     },
     oxrdf::{NamedNode, Quad},
 };
+/// The quality report of publication job `job`, and its issue count.
 pub fn quads(
     plan: &JobSubject,
     job: &str,
@@ -27,5 +28,5 @@ pub fn quads(
         ))?,
         source:    plan.handle.id.as_str().to_owned(),
     };
-    diagnostic_graph::quads(&context, job, errors)
+    diagnostic_graph::report(&context, job, errors)
 }

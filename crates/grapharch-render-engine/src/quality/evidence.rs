@@ -45,10 +45,8 @@ impl EvidenceIndex {
         if identities.is_empty() {
             return Ok(Self::default());
         }
-        let links = view.pattern(
-            &format!("{plan} {} ?issue", term("diagnostic")),
-            0,
-        );
+        let links =
+            view.pattern(&format!("{plan} {} ?issue", term("issue")), 0);
         let derived = view.pattern(
             "?issue <http://www.w3.org/ns/prov#wasDerivedFrom> ?statement",
             1,

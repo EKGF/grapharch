@@ -2,6 +2,7 @@ use {
     crate::{
         diagnostics::Diagnostic,
         namespace::{RDF_TYPE, term},
+        quality_result::{QualityReport, QualityResult},
     },
     anyhow::Result,
     oxrdf::{Literal, NamedNode, Quad, Term},
@@ -16,6 +17,50 @@ pub struct Context {
     pub revision:  NamedNode,
     pub processor: NamedNode,
     pub source:    String,
+}
+
+/// The IRI of result `index` of `job`.
+fn result_id(job: &str, index: usize) -> Result<NamedNode> {
+    Ok(NamedNode::new(format!(
+        "urn:grapharch:quality-result:{job}:{index}"
+    ))?)
+}
+
+/// The SHACL validation report of the publication `context.id`, which
+/// generated it: the report and its results in a named graph of their own,
+/// which the revision names as its quality metadata, and the number of
+/// issues on the publication.
+pub fn report(
+    context: &Context,
+    job: &str,
+    issues: &[Diagnostic],
+) -> Result<Vec<Quad>> {
+    let graph = NamedNode::new(format!("urn:grapharch:quality:{job}"))?;
+    let report = NamedNode::new(format!("urn:grapharch:quality-report:{job}"))?;
+    let own = Context { graph: graph.clone(), ..context.clone() };
+    let mut quads = quads(&own, job, issues)?;
+    // The publication keeps its count; its results are the report's.
+    quads.retain(|quad| quad.subject != context.id.clone().into());
+    quads.push(Quad::new(
+        context.id.clone(),
+        term("issueCount"),
+        Literal::from(issues.len() as i64),
+        context.graph.clone(),
+    ));
+    let results = (0..issues.len())
+        .map(|index| result_id(job, index))
+        .collect::<Result<Vec<_>>>()?; // bounded: 1024-entry budget.
+    quads.extend(
+        QualityReport {
+            graph:    &graph,
+            report:   &report,
+            run:      &context.id,
+            revision: &context.revision,
+            results:  &results,
+        }
+        .quads(),
+    );
+    Ok(quads)
 }
 
 pub fn quads(
@@ -49,7 +94,7 @@ pub fn quads(
     };
     put(
         &job_id,
-        "diagnosticCount",
+        "issueCount",
         Literal::from(errors.len() as i64).into(),
     );
     if !errors.is_empty() {
@@ -81,77 +126,25 @@ pub fn quads(
             Literal::new_simple_literal("diagnose").into(),
         );
     }
+    // bounded: the facts of at most 1024 results.
+    let mut facts = Vec::new();
     for (index, error) in errors.iter().enumerate() {
-        let id =
-            NamedNode::new(format!("urn:grapharch:diagnostic:{job}:{index}"))?;
+        let id = result_id(job, index)?;
         let fragment = NamedNode::new(format!(
             "urn:grapharch:diagnostic-fragment:{job}:{index}"
         ))?;
-        put(&job_id, "diagnostic", id.clone().into());
-        put(&id, "type", term("Diagnostic").into());
-        put(
-            &id,
-            "severity",
-            Literal::new_simple_literal(
-                format!("{:?}", error.severity).to_lowercase(),
-            )
-            .into(),
-        );
-        put(
-            &id,
-            "code",
-            Literal::new_simple_literal(&error.code).into(),
-        );
-        put(
-            &id,
-            "message",
-            Literal::new_simple_literal(&error.message).into(),
-        );
-        put(
-            &id,
-            "unresolvedReference",
-            Literal::new_simple_literal(&error.reference).into(),
-        );
-        put(&id, "about", context.about.clone().into());
-        put(
-            &id,
-            "inputRevision",
-            context.revision.clone().into(),
-        );
-        put(&id, "fragment", fragment.clone().into());
-        if let Some(source) = &error.source_fragment {
-            put(
-                &id,
-                "sourceFragment",
-                NamedNode::new(source)?.into(),
-            );
-        }
-        if let Some(location) = &error.location {
-            put(
-                &id,
-                "sourceFile",
-                Literal::new_simple_literal(&location.file).into(),
-            );
-            if let Some(line) = location.line {
-                put(
-                    &id,
-                    "sourceLine",
-                    Literal::new_typed_literal(
-                        line.to_string(),
-                        NamedNode::new_unchecked(
-                            "http://www.w3.org/2001/XMLSchema#positiveInteger",
-                        ),
-                    )
-                    .into(),
-                );
-            }
-        }
-        if let Some(suggestion) = &error.suggestion {
-            put(
-                &id,
-                "suggestedFix",
-                Literal::new_simple_literal(suggestion).into(),
-            );
+        put(&job_id, "issue", id.clone().into());
+        let result = QualityResult::new(id.clone(), error)
+            .about(context.about.clone())
+            .revision(context.revision.clone())
+            .fragment(fragment.clone());
+        for (predicate, object) in result.facts()? {
+            facts.push(Quad::new(
+                id.clone(),
+                predicate,
+                object,
+                graph.clone(),
+            ));
         }
         put(&fragment, "type", term("Fragment").into());
         put(&fragment, "subject", id.into());
@@ -171,6 +164,7 @@ pub fn quads(
             contribution.clone().into(),
         );
     }
+    quads.extend(facts);
     Ok(quads)
 }
 
@@ -213,7 +207,7 @@ impl Observer<'_> {
         };
         for quad in quads(&context, &job, &[issue])?
             .into_iter()
-            .filter(|quad| quad.predicate != term("diagnosticCount"))
+            .filter(|quad| quad.predicate != term("issueCount"))
         {
             stream.write(quad).await?;
         }

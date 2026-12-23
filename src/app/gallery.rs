@@ -491,7 +491,7 @@ async fn build_case(
         quad(&case.id, "previewArtifact", preview.clone()),
         quad(
             &case.id,
-            "diagnosticCount",
+            "issueCount",
             Literal::from(actual.len() as i64),
         ),
     ]);

@@ -6,12 +6,12 @@ use {
     super::{
         dataset::{Stage, identity},
         diagnostics::{Diagnostic, Severity},
+        quality_result::QualityResult,
         subject_limit::SubjectLimit,
         writer::GraphWriter,
     },
-    crate::namespace::{RDF_TYPE, term},
     anyhow::Result,
-    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    oxrdf::{GraphName, NamedNode, Quad},
     std::fmt,
 };
 
@@ -259,7 +259,7 @@ impl SiteIssue {
     }
 
     /// Log the issue and keep its facts for the quality report.
-    fn quads(&self, reference: &NamedNode) -> Vec<Quad> {
+    fn quads(&self, reference: &NamedNode) -> Result<Vec<Quad>> {
         let diagnostic = self.diagnostic(reference);
         tracing::warn!(code = self.code(), "{self}");
         let id = identity("site-issue", &[
@@ -267,41 +267,7 @@ impl SiteIssue {
             self.code(),
             &diagnostic.message,
         ]);
-        let literal =
-            |value: &str| Term::from(Literal::new_simple_literal(value));
-        let mut facts = vec![
-            (
-                NamedNode::new_unchecked(RDF_TYPE),
-                Term::from(term("Diagnostic")),
-            ),
-            (
-                term("severity"),
-                literal(diagnostic.severity.name()),
-            ),
-            (term("code"), literal(&diagnostic.code)),
-            (term("message"), literal(&diagnostic.message)),
-            (
-                term("unresolvedReference"),
-                literal(&diagnostic.reference),
-            ),
-        ];
-        if let Some(fix) = &diagnostic.suggestion {
-            facts.push((term("suggestedFix"), literal(fix)));
-        }
-        if let Some(location) = &diagnostic.location {
-            facts.push((term("sourceFile"), literal(&location.file)));
-        }
-        facts
-            .into_iter()
-            .map(|(predicate, object)| {
-                Quad::new(
-                    id.clone(),
-                    predicate,
-                    object,
-                    GraphName::DefaultGraph,
-                )
-            })
-            .collect()
+        QualityResult::new(id, &diagnostic).quads(&GraphName::DefaultGraph)
     }
 
     /// Record `issues`, each about its reference, as quality issues of
@@ -328,7 +294,7 @@ impl SiteIssue {
             .await?;
         let result: Result<()> = async {
             for (issue, reference) in issues {
-                for quad in issue.quads(reference) {
+                for quad in issue.quads(reference)? {
                     stream.write(quad).await?;
                 }
             }

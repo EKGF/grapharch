@@ -389,11 +389,11 @@ impl Collector for MarkdownFile {
         let mut metadata = expansion.metadata;
         for warning in &icons.warnings {
             eprintln!("{}: {}", self.0.path.display(), warning.message);
-            metadata.extend(warning.quads(&input, &input.fragment_id()));
+            metadata.extend(warning.quads(&input.fragment_id())?);
         }
         for warning in &image_fragments.warnings {
             eprintln!("{}: {}", self.0.path.display(), warning.message());
-            metadata.extend(warning.quads(&input, &input.fragment_id()));
+            metadata.extend(warning.quads(&input.fragment_id())?);
         }
         let (display_body, repository_sections) =
             if matches!(self.9, Some(RepositoryInput::Readme)) {

@@ -4,9 +4,12 @@
 use {
     super::LocalImageFile,
     anyhow::{Result, ensure},
-    grapharch_collector_support::source::FileInput,
-    grapharch_core::image_hints::{ColorScheme, ImageHints},
-    oxrdf::{Literal, NamedNode, Quad},
+    grapharch_core::{
+        diagnostics::{Diagnostic, Severity},
+        image_hints::{ColorScheme, ImageHints},
+        quality_result::QualityResult,
+    },
+    oxrdf::{NamedNode, Quad},
     pulldown_cmark::{Event, Parser, Tag},
     std::{collections::BTreeMap, path::Path},
 };
@@ -101,37 +104,20 @@ impl MissingDarkVariant {
         )
     }
 
-    pub fn quads(&self, input: &FileInput, about: &NamedNode) -> Vec<Quad> {
+    pub fn quads(&self, about: &NamedNode) -> Result<Vec<Quad>> {
         let message = self.message();
-        let diagnostic =
+        let id =
             grapharch_core::dataset::identity("image-fragment-diagnostic", &[
                 about.as_str(),
                 &message,
             ]);
-        vec![
-            input.quad(about, "diagnostic", diagnostic.clone()),
-            input.quad(
-                &diagnostic,
-                "type",
-                grapharch_core::namespace::term("Diagnostic"),
-            ),
-            input.quad(
-                &diagnostic,
-                "severity",
-                Literal::new_simple_literal("warning"),
-            ),
-            input.quad(
-                &diagnostic,
-                "code",
-                Literal::new_simple_literal(Self::CODE),
-            ),
-            input.quad(
-                &diagnostic,
-                "message",
-                Literal::new_simple_literal(&message),
-            ),
-            input.quad(&diagnostic, "about", about.clone()),
-        ]
+        let issue = Diagnostic::new(
+            Severity::Warning,
+            Self::CODE,
+            message,
+            about.as_str(),
+        );
+        QualityResult::contributed(about, id, &issue)
     }
 }
 

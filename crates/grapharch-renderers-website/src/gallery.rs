@@ -110,8 +110,7 @@ pub(super) async fn render(
             preview.binary && dataset.binary,
             "showcase outputs must be selected publication artifacts"
         );
-        let count: u32 =
-            plan.source.text(id, "diagnosticCount").await?.parse()?;
+        let count: u32 = plan.source.text(id, "issueCount").await?.parse()?;
         let badge = diagnostic_badge(count);
         let mut alternatives = BTreeMap::new();
         let mut pdfs = BTreeMap::new();

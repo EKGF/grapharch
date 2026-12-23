@@ -240,17 +240,22 @@ ga:AuthorityShape a sh:NodeShape ;
     sh:property [ sh:path ga:accentColor ; sh:nodeKind sh:Literal ; sh:pattern "^#[0-9A-Fa-f]{6}$" ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:logo ; sh:nodeKind sh:Literal ; sh:pattern "^data:image/png;base64," ; sh:maxLength 350000 ; sh:maxCount 1 ] .
 
-# Diagnostics are output resources, linked to reusable Markdown fragments.
-ga:DiagnosticShape a sh:NodeShape ;
-    sh:description "Constrains every instance of ga:Diagnostic."@en ;
-    sh:name "Diagnostic shape"@en ; sh:targetClass ga:Diagnostic ; sh:nodeKind sh:IRI ;
-    sh:property [ sh:path ga:severity ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "info" "warning" "error" ) ] ;
-    sh:property [ sh:path ga:code ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:message ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:fragment ; sh:class ga:Fragment ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:about ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:inputRevision ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:sourceFragment ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .
+# A quality issue is a SHACL validation result; GraphArch adds where it was
+# observed, its source location, its fix and the fragment that renders it.
+ga:QualityResultShape a sh:NodeShape ;
+    sh:description "Constrains every SHACL validation result GraphArch writes for a quality issue."@en ;
+    sh:name "Quality result shape"@en ; sh:targetClass sh:ValidationResult ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path sh:resultSeverity ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( sh:Info sh:Warning sh:Violation ) ] ;
+    sh:property [ sh:path sh:sourceConstraintComponent ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sh:resultMessage ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sh:focusNode ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:fragment ; sh:class ga:Fragment ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:about ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:inputRevision ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourceFragment ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourceFile ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:sourceLine ; sh:datatype xsd:positiveInteger ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:suggestedFix ; sh:datatype xsd:string ; sh:maxCount 1 ] .
 
 ga:PageShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:Page."@en ;

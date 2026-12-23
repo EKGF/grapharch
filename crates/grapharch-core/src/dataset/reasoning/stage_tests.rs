@@ -31,19 +31,23 @@ async fn collect(dataset: &Dataset, source: &str, quads: Vec<Quad>) {
 async fn issue_codes(dataset: &Dataset, snapshot: &NamedNode) -> Vec<String> {
     let pattern = Dataset::logical_pattern(
         snapshot,
-        &format!("?issue {} ?code", term("code")),
+        &format!(
+            "?issue {} ?kind",
+            crate::namespace::shacl("sourceConstraintComponent")
+        ),
         0,
     );
     let mut rows = dataset
-        .select(format!("SELECT ?code WHERE {{ {pattern} }}"))
+        .select(format!("SELECT ?kind WHERE {{ {pattern} }}"))
         .await
         .unwrap();
     let mut codes = Vec::new();
     while let Some(row) = rows.next().await.unwrap() {
-        let Some(oxrdf::Term::Literal(code)) = row.get("code") else {
-            panic!("issue code must be a literal")
+        let Some(oxrdf::Term::NamedNode(kind)) = row.get("kind") else {
+            panic!("an issue's kind must be an IRI")
         };
-        codes.push(code.value().to_owned());
+        codes
+            .push(crate::issue_kind::IssueKind::from_iri(kind).unwrap().code());
     }
     codes
 }
