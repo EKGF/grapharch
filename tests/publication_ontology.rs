@@ -213,7 +213,9 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                  ga:PackageEcosystem ga:Forge ga:Severity ga:ReferenceContext \
                  ga:RepositoryVisibility ga:PageRegion ga:PageFrame \
                  ga:Chapter ga:Section ga:ModelingLevel \
-                 ga:VendoredOntologiesMode ga:PdfGranularity }}"
+                 ga:VendoredOntologiesMode ga:PdfGranularity \
+                 <https://ekgf.org/ontology/data-quality#IssueKind> \
+                 <https://ekgf.org/ontology/data-quality#IssueGroup> }}"
             ),
         )? {
             missing.push(name);

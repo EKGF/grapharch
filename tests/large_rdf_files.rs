@@ -348,17 +348,18 @@ async fn a_list_too_long_for_a_subject_is_reported() -> Result<()> {
     drop(writer);
     worker.await??;
     let ga = "https://ekgf.org/ontology/grapharch#";
+    let sh = "http://www.w3.org/ns/shacl#";
     let mut rows = dataset
         .select(format!(
             "SELECT DISTINCT ?message ?severity ?body WHERE {{ GRAPH ?g {{ \
-             ?issue <{ga}code> \"rdf-subject-too-many-facts\" ; \
-             <{ga}severity> ?severity ; <{ga}message> ?message }} GRAPH ?h {{ \
-             ?fragment <{ga}body> ?body FILTER(CONTAINS(?body, \"RDF \
-             predicate\")) }} }}"
+             ?issue <{sh}sourceConstraintComponent> \
+             <{ga}RdfSubjectTooManyFacts> ; <{sh}resultSeverity> ?severity ; \
+             <{sh}resultMessage> ?message }} GRAPH ?h {{ ?fragment <{ga}body> \
+             ?body FILTER(CONTAINS(?body, \"RDF predicate\")) }} }}"
         ))
         .await?;
     let row = rows.next().await?.expect("the list is reported");
-    assert!(row["severity"].to_string().contains("error"));
+    assert!(row["severity"].to_string().contains("Violation"));
     for text in ["message", "body"] {
         assert!(
             row[text]
@@ -689,9 +690,9 @@ async fn an_oversized_git_blob_is_reported_and_never_a_hint() -> Result<()> {
     let mut rows = dataset
         .select(
             "SELECT ?message WHERE { GRAPH ?g { ?issue \
-             <https://ekgf.org/ontology/grapharch#code> \
-             \"rdf-file-too-large\" ; \
-             <https://ekgf.org/ontology/grapharch#message> ?message } }"
+             <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             <https://ekgf.org/ontology/grapharch#RdfFileTooLarge> ; \
+             <http://www.w3.org/ns/shacl#resultMessage> ?message } }"
                 .to_owned(),
         )
         .await?;

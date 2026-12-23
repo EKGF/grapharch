@@ -75,8 +75,8 @@ async fn markdown_annotations_render_from_restored_kg_without_duplicate_definiti
         .dataset
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?d WHERE \
-             { GRAPH ?g { ?d a ga:Diagnostic ; ga:code \
-             \"missing-source-definition\" } }"
+             { GRAPH ?g { ?d <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             ga:MissingSourceDefinition } }"
                 .into(),
         )
         .await?;
@@ -222,9 +222,9 @@ async fn malicious_rich_html_is_retained_as_source_and_rejected_at_rendering()
         .dataset
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT \
-             ?revision ?message WHERE { GRAPH ?g { ?d a ga:Diagnostic ; \
-             ga:code 'publication-failed' ; ga:inputRevision ?revision ; \
-             ga:message ?message } }"
+             ?revision ?message WHERE { GRAPH ?g { ?d <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             ga:PublicationFailed ; ga:inputRevision ?revision ; \
+             <http://www.w3.org/ns/shacl#resultMessage> ?message } }"
                 .into(),
         )
         .await?;
@@ -498,9 +498,9 @@ ex:Shape a sh:PropertyShape ; sh:name "Required profile"@en ; sh:description "Na
         .dataset
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT \
-             ?diagnostic WHERE { GRAPH ?graph { ?diagnostic ga:code ?code } \
-             FILTER(?code IN ('missing-source-label', \
-             'missing-source-definition')) }"
+             ?diagnostic WHERE { GRAPH ?graph { ?diagnostic <http://www.w3.org/ns/shacl#sourceConstraintComponent> ?code } \
+             FILTER(?code IN (ga:MissingSourceLabel, \
+             ga:MissingSourceDefinition)) }"
                 .into(),
         )
         .await?;

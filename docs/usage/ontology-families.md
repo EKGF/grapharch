@@ -211,8 +211,8 @@ retain those additional roles. The presentation reference is
 [DCAT 3](https://www.w3.org/TR/vocab-dcat-3/).
 
 Supplied English labels and definitions are reproduced. Missing resource
-annotations appear as warnings and become `ga:Diagnostic` resources with source
-and revision provenance. Rendering does not invent definitions, execute SHACL
+annotations appear as warnings and become quality issues with source and
+revision provenance. Rendering does not invent definitions, execute SHACL
 validation, or fetch external ontology imports.
 
 ### Rich descriptions

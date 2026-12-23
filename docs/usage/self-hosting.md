@@ -462,7 +462,7 @@ it in the documentation graph (`documentation.nq`):
   rebuild of the same commit reads recorded input rather than live data.
   `--offline` never asks, and pinned showcase builds never do. An unreachable
   forge or a refused request never fails the build: it falls back to Git and
-  manifest metadata and records a `ga:Diagnostic`.
+  manifest metadata and records a quality issue.
 - **Package manifests**, parsed and never executed: `Cargo.toml` (with
   workspace members and inherited `[workspace.package]` fields),
   `pyproject.toml` (PEP 621, else Poetry), `package.json` (with npm and pnpm

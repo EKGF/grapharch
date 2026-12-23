@@ -97,3 +97,41 @@ fn only_defined_codes_are_known() {
     assert!(IssueKind::is_defined("quality-issues-not-listed"));
     assert!(!IssueKind::is_defined("no-such-issue"));
 }
+
+#[test]
+fn every_kind_is_in_exactly_one_group() {
+    const GROUP: &str = "https://ekgf.org/ontology/data-quality#IssueGroup";
+    const MEMBER: &str = "http://www.w3.org/2004/02/skos/core#member";
+    let mut groups = BTreeMap::<String, Vec<String>>::new();
+    for quad in RdfParser::from_format(RdfFormat::Turtle)
+        .for_slice(DEFINITIONS.as_bytes())
+    {
+        let quad = quad.expect("issue-kinds.ttl parses");
+        let NamedOrBlankNode::NamedNode(group) = quad.subject else {
+            continue;
+        };
+        if quad.predicate.as_str() == MEMBER {
+            let Term::NamedNode(kind) = quad.object else {
+                panic!("{group} has a member that is no IRI")
+            };
+            groups
+                .entry(kind.into_string())
+                .or_default()
+                .push(group.into_string());
+        } else if quad.predicate.as_str() == TYPE &&
+            matches!(&quad.object, Term::NamedNode(n) if n.as_str() == GROUP)
+        {
+            assert!(group.as_str().starts_with(crate::namespace::NAMESPACE));
+        }
+    }
+    let kinds = definitions();
+    for iri in kinds.keys() {
+        assert_eq!(
+            groups.get(iri).map(Vec::len),
+            Some(1),
+            "{iri} is in {:?}",
+            groups.get(iri)
+        );
+    }
+    assert!(groups.keys().all(|kind| kinds.contains_key(kind)));
+}

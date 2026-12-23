@@ -601,3 +601,159 @@ ga:UseCaseWithoutStereotype a ekg-data-quality:IssueKind ;
     rdfs:comment "A use case states no stereotype, so it is grouped with the use cases without one."@en ;
     skos:notation "use-case-without-stereotype" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+#################################################################
+#    Groups of kinds of issue
+#################################################################
+
+ga:SourceReading a ekg-data-quality:IssueGroup ;
+    rdfs:label "Reading sources"@en ;
+    rdfs:comment "Sources, or parts of them, that could not be read or fetched, or that state what GraphArch cannot represent. What they state is missing from the documentation."@en ;
+    skos:member
+        ga:CollectionFailed ,
+        ga:ImageDarkVariantMissing ,
+        ga:InvalidImageSkipped ,
+        ga:InvalidOwlFileSkipped ,
+        ga:InvalidRdfFileSkipped ,
+        ga:OwlConstructNotMapped ,
+        ga:OwlImportLocationsDropped ,
+        ga:RdfFileTooLarge ,
+        ga:ReasoningBudgetExhausted ,
+        ga:ReasoningFailed ,
+        ga:RemoteImageDisallowed ,
+        ga:RemoteImageNotCached ,
+        ga:RemoteImageUnavailable ,
+        ga:RemoteRdfUnavailable ,
+        ga:SvgExternalStyleDropped ,
+        ga:UnknownGrapharchTerm ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:TermDescriptions a ekg-data-quality:IssueGroup ;
+    rdfs:label "Descriptions of terms"@en ;
+    rdfs:comment "Terms, ontologies and concept schemes that their sources describe incompletely or in contradicting ways."@en ;
+    skos:member
+        ga:AmbiguousOntologyMembership ,
+        ga:CompetingSourceAnnotations ,
+        ga:ConflictingNamespacePrefix ,
+        ga:DuplicateOntologyDeclaration ,
+        ga:MissingSourceDefinition ,
+        ga:MissingSourceLabel ,
+        ga:SkosHierarchyCycle ,
+        ga:SkosHierarchyDepth ,
+        ga:TooManyDefiningOntologies ,
+        ga:UndeclaredOntology ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MarkdownContent a ekg-data-quality:IssueGroup ;
+    rdfs:label "Markdown content"@en ;
+    rdfs:comment "Markdown that uses something GraphArch cannot reproduce, or links to something that does not exist."@en ;
+    skos:member
+        ga:AbbreviationRedefined ,
+        ga:IconAttributeIgnored ,
+        ga:IconUnknown ,
+        ga:MarkdownHeadingLevelSkipped ,
+        ga:RawHtmlDropped ,
+        ga:UnresolvedNativeReference ,
+        ga:UnresolvedReference ,
+        ga:UnsupportedMermaidDiagram ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ImportedSites a ekg-data-quality:IssueGroup ;
+    rdfs:label "Imported MkDocs and mdBook sites"@en ;
+    rdfs:comment "Settings of an MkDocs or mdBook site that GraphArch replaces, ignores or never runs when it publishes the site itself."@en ;
+    skos:member
+        ga:MdbookOutputNotProduced ,
+        ga:MdbookPreprocessorNotExecuted ,
+        ga:MdbookPresentationSubstitution ,
+        ga:MkdocsNativeEquivalent ,
+        ga:MkdocsNotExecuted ,
+        ga:MkdocsPresentationSubstitution ,
+        ga:MkdocsUnknownYamlTag ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:Repositories a ekg-data-quality:IssueGroup ;
+    rdfs:label "Repositories"@en ;
+    rdfs:comment "A Git repository, its forge, its manifests or its code that could not be read completely, or that differs from its declared profile."@en ;
+    skos:member
+        ga:ApiStaticResolution ,
+        ga:ApiUnresolvedRouter ,
+        ga:RepositoryDeliverableSourceInvalid ,
+        ga:RepositoryForgeOffline ,
+        ga:RepositoryForgeUnavailable ,
+        ga:RepositoryGitUnreadable ,
+        ga:RepositoryManifestInvalid ,
+        ga:RepositoryProfileMismatch ,
+        ga:RepositoryProfileUnverified ,
+        ga:RepositoryReadmeUnreadable ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCases a ekg-data-quality:IssueGroup ;
+    rdfs:label "Use cases and stories"@en ;
+    rdfs:comment "Use cases, stories and their documents and queries that are incomplete, inconsistent or cannot be placed in the tree of use cases."@en ;
+    skos:member
+        ga:StorySeveralUseCases ,
+        ga:StoryUnknownUseCase ,
+        ga:StoryWithoutDescription ,
+        ga:StoryWithoutUseCase ,
+        ga:UseCaseDocumentAmbiguous ,
+        ga:UseCaseDocumentLink ,
+        ga:UseCaseDocumentUnbound ,
+        ga:UseCaseDocumentUnreadable ,
+        ga:UseCaseParentCycle ,
+        ga:UseCaseQueryMissing ,
+        ga:UseCaseQueryUnbound ,
+        ga:UseCaseQueryUnnamedImplementation ,
+        ga:UseCaseRetiredTerm ,
+        ga:UseCaseSeveralParents ,
+        ga:UseCaseSlugCollision ,
+        ga:UseCaseUnknownDependency ,
+        ga:UseCaseUnknownParent ,
+        ga:UseCaseUnknownStereotype ,
+        ga:UseCaseWithoutDescription ,
+        ga:UseCaseWithoutLabel ,
+        ga:UseCaseWithoutStereotype ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ProjectConfiguration a ekg-data-quality:IssueGroup ;
+    rdfs:label "Project configuration"@en ;
+    rdfs:comment "Declarations of the project, its chapters and its targets that are incomplete, or that would publish two things at one place."@en ;
+    skos:member
+        ga:CollidingDataRoute ,
+        ga:DuplicateSpecificationRoute ,
+        ga:DuplicateSpecificationTarget ,
+        ga:EmptyChapter ,
+        ga:InvalidChapterDeclaration ,
+        ga:InvalidOmittedChapter ,
+        ga:MissingSiteTitle ,
+        ga:PublicationRequirementFailed ,
+        ga:QualifiedOntologySlug ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:Publishing a ekg-data-quality:IssueGroup ;
+    rdfs:label "Publishing"@en ;
+    rdfs:comment "Pages, PDFs, downloads and showcase projects that could not be produced."@en ;
+    skos:member
+        ga:BookRenderFailed ,
+        ga:OntologyFormatSkipped ,
+        ga:OntologyOriginalNotRetained ,
+        ga:PdfGroupFailed ,
+        ga:PdfTooLarge ,
+        ga:PublicationFailed ,
+        ga:ShowcaseBuildFailed ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:PublicationLimits a ekg-data-quality:IssueGroup ;
+    rdfs:label "Limits of a publication"@en ;
+    rdfs:comment "Parts of the sources that are not documented, linked or searchable, because a publication holds only so much. These are not flaws of the sources."@en ;
+    skos:member
+        ga:OntologyDownloadsOverBudget ,
+        ga:QualityIssuesNotListed ,
+        ga:RdfPageTooLarge ,
+        ga:RdfPageTooManySubjects ,
+        ga:RdfPagesTooLarge ,
+        ga:RdfSubjectTooManyFacts ,
+        ga:RdfSubjectsNotLinked ,
+        ga:ReferenceSubjectsOmitted ,
+        ga:ReferencesNotRecorded ,
+        ga:SearchTextOverBudget ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .

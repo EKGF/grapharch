@@ -20,7 +20,7 @@ pub struct Context {
 }
 
 /// The IRI of result `index` of `job`.
-fn result_id(job: &str, index: usize) -> Result<NamedNode> {
+pub fn result_id(job: &str, index: usize) -> Result<NamedNode> {
     Ok(NamedNode::new(format!(
         "urn:grapharch:quality-result:{job}:{index}"
     ))?)
@@ -39,14 +39,13 @@ pub fn report(
     let report = NamedNode::new(format!("urn:grapharch:quality-report:{job}"))?;
     let own = Context { graph: graph.clone(), ..context.clone() };
     let mut quads = quads(&own, job, issues)?;
-    // The publication keeps its count; its results are the report's.
-    quads.retain(|quad| quad.subject != context.id.clone().into());
-    quads.push(Quad::new(
-        context.id.clone(),
-        term("issueCount"),
-        Literal::from(issues.len() as i64),
-        context.graph.clone(),
-    ));
+    // The publication keeps its count and its links to its issues; the
+    // results themselves are the report's.
+    for quad in &mut quads {
+        if quad.subject == context.id.clone().into() {
+            quad.graph_name = context.graph.clone().into();
+        }
+    }
     let results = (0..issues.len())
         .map(|index| result_id(job, index))
         .collect::<Result<Vec<_>>>()?; // bounded: 1024-entry budget.
@@ -214,3 +213,6 @@ impl Observer<'_> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

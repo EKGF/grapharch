@@ -55,7 +55,7 @@ async fn verification_cli_checks_every_case_and_keeps_failure_evidence()
         evidence.contains("urn:case:first") &&
             evidence.contains("urn:case:second")
     );
-    assert!(evidence.contains("Diagnostic"));
+    assert!(evidence.contains("http://www.w3.org/ns/shacl#ValidationResult"));
     let stdout: serde_json::Value = serde_json::from_slice(&result.stdout)?;
     assert_eq!(stdout, report);
     Ok(())

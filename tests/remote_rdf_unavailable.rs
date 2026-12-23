@@ -68,10 +68,10 @@ async fn publish(
         .dataset
         .select(
             "SELECT DISTINCT ?message WHERE { GRAPH ?g { ?issue \
-             <https://ekgf.org/ontology/grapharch#code> \
-             \"remote-rdf-unavailable\" ; \
-             <https://ekgf.org/ontology/grapharch#severity> \"error\" ; \
-             <https://ekgf.org/ontology/grapharch#message> ?message } }"
+             <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             <https://ekgf.org/ontology/grapharch#RemoteRdfUnavailable> ; \
+             <http://www.w3.org/ns/shacl#resultSeverity> <http://www.w3.org/ns/shacl#Violation> ; \
+             <http://www.w3.org/ns/shacl#resultMessage> ?message } }"
                 .into(),
         )
         .await?;

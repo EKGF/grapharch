@@ -21,9 +21,9 @@ translation alongside an English label does not trigger this finding. Repeated
 identical statements from several sources do not trigger it either.
 
 A finding retains every competing value and its source. Git sources identify
-the exact commit and file. The KG stores these as warning-level `ga:Diagnostic`
-resources, with diagnostic fragments, the affected resource, source provenance,
-and the observed revision. Existing documentor warnings, including missing
+the exact commit and file. The KG stores these as SHACL validation results at
+`sh:Warning`, with their fragments, the affected resource as `sh:focusNode`,
+source provenance and the observed revision. Existing documentor warnings, including missing
 labels and definitions, are retained with their immutable documentation
 contribution and included in the same report.
 

@@ -307,7 +307,7 @@ async fn invalid_orcid_checksums_fail_with_a_kg_diagnostic() -> Result<()> {
     let mut rows = dataset
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?m WHERE \
-             { GRAPH ?g { ?d a ga:Diagnostic ; ga:code \"collection-failed\" \
+             { GRAPH ?g { ?d <http://www.w3.org/ns/shacl#sourceConstraintComponent> ga:CollectionFailed \
              ; ?p ?m FILTER(isLiteral(?m) && CONTAINS(STR(?m), \"checksum\")) \
              } } LIMIT 1"
                 .into(),

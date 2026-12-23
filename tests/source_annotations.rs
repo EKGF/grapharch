@@ -5,7 +5,8 @@ use {
         Collector,
         dataset::Dataset,
         documentor::Documentor,
-        namespace::term,
+        issue_kind::IssueKind,
+        namespace::shacl,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -53,17 +54,17 @@ async fn document(
     let body = view.text(&job.fragment_id(), "body").await?;
     let mut rows = dataset
         .select(format!(
-            "SELECT DISTINCT ?code WHERE {{ GRAPH ?g {{ ?diagnostic {} ?code \
-             }} }} ORDER BY ?code",
-            term("code")
+            "SELECT DISTINCT ?kind WHERE {{ GRAPH ?g {{ ?diagnostic {} ?kind \
+             }} }} ORDER BY ?kind",
+            shacl("sourceConstraintComponent")
         ))
         .await?;
     let mut codes = Vec::new();
     while let Some(row) = rows.next().await? {
-        let Term::Literal(code) = &row["code"] else {
-            panic!("literal diagnostic code")
+        let Term::NamedNode(kind) = &row["kind"] else {
+            panic!("an issue's kind is an IRI")
         };
-        codes.push(code.value().into());
+        codes.push(IssueKind::from_iri(kind)?.code());
     }
     drop(writer);
     worker.await??;

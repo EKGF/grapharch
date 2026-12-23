@@ -264,7 +264,7 @@ impl QualityReview<'_> {
             stream,
         )
         .await?;
-        let id = NamedNode::new(format!("urn:grapharch:diagnostic:{job}:0"))?;
+        let id = diagnostic_graph::result_id(&job, 0)?;
         for (value, origin) in provenance {
             self.write_evidence(&id, competing, value, origin, stream)
                 .await?;

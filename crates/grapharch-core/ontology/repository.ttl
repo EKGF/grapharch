@@ -280,6 +280,14 @@ ga:referenceTarget a owl:DatatypeProperty ;
     rdfs:domain ga:Reference ;
     rdfs:range xsd:string .
 
+ga:referenceReason a owl:DatatypeProperty ;
+    rdfs:label "Reason a reference is broken"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Why a broken reference could not be resolved, so the reference is rendered as text."@en ;
+    dct:description "Why a broken reference could not be resolved, so the reference is rendered as text."@en ;
+    rdfs:domain ga:Reference ;
+    rdfs:range xsd:string .
+
 ga:ReferenceForm a owl:Class ;
     rdfs:label "Reference form"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
