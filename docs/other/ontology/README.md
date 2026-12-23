@@ -27,6 +27,9 @@ and development status.
   definitions, ontology membership, domains, ranges, scope notes, and RDF examples.
 - [Reasoning provenance module](reasoning.ttl): execution identities and retained
   statement evidence, imported by the publication ontology.
+- [Kinds of quality issue](issue-kinds.ttl): every kind of issue GraphArch
+  reports, with its label, explanation and code, imported by the publication
+  ontology.
 - [Companion SHACL constraints](publication.shacl.ttl): structural constraints for
   project definitions and selected derived records.
 - [Pipeline contract](../architecture/deliverables.md): stage boundaries and

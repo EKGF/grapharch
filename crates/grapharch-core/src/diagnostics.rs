@@ -29,6 +29,26 @@ impl Severity {
             Self::Error => "error",
         }
     }
+
+    /// The SHACL severity a validation result states: `sh:Info`,
+    /// `sh:Warning` or, for an error, `sh:Violation`.
+    pub fn shacl(self) -> oxrdf::NamedNode {
+        crate::namespace::shacl(match self {
+            Self::Info => "Info",
+            Self::Warning => "Warning",
+            Self::Error => "Violation",
+        })
+    }
+
+    /// The severity of a validation result that states `node`.
+    pub fn from_shacl(node: &oxrdf::NamedNode) -> Result<Self> {
+        for severity in [Self::Info, Self::Warning, Self::Error] {
+            if *node == severity.shacl() {
+                return Ok(severity);
+            }
+        }
+        bail!("{node} is not sh:Info, sh:Warning or sh:Violation")
+    }
 }
 
 impl fmt::Display for Severity {

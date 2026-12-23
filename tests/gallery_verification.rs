@@ -197,8 +197,8 @@ async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
     let mut failures = observed
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?error \
-             WHERE {GRAPH ?g {?error a ga:Diagnostic;ga:code \
-             \"showcase-build-failed\"}} LIMIT 1"
+             WHERE {GRAPH ?g {?error <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             ga:ShowcaseBuildFailed}} LIMIT 1"
                 .into(),
         )
         .await?;
@@ -211,8 +211,8 @@ async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
     let mut failures = restored
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?error \
-             WHERE {GRAPH ?g {?error a ga:Diagnostic;ga:code \
-             \"showcase-build-failed\"}} LIMIT 1"
+             WHERE {GRAPH ?g {?error <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             ga:ShowcaseBuildFailed}} LIMIT 1"
                 .into(),
         )
         .await?;

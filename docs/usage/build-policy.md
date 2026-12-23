@@ -16,10 +16,23 @@ with a fallback, and the website, its PDFs and the quality-issues report are
 always written.
 
 Each issue has a stable code, a severity, the source file and line where known,
-an explanation that names the fallback, and a suggested fix. Issues are recorded
-as `ga:Diagnostic` resources in `documentation.nq` (`ga:code`, `ga:severity`,
-`ga:sourceFile`, `ga:sourceLine`, `ga:message`, `ga:suggestedFix`) and in the
-publication manifest.
+an explanation that names the fallback, and a suggested fix. The publication
+manifest lists them, and `documentation.nq` records them the way other
+data-quality tools do: each publication job generates one SHACL
+`sh:ValidationReport` with one `sh:ValidationResult` per issue, giving its
+`sh:resultSeverity` (`sh:Info`, `sh:Warning` or `sh:Violation`), the
+`sh:focusNode` it is about, its `sh:resultMessage` and its kind as
+`sh:sourceConstraintComponent`. GraphArch adds `ga:sourceFile`,
+`ga:sourceLine` and `ga:suggestedFix` to the result. Every kind is an
+`ekg-data-quality:IssueKind` defined in
+[`issue-kinds.ttl`](../other/ontology/issue-kinds.ttl), with a label, an
+explanation and its code as `skos:notation`: the code
+`use-case-unknown-parent`, for example, is the kind `ga:UseCaseUnknownParent`.
+Each kind is a member of one `ekg-data-quality:IssueGroup`, such as
+`ga:UseCases` or `ga:PublicationLimits`, so a report can be summed up by group.
+The documented revision points to the report's graph with
+`dqv:hasQualityMetadata`, and the report names the job that generated it with
+`prov:wasGeneratedBy`.
 
 ## The three modes
 

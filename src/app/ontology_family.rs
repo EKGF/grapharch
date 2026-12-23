@@ -898,7 +898,7 @@ async fn build(
                     &prefix_issues,
                 )?
                 .into_iter()
-                .filter(|quad| quad.predicate != term("diagnosticCount")),
+                .filter(|quad| quad.predicate != term("issueCount")),
             );
         }
         let arrangement =

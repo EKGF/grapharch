@@ -260,12 +260,14 @@ errors become quality issues and the output is published. `--strict[=SEVERITY]`
 and `--fail-fast` are global and mutually exclusive. A collector that cannot
 produce its source at all still fails and blocks assembly of a clean revision.
 
-Collection and publication failures are retained as `ga:Diagnostic` resources,
-with severity, stable code, message, reference, affected fragment when known,
-operation provenance, and a pinned input revision. Each diagnostic has its own
-`ga:Fragment` containing Markdown, linked through `ga:fragment`. Collection errors
-live in `urn:grapharch:diagnostics`; publication jobs and their diagnostic fragments
-live in `urn:grapharch:publications`. These derived graphs do not advance source
+Collection and publication failures are retained as SHACL
+`sh:ValidationResult`s, with severity, kind, message and focus node, plus the
+affected fragment when known, operation provenance and a pinned input revision.
+Each result has its own `ga:Fragment` containing Markdown, linked through
+`ga:fragment`. Collection errors live in `urn:grapharch:diagnostics`. A
+publication job lives in `urn:grapharch:publications` and generates one
+`sh:ValidationReport` in its own graph, `urn:grapharch:quality:<job>`, which
+holds the job's results and their fragments. These derived graphs do not advance source
 contribution heads or change the source revision being diagnosed.
 
 The specification renderer includes an errors addendum in HTML and PDF when

@@ -48,7 +48,7 @@ impl Decoration {
                 .into_iter()
                 .filter(|quad| {
                     quad.predicate !=
-                        grapharch_core::namespace::term("diagnosticCount")
+                        grapharch_core::namespace::term("issueCount")
                 }),
             );
         }

@@ -271,6 +271,8 @@ async fn redefined_abbreviation_keeps_the_last_meaning_with_a_diagnostic()
             "<http://www.w3.org/2004/02/skos/core#definition> \"One\""
         )
     );
-    assert!(graph.contains("\"abbreviation-redefined\""));
+    assert!(graph.contains(
+        "<https://ekgf.org/ontology/grapharch#AbbreviationRedefined>"
+    ));
     Ok(())
 }

@@ -5,8 +5,9 @@ pub use evidence::EvidenceIndex;
 use {
     anyhow::{Result, ensure},
     grapharch_core::{
-        diagnostics::{Diagnostic, Severity, SourceLocation},
+        diagnostics::Diagnostic,
         issue_budget::FURTHER_VALUES,
+        quality_result::QualityResult,
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
@@ -19,7 +20,7 @@ pub async fn read(
     plan: &NamedNode,
     dataset: &grapharch_core::dataset::Dataset,
 ) -> Result<(Vec<Diagnostic>, EvidenceIndex)> {
-    let mut rows = view.objects(plan, "diagnostic").await?;
+    let mut rows = view.objects(plan, "issue").await?;
     let mut identities = BTreeMap::new(); // bounded: 1024 diagnostic identities.
     let mut result = Vec::new(); // bounded: 1024 pinned review findings.
     while let Some(row) = rows.next().await? {
@@ -30,43 +31,7 @@ pub async fn read(
         let Term::NamedNode(id) = &row["value"] else {
             anyhow::bail!("quality diagnostic must be an IRI")
         };
-        let severity: Severity = view.text(id, "severity").await?.parse()?;
-        let source_fragment = match view.optional(id, "sourceFragment").await? {
-            Some(Term::NamedNode(fragment)) => Some(fragment.into_string()),
-            None => None,
-            _ => anyhow::bail!("quality source fragment must be an IRI"),
-        };
-        let mut issue = Diagnostic::new(
-            severity,
-            view.text(id, "code").await?,
-            view.text(id, "message").await?,
-            view.text(id, "unresolvedReference").await?,
-        );
-        issue.source_fragment = source_fragment;
-        let literal = |term: Option<Term>, name: &str| {
-            match term {
-                None => Ok(None),
-                Some(Term::Literal(value)) => {
-                    Ok(Some(value.value().to_owned()))
-                },
-                Some(_) => {
-                    Err(anyhow::anyhow!(
-                        "quality {name} must be a literal"
-                    ))
-                },
-            }
-        };
-        let file = literal(view.optional(id, "sourceFile").await?, "file")?;
-        let line = literal(view.optional(id, "sourceLine").await?, "line")?;
-        issue.location = match (file, line) {
-            (Some(file), Some(line)) => {
-                Some(SourceLocation::line(file, line.parse()?))
-            },
-            (Some(file), None) => Some(SourceLocation::file(file)),
-            (None, _) => None,
-        };
-        issue.suggestion =
-            literal(view.optional(id, "suggestedFix").await?, "fix")?;
+        let issue = QualityResult::read(view, id).await?;
         identities.insert(id.clone(), evidence::key(&issue));
         result.push(issue);
     }

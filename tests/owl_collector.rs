@@ -4,7 +4,13 @@
 use {
     grapharch_collectors_owl::OwlFile,
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        issue_kind::IssueKind,
+        writer::GraphWriter,
+    },
+    oxrdf::Term,
     std::{collections::BTreeSet, path::PathBuf, sync::Arc},
 };
 
@@ -39,13 +45,16 @@ async fn collect(
     let mut codes = BTreeSet::new();
     let mut rows = dataset
         .select(
-            "SELECT ?code WHERE { GRAPH ?g { ?d \
-             <https://ekgf.org/ontology/grapharch#code> ?code } }"
+            "SELECT ?kind WHERE { GRAPH ?g { ?d \
+             <http://www.w3.org/ns/shacl#sourceConstraintComponent> ?kind } }"
                 .to_owned(),
         )
         .await?;
     while let Some(row) = rows.next().await? {
-        codes.insert(row["code"].to_string());
+        let Term::NamedNode(kind) = &row["kind"] else {
+            panic!("an issue's kind is an IRI")
+        };
+        codes.insert(IssueKind::from_iri(kind)?.code());
     }
     Ok((statements, codes))
 }

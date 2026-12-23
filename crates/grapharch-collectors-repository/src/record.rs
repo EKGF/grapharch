@@ -12,7 +12,9 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
+        diagnostics::Diagnostic,
         namespace::{RDF_TYPE, term},
+        quality_result::QualityResult,
         repository::{package::CodePackage, software_project::SoftwareProject},
         rfc3339::Rfc3339,
         writer::ContributionStream,
@@ -63,7 +65,7 @@ impl RepositoryRecord {
         SoftwareProject::iri(project)
     }
 
-    fn quads(&self) -> Vec<Quad> {
+    fn quads(&self) -> Result<Vec<Quad>> {
         let mut out = Vec::new(); // bounded: fields of one repository and its packages.
         let mut put =
             |subject: &NamedNode, predicate: NamedNode, object: Term| {
@@ -303,9 +305,9 @@ impl RepositoryRecord {
             profile_quads(&mut put, &software, audit);
         }
         for (index, diagnostic) in facts.diagnostics.iter().enumerate() {
-            diagnostic_quads(&mut put, &software, index, diagnostic);
+            diagnostic_quads(&mut put, &software, index, diagnostic)?;
         }
-        out
+        Ok(out)
     }
 
     pub(super) fn package(
@@ -451,40 +453,27 @@ fn diagnostic_quads(
     software: &NamedNode,
     index: usize,
     diagnostic: &RepositoryDiagnostic,
-) {
+) -> Result<()> {
     let node = identity("repository-diagnostic", &[
         software.as_str(),
         &index.to_string(),
     ]);
-    put(
-        &node,
-        NamedNode::new_unchecked(RDF_TYPE),
-        term("Diagnostic").into(),
-    );
-    put(&node, term("about"), software.clone().into());
     // A quality issue retained with the source revision, so it reaches
     // the quality-issues report.
-    put(
-        &node,
-        term("severity"),
-        text(diagnostic.code.severity().name()),
-    );
-    put(
-        &node,
-        term("code"),
-        text(diagnostic.code.as_str()),
-    );
-    put(&node, term("message"), text(&diagnostic.message));
-    put(
-        &node,
-        term("unresolvedReference"),
-        text(software.as_str()),
-    );
-    put(
-        &node,
-        term("suggestedFix"),
-        text(diagnostic.code.fix()),
-    );
+    let issue = Diagnostic::new(
+        diagnostic.code.severity(),
+        diagnostic.code.as_str(),
+        &diagnostic.message,
+        software.as_str(),
+    )
+    .suggest(diagnostic.code.fix());
+    for (predicate, object) in QualityResult::new(node.clone(), &issue)
+        .about(software.clone())
+        .facts()?
+    {
+        put(&node, predicate, object);
+    }
+    Ok(())
 }
 
 #[async_trait]
@@ -499,7 +488,7 @@ impl Collector for RepositoryRecord {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let mut hash = Sha256::new();
-        for quad in self.quads() {
+        for quad in self.quads()? {
             hash.update(quad.to_string().as_bytes());
             stream.write(quad).await?;
         }

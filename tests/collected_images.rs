@@ -211,8 +211,8 @@ async fn image_digest_alt_text_and_url_are_checked() -> Result<()> {
         let mut diagnostics = dataset
             .select(
                 "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT \
-                 ?revision WHERE {GRAPH ?g {?d a ga:Diagnostic ; ga:code \
-                 'publication-failed' ; ga:inputRevision ?revision}}"
+                 ?revision WHERE {GRAPH ?g {?d <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+                 ga:PublicationFailed ; ga:inputRevision ?revision}}"
                     .into(),
             )
             .await?;

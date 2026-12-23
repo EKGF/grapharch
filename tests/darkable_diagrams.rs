@@ -84,7 +84,9 @@ async fn darkable_diagrams_pair_with_dark_variants_and_inline_accessibly()
     let archive = output.path().join("documentation.nq");
     collected.dataset.export(archive.clone()).await?;
     let graph = tokio::fs::read_to_string(&archive).await?;
-    assert!(graph.contains("\"image-dark-variant-missing\""));
+    assert!(graph.contains(
+        "<https://ekgf.org/ontology/grapharch#ImageDarkVariantMissing>"
+    ));
     // The dark variants are ordinary collected references, not a separate
     // resolution path.
     assert!(graph.contains("\"out/model_dark.svg\""));

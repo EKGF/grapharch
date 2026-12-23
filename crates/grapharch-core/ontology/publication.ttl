@@ -11,6 +11,8 @@
 @prefix artgov: <https://ekgf.org/ontology/artifact-governance#> .
 @prefix cmns-pts: <https://www.omg.org/spec/Commons/PartiesAndSituations/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
 
 <https://ekgf.org/ontology/grapharch> a owl:Ontology ;
     owl:imports <https://ekgf.org/ontology/artifact-governance#> ;
@@ -36,7 +38,8 @@
 
 # Keep optional module imports independent of the release-version header.
 <https://ekgf.org/ontology/grapharch>
-    owl:imports <https://ekgf.org/ontology/grapharch/reasoning> .
+    owl:imports <https://ekgf.org/ontology/grapharch/reasoning> ;
+    owl:imports <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 <https://ekgf.org/> a owl:NamedIndividual ; rdfs:label "Enterprise Knowledge Graph Forum"@en .
 
@@ -142,8 +145,8 @@ ga:Plan a owl:Class ;
 ga:PublicationJob a owl:Class ;
     rdfs:label "Publication job"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A recorded rendering attempt for a target and pinned plan, including its execution policy, outcome, diagnostic count, and output location when published."@en ;
-    dct:description "A recorded rendering attempt for a target and pinned plan, including its execution policy, outcome, diagnostic count, and output location when published."@en ;
+    skos:definition "A recorded rendering attempt for a target and pinned plan, including its execution policy, outcome, issue count, and output location when published. It generates the publication's quality report."@en ;
+    dct:description "A recorded rendering attempt for a target and pinned plan, including its execution policy, outcome, issue count, and output location when published. It generates the publication's quality report."@en ;
     skos:scopeNote "Output locations can be local execution artifacts. They are not necessarily public URLs and are not inputs required to reconstruct source documentation."@en ;
     rdfs:subClassOf ga:Operation .
 
@@ -228,18 +231,12 @@ ga:BibliographicEntry a owl:Class ;
     skos:definition "An identified bibliographic reference discovered in a source specification and available for citation and reference linking."@en ;
     dct:description "An identified bibliographic reference discovered in a source specification and available for citation and reference linking."@en .
 
-ga:Diagnostic a owl:Class ;
-    rdfs:label "Build diagnostic"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "An identified report of a pipeline problem or observation, linked to its operation, affected resource, input revision, and reusable diagnostic fragment."@en ;
-    dct:description "An identified report of a pipeline problem or observation, linked to its operation, affected resource, input revision, and reusable diagnostic fragment."@en ;
-    skos:scopeNote "Diagnostics are derived output. They can be rendered as documentation, but do not change the source assertions they report on."@en .
-
 ga:Operation a owl:Class ;
     rdfs:label "Pipeline operation"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "An identified execution of a pipeline stage for which diagnostics and an execution policy can be recorded."@en ;
-    dct:description "An identified execution of a pipeline stage for which diagnostics and an execution policy can be recorded."@en .
+    skos:definition "An identified execution of a pipeline stage for which quality issues and an execution policy can be recorded."@en ;
+    dct:description "An identified execution of a pipeline stage for which quality issues and an execution policy can be recorded."@en ;
+    rdfs:subClassOf prov:Activity .
 
 ga:MetadataRow a owl:Class ;
     rdfs:label "Publication metadata row"@en ;
@@ -603,28 +600,28 @@ ga:formerEditor a owl:ObjectProperty ;
     rdfs:domain ga:Target ;
     rdfs:range rdfs:Resource .
 
-ga:diagnostic a owl:ObjectProperty ;
-    rdfs:label "Operation diagnostic"@en ;
+ga:issue a owl:ObjectProperty ;
+    rdfs:label "Quality issue"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Associates a pipeline operation or publication job with a recorded diagnostic."@en ;
-    dct:description "Associates a pipeline operation or publication job with a recorded diagnostic."@en ;
+    skos:definition "Associates a pipeline operation, publication plan or observed resource with a quality issue, stated as a SHACL validation result."@en ;
+    dct:description "Associates a pipeline operation, publication plan or observed resource with a quality issue, stated as a SHACL validation result."@en ;
     rdfs:domain rdfs:Resource ;
-    rdfs:range ga:Diagnostic .
+    rdfs:range sh:ValidationResult .
 
 ga:about a owl:ObjectProperty ;
-    rdfs:label "Diagnosed artifact"@en ;
+    rdfs:label "Observed in"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies the resource or artifact to which a diagnostic applies."@en ;
-    dct:description "Identifies the resource or artifact to which a diagnostic applies."@en ;
-    rdfs:domain ga:Diagnostic ;
+    skos:definition "Identifies the subject of the contribution in which a quality issue was observed. The resource the issue is about is its sh:focusNode."@en ;
+    dct:description "Identifies the subject of the contribution in which a quality issue was observed. The resource the issue is about is its sh:focusNode."@en ;
+    rdfs:domain sh:ValidationResult ;
     rdfs:range rdfs:Resource .
 
 ga:sourceFragment a owl:ObjectProperty ;
     rdfs:label "Affected source fragment"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies the existing documentation fragment affected by a diagnostic, when the problem can be located to a fragment."@en ;
-    dct:description "Identifies the existing documentation fragment affected by a diagnostic, when the problem can be located to a fragment."@en ;
-    rdfs:domain ga:Diagnostic ;
+    skos:definition "Identifies the existing documentation fragment affected by a quality issue, when the problem can be located to a fragment."@en ;
+    dct:description "Identifies the existing documentation fragment affected by a quality issue, when the problem can be located to a fragment."@en ;
+    rdfs:domain sh:ValidationResult ;
     rdfs:range ga:Fragment .
 
 ga:metadataRow a owl:ObjectProperty ;
@@ -1045,44 +1042,11 @@ ga:sourceMarkup a owl:DatatypeProperty ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string .
 
-ga:severity a owl:DatatypeProperty ;
-    rdfs:label "Diagnostic severity"@en ;
+ga:issueCount a owl:DatatypeProperty ;
+    rdfs:label "Issue count"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the severity level of a diagnostic as an informational, warning, or error classification."@en ;
-    dct:description "Records the severity level of a diagnostic as an informational, warning, or error classification."@en ;
-    rdfs:domain ga:Diagnostic ;
-    rdfs:range xsd:string ;
-    skos:scopeNote "Current values are info, warning, and error. A diagnostic code identifies a category independently of severity."@en .
-
-ga:code a owl:DatatypeProperty ;
-    rdfs:label "Stable diagnostic code"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the stable machine-readable diagnostic category used by automation and expected-diagnostic checks."@en ;
-    dct:description "Records the stable machine-readable diagnostic category used by automation and expected-diagnostic checks."@en ;
-    rdfs:domain ga:Diagnostic ;
-    rdfs:range xsd:string .
-
-ga:message a owl:DatatypeProperty ;
-    rdfs:label "Diagnostic message"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Contains the human-readable explanation of a diagnostic."@en ;
-    dct:description "Contains the human-readable explanation of a diagnostic."@en ;
-    rdfs:domain ga:Diagnostic ;
-    rdfs:range xsd:string .
-
-ga:unresolvedReference a owl:DatatypeProperty ;
-    rdfs:label "Reported reference"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the original reference text or address that could not be resolved during processing."@en ;
-    dct:description "Records the original reference text or address that could not be resolved during processing."@en ;
-    rdfs:domain ga:Diagnostic ;
-    rdfs:range xsd:string .
-
-ga:diagnosticCount a owl:DatatypeProperty ;
-    rdfs:label "Diagnostic count"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Records the number of diagnostics associated with a pipeline operation or publication job."@en ;
-    dct:description "Records the number of diagnostics associated with a pipeline operation or publication job."@en ;
+    skos:definition "Records the number of quality issues associated with a pipeline operation or publication job."@en ;
+    dct:description "Records the number of quality issues associated with a pipeline operation or publication job."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:integer .
 

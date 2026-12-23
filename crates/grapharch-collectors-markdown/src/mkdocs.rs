@@ -19,7 +19,9 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
+        diagnostics::{Diagnostic, Severity},
         namespace::term,
+        quality_result::QualityResult,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -312,14 +314,14 @@ impl Collector for MkDocs {
                 &warning,
                 &body,
             ]);
-            for quad in [
-                q(&source, "diagnostic", diagnostic.clone()),
-                q(&diagnostic, "type", term("Diagnostic")),
-                q(&diagnostic, "severity", lit("warning")),
-                q(&diagnostic, "code", lit(code)),
-                q(&diagnostic, "message", lit(&warning)),
-                q(&diagnostic, "about", source.clone()),
-            ] {
+            let issue = Diagnostic::new(
+                Severity::Warning,
+                code,
+                warning,
+                source.as_str(),
+            );
+            for quad in QualityResult::contributed(&source, diagnostic, &issue)?
+            {
                 stream.write(quad).await?;
             }
         }

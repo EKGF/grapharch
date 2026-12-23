@@ -2,15 +2,15 @@
 //! on without that graph's inference, and the build policy decides what the
 //! issue does to the run.
 use {
-    super::{Dataset, budget::ScratchExhausted, identity, term},
+    super::{Dataset, budget::ScratchExhausted, identity},
     crate::{
         dataset::Stage,
         diagnostics::{Diagnostic, Severity},
-        namespace::RDF_TYPE,
+        quality_result::QualityResult,
     },
     anyhow::Result,
     inference_engine::reasoning::{Limit, ReasoningError},
-    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    oxrdf::{GraphName, NamedNode},
     std::{fmt, io},
 };
 
@@ -117,39 +117,9 @@ impl ReasoningIssue {
             selected,
             input.as_str(),
         ]);
-        let literal =
-            |value: &str| Term::from(Literal::new_simple_literal(value));
-        // bounded: one diagnostic's six fields.
-        let quads = [
-            (
-                NamedNode::new_unchecked(RDF_TYPE),
-                term("Diagnostic").into(),
-            ),
-            (
-                term("severity"),
-                literal(diagnostic.severity.name()),
-            ),
-            (term("code"), literal(&diagnostic.code)),
-            (term("message"), literal(&diagnostic.message)),
-            (
-                term("unresolvedReference"),
-                literal(&diagnostic.reference),
-            ),
-            (
-                term("suggestedFix"),
-                literal(diagnostic.suggestion.as_deref().unwrap_or_default()),
-            ),
-        ]
-        .into_iter()
-        .map(|(predicate, object)| {
-            Quad::new(
-                id.clone(),
-                predicate,
-                object,
-                GraphName::DefaultGraph,
-            )
-        })
-        .collect();
+        // bounded: one result's at most twelve facts.
+        let quads = QualityResult::new(id, &diagnostic)
+            .quads(&GraphName::DefaultGraph)?;
         let attempt = dataset
             .begin_stage(
                 project.as_str(),

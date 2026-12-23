@@ -164,7 +164,7 @@ impl ReferenceRecorder {
             }
             if let Some(reason) = &entry.reason {
                 put(
-                    term("message"),
+                    term("referenceReason"),
                     Literal::new_simple_literal(reason).into(),
                 );
             }

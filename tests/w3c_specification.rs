@@ -145,7 +145,7 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
         source_revision,
         restored.snapshot_for(project).await?
     );
-    let mut errors = restored.select(r#"SELECT ?diagnostic ?fragment WHERE { GRAPH <urn:grapharch:publications> { ?job <https://ekgf.org/ontology/grapharch#diagnostic> ?diagnostic . ?fragment <https://ekgf.org/ontology/grapharch#subject> ?diagnostic ; <https://ekgf.org/ontology/grapharch#format> "text/markdown" } }"#.into()).await?;
+    let mut errors = restored.select(r#"SELECT ?diagnostic ?fragment WHERE { GRAPH <urn:grapharch:publications> { ?job <https://ekgf.org/ontology/grapharch#issue> ?diagnostic } GRAPH ?report { ?fragment <https://ekgf.org/ontology/grapharch#subject> ?diagnostic ; <https://ekgf.org/ontology/grapharch#format> "text/markdown" } }"#.into()).await?;
     assert!(errors.next().await?.is_some());
     let html =
         tokio::fs::read_to_string(temp.path().join("specification/index.html"))

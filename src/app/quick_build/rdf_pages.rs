@@ -398,7 +398,7 @@ impl Context<'_> {
                 &[diagnostic],
             )?
             .into_iter()
-            .filter(|quad| quad.predicate != term("diagnosticCount"))
+            .filter(|quad| quad.predicate != term("issueCount"))
             .collect(),
         )
     }

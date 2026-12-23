@@ -39,8 +39,8 @@ async fn ekgf_family_publishes_documented_terms_from_restored_kg() -> Result<()>
     let mut diagnostics = restored
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT \
-             ?diagnostic WHERE { GRAPH ?g { ?diagnostic a ga:Diagnostic ; \
-             ga:code \"missing-source-definition\" } } LIMIT 1"
+             ?diagnostic WHERE { GRAPH ?g { ?diagnostic <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             ga:MissingSourceDefinition } } LIMIT 1"
                 .into(),
         )
         .await?;
@@ -338,8 +338,8 @@ async fn source_diagnostic_retains_the_observed_revision_when_project_heads_adva
     let mut rows = dataset
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT \
-             ?revision WHERE {GRAPH ?g {?diagnostic a ga:Diagnostic ; \
-             ga:inputRevision ?revision}}"
+             ?revision WHERE {GRAPH ?g {?diagnostic a \
+             <http://www.w3.org/ns/shacl#ValidationResult> ; ga:inputRevision ?revision}}"
                 .into(),
         )
         .await?;

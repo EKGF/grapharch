@@ -166,8 +166,8 @@ async fn unsupported_mermaid_kinds_are_kept_as_source_with_an_issue()
         .dataset
         .select(
             "SELECT ?d WHERE { GRAPH ?g { ?d \
-             <https://ekgf.org/ontology/grapharch#code> \
-             \"unsupported-mermaid-diagram\" } } LIMIT 1"
+             <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             <https://ekgf.org/ontology/grapharch#UnsupportedMermaidDiagram> } } LIMIT 1"
                 .into(),
         )
         .await?;

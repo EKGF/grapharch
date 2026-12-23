@@ -12,7 +12,8 @@ use {
         diagnostics::{Diagnostic, Severity, SourceLocation},
         issue_budget::{FURTHER_VALUES, IssueShortlist},
         issue_severity::SeverityOverrides,
-        namespace::term,
+        namespace::{shacl, term},
+        quality_result::QualityResult,
         view::RevisionView,
         writer::ContributionStream,
     },
@@ -125,7 +126,7 @@ impl QualityReview<'_> {
         };
         for quad in diagnostic_graph::quads(&context, job, &[issue])?
             .into_iter()
-            .filter(|q| q.predicate != term("diagnosticCount"))
+            .filter(|q| q.predicate != term("issueCount"))
         {
             stream.write(quad).await?;
         }
@@ -263,7 +264,7 @@ impl QualityReview<'_> {
             stream,
         )
         .await?;
-        let id = NamedNode::new(format!("urn:grapharch:diagnostic:{job}:0"))?;
+        let id = diagnostic_graph::result_id(&job, 0)?;
         for (value, origin) in provenance {
             self.write_evidence(&id, competing, value, origin, stream)
                 .await?;
@@ -427,13 +428,13 @@ impl QualityReview<'_> {
             RevisionView::new(self.dataset.clone(), self.revision.clone());
         let findings = view.pattern(
             &format!(
-                "?issue a {} ; {} ?severity ; {} ?code ; {} ?message ; {} \
-                 ?reference",
-                term("Diagnostic"),
-                term("severity"),
-                term("code"),
-                term("message"),
-                term("unresolvedReference")
+                "?issue a {} ; {} ?severity ; {} ?kind ; {} ?message ; {} \
+                 ?focus",
+                shacl("ValidationResult"),
+                shacl("resultSeverity"),
+                shacl("sourceConstraintComponent"),
+                shacl("resultMessage"),
+                shacl("focusNode")
             ),
             0,
         );
@@ -455,20 +456,13 @@ impl QualityReview<'_> {
         let mut rows = self
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?severity ?code ?message ?reference \
-                 ?fragment ?file ?line ?fix WHERE {{ {findings} \
-                 BIND(IRI(?reference) AS ?selectedSubject) {selection} \
-                 {fragment} {file} {line} {fix} }} ORDER BY ?reference ?code \
-                 ?message"
+                "SELECT DISTINCT ?severity ?kind ?message ?focus ?fragment \
+                 ?file ?line ?fix WHERE {{ {findings} BIND(IRI(STR(?focus)) \
+                 AS ?selectedSubject) {selection} {fragment} {file} {line} \
+                 {fix} }} ORDER BY STR(?focus) ?kind ?message"
             ))
             .await?;
         while let Some(row) = rows.next().await? {
-            let text = |name: &str| -> Result<String> {
-                match &row[name] {
-                    Term::Literal(v) => Ok(v.value().into()),
-                    _ => anyhow::bail!("diagnostic {name} must be a literal"),
-                }
-            };
             let optional_text = |name: &str| -> Result<Option<String>> {
                 match row.get(name) {
                     None => Ok(None),
@@ -478,13 +472,13 @@ impl QualityReview<'_> {
                     },
                 }
             };
-            let reference = text("reference")?;
-            let mut issue = self.severities.apply(Diagnostic::new(
-                text("severity")?.parse()?,
-                text("code")?,
-                text("message")?,
-                reference.clone(),
-            ));
+            let mut issue = self.severities.apply(QualityResult::issue(
+                &row["severity"],
+                &row["kind"],
+                &row["message"],
+                &row["focus"],
+            )?);
+            let reference = issue.reference.clone();
             issue.source_fragment = match row.get("fragment") {
                 Some(Term::NamedNode(v)) => Some(v.as_str().into()),
                 None => None,

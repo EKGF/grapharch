@@ -19,6 +19,7 @@ fn ontology() -> Result<Store> {
     )?;
     for catalogue in [
         include_bytes!("../docs/other/ontology/reasoning.ttl").as_slice(),
+        include_bytes!("../docs/other/ontology/issue-kinds.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/renderers.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/document-types.ttl").as_slice(),
         include_bytes!("../docs/other/ontology/conformance-languages.ttl")
@@ -212,7 +213,9 @@ fn implementation_terms_are_declared_in_the_public_vocabulary() -> Result<()> {
                  ga:PackageEcosystem ga:Forge ga:Severity ga:ReferenceContext \
                  ga:RepositoryVisibility ga:PageRegion ga:PageFrame \
                  ga:Chapter ga:Section ga:ModelingLevel \
-                 ga:VendoredOntologiesMode ga:PdfGranularity }}"
+                 ga:VendoredOntologiesMode ga:PdfGranularity \
+                 <https://ekgf.org/ontology/data-quality#IssueKind> \
+                 <https://ekgf.org/ontology/data-quality#IssueGroup> }}"
             ),
         )? {
             missing.push(name);

@@ -1220,7 +1220,7 @@ impl TermTopic<'_> {
                         &[diagnostic],
                     )?
                     .into_iter()
-                    .filter(|q| q.predicate != term("diagnosticCount"))
+                    .filter(|q| q.predicate != term("issueCount"))
                     {
                         stream.write(quad).await?;
                     }

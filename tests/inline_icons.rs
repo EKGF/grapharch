@@ -159,11 +159,13 @@ async fn bundled_icon_sets_attribute_lists_and_unknown_icon_warnings()
     built.dataset.export(archive.clone()).await?;
     let graph = tokio::fs::read_to_string(&archive).await?;
     assert!(
-        graph.contains("\"icon-unknown\""),
+        graph.contains("<https://ekgf.org/ontology/grapharch#IconUnknown>"),
         "unknown icon diagnostic"
     );
     assert!(graph.contains("material-no-such-icon"));
-    assert!(graph.contains("\"icon-attribute-ignored\""));
+    assert!(graph.contains(
+        "<https://ekgf.org/ontology/grapharch#IconAttributeIgnored>"
+    ));
     async_fs_io::remove_dir_all(source.path()).await?;
     let restored = Dataset::memory()?;
     restored.import(archive).await?;

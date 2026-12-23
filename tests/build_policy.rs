@@ -3,7 +3,12 @@
 //! its quality-issues report are written, and the build succeeds. `--strict`
 //! writes the same output and then fails; `--fail-fast` stops at the first
 //! error without publishing.
-use {anyhow::Result, std::path::Path, tokio::process::Command};
+use {
+    anyhow::Result,
+    grapharch_core::issue_kind::IssueKind,
+    std::path::Path,
+    tokio::process::Command,
+};
 
 fn write(root: &Path, path: &str, body: &str) {
     let path = root.join(path);
@@ -251,7 +256,10 @@ async fn lenient_builds_publish_every_error_as_a_quality_issue() -> Result<()> {
             root.path().join("output/documentation.nq"),
         )?;
         assert!(
-            graph.contains(&format!("\"{}\"", case.code)),
+            graph.contains(&format!(
+                "<{}>",
+                IssueKind::for_code(case.code).iri().as_str()
+            )),
             "{}: the issue is RDF in documentation.nq",
             case.name
         );
