@@ -613,18 +613,6 @@ ekg-data-quality:IssueGroup a owl:Class ;
     rdfs:label "Issue group"@en ;
     rdfs:comment "A group of kinds of issue that are about the same part of the data. Its kinds are its members, stated with skos:member."@en .
 
-dct:title a owl:AnnotationProperty ;
-    rdfs:label "title"@en ;
-    rdfs:comment "A name given to the resource."@en .
-
-dct:description a owl:AnnotationProperty ;
-    rdfs:label "description"@en ;
-    rdfs:comment "An account of the resource."@en .
-
-dct:license a owl:AnnotationProperty ;
-    rdfs:label "license"@en ;
-    rdfs:comment "A legal document giving official permission to do something with the resource."@en .
-
 skos:notation a owl:AnnotationProperty ;
     rdfs:label "notation"@en ;
     rdfs:comment "A string that identifies a concept within a scheme; here, the stable code of a kind of issue."@en .
