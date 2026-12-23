@@ -2,6 +2,7 @@
 use {
     super::TermCounts,
     anyhow::Result,
+    grapharch_core::declared_terms::Vocabulary,
     oxrdf::{NamedNode, Term},
     oxrdfio::{RdfFormat, RdfParser},
     std::collections::HashMap,
@@ -21,6 +22,7 @@ pub(crate) async fn count(
     format: RdfFormat,
     base: &str,
 ) -> Result<(TermCounts, bool)> {
+    let vocabulary = Vocabulary::shipped().await?;
     let mut parser = RdfParser::from_format(format)
         .with_base_iri(base)?
         .for_tokio_async_reader(reader);
@@ -41,9 +43,7 @@ pub(crate) async fn count(
         };
         // A statement with an undeclared GraphArch term is left out of the
         // content, and reported, by the RDF collector of the same file.
-        if grapharch_core::declared_terms::Vocabulary::unknown_in(&quad)
-            .is_some()
-        {
+        if vocabulary.unknown_in(&quad).is_some() {
             continue;
         }
         statements += 1;

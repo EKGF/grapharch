@@ -12,6 +12,31 @@ const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";
 const RDF_LANG_STRING: &str =
     "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
 
+/// How a model blank node is named in the dataset.
+#[derive(Clone, Copy)]
+enum BlankNaming {
+    /// By a digest of its scope and label: a document's node.
+    Digest,
+    /// By its label: a node of the dataset itself.
+    Label,
+}
+
+impl BlankNaming {
+    fn name(
+        self,
+        node: &model::BlankNodeId,
+    ) -> Result<BlankNode, RdfCodecError> {
+        match self {
+            Self::Digest => Ok(TermBridge::blank(node)),
+            Self::Label => {
+                BlankNode::new(node.label()).map_err(|_| {
+                    RdfCodecError::Unrepresentable("a blank node label")
+                })
+            },
+        }
+    }
+}
+
 /// Translates terms of one document. Blank nodes keep their identity within
 /// the document: equal scoped labels become equal dataset blank nodes, and
 /// labels of different scopes never meet.
@@ -47,10 +72,11 @@ impl TermBridge {
 
     fn subject(
         subject: &model::Subject,
+        naming: BlankNaming,
     ) -> Result<NamedOrBlankNode, RdfCodecError> {
         Ok(match subject {
             model::Subject::Iri(iri) => Self::named(iri).into(),
-            model::Subject::BlankNode(node) => Self::blank(node).into(),
+            model::Subject::BlankNode(node) => naming.name(node)?.into(),
             model::Subject::Extension(never) => match *never {},
         })
     }
@@ -86,10 +112,13 @@ impl TermBridge {
         })
     }
 
-    fn object(term: &model::Term) -> Result<oxrdf::Term, RdfCodecError> {
+    fn object(
+        term: &model::Term,
+        naming: BlankNaming,
+    ) -> Result<oxrdf::Term, RdfCodecError> {
         Ok(match term {
             model::Term::Iri(iri) => Self::named(iri).into(),
-            model::Term::BlankNode(node) => Self::blank(node).into(),
+            model::Term::BlankNode(node) => naming.name(node)?.into(),
             model::Term::Literal(literal) => Self::literal(literal)?.into(),
             model::Term::Triple(_) => {
                 return Err(RdfCodecError::Unrepresentable(
@@ -100,13 +129,29 @@ impl TermBridge {
         })
     }
 
-    fn graph(graph: &model::GraphName) -> GraphName {
-        match graph {
+    fn graph(
+        graph: &model::GraphName,
+        naming: BlankNaming,
+    ) -> Result<GraphName, RdfCodecError> {
+        Ok(match graph {
             model::GraphName::Default => GraphName::DefaultGraph,
             model::GraphName::Iri(iri) => Self::named(iri).into(),
-            model::GraphName::BlankNode(node) => Self::blank(node).into(),
+            model::GraphName::BlankNode(node) => naming.name(node)?.into(),
             model::GraphName::Extension(never) => match *never {},
-        }
+        })
+    }
+
+    fn triple(
+        triple: &model::Triple,
+        graph: GraphName,
+        naming: BlankNaming,
+    ) -> Result<Quad, RdfCodecError> {
+        Ok(Quad::new(
+            Self::subject(triple.subject(), naming)?,
+            Self::named(triple.predicate()),
+            Self::object(triple.object(), naming)?,
+            graph,
+        ))
     }
 
     /// A model triple in `graph` as a dataset quad.
@@ -114,17 +159,28 @@ impl TermBridge {
         triple: &model::Triple,
         graph: GraphName,
     ) -> Result<Quad, RdfCodecError> {
-        Ok(Quad::new(
-            Self::subject(triple.subject())?,
-            Self::named(triple.predicate()),
-            Self::object(triple.object())?,
-            graph,
-        ))
+        Self::triple(triple, graph, BlankNaming::Digest)
     }
 
     /// A model quad as a dataset quad.
     pub fn quad(quad: &model::Quad) -> Result<Quad, RdfCodecError> {
-        Self::quad_of_triple(quad.triple(), Self::graph(quad.graph()))
+        Self::quad_named(quad, BlankNaming::Digest)
+    }
+
+    /// A model quad read from the dataset's own statements, whose blank
+    /// nodes keep their labels.
+    pub(super) fn labelled_quad(
+        quad: &model::Quad,
+    ) -> Result<Quad, RdfCodecError> {
+        Self::quad_named(quad, BlankNaming::Label)
+    }
+
+    fn quad_named(
+        quad: &model::Quad,
+        naming: BlankNaming,
+    ) -> Result<Quad, RdfCodecError> {
+        let graph = Self::graph(quad.graph(), naming)?;
+        Self::triple(quad.triple(), graph, naming)
     }
 
     // Dataset terms to model terms, for the writers.

@@ -80,8 +80,8 @@ pub(crate) struct Distribution {
 
 impl Registry {
     /// The registry shipped with GraphArch.
-    pub fn shipped() -> anyhow::Result<Self> {
-        Self::parse(DESCRIPTIONS, DIGESTS)
+    pub async fn shipped() -> anyhow::Result<Self> {
+        Self::parse(DESCRIPTIONS, DIGESTS).await
     }
 
     pub(crate) fn vocabularies(&self) -> &[KnownVocabulary] {

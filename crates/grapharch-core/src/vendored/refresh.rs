@@ -8,8 +8,8 @@ use {
         registry::{KnownVocabulary, Registry},
         term_digest::TermDigests,
     },
+    crate::rdf_codec::{Head, RdfSyntax, SourceSyntax},
     anyhow::{Context, Result, bail, ensure},
-    oxrdfio::RdfFormat,
     std::{fmt::Write, path::Path},
 };
 
@@ -24,7 +24,8 @@ pub async fn refresh(descriptions: &Path, digests: &Path) -> Result<()> {
         &async_fs_io::read_string_bounded(descriptions, MAX_DISTRIBUTION_BYTES)
             .await?,
         "",
-    )?;
+    )
+    .await?;
     let client = reqwest::Client::builder()
         .user_agent("GraphArch known-vocabulary refresh")
         .build()?;
@@ -81,21 +82,32 @@ async fn retrieve(
         bytes.len() <= MAX_DISTRIBUTION_BYTES,
         "{url} exceeds {MAX_DISTRIBUTION_BYTES} bytes"
     );
-    // The served media type decides; a forge serves raw files as
-    // text/plain, so the file extension decides those.
-    let format = match media.as_str() {
-        "text/plain" | "application/octet-stream" | "" => {
-            url.rsplit_once('.')
-                .and_then(|(_, extension)| RdfFormat::from_extension(extension))
+    // The served media type decides. A forge serves raw files as text/plain
+    // and some servers RDF/XML as plain XML, so the file's name and content
+    // decide those.
+    let syntax = match media.as_str() {
+        "text/plain" |
+        "application/octet-stream" |
+        "application/xml" |
+        "text/xml" |
+        "" => {
+            match SourceSyntax::detect(
+                Path::new(url),
+                &Head::from_bytes(&bytes),
+            ) {
+                Some(SourceSyntax::Rdf(syntax)) => Some(syntax),
+                _ => None,
+            }
         },
         // OGC serves annotated Turtle as text/anot+turtle.
-        media if media.ends_with("+turtle") => Some(RdfFormat::Turtle),
-        media => RdfFormat::from_media_type(media),
-    };
-    let Some(format) = format else {
+        media if media.ends_with("+turtle") => Some(RdfSyntax::Turtle),
+        media => RdfSyntax::from_media_type(media),
+    }
+    .filter(|syntax| syntax.discoverable());
+    let Some(syntax) = syntax else {
         bail!("{url} is served as {media:?}, not an RDF format")
     };
-    let triples = OntologyEvidence::parse_as(format, &bytes)?;
+    let triples = OntologyEvidence::parse_as(syntax, &bytes, url).await?;
     let evidence = OntologyEvidence::of_triples(
         &triples,
         &vocabulary.ontologies[0],

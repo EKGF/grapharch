@@ -7,10 +7,13 @@
 //! being sent.
 use {
     super::{reader::SessionReader, session::RemoteSession},
-    crate::{dataset::backend::Quads, sparql::http_error},
+    crate::{
+        dataset::backend::Quads,
+        rdf_codec::NQuadLines,
+        sparql::http_error,
+    },
     oxrdf::{GraphNameRef, NamedNodeRef, NamedOrBlankNodeRef, Quad, TermRef},
-    oxrdfio::{RdfFormat, RdfParser},
-    std::io,
+    std::io::{self, BufReader},
 };
 
 /// A statement position, named by its RDF4J request parameter.
@@ -140,17 +143,13 @@ impl RemoteSession {
                 "RDF4J statements response must preserve contexts as N-Quads",
                 self,
             )?;
-            Ok(RdfParser::from_format(RdfFormat::NQuads).for_reader(reader))
+            NQuadLines::new(BufReader::new(reader))
         })();
         match result {
-            Ok(parser) => {
-                Box::new(
-                    parser.map(|q| q.map_err(io::Error::other)).filter(
-                        move |q| {
-                            q.as_ref().map_or(true, |q| pattern.matches(q))
-                        },
-                    ),
-                )
+            Ok(quads) => {
+                Box::new(quads.filter(move |q| {
+                    q.as_ref().map_or(true, |q| pattern.matches(q))
+                }))
             },
             Err(e) => Box::new(std::iter::once(Err(e))),
         }

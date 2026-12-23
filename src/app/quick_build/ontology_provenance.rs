@@ -61,7 +61,7 @@ impl ProvenanceDecisions {
             None => VendoringOverrides::default(),
         };
         let repository = repository(&view).await?;
-        let registry = Registry::shipped()?;
+        let registry = Registry::shipped().await?;
         let mut decided = Vec::new();
         let mut stream = writer
             .begin_stage(

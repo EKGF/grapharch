@@ -2,8 +2,8 @@
 //! contributions.
 use {
     super::dataset::{Dataset, Stage},
+    crate::rdf_codec::RdfDocument,
     anyhow::Result,
-    oxrdfio::{RdfFormat, RdfParser},
     sha2::{Digest, Sha256},
 };
 
@@ -41,33 +41,35 @@ fn sources() -> [(&'static str, &'static str); 8] {
     ]
 }
 
-pub fn load(store: &oxigraph::store::Store) -> Result<()> {
-    for (_, source) in sources() {
-        store.load_from_reader(RdfFormat::Turtle, source.as_bytes())?;
+/// The IRI of the catalogue `name`, which is also its base IRI.
+fn iri(name: &str) -> String {
+    format!("https://ekgf.org/ontology/grapharch/catalogue/{name}")
+}
+
+pub async fn load(store: &oxigraph::store::Store) -> Result<()> {
+    for (name, source) in sources() {
+        RdfDocument::turtle(source, &iri(name)).load(store).await?;
     }
     Ok(())
 }
 
 pub async fn retain(dataset: &Dataset, project: &str) -> Result<()> {
     for (name, source) in sources() {
+        let catalogue = iri(name);
         let revision = hex::encode(Sha256::digest(source.as_bytes()));
         let attempt = dataset
             .begin_stage(
                 project,
                 "urn:grapharch:processor:definition-catalogue",
-                &format!(
-                    "https://ekgf.org/ontology/grapharch/catalogue/{name}"
-                ),
+                &catalogue,
                 &revision,
                 Stage::Collect,
             )
             .await?;
-        // bounded: compile-time catalogue contains only the supported engine
-        // definitions.
-        for quad in RdfParser::from_format(RdfFormat::Turtle)
-            .for_slice(source.as_bytes())
-        {
-            attempt.push(vec![quad?]).await?;
+        let mut statements =
+            RdfDocument::turtle(source, &catalogue).reader()?;
+        while let Some(quad) = statements.next_quad().await? {
+            attempt.push(vec![quad]).await?;
         }
         attempt.complete().await?;
     }

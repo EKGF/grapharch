@@ -8,14 +8,17 @@ mod dataset_writer;
 mod document;
 mod error;
 mod json_header;
+mod lines;
 mod n3;
 mod prefixes;
 mod reader;
 mod sniff;
 mod syntax;
 mod terms;
+mod views;
 mod writer;
 
+pub(crate) use lines::{NQuadLineWriter, NQuadLines};
 pub use {
     dataset_writer::DatasetWriter,
     document::RdfDocument,

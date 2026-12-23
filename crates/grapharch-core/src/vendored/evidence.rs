@@ -6,9 +6,9 @@ use {
         registry::KnownVocabulary,
         term_digest::TermDigests,
     },
-    anyhow::{Context, Result, ensure},
+    crate::rdf_codec::{Head, RdfDocument, RdfSyntax, SourceSyntax},
+    anyhow::{Context, Result, bail, ensure},
     oxrdf::{Literal, NamedNode, Term, Triple},
-    oxrdfio::{RdfFormat, RdfParser},
     std::path::Path,
 };
 
@@ -36,7 +36,7 @@ impl OntologyEvidence {
         let mut total = 0;
         // bounded: MAX_COPY_BYTES of RDF across the ontology's files.
         let mut triples = Vec::new();
-        for file in files {
+        for (index, file) in files.iter().enumerate() {
             total += async_fs_io::metadata(file).await?.len();
             ensure!(
                 total <= MAX_COPY_BYTES,
@@ -48,7 +48,10 @@ impl OntologyEvidence {
             let bytes =
                 async_fs_io::read_bounded(file, MAX_COPY_BYTES as usize)
                     .await?;
-            triples.extend(Self::parse(file, &bytes)?);
+            // Each file has its own base, so that the files' blank nodes
+            // stay apart, and no path of this machine enters the evidence.
+            let base = format!("urn:grapharch:vocabulary-copy:{index}");
+            triples.extend(Self::parse(file, &bytes, &base).await?);
         }
         Ok(Self::of_triples(&triples, ontology, vocabulary))
     }
@@ -120,27 +123,33 @@ impl OntologyEvidence {
             .collect()
     }
 
-    /// The statements of one RDF file, in the format its name gives.
-    pub(crate) fn parse(file: &Path, bytes: &[u8]) -> Result<Vec<Triple>> {
-        let format = file
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .and_then(RdfFormat::from_extension)
-            .with_context(|| {
-                format!("{} has no RDF file extension", file.display())
-            })?;
-        Self::parse_as(format, bytes)
+    /// The statements of one RDF file, in the syntax its name and content
+    /// give.
+    async fn parse(
+        file: &Path,
+        bytes: &[u8],
+        base: &str,
+    ) -> Result<Vec<Triple>> {
+        let Some(SourceSyntax::Rdf(syntax)) =
+            SourceSyntax::detect(file, &Head::from_bytes(bytes))
+        else {
+            bail!("{} is not an RDF file", file.display())
+        };
+        Self::parse_as(syntax, bytes, base)
+            .await
             .with_context(|| format!("reading {}", file.display()))
     }
 
-    /// The statements of `bytes` in `format`, from any graph.
-    pub(crate) fn parse_as(
-        format: RdfFormat,
+    /// The statements of `bytes` in `syntax`, from any graph.
+    pub(crate) async fn parse_as(
+        syntax: RdfSyntax,
         bytes: &[u8],
+        base: &str,
     ) -> Result<Vec<Triple>> {
+        let mut reader = RdfDocument::new(bytes, syntax, base).reader()?;
         let mut triples = Vec::new(); // bounded: by the caller's byte limit.
-        for quad in RdfParser::from_format(format).for_slice(bytes) {
-            triples.push(Triple::from(quad?));
+        while let Some(quad) = reader.next_quad().await? {
+            triples.push(Triple::from(quad));
         }
         Ok(triples)
     }

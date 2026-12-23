@@ -12,7 +12,9 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        declared_terms::Vocabulary,
         pdf_name::Edition,
+        rdf_codec::{RdfDocument, RdfSyntax},
         resolved_plan::ResolvedPlan,
         validation::validate,
         view::RevisionView,
@@ -23,7 +25,7 @@ use {
         plan::TargetPlanner,
         scope::ScopeResolver,
     },
-    oxigraph::{io::RdfFormat, store::Store},
+    oxigraph::store::Store,
     oxrdf::{NamedNode, Term},
     std::path::{Path, PathBuf},
     tokio::io::AsyncReadExt,
@@ -667,18 +669,21 @@ pub async fn run(
         PublicationCommand::Validate { definitions } => {
             let bytes = bounded_file(definitions, 256 * 1024).await?;
             let source = definitions.display().to_string();
-            tokio::task::spawn_blocking(move || -> Result<()> {
-                let store = Store::new()?;
-                // bounded: standalone definitions are capped at 256 KiB, not a
-                // corpus.
-                store.load_from_reader(RdfFormat::Turtle, bytes.as_slice())?;
-                grapharch_core::declared_terms::Vocabulary::require_store(
-                    &store, &source,
-                )?;
-                grapharch_core::catalogue::load(&store)?;
-                validate(&store)
-            })
-            .await??;
+            let store = Store::new()?;
+            // bounded: standalone definitions are capped at 256 KiB, not a
+            // corpus.
+            RdfDocument::new(
+                &bytes,
+                RdfSyntax::Turtle,
+                "urn:grapharch:definitions",
+            )
+            .load(&store)
+            .await?;
+            Vocabulary::shipped()
+                .await?
+                .require_store(&store, &source)?;
+            grapharch_core::catalogue::load(&store).await?;
+            validate(&store)?;
             println!("Definitions valid");
         },
         PublicationCommand::Collect {

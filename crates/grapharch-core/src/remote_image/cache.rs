@@ -5,11 +5,13 @@
 //! Layout: `<dir>/blobs/<sha256>` holds the bytes and
 //! `<dir>/sources/<sha256 of URL>.nt` the provenance as N-Triples.
 use {
-    crate::rfc3339::Rfc3339,
+    crate::{
+        rdf_codec::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
+        rfc3339::Rfc3339,
+    },
     anyhow::{Result, bail, ensure},
     jiff::Timestamp,
-    oxrdf::{Literal, NamedNode, NamedOrBlankNode, Term, Triple},
-    oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::{ffi::OsString, path::PathBuf},
 };
@@ -94,10 +96,13 @@ impl RemoteImageCache {
             return Ok(None);
         };
         let (mut mime, mut digest, mut fetched) = (None, None, None);
-        for triple in RdfParser::from_format(RdfFormat::NTriples)
-            .for_slice(text.as_bytes())
-        {
-            let triple = triple?;
+        let mut statements = RdfDocument::new(
+            text.as_bytes(),
+            RdfSyntax::NTriples,
+            "urn:grapharch:remote-image",
+        )
+        .reader()?;
+        while let Some(triple) = statements.next_quad().await? {
             let Term::Literal(value) = &triple.object else {
                 continue;
             };
@@ -144,8 +149,13 @@ impl RemoteImageCache {
         async_fs_io::ensure_dir(self.dir.join("sources")).await?;
         async_fs_io::atomic_write(self.blob(&digest), bytes).await?;
         let subject = NamedNode::new(format!("urn:sha256:{digest}"))?;
-        let mut serializer = RdfSerializer::from_format(RdfFormat::NTriples)
-            .for_writer(Vec::new());
+        // bounded: the four statements of one record.
+        let mut writer = DatasetWriter::new(
+            Vec::new(),
+            RdfSyntax::NTriples,
+            &Prefixes::default(),
+        )
+        .await?;
         for (predicate, object) in [
             (
                 PROV_DERIVED.to_owned(),
@@ -170,13 +180,16 @@ impl RemoteImageCache {
                 Literal::new_simple_literal(&digest).into(),
             ),
         ] {
-            serializer.serialize_triple(&Triple::new(
-                NamedOrBlankNode::NamedNode(subject.clone()),
-                NamedNode::new(predicate)?,
-                object,
-            ))?;
+            writer
+                .write(&Quad::new(
+                    subject.clone(),
+                    NamedNode::new(predicate)?,
+                    object,
+                    GraphName::DefaultGraph,
+                ))
+                .await?;
         }
-        let record = serializer.finish()?;
+        let record = writer.finish().await?;
         async_fs_io::atomic_write(self.record(url), record.as_slice()).await?;
         Ok(CachedImage {
             bytes: bytes.to_vec(),

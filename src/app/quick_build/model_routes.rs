@@ -98,7 +98,7 @@ impl ModelRoutes {
         let mut pinned = BTreeSet::new();
         // bounded: one per collected model file.
         let mut named: Vec<Named> = Vec::new();
-        let registry = Registry::shipped()?;
+        let registry = Registry::shipped().await?;
         for source in sources {
             let permalink = permalinks.get(&source.relative);
             if let Some(route) = permalink {
