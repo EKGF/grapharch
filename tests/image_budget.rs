@@ -148,8 +148,9 @@ async fn rejected_authored_svg_names_the_concrete_source_asset() -> Result<()> {
     let ga = "https://ekgf.org/ontology/grapharch#";
     let mut issues = dataset
         .select(format!(
-            "SELECT ?file WHERE {{ GRAPH ?g {{ ?issue <{ga}code> \
-             \"invalid-image-skipped\" ; <{ga}sourceFile> ?file }} }}"
+            "SELECT ?file WHERE {{ GRAPH ?g {{ ?issue \
+             <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             <{ga}InvalidImageSkipped> ; <{ga}sourceFile> ?file }} }}"
         ))
         .await?;
     let row = issues.next().await?.expect("issue recorded");
