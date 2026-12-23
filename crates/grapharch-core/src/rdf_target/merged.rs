@@ -2,24 +2,25 @@
 //! serialized once per declared format.
 use {
     super::{format::Serialization, source_text::SourceText},
-    anyhow::{Context, Result, ensure},
+    crate::rdf_codec::{DatasetWriter, Prefixes},
+    anyhow::{Result, ensure},
     oxrdf::Quad,
-    oxrdfio::RdfSerializer,
-    std::collections::{BTreeMap, HashSet},
+    std::collections::HashSet,
+    tokio::io::AsyncWrite,
 };
 
 pub(super) struct MergedSources {
     quads:    Vec<Quad>, // bounded: source_text::MAX_QUADS.
-    prefixes: BTreeMap<String, String>,
+    prefixes: Prefixes,
 }
 
 impl MergedSources {
     /// Parse every source into one graph of distinct statements.
-    pub(super) fn parse(sources: &[SourceText]) -> Result<Self> {
+    pub(super) async fn parse(sources: &[SourceText]) -> Result<Self> {
         let mut quads = HashSet::new();
-        let mut prefixes = BTreeMap::new();
+        let mut prefixes = Prefixes::default();
         for source in sources {
-            source.parse(&mut quads, &mut prefixes)?;
+            source.parse(&mut quads, &mut prefixes).await?;
         }
         // Deterministic output: statements in lexical order.
         let mut quads = quads.into_iter().collect::<Vec<_>>();
@@ -27,11 +28,13 @@ impl MergedSources {
         Ok(Self { quads, prefixes })
     }
 
-    /// Serialize the merged statements in one declared format.
-    pub(super) fn serialize(
+    /// Write the merged statements to `sink` in one declared format,
+    /// returning the flushed sink.
+    pub(super) async fn serialize<W: AsyncWrite + Unpin>(
         &self,
         serialization: &Serialization,
-    ) -> Result<Vec<u8>> {
+        sink: W,
+    ) -> Result<W> {
         ensure!(
             serialization.holds_datasets() ||
                 self.quads
@@ -41,17 +44,13 @@ impl MergedSources {
             serialization.iri,
             serialization.media_type
         );
-        let mut serializer = RdfSerializer::from_format(serialization.syntax);
-        for (prefix, iri) in &self.prefixes {
-            serializer = serializer
-                .with_prefix(prefix.clone(), iri.clone())
-                .with_context(|| format!("invalid prefix {prefix}"))?;
-        }
-        let mut writer = serializer.for_writer(Vec::new());
+        let mut writer =
+            DatasetWriter::new(sink, serialization.syntax, &self.prefixes)
+                .await?;
         for quad in &self.quads {
-            writer.serialize_quad(quad)?;
+            writer.write(quad).await?;
         }
-        Ok(writer.finish()?)
+        Ok(writer.finish().await?)
     }
 }
 
@@ -59,9 +58,11 @@ impl MergedSources {
 mod tests {
     use {
         super::*,
-        crate::rdf_target::names::{FileExtension, MediaType},
+        crate::{
+            rdf_codec::{RdfDocument, RdfSyntax},
+            rdf_target::names::{FileExtension, MediaType},
+        },
         oxrdf::NamedNode,
-        oxrdfio::RdfFormat,
     };
 
     fn serialization(media_type: &str) -> Result<Serialization> {
@@ -69,26 +70,27 @@ mod tests {
             iri:        NamedNode::new("urn:example:format")?,
             media_type: MediaType::try_new(media_type)?,
             extension:  FileExtension::try_new("x")?,
-            syntax:     RdfFormat::from_media_type(media_type).unwrap(),
+            syntax:     RdfSyntax::from_media_type(media_type).unwrap(),
         })
     }
 
-    #[test]
-    fn only_dataset_formats_publish_named_graphs() -> Result<()> {
+    #[tokio::test]
+    async fn only_dataset_formats_publish_named_graphs() -> Result<()> {
         let source = SourceText::new(
             "<urn:s> <urn:p> <urn:o> <urn:g> .\n<urn:s> <urn:p> <urn:o> .\n"
                 .into(),
             "application/n-quads",
             "https://example.org/",
         )?;
-        let merged = MergedSources::parse(&[source])?;
+        let merged = MergedSources::parse(&[source]).await?;
         for media_type in [
             "text/turtle",
             "application/n-triples",
             "application/rdf+xml",
         ] {
             let error = merged
-                .serialize(&serialization(media_type)?)
+                .serialize(&serialization(media_type)?, Vec::new())
+                .await
                 .unwrap_err()
                 .to_string();
             assert!(
@@ -101,14 +103,35 @@ mod tests {
             "application/trig",
             "application/ld+json",
         ] {
-            let bytes = merged.serialize(&serialization(media_type)?)?;
-            let parsed = oxrdfio::RdfParser::from_format(
-                RdfFormat::from_media_type(media_type).unwrap(),
+            let serialization = serialization(media_type)?;
+            let bytes = merged.serialize(&serialization, Vec::new()).await?;
+            let parsed = RdfDocument::new(
+                &bytes,
+                serialization.syntax,
+                "https://example.org/",
             )
-            .for_slice(&bytes)
-            .collect::<Result<Vec<_>, _>>()?;
+            .quads()
+            .await?;
             assert_eq!(parsed.len(), 2, "{media_type}");
         }
+        Ok(())
+    }
+    #[tokio::test]
+    async fn a_declared_n3_format_is_written_as_turtle() -> Result<()> {
+        let source = SourceText::new(
+            "@prefix ex: <https://example.org/> . ex:s ex:p ex:o .".into(),
+            "text/turtle",
+            "https://example.org/",
+        )?;
+        let merged = MergedSources::parse(&[source]).await?;
+        let turtle = merged
+            .serialize(&serialization("text/turtle")?, Vec::new())
+            .await?;
+        let n3 = merged
+            .serialize(&serialization("text/n3")?, Vec::new())
+            .await?;
+        assert_eq!(n3, turtle);
+        assert!(String::from_utf8(n3)?.contains("ex:s"));
         Ok(())
     }
 }

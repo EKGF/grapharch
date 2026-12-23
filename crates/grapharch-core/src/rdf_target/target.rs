@@ -10,14 +10,18 @@ use {
     },
     crate::{pdf_name::Slug, view::RevisionView},
     anyhow::{Result, bail, ensure},
+    async_fs_io::AsyncFile,
     oxrdf::{NamedNode, Term},
     serde::{Deserialize, Serialize},
     std::{collections::BTreeSet, path::Path},
+    tokio::io::BufWriter,
 };
 
 /// bounded: sources and formats one RDF target may declare.
 const MAX_SOURCES: usize = 32;
 const MAX_FORMATS: usize = 8;
+/// The bytes buffered before a write reaches a published file.
+const WRITE_BUFFER: usize = 64 << 10;
 
 /// A file an RDF target published, with the media type it is served as.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,36 +150,37 @@ impl RdfTarget {
                 self.id
             );
         }
-        let stage = stage.to_owned();
-        let slug = self.slug.clone();
-        tokio::task::spawn_blocking(move || -> Result<Vec<PublishedRdfFile>> {
-            let merged = if serializations.is_empty() {
-                None
+        let merged = if serializations.is_empty() {
+            None
+        } else {
+            Some(MergedSources::parse(&sources).await?)
+        };
+        let mut files = Vec::with_capacity(planned.len());
+        for (_, serialization, verbatim) in &planned {
+            let name = RdfFileName::new(&self.slug, &serialization.extension);
+            let path = stage.join(name.as_str());
+            if *verbatim {
+                async_fs_io::write_bytes(&path, sources[0].text.as_bytes())
+                    .await?;
             } else {
-                Some(MergedSources::parse(&sources)?)
-            };
-            let mut files = Vec::with_capacity(planned.len());
-            for (_, serialization, verbatim) in &planned {
-                let name = RdfFileName::new(&slug, &serialization.extension);
-                let bytes = if *verbatim {
-                    sources[0].text.as_bytes().to_vec()
-                } else {
-                    merged
-                        .as_ref()
-                        .ok_or_else(|| {
-                            anyhow::anyhow!("merged sources were not parsed")
-                        })?
-                        .serialize(serialization)?
-                };
-                std::fs::write(stage.join(name.as_str()), bytes)?;
-                files.push(PublishedRdfFile {
-                    name,
-                    media_type: serialization.media_type.clone(),
-                });
+                let sink = BufWriter::with_capacity(
+                    WRITE_BUFFER,
+                    AsyncFile::create(&path).await?,
+                );
+                merged
+                    .as_ref()
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("merged sources were not parsed")
+                    })?
+                    .serialize(serialization, sink)
+                    .await?;
             }
-            files.sort_by(|a, b| a.name.cmp(&b.name));
-            Ok(files)
-        })
-        .await?
+            files.push(PublishedRdfFile {
+                name,
+                media_type: serialization.media_type.clone(),
+            });
+        }
+        files.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(files)
     }
 }

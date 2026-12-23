@@ -3061,7 +3061,6 @@ dependencies = [
  "async-fs-io",
  "grapharch-core",
  "oxrdf",
- "oxrdfio",
  "pulldown-cmark",
  "tokio",
 ]
@@ -5933,9 +5932,9 @@ dependencies = [
 
 [[package]]
 name = "rdf-jsonld-codec"
-version = "0.0.7"
+version = "0.0.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ef0724b08072cd6bfe1915b726fb4757e41803145c00beecb78e31d8e2011e5"
+checksum = "81e96eae742a0606e076bf4dc2242da9def734a8fc58365baae223b22fffb1d8"
 dependencies = [
  "iri-rfc3987",
  "memory-budget",

@@ -78,7 +78,7 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                 )))
             },
             RdfSyntax::JsonLd => {
-                Codec::JsonLd(Box::new(rdf_jsonld_codec::JsonLdWriter::new(
+                let writer = rdf_jsonld_codec::JsonLdWriter::new(
                     sink,
                     rdf_jsonld_codec::WriteOptions {
                         scope:            scope.clone(),
@@ -87,7 +87,8 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                         use_native_types: false,
                         rdf_direction:    None,
                     },
-                )))
+                );
+                Codec::JsonLd(Box::new(writer.grouping_subjects()))
             },
             RdfSyntax::HtmlRdfa | RdfSyntax::XhtmlRdfa | RdfSyntax::N3 => {
                 return Err(RdfCodecError::Unrepresentable(
@@ -125,7 +126,8 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                     quads:  syntax == RdfSyntax::NQuads,
                 }
             },
-            RdfSyntax::Turtle | RdfSyntax::TriG => {
+            // Every Turtle document is an N3 document.
+            RdfSyntax::Turtle | RdfSyntax::TriG | RdfSyntax::N3 => {
                 let mut writer =
                     Box::new(rdf_turtle_codec::TurtleWriter::with_limits(
                         sink,
@@ -151,10 +153,9 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                         .map_err(|e| RdfCodecError::invalid(syntax, e))?,
                 ))
             },
-            RdfSyntax::JsonLd |
-            RdfSyntax::HtmlRdfa |
-            RdfSyntax::XhtmlRdfa |
-            RdfSyntax::N3 => return Self::new(sink, syntax, scope),
+            RdfSyntax::JsonLd | RdfSyntax::HtmlRdfa | RdfSyntax::XhtmlRdfa => {
+                return Self::new(sink, syntax, scope)
+            },
         };
         Ok(Self { codec, syntax })
     }

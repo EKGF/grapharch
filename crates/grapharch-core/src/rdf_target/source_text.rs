@@ -6,12 +6,12 @@ use {
         dataset::{MAX_CHUNK_BYTES, identity},
         limits::MAX_RDF_BYTES,
         namespace::{RDF_TYPE, term},
+        rdf_codec::{Prefixes, RdfDocument, RdfSyntax},
         view::RevisionView,
     },
     anyhow::{Result, ensure},
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    oxrdfio::{RdfFormat, RdfParser},
-    std::collections::{BTreeMap, HashSet},
+    std::collections::HashSet,
 };
 
 /// bounded: the merged parsed graph of one RDF target.
@@ -196,33 +196,29 @@ impl SourceText {
 
     /// Parse into the merged statements, keeping the first declaration of
     /// each prefix.
-    pub(super) fn parse(
+    pub(super) async fn parse(
         &self,
         quads: &mut HashSet<Quad>,
-        prefixes: &mut BTreeMap<String, String>,
+        prefixes: &mut Prefixes,
     ) -> Result<()> {
-        let syntax = RdfFormat::from_media_type(self.media_type.as_str())
+        let syntax = RdfSyntax::from_media_type(self.media_type.as_str())
             .ok_or_else(|| {
                 anyhow::anyhow!(
                     "unsupported retained RDF media type {}",
                     self.media_type
                 )
             })?;
-        let mut parser = RdfParser::from_format(syntax)
-            .with_base_iri(&self.base)?
-            .for_slice(self.text.as_bytes());
-        for quad in &mut parser {
-            quads.insert(quad?);
+        let mut statements =
+            RdfDocument::new(self.text.as_bytes(), syntax, &self.base)
+                .reader()?;
+        while let Some(quad) = statements.next_quad().await? {
+            quads.insert(quad);
             ensure!(
                 quads.len() <= MAX_QUADS,
                 "RDF target exceeds its {MAX_QUADS}-statement budget"
             );
         }
-        for (prefix, iri) in parser.prefixes() {
-            prefixes
-                .entry(prefix.to_owned())
-                .or_insert_with(|| iri.to_owned());
-        }
+        prefixes.extend(&statements.prefixes());
         Ok(())
     }
 }

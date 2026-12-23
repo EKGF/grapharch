@@ -15,7 +15,6 @@ homepage.workspace = true
 grapharch-core.workspace = true
 async-fs-io.workspace = true
 oxrdf.workspace = true
-oxrdfio.workspace = true
 anyhow.workspace = true
 pulldown-cmark.workspace = true
 
