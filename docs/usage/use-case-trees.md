@@ -180,7 +180,7 @@ the first four, and **All N** leads to the section that lists them.
 
 The overview of a story starts with the story as one sentence:
 
-> As a **harbour master**, I want to find a free berth, so that I can achieve
+> As a **Harbour master**, I want to find a free berth, so that I can achieve
 > **quick departure**.
 
 - A paragraph of its description that starts with "As a" or "As an" and says
