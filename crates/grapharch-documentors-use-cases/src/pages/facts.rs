@@ -299,36 +299,38 @@ impl Facts {
         self.first(subject, &LABELS).map(str::trim)
     }
 
-    /// The label, else a readable form of the IRI's last part.
+    /// The label, else the one of the term that names a concept.
+    pub(super) fn named(&self, subject: &NamedNode) -> Option<String> {
+        self.label(subject)
+            .or_else(|| {
+                [BUSINESS_TERM, PREFERRED_MANIFESTATION, MANIFESTATION]
+                    .iter()
+                    .find_map(|property| {
+                        self.nodes(subject, property)
+                            .find_map(|term| self.label(term))
+                    })
+            })
+            .map(|label| label.split_whitespace().collect::<Vec<_>>().join(" "))
+    }
+
+    /// The name, else a readable form of the IRI's last part.
     pub(super) fn title(&self, subject: &NamedNode) -> String {
-        // A concept is named by its term.
-        let term = || {
-            [BUSINESS_TERM, PREFERRED_MANIFESTATION, MANIFESTATION]
-                .iter()
-                .find_map(|property| {
-                    self.nodes(subject, property)
-                        .find_map(|term| self.label(term))
-                })
-        };
-        self.label(subject).or_else(term).map_or_else(
-            || {
-                if let Some(slug) = self.text(subject, SLUG) {
-                    return slug.replace(['-', '_'], " ");
-                }
-                let iri = subject.as_str();
-                let local = iri
-                    .rsplit(['#', '/', ':'])
-                    .find(|part| !part.is_empty())
-                    .unwrap_or(iri);
-                // An identifier is not words.
-                if local.contains(|c: char| c.is_ascii_digit()) {
-                    local.to_owned()
-                } else {
-                    local.replace(['-', '_'], " ")
-                }
-            },
-            |label| label.split_whitespace().collect::<Vec<_>>().join(" "),
-        )
+        self.named(subject).unwrap_or_else(|| {
+            if let Some(slug) = self.text(subject, SLUG) {
+                return slug.replace(['-', '_'], " ");
+            }
+            let iri = subject.as_str();
+            let local = iri
+                .rsplit(['#', '/', ':'])
+                .find(|part| !part.is_empty())
+                .unwrap_or(iri);
+            // An identifier is not words.
+            if local.contains(|c: char| c.is_ascii_digit()) {
+                local.to_owned()
+            } else {
+                local.replace(['-', '_'], " ")
+            }
+        })
     }
 
     pub(super) fn subtitle(&self, subject: &NamedNode) -> Option<&str> {

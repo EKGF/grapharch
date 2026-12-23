@@ -163,7 +163,7 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
     ));
     // A part with nothing in it is stated, and leads nowhere.
     assert_eq!(texts(&berths, ".page-rail li > span").len(), 6);
-    assert!(!site.join("uc/area/berths/personas").exists());
+    assert!(!site.join("uc/area/berths/-/personas").exists());
     // The indentation of the literal is not a code block.
     assert!(texts(&berths, "main pre").is_empty());
     assert!(
@@ -175,28 +175,42 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         "the planning notes".to_owned(),
         "../../../uc/service/planning/".to_owned()
     )));
-    let lifecycle = page(&site, "uc/area/berths/lifecycle");
+    let lifecycle = page(&site, "uc/area/berths/-/lifecycle");
     assert_eq!(texts(&lifecycle, "main ol li"), [
         "Design",
         "Pilot (current state)"
     ]);
 
-    let story = page(
-        &site,
-        "uc/service/planning/stories/list-free-berths",
-    );
+    let route = "story/planning/list-free-berths";
+    let query = page(&site, &format!("{route}/-/query"));
     assert!(
-        texts(&story, "main pre")[0]
+        texts(&query, "main pre")[0]
             .starts_with("SELECT ?berth WHERE { ?berth a")
     );
-    assert_eq!(
-        texts(&story, ".page-rail a[aria-current=true]"),
-        ["Stories 1"]
-    );
-    let content = texts(&story, "main article").join(" ");
-    for stated in ["Harbour master", "Vessel name is", "Aurora", "North 3"] {
+    assert_eq!(texts(&query, ".page-rail a[aria-current]"), [
+        "Query 1"
+    ]);
+    let scenarios = page(&site, &format!("{route}/-/scenarios"));
+    let content = texts(&scenarios, "main article").join(" ");
+    for stated in ["Vessel name is", "Aurora", "North 3"] {
         assert!(content.contains(stated), "{stated}: {content}");
     }
+    let story = page(&site, route);
+    assert_eq!(texts(&story, "h1"), ["List the free berths"]);
+    assert_eq!(texts(&story, "h1 + .title-badge"), ["Story"]);
+    assert_eq!(rail(&story), [
+        "Overview",
+        "Lifecycle Pilot",
+        "Personas 1",
+        "Outcomes 1",
+        "Inputs 1",
+        "Outputs 1",
+        "Scenarios 1",
+        "Query 1",
+        "Dependencies 1",
+        "Files 2",
+        "Quality 5/5",
+    ]);
     // The trail names the use case once.
     let trail = texts(&story, ".breadcrumbs a, .breadcrumbs > span");
     assert_eq!(
@@ -352,9 +366,9 @@ async fn a_configured_website_has_the_pages_from_its_graph_alone() -> Result<()>
     };
     let story = page(
         &site.directory,
-        "uc/service/planning/stories/list-free-berths",
+        "story/planning/list-free-berths/-/query",
     );
-    assert_eq!(rail(&story).len(), 13);
+    assert_eq!(rail(&story).len(), 11);
     assert!(texts(&story, "main pre")[0].contains("ontology#Berth"));
     let planning = page(&site.directory, "uc/service/planning");
     assert_eq!(links(&planning, ".ga-tree a").len(), 5);
@@ -377,7 +391,20 @@ async fn a_profile_can_omit_the_use_cases_chapter() -> Result<()> {
     else {
         panic!("website failed")
     };
-    assert!(!site.directory.join("uc").exists());
+    for chapter in ["uc", "story", "persona", "outcome"] {
+        assert!(
+            !site.directory.join(chapter).exists(),
+            "{chapter}"
+        );
+    }
+    // Data elements are data, whether or not use cases are shown.
+    let element = page(&site.directory, "data-element/berth-name");
+    assert_eq!(rail(&element), [
+        "Overview",
+        "Concept Sets 0",
+        "Manifestations 0",
+        "Sightings 0",
+    ]);
     Ok(())
 }
 

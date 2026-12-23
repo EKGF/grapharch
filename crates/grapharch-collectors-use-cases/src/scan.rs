@@ -1,6 +1,6 @@
 //! What one RDF file says about use cases, read before it is collected.
 use {
-    crate::vocabulary::{self, MARKER, OWL_ONTOLOGY},
+    crate::vocabulary::{self, MARKERS, OWL_ONTOLOGY},
     anyhow::{Context, Result},
     async_fs_io::AsyncFile as File,
     grapharch_collector_support::source::MAX_RDF_BYTES,
@@ -51,6 +51,8 @@ pub(crate) struct FileScan {
     // bounded: the statements of one file of at most MAX_RDF_BYTES; a larger
     // file has none.
     pub(crate) owners:      Vec<Owner>,
+    /// The datasets the file describes, which scenarios name.
+    pub(crate) datasets:    BTreeSet<NamedNode>,
     pub(crate) queries:     BTreeSet<QueryReference>,
 }
 
@@ -80,6 +82,7 @@ impl FileScan {
             ontology: false,
             stereotypes: false,
             owners: Vec::new(),
+            datasets: BTreeSet::new(),
             queries: BTreeSet::new(),
         };
         if counted_only {
@@ -125,6 +128,11 @@ impl FileScan {
                     let class = class.as_str();
                     scan.ontology |= class == OWL_ONTOLOGY;
                     scan.stereotypes |= vocabulary::is_stereotype(class);
+                    if vocabulary::is_dataset(class) &&
+                        let NamedOrBlankNode::NamedNode(iri) = subject
+                    {
+                        scan.datasets.insert(iri.clone());
+                    }
                     let kind = if vocabulary::is_use_case(class) {
                         OwnerKind::UseCase
                     } else if vocabulary::is_story(class) {
@@ -189,9 +197,12 @@ impl FileScan {
     }
 }
 
-/// Whether `path` names the use case ontology at all. A file that does not
-/// cannot define a use case, so it is not parsed twice.
+/// Whether `path` names an ontology of use cases or outcomes at all. A file
+/// that does not cannot define a use case or a stereotype, so it is not
+/// parsed twice.
 pub(crate) async fn mentions_use_cases(path: &Path) -> Result<bool> {
+    let longest = MARKERS.iter().map(|marker| marker.len()).max();
+    let kept = longest.unwrap_or(1) - 1;
     let mut file = File::open(path).await?;
     let mut window = Vec::new(); // bounded: one chunk plus the marker.
     let mut chunk = vec![0_u8; 64 * 1024]; // bounded: one read chunk.
@@ -201,10 +212,12 @@ pub(crate) async fn mentions_use_cases(path: &Path) -> Result<bool> {
             return Ok(false);
         }
         window.extend_from_slice(&chunk[..read]);
-        if window.windows(MARKER.len()).any(|bytes| bytes == MARKER) {
+        if MARKERS.iter().any(|marker| {
+            window.windows(marker.len()).any(|bytes| bytes == *marker)
+        }) {
             return Ok(true);
         }
-        let keep = window.len().min(MARKER.len() - 1);
+        let keep = window.len().min(kept);
         window.drain(..window.len() - keep);
     }
 }

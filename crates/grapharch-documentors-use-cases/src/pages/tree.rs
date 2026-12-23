@@ -2,8 +2,8 @@
 //! ancestors, its siblings, and two levels beneath it.
 use {
     super::{
+        kind::Part,
         model::{Model, UseCase},
-        part::Part,
         routes::relative,
         text::cell,
     },
@@ -61,8 +61,10 @@ impl<'a> Neighborhood<'a> {
         let mut node = Node::Current { children: Self::beneath(model, case) };
         let ancestors = model.ancestors(case);
         if let Some(parent) = ancestors.last() {
-            let position =
-                parent.children.iter().position(|iri| iri == &case.iri);
+            let position = parent
+                .children
+                .iter()
+                .position(|iri| iri == &case.object.iri);
             let shown = window(parent.children.len(), MAX_SIBLINGS, position);
             let mut current = Some(node);
             let mut children: Vec<Node<'a>> = shown
@@ -79,7 +81,7 @@ impl<'a> Neighborhood<'a> {
                 })
                 .collect(); // bounded: MAX_SIBLINGS.
             Self::rest(&mut children, parent, shown.len());
-            node = Node::Case { iri: &parent.iri, children };
+            node = Node::Case { iri: &parent.object.iri, children };
             let above = &ancestors[..ancestors.len() - 1];
             let hidden = (above.len() + 1).saturating_sub(MAX_ANCESTORS);
             for (depth, ancestor) in above.iter().enumerate().rev() {
@@ -88,14 +90,14 @@ impl<'a> Neighborhood<'a> {
                     if depth == hidden {
                         node = Node::More {
                             count:    hidden,
-                            of:       &case.iri,
+                            of:       &case.object.iri,
                             children: vec![node],
                         };
                     }
                     continue;
                 }
                 node = Node::Case {
-                    iri:      &ancestor.iri,
+                    iri:      &ancestor.object.iri,
                     children: vec![node],
                 };
             }
@@ -120,7 +122,7 @@ impl<'a> Neighborhood<'a> {
                     .map(|iri| Node::Case { iri, children: Vec::new() })
                     .collect(); // bounded: `each`.
                 Self::rest(&mut last, child, shown);
-                Node::Case { iri: &child.iri, children: last }
+                Node::Case { iri: &child.object.iri, children: last }
             })
             .collect(); // bounded: MAX_CHILDREN.
         Self::rest(&mut children, case, shown);
@@ -132,7 +134,7 @@ impl<'a> Neighborhood<'a> {
         if count > 0 {
             nodes.push(Node::More {
                 count,
-                of: &parent.iri,
+                of: &parent.object.iri,
                 children: Vec::new(),
             });
         }
@@ -148,7 +150,7 @@ impl<'a> Neighborhood<'a> {
         let mut body = Boundary::Tree {
             label: format!(
                 "{} in the tree of use cases",
-                self.case.title.chars().take(400).collect::<String>()
+                self.case.object.title.chars().take(400).collect::<String>()
             ),
         }
         .markdown()?;
@@ -161,8 +163,8 @@ impl<'a> Neighborhood<'a> {
         let link = |iri: &NamedNode, part: Part| {
             self.model.cases.get(iri).map_or_else(String::new, |case| {
                 relative(
-                    &self.case.route,
-                    &format!("{}index.md", part.route(case)),
+                    &self.case.object.route,
+                    &format!("{}index.md", part.beneath(&case.object.route)),
                 )
             })
         };
@@ -170,7 +172,7 @@ impl<'a> Neighborhood<'a> {
             self.model
                 .cases
                 .get(iri)
-                .map_or_else(String::new, |case| cell(&case.title))
+                .map_or_else(String::new, |case| cell(&case.object.title))
         };
         let (line, children) = match node {
             Node::Case { iri, children } => {
@@ -181,7 +183,7 @@ impl<'a> Neighborhood<'a> {
             },
             Node::Current { children } => {
                 (
-                    format!("**{}**", cell(&self.case.title)),
+                    format!("**{}**", cell(&self.case.object.title)),
                     children,
                 )
             },
@@ -204,31 +206,33 @@ impl<'a> Neighborhood<'a> {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, std::collections::BTreeMap};
+    use super::{
+        super::{kind::Kind, object::Object},
+        *,
+    };
 
     /// A model of `(name, parent)` use cases, in title order.
     fn model(cases: &[(&str, Option<&str>)]) -> Model {
         let iri = |name: &str| NamedNode::new_unchecked(format!("urn:{name}"));
-        let mut model = Model {
-            cases:     BTreeMap::new(),
-            stories:   BTreeMap::new(),
-            unclaimed: Vec::new(),
-            roots:     Vec::new(),
-        };
+        let mut model = Model::default();
         for (name, parent) in cases {
             model.cases.insert(iri(name), UseCase {
-                iri:        iri(name),
-                title:      (*name).to_owned(),
-                stereotype: None,
-                route:      format!("uc/area/{name}/"),
-                parent:     parent.map(iri),
-                also_in:    Vec::new(),
-                children:   cases
+                object:   Object {
+                    kind:  Kind::UseCase,
+                    iri:   iri(name),
+                    title: (*name).to_owned(),
+                    badge: None,
+                    route: format!("uc/area/{name}/"),
+                    home:  None,
+                },
+                parent:   parent.map(iri),
+                also_in:  Vec::new(),
+                children: cases
                     .iter()
                     .filter(|(_, parent)| *parent == Some(*name))
                     .map(|(child, _)| iri(child))
                     .collect(),
-                stories:    Vec::new(),
+                stories:  Vec::new(),
             });
         }
         model
@@ -299,14 +303,14 @@ mod tests {
         assert!(around.contains(&"    - **berth-33**".to_owned()));
         assert_eq!(
             around.last().unwrap(),
-            "    - [+28 more](../harbour/ownership/index.md)"
+            "    - [+28 more](../harbour/-/ownership/index.md)"
         );
         assert_eq!(around, lines(&model, "berth-33"));
         let beneath = lines(&model, "harbour");
         assert_eq!(beneath.len(), 1 + MAX_CHILDREN + 1);
         assert_eq!(
             beneath.last().unwrap(),
-            "    - [+30 more](ownership/index.md)"
+            "    - [+30 more](-/ownership/index.md)"
         );
     }
 

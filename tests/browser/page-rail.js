@@ -1,5 +1,6 @@
-// Open the overview of a use case in a website of either theme first. The
-// theme decides the width of the page; the rail follows from that width.
+// Open the page of a use case, story, outcome, persona or data element, or of
+// one of its parts, in a website of either theme first. The theme decides the
+// width of the page; the rail follows from that width.
 async (page) => {
   const url = page.url();
   const check = (condition, message) => { if (!condition) throw new Error(message); };
@@ -26,10 +27,14 @@ async (page) => {
           more: document.querySelector('.page-rail').dataset.more,
           scrollbar: getComputedStyle(list).scrollbarWidth,
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          badge: document.querySelector('h1 + .title-badge')?.textContent.trim(),
+          parts: [...document.querySelectorAll('.page-rail a')].slice(1).every((part) => /\/-\/[a-z-]+\/$/.test(new URL(part.href).pathname)),
           notes: [...document.querySelectorAll('.sidebar-note')].every((note) => getComputedStyle(note).display === 'block'),
         };
       });
       check(!measured.overflow, `Horizontal overflow at ${viewport}`);
+      check(measured.badge, `The title does not say what kind of thing this is at ${viewport}`);
+      check(measured.parts, `A part has no address of its own beneath its thing at ${viewport}`);
       check(measured.visible, `The current part is out of view at ${viewport}`);
       check(measured.notes, `Sidebar notes share a line with names at ${viewport}`);
       check(measured.unused < 2, `A page without an outline leaves ${measured.unused}px unused at ${viewport}`);

@@ -101,7 +101,7 @@ fn detail_route(page: &str) -> Result<PathBuf> {
     let resolved = base.join(link)?;
     ensure!(
         resolved.origin() == base.origin() &&
-            resolved.path().starts_with("/data/elements/"),
+            resolved.path() == "/data-element/product-category/",
         "invalid detail URL: {link}"
     );
     Ok(Path::new(resolved.path().trim_start_matches('/')).join("index.html"))
@@ -154,6 +154,20 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
 
     let route = detail_route(&overview)?;
     let detail = fs::read_to_string(site.join(&route)).await?;
+    let directory = site.join(route.parent().unwrap());
+    let mut parts = detail.clone();
+    for part in ["manifestations", "sightings"] {
+        parts.push_str(
+            &fs::read_to_string(
+                directory.join("-").join(part).join("index.html"),
+            )
+            .await?,
+        );
+    }
+    // Without use cases, nothing is said about where it is used.
+    assert!(!detail.contains(">Use Cases<"));
+    let detail_alone = detail;
+    let detail = parts;
     for text in [
         "Classification assigned to a product.",
         "https://example.test/productCategory",
@@ -225,7 +239,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
             .await?
     );
     assert_eq!(
-        detail,
+        detail_alone,
         fs::read_to_string(restored.join("site").join(route)).await?
     );
     Ok(())

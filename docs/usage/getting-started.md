@@ -239,9 +239,12 @@ location and coverage status.
 
 If collected RDF explicitly declares EKGF Data Element Concepts or contains
 unresolved manifestation sightings, the website's **Data** section includes
-**Data Elements** at `/data/elements/`. The inventory links to a page per concept, with
-its asserted label or preferred business term, IRI, identifiers, available
-definition, manifestations, and sightings. The pages join assertions across
+**Data Elements** at `/data/elements/`. The inventory links to a page per concept,
+such as `/data-element/product-category/`, with its asserted label or preferred
+business term, IRI, identifiers, available definition, manifestations, and
+sightings, and with the use cases and stories that use it. In the website's PDF
+the inventory gives the same evidence of every concept, unless it has more than
+1 MiB of text. The pages join assertions across
 the selected RDF contributions and render from the retained graph.
 **Unresolved sightings** lists explicitly typed manifestation occurrences with
 no asserted link to an identified data element. The inventory includes these

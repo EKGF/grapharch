@@ -348,13 +348,15 @@ impl Catalog {
                 }
             })
             .collect();
-        for a in &paths {
-            for b in &paths {
-                ensure!(
-                    a == b || !b.starts_with(&format!("{a}/")),
-                    "website artifact paths overlap"
-                );
-            }
+        let files: std::collections::HashSet<&str> =
+            paths.iter().map(String::as_str).collect(); // bounded: the website's pages and assets.
+        for path in &paths {
+            ensure!(
+                !path
+                    .match_indices('/')
+                    .any(|(end, _)| files.contains(&path[..end])),
+                "website artifact paths overlap"
+            );
         }
         Ok(catalog)
     }

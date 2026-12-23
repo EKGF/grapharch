@@ -17,6 +17,15 @@ const MAX_DEPTH: usize = 64;
 /// its other branches are links to their own pages.
 const MAX_WHOLE_TREE: usize = 512;
 
+/// How the pages of one section are listed.
+#[derive(Clone, Copy)]
+struct Tree {
+    /// Every branch is written out.
+    whole: bool,
+    /// The pages are of different kinds, so each says which.
+    kinds: bool,
+}
+
 /// The page a sidebar is shown on.
 struct Position<'a> {
     active:    &'a str,
@@ -87,19 +96,24 @@ impl Chapters {
             }) else {
                 continue
             };
-            let whole = self
-                .pages
-                .values()
-                .filter(|page| {
-                    page.membership.listed &&
-                        page.membership.section.as_ref() ==
-                            Some(&section.iri)
-                })
-                .count() <=
-                MAX_WHOLE_TREE;
+            let mut listed = 0;
+            let mut badges = BTreeSet::new(); // bounded: two kinds.
+            for page in self.pages.values().filter(|page| {
+                page.membership.listed &&
+                    page.membership.section.as_ref() == Some(&section.iri)
+            }) {
+                listed += 1;
+                if badges.len() < 2 {
+                    badges.insert(page.badge.as_deref());
+                }
+            }
+            let tree = Tree {
+                whole: listed <= MAX_WHOLE_TREE,
+                kinds: badges.len() > 1,
+            };
             let mut items = String::new();
             for child in self.children.get(index).into_iter().flatten() {
-                items.push_str(&self.item(child, &position, prefix, whole, 0)?);
+                items.push_str(&self.item(child, &position, prefix, tree, 0)?);
             }
             // The section is the heading, linked to its index page; its
             // pages are the first level beneath it.
@@ -131,7 +145,7 @@ impl Chapters {
         id: &str,
         position: &Position<'_>,
         prefix: &str,
-        whole: bool,
+        tree: Tree,
         depth: usize,
     ) -> Result<String> {
         ensure!(
@@ -147,13 +161,14 @@ impl Chapters {
             hint: page.hint.as_deref(),
             note: page.railed.then(|| {
                 Note {
-                    kind:  page.badge.as_deref(),
+                    kind:  page.badge.as_deref().filter(|_| tree.kinds),
                     count: self.children.get(id).map_or(0, Vec::len),
                 }
             }),
         };
         let open = position.ancestors.contains(id);
-        let Some(children) = self.children.get(id).filter(|_| whole || open)
+        let Some(children) =
+            self.children.get(id).filter(|_| tree.whole || open)
         else {
             return Ok(link.leaf(prefix))
         };
@@ -163,7 +178,7 @@ impl Chapters {
                 child,
                 position,
                 prefix,
-                whole,
+                tree,
                 depth + 1,
             )?);
         }

@@ -91,7 +91,8 @@ impl MarkdownFile {
             page.id.clone(),
             page.body,
             page.revision,
-        )?;
+        )
+        .with_context(|| format!("generated page {}", page.route))?;
         Ok(Self::supplied(
             input,
             true,

@@ -3,6 +3,8 @@ use {
     super::{
         facts::{Facts, anonymous},
         issues::{Issues, Problem},
+        kind::Kind,
+        object::Object,
         routes::{NO_STEREOTYPE, ROOT, Segment, Segments},
         vocabulary::{
             SLUG,
@@ -25,30 +27,34 @@ const MAX_STORIES: usize = 16_384;
 
 /// One use case.
 pub(super) struct UseCase {
-    pub(super) iri:        NamedNode,
-    pub(super) title:      String,
-    /// The label of its stereotype.
-    pub(super) stereotype: Option<String>,
-    pub(super) route:      String,
-    pub(super) parent:     Option<NamedNode>,
+    /// Its page; the badge is the label of its stereotype.
+    pub(super) object:   Object,
+    pub(super) parent:   Option<NamedNode>,
     /// Other use cases it states it is part of.
-    pub(super) also_in:    Vec<NamedNode>,
+    pub(super) also_in:  Vec<NamedNode>,
     // bounded: MAX_CASES, by title.
-    pub(super) children:   Vec<NamedNode>,
+    pub(super) children: Vec<NamedNode>,
     // bounded: MAX_STORIES, by title.
-    pub(super) stories:    Vec<NamedNode>,
+    pub(super) stories:  Vec<NamedNode>,
 }
 
-/// One story, whose page is beneath the use case it belongs to.
+impl UseCase {
+    /// The last segment of its route, which names it in the addresses of
+    /// what belongs to it.
+    pub(super) fn segment(&self) -> &str {
+        let route = self.object.route.trim_end_matches('/');
+        route.rsplit('/').next().unwrap_or(route)
+    }
+}
+
+/// One story, shown in the tree of the use case it is part of.
 pub(super) struct Story {
-    pub(super) iri:       NamedNode,
-    pub(super) title:     String,
-    pub(super) route:     String,
-    pub(super) use_case:  NamedNode,
+    pub(super) object:    Object,
     /// The use case it is part of, then the others it is used in.
     pub(super) use_cases: Vec<NamedNode>,
 }
 
+#[derive(Default)]
 pub(super) struct Model {
     // bounded: MAX_CASES.
     pub(super) cases:     BTreeMap<NamedNode, UseCase>,
@@ -72,12 +78,7 @@ impl Model {
             "a website documents at most {MAX_CASES} use cases, not {}",
             known.len()
         );
-        let mut model = Self {
-            cases:     BTreeMap::new(),
-            stories:   BTreeMap::new(),
-            unclaimed: Vec::new(),
-            roots:     Vec::new(),
-        };
+        let mut model = Self::default();
         let mut segments: BTreeMap<Segment, Segments> = BTreeMap::new(); // bounded: stereotypes in use.
         for iri in &known {
             let case = Self::case(facts, issues, &mut segments, &known, iri);
@@ -192,10 +193,18 @@ impl Model {
             );
         }
         UseCase {
-            iri: iri.clone(),
-            title,
-            stereotype: stereotype.map(|iri| facts.title(iri)),
-            route: format!("{ROOT}{}/{}/", group.as_str(), segment.as_str()),
+            object: Object {
+                kind: Kind::UseCase,
+                iri: iri.clone(),
+                title,
+                badge: stereotype.map(|iri| facts.title(iri)),
+                route: format!(
+                    "{ROOT}{}/{}/",
+                    group.as_str(),
+                    segment.as_str()
+                ),
+                home: Some(iri.clone()),
+            },
             parent,
             also_in,
             children: Vec::new(),
@@ -215,15 +224,10 @@ impl Model {
             }
         }
         for (stereotype, count) in unknown {
-            issues.add(
-                Problem::UnknownStereotype,
+            issues.unknown_stereotype(
                 stereotype,
-                format!(
-                    "{count} use case{} the stereotype {}, which no collected \
-                     file describes",
-                    if count == 1 { " has" } else { "s have" },
-                    stereotype.as_str()
-                ),
+                count,
+                ("use case", "use cases"),
             );
         }
     }
@@ -254,7 +258,7 @@ impl Model {
                         format!(
                             "use case {:?} is, through its parents, part of \
                              itself; the tree shows it at the top",
-                            case.title
+                            case.object.title
                         ),
                     );
                     case.parent = None;
@@ -271,8 +275,8 @@ impl Model {
             .values()
             .map(|case| {
                 (
-                    case.title.to_lowercase(),
-                    case.iri.clone(),
+                    case.object.title.to_lowercase(),
+                    case.object.iri.clone(),
                     case.parent.clone(),
                 )
             })
@@ -304,7 +308,9 @@ impl Model {
         );
         // Collisions are decided in IRI order, lists are in title order.
         stories.sort_by_key(|(_, iri)| *iri);
-        let mut segments: BTreeMap<NamedNode, Segments> = BTreeMap::new(); // bounded: MAX_CASES.
+        // Use cases of different stereotypes may have the same slug, and
+        // so share the stories' addresses.
+        let mut segments: BTreeMap<String, Segments> = BTreeMap::new(); // bounded: MAX_CASES.
         for (title, iri) in &stories {
             let mut use_cases = Vec::new(); // bounded: MAX_CASES.
             let homes = facts.nodes(iri, STORY_PART_OF);
@@ -334,7 +340,7 @@ impl Model {
                     iri,
                     format!(
                         "story {title:?} is part of several use cases; its \
-                         page is beneath the first"
+                         page is shown in the first"
                     ),
                 );
             }
@@ -356,8 +362,9 @@ impl Model {
                 self.unclaimed.push((*iri).clone());
                 continue;
             };
+            let group = self.cases[&home].segment().to_owned();
             let (segment, taken) =
-                segments.entry(home.clone()).or_default().assign(
+                segments.entry(group.clone()).or_default().assign(
                     Segment::of(slug(facts, iri), facts.label(iri), iri),
                     iri,
                 );
@@ -367,21 +374,26 @@ impl Model {
                     iri,
                     format!(
                         "stories {:?} and {title:?} of one use case have the \
-                         same slug; {title:?} is at {}/",
+                         same slug; {title:?} is at {}{group}/{}/",
                         facts.title(&owner),
+                        Kind::Story.root(),
                         segment.as_str()
                     ),
                 );
             }
             self.stories.insert((*iri).clone(), Story {
-                iri: (*iri).clone(),
-                title: title.clone(),
-                route: format!(
-                    "{}stories/{}/",
-                    self.cases[&home].route,
-                    segment.as_str()
-                ),
-                use_case: home,
+                object: Object {
+                    kind:  Kind::Story,
+                    iri:   (*iri).clone(),
+                    title: title.clone(),
+                    badge: Some("Story".to_owned()),
+                    route: format!(
+                        "{}{group}/{}/",
+                        Kind::Story.root(),
+                        segment.as_str()
+                    ),
+                    home:  Some(home),
+                },
                 use_cases,
             });
         }
@@ -415,6 +427,6 @@ impl Model {
 }
 
 /// The slug a resource states, the first in value order.
-fn slug<'a>(facts: &'a Facts, iri: &NamedNode) -> Option<&'a str> {
+pub(super) fn slug<'a>(facts: &'a Facts, iri: &NamedNode) -> Option<&'a str> {
     facts.literals(iri, SLUG).next().map(oxrdf::Literal::value)
 }

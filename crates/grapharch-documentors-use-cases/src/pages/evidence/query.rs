@@ -13,15 +13,11 @@ pub(super) const LABELS: [&str; 3] = [
     "http://www.w3.org/2000/01/rdf-schema#label",
     "http://purl.org/dc/terms/title",
 ];
-pub(super) const DEFINITIONS: [&str; 3] = [
-    "http://www.w3.org/2004/02/skos/core#definition",
-    "http://purl.org/dc/terms/description",
-    "http://www.w3.org/2000/01/rdf-schema#comment",
-];
-
-pub(super) const MAX_ELEMENTS: usize = 128;
-pub(super) const MAX_EDGES: usize = 4096;
-pub(super) const MAX_FACTS: usize = 16_384;
+/// Most data elements, links from them or to them, and statements about
+/// them that one website documents; the others are counted as left out.
+pub(super) const MAX_ELEMENTS: usize = 8192;
+pub(super) const MAX_EDGES: usize = 131_072;
+pub(super) const MAX_FACTS: usize = 524_288;
 
 pub(super) fn elements(view: &RevisionView) -> String {
     select(
@@ -34,9 +30,9 @@ pub(super) fn elements(view: &RevisionView) -> String {
 
 pub(super) fn manifestations(view: &RevisionView) -> String {
     select(
-        "?element ?manifestation ?preferred",
+        "?element ?manifestation",
         &format!("{} {}", element(view, 0), membership(view, 1)),
-        " ?element ?manifestation ?preferred",
+        " ?element ?manifestation",
         MAX_EDGES,
     )
 }
@@ -135,8 +131,7 @@ fn membership(view: &RevisionView, index: u16) -> String {
             <{CONCEPT}preferredQueryParameterManifestation>
             <{CONCEPT}preferredResultColumnManifestation>
           }} {}
-          BIND(?relationship = <{CONCEPT}preferredBusinessTerm> AS ?preferred)
-        }} UNION {{ {} BIND(false AS ?preferred) }} }}",
+        }} UNION {{ {} }} }}",
         view.pattern("?element ?relationship ?manifestation .", index),
         view.pattern(
             &format!("?manifestation <{CONCEPT}concept> ?element ."),

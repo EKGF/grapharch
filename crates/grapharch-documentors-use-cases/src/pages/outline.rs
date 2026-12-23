@@ -2,11 +2,11 @@
 //! of.
 use {
     super::{
-        body::rows,
         facts::Facts,
         quality::says,
         routes::ROOT,
         site::{Site, link},
+        tables::rows,
         text::{cell, paragraph, shortened},
     },
     anyhow::Result,
@@ -46,8 +46,8 @@ pub(super) fn index(site: &Site<'_>) -> Result<String> {
                 body,
                 "| {}{} | {} | {} |",
                 OUTLINE_LEVEL.to_string().repeat(depth),
-                link(&case.title, ROOT, &case.route),
-                case.stereotype.as_deref().map(cell).unwrap_or_default(),
+                link(&case.object.title, ROOT, &case.object.route),
+                case.object.badge.as_deref().map(cell).unwrap_or_default(),
                 brief(site.facts, iri, LONGEST)
             )?;
             match case.stories.len() {

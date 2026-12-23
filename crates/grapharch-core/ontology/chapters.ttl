@@ -72,7 +72,8 @@ ga:DataElementsSection a ga:Section ;
     rdfs:label "Data Elements"@en ;
     dct:description "Declared data element concepts with their manifestations and sightings."@en ;
     ga:sectionOf ga:DataChapter ;
-    ga:sectionOrder 20 .
+    ga:sectionOrder 20 ;
+    ga:sectionPageClass ga:DataElementPage .
 
 ga:DatasetsSection a ga:Section ;
     rdfs:label "Datasets"@en ;

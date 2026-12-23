@@ -32,6 +32,9 @@ pub(super) enum Problem {
     StorySeveralUseCases,
     UnknownStoryUseCase,
     DocumentLink,
+    PartsOnOnePage,
+    ElementsLeftOut,
+    PageTooLong,
     RetiredTerm,
 }
 
@@ -52,6 +55,9 @@ impl Problem {
             Self::StorySeveralUseCases => "story-several-use-cases",
             Self::UnknownStoryUseCase => "story-unknown-use-case",
             Self::DocumentLink => "use-case-document-link",
+            Self::PartsOnOnePage => "use-case-parts-on-one-page",
+            Self::ElementsLeftOut => "data-elements-left-out",
+            Self::PageTooLong => "use-case-page-too-long",
             Self::RetiredTerm => "use-case-retired-term",
         }
     }
@@ -69,6 +75,7 @@ impl Problem {
             Self::StoryNoDescription |
             Self::NoStereotype |
             Self::SeveralParents |
+            Self::PartsOnOnePage |
             Self::StorySeveralUseCases => Severity::Info,
             _ => Severity::Warning,
         }
@@ -89,7 +96,7 @@ impl Problem {
             Self::NoStereotype => "Give the use case a uc:hasStereoType",
             Self::UnknownStereotype => {
                 "Collect the file that defines the stereotype, or correct \
-                 uc:hasStereoType"
+                 uc:hasStereoType or outcome:stereotype"
             },
             Self::NoLabel => "Give it an rdfs:label",
             Self::NoDescription | Self::StoryNoDescription => {
@@ -105,6 +112,17 @@ impl Problem {
             Self::UnknownStoryUseCase => {
                 "Collect the file that defines the use case, or correct \
                  story:partOfUseCase"
+            },
+            Self::PartsOnOnePage => {
+                "Publish fewer use cases, stories or data elements in one \
+                 website to give each part a page"
+            },
+            Self::ElementsLeftOut => {
+                "Publish the data elements in several websites, or shorten the \
+                 value"
+            },
+            Self::PageTooLong => {
+                "Shorten the longest texts and queries that the page shows"
             },
             Self::RetiredTerm => {
                 "Replace each term with the one named after it"
@@ -135,6 +153,30 @@ impl Issues {
         if listed.len() < problem.most_listed() {
             listed.push((about.clone(), message));
         }
+    }
+
+    /// Report a stereotype no collected file describes, which leaves what
+    /// has it with only the name in its IRI.
+    pub(super) fn unknown_stereotype(
+        &mut self,
+        stereotype: &NamedNode,
+        count: usize,
+        (one, many): (&str, &str),
+    ) {
+        self.add(
+            Problem::UnknownStereotype,
+            stereotype,
+            format!(
+                "{count} {} the stereotype {}, which no collected file \
+                 describes",
+                if count == 1 {
+                    format!("{one} has")
+                } else {
+                    format!("{many} have")
+                },
+                stereotype.as_str()
+            ),
+        );
     }
 
     pub(super) async fn write(

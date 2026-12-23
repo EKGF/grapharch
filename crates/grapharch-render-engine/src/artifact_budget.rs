@@ -1,7 +1,7 @@
 //! Artifact inventory bounds of a website publication, derived from the
 //! independent semantic producers. The website renderer checks its inventory
 //! against them and publication ownership checks a website's manifest.
-pub const PAGES: usize = 256 + grapharch_core::CODE_MAX_PAGES;
+pub const PAGES: usize = grapharch_core::WEBSITE_MAX_PAGES;
 pub const ASSETS: usize = grapharch_core::family_limits::WEBSITE_ASSETS;
 pub const PROJECTIONS: usize = 256;
 pub const ALIASES: usize = 2048;
@@ -38,3 +38,13 @@ pub const MAX_ARTIFACTS: usize =
         PAGES +
         REPOSITORY_PAGES +
         2;
+/// Files and directories of the largest publication: each page has its own
+/// directory, and one more when it is a part of another page.
+pub const FILESYSTEM_ENTRIES: usize = {
+    let family = grapharch_core::family_limits::PUBLICATION_FILES;
+    3 * if MAX_ARTIFACTS > family {
+        MAX_ARTIFACTS
+    } else {
+        family
+    }
+};

@@ -1,0 +1,205 @@
+//! The rail every page of one thing shows: its parts, with what each holds.
+use {
+    super::{
+        kind::Part,
+        object::{Object, ObjectBody},
+    },
+    anyhow::Result,
+    grapharch_core::{
+        dataset::identity,
+        namespace::{RDF_TYPE, term},
+        writer::ContributionStream,
+    },
+    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+};
+
+/// The rail entry of one part: what it counts and whether it has a page.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Entry {
+    pub(super) part:  Part,
+    pub(super) count: Option<usize>,
+    pub(super) note:  Option<String>,
+    pub(super) shown: bool,
+}
+
+impl Entry {
+    /// A part that always says something.
+    pub(super) fn always(part: Part) -> Self {
+        Self { part, count: None, note: None, shown: true }
+    }
+
+    /// A part that holds `count` things, and has no page without any.
+    pub(super) fn counted(part: Part, count: usize) -> Self {
+        Self {
+            part,
+            count: Some(count),
+            note: None,
+            shown: count > 0,
+        }
+    }
+
+    /// Say `note` in place of the count.
+    pub(super) fn noted(mut self, note: Option<String>) -> Self {
+        if note.is_some() {
+            self.count = None;
+            self.note = note;
+        }
+        self
+    }
+
+    /// Give the part a page although it may hold nothing.
+    pub(super) fn shown(mut self, shown: bool) -> Self {
+        self.shown |= shown;
+        self
+    }
+}
+
+pub(super) struct Rail<'a> {
+    iri:                NamedNode,
+    object:             &'a Object,
+    pub(super) entries: Vec<Entry>, // bounded: Kind::parts.
+    /// Whether each part has a page of its own.
+    apart:              bool,
+}
+
+impl<'a> Rail<'a> {
+    pub(super) fn new(
+        project: &str,
+        body: &'a dyn ObjectBody,
+        apart: bool,
+    ) -> Self {
+        let object = body.object();
+        Self {
+            iri: identity("use-case-rail", &[
+                project,
+                object.kind.root(),
+                object.iri.as_str(),
+            ]),
+            object,
+            entries: body.entries(),
+            apart,
+        }
+    }
+
+    /// The parts each page shows, the page of the thing itself first.
+    pub(super) fn pages(&self) -> Vec<Vec<Part>> {
+        let parts = self
+            .entries
+            .iter()
+            .filter(|entry| entry.shown)
+            .map(|entry| entry.part);
+        if self.apart {
+            parts.map(|part| vec![part]).collect() // bounded: Kind::parts.
+        } else {
+            vec![parts.collect()]
+        }
+    }
+
+    fn entry(&self, part: Part) -> NamedNode {
+        identity("use-case-rail-entry", &[
+            self.iri.as_str(),
+            part.label(),
+        ])
+    }
+
+    /// State the rail and its entries once.
+    pub(super) async fn write(
+        &self,
+        stream: &mut ContributionStream,
+        project: &str,
+    ) -> Result<()> {
+        let rdf_type = NamedNode::new_unchecked(RDF_TYPE);
+        let label = NamedNode::new_unchecked(
+            "http://www.w3.org/2000/01/rdf-schema#label",
+        );
+        let text = |text: &str| Term::from(Literal::new_simple_literal(text));
+        let mut facts: Vec<(NamedNode, NamedNode, Term)> = vec![
+            // bounded: seven facts for each part.
+            (
+                self.iri.clone(),
+                rdf_type.clone(),
+                term("PageRail").into(),
+            ),
+            (
+                self.iri.clone(),
+                label.clone(),
+                text(&format!("Parts of {}", self.object.title)),
+            ),
+        ];
+        for (order, entry) in self.entries.iter().enumerate() {
+            let iri = self.entry(entry.part);
+            facts.extend([
+                (
+                    self.iri.clone(),
+                    term("railEntry"),
+                    iri.clone().into(),
+                ),
+                (
+                    iri.clone(),
+                    rdf_type.clone(),
+                    term("RailEntry").into(),
+                ),
+                (
+                    iri.clone(),
+                    label.clone(),
+                    text(entry.part.label()),
+                ),
+                (
+                    iri.clone(),
+                    term("sectionOrder"),
+                    Literal::from(order as u32).into(),
+                ),
+            ]);
+            if let Some(count) = entry.count {
+                facts.push((
+                    iri.clone(),
+                    term("entryCount"),
+                    Literal::new_typed_literal(
+                        count.to_string(),
+                        NamedNode::new_unchecked(
+                            "http://www.w3.org/2001/XMLSchema#nonNegativeInteger",
+                        ),
+                    )
+                    .into(),
+                ));
+            }
+            if let Some(note) = &entry.note {
+                facts.push((iri.clone(), term("entryNote"), text(note)));
+            }
+            if entry.shown && (self.apart || entry.part == Part::Overview) {
+                facts.push((
+                    iri,
+                    term("entryPage"),
+                    self.object.page(project, entry.part).into(),
+                ));
+            }
+        }
+        for (subject, predicate, object) in facts {
+            stream
+                .write(Quad::new(
+                    subject,
+                    predicate,
+                    object,
+                    GraphName::DefaultGraph,
+                ))
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// The facts that show the rail on the page of `part`.
+    pub(super) fn on(&self, part: Part) -> Vec<(NamedNode, Term)> {
+        let mut facts = vec![
+            // bounded: three facts.
+            (term("pageRail"), self.iri.clone().into()),
+            (term("currentRailEntry"), self.entry(part).into()),
+        ];
+        if let Some(badge) = &self.object.badge {
+            facts.push((
+                term("titleBadge"),
+                Literal::new_simple_literal(badge).into(),
+            ));
+        }
+        facts
+    }
+}

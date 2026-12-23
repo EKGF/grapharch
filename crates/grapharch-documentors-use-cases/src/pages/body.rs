@@ -1,30 +1,34 @@
 //! The Markdown of each part of a use case.
 use {
     super::{
-        contents::{
-            Contents,
-            Stated,
-            current_states,
-            implementations,
-            outcomes,
-        },
-        issues::{Issues, Problem},
+        contents::{Contents, Stated, outcomes},
+        issues::Issues,
+        kind::{Kind, Part},
         model::UseCase,
-        part::Part,
+        object::{Object, ObjectBody},
         quality::Quality,
+        rail::Entry,
         site::{Site, link},
+        tables::{
+            Stereotypes,
+            description,
+            embed,
+            files,
+            lifecycle,
+            quality,
+            rows,
+            status,
+            use_cases,
+        },
         text::cell,
         tree::Neighborhood,
-        vocabulary::{COMPANION, HAS_SCENARIO, STORY_PERSONA},
+        vocabulary::{COMPANION, FILE_PATH, HAS_SCENARIO, STORY_PERSONA},
     },
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
     oxrdf::NamedNode,
-    std::fmt::Write,
+    std::{collections::BTreeMap, fmt::Write},
 };
-
-/// Rows of the longest table; it counts the others.
-const MAX_ROWS: usize = 2000;
 
 /// The pages of one use case.
 pub(super) struct CaseBody<'a> {
@@ -37,72 +41,126 @@ pub(super) struct CaseBody<'a> {
     pub(super) notes: &'a [(String, String)],
 }
 
-impl CaseBody<'_> {
-    /// The body of `part`'s page.
-    pub(super) fn part(
+impl ObjectBody for CaseBody<'_> {
+    fn object(&self) -> &Object { &self.case.object }
+
+    fn site(&self) -> &Site<'_> { self.site }
+
+    fn entry(&self, part: Part) -> Entry {
+        let contents = self.contents;
+        let count = match part {
+            Part::Quality => {
+                return Entry::always(part).noted(Some(self.quality.summary()));
+            },
+            Part::Lifecycle => {
+                return Entry::counted(part, contents.states.len()).noted(
+                    contents
+                        .states
+                        .iter()
+                        .find(|state| state.current)
+                        .map(|state| self.site.facts.title(&state.iri)),
+                );
+            },
+            Part::Outcomes => contents.outcomes.len(),
+            Part::Personas => contents.personas.len(),
+            Part::Stories => self.case.stories.len(),
+            Part::Scenarios => contents.scenarios.len(),
+            Part::DataElements => contents.elements.len(),
+            Part::Workflows => contents.workflows.len(),
+            Part::Datasets => contents.datasets.len(),
+            // It also names the files, so it is never empty.
+            Part::Ownership => {
+                return Entry::counted(
+                    part,
+                    self.case.children.len() + contents.sets.len(),
+                )
+                .shown(true);
+            },
+            Part::Profiles => contents.profiles.len(),
+            Part::Dependencies => contents.uses.len() + contents.used_by.len(),
+            _ => return Entry::always(part),
+        };
+        Entry::counted(part, count)
+    }
+
+    fn write(
         &self,
         part: Part,
+        route: &str,
+        body: &mut String,
         issues: &mut Issues,
-    ) -> Result<String> {
-        let route = part.route(self.case);
-        let mut body = heading(self.site, self.case);
-        writeln!(body, "## {}\n", part.label())?;
+    ) -> Result<()> {
+        let contents = self.contents;
         match part {
-            Part::Overview => self.overview(&mut body, issues)?,
-            Part::Lifecycle => self.lifecycle(&mut body)?,
-            Part::Outcomes => self.outcomes(&mut body, &route)?,
-            Part::Personas => self.personas(&mut body, &route)?,
-            Part::Stories => self.stories(&mut body, &route)?,
-            Part::Scenarios => self.scenarios(&mut body, &route)?,
-            Part::DataElements => self.elements(&mut body, &route)?,
+            Part::Lifecycle => {
+                lifecycle(self.site, body, &contents.states, "use case")
+            },
+            Part::Outcomes => {
+                body.push_str(
+                    "What this use case, or one of its stories, is meant to \
+                     achieve.\n\n",
+                );
+                self.table(body, "Outcome", &contents.outcomes, route)
+            },
+            Part::Personas => {
+                body.push_str(
+                    "Who this use case, or one of its stories, is for.\n\n",
+                );
+                self.table(body, "Persona", &contents.personas, route)
+            },
+            Part::Stories => self.stories(body, route),
+            Part::Scenarios => self.scenarios(body, route),
+            Part::DataElements => self.elements(body, route),
             Part::Workflows => {
                 body.push_str(
                     "Workflows of this use case and of its stories.\n\n",
                 );
-                self.table(
-                    &mut body,
-                    "Workflow",
-                    self.contents.workflows.iter(),
-                    &route,
-                )?;
+                self.table(body, "Workflow", &contents.workflows, route)
             },
             Part::Datasets => {
                 body.push_str(
                     "Datasets used in this use case or given in a scenario of \
                      one of its stories.\n\n",
                 );
-                self.table(
-                    &mut body,
-                    "Dataset",
-                    self.contents.datasets.iter(),
-                    &route,
-                )?;
+                self.table(body, "Dataset", &contents.datasets, route)
             },
-            Part::Ownership => self.ownership(&mut body, &route)?,
-            Part::Profiles => self.profiles(&mut body)?,
-            Part::Dependencies => self.dependencies(&mut body, &route)?,
-            Part::Quality => self.quality(&mut body, &route)?,
+            Part::Ownership => self.ownership(body, route),
+            Part::Profiles => self.profiles(body),
+            Part::Dependencies => self.dependencies(body, route),
+            Part::Quality => {
+                quality(
+                    self.site,
+                    body,
+                    self.quality,
+                    "The use case",
+                    route,
+                )
+            },
+            _ => self.overview(body, route, issues),
         }
-        Ok(body)
     }
+}
 
-    fn overview(&self, body: &mut String, issues: &mut Issues) -> Result<()> {
-        let route = &self.case.route;
-        let iri = &self.case.iri;
-        let source = self.contents.defined_in.first().and_then(|file| {
-            self.site.facts.text(file, super::vocabulary::FILE_PATH)
-        });
-        if let Some(text) = self.site.facts.markdown(iri) {
-            embed(self.site, body, iri, text, source, route, issues)?;
-        } else if let Some(text) = self.site.facts.description(iri) {
-            writeln!(
-                body,
-                "{}\n",
-                grapharch_core::plain_text::PlainText::new(text).prose()
-            )?;
-        } else if self.site.facts.subtitle(iri).is_none() {
-            body.push_str("This use case is not described.\n\n");
-        }
+impl CaseBody<'_> {
+    fn overview(
+        &self,
+        body: &mut String,
+        route: &str,
+        issues: &mut Issues,
+    ) -> Result<()> {
+        let source = self
+            .contents
+            .defined_in
+            .first()
+            .and_then(|file| self.site.facts.text(file, FILE_PATH));
+        description(
+            self.site,
+            &self.case.object,
+            body,
+            source,
+            route,
+            issues,
+        )?;
         let tree = Neighborhood::new(self.site.model, self.case);
         if !tree.is_empty() {
             body.push_str("### Place among the use cases\n\n");
@@ -113,7 +171,7 @@ impl CaseBody<'_> {
             embed(
                 self.site,
                 body,
-                iri,
+                &self.case.object.iri,
                 text,
                 Some(path),
                 route,
@@ -136,9 +194,9 @@ impl CaseBody<'_> {
                 write!(
                     body,
                     "**Part of** {}",
-                    link(&parent.title, route, &parent.route)
+                    link(&parent.object.title, route, &parent.object.route)
                 )?;
-                if let Some(stereotype) = &parent.stereotype {
+                if let Some(stereotype) = &parent.object.badge {
                     write!(body, " {}", super::text::code(stereotype))?;
                 }
                 if !self.case.also_in.is_empty() {
@@ -163,116 +221,46 @@ impl CaseBody<'_> {
         Ok(())
     }
 
-    fn lifecycle(&self, body: &mut String) -> Result<()> {
-        body.push_str(
-            "The states of this use case's lifecycle, in order. The current \
-             state is the one the repository states.\n\n",
-        );
-        for state in &self.contents.states {
-            let title = cell(&self.site.facts.title(&state.iri));
-            if state.current {
-                writeln!(body, "1. **{title}** (current state)")?;
-            } else {
-                writeln!(body, "1. {title}")?;
-            }
-        }
-        Ok(())
-    }
-
-    fn outcomes(&self, body: &mut String, route: &str) -> Result<()> {
-        let site = self.site;
-        for (outcome, stated) in &self.contents.outcomes {
-            writeln!(body, "### {}\n", cell(&site.facts.title(outcome)))?;
-            if let Some(text) = site.facts.description(outcome) {
-                writeln!(
-                    body,
-                    "{}\n",
-                    grapharch_core::plain_text::PlainText::new(text).prose()
-                )?;
-            }
-            body.push_str(
-                match (stated.by_case, stated.stories.is_empty()) {
-                    (true, true) => {
-                        "Stated by the use case. None of its stories \
-                         contributes to it.\n\n"
-                    },
-                    (true, false) => {
-                        "Stated by the use case and by the stories that \
-                         contribute to it.\n\n"
-                    },
-                    (false, _) => {
-                        "Stated by the stories that contribute to it.\n\n"
-                    },
-                },
-            );
-            if stated.stories.is_empty() {
-                continue;
-            }
-            body.push_str(
-                "| Story | Persona | Data elements | Status |\n| --- | --- | \
-                 --- | --- |\n",
-            );
-            rows(body, &stated.stories, |body, story| {
-                let elements = self
-                    .contents
-                    .elements
-                    .iter()
-                    .filter(|(_, uses)| {
-                        uses.inputs.contains(story) ||
-                            uses.outputs.contains(story)
-                    })
-                    .map(|(element, _)| element);
-                writeln!(
-                    body,
-                    "| {} | {} | {} | {} |",
-                    site.name(story, route),
-                    site.names(site.facts.nodes(story, STORY_PERSONA), route),
-                    site.names(elements, route),
-                    status(site, story)
-                )?;
-                Ok(())
-            })?;
-        }
-        Ok(())
-    }
-
-    fn personas(&self, body: &mut String, route: &str) -> Result<()> {
-        body.push_str("Who this use case, or one of its stories, is for.\n\n");
-        self.table(
-            body,
-            "Persona",
-            self.contents.personas.iter(),
-            route,
-        )
-    }
-
     /// One row per thing: its name, description and where it is stated.
-    fn table<'b>(
+    fn table(
         &self,
         body: &mut String,
-        kind: &str,
-        things: impl Iterator<Item = (&'b NamedNode, &'b Stated)>,
+        name: &str,
+        things: &BTreeMap<NamedNode, Stated>,
         route: &str,
     ) -> Result<()> {
+        let kind = if name == "Outcome" {
+            Kind::Outcome
+        } else {
+            Kind::Persona
+        };
+        let column = Stereotypes::of(self.site, kind, things.keys());
         writeln!(
             body,
-            "| {kind} | Description | Stories |\n| --- | --- | --- |"
+            "| {name} |{} Description | Stories |\n| --- |{} --- | --- |",
+            column.heading(),
+            column.rule()
         )?;
-        let things: Vec<_> = things.collect(); // bounded: one use case's contents.
-        rows(body, &things, |body, (iri, stated)| {
-            writeln!(
-                body,
-                "| {} | {} | {} |",
-                self.site.name(iri, route),
-                self.site.summary(iri),
-                if stated.by_case && stated.stories.is_empty() {
-                    "The use case itself".to_owned()
-                } else {
-                    self.site.names(&stated.stories, route)
-                }
-            )?;
-            Ok(())
-        })
+        rows(
+            body,
+            &self.site.by_title(things.keys()),
+            |body, iri| {
+                let stated = &things[*iri];
+                writeln!(
+                    body,
+                    "| {} |{} {} | {} |",
+                    self.site.name(iri, route),
+                    column.cell(self.site, iri),
+                    self.site.summary(iri),
+                    if stated.by_case && stated.stories.is_empty() {
+                        "The use case itself".to_owned()
+                    } else {
+                        self.site.names(&stated.stories, route)
+                    }
+                )?;
+                Ok(())
+            },
+        )
     }
 
     fn stories(&self, body: &mut String, route: &str) -> Result<()> {
@@ -308,7 +296,7 @@ impl CaseBody<'_> {
                 writeln!(
                     body,
                     "| {} | {} |",
-                    super::story::scenario_name(self.site, scenario),
+                    super::scenario::name(self.site, scenario),
                     self.site.name(story, route)
                 )?;
                 Ok(())
@@ -320,8 +308,9 @@ impl CaseBody<'_> {
         body.push_str(
             "| Data element | Input of | Output of |\n| --- | --- | --- |\n",
         );
-        let elements: Vec<_> = self.contents.elements.iter().collect(); // bounded: one use case's contents.
-        rows(body, &elements, |body, (element, uses)| {
+        let elements = self.site.by_title(self.contents.elements.keys());
+        rows(body, &elements, |body, element| {
+            let uses = &self.contents.elements[*element];
             writeln!(
                 body,
                 "| {}{} | {} | {} |",
@@ -345,9 +334,11 @@ impl CaseBody<'_> {
                 .model
                 .ancestors(self.case)
                 .into_iter()
-                .map(|case| link(&case.title, route, &case.route)),
+                .map(|case| {
+                    link(&case.object.title, route, &case.object.route)
+                }),
         );
-        path.push(format!("**{}**", cell(&self.case.title)));
+        path.push(format!("**{}**", cell(&self.case.object.title)));
         writeln!(body, "### Path\n\n{}\n", path.join(" › "))?;
         if !self.case.children.is_empty() {
             body.push_str(
@@ -359,9 +350,10 @@ impl CaseBody<'_> {
                     writeln!(
                         body,
                         "| {} | {} | {} |",
-                        link(&child.title, route, &child.route),
+                        link(&child.object.title, route, &child.object.route),
                         child
-                            .stereotype
+                            .object
+                            .badge
                             .as_deref()
                             .map_or_else(|| "—".to_owned(), cell),
                         child.stories.len()
@@ -384,7 +376,7 @@ impl CaseBody<'_> {
             self.contents
                 .defined_in
                 .iter()
-                .chain(self.site.facts.nodes(&self.case.iri, COMPANION)),
+                .chain(self.site.facts.nodes(&self.case.object.iri, COMPANION)),
         )
     }
 
@@ -409,132 +401,9 @@ impl CaseBody<'_> {
             if dependencies.is_empty() {
                 continue;
             }
-            writeln!(
-                body,
-                "### {title}\n\n| Use case | Description |\n| --- | --- |"
-            )?;
-            let dependencies: Vec<_> = dependencies.iter().collect(); // bounded: one use case's contents.
-            rows(body, &dependencies, |body, iri| {
-                writeln!(
-                    body,
-                    "| {} | {} |",
-                    self.site.name(iri, route),
-                    self.site.summary(iri)
-                )?;
-                Ok(())
-            })?;
+            writeln!(body, "### {title}\n")?;
+            use_cases(self.site, body, dependencies, route, |_| None)?;
         }
         Ok(())
     }
-
-    fn quality(&self, body: &mut String, route: &str) -> Result<()> {
-        writeln!(
-            body,
-            "{} of {} checks are met. Each check asks whether the repository \
-             states something; it says nothing about how good that is. A \
-             description that only says to-do counts as missing.\n\n| Check | \
-             Asked of | Met | Missing on |\n| --- | --- | ---: | --- |",
-            self.quality.met(),
-            self.quality.total()
-        )?;
-        for check in &self.quality.checks {
-            writeln!(
-                body,
-                "| {} | {} | {}/{} | {} |",
-                check.question,
-                check.asked,
-                check.met,
-                check.total,
-                if check.unmet.is_empty() && check.met < check.total {
-                    "The use case".to_owned()
-                } else {
-                    self.site.names(&check.unmet, route)
-                }
-            )?;
-        }
-        Ok(())
-    }
-}
-
-/// The title and subtitle that open every page of a use case.
-pub(super) fn heading(site: &Site<'_>, case: &UseCase) -> String {
-    let mut body = format!("# {}\n\n", cell(&case.title));
-    if let Some(subtitle) = site.facts.subtitle(&case.iri) {
-        body.push_str(&cell(subtitle));
-        body.push_str("\n\n");
-    }
-    body
-}
-
-/// Add an authored text to the page at `route`.
-pub(super) fn embed(
-    site: &Site<'_>,
-    body: &mut String,
-    about: &NamedNode,
-    text: &str,
-    source: Option<&str>,
-    route: &str,
-    issues: &mut Issues,
-) -> Result<()> {
-    let embedded = site.targets().embed(text, source, route, 3)?;
-    for lost in embedded.lost {
-        issues.add(
-            Problem::DocumentLink,
-            about,
-            format!(
-                "{} links to {lost:?}, which is neither a page nor a file of \
-                 a known repository",
-                source.unwrap_or("a description")
-            ),
-        );
-    }
-    body.push_str(&embedded.markdown);
-    body.push_str("\n\n");
-    Ok(())
-}
-
-pub(super) fn files<'a>(
-    site: &Site<'_>,
-    body: &mut String,
-    files: impl Iterator<Item = &'a NamedNode>,
-) -> Result<()> {
-    for file in files.filter_map(|file| site.file(file)) {
-        writeln!(body, "- {file}")?;
-    }
-    body.push('\n');
-    Ok(())
-}
-
-pub(super) fn status(site: &Site<'_>, story: &NamedNode) -> String {
-    site.names(current_states(site.facts, story), "")
-}
-
-/// Write one table row per item, or count those beyond [`MAX_ROWS`].
-pub(super) fn rows<T>(
-    body: &mut String,
-    items: &[T],
-    mut row: impl FnMut(&mut String, &T) -> Result<()>,
-) -> Result<()> {
-    for item in items.iter().take(MAX_ROWS) {
-        row(body, item)?;
-    }
-    if items.len() > MAX_ROWS {
-        writeln!(
-            body,
-            "\n{} more are not listed.",
-            items.len() - MAX_ROWS
-        )?;
-    }
-    body.push('\n');
-    Ok(())
-}
-
-/// Whether the story has an implementation that states its query.
-pub(super) fn queries<'a>(
-    site: &'a Site<'_>,
-    story: &NamedNode,
-) -> impl Iterator<Item = &'a NamedNode> {
-    implementations(site.facts, story)
-        .into_iter()
-        .filter(|implementation| site.facts.has_query(implementation))
 }

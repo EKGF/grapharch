@@ -3124,6 +3124,7 @@ dependencies = [
  "grapharch-documentor-support",
  "hex",
  "oxrdf",
+ "percent-encoding",
  "pulldown-cmark",
  "sha2 0.11.3",
  "tracing",

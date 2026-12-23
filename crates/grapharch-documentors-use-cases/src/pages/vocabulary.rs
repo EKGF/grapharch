@@ -18,6 +18,13 @@ terms! {
     HAS_OUTCOME = "https://ekgf.org/ontology/outcome#" "hasOutcome";
     OUTCOME_USE_CASE = "https://ekgf.org/ontology/outcome#" "useCase";
     OUTCOME_TARGET = "https://ekgf.org/ontology/outcome#" "targetOutcome";
+    OUTCOME_CONTRIBUTION =
+        "https://ekgf.org/ontology/outcome#" "contributionDescription";
+    OUTCOME_STEREOTYPE = "https://ekgf.org/ontology/outcome#" "stereotype";
+    OUTCOME_PRIORITY = "https://ekgf.org/ontology/outcome#" "priority";
+    ACCOUNTABILITY = "https://ekgf.org/ontology/persona#" "accountability";
+    SUB_PERSONA_OF = "https://ekgf.org/ontology/persona#" "isSubPersonaOf";
+    IN_CONCEPT_SET = "https://ekgf.org/ontology/concept#" "inConceptSet";
     PERSONA_INVOLVED = "https://ekgf.org/ontology/persona#" "involvedInUseCase";
     PERSONA_PART_OF = "https://ekgf.org/ontology/persona#" "partOfUseCase";
     INVOLVEMENT_USE_CASE = "https://ekgf.org/ontology/persona#" "useCase";
@@ -68,6 +75,8 @@ pub(super) const QUERY_TEXT: &str =
 pub(super) const USE_CASE: &str = "https://ekgf.org/ontology/use-case#UseCase";
 pub(super) const STEREOTYPE: &str =
     "https://ekgf.org/ontology/use-case#UseCaseStereoType";
+pub(super) const OUTCOME_STEREOTYPES: &str =
+    "https://ekgf.org/ontology/outcome#OutcomeStereoType";
 pub(super) const STORY: &str = "https://ekgf.org/ontology/story#Story";
 pub(super) const WORKFLOW: &str =
     "https://ekgf.org/ontology/story#WorkflowImplementation";
@@ -77,9 +86,10 @@ pub(super) const DATASET: &str = "http://www.w3.org/ns/dcat#Dataset";
 pub(super) const DATA_ELEMENT: &str =
     "https://ekgf.org/ontology/concept#DataElementConcept";
 /// The classes whose instances the pages look for.
-pub(super) const CLASSES: [&str; 8] = [
+pub(super) const CLASSES: [&str; 9] = [
     USE_CASE,
     STEREOTYPE,
+    OUTCOME_STEREOTYPES,
     STORY,
     WORKFLOW,
     LIFECYCLE_STATE,

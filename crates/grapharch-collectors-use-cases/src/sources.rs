@@ -26,8 +26,8 @@ pub fn companion(path: &Path) -> bool {
 /// that defines a `uc:UseCase` claims every RDF, Markdown and SPARQL file
 /// beneath it, except a file that declares an `owl:Ontology`; use cases
 /// defined at the source root itself claim only their own files, not the
-/// whole repository, and a file of use case stereotypes elsewhere claims
-/// itself.
+/// whole repository, and a file elsewhere of use case or outcome
+/// stereotypes claims itself.
 #[derive(Debug, Default)]
 pub struct UseCaseSources {
     root:       PathBuf,

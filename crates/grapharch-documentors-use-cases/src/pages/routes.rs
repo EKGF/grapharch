@@ -43,6 +43,11 @@ impl Segment {
     }
 
     pub(super) fn as_str(&self) -> &str { &self.0 }
+
+    /// This name with the one of what it belongs to in front.
+    pub(super) fn after(&self, owner: &str) -> Self {
+        Self(format!("{owner}-{}", self.0))
+    }
 }
 
 /// The last part of `iri` when it is a name; an identifier, such as a hash

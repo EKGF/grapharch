@@ -1,10 +1,15 @@
 //! What every use case page is written from.
 use {
     super::{
+        contents::{Contents, implementations},
+        evidence,
         facts::Facts,
+        kind::{Kind, Part},
         model::Model,
+        object::Object,
         routes::relative,
         text::{LinkTargets, cell},
+        things::Things,
         vocabulary::{COMPANION, DEFINED_IN, FILE_PATH},
     },
     anyhow::Result,
@@ -14,7 +19,7 @@ use {
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
-    std::collections::BTreeMap,
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 /// Stories one table cell names before it counts the others.
@@ -23,9 +28,10 @@ const MAX_NAMED: usize = 12;
 pub(super) struct Site<'a> {
     pub(super) facts:    &'a Facts,
     pub(super) model:    &'a Model,
-    /// The source path of each data element's own page.
-    // bounded: one per data element.
-    pub(super) elements: BTreeMap<NamedNode, String>,
+    // bounded: the use cases.
+    pub(super) contents: &'a BTreeMap<NamedNode, Contents>,
+    pub(super) things:   &'a Things,
+    pub(super) evidence: &'a evidence::Graph,
     /// The page each claimed Markdown file is shown on, by file path.
     // bounded: one per collected file.
     pub(super) shown: BTreeMap<String, String>,
@@ -38,32 +44,10 @@ impl<'a> Site<'a> {
         project: &NamedNode,
         facts: &'a Facts,
         model: &'a Model,
+        contents: &'a BTreeMap<NamedNode, Contents>,
+        things: &'a Things,
+        evidence: &'a evidence::Graph,
     ) -> Result<Self> {
-        let mut rows = view
-            .dataset()
-            .select(format!(
-                "SELECT DISTINCT ?element ?path WHERE {{ {} }} ORDER BY \
-                 ?element ?path",
-                view.pattern(
-                    &format!(
-                        "?page {} {} ; {} ?path ; \
-                         <http://purl.org/dc/terms/subject> ?element",
-                        term("section"),
-                        term("DataElementsSection"),
-                        term("sourcePath")
-                    ),
-                    0
-                )
-            ))
-            .await?;
-        let mut elements = BTreeMap::new(); // bounded: one per data element.
-        while let Some(row) = rows.next().await? {
-            if let (Term::NamedNode(element), Term::Literal(path)) =
-                (&row["element"], &row["path"])
-            {
-                elements.insert(element.clone(), path.value().to_owned());
-            }
-        }
         // Ordinary pages are found by their own path, a use case's or
         // story's documents and definitions by that thing's page.
         let mut shown = BTreeMap::new(); // bounded: one per collected file.
@@ -89,14 +73,9 @@ impl<'a> Site<'a> {
         let owners = model
             .cases
             .values()
-            .map(|case| (&case.iri, &case.route))
-            .chain(
-                model
-                    .stories
-                    .values()
-                    .map(|story| (&story.iri, &story.route)),
-            );
-        for (owner, route) in owners {
+            .map(|case| &case.object)
+            .chain(model.stories.values().map(|story| &story.object));
+        for Object { iri: owner, route, .. } in owners {
             for property in [COMPANION, DEFINED_IN] {
                 for file in facts.nodes(owner, property) {
                     if let Some(path) = facts.text(file, FILE_PATH) {
@@ -110,7 +89,9 @@ impl<'a> Site<'a> {
         Ok(Self {
             facts,
             model,
-            elements,
+            contents,
+            things,
+            evidence,
             shown,
             links: SourceLinks::read_from_root(view, project).await?,
         })
@@ -120,21 +101,63 @@ impl<'a> Site<'a> {
         LinkTargets { pages: &self.shown, links: self.links.as_ref() }
     }
 
-    /// The name of `iri`, linked to its page when the website has one.
+    /// Whether the website says anything about `part` of things of `kind`:
+    /// one without use cases says nothing about where they are used.
+    pub(super) fn tells(&self, kind: Kind, part: Part) -> bool {
+        !self.model.cases.is_empty() ||
+            kind != Kind::DataElement ||
+            !matches!(part, Part::UseCases | Part::Stories)
+    }
+
+    /// What has a page of its own at `iri`.
+    fn object(&self, iri: &NamedNode) -> Option<&Object> {
+        self.model
+            .cases
+            .get(iri)
+            .map(|case| &case.object)
+            .or_else(|| self.model.stories.get(iri).map(|story| &story.object))
+            .or_else(|| self.things.get(iri).map(|thing| &thing.object))
+    }
+
+    /// The name of `iri`, linked to its page, or else to the file of the
+    /// repository that defines it.
     pub(super) fn name(&self, iri: &NamedNode, route: &str) -> String {
-        if let Some(case) = self.model.cases.get(iri) {
-            return link(&case.title, route, &case.route);
+        if let Some(object) = self.object(iri) {
+            return link(&object.title, route, &object.route);
         }
-        if let Some(story) = self.model.stories.get(iri) {
-            return link(&story.title, route, &story.route);
+        let title = cell(&self.facts.title(iri));
+        match self
+            .facts
+            .nodes(iri, DEFINED_IN)
+            .find_map(|file| self.href(file))
+        {
+            Some(href) => format!("[{title}]({href})"),
+            None => title,
         }
-        let title = self.facts.title(iri);
-        match self.elements.get(iri) {
-            Some(path) => {
-                format!("[{}]({})", cell(&title), relative(route, path))
-            },
-            None => cell(&title),
-        }
+    }
+
+    /// `iris` in the order of their titles, each once.
+    pub(super) fn by_title<'b>(
+        &self,
+        iris: impl IntoIterator<Item = &'b NamedNode>,
+    ) -> Vec<&'b NamedNode> {
+        let mut iris: Vec<&NamedNode> = iris
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(); // bounded: the caller's list.
+        iris.sort_by_cached_key(|iri| self.facts.title(iri).to_lowercase());
+        iris
+    }
+
+    /// The implementations of a story that state its query.
+    pub(super) fn queries(
+        &self,
+        story: &NamedNode,
+    ) -> impl Iterator<Item = &NamedNode> {
+        implementations(self.facts, story)
+            .into_iter()
+            .filter(|implementation| self.facts.has_query(implementation))
     }
 
     /// The names of several things, for one table cell.
@@ -162,19 +185,19 @@ impl<'a> Site<'a> {
         names
     }
 
+    /// The address of the repository file `distribution` stands for.
+    fn href(&self, distribution: &NamedNode) -> Option<String> {
+        let path = self.facts.text(distribution, FILE_PATH)?;
+        self.links.as_ref()?.href("", path).ok()
+    }
+
     /// The repository file `distribution` stands for.
     pub(super) fn file(&self, distribution: &NamedNode) -> Option<String> {
         let path = self.facts.text(distribution, FILE_PATH)?;
-        Some(
-            match self
-                .links
-                .as_ref()
-                .and_then(|links| links.href("", path).ok())
-            {
-                Some(href) => format!("[{}]({href})", cell(path)),
-                None => super::text::code(path),
-            },
-        )
+        Some(match self.href(distribution) {
+            Some(href) => format!("[{}]({href})", cell(path)),
+            None => super::text::code(path),
+        })
     }
 
     /// The plain or first Markdown description, for one table cell.
