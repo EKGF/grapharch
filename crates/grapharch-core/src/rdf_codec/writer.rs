@@ -1,7 +1,7 @@
 //! One streaming writer over the RDF syntaxes the Legra codecs write:
 //! N-Triples, N-Quads, Turtle, TriG, RDF/XML and JSON-LD.
 use {
-    super::{RdfCodecError, RdfSyntax},
+    super::{Prefixes, RdfCodecError, RdfSyntax},
     iri_rfc3987::Iri,
     rdf_structural_model::{self as model, DatasetItem},
     std::num::NonZeroUsize,
@@ -11,8 +11,16 @@ use {
 /// The bytes one written statement may take.
 const ITEM_BYTES: NonZeroUsize = NonZeroUsize::new(1 << 20).unwrap();
 
+/// The bytes one written statement of collected sources may take: a source may
+/// be one literal, each character of which takes at most six bytes escaped.
+const SOURCE_ITEM_BYTES: NonZeroUsize =
+    NonZeroUsize::new(6 * crate::MAX_RDF_BYTES as usize + (1 << 20)).unwrap();
+
 /// The deepest triple-term nesting a line writer accepts.
 const DEPTH: usize = 32;
+
+/// The most prefixes one written Turtle or TriG document declares.
+const PREFIXES: usize = 4096;
 
 enum Codec<W> {
     Line {
@@ -90,6 +98,67 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
         Ok(Self { codec, syntax })
     }
 
+    /// Write an RDF 1.1 document in `syntax` to `sink`, naming its terms
+    /// under `prefixes` where the syntax and its codec allow it. Every blank
+    /// node written must belong to `scope`; the line syntaxes keep their
+    /// labels.
+    pub async fn rdf11(
+        sink: W,
+        syntax: RdfSyntax,
+        scope: &Iri<String>,
+        prefixes: &Prefixes,
+    ) -> Result<Self, RdfCodecError> {
+        let codec = match syntax {
+            RdfSyntax::NTriples | RdfSyntax::NQuads => {
+                Codec::Line {
+                    writer: Box::new(
+                        // Tabs are written as escapes only by the RDF 1.2
+                        // lines, which announce no version.
+                        rdf_line_codec::LineWriter::preserving_blank_node_labels(
+                            sink,
+                            rdf_line_codec::RdfVersion::V12,
+                            SOURCE_ITEM_BYTES,
+                            DEPTH,
+                            scope.clone(),
+                        ),
+                    ),
+                    quads:  syntax == RdfSyntax::NQuads,
+                }
+            },
+            RdfSyntax::Turtle | RdfSyntax::TriG => {
+                let mut writer =
+                    Box::new(rdf_turtle_codec::TurtleWriter::with_limits(
+                        sink,
+                        scope.clone(),
+                        rdf_turtle_codec::RdfVersion::V11,
+                        rdf_turtle_codec::WriterLimits {
+                            item_bytes: SOURCE_ITEM_BYTES,
+                            prefixes:   PREFIXES,
+                        },
+                    ));
+                for (label, namespace) in prefixes.turtle().take(PREFIXES) {
+                    writer
+                        .write_prefix(&label, &namespace)
+                        .await
+                        .map_err(|e| RdfCodecError::invalid(syntax, e))?;
+                }
+                Codec::Turtle { writer, trig: syntax == RdfSyntax::TriG }
+            },
+            RdfSyntax::RdfXml => {
+                Codec::RdfXml(Box::new(
+                    rdf_xml_codec::Writer::new(sink, SOURCE_ITEM_BYTES)
+                        .with_prefixes(prefixes.map())
+                        .map_err(|e| RdfCodecError::invalid(syntax, e))?,
+                ))
+            },
+            RdfSyntax::JsonLd |
+            RdfSyntax::HtmlRdfa |
+            RdfSyntax::XhtmlRdfa |
+            RdfSyntax::N3 => return Self::new(sink, syntax, scope),
+        };
+        Ok(Self { codec, syntax })
+    }
+
     /// Whether the syntax can hold named graphs.
     pub fn holds_datasets(&self) -> bool { self.syntax.holds_datasets() }
 
@@ -151,8 +220,8 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
         }
     }
 
-    /// End the document and flush the sink.
-    pub async fn finish(self) -> Result<(), RdfCodecError> {
+    /// End the document, flush the sink and return it.
+    pub async fn finish(self) -> Result<W, RdfCodecError> {
         let syntax = self.syntax;
         let mut sink = match self.codec {
             Codec::Line { mut writer, .. } => {
@@ -184,6 +253,6 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
             },
         };
         sink.flush().await?;
-        Ok(())
+        Ok(sink)
     }
 }

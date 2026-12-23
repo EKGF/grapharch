@@ -49,7 +49,7 @@ grapharch-renderers-rdf = { path = "crates/grapharch-renderers-rdf", version = "
 grapharch-renderers-specification = { path = "crates/grapharch-renderers-specification", version = "=0.3.21" }
 grapharch-renderers-website = { path = "crates/grapharch-renderers-website", version = "=0.3.21" }
 
-async-fs-io = "0.2.17"
+async-fs-io = "0.2.22"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
 notify = "9.0.1"
 open = "5.4.5"
@@ -64,11 +64,11 @@ oxrdfio = { version = "0.2.2", features = ["async-tokio"] }
 oxttl = { version = "0.2.2", features = ["async-tokio"] }
 iri-rfc3987 = "0.3.23"
 rdf-structural-model = "0.7.33"
-rdf-line-codec = "0.0.16"
-rdf-turtle-codec = "0.0.10"
-rdf-xml-codec = "0.0.11"
-rdf-jsonld-codec = "0.0.4"
-rdf-rdfa-codec = "0.0.9"
+rdf-line-codec = "0.0.22"
+rdf-turtle-codec = "0.0.15"
+rdf-xml-codec = "0.0.15"
+rdf-jsonld-codec = "0.0.7"
+rdf-rdfa-codec = "0.0.11"
 owl-structural-model = "2.3.37"
 iri-namespace = "0.2.30"
 owl-functional-codec = "0.0.10"

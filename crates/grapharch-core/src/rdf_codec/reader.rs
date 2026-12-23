@@ -2,12 +2,12 @@
 //! codec for exactly one statement, so the caller's awaited write applies
 //! back-pressure all the way to the input.
 use {
-    super::{RdfCodecError, RdfSyntax, TermBridge},
+    super::{Prefixes, RdfCodecError, RdfSyntax, TermBridge, n3::N3Reader},
     iri_rfc3987::Iri,
     oxrdf::Quad,
     rdf_structural_model::{self as model, DatasetItem},
     std::num::NonZeroUsize,
-    tokio::io::{AsyncRead, BufReader},
+    tokio::io::AsyncRead,
 };
 
 /// Codec bounds of one read.
@@ -49,7 +49,7 @@ enum Codec<R: AsyncRead + Unpin> {
     JsonLd(Box<rdf_jsonld_codec::JsonLdReader<R>>),
     Html(Box<rdf_rdfa_codec::HtmlReader<R>>),
     Xhtml(Box<rdf_rdfa_codec::XhtmlReader<R>>),
-    N3(Box<oxrdfio::TokioAsyncReaderQuadParser<BufReader<R>>>),
+    N3(Box<N3Reader<R>>),
 }
 
 /// Reads one RDF document as dataset quads.
@@ -145,20 +145,34 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
                     )))
                 }
             },
-            RdfSyntax::N3 => {
-                Codec::N3(Box::new(
-                    oxrdfio::RdfParser::from_format(oxrdfio::RdfFormat::N3)
-                        .with_base_iri(base)
-                        .map_err(|error| RdfCodecError::invalid(syntax, error))?
-                        .for_tokio_async_reader(BufReader::new(input)),
-                ))
-            },
+            RdfSyntax::N3 => Codec::N3(Box::new(N3Reader::new(input, base)?)),
         };
         Ok(Self { codec, syntax })
     }
 
     /// The syntax the document is read as.
     pub fn syntax(&self) -> RdfSyntax { self.syntax }
+
+    /// The prefixes the document has declared so far: all of them after its
+    /// last statement, and those before the failure after an error. Turtle,
+    /// TriG, N3 and JSON-LD documents declare prefixes; the namespace
+    /// bindings of markup belong to its elements and are not reported.
+    pub fn prefixes(&self) -> Prefixes {
+        let mut prefixes = Prefixes::default();
+        let mut declare = |(label, namespace): (&str, &str)| {
+            prefixes.declare(label, namespace);
+        };
+        match &self.codec {
+            Codec::Turtle(reader) => reader.prefixes().for_each(&mut declare),
+            Codec::JsonLd(reader) => reader.prefixes().for_each(&mut declare),
+            Codec::N3(reader) => reader.prefixes().for_each(&mut declare),
+            Codec::Line(_) |
+            Codec::RdfXml(_) |
+            Codec::Html(_) |
+            Codec::Xhtml(_) => {},
+        }
+        prefixes
+    }
 
     /// The next statement, or `None` at the end of the document. A failure
     /// is terminal.
@@ -259,15 +273,8 @@ impl<R: AsyncRead + Unpin> QuadReader<R> {
             },
             Codec::Html(reader) => Self::rdfa(reader.next().await, syntax),
             Codec::Xhtml(reader) => Self::rdfa(reader.next().await, syntax),
-            Codec::N3(parser) => {
-                match parser.next().await {
-                    None => Ok(None),
-                    Some(Ok(quad)) => Ok(Some(Statement::Dataset(quad))),
-                    Some(Err(oxrdfio::RdfParseError::Io(error))) => {
-                        Err(RdfCodecError::Io(error))
-                    },
-                    Some(Err(error)) => Err(invalid(&error)),
-                }
+            Codec::N3(reader) => {
+                Ok(reader.next().await?.map(Statement::Dataset))
             },
         }
     }
