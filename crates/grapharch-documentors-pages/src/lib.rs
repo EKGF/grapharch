@@ -3,7 +3,6 @@
 
 pub mod chapters;
 pub mod code;
-pub mod data_elements;
 pub mod datasets;
 pub mod file_homes;
 pub mod file_labels;

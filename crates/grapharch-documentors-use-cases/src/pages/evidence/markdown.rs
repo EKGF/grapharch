@@ -1,13 +1,16 @@
-//! One people-facing inventory and one evidence page for each identified
-//! concept.
+//! The list of data elements, and what is recorded about each one.
 use {
     super::{
+        super::{
+            kind::Kind,
+            site::Site,
+            text::{cell, code},
+        },
         model::Graph,
         query::{CONCEPT, DCT, RDF},
     },
     anyhow::Result,
     grapharch_core::{
-        dataset::identity,
         plain_text::PlainText,
         repository::forge::ForgeRepository,
         source_link::{CommitId, RepositoryPath, SourceLinkBase, SourceLinks},
@@ -17,26 +20,25 @@ use {
     std::fmt::Write,
 };
 
-pub(super) const INDEX_ROUTE: &str = "data/elements/";
+pub(in super::super) const INDEX_ROUTE: &str = "data/elements/";
 
-pub(super) fn route(element: &NamedNode) -> String {
-    let identity = identity("data-element-route", &[element.as_str()]);
-    let segment = identity.as_str().rsplit(':').next().unwrap();
-    format!("{INDEX_ROUTE}{segment}/")
-}
-
-pub(super) fn inventory(
-    graph: &Graph,
-    elements: &[&NamedNode],
-) -> Result<String> {
+/// The list of every data element, and the sightings of none.
+pub(in super::super) fn inventory(site: &Site<'_>) -> Result<String> {
+    let graph = site.evidence;
     let mut body = String::new();
-    for element in elements {
-        let route = route(element);
-        let target = route.strip_prefix(INDEX_ROUTE).unwrap();
+    let elements = site.by_title(
+        site.things
+            .of(Kind::DataElement)
+            .map(|thing| &thing.object.iri),
+    );
+    for element in &elements {
+        let Some(thing) = site.things.get(element) else {
+            continue
+        };
         write!(
             body,
-            "- [{}]({target}index.md)",
-            plain(graph.title(element))
+            "- {}",
+            site.name(&thing.object.iri, &site.elements)
         )?;
         for id in graph.facts(element).values(DCT, "identifier") {
             write!(body, " · {}", term_code(id))?;
@@ -60,25 +62,64 @@ pub(super) fn inventory(
     Ok(body)
 }
 
-pub(super) fn detail(graph: &Graph, element: &NamedNode) -> Result<String> {
-    let mut body = String::from("[Data Elements](../index.md)\n\n");
-    if let Some(definition) = graph.definition(element) {
-        writeln!(body, "{}\n", plain(definition))?;
+/// Most Markdown of the data elements that a website's PDF prints.
+const MAX_PRINTED: usize = 1024 * 1024;
+
+/// The data elements for readers of the website's PDF: each with what is
+/// recorded about it, or only the list when that does not fit.
+pub(in super::super) fn printed(site: &Site<'_>) -> Result<String> {
+    let graph = site.evidence;
+    let mut body = inventory(site)?;
+    let listed = body.len();
+    for element in site.by_title(graph.elements()) {
+        writeln!(
+            body,
+            "\n## {}\n",
+            cell(&site.facts.title(element))
+        )?;
+        if let Some(definition) = site.facts.description(element) {
+            writeln!(body, "{}\n", plain(definition))?;
+        }
+        identity(graph, element, &mut body)?;
+        if graph.manifestations(element).next().is_some() {
+            body.push('\n');
+            manifestations(graph, element, &mut body)?;
+        }
+        if graph.sightings_of(element).next().is_some() {
+            sightings(graph, element, &mut body)?;
+        }
+        if body.len() > MAX_PRINTED {
+            body.truncate(listed);
+            body.push_str("\nThe website describes each data element.\n");
+            break;
+        }
     }
-    writeln!(
-        body,
-        "## Identity\n\n- Data Element Concept {}",
-        code(element.as_str())
-    )?;
+    Ok(body)
+}
+
+/// The IRI and identifiers of `element`, as list items.
+pub(in super::super) fn identity(
+    graph: &Graph,
+    element: &NamedNode,
+    body: &mut String,
+) -> Result<()> {
+    writeln!(body, "- **IRI** {}", code(element.as_str()))?;
     for id in graph.facts(element).values(DCT, "identifier") {
-        writeln!(body, "- Identifier {}", term_code(id))?;
+        writeln!(body, "- **Identifier** {}", term_code(id))?;
     }
-    body.push_str("\n## Manifestations\n\n");
-    let manifestations = &graph.elements[element];
-    if manifestations.is_empty() {
-        body.push_str("No manifestations are recorded.\n");
-    }
-    for id in manifestations.keys() {
+    Ok(())
+}
+
+pub(in super::super) fn manifestations(
+    graph: &Graph,
+    element: &NamedNode,
+    body: &mut String,
+) -> Result<()> {
+    body.push_str(
+        "The terms, columns, parameters and other forms in which this data \
+         element appears.\n\n",
+    );
+    for id in graph.manifestations(element) {
         let facts = graph.facts(id);
         let title = graph.manifestation_title(id);
         if title == id.as_str() {
@@ -87,31 +128,31 @@ pub(super) fn detail(graph: &Graph, element: &NamedNode) -> Result<String> {
             writeln!(body, "- {} · {}", plain(title), code(id.as_str()))?;
         }
         evidence(
-            &mut body,
+            body,
             "Value",
             facts.values(CONCEPT, "manifestationValue"),
         )?;
         evidence(
-            &mut body,
+            body,
             "Resource",
             facts.values(CONCEPT, "manifestationResource"),
         )?;
-        evidence(&mut body, "Type", facts.values(RDF, "type"))?;
+        evidence(body, "Type", facts.values(RDF, "type"))?;
     }
-    body.push_str("\n## Sightings\n\n");
-    let mut any = false;
-    for manifestation in manifestations.keys() {
-        if let Some(sightings) = graph.sightings.get(manifestation) {
-            for sighting in sightings {
-                any = true;
-                write_sighting(&mut body, graph, manifestation, sighting)?;
-            }
-        }
+    body.push('\n');
+    Ok(())
+}
+
+pub(in super::super) fn sightings(
+    graph: &Graph,
+    element: &NamedNode,
+    body: &mut String,
+) -> Result<()> {
+    body.push_str("Where a manifestation of this data element was found.\n\n");
+    for (manifestation, sighting) in graph.sightings_of(element) {
+        write_sighting(body, graph, manifestation, sighting)?;
     }
-    if !any {
-        body.push_str("No sightings are recorded.\n");
-    }
-    Ok(body)
+    Ok(())
 }
 
 fn write_sighting(
@@ -262,13 +303,4 @@ fn term_code(value: &Term) -> String {
         Term::Literal(value) => code(value.value()),
         _ => unreachable!("data element facts checked named or literal terms"),
     }
-}
-
-fn code(text: &str) -> String {
-    let delimiter = "`"
-        .repeat(text.split(|c| c != '`').map(str::len).max().unwrap_or(0) + 1);
-    format!(
-        "{delimiter} {} {delimiter}",
-        text.replace(['\r', '\n'], " ")
-    )
 }

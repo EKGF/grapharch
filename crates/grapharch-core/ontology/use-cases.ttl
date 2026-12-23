@@ -26,8 +26,8 @@ ga:companionFile a owl:ObjectProperty ;
 ga:definedIn a owl:ObjectProperty ;
     rdfs:label "Defined in"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Links a use case or a story to the distribution of a file that declares it."@en ;
-    dct:description "Links a use case or a story to the distribution of a file that declares it."@en ;
+    skos:definition "Links a use case, a story or a dataset to the distribution of a file that declares it."@en ;
+    dct:description "Links a use case, a story or a dataset to the distribution of a file that declares it."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range dcat:Distribution .
 
@@ -47,16 +47,37 @@ ga:UseCasePage a owl:Class ;
     dct:description "The generated overview page of one use case."@en ;
     rdfs:subClassOf ga:Page .
 
-ga:UseCasePartPage a owl:Class ;
-    rdfs:label "Use case part page"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "A generated page of one part of a use case, such as its outcomes or its stories."@en ;
-    dct:description "A generated page of one part of a use case, such as its outcomes or its stories."@en ;
-    rdfs:subClassOf ga:Page .
-
 ga:StoryPage a owl:Class ;
     rdfs:label "Story page"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The generated page of one story of a use case, with its inputs, outputs, scenarios and query."@en ;
-    dct:description "The generated page of one story of a use case, with its inputs, outputs, scenarios and query."@en ;
+    skos:definition "The generated overview page of one story."@en ;
+    dct:description "The generated overview page of one story."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:OutcomePage a owl:Class ;
+    rdfs:label "Outcome page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The generated overview page of one outcome of a use case or story."@en ;
+    dct:description "The generated overview page of one outcome of a use case or story."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:PersonaPage a owl:Class ;
+    rdfs:label "Persona page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The generated overview page of one persona of a use case or story."@en ;
+    dct:description "The generated overview page of one persona of a use case or story."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:DataElementPage a owl:Class ;
+    rdfs:label "Data element page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The generated overview page of one data element concept."@en ;
+    dct:description "The generated overview page of one data element concept."@en ;
+    rdfs:subClassOf ga:Page .
+
+ga:ObjectPartPage a owl:Class ;
+    rdfs:label "Object part page"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A generated page of one part of a use case, story, outcome, persona or data element, such as the stories of an outcome."@en ;
+    dct:description "A generated page of one part of a use case, story, outcome, persona or data element, such as the stories of an outcome."@en ;
     rdfs:subClassOf ga:Page .

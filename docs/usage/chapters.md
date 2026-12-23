@@ -14,7 +14,7 @@ chapters, always in this order:
 | Chapter | Landing page | Contains |
 | --- | --- | --- |
 | **Documentation** | the home page | the README, guides and every other authored page |
-| **Use cases** | `/uc/` | one page per use case, with everything it owns beneath it, see [use cases as website pages](use-case-trees.md#use-cases-as-website-pages) |
+| **Use cases** | `/uc/` | one page per use case, story, outcome and persona, see [use cases as website pages](use-case-trees.md#use-cases-as-website-pages) |
 | **Code** | `/code/` | what the source code delivers, such as its module tree |
 | **Data** | `/data/` | data and metadata, such as declared data elements |
 | **Spec / Specs** | `/spec/`, or the one edition itself | standalone specifications discovered from OWL ontologies or rendered from [publication definitions](#spec) |
@@ -86,11 +86,11 @@ graph, so a site rendered from an exported graph has the same chapters.
 
 | Chapter | Section | Order | Pages |
 | --- | --- | --- | --- |
-| Use cases | All use cases | 10 | one page per use case, beneath the one it is part of; its parts and stories are reached from it |
+| Use cases | All use cases | 10 | one page per use case, beneath the one it is part of; its parts, stories and outcomes are reached from it |
 | Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
 | Data | Datasets | 10 | one page per data file homed there, see [one home per file](#one-home-per-file) |
-| Data | Data Elements | 20 | one page per declared data element concept |
+| Data | Data Elements | 20 | one page per declared data element concept, at `/data-element/` |
 | Data | Ontologies | 30 | one page per RDF file that declares an `owl:Ontology`, or classes or properties without one |
 | Data | Taxonomies | 40 | one page per RDF file that declares a `skos:ConceptScheme` |
 | Data | Shapes | 50 | one page per RDF file that declares SHACL node or property shapes |

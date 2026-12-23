@@ -1,48 +1,50 @@
 //! Data-element observations organized by their existing RDF identities.
+//! What a website has no room for is left out and named, never a failure.
 use {
     super::query::{
         CONCEPT,
-        DEFINITIONS,
         LABELS,
         {self},
     },
-    anyhow::{Context, Result, ensure},
+    anyhow::{Result, ensure},
     grapharch_core::{dataset::Dataset, view::RevisionView},
     oxrdf::{Literal, NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
 };
 
 const MAX_VALUE_BYTES: usize = 16 * 1024;
-const MAX_FACT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_FACT_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Default)]
-pub(super) struct Graph {
+pub(in super::super) struct Graph {
     /// Bounded by the separate element, edge, and retained-fact budgets.
-    pub(super) elements:   BTreeMap<NamedNode, BTreeMap<NamedNode, bool>>,
-    pub(super) sightings:  BTreeMap<NamedNode, BTreeSet<NamedNode>>,
+    elements:              BTreeSet<NamedNode>,
+    manifestations:        BTreeMap<NamedNode, BTreeSet<NamedNode>>,
+    sightings:             BTreeMap<NamedNode, BTreeSet<NamedNode>>,
     pub(super) unresolved: BTreeMap<NamedNode, BTreeSet<NamedNode>>,
     facts:                 BTreeMap<NamedNode, Facts>,
+    /// What the website has no room for, once for each limit.
+    // bounded: the limits, and the values above MAX_VALUE_BYTES of
+    // MAX_FACTS statements.
+    left_out: BTreeSet<String>,
 }
 
 #[derive(Default)]
 pub(super) struct Facts(BTreeMap<NamedNode, Vec<Term>>);
 
 impl Graph {
-    pub(super) async fn read(
+    pub(in super::super) async fn read(
         dataset: &Dataset,
         view: &RevisionView,
     ) -> Result<Self> {
         let mut graph = Self::default();
         let mut rows = dataset.select(query::elements(view)).await?;
         while let Some(row) = rows.next().await? {
-            ensure!(
-                graph.elements.len() < query::MAX_ELEMENTS,
-                "Data Elements exceeds {} identified concepts",
-                query::MAX_ELEMENTS
-            );
-            graph
-                .elements
-                .insert(named(&row["element"])?.clone(), BTreeMap::new());
+            if graph.elements.len() == query::MAX_ELEMENTS {
+                graph.leave_out("data elements", query::MAX_ELEMENTS);
+                break;
+            }
+            graph.elements.insert(named(&row["element"])?.clone());
         }
         graph.read_edges(dataset, view).await?;
         if !graph.is_empty() {
@@ -51,8 +53,48 @@ impl Graph {
         Ok(graph)
     }
 
-    pub(super) fn is_empty(&self) -> bool {
+    pub(in super::super) fn is_empty(&self) -> bool {
         self.elements.is_empty() && self.unresolved.is_empty()
+    }
+
+    fn leave_out(&mut self, what: &str, limit: usize) {
+        self.left_out.insert(format!(
+            "the website documents the first {limit} {what}, in the order of \
+             their IRIs, and no others"
+        ));
+    }
+
+    /// What the website has no room for, in words.
+    pub(in super::super) fn left_out(&self) -> impl Iterator<Item = &str> {
+        self.left_out.iter().map(String::as_str)
+    }
+
+    /// The declared data elements, in IRI order.
+    pub(in super::super) fn elements(
+        &self,
+    ) -> impl Iterator<Item = &NamedNode> {
+        self.elements.iter()
+    }
+
+    pub(in super::super) fn manifestations(
+        &self,
+        element: &NamedNode,
+    ) -> impl Iterator<Item = &NamedNode> {
+        self.manifestations.get(element).into_iter().flatten()
+    }
+
+    /// Each sighting of `element`, with the manifestation that was seen.
+    pub(in super::super) fn sightings_of(
+        &self,
+        element: &NamedNode,
+    ) -> impl Iterator<Item = (&NamedNode, &NamedNode)> {
+        self.manifestations(element).flat_map(|manifestation| {
+            self.sightings
+                .get(manifestation)
+                .into_iter()
+                .flatten()
+                .map(move |sighting| (manifestation, sighting))
+        })
     }
 
     async fn read_edges(
@@ -63,31 +105,29 @@ impl Graph {
         let mut rows = dataset.select(query::manifestations(view)).await?;
         let mut count = 0;
         while let Some(row) = rows.next().await? {
-            ensure!(
-                count < query::MAX_EDGES,
-                "Data Elements exceeds {} manifestation edges",
-                query::MAX_EDGES
-            );
+            if count == query::MAX_EDGES {
+                self.leave_out(
+                    "links to manifestations of data elements",
+                    query::MAX_EDGES,
+                );
+                break;
+            }
             count += 1;
-            let element = self
-                .elements
-                .get_mut(named(&row["element"])?)
-                .context("manifestation references a missing data element")?;
-            let preferred =
-                row["preferred"] == Term::Literal(Literal::from(true));
-            let entry = element
-                .entry(named(&row["manifestation"])?.clone())
-                .or_default();
-            *entry |= preferred;
+            let element = named(&row["element"])?;
+            if self.elements.contains(element) {
+                self.manifestations
+                    .entry(element.clone())
+                    .or_default()
+                    .insert(named(&row["manifestation"])?.clone());
+            }
         }
         let mut rows = dataset.select(query::sightings(view)).await?;
         let mut count = 0;
         while let Some(row) = rows.next().await? {
-            ensure!(
-                count < query::MAX_EDGES,
-                "Data Elements exceeds {} sighting edges",
-                query::MAX_EDGES
-            );
+            if count == query::MAX_EDGES {
+                self.leave_out("sightings of data elements", query::MAX_EDGES);
+                break;
+            }
             count += 1;
             let sightings =
                 if row["resolved"] == Term::Literal(Literal::from(true)) {
@@ -112,11 +152,13 @@ impl Graph {
         let mut count = 0;
         let mut bytes = 0;
         while let Some(row) = rows.next().await? {
-            ensure!(
-                count < query::MAX_FACTS,
-                "Data Elements exceeds {} retained facts",
-                query::MAX_FACTS
-            );
+            if count == query::MAX_FACTS {
+                self.leave_out(
+                    "statements about data elements",
+                    query::MAX_FACTS,
+                );
+                break;
+            }
             count += 1;
             let subject = named(&row["subject"])?;
             let predicate = named(&row["predicate"])?;
@@ -135,16 +177,24 @@ impl Graph {
                     )
                 },
             };
-            ensure!(
-                value_bytes <= MAX_VALUE_BYTES,
-                "data element value exceeds {MAX_VALUE_BYTES} bytes"
-            );
+            if value_bytes > MAX_VALUE_BYTES {
+                self.left_out.insert(format!(
+                    "a value of {} of {} is not shown among its evidence: it \
+                     has {value_bytes} bytes, and {MAX_VALUE_BYTES} fit",
+                    predicate.as_str(),
+                    subject.as_str()
+                ));
+                continue;
+            }
             bytes +=
                 subject.as_str().len() + predicate.as_str().len() + value_bytes;
-            ensure!(
-                bytes <= MAX_FACT_BYTES,
-                "Data Elements exceeds {MAX_FACT_BYTES} retained fact bytes"
-            );
+            if bytes > MAX_FACT_BYTES {
+                self.leave_out(
+                    "bytes of statements about data elements",
+                    MAX_FACT_BYTES,
+                );
+                break;
+            }
             self.facts
                 .entry(subject.clone())
                 .or_default()
@@ -176,24 +226,6 @@ impl Graph {
         self.facts
             .get(resource)
             .and_then(|facts| facts.text(&LABELS))
-    }
-
-    pub(super) fn title<'a>(&'a self, element: &'a NamedNode) -> &'a str {
-        self.label_if_present(element)
-            .or_else(|| {
-                self.elements
-                    .get(element)?
-                    .iter()
-                    .filter(|(_, preferred)| **preferred)
-                    .find_map(|(term, _)| self.label_if_present(term))
-            })
-            .unwrap_or_else(|| element.as_str())
-    }
-
-    pub(super) fn definition(&self, element: &NamedNode) -> Option<&str> {
-        self.facts
-            .get(element)
-            .and_then(|facts| facts.text(&DEFINITIONS))
     }
 
     pub(super) fn facts(&self, resource: &NamedNode) -> &Facts {

@@ -20,6 +20,17 @@ pub(super) fn summary(text: &str) -> String { shortened(text, 240) }
 /// The first paragraph of a plain description, cut between words when it has
 /// more than `longest` characters.
 pub(super) fn shortened(text: &str, longest: usize) -> String {
+    let (words, cut) = first_words(text, longest);
+    let mut words = cell(&words);
+    if cut {
+        words.push('…');
+    }
+    words
+}
+
+/// The words of the first paragraph of a plain text, at most `longest`
+/// characters of them, and whether it has more.
+pub(super) fn first_words(text: &str, longest: usize) -> (String, bool) {
     let first = text
         .trim()
         .split("\n\n")
@@ -29,11 +40,11 @@ pub(super) fn shortened(text: &str, longest: usize) -> String {
         .collect::<Vec<_>>() // bounded: one literal.
         .join(" ");
     if first.chars().count() <= longest {
-        return cell(&first);
+        return (first, false);
     }
-    let short: String = first.chars().take(longest).collect();
-    let end = short.rfind(' ').unwrap_or(short.len());
-    format!("{}…", cell(&short[..end]))
+    let mut short: String = first.chars().take(longest).collect();
+    short.truncate(short.rfind(' ').unwrap_or(short.len()));
+    (short, true)
 }
 
 /// The words of the first paragraph of a Markdown text that has any.

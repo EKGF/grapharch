@@ -160,7 +160,9 @@ impl TargetPlanner {
             scope_snapshot: &scope_snapshot,
             scope_plan:     &scope_plan,
             plan:           &plan,
-            orders:         self.fragment_orders(&view).await?,
+            orders:         self
+                .fragment_orders(&view, &profile, &scope_snapshot, &scope_plan)
+                .await?,
             documented:     self
                 .documented_subjects(
                     &view,
@@ -468,21 +470,44 @@ impl TargetPlanner {
         Ok(result)
     }
 
+    /// The order of each fragment that a component of the profile has and
+    /// the scope selects. A repository has many more, one for each subject
+    /// of its RDF files, which say nothing about what this target may hold.
     async fn fragment_orders(
         &self,
         view: &RevisionView,
+        profile: &NamedNode,
+        scope_snapshot: &NamedNode,
+        scope_plan: &NamedNode,
     ) -> Result<HashMap<NamedNode, u32>> {
-        let fragments = view.pattern(
-            &format!("?fragment <{RDF_TYPE}> {}", term("Fragment")),
+        let placements = view.pattern(
+            &format!("{profile} {} ?placement", term("placement")),
             0,
         );
+        let components = view.pattern(
+            &format!("?placement {} ?component", term("component")),
+            1,
+        );
+        let fragments = view.pattern(
+            &format!("?component {} ?fragment", term("fragment")),
+            2,
+        );
+        let subjects = view.pattern(
+            &format!("?fragment {} ?subject", term("subject")),
+            3,
+        );
+        let scope = Dataset::logical_pattern(
+            scope_snapshot,
+            &format!("{scope_plan} {} ?subject", term("member")),
+            4,
+        );
         let order =
-            view.pattern(&format!("?fragment {} ?value", term("order")), 1);
+            view.pattern(&format!("?fragment {} ?value", term("order")), 5);
         let mut rows = self
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?fragment ?value WHERE {{ {fragments} \
-                 {order} }}"
+                "SELECT DISTINCT ?fragment ?value WHERE {{ {placements} \
+                 {components} {fragments} {subjects} {scope} {order} }}"
             ))
             .await?;
         let mut result = HashMap::new();

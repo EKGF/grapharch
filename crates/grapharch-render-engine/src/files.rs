@@ -455,8 +455,7 @@ impl<'a> Tree<'a> {
         for entry in filesystem.read_dir(directory)? {
             *visited += 1;
             ensure!(
-                *visited <=
-                    grapharch_core::family_limits::PUBLICATION_FILES * 2,
+                *visited <= super::artifact_budget::FILESYSTEM_ENTRIES,
                 "publication output exceeds filesystem-entry budget"
             );
             let entry = entry?;

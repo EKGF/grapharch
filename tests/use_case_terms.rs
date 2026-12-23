@@ -68,26 +68,26 @@ async fn use_cases_have_what_the_current_terms_state() -> Result<()> {
     let built = harbour(&[]).await?;
     let site = built.site();
     // Involvement and outcome relationships are stated on their own nodes.
-    let personas = page(&site, "uc/use-case/customs-clearance/personas");
+    let personas = page(&site, "uc/use-case/customs-clearance/-/personas");
     let named: Vec<String> = table(&personas)
         .into_iter()
         .map(|(row, _)| row[0].clone())
         .collect();
     assert_eq!(named, ["Broker", "Customs officer"]);
-    let outcomes = page(&site, "uc/use-case/customs-clearance/outcomes");
+    let outcomes = page(&site, "uc/use-case/customs-clearance/-/outcomes");
     assert!(
         texts(&outcomes, "main article")
             .join(" ")
             .contains("No vessel waits for a berth")
     );
     // A use case that owns a persona is not thereby one that involves it.
-    let owned = page(&site, "uc/area/operations/personas");
+    let owned = page(&site, "uc/area/operations/-/personas");
     let (row, _) = &table(&owned)[0];
     assert_eq!(
         (row[0].as_str(), row[2].as_str()),
         ("Stevedore", "—")
     );
-    let quality = page(&site, "uc/area/operations/quality");
+    let quality = page(&site, "uc/area/operations/-/quality");
     let involved = table(&quality)
         .into_iter()
         .find(|(row, _)| row[0] == "Involves a persona")
@@ -95,14 +95,20 @@ async fn use_cases_have_what_the_current_terms_state() -> Result<()> {
         .0;
     assert_eq!(involved[2], "0/1");
     // The input is a usage of a concept, required by its own statement.
-    let story = page(
-        &site,
-        "uc/service/planning/stories/list-free-berths",
-    );
-    assert_eq!(table(&story)[0].0, ["Vessel name", "Yes"]);
-    let text = texts(&story, "main article").join(" ");
+    let story = "story/planning/list-free-berths";
+    let inputs = page(&site, &format!("{story}/-/inputs"));
+    assert_eq!(table(&inputs)[0].0, ["Vessel name", "Yes"]);
+    // Whether an output is needed is not a question.
+    let outputs = page(&site, &format!("{story}/-/outputs"));
+    assert_eq!(texts(&outputs, "main th"), [
+        "Data element",
+        "Description"
+    ]);
+    let text = texts(&page(&site, story), "main article").join(" ");
     assert!(text.contains("Provided by Quay office"), "{text}");
     assert!(text.contains("Status Pilot"), "{text}");
+    let scenarios = page(&site, &format!("{story}/-/scenarios"));
+    let text = texts(&scenarios, "main article").join(" ");
     assert!(text.contains("Berth name is North 3"), "{text}");
     let issues = issues(&site);
     assert!(
@@ -244,15 +250,15 @@ h:tugs-after rdfs:label \"Tugs after\" .\n",
         "{text}"
     );
     // What is stated in the wrong place has no effect.
-    let story = page(&site, "uc/use-case/tugs/stories/book-a-tug");
+    let story = page(&site, "story/tugs/book-a-tug");
     let shown = texts(&story, "main article").join(" ");
     for absent in ["Move a vessel", "Provided by", "Status"] {
         assert!(!shown.contains(absent), "{absent}: {shown}");
     }
-    assert!(!site.join("uc/use-case/tugs/lifecycle").exists());
-    assert!(!site.join("uc/use-case/tugs/dependencies").exists());
+    assert!(!site.join("uc/use-case/tugs/-/lifecycle").exists());
+    assert!(!site.join("uc/use-case/tugs/-/dependencies").exists());
     // A state before or after the request depends on its dataset.
-    let datasets = page(&site, "uc/use-case/tugs/datasets");
+    let datasets = page(&site, "uc/use-case/tugs/-/datasets");
     let named: Vec<String> = table(&datasets)
         .into_iter()
         .map(|(row, _)| row[0].clone())
@@ -279,15 +285,15 @@ h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
             .map(|(row, _)| row[0].clone())
             .collect()
     };
-    assert_eq!(named("uc/use-case/tugs/dependencies"), [
+    assert_eq!(named("uc/use-case/tugs/-/dependencies"), [
         "Berth management"
     ]);
     // Tugs, which it uses, and customs, which uses it.
-    assert_eq!(named("uc/area/berths/dependencies"), [
+    assert_eq!(named("uc/area/berths/-/dependencies"), [
         "Tugs",
         "Customs Clearance"
     ]);
-    let story = page(&site, "uc/use-case/tugs/stories/book-a-tug");
+    let story = page(&site, "story/tugs/book-a-tug");
     let shown = texts(&story, "main article").join(" ");
     assert!(
         shown.contains("Provided by Move a vessel"),
@@ -335,8 +341,19 @@ fn checkout(home: &str) -> Result<(tempfile::TempDir, PathBuf)> {
         &source,
         "docs/tree/moor/index.ttl",
         &format!(
-            "{PREFIXES}h:moor a story:Story ; rdfs:label \"Moor\" ;
-  story:partOfUseCase h:harbour .\n"
+            "{PREFIXES}@prefix by: \
+             <https://ekgf.org/ontology/specification-by-example#> .
+h:moor a story:Story ; rdfs:label \"Moor\" ;
+  story:partOfUseCase h:harbour ; by:hasScenario [ a by:Scenario ;
+    rdfs:label \"At high water\" ; by:given [ by:dataset h:tides ] ] .\n"
+        ),
+    );
+    write(
+        &source,
+        "docs/tree/tides.ttl",
+        &format!(
+            "{PREFIXES}@prefix dcat: <http://www.w3.org/ns/dcat#> .
+h:tides a dcat:Dataset ; rdfs:label \"Tides\" .\n"
         ),
     );
     write(
@@ -416,7 +433,7 @@ async fn a_link_to_a_claimed_file_leads_to_the_page_that_shows_it() -> Result<()
     };
     assert_eq!(to("The harbour"), HARBOUR);
     assert_eq!(to("its plan"), format!("{HARBOUR}#tide-plan"));
-    assert_eq!(to("mooring"), format!("{HARBOUR}stories/moor/"));
+    assert_eq!(to("mooring"), "story/harbour/moor/");
     let crane = to("a crane");
     assert!(crane.ends_with("/docs/crane.step"), "{crane}");
     let harbour = page(&site, HARBOUR);
@@ -428,7 +445,7 @@ async fn a_link_to_a_claimed_file_leads_to_the_page_that_shows_it() -> Result<()
     );
     // The files a use case page lists are links into the documentation
     // directory of the repository.
-    let ownership = page(&site, &format!("{HARBOUR}ownership"));
+    let ownership = page(&site, &format!("{HARBOUR}-/ownership"));
     assert!(
         hrefs(&ownership).iter().any(|(_, href)| {
             href.starts_with("https://github.com/example/harbour/blob/") &&
@@ -437,6 +454,19 @@ async fn a_link_to_a_claimed_file_leads_to_the_page_that_shows_it() -> Result<()
         "{:?}",
         hrefs(&ownership)
     );
+    // A dataset is its file.
+    for route in [
+        "story/harbour/moor/-/scenarios".to_owned(),
+        format!("{HARBOUR}-/datasets"),
+    ] {
+        let links = hrefs(&page(&site, &route));
+        assert!(
+            links.iter().any(|(text, href)| {
+                text == "Tides" && href.ends_with("/docs/tree/tides.ttl")
+            }),
+            "{route}: {links:?}"
+        );
+    }
     Ok(())
 }
 

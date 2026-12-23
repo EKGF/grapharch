@@ -14,3 +14,13 @@ pub const COLLECTOR_USES: usize = 64;
 pub const FLETCHER_MAX_SOURCE: usize = 128 * 1024;
 /// Maximum generated code-reference pages of one project.
 pub const CODE_MAX_PAGES: usize = 8192;
+/// Most generated pages of the use cases of one project and of their
+/// stories, outcomes, personas and data elements before the parts of each
+/// share a page.
+pub const OBJECT_MAX_PAGES: usize = 8192;
+/// Room for the other generated pages of one website, such as those of
+/// datasets, schemas and specifications.
+pub const OTHER_MAX_PAGES: usize = 2048;
+/// Maximum pages of one website: authored, code, use case and other pages.
+pub const WEBSITE_MAX_PAGES: usize =
+    256 + CODE_MAX_PAGES + OBJECT_MAX_PAGES + OTHER_MAX_PAGES;

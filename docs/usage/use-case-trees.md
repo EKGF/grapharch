@@ -81,6 +81,10 @@ The pages read the terms the EKGF ontologies have now:
 | who a story is for | `story:playedBy` |
 | a persona a use case involves | `persona:involvedInUseCase`, or a `persona:UseCaseInvolvement` |
 | a persona a use case owns | `persona:partOfUseCase` |
+| the kind of an outcome | `outcome:stereotype` |
+| the use case's own words on how it contributes to an outcome | `outcome:contributionDescription` on the `outcome:OutcomeRelationship` |
+| a broader persona, and what a persona is accountable for | `persona:isSubPersonaOf`, `persona:accountability` |
+| the concept set of a data element | `concept:inConceptSet` |
 | outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or `story:contributesTo` |
 | inputs and outputs of a story | `story:hasInputConcept` and `story:hasOutputConcept`, each a usage that names its data element with `concept:hasConcept`; an input is optional unless it states `story:isMandatory true` |
 | a data element a use case uses | `concept:usedInUseCase` |
@@ -104,13 +108,24 @@ on the story, and does not make one use case depend on another.
 | --- | --- |
 | all use cases, as a table | `/uc/` |
 | a use case | `/uc/<stereotype>/<use-case>/` |
-| one part of it | `/uc/<stereotype>/<use-case>/outcomes/` |
-| a story, with its query | `/uc/<stereotype>/<use-case>/stories/<story>/` |
+| a story | `/story/<use-case>/<story>/`, with the use case it is part of |
+| an outcome | `/outcome/<stereotype>/<outcome>/`, or `/outcome/<outcome>/` without a stereotype |
+| a persona | `/persona/<persona>/` |
+| a data element | `/data-element/<data-element>/` |
+| one part of any of them | its own route followed by `-/<part>/`, such as `/uc/<stereotype>/<use-case>/-/outcomes/` |
 
 Each name is the `annotation:slug`, or is made from the label when there is
 none, or else from the name in the IRI. A use case without a stereotype is
-beneath `/uc/use-case/`. When two use cases have the same stereotype and slug,
-the second one, in the order of their IRIs, gets a suffix made from its IRI.
+beneath `/uc/use-case/`. When two things want the same route, the second one,
+in the order of their IRIs, gets a suffix made from its IRI.
+
+**Outcomes** are beneath their `outcome:stereotype`, such as `/outcome/goal/`
+or `/outcome/benefit/`. Define your own stereotypes as instances of
+`outcome:OutcomeStereoType`, in any file. An outcome without a stereotype, or
+with one whose slug is `outcome`, is directly beneath `/outcome/`. Outcomes of
+different use cases often have the same name: then each one that belongs to a
+single use case has the slug of that use case in front, such as
+`/outcome/benefit/know-your-customer-cost-reduction/`.
 
 ### What a page shows
 
@@ -120,25 +135,63 @@ its number of stories, if any use case has stories. The description is the
 same as
 [in the PDF](#in-the-pdf), and shorter.
 
-Every page of a use case has the same rail: Overview, Lifecycle, Outcomes,
-Personas, Stories, Scenarios, Data Elements, Workflows, Datasets, Ownership,
-Profiles, Dependencies and Quality, each with its number. A part with nothing
-in it shows 0 and has no page. The rail is a column beside the content in a
-wide window and a strip that scrolls sideways in a narrow one, with an arrow
-on each side where more parts follow.
+Use cases, stories, outcomes, personas and data elements have pages with the
+same layout: a title with the kind of thing it is, a short description, and a
+rail with its parts, each with its number. Every part has a page of its own. A
+part with nothing in it shows 0 and has no page. The rail is a column beside
+the content in a wide window and a strip that scrolls sideways in a narrow
+one, with an arrow on each side where more parts follow. Wherever a page names
+one of these things, the name is a link to its page.
 
-The overview draws the use case's place in the tree: its ancestors, its
+| Kind | Parts after the overview |
+| --- | --- |
+| use case | Lifecycle, Outcomes, Personas, Stories, Scenarios, Data Elements, Workflows, Datasets, Ownership, Profiles, Dependencies, Quality |
+| story | Lifecycle, Personas, Outcomes, Inputs, Outputs, Scenarios, Query, Dependencies, Files, Quality |
+| outcome | Use Cases, Stories, Personas, Data Elements |
+| persona | Use Cases, Stories, Outcomes, Data Elements |
+| data element | Use Cases, Stories, Concept Sets, Manifestations, Sightings |
+
+An outcome or a persona has a page when a use case or a story names it, also
+when it is a blank node: its address then comes from its label or description,
+and is the same in every build of the same files. A data
+element has one when a file declares it as a `concept:DataElementConcept`,
+also in a website without use cases or without their chapter. The personas and
+data elements of an outcome are those of the stories that contribute to it.
+
+The overview of a use case draws its place in the tree: its ancestors, its
 siblings, and two levels beneath it, each a link. At most 12 siblings, 10
 children and 6 use cases beneath each child are drawn, and at most 6
 ancestors; a **+N more** link leads to the page that lists them all.
 
-The sidebar lists every use case with its stereotype and the number of use
-cases directly beneath it.
+The sidebar lists the use cases with their stereotype and the number of use
+cases directly beneath each. Of more than 256 things beneath one another it
+shows 100 around the current one, and **All N** leads to the page that lists
+them all. On the page of a story, or of an outcome that one
+use case has, that use case is the current one, and so is the use case that a
+persona belongs to. Outcomes and personas that several use cases share are
+directly beneath **Use cases**, and data elements beneath **Data**.
 
-**Lifecycle** appears with a number of states only when the use case states
-its current one. **Quality** counts checks that the
+A dataset in a scenario is a link to the file that describes it as a
+`dcat:Dataset`, when a use case claims that file and the repository is known.
+
+**Lifecycle** appears with a number of states only when the use case or story
+states its current one. **Quality** counts checks that the
 RDF answers, such as whether each story names a persona or has a query. It is
 not a judgement of the content.
+
+A page you wrote yourself keeps its address. When `persona/analyst.md` is in
+the project, the persona Analyst is published at another address, such as
+`/persona/analyst-3f2a1b/`; every link leads there, and an issue names your
+file. The same holds for a file at the address of one of its sections, and for
+the lists of all use cases and all data elements.
+
+A website has room for 8,192 of these pages, or fewer when its other pages
+leave less room. In a project with more, the parts of its data elements are
+together on the page of each data element, and then those of its outcomes, its
+personas, its stories and its use cases, until the pages fit. The entries of
+the rail then lead to the sections of that page. When one page each is still
+too many, the last things of the largest kind have none. They are named
+without a link, and an issue counts them.
 
 ### In the PDF
 
@@ -164,15 +217,20 @@ None of these stops the build.
 | --- | --- |
 | `use-case-without-description`, `story-without-description` | it has no description, or one that only says to-do |
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
-| `use-case-unknown-stereotype` | no collected file describes the stereotype, so its name is made from its IRI |
+| `use-case-unknown-stereotype` | no collected file describes the stereotype of a use case or an outcome, so its name is made from its IRI |
+| `use-case-parts-on-one-page` | the website has no room for a page for each part of this kind of thing |
+| `use-case-page-too-long` | the end of a page is left out, because the page is longer than 256 KiB of Markdown, or a list of everything than 1 MiB |
+| `use-case-pages-left-out` | the website has no room for a page for each thing of this kind, or for more facts; the message counts what is left out |
+| `use-case-address-taken` | a page you wrote has the address of this thing or of one of its parts, so the thing has another one |
+| `data-elements-left-out` | the website has no room for every data element, or for a long value |
 | `use-case-retired-term` | a file uses terms the EKGF ontologies no longer have, or have in another place; the issue names each one's replacement |
-| `use-case-slug-collision` | another use case or story has the same route |
+| `use-case-slug-collision` | another use case, story, outcome, persona or data element has the same route |
 | `use-case-unknown-parent` | it is part of something no collected file defines |
 | `use-case-parent-cycle`, `use-case-several-parents` | one parent is used, so that the tree stays a tree |
 | `use-case-unknown-dependency` | it is used in something no collected file defines |
 | `use-case-without-label` | its name is made from its IRI |
 | `story-without-use-case`, `story-unknown-use-case` | the story has no page, or not in every use case it names |
-| `story-several-use-cases` | it is part of more than one use case; its page is beneath the first |
+| `story-several-use-cases` | it is part of more than one use case; its page is shown in the first |
 | `use-case-document-link` | a link in an embedded text leads to no page or file |
 | `use-case-query-missing` | an implementation names a file that is not there |
 | `use-case-query-unbound` | no implementation names this query |

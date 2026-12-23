@@ -1,26 +1,29 @@
 //! Everything the use case pages read, loaded once from a pinned revision.
 use {
-    super::vocabulary::{
-        BUSINESS_TERM,
-        CLASSES,
-        DESCRIPTIONS,
-        LABELS,
-        MANIFESTATION,
-        PREFERRED_MANIFESTATION,
-        PROPERTIES,
-        QUERY_TEXT,
-        RDF_TYPE,
-        SLUG,
-        SUBTITLE,
+    super::{
+        text::first_words,
+        vocabulary::{
+            BUSINESS_TERM,
+            CLASSES,
+            DESCRIPTIONS,
+            LABELS,
+            MANIFESTATION,
+            PREFERRED_MANIFESTATION,
+            PROPERTIES,
+            QUERY_TEXT,
+            RDF_TYPE,
+            SLUG,
+            SUBTITLE,
+        },
     },
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, bail},
     grapharch_core::{MARKDOWN_DESCRIPTION, view::RevisionView},
     oxrdf::{Literal, NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
 };
 
 /// Most statements about use cases one website documents.
-const MAX_FACTS: usize = 1_000_000;
+pub(super) const MAX_FACTS: usize = 1_000_000;
 /// Resources whose texts one query reads.
 const BATCH: usize = 256;
 /// Deepest anonymous value that is compared by its content.
@@ -32,11 +35,13 @@ type Properties = BTreeMap<String, Vec<Term>>;
 #[derive(Default)]
 pub(super) struct Facts {
     // bounded: MAX_FACTS statements in both directions.
-    subjects: BTreeMap<NamedNode, Properties>,
-    inverse:  BTreeMap<NamedNode, BTreeMap<String, Vec<NamedNode>>>,
+    subjects:        BTreeMap<NamedNode, Properties>,
+    inverse:         BTreeMap<NamedNode, BTreeMap<String, Vec<NamedNode>>>,
     /// The implementations that state their query text.
-    queries:  BTreeSet<NamedNode>,
-    count:    usize,
+    queries:         BTreeSet<NamedNode>,
+    count:           usize,
+    /// Whether statements beyond [`MAX_FACTS`] were left out.
+    pub(super) full: bool,
 }
 
 impl Facts {
@@ -49,13 +54,7 @@ impl Facts {
                 .collect::<Vec<_>>()
                 .join(" ")
         };
-        facts
-            .load(
-                view,
-                &format!("VALUES ?p {{ {} }}", list(PROPERTIES)),
-                "?s ?p ?o",
-            )
-            .await?;
+        // What there is comes first: there may be no room for everything.
         facts
             .load(
                 view,
@@ -64,6 +63,13 @@ impl Facts {
                     list(&CLASSES)
                 ),
                 &format!("?s <{RDF_TYPE}> ?o"),
+            )
+            .await?;
+        facts
+            .load(
+                view,
+                &format!("VALUES ?p {{ {} }}", list(PROPERTIES)),
+                "?s ?p ?o",
             )
             .await?;
         let mut named: BTreeSet<NamedNode> =
@@ -128,11 +134,11 @@ impl Facts {
             else {
                 bail!("use case facts must have IRI subjects")
             };
+            if self.count == MAX_FACTS {
+                self.full = true;
+                break;
+            }
             self.count += 1;
-            ensure!(
-                self.count <= MAX_FACTS,
-                "the use cases state more than {MAX_FACTS} facts"
-            );
             let object = row["o"].clone();
             if let Term::NamedNode(object) = &object {
                 self.inverse
@@ -175,6 +181,16 @@ impl Facts {
         }
         for values in self.inverse.values_mut().flat_map(BTreeMap::values_mut) {
             values.sort();
+        }
+    }
+
+    /// What identifies `node` in every build: its IRI, or what a blank node
+    /// says.
+    pub(super) fn identity(&self, node: &NamedNode) -> String {
+        if anonymous(node) {
+            self.canonical(node, 0)
+        } else {
+            node.as_str().to_owned()
         }
     }
 
@@ -299,36 +315,48 @@ impl Facts {
         self.first(subject, &LABELS).map(str::trim)
     }
 
-    /// The label, else a readable form of the IRI's last part.
+    /// The label, else the one of the term that names a concept.
+    pub(super) fn named(&self, subject: &NamedNode) -> Option<String> {
+        self.label(subject)
+            .or_else(|| {
+                [BUSINESS_TERM, PREFERRED_MANIFESTATION, MANIFESTATION]
+                    .iter()
+                    .find_map(|property| {
+                        self.nodes(subject, property)
+                            .find_map(|term| self.label(term))
+                    })
+            })
+            .map(|label| label.split_whitespace().collect::<Vec<_>>().join(" "))
+    }
+
+    /// The name, else a readable form of the IRI's last part.
     pub(super) fn title(&self, subject: &NamedNode) -> String {
-        // A concept is named by its term.
-        let term = || {
-            [BUSINESS_TERM, PREFERRED_MANIFESTATION, MANIFESTATION]
-                .iter()
-                .find_map(|property| {
-                    self.nodes(subject, property)
-                        .find_map(|term| self.label(term))
-                })
-        };
-        self.label(subject).or_else(term).map_or_else(
-            || {
-                if let Some(slug) = self.text(subject, SLUG) {
-                    return slug.replace(['-', '_'], " ");
-                }
-                let iri = subject.as_str();
-                let local = iri
-                    .rsplit(['#', '/', ':'])
-                    .find(|part| !part.is_empty())
-                    .unwrap_or(iri);
-                // An identifier is not words.
-                if local.contains(|c: char| c.is_ascii_digit()) {
-                    local.to_owned()
-                } else {
-                    local.replace(['-', '_'], " ")
-                }
-            },
-            |label| label.split_whitespace().collect::<Vec<_>>().join(" "),
-        )
+        self.named(subject).unwrap_or_else(|| {
+            if let Some(slug) = self.text(subject, SLUG) {
+                return slug.replace(['-', '_'], " ");
+            }
+            // The identity of a blank node is not in its source.
+            if anonymous(subject) {
+                return self.description(subject).map_or_else(
+                    || "Unnamed".to_owned(),
+                    |text| {
+                        let (words, cut) = first_words(text, 60);
+                        if cut { format!("{words}…") } else { words }
+                    },
+                );
+            }
+            let iri = subject.as_str();
+            let local = iri
+                .rsplit(['#', '/', ':'])
+                .find(|part| !part.is_empty())
+                .unwrap_or(iri);
+            // An identifier is not words.
+            if local.contains(|c: char| c.is_ascii_digit()) {
+                local.to_owned()
+            } else {
+                local.replace(['-', '_'], " ")
+            }
+        })
     }
 
     pub(super) fn subtitle(&self, subject: &NamedNode) -> Option<&str> {
@@ -340,7 +368,17 @@ impl Facts {
         self.text(subject, MARKDOWN_DESCRIPTION)
     }
 
-    /// The plain description, if any.
+    /// Every plain description, best first.
+    pub(super) fn descriptions(
+        &self,
+        subject: &NamedNode,
+    ) -> impl Iterator<Item = &str> {
+        DESCRIPTIONS
+            .iter()
+            .filter_map(|property| self.text(subject, property))
+    }
+
+    /// The best plain description, if any.
     pub(super) fn description(&self, subject: &NamedNode) -> Option<&str> {
         self.first(subject, &DESCRIPTIONS)
     }

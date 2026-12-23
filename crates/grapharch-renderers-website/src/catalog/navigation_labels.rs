@@ -18,6 +18,9 @@ impl Page {
     /// Whether the page appears in the sidebar.
     pub(super) fn listed(&self) -> bool { !self.asset && !self.hidden }
 
+    /// Whether search finds the page.
+    pub(crate) fn searched(&self) -> bool { self.listed() && !self.noindex }
+
     fn qualified(&self, qualifier: Qualifier) -> String {
         let suffix = match qualifier {
             Qualifier::Directory => {

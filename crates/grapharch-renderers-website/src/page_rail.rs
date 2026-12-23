@@ -1,11 +1,19 @@
 //! The rail of a page: the list of parts of the thing it is about, which
 //! every page of that thing shows.
 use {
-    super::catalog::{Catalog, Page},
-    anyhow::{Result, bail, ensure},
+    super::{
+        catalog::{Catalog, Page},
+        chapters::Chapters,
+        markdown::Heading,
+    },
+    anyhow::{Result, ensure},
+    grapharch_core::{
+        dataset::Rows,
+        namespace::{NAMESPACE, term},
+    },
     grapharch_render_engine::{markup::html_escape as esc, model::Plan},
     oxrdf::{NamedNode, Term},
-    std::cmp::Ordering,
+    std::collections::BTreeMap,
 };
 
 /// Most entries of one rail.
@@ -17,107 +25,173 @@ pub(super) const CSS: &str = include_str!("page_rail.css");
 /// Brings the current entry of a scrolling rail or tree into view.
 const SCRIPT: &str = include_str!("page_rail.js");
 
+const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+
 /// One entry of a rail.
+#[derive(Default)]
 struct Entry {
-    order:   u32,
-    label:   String,
-    count:   Option<String>,
-    note:    Option<String>,
-    /// The website-relative route of the entry's page, when the website
-    /// has one.
-    route:   Option<String>,
-    current: bool,
+    order: u32,
+    label: String,
+    count: Option<String>,
+    note:  Option<String>,
+    /// The page of the entry, which the website may not have.
+    page:  Option<String>,
 }
 
-/// The `rdfs:label` of a rail or entry, which both must have.
-async fn label(plan: &Plan, iri: &NamedNode) -> Result<String> {
-    let property =
-        NamedNode::new_unchecked("http://www.w3.org/2000/01/rdf-schema#label");
-    match plan.source.optional_by(iri, &property).await? {
-        Some(Term::Literal(label)) => Ok(label.value().to_owned()),
-        _ => bail!("{iri} of a page rail has no label"),
+impl Entry {
+    fn state(&mut self, property: &str, value: &Term) {
+        let text = match value {
+            Term::Literal(value) => value.value(),
+            Term::NamedNode(value) => value.as_str(),
+            _ => return,
+        };
+        match property.strip_prefix(NAMESPACE).unwrap_or(property) {
+            LABEL => text.clone_into(&mut self.label),
+            "sectionOrder" => self.order = text.parse().unwrap_or(u32::MAX),
+            "entryCount" => self.count = Some(text.to_owned()),
+            "entryNote" => self.note = Some(text.to_owned()),
+            "entryPage" => self.page = Some(text.to_owned()),
+            _ => {},
+        }
     }
 }
 
-pub(super) struct PageRail {
+/// The parts of one thing.
+struct Rail {
     label:   String,
-    badge:   Option<String>,
-    entries: Vec<Entry>, // bounded: MAX_ENTRIES.
+    /// The entries in order, by IRI.
+    entries: Vec<(String, Entry)>, // bounded: MAX_ENTRIES.
 }
 
-impl PageRail {
-    /// The rail `page` shows, or `None`.
-    pub(super) async fn read(
-        plan: &Plan,
-        page: &NamedNode,
-        catalog: &Catalog,
-    ) -> Result<Option<Self>> {
-        let Some(Term::NamedNode(rail)) =
-            plan.source.optional(page, "pageRail").await?
-        else {
-            return Ok(None);
-        };
-        let text = |term: Option<Term>| {
-            match term {
-                Some(Term::Literal(value)) => Some(value.value().to_owned()),
-                _ => None,
-            }
-        };
-        let current = plan.source.optional(page, "currentRailEntry").await?;
-        let mut iris = Vec::new(); // bounded: MAX_ENTRIES.
-        let mut rows = plan.source.objects(&rail, "railEntry").await?;
-        while let Some(row) = rows.next().await? {
-            if let Term::NamedNode(entry) = &row["value"] {
-                iris.push(entry.clone());
-            }
-            ensure!(
-                iris.len() <= MAX_ENTRIES,
-                "page rail {rail} has more than {MAX_ENTRIES} entries"
-            );
+/// What one page shows of a rail.
+struct Place {
+    rail:    String,
+    current: Option<String>,
+    badge:   Option<String>,
+}
+
+/// The rails of a website, read once: every page of a thing shows the same.
+#[derive(Default)]
+pub(super) struct Rails {
+    // bounded: one per thing with pages, each with MAX_ENTRIES at most.
+    rails: BTreeMap<String, Rail>,
+    // bounded: the selected website page budget.
+    pages: BTreeMap<String, Place>,
+}
+
+impl Rails {
+    pub(super) async fn read(plan: &Plan) -> Result<Self> {
+        let mut rails = Self::default();
+        let mut current = Chapters::values(plan, "currentRailEntry").await?;
+        let mut badges = Chapters::values(plan, "titleBadge").await?;
+        for (page, rail) in Chapters::values(plan, "pageRail").await? {
+            let current = current.remove(&page);
+            let badge = badges.remove(&page);
+            rails.pages.insert(page, Place { rail, current, badge });
         }
-        let mut entries = Vec::new(); // bounded: MAX_ENTRIES.
-        for iri in iris {
-            let target = plan.source.optional(&iri, "entryPage").await?;
-            entries.push(Entry {
-                order:   text(
-                    plan.source.optional(&iri, "sectionOrder").await?,
-                )
-                .and_then(|order| order.parse().ok())
-                .unwrap_or(u32::MAX),
-                label:   label(plan, &iri).await?,
-                count:   text(plan.source.optional(&iri, "entryCount").await?),
-                note:    text(plan.source.optional(&iri, "entryNote").await?),
-                route:   match target {
-                    Some(Term::NamedNode(target)) => {
-                        catalog
-                            .pages
-                            .get(target.as_str())
-                            .map(|page| page.route.clone())
-                    },
-                    _ => None,
+        if rails.pages.is_empty() {
+            return Ok(rails);
+        }
+        let mut entries: BTreeMap<String, Entry> = BTreeMap::new(); // bounded: see `Rails::rails`.
+        let mut rows = Self::statements(plan, "RailEntry").await?;
+        while let Some(row) = rows.next().await? {
+            if let (Term::NamedNode(entry), Term::NamedNode(property)) =
+                (&row["subject"], &row["property"])
+            {
+                entries
+                    .entry(entry.as_str().to_owned())
+                    .or_default()
+                    .state(property.as_str(), &row["value"]);
+            }
+        }
+        let mut rows = Self::statements(plan, "PageRail").await?;
+        while let Some(row) = rows.next().await? {
+            let (Term::NamedNode(iri), Term::NamedNode(property)) =
+                (&row["subject"], &row["property"])
+            else {
+                continue
+            };
+            let rail =
+                rails.rails.entry(iri.as_str().to_owned()).or_insert_with(
+                    || Rail { label: String::new(), entries: Vec::new() },
+                );
+            match &row["value"] {
+                Term::Literal(label) if property.as_str() == LABEL => {
+                    label.value().clone_into(&mut rail.label);
                 },
-                current: current == Some(Term::NamedNode(iri)),
+                Term::NamedNode(entry) if *property == term("railEntry") => {
+                    ensure!(
+                        rail.entries.len() < MAX_ENTRIES,
+                        "page rail {iri} has more than {MAX_ENTRIES} entries"
+                    );
+                    if let Some(found) = entries.remove(entry.as_str()) {
+                        rail.entries.push((entry.as_str().to_owned(), found));
+                    }
+                },
+                _ => {},
+            }
+        }
+        for (iri, rail) in &mut rails.rails {
+            ensure!(
+                !rail.label.is_empty() &&
+                    rail.entries.iter().all(|(_, e)| !e.label.is_empty()),
+                "page rail {iri} or one of its entries has no label"
+            );
+            rail.entries.sort_by(|(_, left), (_, right)| {
+                (left.order, &left.label).cmp(&(right.order, &right.label))
             });
         }
-        entries.sort_by(|left, right| {
-            match left.order.cmp(&right.order) {
-                Ordering::Equal => left.label.cmp(&right.label),
-                order => order,
-            }
-        });
-        Ok(Some(Self {
-            label: label(plan, &rail).await?,
-            badge: text(plan.source.optional(page, "titleBadge").await?),
-            entries,
-        }))
+        Ok(rails)
     }
 
+    /// Everything stated about the instances of `class`.
+    async fn statements(plan: &Plan, class: &str) -> Result<Rows> {
+        plan.dataset
+            .select(format!(
+                "SELECT DISTINCT ?subject ?property ?value WHERE {{ {} }}",
+                plan.source.pattern(
+                    &format!("?subject a {} ; ?property ?value", term(class)),
+                    0
+                )
+            ))
+            .await
+    }
+
+    /// The rail `page` shows, or `None`.
+    pub(super) fn of(&self, page: &NamedNode) -> Option<PageRail<'_>> {
+        let place = self.pages.get(page.as_str())?;
+        Some(PageRail { rail: self.rails.get(&place.rail)?, place })
+    }
+
+    /// Whether `page` shows a part of a thing that has another page first.
+    pub(super) fn is_part(&self, page: &NamedNode) -> bool {
+        self.of(page).is_some_and(|shown| {
+            shown.rail.entries.first().is_some_and(|(_, first)| {
+                first.page.as_deref() != Some(page.as_str())
+            })
+        })
+    }
+}
+
+/// The rail of one page.
+pub(super) struct PageRail<'a> {
+    rail:  &'a Rail,
+    place: &'a Place,
+}
+
+impl PageRail<'_> {
     /// The page's `content`, with the rail beside its sections: the title
     /// and introduction, before the first section heading, stay above it.
-    pub(super) fn around(&self, content: &str, page: &Page) -> String {
+    pub(super) fn around(
+        &self,
+        content: &str,
+        page: &Page,
+        headings: &[Heading],
+        catalog: &Catalog,
+    ) -> String {
         let (lead, sections) =
             content.split_at(content.find("<h2").unwrap_or(content.len()));
-        let lead = match &self.badge {
+        let lead = match &self.place.badge {
             Some(badge) => {
                 lead.replacen(
                     "</h1>",
@@ -134,14 +208,19 @@ impl PageRail {
             "{lead}<div class=\"railed\"><div class=\"railed-frame\">{}<div \
              class=\"railed-content\">{sections}</div></div></\
              div><script>{SCRIPT}</script>",
-            self.html(page)
+            self.html(page, headings, catalog)
         )
     }
 
-    fn html(&self, page: &Page) -> String {
+    fn html(
+        &self,
+        page: &Page,
+        headings: &[Heading],
+        catalog: &Catalog,
+    ) -> String {
         let prefix = "../".repeat(page.route.matches('/').count());
         let mut items = String::new();
-        for entry in &self.entries {
+        for (iri, entry) in &self.rail.entries {
             let mut text = format!(
                 "<span class=\"rail-label\">{}</span>",
                 esc(&entry.label)
@@ -152,20 +231,36 @@ impl PageRail {
                     esc(value)
                 ));
             }
+            let is_current = self.place.current.as_ref() == Some(iri);
+            let route = entry
+                .page
+                .as_ref()
+                .and_then(|id| catalog.pages.get(id))
+                .map(|page| page.route.as_str());
+            let here = route == Some(page.route.as_str());
             // A page beneath an entry's own page is in that entry, but is
             // not the page the entry links to.
-            let current = match (entry.current, &entry.route) {
-                (true, Some(route)) if *route == page.route => {
-                    " aria-current=\"page\""
-                },
-                (true, _) => " aria-current=\"true\"",
+            let current = match (is_current, here) {
+                (true, true) => " aria-current=\"page\"",
+                (true, false) => " aria-current=\"true\"",
                 (false, _) => "",
             };
-            items.push_str(&match &entry.route {
-                Some(route) => {
+            // Another part that this page shows is one of its sections.
+            let href = if here && !is_current {
+                headings
+                    .iter()
+                    .find(|heading| {
+                        heading.level == 2 && heading.title == entry.label
+                    })
+                    .map(|heading| format!("#{}", heading.anchor))
+            } else {
+                route.map(|route| format!("{prefix}{route}"))
+            };
+            items.push_str(&match href {
+                Some(href) => {
                     format!(
-                        "<li><a href=\"{prefix}{}\"{current}>{text}</a></li>",
-                        esc(route)
+                        "<li><a href=\"{}\"{current}>{text}</a></li>",
+                        esc(&href)
                     )
                 },
                 None => format!("<li><span{current}>{text}</span></li>"),
@@ -173,7 +268,7 @@ impl PageRail {
         }
         format!(
             "<nav class=\"page-rail\" aria-label=\"{}\"><ul>{items}</ul></nav>",
-            esc(&self.label)
+            esc(&self.rail.label)
         )
     }
 }

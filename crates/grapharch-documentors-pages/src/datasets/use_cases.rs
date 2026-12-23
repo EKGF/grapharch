@@ -4,6 +4,7 @@ use {
     super::{markdown, route::INDEX_ROUTE},
     anyhow::{Result, bail, ensure},
     grapharch_core::{
+        FRAGMENT_BYTES,
         namespace::term,
         publication_inventory::model::DCAT,
         source_link::SourceLinks,
@@ -18,6 +19,8 @@ use {
 const MAX_LISTED: usize = 2048;
 /// Most files one repository's use cases hold: the discovery budget.
 const MAX_FILES: usize = 65_536;
+/// Room for the sentence that counts the files that are not listed.
+const REMARK: usize = 256;
 const DCT: &str = "http://purl.org/dc/terms/";
 
 struct File {
@@ -134,6 +137,7 @@ impl UseCaseDataset {
             markdown::size(self.bytes),
             self.statements
         );
+        let mut listed = 0;
         for file in &self.files {
             let name = markdown::cell(&file.path);
             let name = match links {
@@ -142,22 +146,66 @@ impl UseCaseDataset {
                 },
                 None => name,
             };
-            writeln!(
-                body,
-                "| {name} | {} | {} | {} |",
+            let row = format!(
+                "| {name} | {} | {} | {} |\n",
                 markdown::cell(&file.format),
                 markdown::size(file.bytes),
                 file.statements
                     .map_or_else(|| "—".to_owned(), |count| count.to_string())
-            )?;
+            );
+            if body.len() + row.len() + REMARK > FRAGMENT_BYTES {
+                break;
+            }
+            body.push_str(&row);
+            listed += 1;
         }
-        if self.count > self.files.len() {
+        if self.count > listed {
             writeln!(
                 body,
                 "\n{} more files are not listed.",
-                self.count - self.files.len()
+                self.count - listed
             )?;
         }
         Ok(body)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_lists_as_many_files_as_it_has_room_for() {
+        let dataset = |length: usize| {
+            UseCaseDataset {
+                iri:        dataset_iri("https://harbour.example/"),
+                files:      (0..MAX_LISTED)
+                    .map(|index| {
+                        File {
+                            path:       format!(
+                                "{}/{index}.ttl",
+                                "q".repeat(length)
+                            ),
+                            format:     "Turtle".into(),
+                            bytes:      10,
+                            statements: Some(2),
+                        }
+                    })
+                    .collect(),
+                count:      MAX_LISTED,
+                bytes:      10,
+                statements: 2,
+            }
+        };
+        let short = dataset(10).page(None).unwrap();
+        assert!(!short.contains("not listed"));
+        let long = dataset(400).page(None).unwrap();
+        assert!(long.len() <= FRAGMENT_BYTES, "{}", long.len());
+        let listed = long.matches(".ttl").count();
+        assert!(listed > 500, "{listed}");
+        assert!(long.ends_with(&format!(
+            "\n{} more files are not listed.\n",
+            MAX_LISTED - listed
+        )));
     }
 }

@@ -2,11 +2,12 @@
 //! headed by its index page, over the section's page tree. It renders
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
-    super::Chapters,
+    super::{Chapters, placement::Placed},
     crate::sidebar_tree::{Current, GroupPlace, Note, SidebarLink, group},
     anyhow::{Result, ensure},
+    grapharch_core::chapter::ChapterSectionIri,
     grapharch_render_engine::markup::html_escape as esc,
-    std::collections::BTreeSet,
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 /// Deepest page tree a section may nest.
@@ -16,6 +17,66 @@ const MAX_DEPTH: usize = 64;
 /// repeats its sidebar, so a larger tree opens only around the current page;
 /// its other branches are links to their own pages.
 const MAX_WHOLE_TREE: usize = 512;
+
+/// Most items beneath one another whose whole list every page shows. Of a
+/// longer one a page shows [`WINDOW`], and a link to the page that has all.
+const MAX_LEVEL: usize = 256;
+const WINDOW: usize = 100;
+
+/// How the pages of one section are listed.
+#[derive(Clone, Copy)]
+struct Tree {
+    /// Every branch is written out.
+    whole: bool,
+    /// The pages are of different kinds, so each says which.
+    kinds: bool,
+}
+
+/// The index page of one section and how its pages are listed.
+pub(in crate::chapters) struct SectionTree {
+    index: String,
+    tree:  Tree,
+}
+
+impl SectionTree {
+    /// The sections that have an index page.
+    pub(in crate::chapters) fn all(
+        pages: &BTreeMap<String, Placed>,
+    ) -> Vec<(ChapterSectionIri, Self)> {
+        let mut sections: Vec<(ChapterSectionIri, Self)> = Vec::new(); // bounded: declared sections.
+        for (id, page) in pages {
+            if let Some(section) =
+                page.membership.section.as_ref().filter(|section| {
+                    page.membership.index &&
+                        !sections.iter().any(|(known, _)| known == *section)
+                })
+            {
+                sections.push((section.clone(), Self {
+                    index: id.clone(),
+                    tree:  Tree { whole: true, kinds: false },
+                }));
+            }
+        }
+        for (section, listing) in &mut sections {
+            let mut listed = 0;
+            let mut badges = BTreeSet::new(); // bounded: two kinds.
+            for page in pages.values().filter(|page| {
+                page.membership.listed &&
+                    page.membership.section.as_ref() == Some(&*section)
+            }) {
+                listed += 1;
+                if badges.len() < 2 {
+                    badges.insert(page.badge.as_deref());
+                }
+            }
+            listing.tree = Tree {
+                whole: listed <= MAX_WHOLE_TREE,
+                kinds: badges.len() > 1,
+            };
+        }
+        sections
+    }
+}
 
 /// The page a sidebar is shown on.
 struct Position<'a> {
@@ -81,26 +142,13 @@ impl Chapters {
         let position = Position { active, shown, ancestors };
         let mut groups = String::new();
         for section in self.catalogue.sections_of(chapter) {
-            let Some((index, page)) = self.pages.iter().find(|(_, page)| {
-                page.membership.index &&
-                    page.membership.section.as_ref() == Some(&section.iri)
-            }) else {
+            let Some((_, SectionTree { index, tree })) =
+                self.sections.iter().find(|(iri, _)| *iri == section.iri)
+            else {
                 continue
             };
-            let whole = self
-                .pages
-                .values()
-                .filter(|page| {
-                    page.membership.listed &&
-                        page.membership.section.as_ref() ==
-                            Some(&section.iri)
-                })
-                .count() <=
-                MAX_WHOLE_TREE;
-            let mut items = String::new();
-            for child in self.children.get(index).into_iter().flatten() {
-                items.push_str(&self.item(child, &position, prefix, whole, 0)?);
-            }
+            let page = &self.pages[index];
+            let items = self.beneath(index, &position, prefix, *tree, 0)?;
             // The section is the heading, linked to its index page; its
             // pages are the first level beneath it.
             let heading = SidebarLink {
@@ -126,12 +174,51 @@ impl Chapters {
         ))
     }
 
+    /// The items beneath the page `parent`.
+    fn beneath(
+        &self,
+        parent: &str,
+        position: &Position<'_>,
+        prefix: &str,
+        tree: Tree,
+        depth: usize,
+    ) -> Result<String> {
+        let all = self.children.get(parent).map_or(&[][..], Vec::as_slice);
+        let mut items = String::new();
+        let shown = if all.len() > MAX_LEVEL {
+            items.push_str(
+                &SidebarLink {
+                    id:      &format!("{parent}#all"),
+                    route:   &self.pages[parent].route,
+                    label:   &format!("All {}", all.len()),
+                    current: Current::Not,
+                    hint:    None,
+                    note:    None,
+                }
+                .leaf(prefix),
+            );
+            let current = all
+                .iter()
+                .position(|id| position.ancestors.contains(id.as_str()))
+                .unwrap_or(0);
+            let start =
+                current.saturating_sub(WINDOW / 2).min(all.len() - WINDOW);
+            &all[start..start + WINDOW]
+        } else {
+            all
+        };
+        for child in shown {
+            items.push_str(&self.item(child, position, prefix, tree, depth)?);
+        }
+        Ok(items)
+    }
+
     fn item(
         &self,
         id: &str,
         position: &Position<'_>,
         prefix: &str,
-        whole: bool,
+        tree: Tree,
         depth: usize,
     ) -> Result<String> {
         ensure!(
@@ -147,26 +234,16 @@ impl Chapters {
             hint: page.hint.as_deref(),
             note: page.railed.then(|| {
                 Note {
-                    kind:  page.badge.as_deref(),
+                    kind:  page.badge.as_deref().filter(|_| tree.kinds),
                     count: self.children.get(id).map_or(0, Vec::len),
                 }
             }),
         };
         let open = position.ancestors.contains(id);
-        let Some(children) = self.children.get(id).filter(|_| whole || open)
-        else {
+        if !self.children.contains_key(id) || !(tree.whole || open) {
             return Ok(link.leaf(prefix))
-        };
-        let mut nested = String::new();
-        for child in children {
-            nested.push_str(&self.item(
-                child,
-                position,
-                prefix,
-                whole,
-                depth + 1,
-            )?);
         }
+        let nested = self.beneath(id, position, prefix, tree, depth + 1)?;
         Ok(link.branch(prefix, open, &nested))
     }
 }

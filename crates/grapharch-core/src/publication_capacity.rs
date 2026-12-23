@@ -19,6 +19,8 @@ pub struct PublicationCapacity {
     pub links:         usize,
     /// The search index, in bytes.
     pub search_bytes:  usize,
+    /// The pages of the search index.
+    pub search_pages:  usize,
     /// The Typst source of one PDF, in bytes.
     pub typst_bytes:   u64,
     /// One PDF, in bytes.
@@ -34,6 +36,7 @@ impl Default for PublicationCapacity {
             // fragment.
             links:         LINK_INDEX_ENTRIES / 4 * 3,
             search_bytes:  32 * 1024 * 1024,
+            search_pages:  10_000,
             typst_bytes:   PDF_SOURCE_BYTES,
             pdf_bytes:     ARTIFACT_BYTES,
         }

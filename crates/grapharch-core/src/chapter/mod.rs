@@ -10,10 +10,9 @@ mod route;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use iri::ChapterSectionIri;
 pub use {
     catalogue::{Chapter, ChapterCatalogue, ChapterSection, MAX_CHAPTERS},
-    iri::ChapterIri,
+    iri::{ChapterIri, ChapterSectionIri},
     membership::{ChapterInventory, Membership},
     omitted::OmittedChapters,
     route::ChapterRoute,

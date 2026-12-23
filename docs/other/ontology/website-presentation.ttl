@@ -694,7 +694,7 @@ ga:entryPage a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Names the page of the website that a rail entry links to."@en ;
     dct:description "Names the page of the website that a rail entry links to."@en ;
-    skos:scopeNote "An entry without a page is shown without a link, as when its count is zero."@en ;
+    skos:scopeNote "An entry without a page is shown without a link, as when its count is zero. When several entries name the same page, that page shows all their parts, and each entry other than the current one leads to the section of its name."@en ;
     rdfs:domain ga:RailEntry ;
     rdfs:range ga:Page .
 

@@ -43,6 +43,7 @@ pub fn describe(
     body: &str,
     fragments: &BTreeMap<String, NamedNode>,
     heading_rule: HeadingRule,
+    whole: bool,
 ) -> Result<Vec<Quad>> {
     let events: Vec<_> =
         Parser::new_ext(body, grapharch_core::markdown::options())
@@ -76,6 +77,9 @@ pub fn describe(
             };
             sections.push((start, title, *level as usize, slug));
         }
+    }
+    if whole {
+        sections.truncate(1);
     }
     ensure!(
         sections.len() <= 1024,
@@ -290,6 +294,7 @@ mod tests {
             &body,
             &BTreeMap::new(),
             HeadingRule::Github,
+            false,
         );
         assert!(
             result.is_err(),

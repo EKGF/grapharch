@@ -88,10 +88,19 @@ pub(super) struct Contents {
 impl Contents {
     pub(super) fn of(facts: &Facts, model: &Model, case: &UseCase) -> Self {
         let mut contents = Self {
-            sets: facts.nodes(&case.iri, OWNS_CONCEPTS).cloned().collect(),
-            profiles: facts.nodes(&case.iri, CONFORMS_TO).cloned().collect(),
-            states: states(facts, &case.iri),
-            defined_in: facts.nodes(&case.iri, DEFINED_IN).cloned().collect(),
+            sets: facts
+                .nodes(&case.object.iri, OWNS_CONCEPTS)
+                .cloned()
+                .collect(),
+            profiles: facts
+                .nodes(&case.object.iri, CONFORMS_TO)
+                .cloned()
+                .collect(),
+            states: states(facts, &case.object.iri),
+            defined_in: facts
+                .nodes(&case.object.iri, DEFINED_IN)
+                .cloned()
+                .collect(),
             ..Self::default()
         };
         contents.stated(facts, case);
@@ -107,7 +116,7 @@ impl Contents {
     /// What the use case's own statements, or statements that name it,
     /// attach to it.
     fn stated(&mut self, facts: &Facts, case: &UseCase) {
-        let iri = &case.iri;
+        let iri = &case.object.iri;
         let outcomes = facts.nodes(iri, HAS_OUTCOME).chain(
             facts
                 .naming(OUTCOME_USE_CASE, iri)
@@ -145,7 +154,7 @@ impl Contents {
     }
 
     fn story(&mut self, facts: &Facts, story: &Story) {
-        let iri = &story.iri;
+        let iri = &story.object.iri;
         for outcome in outcomes(facts, iri) {
             self.outcomes
                 .entry(outcome.clone())
@@ -208,12 +217,12 @@ impl Contents {
     /// states makes one use case depend on another: what provides a story is
     /// not thereby a story of another use case.
     fn dependencies(&mut self, facts: &Facts, model: &Model, case: &UseCase) {
-        for user in facts.nodes(&case.iri, UC_USED_IN) {
+        for user in facts.nodes(&case.object.iri, UC_USED_IN) {
             if model.cases.contains_key(user) {
                 self.used_by.insert(user.clone());
             }
         }
-        for used in facts.naming(UC_USED_IN, &case.iri) {
+        for used in facts.naming(UC_USED_IN, &case.object.iri) {
             if model.cases.contains_key(used) {
                 self.uses.insert(used.clone());
             }
@@ -249,7 +258,7 @@ pub(super) fn element<'a>(
 }
 
 /// The data elements of a story's inputs or outputs.
-fn elements(
+pub(super) fn elements(
     facts: &Facts,
     story: &NamedNode,
     parameters: &str,
@@ -273,10 +282,10 @@ pub(super) fn current_states<'a>(
         .collect() // bounded: one resource's facts.
 }
 
-/// The states of the lifecycle `case` is in, in order, with the current
-/// one marked; none when no current state is stated.
-fn states(facts: &Facts, case: &NamedNode) -> Vec<State> {
-    let current = current_states(facts, case);
+/// The states of the lifecycle a use case or story is in, in order, with the
+/// current one marked; none when no current state is stated.
+pub(super) fn states(facts: &Facts, iri: &NamedNode) -> Vec<State> {
+    let current = current_states(facts, iri);
     if current.is_empty() {
         return Vec::new();
     }

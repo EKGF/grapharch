@@ -68,6 +68,12 @@ ga:ConflictingNamespacePrefix a owl:NamedIndividual , ekg-data-quality:IssueKind
     skos:notation "conflicting-namespace-prefix" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:DataElementsLeftOut a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Data elements left out"@en ;
+    rdfs:comment "The website has no room for every data element, or for a long value of one. What is left out is counted."@en ;
+    skos:notation "data-elements-left-out" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:DuplicateOntologyDeclaration a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Ontology declared by two files"@en ;
     rdfs:comment "Two files declare the same ontology. The first one is used as its declaration."@en ;
@@ -410,6 +416,12 @@ ga:RepositoryReadmeUnreadable a owl:NamedIndividual , ekg-data-quality:IssueKind
     skos:notation "repository-readme-unreadable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:SearchPagesOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Pages missing from search"@en ;
+    rdfs:comment "The search index holds a limited number of pages. The pages beyond that are published, but search does not find them."@en ;
+    skos:notation "search-pages-over-budget" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:SearchTextOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Search index full"@en ;
     rdfs:comment "The search index holds a limited amount of text. The text of the pages beyond that is not searchable; search finds them by title."@en ;
@@ -500,6 +512,12 @@ ga:UnsupportedMermaidDiagram a owl:NamedIndividual , ekg-data-quality:IssueKind 
     skos:notation "unsupported-mermaid-diagram" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UseCaseAddressTaken a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Address of a use case taken"@en ;
+    rdfs:comment "An authored page has the address that a use case, a story, an outcome, a persona or a data element would have, or that of one of its parts. The authored page keeps it, and the other is published at another route."@en ;
+    skos:notation "use-case-address-taken" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UseCaseDocumentAmbiguous a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Use case document for several use cases"@en ;
     rdfs:comment "A Markdown document could describe several use cases or stories of its directory, so it is not shown with any of them."@en ;
@@ -524,10 +542,28 @@ ga:UseCaseDocumentUnreadable a owl:NamedIndividual , ekg-data-quality:IssueKind 
     skos:notation "use-case-document-unreadable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UseCasePageTooLong a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Use case page too long"@en ;
+    rdfs:comment "The end of a page about a use case, or about something it shares, is left out, because the page is longer than a page can be."@en ;
+    skos:notation "use-case-page-too-long" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCasePagesLeftOut a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Use case pages left out"@en ;
+    rdfs:comment "The website has no room for a page for every use case, story, outcome, persona and data element. The others are named, without a link."@en ;
+    skos:notation "use-case-pages-left-out" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UseCaseParentCycle a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Use case that is part of itself"@en ;
     rdfs:comment "A use case is, through its parents, part of itself. The tree of use cases shows it at the top."@en ;
     skos:notation "use-case-parent-cycle" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:UseCasePartsOnOnePage a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Parts on one page"@en ;
+    rdfs:comment "The website has no room for a page for each part of every use case, story, outcome, persona and data element, so the parts of some kinds share the page of the thing they are parts of."@en ;
+    skos:notation "use-case-parts-on-one-page" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:UseCaseQueryMissing a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -562,7 +598,7 @@ ga:UseCaseSeveralParents a owl:NamedIndividual , ekg-data-quality:IssueKind ;
 
 ga:UseCaseSlugCollision a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Use cases sharing a slug"@en ;
-    rdfs:comment "Two use cases, or two stories of one use case, would be published at the same route. One is published at another route."@en ;
+    rdfs:comment "Two use cases, stories, outcomes, personas or data elements would be published at the same route. One is published at another route."@en ;
     skos:notation "use-case-slug-collision" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
@@ -714,6 +750,7 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:StoryUnknownUseCase ,
         ga:StoryWithoutDescription ,
         ga:StoryWithoutUseCase ,
+        ga:UseCaseAddressTaken ,
         ga:UseCaseDocumentAmbiguous ,
         ga:UseCaseDocumentLink ,
         ga:UseCaseDocumentUnbound ,
@@ -765,6 +802,7 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:label "Limits of a publication"@en ;
     rdfs:comment "Parts of the sources that are not documented, linked or searchable, because a publication holds only so much. These are not flaws of the sources."@en ;
     skos:member
+        ga:DataElementsLeftOut ,
         ga:OntologyDownloadsOverBudget ,
         ga:QualityIssuesNotListed ,
         ga:RdfPageTooLarge ,
@@ -774,5 +812,9 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:RdfSubjectsNotLinked ,
         ga:ReferenceSubjectsOmitted ,
         ga:ReferencesNotRecorded ,
-        ga:SearchTextOverBudget ;
+        ga:SearchPagesOverBudget ,
+        ga:SearchTextOverBudget ,
+        ga:UseCasePageTooLong ,
+        ga:UseCasePagesLeftOut ,
+        ga:UseCasePartsOnOnePage ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .

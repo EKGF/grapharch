@@ -69,22 +69,15 @@ pub(crate) async fn document(
     )?
     .document(writer)
     .await?;
-    grapharch_documentors_pages::data_elements::document(
+    // Data elements have pages whether or not the website shows use cases.
+    grapharch_documentors_use_cases::pages::document(
         dataset,
         writer,
         &GeneratedMarkdownFiles,
         project,
+        omitted.shows(&grapharch_core::chapter::ChapterIri::use_cases()),
     )
     .await?;
-    if omitted.shows(&grapharch_core::chapter::ChapterIri::use_cases()) {
-        grapharch_documentors_use_cases::pages::document(
-            dataset,
-            writer,
-            &GeneratedMarkdownFiles,
-            project,
-        )
-        .await?;
-    }
     // Schema pages exist before Datasets links a schema file's home.
     grapharch_documentors_pages::schemas::document(
         dataset,
@@ -251,7 +244,7 @@ pub(crate) async fn place(
         }
         ensure!(
             authored <= 256 &&
-                order <= 256 + grapharch_core::CODE_MAX_PAGES as u32,
+                order <= grapharch_core::WEBSITE_MAX_PAGES as u32,
             "website exceeds authored or generated chapter page budget"
         );
         let component = identity("website-component", &[

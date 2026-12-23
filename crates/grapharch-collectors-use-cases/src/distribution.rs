@@ -22,7 +22,7 @@ pub(crate) struct UseCaseFile {
     file:       ClaimedFile,
     syntax:     RdfSyntax,
     statements: Option<u64>,
-    // bounded: the use cases and stories of one file.
+    // bounded: the use cases, stories and datasets of one file.
     owners:     Vec<NamedNode>,
     // bounded: the query references of one file.
     missing:    Vec<String>,
@@ -42,7 +42,13 @@ impl UseCaseFile {
             file: ClaimedFile::new(project, root, path)?,
             syntax: scan.syntax,
             statements: scan.statements,
-            owners: scan.owners.iter().map(|owner| owner.iri.clone()).collect(),
+            owners: scan
+                .owners
+                .iter()
+                .map(|owner| &owner.iri)
+                .chain(&scan.datasets)
+                .cloned()
+                .collect(),
             missing,
             unnamed,
         })

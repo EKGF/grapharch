@@ -33,6 +33,8 @@ pub struct MarkdownFile(
     // A route the build assigns in place of the conventional one, such as
     // the README's when another page is the home page.
     Option<String>,
+    /// Whether the page is one topic, whatever its headings.
+    bool,
 );
 /// A conventional input selected by the zero-configuration repository build.
 #[derive(Clone, Copy)]
@@ -74,6 +76,17 @@ impl GeneratedMarkdown for GeneratedMarkdownFiles {
             project, processor, page,
         )?))
     }
+
+    fn whole_page(
+        &self,
+        project: &str,
+        processor: &str,
+        page: GeneratedPage<'_>,
+    ) -> Result<Box<dyn Collector>> {
+        let mut page = MarkdownFile::generated(project, processor, page)?;
+        page.11 = true;
+        Ok(Box::new(page))
+    }
 }
 
 impl MarkdownFile {
@@ -83,7 +96,7 @@ impl MarkdownFile {
         processor: &str,
         page: GeneratedPage<'_>,
     ) -> Result<Self> {
-        let input = FileInput::supplied(
+        let input = FileInput::generated(
             project,
             processor,
             PathBuf::from(page.path),
@@ -91,7 +104,8 @@ impl MarkdownFile {
             page.id.clone(),
             page.body,
             page.revision,
-        )?;
+        )
+        .with_context(|| format!("generated page {}", page.route))?;
         Ok(Self::supplied(
             input,
             true,
@@ -116,6 +130,7 @@ impl MarkdownFile {
             false,
             None,
             None,
+            false,
         )
     }
 
@@ -133,6 +148,7 @@ impl MarkdownFile {
             false,
             None,
             None,
+            false,
         ))
     }
 
@@ -157,6 +173,7 @@ impl MarkdownFile {
             false,
             None,
             None,
+            false,
         ))
     }
 
@@ -419,6 +436,7 @@ impl Collector for MarkdownFile {
                 &display_body,
                 &fragments,
                 heading_rule,
+                self.11,
             )?);
         }
         if let Some(root) = &self.1 {
