@@ -12,14 +12,16 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
+        rdf_codec::TermBridge,
         writer::ContributionStream,
     },
-    oxrdf::{NamedNode, Term},
+    rdf_structural_model::Term,
     std::path::PathBuf,
     triplify::{
         emit::QuadBatch,
         metadata::{DelimitedFormat, DelimitedSource},
         source::SourceKind,
+        term::Node,
         vocab::spdx,
     },
 };
@@ -27,7 +29,7 @@ use {
 /// Collector for one CSV or TSV header and its source provenance.
 pub struct TabularFile {
     input:    FileInput,
-    location: Option<NamedNode>,
+    location: Option<Node>,
 }
 
 impl TabularFile {
@@ -42,7 +44,7 @@ impl TabularFile {
     ) -> Result<Self> {
         Ok(Self {
             input:    FileInput::new(project, collector, path)?,
-            location: location.map(NamedNode::new).transpose()?,
+            location: location.map(Node::parse).transpose()?,
         })
     }
 }
@@ -71,7 +73,7 @@ impl Collector for TabularFile {
                 let url = url::Url::from_file_path(path).map_err(|()| {
                     anyhow::anyhow!("invalid tabular source file URL")
                 })?;
-                NamedNode::new(url.as_str())?
+                Node::parse(url.as_str())?
             },
         };
         let name = path
@@ -92,10 +94,13 @@ impl Collector for TabularFile {
         ]);
         let (send, receive) = flume::bounded(1);
         let (_, digest) = tokio::try_join!(
-            source.capture(file, graph, send),
+            source.capture(file, Node::parse(graph.as_str())?, send),
             retain(receive, stream)
         )?;
-        Ok(format!("tabular-v1:{digest}:{location}"))
+        Ok(format!(
+            "tabular-v1:{digest}:{}",
+            location.as_ref()
+        ))
     }
 }
 
@@ -106,16 +111,17 @@ async fn retain(
     let mut checksum = None;
     while let Ok(batch) = receiver.recv_async().await {
         for quad in batch.into_quads(true) {
-            if quad.predicate == spdx::CHECKSUM_VALUE {
-                let Term::Literal(value) = &quad.object else {
+            let triple = quad.triple();
+            if *triple.predicate() == spdx::CHECKSUM_VALUE {
+                let Term::Literal(value) = triple.object() else {
                     anyhow::bail!("tabular checksum must be a literal");
                 };
                 ensure!(
-                    checksum.replace(value.value().to_owned()).is_none(),
+                    checksum.replace(value.lexical().to_owned()).is_none(),
                     "tabular capture yielded more than one checksum"
                 );
             }
-            stream.write(quad).await?;
+            stream.write(TermBridge::quad(&quad)?).await?;
         }
     }
     checksum.context("tabular capture did not yield a checksum")

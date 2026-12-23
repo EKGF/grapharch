@@ -2778,6 +2778,7 @@ dependencies = [
  "hex",
  "oxrdf",
  "quote",
+ "rdf-structural-model",
  "regex",
  "roxmltree 0.21.3",
  "serde_json",
@@ -3817,6 +3818,15 @@ name = "hypher"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b24ad5637230df201ab1034d593f1d09bf7f2a9274f2e8897638078579f4265"
+
+[[package]]
+name = "iban_validate"
+version = "5.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0f695c602ee9bb55c4100c3e50559461ea3f49ca0d543cf770720af8165dc756"
+dependencies = [
+ "arrayvec",
+]
 
 [[package]]
 name = "icu_collator"
@@ -7699,9 +7709,9 @@ dependencies = [
 
 [[package]]
 name = "triplify"
-version = "0.3.11"
+version = "0.3.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a5ed5d7023a87e33a971e88408b473ab823a5651fe4a201bd62fc3cf041d5a3"
+checksum = "cbb9a7b139f1c4e20ebe4c5a004adda4340b2dc9d9d9d1f3b6d58b6c2fa87a0e"
 dependencies = [
  "anyhow",
  "async-fs-io",
@@ -7709,19 +7719,23 @@ dependencies = [
  "encoding_rs",
  "flume",
  "globset",
+ "hashbrown 0.16.1",
  "hex",
+ "iban_validate",
+ "iri-rfc3987",
  "itoa",
  "jiff",
- "oxrdf",
+ "libc",
+ "rdf-structural-model",
  "serde",
  "sha1 0.11.0",
  "sha2 0.11.3",
- "tempfile",
  "thiserror",
  "tokio",
  "toml 0.9.12+spec-1.1.0",
  "url",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
