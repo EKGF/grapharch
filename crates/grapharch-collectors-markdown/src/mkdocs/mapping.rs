@@ -4,9 +4,11 @@
 //! reads it.
 use {
     anyhow::{Context, Result, ensure},
-    grapharch_core::namespace::{NAMESPACE, RDF_TYPE, term},
+    grapharch_core::{
+        namespace::{NAMESPACE, RDF_TYPE, term},
+        rdf_codec::RdfDocument,
+    },
     oxrdf::{NamedNode, NamedOrBlankNode, Term},
-    oxrdfio::{RdfFormat, RdfParser},
     std::collections::BTreeMap,
 };
 
@@ -47,13 +49,15 @@ pub(super) struct Selection {
 }
 
 impl Mappings {
-    pub(super) fn embedded() -> Result<Self> {
+    pub(super) async fn embedded() -> Result<Self> {
         let mut by_subject: BTreeMap<NamedNode, Entry> = BTreeMap::new();
         let mut types: BTreeMap<NamedNode, NamedNode> = BTreeMap::new();
-        for quad in RdfParser::from_format(RdfFormat::Turtle)
-            .for_slice(TABLE.as_bytes())
+        let mut statements = RdfDocument::turtle(TABLE, NAMESPACE).reader()?;
+        while let Some(quad) = statements
+            .next_quad()
+            .await
+            .context("MkDocs mapping table is valid Turtle")?
         {
-            let quad = quad.context("MkDocs mapping table is valid Turtle")?;
             let NamedOrBlankNode::NamedNode(subject) = quad.subject else {
                 continue;
             };
@@ -182,9 +186,9 @@ impl Mappings {
 mod tests {
     use super::Mappings;
 
-    #[test]
-    fn maps_material_content_width_and_palette_colors() {
-        let table = Mappings::embedded().unwrap();
+    #[tokio::test]
+    async fn maps_material_content_width_and_palette_colors() {
+        let table = Mappings::embedded().await.unwrap();
         let selection = table.select(Some("material"), &["search".into()]);
         assert!(selection.theme.is_none());
         assert!(selection.tokens.iter().any(|(p, _)| {

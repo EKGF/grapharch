@@ -33,6 +33,15 @@ impl ReadBounds {
             prefixes: 4096,
         }
     }
+
+    /// Bounds for a document of any size, of which only one item of at most
+    /// `item_bytes` is held at a time.
+    pub const fn streamed(item_bytes: NonZeroUsize) -> Self {
+        Self {
+            item_bytes,
+            ..Self::for_document(NonZeroUsize::MAX)
+        }
+    }
 }
 
 /// The state of an N-Triples or N-Quads document.

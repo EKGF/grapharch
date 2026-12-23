@@ -24,10 +24,25 @@ use {
         collect_all,
         limits::MAX_RDF_BYTES,
         pdf_name::Edition,
+        rdf_codec::{
+            DatasetWriter,
+            Head,
+            Prefixes,
+            RdfDocument,
+            RdfSyntax,
+            SourceSyntax,
+        },
         writer::GraphWriter,
     },
-    oxrdf::{BlankNode, Literal, NamedNode, NamedOrBlankNode, Term, Triple},
-    oxrdfio::{RdfFormat, RdfParser, RdfSerializer},
+    oxrdf::{
+        BlankNode,
+        GraphName,
+        Literal,
+        NamedNode,
+        NamedOrBlankNode,
+        Term,
+        Triple,
+    },
     std::{fmt, path::Path, sync::Arc},
 };
 
@@ -133,8 +148,13 @@ impl GroupEdition<'_> {
         path: &Path,
     ) -> Result<()> {
         let ontology = &home.ontology;
-        let mut serializer = RdfSerializer::from_format(RdfFormat::NTriples)
-            .for_writer(Vec::new());
+        // bounded: the member's files, each within the artifact budget.
+        let mut writer = DatasetWriter::new(
+            Vec::new(),
+            RdfSyntax::NTriples,
+            &Prefixes::default(),
+        )
+        .await?;
         let mut declared = false;
         let paths = std::iter::once(&home.path).chain(
             home.members
@@ -143,32 +163,33 @@ impl GroupEdition<'_> {
                 .map(|member| &member.path),
         );
         for file in paths {
-            let format = file
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .and_then(RdfFormat::from_extension)
-                .with_context(|| {
-                    format!("{} has no RDF format", file.display())
-                })?;
             // bounded: one source file within the artifact budget.
             let bytes =
                 async_fs_io::read_bounded(file, MAX_ARTIFACT_BYTES as usize)
                     .await?;
+            let Some(SourceSyntax::Rdf(syntax)) =
+                SourceSyntax::detect(file, &Head::from_bytes(&bytes))
+            else {
+                bail!("{} has no RDF format", file.display())
+            };
             let base = url::Url::from_file_path(
                 async_fs_io::canonicalize(file).await?,
             )
             .map_err(|_| anyhow::anyhow!("invalid source file URL"))?;
-            for quad in RdfParser::from_format(format)
-                .with_base_iri(base.as_str())?
-                .for_slice(&bytes)
+            let mut statements =
+                RdfDocument::new(&bytes, syntax, base.as_str()).reader()?;
+            while let Some(mut quad) = statements
+                .next_quad()
+                .await
+                .with_context(|| file.display().to_string())?
             {
-                let quad = quad.with_context(|| file.display().to_string())?;
                 if quad.predicate.as_str() == format!("{SH}namespace") &&
                     matches!(&quad.object, Term::Literal(value) if value.value() == ontology.as_str())
                 {
                     declared = true;
                 }
-                serializer.serialize_triple(&Triple::from(quad))?;
+                quad.graph_name = GraphName::DefaultGraph;
+                writer.write(&quad).await?;
             }
         }
         let mut extra = vec![Triple::new(
@@ -199,10 +220,12 @@ impl GroupEdition<'_> {
                 ),
             ]);
         }
-        for triple in &extra {
-            serializer.serialize_triple(triple)?;
+        for triple in extra {
+            writer
+                .write(&triple.in_graph(GraphName::DefaultGraph))
+                .await?;
         }
-        let staged = serializer.finish()?;
+        let staged = writer.finish().await?;
         // N-Triples repeats every IRI: a source within the limit may exceed
         // it here, and the family build would leave the ontology out.
         ensure!(

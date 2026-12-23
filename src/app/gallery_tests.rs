@@ -33,13 +33,15 @@ fn html_only_showcase_does_not_require_a_pdf() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[test]
-fn ekgf_showcase_selects_its_edition_among_two_pdfs() -> anyhow::Result<()> {
+#[tokio::test]
+async fn ekgf_showcase_selects_its_edition_among_two_pdfs() -> anyhow::Result<()>
+{
     let project = oxrdf::NamedNode::new("urn:grapharch:docs")?;
     let cases = super::read(
         include_bytes!("../../examples/showcases.ttl"),
         &project,
-    )?;
+    )
+    .await?;
     let case = cases
         .iter()
         .find(|case| case.key == "ekgf")
@@ -70,8 +72,8 @@ fn ekgf_showcase_selects_its_edition_among_two_pdfs() -> anyhow::Result<()> {
 
 /// The gallery, not the showcased definitions, supplies where an
 /// exact-revision showcase is deployed: its artifacts location and slug.
-#[test]
-fn revision_showcases_are_deployed_beneath_the_gallery_artifacts_location()
+#[tokio::test]
+async fn revision_showcases_are_deployed_beneath_the_gallery_artifacts_location()
 -> anyhow::Result<()> {
     let project = oxrdf::NamedNode::new("urn:docs")?;
     let case = "@prefix ga: <https://ekgf.org/ontology/grapharch#> \
@@ -86,12 +88,13 @@ fn revision_showcases_are_deployed_beneath_the_gallery_artifacts_location()
         )
         .as_bytes(),
         &project,
-    )?;
+    )
+    .await?;
     assert_eq!(
         cases[0].publication.as_ref().map(|url| url.as_str()),
         Some("https://example.org/docs/showcases/artifacts/dprod/")
     );
-    let error = match super::read(case.as_bytes(), &project) {
+    let error = match super::read(case.as_bytes(), &project).await {
         Ok(_) => anyhow::bail!("accepted a revision showcase without location"),
         Err(error) => error.to_string(),
     };
@@ -106,7 +109,9 @@ fn revision_showcases_are_deployed_beneath_the_gallery_artifacts_location()
         )
         .as_bytes(),
         &project,
-    ) {
+    )
+    .await
+    {
         Ok(_) => anyhow::bail!("accepted a non-directory location"),
         Err(error) => error.to_string(),
     };
