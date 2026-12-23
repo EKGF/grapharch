@@ -28,7 +28,7 @@ impl SitePresentation<'_> {
         stream: &mut ContributionStream,
     ) -> Result<()> {
         // bounded: a few dozen presentation statements.
-        let mut quads = self.theme()?;
+        let mut quads = self.theme().await?;
         quads.extend(self.switches());
         quads.extend(self.footer());
         for quad in quads {
@@ -39,9 +39,9 @@ impl SitePresentation<'_> {
 
     /// A theme of this website refining the mapped theme, when the table or
     /// the palette contributes anything.
-    fn theme(&self) -> Result<Vec<Quad>> {
+    async fn theme(&self) -> Result<Vec<Quad>> {
         let Self { config, project, profile } = self;
-        let table = Mappings::embedded()?;
+        let table = Mappings::embedded().await?;
         let selection =
             table.select(config.theme_name.as_deref(), &config.plugins);
         let primary = config

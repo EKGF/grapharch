@@ -17,7 +17,7 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
-    oxigraph::{io::RdfFormat, store::Store},
+    oxigraph::store::Store,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     runner::ShowcaseRunner,
     std::{
@@ -142,8 +142,7 @@ async fn collect_at(
         "showcase registry exceeds byte budget"
     );
     let project_id = NamedNode::new(project)?;
-    let cases = tokio::task::spawn_blocking(move || read(&bytes, &project_id))
-        .await??;
+    let cases = read(&bytes, &project_id).await?;
     RdfFile::new(
         project,
         "urn:grapharch:showcase-registry",
@@ -564,9 +563,15 @@ fn quad(subject: &NamedNode, field: &str, object: impl Into<Term>) -> Quad {
     )
 }
 
-fn read(bytes: &[u8], project: &NamedNode) -> Result<Vec<Case>> {
+async fn read(bytes: &[u8], project: &NamedNode) -> Result<Vec<Case>> {
     let store = Store::new()?;
-    store.load_from_reader(RdfFormat::Turtle, bytes)?;
+    grapharch_core::rdf_codec::RdfDocument::new(
+        bytes,
+        grapharch_core::rdf_codec::RdfSyntax::Turtle,
+        "urn:grapharch:gallery",
+    )
+    .load(&store)
+    .await?;
     let artifacts = artifacts_url(&store, project)?;
     let mut cases = Vec::new();
     let mut keys = BTreeSet::new();

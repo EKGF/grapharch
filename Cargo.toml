@@ -79,7 +79,6 @@ owl-rdf-mapping = "0.0.23"
 anyhow = "1.0.97"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-console = "0.16"
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "blocking", "rustls-tls-native-roots"] }
 url = "2.5.4"
@@ -189,11 +188,9 @@ async-fs-io.workspace = true
 inference-engine.workspace = true
 oxigraph.workspace = true
 oxrdf.workspace = true
-oxrdfio.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-console.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
 url.workspace = true
@@ -228,6 +225,7 @@ disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
 grapharch-core = { workspace = true, features = ["select-counter"] }
+oxrdfio.workspace = true
 oxttl.workspace = true
 roxmltree.workspace = true
 base64.workspace = true

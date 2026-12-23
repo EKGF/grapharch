@@ -37,16 +37,9 @@ pub async fn remote_documentation(
     );
     let cache = cache::CacheLease::acquire(&cache, &url).await?;
     async_fs_io::with_blocking_fs(move |filesystem| {
-        let result = scan_remote_selected(
-            filesystem,
-            &url,
-            &reference,
-            cache.path(),
-            Some(&project),
-            None,
-            false,
-        )
-        .map(|(scan, _)| scan);
+        let result =
+            Fetched::fetch(filesystem, &url, &reference, cache.path(), false)
+                .and_then(|fetched| fetched.scan(&project));
         cache.finish(filesystem, result)
     })
     .await

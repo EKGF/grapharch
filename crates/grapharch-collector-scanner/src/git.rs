@@ -18,7 +18,7 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{
         path::{Path, PathBuf},
-        sync::{Arc, atomic::AtomicBool},
+        sync::Arc,
     },
 };
 
@@ -28,6 +28,7 @@ mod cache;
 mod code;
 mod definitions;
 mod documentation;
+mod fetched;
 pub use {
     definitions::{CommittedDefinitions, DEFINITIONS_PROVENANCE},
     documentation::{documentation_source, remote_documentation},
@@ -35,6 +36,7 @@ pub use {
 pub mod hints;
 mod provenance;
 mod selection;
+use fetched::Fetched;
 pub use {
     blob::{GitMarkdownFile, PinnedGitBlob},
     code::GitCodeFile,
@@ -292,16 +294,9 @@ pub async fn remote_repository(
     );
     let cache = cache::CacheLease::acquire(&cache, &url).await?;
     async_fs_io::with_blocking_fs(move |filesystem| {
-        let result = scan_remote_selected(
-            filesystem,
-            &url,
-            &reference,
-            cache.path(),
-            Some(&project),
-            None,
-            true,
-        )
-        .map(|(scan, _)| scan);
+        let result =
+            Fetched::fetch(filesystem, &url, &reference, cache.path(), true)
+                .and_then(|fetched| fetched.scan(&project));
         cache.finish(filesystem, result)
     })
     .await
@@ -319,220 +314,60 @@ pub async fn remote_publication(
         !reference.is_empty(),
         "a Git ref or commit is required"
     );
-    let (url, reference, cache, hints_path) = (
-        url.to_owned(),
-        reference.to_owned(),
-        cache.to_owned(),
-        hints_path.map(Path::to_owned),
-    );
-    let selection = selection.clone();
-    let cache = cache::CacheLease::acquire(&cache, &url).await?;
+    let (url, reference) = (url.to_owned(), reference.to_owned());
+    let cache = cache::CacheLease::acquire(cache, &url).await?;
+    // The fetch owns the lease, so that a cancelled caller cannot release
+    // it while the fetch still writes the cache.
+    let (cache, fetched) = async_fs_io::with_blocking_fs(move |filesystem| {
+        match Fetched::fetch(filesystem, &url, &reference, cache.path(), true) {
+            Ok(fetched) => Ok((cache, Arc::new(fetched))),
+            Err(error) => cache.finish(filesystem, Err(error)),
+        }
+    })
+    .await?;
+    let discovered = discover(&fetched, hints_path, selection).await;
     async_fs_io::with_blocking_fs(move |filesystem| {
-        let result = scan_remote_selected(
-            filesystem,
-            &url,
-            &reference,
-            cache.path(),
-            None,
-            hints_path.as_deref(),
-            true,
-        );
-        let (scan, hints) = cache.finish(filesystem, result)?;
-        let hints = hints.ok_or_else(|| {
-            anyhow::anyhow!(
-                "publication hint discovery did not return identities"
-            )
-        })?;
-        let origin = scan.provenance.identity()?.source.to_owned();
-        let targets = hints.select(&selection).with_context(|| {
-            format!(
-                "select publication targets of {origin} at resolved Git \
-                 commit {}",
-                scan.commit
-            )
-        })?;
-        Ok(DiscoveredRepository {
-            scan,
-            project: hints.project,
-            definitions: hints.definitions,
-            targets,
-        })
+        let result = discovered.and_then(|(hints, targets)| {
+            Ok(DiscoveredRepository {
+                scan: fetched.scan(&hints.project)?,
+                project: hints.project,
+                definitions: hints.definitions,
+                targets,
+            })
+        });
+        cache.finish(filesystem, result)
     })
     .await
 }
-fn scan_remote_selected(
-    filesystem: &async_fs_io::BlockingFs,
-    url: &str,
-    reference: &str,
-    path: &Path,
-    project: Option<&str>,
+
+/// The publication hints of a fetched repository, and the targets
+/// `selection` selects among those they register.
+async fn discover(
+    fetched: &Fetched,
     hints_path: Option<&Path>,
-    discover_rdf: bool,
-) -> Result<(RepositoryScan, Option<hints::PublicationHints>)> {
-    let observed = observed_repository_url(filesystem, url)?;
-    let fetch_url = if observed.scheme() == "file" {
-        observed.as_str()
-    } else {
-        url
-    };
-    let reused = filesystem.try_exists(path)?;
-    let repo = if reused {
-        gix::open(path)?
-    } else {
-        gix::init_bare(path)?
-    };
-    ensure!(repo.is_bare(), "Git cache must be bare");
-    let source = if reference == "HEAD" ||
-        reference.starts_with("refs/") ||
-        gix::hash::ObjectId::from_hex(reference.as_bytes()).is_ok()
-    {
-        reference.to_owned()
-    } else {
-        format!("refs/heads/{reference}")
-    };
-    let spec = format!("+{source}:refs/grapharch/source");
-    let remote = repo
-        .remote_at(fetch_url)?
-        .with_fetch_tags(gix::remote::fetch::Tags::Included)
-        .with_refspecs([spec.as_str()], gix::remote::Direction::Fetch)?;
-    let outcome = remote
-        .connect(gix::remote::Direction::Fetch)?
-        .prepare_fetch(gix::progress::Discard, Default::default())?
-        .receive(gix::progress::Discard, &AtomicBool::new(false))
-        .context("fetch repository revision into bare cache")?;
-    let commit = repo
-        .find_reference("refs/grapharch/source")?
-        .peel_to_commit()?;
-    let mut pending = if discover_rdf {
-        vec![(String::new(), commit.tree_id()?.detach())]
-    } else {
-        Vec::new()
-    };
-    let mut entries = Vec::new();
-    let mut count = 0;
-    while let Some((prefix, id)) = pending.pop() {
-        let tree = repo.find_object(id)?.try_into_tree()?;
-        for entry in tree.iter() {
-            let entry = entry?;
-            count += 1;
-            ensure!(
-                count <= 100_000,
-                "repository exceeds 100000-entry budget"
-            );
-            let name = std::str::from_utf8(entry.filename())?;
-            if name.starts_with('.') || name.starts_with('_') {
-                continue;
-            }
-            let relative = format!("{prefix}{name}");
-            match entry.mode().kind() {
-                gix::objs::tree::EntryKind::Tree => {
-                    pending.push((format!("{relative}/"), entry.object_id()))
-                },
-                gix::objs::tree::EntryKind::Blob |
-                gix::objs::tree::EntryKind::BlobExecutable
-                    if supported(Path::new(&relative)) =>
-                {
-                    ensure!(
-                        entries.len() < 4096,
-                        "repository exceeds 4096 RDF-source budget"
-                    );
-                    entries.push((relative, entry.object_id()));
-                },
-                gix::objs::tree::EntryKind::Link
-                    if supported(Path::new(&relative)) =>
-                {
-                    anyhow::bail!(
-                        "RDF repository sources cannot be symlinks: {relative}"
-                    )
-                },
-                gix::objs::tree::EntryKind::Commit => {
-                    anyhow::bail!(
-                        "submodule requires a separately configured \
-                         repository: {relative}"
-                    )
-                },
-                _ => {},
-            }
-        }
-    }
-    ensure!(
-        !discover_rdf || !entries.is_empty(),
-        "repository contains no supported RDF files"
-    );
-    let public_origin = observed.to_string();
-    let discovered = if project.is_none() {
-        Some(
-            hints::discover(
-                &repo,
-                url,
-                &commit.id.to_string(),
-                &entries,
-                hints_path,
-            )
+    selection: &TargetSelection,
+) -> Result<(hints::PublicationHints, FamilyTargets)> {
+    let hints =
+        hints::discover(fetched, hints_path)
+            .await
             .with_context(|| {
                 format!(
-                    "discover publication hints from {public_origin} at \
-                     resolved Git commit {}",
-                    commit.id
+                    "discover publication hints from {} at resolved Git \
+                     commit {}",
+                    fetched.origin(),
+                    fetched.commit()
                 )
-            })?,
+            })?;
+    let targets = hints.select(selection).with_context(|| {
+        format!(
+            "select publication targets of {} at resolved Git commit {}",
+            fetched.origin(),
+            fetched.commit()
         )
-    } else {
-        None
-    };
-    let project = project
-        .or_else(|| discovered.as_ref().map(|hints| hints.project.as_str()))
-        .ok_or_else(|| anyhow::anyhow!("repository project is required"))?;
-    let mut revision =
-        Revision::read(project, public_origin, &repo, &commit, false)?;
-    // Use this fetch's advertisement, never tags left behind in the cache.
-    revision.tags.clear();
-    ensure!(
-        outcome.ref_map.remote_refs.len() <= 100_000,
-        "Git reference discovery exceeds limit"
-    );
-    for reference in &outcome.ref_map.remote_refs {
-        let (name, direct, peeled) = reference.unpack();
-        if let Some(name) = name.strip_prefix(b"refs/tags/") &&
-            peeled.or(direct) == Some(commit.id.as_ref())
-        {
-            ensure!(
-                revision.tags.len() < 64,
-                "Git commit exceeds tag limit"
-            );
-            revision.tags.push(std::str::from_utf8(name)?.to_owned());
-        }
-    }
-    revision.tags.sort();
-    let mut files: Vec<Arc<dyn Collector>> = Vec::with_capacity(entries.len());
-    for (relative, blob) in entries {
-        let base = blob_url(url, &revision.commit, &relative)?;
-        let source = identity("git-file", &[url, &relative]).into_string();
-        files.push(Arc::new(GitRdfFile {
-            project: project.into(),
-            processor: identity("family-source", &[project, &relative])
-                .into_string(),
-            source,
-            base,
-            relative,
-            repository: path.to_owned(),
-            blob,
-            revision: revision.clone(),
-            retain: false,
-        }));
-    }
-    tracing::info!(commit=%revision.commit, files=files.len(), cache_reused=reused, "Git repository pinned");
-    Ok((
-        RepositoryScan {
-            root: path.to_owned(),
-            commit: revision.commit.clone(),
-            files,
-            provenance: Arc::new(revision.clone()),
-            revision: Arc::new(revision),
-        },
-        discovered,
-    ))
+    })?;
+    Ok((hints, targets))
 }
+
 /// Whether `path` names an RDF file that source discovery collects.
 pub fn rdf_source(path: &Path) -> bool { supported(path) }
 pub fn supported(path: &Path) -> bool {

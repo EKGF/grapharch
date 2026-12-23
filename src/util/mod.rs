@@ -1,14 +1,10 @@
 mod file;
-mod file_type;
 mod paths;
-mod rdf_load;
 mod tracing;
 
 pub use {
     file::contents_of_local_file,
-    file_type::{FileType, FileTypeSlice, FileTypeSliceStatic},
     paths::{derive_root_directory, relative_path},
-    rdf_load::rdf_load,
     tracing::setup_tracing,
 };
 use {oxigraph::model::NamedNode, oxrdf::NamedNodeRef, uuid::Uuid};

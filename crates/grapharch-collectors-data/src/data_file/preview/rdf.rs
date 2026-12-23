@@ -2,13 +2,17 @@
 use {
     super::TermCounts,
     anyhow::Result,
-    grapharch_core::declared_terms::Vocabulary,
+    grapharch_core::{
+        declared_terms::Vocabulary,
+        rdf_codec::{QuadReader, RdfSyntax, ReadBounds},
+    },
     oxrdf::{NamedNode, Term},
-    oxrdfio::{RdfFormat, RdfParser},
-    std::collections::HashMap,
+    std::{collections::HashMap, num::NonZeroUsize},
     tokio::io::AsyncRead,
 };
 
+/// The longest term or literal read; a file with a longer one is truncated.
+const ITEM_BYTES: NonZeroUsize = NonZeroUsize::new(16 << 20).unwrap();
 /// Most distinct classes or predicates tracked.
 const MAX_TERMS: usize = 4096;
 /// Most classes or predicates recorded, most used first.
@@ -19,23 +23,27 @@ const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 /// terms, and the result reports whether more existed.
 pub(crate) async fn count(
     reader: impl AsyncRead + Unpin,
-    format: RdfFormat,
+    syntax: RdfSyntax,
     base: &str,
 ) -> Result<(TermCounts, bool)> {
     let vocabulary = Vocabulary::shipped().await?;
-    let mut parser = RdfParser::from_format(format)
-        .with_base_iri(base)?
-        .for_tokio_async_reader(reader);
+    let mut quads = QuadReader::new(
+        reader,
+        syntax,
+        base,
+        ReadBounds::streamed(ITEM_BYTES),
+    )?;
     let mut classes: HashMap<NamedNode, u64> = HashMap::new(); // bounded: MAX_TERMS.
     let mut predicates: HashMap<NamedNode, u64> = HashMap::new(); // bounded: MAX_TERMS.
     let mut statements = 0u64;
     let mut truncated = false;
-    while let Some(quad) = parser.next().await {
+    loop {
         // The preview stops at a syntax error, which the RDF collector of the
         // same file reports as an invalid-rdf-file-skipped issue.
-        let quad = match quad {
-            Ok(quad) => quad,
-            Err(oxrdfio::RdfParseError::Syntax(_)) => {
+        let quad = match quads.next_quad().await {
+            Ok(Some(quad)) => quad,
+            Ok(None) => break,
+            Err(error) if error.is_document_error() => {
                 truncated = true;
                 break;
             },

@@ -1,5 +1,5 @@
 //! Which repository files are data, and their media types.
-use std::path::Path;
+use {grapharch_core::rdf_codec::RdfSyntax, std::path::Path};
 
 /// The data formats recorded as distributions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,14 +148,13 @@ impl DataFormat {
     /// The RDF syntax, for formats whose statements are counted. JSON-LD is
     /// not: its statements depend on contexts, which are never fetched, so
     /// it is previewed by its JSON keys.
-    pub(crate) fn rdf(self) -> Option<oxrdfio::RdfFormat> {
-        use oxrdfio::RdfFormat;
+    pub(crate) fn rdf(self) -> Option<RdfSyntax> {
         match self {
-            Self::Turtle => Some(RdfFormat::Turtle),
-            Self::NTriples => Some(RdfFormat::NTriples),
-            Self::NQuads => Some(RdfFormat::NQuads),
-            Self::TriG => Some(RdfFormat::TriG),
-            Self::RdfXml => Some(RdfFormat::RdfXml),
+            Self::Turtle => Some(RdfSyntax::Turtle),
+            Self::NTriples => Some(RdfSyntax::NTriples),
+            Self::NQuads => Some(RdfSyntax::NQuads),
+            Self::TriG => Some(RdfSyntax::TriG),
+            Self::RdfXml => Some(RdfSyntax::RdfXml),
             _ => None,
         }
     }

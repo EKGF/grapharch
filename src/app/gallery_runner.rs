@@ -61,20 +61,21 @@ impl ShowcaseRunner {
 mod tests {
     use {
         super::ShowcaseRunner,
+        grapharch_core::rdf_codec::RdfDocument,
         oxrdf::{NamedNode, NamedOrBlankNode, Term},
-        oxrdfio::{RdfFormat, RdfParser},
     };
 
     const RUNNER: &str = "https://ekgf.org/ontology/grapharch#ShowcaseRunner";
     const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
-    #[test]
-    fn every_catalogued_showcase_runner_is_supported() {
+    #[tokio::test]
+    async fn every_catalogued_showcase_runner_is_supported() {
         let mut count = 0;
-        for quad in RdfParser::from_format(RdfFormat::Turtle)
-            .for_slice(grapharch_core::ontology::SHOWCASE_RUNNERS.as_bytes())
-        {
-            let quad = quad.expect("catalogue parses");
+        let catalogue = RdfDocument::turtle(
+            grapharch_core::ontology::SHOWCASE_RUNNERS,
+            "urn:test:showcase-runners",
+        );
+        for quad in catalogue.quads().await.expect("catalogue parses") {
             if quad.predicate.as_str() == TYPE &&
                 quad.object ==
                     Term::NamedNode(NamedNode::new_unchecked(RUNNER))

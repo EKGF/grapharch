@@ -212,17 +212,20 @@ fn values(names: &[&str]) -> String {
 mod tests {
     use {
         super::{CLASSES, DECLARED, PREDICATES},
-        oxigraph::{io::RdfFormat, sparql::QueryResults, store::Store},
+        grapharch_core::rdf_codec::RdfDocument,
+        oxigraph::{sparql::QueryResults, store::Store},
     };
 
-    #[test]
-    fn every_guarded_term_is_declared_publication_vocabulary()
+    #[tokio::test]
+    async fn every_guarded_term_is_declared_publication_vocabulary()
     -> anyhow::Result<()> {
         let store = Store::new()?;
-        store.load_from_reader(
-            RdfFormat::Turtle,
-            grapharch_core::ontology::PUBLICATION.as_bytes(),
-        )?;
+        RdfDocument::turtle(
+            grapharch_core::ontology::PUBLICATION,
+            "urn:test:publication",
+        )
+        .load(&store)
+        .await?;
         for name in CLASSES
             .iter()
             .chain(PREDICATES.iter())

@@ -21,11 +21,11 @@ use {
         collect_all,
         dataset::Dataset,
         namespace::{NAMESPACE, RDF_TYPE, term},
+        rdf_codec::{RdfDocument, RdfSyntax},
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
     oxrdf::{GraphName, NamedNode, NamedOrBlankNode, Quad, Term},
-    oxrdfio::{RdfFormat, RdfParser},
     sha2::{Digest, Sha256},
     std::{
         collections::HashSet,
@@ -121,11 +121,8 @@ impl Location {
     async fn read(&self) -> Result<(String, Vec<u8>)> {
         match self {
             Self::Remote(url) => {
-                let (base, mut body) = http_rdf::get(
-                    url,
-                    grapharch_core::rdf_codec::RdfSyntax::Turtle,
-                )
-                .await?;
+                let (base, mut body) =
+                    http_rdf::get(url, RdfSyntax::Turtle).await?;
                 let mut bytes = Vec::new();
                 while let Some(chunk) = body.next().await {
                     let chunk = chunk?;
@@ -155,13 +152,15 @@ impl Location {
 struct UmbrellaDocument(Vec<Quad>);
 
 impl UmbrellaDocument {
-    fn parse(bytes: &[u8], base: &str) -> Result<Self> {
+    async fn parse(bytes: &[u8], base: &str) -> Result<Self> {
         let mut quads = Vec::new();
-        for quad in RdfParser::from_format(RdfFormat::Turtle)
-            .with_base_iri(base)?
-            .for_slice(bytes)
+        let mut statements =
+            RdfDocument::new(bytes, RdfSyntax::Turtle, base).reader()?;
+        while let Some(quad) = statements
+            .next_quad()
+            .await
+            .context("umbrella source is not valid Turtle")?
         {
-            let quad = quad.context("umbrella source is not valid Turtle")?;
             ensure!(
                 quad.graph_name == GraphName::DefaultGraph,
                 "umbrella source must not use named graphs"
@@ -345,7 +344,7 @@ impl Collector for UmbrellaSource {
                  ga:contentDigest {pin}"
             );
         }
-        let document = UmbrellaDocument::parse(&bytes, &base)?;
+        let document = UmbrellaDocument::parse(&bytes, &base).await?;
         let umbrella = document.select(self.named.as_ref())?;
         let revision = format!("umbrella-source-v1:sha256:{digest}");
         let mut blanks = BlankNodes::new(

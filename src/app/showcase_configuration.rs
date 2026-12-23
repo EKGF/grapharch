@@ -5,8 +5,11 @@
 //! back to a default.
 use {
     anyhow::{Context, Result, bail, ensure},
-    grapharch_core::namespace::{NAMESPACE, RDF_TYPE, term},
-    oxigraph::{io::RdfFormat, store::Store},
+    grapharch_core::{
+        namespace::{NAMESPACE, RDF_TYPE, term},
+        rdf_codec::{RdfDocument, RdfSyntax},
+    },
+    oxigraph::store::Store,
     oxrdf::{
         GraphNameRef,
         NamedNode,
@@ -64,9 +67,14 @@ impl ShowcaseConfiguration {
             "showcase configuration {} exceeds 64 KiB",
             path.display()
         );
-        let (id, store) = tokio::task::spawn_blocking(move || -> Result<_> {
-            let store = Store::new()?;
-            store.load_from_reader(RdfFormat::Turtle, bytes.as_slice())?;
+        let base = url::Url::from_file_path(&path).map_err(|()| {
+            anyhow::anyhow!("invalid showcase configuration path")
+        })?;
+        let store = Store::new()?;
+        RdfDocument::new(&bytes, RdfSyntax::Turtle, base.as_str())
+            .load(&store)
+            .await?;
+        let id = {
             let mut showcases = store.quads_for_pattern(
                 None,
                 Some(NamedNodeRef::new_unchecked(RDF_TYPE)),
@@ -83,9 +91,8 @@ impl ShowcaseConfiguration {
             let NamedOrBlankNode::NamedNode(id) = first.subject else {
                 bail!("a configured ga:Showcase requires a stable IRI")
             };
-            Ok((id, store))
-        })
-        .await??;
+            id
+        };
         Ok(Self { id, store, path, directory })
     }
 

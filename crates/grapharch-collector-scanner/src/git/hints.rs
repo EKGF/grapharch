@@ -3,13 +3,13 @@
 //! retained.
 use {
     super::{
+        Fetched,
         MAX_RDF_BYTES,
-        blob_url,
         selection::{FamilyTargets, TARGETS, TargetSelection},
     },
     anyhow::{Context, Result, bail, ensure},
+    grapharch_core::rdf_codec::{Head, RdfDocument, SourceSyntax},
     oxrdf::{NamedNode, Quad, Term},
-    oxrdfio::{RdfFormat, RdfParser},
     std::{
         collections::{BTreeMap, BTreeSet},
         path::{Component, Path, PathBuf},
@@ -321,23 +321,20 @@ fn one<'a>(
     );
     Ok(value)
 }
-fn parse(
+async fn parse(
     index: &mut Index,
     bytes: &[u8],
     path: &Path,
     base: &str,
 ) -> Result<()> {
-    let format = RdfFormat::from_extension(
-        path.extension()
-            .and_then(|extension| extension.to_str())
-            .unwrap_or(""),
-    )
-    .context("unsupported publication hints RDF format")?;
-    for quad in RdfParser::from_format(format)
-        .with_base_iri(base)?
-        .for_reader(bytes)
-    {
-        index.observe(quad?, path).with_context(|| {
+    let Some(SourceSyntax::Rdf(syntax)) =
+        SourceSyntax::detect(path, &Head::from_bytes(bytes))
+    else {
+        bail!("unsupported publication hints RDF format")
+    };
+    let mut statements = RdfDocument::new(bytes, syntax, base).reader()?;
+    while let Some(quad) = statements.next_quad().await? {
+        index.observe(quad, path).with_context(|| {
             format!("read publication hints in {}", path.display())
         })?;
     }
@@ -351,46 +348,42 @@ fn relative(path: &Path) -> Result<()> {
     );
     Ok(())
 }
-pub(super) fn discover(
-    repo: &gix::Repository,
-    url: &str,
-    commit: &str,
-    entries: &[(String, gix::hash::ObjectId)],
+/// Discover the hints of a fetched repository, reading one blob at a time.
+pub(super) async fn discover(
+    fetched: &Fetched,
     selected: Option<&Path>,
 ) -> Result<PublicationHints> {
     if let Some(selected) = selected {
         relative(selected)?;
         ensure!(
-            entries.iter().any(|(path, _)| Path::new(path) == selected),
+            fetched
+                .entries()
+                .iter()
+                .any(|(path, _)| Path::new(path) == selected),
             "publication hints file is not a supported RDF blob in the \
              resolved repository"
         );
     }
     let mut index = Index::default();
-    for (path, id) in entries {
+    for (path, id) in fetched.entries() {
         if selected.is_some_and(|selected| Path::new(path) != selected) {
             continue;
         }
-        let size = repo.find_header(*id)?.size();
-        if selected.is_none() && size > MAX_RDF_BYTES {
+        let bytes = match fetched.blob(*id).await? {
+            Ok(bytes) => bytes,
             // The file's collector reports it.
-            continue;
-        }
-        ensure!(
-            size <= MAX_RDF_BYTES,
-            "publication hints RDF blob exceeds byte budget: {path}"
-        );
-        let object = repo.find_object(*id)?;
-        ensure!(
-            object.data.len() as u64 <= MAX_RDF_BYTES,
-            "publication hints RDF blob exceeds byte budget: {path}"
-        );
+            Err(_) if selected.is_none() => continue,
+            Err(_) => {
+                bail!("publication hints RDF blob exceeds byte budget: {path}")
+            },
+        };
         parse(
             &mut index,
-            &object.data,
+            &bytes,
             Path::new(path),
-            &blob_url(url, commit, path)?,
-        )?;
+            &fetched.blob_url(path)?,
+        )
+        .await?;
     }
     index.finish()
 }
@@ -434,11 +427,7 @@ pub async fn discover_files(
             anyhow::anyhow!("invalid publication hints file URI")
         })?;
         let path = path.strip_prefix(root)?.to_owned();
-        index = tokio::task::spawn_blocking(move || -> Result<Index> {
-            parse(&mut index, &bytes, &path, base.as_str())?;
-            Ok(index)
-        })
-        .await??;
+        parse(&mut index, &bytes, &path, base.as_str()).await?;
     }
     index.finish()
 }
