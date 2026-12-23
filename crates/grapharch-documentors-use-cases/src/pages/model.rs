@@ -7,10 +7,12 @@ use {
         kind::Kind,
         object::Object,
         routes::{NO_STEREOTYPE, ROOT, Segment, Segments},
+        things::stereotype,
         vocabulary::{
             SLUG,
             STORY,
             STORY_PART_OF,
+            STORY_STEREOTYPE,
             UC_PART_OF,
             UC_STEREOTYPE,
             UC_USED_IN,
@@ -74,15 +76,13 @@ impl Model {
         project: &NamedNode,
         issues: &mut Issues,
     ) -> Self {
-        let known: BTreeSet<&NamedNode> =
-            Self::named(facts, USE_CASE, MAX_CASES, |count| {
-                issues.no_room(project, Kind::UseCase, MAX_CASES, count);
-            })
-            .into_iter()
-            .collect(); // bounded: MAX_CASES.
+        let named = Self::named(facts, USE_CASE, MAX_CASES, |count| {
+            issues.no_room(project, Kind::UseCase, MAX_CASES, count);
+        });
+        let known: BTreeSet<&NamedNode> = named.iter().copied().collect(); // bounded: MAX_CASES.
         let mut model = Self::default();
         let mut segments: BTreeMap<Segment, Segments> = BTreeMap::new(); // bounded: stereotypes in use.
-        for iri in &known {
+        for iri in named {
             let case = Self::case(
                 facts,
                 authored,
@@ -91,35 +91,44 @@ impl Model {
                 &known,
                 iri,
             );
-            model.cases.insert((*iri).clone(), case);
+            model.cases.insert(iri.clone(), case);
         }
-        model.check_stereotypes(facts, issues);
         model.break_cycles(issues);
         model.connect();
         model.read_stories(facts, authored, project, issues);
+        model.check_stereotypes(facts, issues);
         model
     }
 
-    /// The first `most` instances of `class` that have an IRI, in its order;
-    /// `beyond` is told how many there are when that is more.
+    /// The first `most` instances of `class`, in the order of their IRIs and
+    /// then of what the blank nodes say; `beyond` is told how many there are
+    /// when that is more.
     fn named<'a>(
         facts: &'a Facts,
         class: &str,
         most: usize,
         beyond: impl FnOnce(usize),
     ) -> Vec<&'a NamedNode> {
-        let mut found: Vec<&NamedNode> = facts
-            .instances(class)
-            .iter()
-            .filter(|node| !anonymous(node))
-            .collect(); // bounded: the facts.
+        let mut found: Vec<&NamedNode> =
+            facts.instances(class).iter().collect(); // bounded: the facts.
         found.sort();
         found.dedup();
+        found.sort_by_cached_key(|iri| (anonymous(iri), facts.identity(iri)));
         if found.len() > most {
             beyond(found.len());
             found.truncate(most);
         }
         found
+    }
+
+    /// The name that spells the address of `iri`: its label. A blank node
+    /// without one has no other name than its title.
+    fn spelled<'a>(
+        facts: &'a Facts,
+        iri: &NamedNode,
+        title: &'a str,
+    ) -> Option<&'a str> {
+        facts.label(iri).or_else(|| anonymous(iri).then_some(title))
     }
 
     fn case(
@@ -135,7 +144,11 @@ impl Model {
             issues.add(
                 Problem::NoLabel,
                 iri,
-                format!("use case {iri} has no label"),
+                if anonymous(iri) {
+                    format!("use case {title:?} has no label")
+                } else {
+                    format!("use case {iri} has no label")
+                },
             );
         }
         let stereotype = facts.nodes(iri, UC_STEREOTYPE).next();
@@ -160,9 +173,13 @@ impl Model {
         let address = segments.entry(group).or_default().assign(
             authored,
             (Kind::UseCase, &parent),
-            Segment::of(slug(facts, iri), facts.label(iri), iri),
+            Segment::of(
+                slug(facts, iri),
+                Self::spelled(facts, iri, &title),
+                iri,
+            ),
             iri,
-            iri.as_str(),
+            &facts.identity(iri),
         );
         issues.address(facts, iri, &title, &address, "use cases ");
         for user in facts.nodes(iri, UC_USED_IN) {
@@ -232,22 +249,33 @@ impl Model {
     }
 
     /// Report each stereotype no collected file describes, which leaves the
-    /// use cases that have it with only the name in its IRI.
+    /// use cases or stories that have it with only the name in its IRI.
     fn check_stereotypes(&self, facts: &Facts, issues: &mut Issues) {
-        let mut unknown: BTreeMap<&NamedNode, usize> = BTreeMap::new(); // bounded: MAX_CASES.
-        for iri in self.cases.keys() {
-            if let Some(stereotype) = facts.nodes(iri, UC_STEREOTYPE).next() &&
-                !facts.describes(stereotype)
-            {
-                *unknown.entry(stereotype).or_default() += 1;
-            }
-        }
-        for (stereotype, count) in unknown {
-            issues.unknown_stereotype(
-                stereotype,
-                count,
+        let kinds: [(_, Vec<&NamedNode>, _); 2] = [
+            // bounded: MAX_CASES and MAX_STORIES.
+            (
+                UC_STEREOTYPE,
+                self.cases.keys().collect(),
                 ("use case", "use cases"),
-            );
+            ),
+            (
+                STORY_STEREOTYPE,
+                self.stories.keys().collect(),
+                ("story", "stories"),
+            ),
+        ];
+        for (property, things, names) in kinds {
+            let mut unknown: BTreeMap<&NamedNode, usize> = BTreeMap::new(); // bounded: the stereotypes in use.
+            for iri in things {
+                if let Some(stereotype) = facts.nodes(iri, property).next() &&
+                    !facts.describes(stereotype)
+                {
+                    *unknown.entry(stereotype).or_default() += 1;
+                }
+            }
+            for (stereotype, count) in unknown {
+                issues.unknown_stereotype(stereotype, count, names);
+            }
         }
     }
 
@@ -383,9 +411,13 @@ impl Model {
             let address = segments.entry(group).or_default().assign(
                 authored,
                 (Kind::Story, &parent),
-                Segment::of(slug(facts, iri), facts.label(iri), iri),
+                Segment::of(
+                    slug(facts, iri),
+                    Self::spelled(facts, iri, title),
+                    iri,
+                ),
                 iri,
-                iri.as_str(),
+                &facts.identity(iri),
             );
             issues.address(facts, iri, title, &address, "stories ");
             self.stories.insert((*iri).clone(), Story {
@@ -393,7 +425,10 @@ impl Model {
                     kind:  Kind::Story,
                     iri:   (*iri).clone(),
                     title: title.clone(),
-                    badge: Some("Story".to_owned()),
+                    badge: Some(
+                        stereotype(facts, Kind::Story, iri)
+                            .unwrap_or_else(|| Kind::Story.badge().to_owned()),
+                    ),
                     route: address.route,
                     home:  Some(home),
                 },

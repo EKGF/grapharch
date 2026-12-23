@@ -1,6 +1,8 @@
 //! The rail every page of one thing shows: its parts, with what each holds.
 use {
     super::{
+        contents::{current_states, phase},
+        facts::Facts,
         kind::Part,
         object::{Object, ObjectBody},
     },
@@ -12,6 +14,18 @@ use {
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
+
+const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+
+fn count(count: usize) -> Term {
+    Literal::new_typed_literal(
+        count.to_string(),
+        NamedNode::new_unchecked(
+            "http://www.w3.org/2001/XMLSchema#nonNegativeInteger",
+        ),
+    )
+    .into()
+}
 
 /// The rail entry of one part: what it counts and whether it has a page.
 #[derive(Debug, PartialEq, Eq)]
@@ -58,6 +72,9 @@ pub(super) struct Rail<'a> {
     iri:                NamedNode,
     object:             &'a Object,
     pub(super) entries: Vec<Entry>, // bounded: Kind::parts.
+    /// The states the thing is in.
+    // bounded: one thing's facts.
+    states: Vec<NamedNode>,
     /// Whether each part has a page of its own.
     apart:              bool,
 }
@@ -77,8 +94,54 @@ impl<'a> Rail<'a> {
             ]),
             object,
             entries: body.entries(),
+            states: current_states(body.site().facts, &object.iri)
+                .into_iter()
+                .map(|state| Self::state(project, state))
+                .collect(),
             apart,
         }
+    }
+
+    /// The badge of `state`, which all things in that state share.
+    fn state(project: &str, state: &NamedNode) -> NamedNode {
+        identity("thing-state", &[project, state.as_str()])
+    }
+
+    /// State the badge of `state` once for the website.
+    pub(super) async fn write_state(
+        stream: &mut ContributionStream,
+        project: &str,
+        facts: &Facts,
+        state: &NamedNode,
+    ) -> Result<()> {
+        let iri = Self::state(project, state);
+        let text = |text: &str| Term::from(Literal::new_simple_literal(text));
+        let mut stated: Vec<(NamedNode, Term)> = vec![
+            // bounded: four facts.
+            (
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("ThingState").into(),
+            ),
+            (
+                NamedNode::new_unchecked(LABEL),
+                text(&facts.title(state)),
+            ),
+        ];
+        if let Some((phase, position)) = phase(facts, state) {
+            stated.push((term("statePhase"), text(&phase)));
+            stated.push((term("statePhaseOrder"), count(position)));
+        }
+        for (predicate, object) in stated {
+            stream
+                .write(Quad::new(
+                    iri.clone(),
+                    predicate,
+                    object,
+                    GraphName::DefaultGraph,
+                ))
+                .await?;
+        }
+        Ok(())
     }
 
     /// The parts each page shows, the page of the thing itself first.
@@ -109,9 +172,7 @@ impl<'a> Rail<'a> {
         project: &str,
     ) -> Result<()> {
         let rdf_type = NamedNode::new_unchecked(RDF_TYPE);
-        let label = NamedNode::new_unchecked(
-            "http://www.w3.org/2000/01/rdf-schema#label",
-        );
+        let label = NamedNode::new_unchecked(LABEL);
         let text = |text: &str| Term::from(Literal::new_simple_literal(text));
         let mut facts: Vec<(NamedNode, NamedNode, Term)> = vec![
             // bounded: seven facts for each part.
@@ -126,6 +187,13 @@ impl<'a> Rail<'a> {
                 text(&format!("Parts of {}", self.object.title)),
             ),
         ];
+        facts.extend(self.states.iter().map(|state| {
+            (
+                self.iri.clone(),
+                term("railState"),
+                state.clone().into(),
+            )
+        }));
         for (order, entry) in self.entries.iter().enumerate() {
             let iri = self.entry(entry.part);
             facts.extend([
@@ -154,13 +222,7 @@ impl<'a> Rail<'a> {
                 facts.push((
                     iri.clone(),
                     term("entryCount"),
-                    Literal::new_typed_literal(
-                        count.to_string(),
-                        NamedNode::new_unchecked(
-                            "http://www.w3.org/2001/XMLSchema#nonNegativeInteger",
-                        ),
-                    )
-                    .into(),
+                    self::count(count),
                 ));
             }
             if let Some(note) = &entry.note {

@@ -162,8 +162,8 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
          has(>main>article>.railed)>main{grid-column:2/-1}"
     ));
     // A part with nothing in it is stated, and leads nowhere.
-    assert_eq!(texts(&berths, ".page-rail li > span").len(), 6);
-    assert!(!site.join("uc/area/berths/-/personas").exists());
+    assert_eq!(texts(&berths, ".page-rail li > span").len(), 4);
+    assert!(!site.join("uc/area/berths/-/workflows").exists());
     // The indentation of the literal is not a code block.
     assert!(texts(&berths, "main pre").is_empty());
     assert!(
@@ -304,11 +304,10 @@ async fn the_overview_shows_the_tree_around_the_use_case() -> Result<()> {
     assert_eq!(links(&leaf, ".ga-tree a").len(), 4);
     // A parent nobody defines is reported; the known one is used.
     let repair = page(&site, "uc/service/planning-90244ab7");
-    assert!(
-        texts(&repair, "main p")
-            .contains(&"Part of Berth management Area".to_owned())
-    );
-    assert_eq!(texts(&repair, ".ga-badges .title-badge"), [
+    assert_eq!(texts(&repair, ".ga-relations a"), [
+        "Berth management"
+    ]);
+    assert_eq!(texts(&repair, ".ga-relations .title-badge"), [
         "Area"
     ]);
     let issues = std::fs::read_to_string(site.join("quality-issues.html"))?;

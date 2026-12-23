@@ -23,6 +23,8 @@ pub(super) fn shortened(text: &str, longest: usize) -> String {
     let (words, cut) = first_words(text, longest);
     let mut words = cell(&words);
     if cut {
+        // An end of a sentence before the ellipsis reads as a mistake.
+        words.truncate(words.trim_end_matches(['.', ',', ';', ':']).len());
         words.push('…');
     }
     words
@@ -295,6 +297,15 @@ mod tests {
             Some("Keeps every berth in view.")
         );
         assert_eq!(super::paragraph("# Only a title"), None);
+    }
+
+    #[test]
+    fn a_cut_text_ends_in_an_ellipsis_alone() {
+        assert_eq!(
+            shortened("Keeps berths. And more.", 14),
+            "Keeps berths…"
+        );
+        assert_eq!(shortened("Keeps berths.", 14), "Keeps berths.");
     }
 
     #[test]

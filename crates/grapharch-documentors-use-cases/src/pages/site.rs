@@ -2,6 +2,7 @@
 use {
     super::{
         authored::Authored,
+        beneath::Beneath,
         contents::{Contents, implementations},
         evidence,
         facts::{Facts, anonymous},
@@ -12,7 +13,7 @@ use {
         routes::{ROOT, relative},
         text::{LinkTargets, cell},
         things::Things,
-        vocabulary::{COMPANION, DEFINED_IN, FILE_PATH},
+        vocabulary::{COMPANION, DATASET, DEFINED_IN, FILE_PATH, WORKFLOW},
     },
     anyhow::Result,
     grapharch_core::{
@@ -29,7 +30,7 @@ use {
 const ASIDE: &str = "-/all/";
 
 /// Stories one table cell names before it counts the others.
-const MAX_NAMED: usize = 12;
+pub(super) const MAX_NAMED: usize = 12;
 
 /// What the pages are about, as it was read.
 pub(super) struct Subject<'a> {
@@ -42,25 +43,28 @@ pub(super) struct Subject<'a> {
 }
 
 pub(super) struct Site<'a> {
-    pub(super) facts:       &'a Facts,
-    pub(super) model:       &'a Model,
+    pub(super) facts:    &'a Facts,
+    pub(super) model:    &'a Model,
     // bounded: the use cases.
-    pub(super) contents:    &'a BTreeMap<NamedNode, Contents>,
-    pub(super) things:      &'a Things,
-    pub(super) evidence:    &'a evidence::Graph,
+    pub(super) contents: &'a BTreeMap<NamedNode, Contents>,
+    pub(super) things:   &'a Things,
+    pub(super) evidence: &'a evidence::Graph,
     /// The page each claimed Markdown file is shown on, by file path.
     // bounded: one per collected file.
     pub(super) shown: BTreeMap<String, String>,
-    pub(super) links:       Option<SourceLinks>,
+    pub(super) links:    Option<SourceLinks>,
     /// The file that states the Markdown description of a resource.
     // bounded: the described resources.
     pub(super) origins: BTreeMap<NamedNode, String>,
     /// The route of the list of all use cases.
-    pub(super) root:        String,
+    pub(super) root:     String,
     /// The route of the list of all data elements.
-    pub(super) elements:    String,
-    /// Whether each part of a use case has a page of its own.
-    pub(super) cases_apart: bool,
+    pub(super) elements: String,
+    /// What the use cases beneath each one have.
+    pub(super) beneath:  Beneath<'a>,
+    /// The kinds whose parts are together on one page.
+    // bounded: the kinds.
+    together: BTreeSet<Kind>,
     /// The things the website has no room for, which have no page.
     // bounded: the use cases and what they share.
     left_out: BTreeSet<NamedNode>,
@@ -113,7 +117,8 @@ impl<'a> Site<'a> {
             origins,
             root: list(ROOT),
             elements: list(evidence::INDEX_ROUTE),
-            cases_apart: true,
+            beneath: Beneath::new(model, contents),
+            together: BTreeSet::new(),
             left_out: BTreeSet::new(),
         })
     }
@@ -121,7 +126,7 @@ impl<'a> Site<'a> {
     /// Give the things that `layout` has room for their pages, and lead the
     /// links to a file to the page of what it defines or describes.
     pub(super) fn place(&mut self, layout: &Layout) {
-        self.cases_apart = layout.apart(Kind::UseCase);
+        self.together = layout.together().collect();
         for short in layout.short() {
             let mut things: Vec<&NamedNode> = match short.kind {
                 Kind::UseCase => self.model.cases.keys().collect(),
@@ -160,6 +165,46 @@ impl<'a> Site<'a> {
         }
     }
 
+    /// Whether each part of a thing of `kind` has a page of its own.
+    pub(super) fn apart(&self, kind: Kind) -> bool {
+        !self.together.contains(&kind)
+    }
+
+    /// The link from the overview of `object` to its `part`: a page, or a
+    /// section of the same page.
+    pub(super) fn section(&self, object: &Object, part: Part) -> String {
+        if self.apart(object.kind) {
+            format!("{}index.md", part.segment())
+        } else {
+            format!("#{}", part.segment().trim_matches(['-', '/']))
+        }
+    }
+
+    /// What sort of thing `iri` is, for the badge beside its name.
+    pub(super) fn badge(&self, iri: &NamedNode) -> Option<String> {
+        if let Some(object) = self.described(iri) {
+            return Some(
+                object
+                    .badge
+                    .clone()
+                    .unwrap_or_else(|| object.kind.badge().to_owned()),
+            );
+        }
+        [(DATASET, "Dataset"), (WORKFLOW, "Workflow")]
+            .iter()
+            .find(|(class, _)| self.facts.is_a(iri, class))
+            .map(|(_, name)| (*name).to_owned())
+    }
+
+    /// The stereotype of `iri`, for the badge beside its name where the kind
+    /// of thing it is goes without saying.
+    pub(super) fn stereotype(&self, iri: &NamedNode) -> Option<String> {
+        let object = self.described(iri)?;
+        object.badge.clone().filter(|badge| {
+            object.kind == Kind::UseCase || badge != object.kind.badge()
+        })
+    }
+
     /// Whether `object` has a page.
     pub(super) fn has_page(&self, object: &Object) -> bool {
         !self.left_out.contains(&object.iri)
@@ -178,14 +223,18 @@ impl<'a> Site<'a> {
     }
 
     /// What has a page of its own at `iri`.
-    fn object(&self, iri: &NamedNode) -> Option<&Object> {
+    pub(super) fn object(&self, iri: &NamedNode) -> Option<&Object> {
+        self.described(iri).filter(|object| self.has_page(object))
+    }
+
+    /// The use case, story or shared thing `iri`, with a page or without.
+    fn described(&self, iri: &NamedNode) -> Option<&Object> {
         self.model
             .cases
             .get(iri)
             .map(|case| &case.object)
             .or_else(|| self.model.stories.get(iri).map(|story| &story.object))
             .or_else(|| self.things.get(iri).map(|thing| &thing.object))
-            .filter(|object| self.has_page(object))
     }
 
     /// The name of `iri`, linked to its page, or else to the file of the
@@ -235,11 +284,29 @@ impl<'a> Site<'a> {
         iris: impl IntoIterator<Item = &'b NamedNode>,
         route: &str,
     ) -> String {
-        let mut names = Vec::new(); // bounded: MAX_NAMED.
+        self.first_names(
+            iris.into_iter().map(|iri| (iri, None)),
+            MAX_NAMED,
+            route,
+        )
+    }
+
+    /// The names of at most `most` things, each with what is said about it.
+    pub(super) fn first_names<'b>(
+        &self,
+        iris: impl IntoIterator<Item = (&'b NamedNode, Option<&'static str>)>,
+        most: usize,
+        route: &str,
+    ) -> String {
+        let mut names = Vec::new(); // bounded: `most`.
         let mut rest = 0;
-        for iri in iris {
-            if names.len() < MAX_NAMED {
-                names.push(self.name(iri, route));
+        for (iri, said) in iris {
+            if names.len() < most {
+                let name = self.name(iri, route);
+                names.push(match said {
+                    Some(said) => format!("{name} ({said})"),
+                    None => name,
+                });
             } else {
                 rest += 1;
             }

@@ -56,7 +56,8 @@ together:
 - A file with an `owl:Ontology` keeps its ontology page and is not claimed.
 - Use cases at the root of the documented directory claim only their own
   files, so that a repository's other files stay what they are.
-- A file that defines a `uc:UseCaseStereoType` is claimed wherever it is.
+- A file that defines a `uc:UseCaseStereoType`, an `outcome:OutcomeStereoType`
+  or a `story:StoryStereoType` is claimed wherever it is.
 
 | Companion | Belongs to |
 | --- | --- |
@@ -82,6 +83,7 @@ The pages read the terms the EKGF ontologies have now:
 | a persona a use case involves | `persona:involvedInUseCase`, or a `persona:UseCaseInvolvement` |
 | a persona a use case owns | `persona:partOfUseCase` |
 | the kind of an outcome | `outcome:stereotype` |
+| the kind of a story | `story:hasStereoType` |
 | the use case's own words on how it contributes to an outcome | `outcome:contributionDescription` on the `outcome:OutcomeRelationship` |
 | a broader persona, and what a persona is accountable for | `persona:isSubPersonaOf`, `persona:accountability` |
 | the concept set of a data element | `concept:inConceptSet` |
@@ -90,6 +92,7 @@ The pages read the terms the EKGF ontologies have now:
 | a data element a use case uses | `concept:usedInUseCase` |
 | who or what provides a story | `story:providedBy` on the story |
 | the state of a use case or story | `lifecycle:inState`, with a `lifecycle:StateTransition` whose `lifecycle:currentState` is the state |
+| the phase of a state | `lifecycle:phase` on the state |
 | the datasets of a scenario | `sbe:dataset` on the state it is given and the state that follows |
 | scenarios | the terms of `specification-by-example#` |
 
@@ -136,7 +139,7 @@ same as
 [in the PDF](#in-the-pdf), and shorter.
 
 Use cases, stories, outcomes, personas and data elements have pages with the
-same layout: a title with the kind of thing it is, a short description, and a
+same layout: a title with badges, a short description, and a
 rail with its parts, each with its number. Every part has a page of its own. A
 part with nothing in it shows 0 and has no page. The rail is a column beside
 the content in a wide window and a strip that scrolls sideways in a narrow
@@ -152,11 +155,61 @@ one of these things, the name is a link to its page.
 | data element | Use Cases, Stories, Concept Sets, Manifestations, Sightings |
 
 An outcome or a persona has a page when a use case or a story names it, also
-when it is a blank node: its address then comes from its label or description,
-and is the same in every build of the same files. A data
-element has one when a file declares it as a `concept:DataElementConcept`,
-also in a website without use cases or without their chapter. The personas and
-data elements of an outcome are those of the stories that contribute to it.
+when it is a blank node, and so has a use case or a story: its address then
+comes from its label or description, and is the same in every build of the same
+files. A data element has one when a file declares it as a
+`concept:DataElementConcept`, also in a website without use cases or without
+their chapter. The personas and data elements of an outcome are those of the
+stories that contribute to it.
+
+The first badge is the stereotype of a use case, an outcome or a story, or the
+kind of thing it is. Define your own kinds of story as instances of
+`story:StoryStereoType`, in any file; a story does not need one. The next badge
+is the state of its lifecycle, when the RDF states it. When the lifecycle puts
+that state in a phase, the badge names the phase and has the phase's colour.
+
+#### The overview
+
+Below the description, an overview has a row for each relationship: its name and
+what it means, and beside it the other things, each with a short description. A
+badge gives the stereotype of a thing, or its kind where the row can have things
+of any kind. A row also says why a thing is there when the RDF does, such as a
+required input, or the story through which a use case involves a persona. A
+relationship without anything is left out. Of more than five things a row shows
+the first four, and **All N** leads to the section that lists them.
+
+The overview of a story starts with the story as one sentence:
+
+> As a **harbour master**, I want to find a free berth, so that I can achieve
+> **quick departure**.
+
+- A paragraph of its description that starts with "As a" or "As an" and says
+  "I want" is used as it is, and is not repeated. The persona is a link when the words
+  between "As a" and "I want" are its label, and an outcome when its label is
+  somewhere after "so that". Capitals make no difference.
+- Otherwise the sentence is made from the label of the story, its persona and
+  its outcomes. Without a persona it starts with "I want to", and without an
+  outcome it ends after the story.
+- The first letter becomes a small one, unless the first word is an acronym or
+  a name. A name is recognized when the description writes it with a capital
+  in the middle of a sentence, or when all words of the label have one.
+
+There is no sentence when it might be a wrong one. The label of the story has to
+be English, or without a language, and to start with a common English verb. A
+verb that is often a noun or an adjective, as in "Order history", also needs a
+word such as "a", "the" or "my" after it. The labels of the persona and the
+outcomes have to be English too, the persona has to be one that can follow "a",
+which "Stevedores" and "Management" cannot, and an outcome such as "No vessel
+waits" cannot follow "achieve". Write the sentence yourself in these cases.
+
+#### Use cases beneath a use case
+
+The stories, outcomes, personas and data elements of a use case are listed
+first. Those of the use cases beneath it follow, with the use cases that have
+them; what the use case has itself is not listed again. The number in the rail
+counts only its own. One page lists at most 500 from beneath.
+
+#### The tree
 
 The overview of a use case draws its place in the tree: its ancestors, its
 siblings, and two levels beneath it, each a link. At most 12 siblings, 10
@@ -217,7 +270,7 @@ None of these stops the build.
 | --- | --- |
 | `use-case-without-description`, `story-without-description` | it has no description, or one that only says to-do |
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
-| `use-case-unknown-stereotype` | no collected file describes the stereotype of a use case or an outcome, so its name is made from its IRI |
+| `use-case-unknown-stereotype` | no collected file describes the stereotype of a use case, an outcome or a story, so its name is made from its IRI |
 | `use-case-parts-on-one-page` | the website has no room for a page for each part of this kind of thing |
 | `use-case-page-too-long` | the end of a page is left out, because the page is longer than 256 KiB of Markdown, or a list of everything than 1 MiB |
 | `use-case-pages-left-out` | the website has no room for a page for each thing of this kind, or for more facts; the message counts what is left out |

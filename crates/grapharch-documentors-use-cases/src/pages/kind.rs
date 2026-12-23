@@ -35,6 +35,17 @@ impl Kind {
         }
     }
 
+    /// What the badge of a thing says when nothing more is known about it.
+    pub(super) const fn badge(self) -> &'static str {
+        match self {
+            Self::UseCase => "Use Case",
+            Self::Story => "Story",
+            Self::Outcome => "Outcome",
+            Self::Persona => "Persona",
+            Self::DataElement => "Data Element Concept",
+        }
+    }
+
     pub(super) const fn plural(self) -> &'static str {
         match self {
             Self::UseCase => "use cases",

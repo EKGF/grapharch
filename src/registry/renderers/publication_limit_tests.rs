@@ -198,6 +198,71 @@ async fn pages_beyond_the_search_index_are_reported() -> Result<()> {
     Ok(())
 }
 
+/// The titles in the search index of a use case with four things around it,
+/// when the index holds at most `pages` pages.
+async fn found(pages: usize) -> Result<Vec<String>> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    async_fs_io::ensure_dir(&source).await?;
+    async_fs_io::write_bytes(
+        source.join("berths.ttl"),
+        b"@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix story: <https://ekgf.org/ontology/story#> .
+@prefix persona: <https://ekgf.org/ontology/persona#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix h: <https://harbour.example/id/> .
+h:berths a uc:UseCase ; rdfs:label \"Berths\" .
+h:master a persona:Persona ; rdfs:label \"Harbour master\" .
+h:find a story:Story ; rdfs:label \"Find a berth\" ;
+  story:partOfUseCase h:berths ; story:playedBy h:master .
+",
+    )
+    .await?;
+    let request = BuildRequest {
+        source,
+        output: root.path().join("output"),
+        options: BuildOptions {
+            capacity: PublicationCapacity {
+                search_pages: pages,
+                ..PublicationCapacity::default()
+            },
+            ..BuildOptions::offline()
+        },
+    };
+    Box::pin(request.build(BuildPolicy::Lenient)).await?;
+    let index =
+        read(&root.path().join("output/site/search-index.json")).await?;
+    Ok(index
+        .split("\"title\":\"")
+        .skip(1)
+        .filter_map(|entry| entry.split('"').next())
+        .map(str::to_owned)
+        .collect())
+}
+
+#[tokio::test]
+async fn search_leaves_out_the_pages_of_sections_first() -> Result<()> {
+    let is_part = |title: &&String| title.contains(" \u{b7} ");
+    let all = found(10_000).await?;
+    let parts = all.iter().filter(is_part).count();
+    assert!(parts > 3, "{all:?}");
+    // With room for all but the sections, only they are missing.
+    let kept = found(all.len() - parts).await?;
+    let things: Vec<&String> =
+        all.iter().filter(|title| !is_part(title)).collect();
+    assert_eq!(kept.iter().collect::<Vec<_>>(), things);
+    for thing in ["Berths", "Harbour master", "Find a berth"] {
+        assert!(
+            kept.iter().any(|title| title == thing),
+            "{kept:?}"
+        );
+    }
+    // With room for one section more, one is found.
+    let kept = found(all.len() - parts + 1).await?;
+    assert_eq!(kept.iter().filter(is_part).count(), 1, "{kept:?}");
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_pdf_beyond_its_limits_is_left_out() -> Result<()> {
     for capacity in [

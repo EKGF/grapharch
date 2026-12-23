@@ -42,10 +42,14 @@ pub(super) async fn write(
             "search artifact collides with publication output: {name}"
         );
     }
+    let topics = header
+        .repository_area
+        .as_ref()
+        .map_or(0, |area| area.topics().count());
     let mut index = Index::create(
         &stage.join("search-index.json"),
         &plan.capacity,
-        Index::spared(plan, catalog),
+        Index::spared(plan, catalog, topics),
     )
     .await?;
     let mut entries = Entries::new(plan).await?;
@@ -125,10 +129,16 @@ struct Index {
 impl Index {
     /// The pages of parts that are left out first when there are more pages
     /// than the index may have: search still finds the thing they are parts
-    /// of.
-    fn spared(plan: &Plan, catalog: &Catalog) -> HashSet<String> {
+    /// of. `topics` is the number of pages about the repository, which are in
+    /// the index too.
+    fn spared(
+        plan: &Plan,
+        catalog: &Catalog,
+        topics: usize,
+    ) -> HashSet<String> {
         let pages = || catalog.pages.values().filter(|page| page.searched());
-        let excess = pages().count().saturating_sub(plan.capacity.search_pages);
+        let excess = (pages().count() + topics)
+            .saturating_sub(plan.capacity.search_pages);
         let mut parts: Vec<&str> = pages()
             .filter(|page| excess > 0 && catalog.rails.is_part(&page.id))
             .map(|page| page.route.as_str())

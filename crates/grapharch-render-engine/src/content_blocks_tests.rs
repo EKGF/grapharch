@@ -89,3 +89,23 @@ fn tables_hold_only_complete_rows_of_cells() {
         "widths must total 100 percent"
     );
 }
+
+#[test]
+fn a_sentence_stands_out_and_ends_where_it_began() {
+    let mut containers = Containers::default();
+    let html = containers.html(&json(&Boundary::Sentence)).unwrap() +
+        &containers.html(&json(&Boundary::End)).unwrap();
+    assert_eq!(
+        html,
+        "<blockquote class=\"ga-sentence\">\n</blockquote>\n"
+    );
+    let mut containers = Containers::default();
+    let typst = containers.typst(&json(&Boundary::Sentence)).unwrap() +
+        &containers.typst(&json(&Boundary::End)).unwrap();
+    assert!(typst.contains("style: \"italic\""), "{typst}");
+    assert_eq!(
+        typst.matches('[').count(),
+        typst.matches(']').count(),
+        "{typst}"
+    );
+}

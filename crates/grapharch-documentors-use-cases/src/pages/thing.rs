@@ -2,23 +2,20 @@
 //! the use cases and stories that use it.
 use {
     super::{
-        contents::{elements, outcomes},
+        contents::{contribution, element, outcomes, requirement},
         evidence,
         issues::Issues,
         kind::{Kind, Part},
         object::{Object, ObjectBody},
         rail::Entry,
-        site::Site,
-        tables::{description, facts, rows, stories, things, use_cases},
-        text::cell,
-        things::{Thing, stereotype},
+        relations::{Note, Relations},
+        site::{MAX_NAMED, Site},
+        tables::{Extra, description, rows, stories, things, use_cases},
+        things::Thing,
         vocabulary::{
             ACCOUNTABILITY,
             IN_CONCEPT_SET,
-            OUTCOME_CONTRIBUTION,
             OUTCOME_PRIORITY,
-            OUTCOME_TARGET,
-            OUTCOME_USE_CASE,
             OWNS_CONCEPTS,
             PERSONA_PART_OF,
             STORY_INPUT,
@@ -29,12 +26,30 @@ use {
     },
     anyhow::Result,
     oxrdf::NamedNode,
-    std::{collections::BTreeSet, fmt::Write},
+    std::{
+        collections::{BTreeMap, BTreeSet},
+        fmt::Write,
+    },
 };
 
 pub(super) struct ThingBody<'a> {
     pub(super) site:  &'a Site<'a>,
     pub(super) thing: &'a Thing,
+}
+
+/// Stories named beneath one thing of a row.
+const FEW: usize = 3;
+
+/// Things that stories name, each with the stories and what it is to them.
+type Through = BTreeMap<NamedNode, Vec<(NamedNode, Option<&'static str>)>>;
+
+/// The badge of an input that is `required` or not.
+fn needed(requirement: &str) -> &'static str {
+    if requirement == "required" {
+        "Required"
+    } else {
+        "Optional"
+    }
 }
 
 impl ObjectBody for ThingBody<'_> {
@@ -71,51 +86,31 @@ impl ObjectBody for ThingBody<'_> {
         let kind = self.thing.object.kind;
         match part {
             Part::UseCases => {
-                writeln!(
-                    body,
-                    "Use cases that name this {0}, or have a story that \
-                     does.\n",
-                    kind.name()
-                )?;
                 use_cases(
                     site,
                     body,
                     &self.thing.uses.cases,
                     route,
-                    |case| self.contribution(case),
+                    |case| {
+                        contribution(site.facts, iri, case)
+                            .map(super::text::summary)
+                    },
                 )
             },
             Part::Stories if kind == Kind::DataElement => {
                 self.element_stories(body, route)
             },
             Part::Stories => {
-                body.push_str(match kind {
-                    Kind::Outcome => {
-                        "Stories that contribute to this outcome.\n\n"
-                    },
-                    _ => "Stories this persona has a part in.\n\n",
-                });
-                stories(site, body, &self.thing.uses.stories, route)
+                stories(site, body, &self.thing.uses.stories, route, None)
             },
             Part::Outcomes => {
-                body.push_str(
-                    "What the stories of this persona contribute to.\n\n",
-                );
-                things(site, body, Kind::Outcome, self.outcomes(), route)
+                self.found(body, Kind::Outcome, &self.outcomes(), route)
             },
             Part::Personas => {
-                body.push_str(
-                    "Who the stories that contribute to this outcome are \
-                     for.\n\n",
-                );
-                things(site, body, Kind::Persona, self.personas(), route)
+                self.found(body, Kind::Persona, &self.personas(), route)
             },
             Part::DataElements => {
-                body.push_str(
-                    "What these stories take as input or return.\n\n",
-                );
-                let elements = self.elements();
-                things(site, body, Kind::DataElement, &elements, route)
+                self.found(body, Kind::DataElement, &self.elements(), route)
             },
             Part::ConceptSets => self.concept_sets(body, route),
             Part::Manifestations => {
@@ -134,99 +129,287 @@ impl ThingBody<'_> {
         route: &str,
         issues: &mut Issues,
     ) -> Result<()> {
-        let (site, uses) = (self.site, &self.thing.uses);
         let object = &self.thing.object;
-        description(site, object, body, None, route, issues)?;
-        let named = |property| {
-            site.names(site.facts.nodes(&object.iri, property), route)
-        };
-        let listed =
-            |iris: &BTreeSet<NamedNode>| site.names(site.by_title(iris), route);
+        description(self.site, object, body, None, route, issues)?;
+        let mut rows = Relations::new(self.site, object);
         match object.kind {
-            Kind::Outcome => {
-                facts(body, [
-                    (
-                        "Stereotype",
-                        stereotype(site.facts, &object.iri).map_or_else(
-                            || "—".to_owned(),
-                            |title| cell(&title),
-                        ),
-                    ),
-                    (
-                        "Priority",
-                        site.facts
-                            .text(&object.iri, OUTCOME_PRIORITY)
-                            .map_or_else(|| "—".to_owned(), cell),
-                    ),
-                    ("Use cases", listed(&uses.cases)),
-                    ("Stories", listed(&uses.stories)),
-                ])
-            },
-            Kind::Persona => {
-                facts(body, [
-                    ("Belongs to", named(PERSONA_PART_OF)),
-                    ("Accountable for", named(ACCOUNTABILITY)),
-                    ("More specific than", named(SUB_PERSONA_OF)),
-                    (
-                        "More general than",
-                        site.names(
-                            site.facts.naming(SUB_PERSONA_OF, &object.iri),
-                            route,
-                        ),
-                    ),
-                    ("Use cases", listed(&uses.cases)),
-                    ("Stories", listed(&uses.stories)),
-                ])
-            },
-            _ => {
-                evidence::identity(site.evidence, &object.iri, body)?;
-                facts(body, [
-                    ("Use cases", listed(&uses.cases)),
-                    ("Input of", listed(&uses.inputs)),
-                    ("Output of", listed(&uses.outputs)),
-                    ("Concept set", named(IN_CONCEPT_SET)),
-                ])
-            },
+            Kind::Outcome => self.outcome(&mut rows)?,
+            Kind::Persona => self.persona(&mut rows)?,
+            _ => self.element(&mut rows)?,
         }
+        rows.write(body)
     }
 
-    /// How `case` says it contributes to this outcome.
-    fn contribution(&self, case: &NamedNode) -> Option<String> {
-        let facts = self.site.facts;
-        facts
-            .naming(OUTCOME_TARGET, &self.thing.object.iri)
-            .iter()
-            .filter(|link| {
-                facts.nodes(link, OUTCOME_USE_CASE).any(|of| of == case)
-            })
-            .find_map(|link| facts.text(link, OUTCOME_CONTRIBUTION))
-            .map(super::text::summary)
+    fn outcome(&self, rows: &mut Relations<'_>) -> Result<()> {
+        let (site, iri) = (self.site, &self.thing.object.iri);
+        rows.row(
+            ("Aim of", "The use cases meant to achieve it."),
+            &self.thing.uses.cases,
+            Some(Part::UseCases),
+            |case| {
+                Note::why(
+                    contribution(site.facts, iri, case)
+                        .map(super::text::summary)
+                        .or_else(|| self.through(case)),
+                )
+            },
+        )?;
+        rows.row(
+            ("Helped by", "The stories that contribute to it."),
+            &self.thing.uses.stories,
+            Some(Part::Stories),
+            |_| Note::default(),
+        )?;
+        self.shared(
+            rows,
+            ("Matters to", "Who those stories are for."),
+            &self.personas(),
+            Part::Personas,
+        )?;
+        rows.values(
+            ("Priority", "How important it is."),
+            site.facts.text(iri, OUTCOME_PRIORITY).map(str::to_owned),
+        );
+        Ok(())
     }
 
-    /// What the stories that use this thing name themselves.
-    fn through_stories<T: Ord>(
+    fn persona(&self, rows: &mut Relations<'_>) -> Result<()> {
+        let (site, iri) = (self.site, &self.thing.object.iri);
+        let plain = |_: &NamedNode| Note::default();
+        rows.row(
+            (
+                "Performs",
+                "The stories that are for this persona.",
+            ),
+            &self.thing.uses.stories,
+            Some(Part::Stories),
+            plain,
+        )?;
+        rows.row(
+            (
+                "Involved in",
+                "The use cases this persona has a part in.",
+            ),
+            &self.thing.uses.cases,
+            Some(Part::UseCases),
+            |case| Note::why(self.through(case)),
+        )?;
+        self.shared(
+            rows,
+            (
+                "Wants to achieve",
+                "What those stories contribute to.",
+            ),
+            &self.outcomes(),
+            Part::Outcomes,
+        )?;
+        rows.row(
+            (
+                "Belongs to",
+                "The use case that defines this persona.",
+            ),
+            site.facts.nodes(iri, PERSONA_PART_OF),
+            None,
+            plain,
+        )?;
+        rows.mixed(
+            (
+                "Accountable for",
+                "What this persona answers for.",
+            ),
+            site.facts.nodes(iri, ACCOUNTABILITY),
+            plain,
+        )?;
+        rows.row(
+            (
+                "More specific than",
+                "Broader personas that include it.",
+            ),
+            site.facts.nodes(iri, SUB_PERSONA_OF),
+            None,
+            plain,
+        )?;
+        rows.row(
+            (
+                "More general than",
+                "Narrower personas that it includes.",
+            ),
+            site.facts.naming(SUB_PERSONA_OF, iri),
+            None,
+            plain,
+        )
+    }
+
+    fn element(&self, rows: &mut Relations<'_>) -> Result<()> {
+        let (site, iri) = (self.site, &self.thing.object.iri);
+        let uses = &self.thing.uses;
+        rows.row(
+            ("Input of", "The stories that take it."),
+            &uses.inputs,
+            Some(Part::Stories),
+            |story| {
+                Note::badge(requirement(site.facts, story, iri).map(needed))
+            },
+        )?;
+        rows.row(
+            ("Output of", "The stories that return it."),
+            &uses.outputs,
+            Some(Part::Stories),
+            |_| Note::default(),
+        )?;
+        rows.row(
+            ("Used in", "The use cases that need it."),
+            &uses.cases,
+            Some(Part::UseCases),
+            |case| Note::why(self.through(case)),
+        )?;
+        rows.row(
+            ("Belongs to", "The sets of concepts it is in."),
+            self.sets(),
+            Some(Part::ConceptSets),
+            |_| Note::default(),
+        )?;
+        rows.values(
+            ("Identified by", "Its IRI and other identifiers."),
+            evidence::names(site.evidence, iri),
+        );
+        Ok(())
+    }
+
+    /// A row of things that the stories of this one name.
+    fn shared(
         &self,
-        named: impl Fn(&NamedNode) -> BTreeSet<T>,
-    ) -> BTreeSet<T> {
-        self.thing.uses.stories.iter().flat_map(named).collect() // bounded: the facts of these stories.
-    }
-
-    fn outcomes(&self) -> BTreeSet<&NamedNode> {
-        self.through_stories(|story| outcomes(self.site.facts, story))
-    }
-
-    fn personas(&self) -> BTreeSet<&NamedNode> {
-        self.through_stories(|story| {
-            self.site.facts.nodes(story, STORY_PERSONA).collect()
+        rows: &mut Relations<'_>,
+        words: (&str, &str),
+        found: &Through,
+        part: Part,
+    ) -> Result<()> {
+        rows.row(words, found.keys(), Some(part), |iri| {
+            Note::why(found.get(iri).map(|stories| {
+                format!("Through {}", self.stories_of(stories, FEW))
+            }))
         })
     }
 
-    fn elements(&self) -> BTreeSet<NamedNode> {
+    /// The stories of `case` that name this thing.
+    fn through(&self, case: &NamedNode) -> Option<String> {
+        let stories: Vec<(NamedNode, Option<&'static str>)> = self
+            .thing
+            .uses
+            .stories
+            .iter()
+            .filter(|iri| {
+                self.site
+                    .model
+                    .stories
+                    .get(*iri)
+                    .is_some_and(|story| story.use_cases.contains(case))
+            })
+            .map(|iri| (iri.clone(), None))
+            .collect(); // bounded: the stories of this thing.
+        (!stories.is_empty())
+            .then(|| format!("Through {}", self.stories_of(&stories, FEW)))
+    }
+
+    fn stories_of(
+        &self,
+        stories: &[(NamedNode, Option<&'static str>)],
+        most: usize,
+    ) -> String {
+        self.site.first_names(
+            stories.iter().map(|(story, role)| (story, *role)),
+            most,
+            &self.thing.object.route,
+        )
+    }
+
+    /// What the stories that use this thing name themselves, each with these
+    /// stories.
+    fn through_stories<'b>(
+        &self,
+        named: impl Fn(
+            &NamedNode,
+        ) -> BTreeSet<(&'b NamedNode, Option<&'static str>)>,
+    ) -> Through {
+        let mut found = Through::new(); // bounded: the facts of these stories.
+        for story in &self.thing.uses.stories {
+            for (iri, role) in named(story) {
+                found
+                    .entry(iri.clone())
+                    .or_default()
+                    .push((story.clone(), role));
+            }
+        }
+        found
+    }
+
+    fn outcomes(&self) -> Through {
         self.through_stories(|story| {
-            let mut used = elements(self.site.facts, story, STORY_INPUT);
-            used.extend(elements(self.site.facts, story, STORY_OUTPUT));
-            used
+            outcomes(self.site.facts, story)
+                .into_iter()
+                .map(|outcome| (outcome, None))
+                .collect()
         })
+    }
+
+    fn personas(&self) -> Through {
+        self.through_stories(|story| {
+            self.site
+                .facts
+                .nodes(story, STORY_PERSONA)
+                .map(|persona| (persona, None))
+                .collect()
+        })
+    }
+
+    fn elements(&self) -> Through {
+        let facts = self.site.facts;
+        self.through_stories(|story| {
+            let named = |property| {
+                facts
+                    .nodes(story, property)
+                    .filter_map(|parameter| element(facts, parameter))
+            };
+            named(STORY_INPUT)
+                .map(|iri| {
+                    let role = match requirement(facts, story, iri) {
+                        Some("required") => "required input",
+                        _ => "optional input",
+                    };
+                    (iri, Some(role))
+                })
+                .chain(named(STORY_OUTPUT).map(|iri| (iri, Some("output"))))
+                .collect()
+        })
+    }
+
+    /// The things of `kind` that the stories name, and through which.
+    fn found(
+        &self,
+        body: &mut String,
+        kind: Kind,
+        found: &Through,
+        route: &str,
+    ) -> Result<()> {
+        let through = |iri: &NamedNode| {
+            self.site.first_names(
+                found
+                    .get(iri)
+                    .into_iter()
+                    .flatten()
+                    .map(|(story, role)| (story, *role)),
+                MAX_NAMED,
+                route,
+            )
+        };
+        things(
+            self.site,
+            body,
+            kind,
+            found.keys(),
+            route,
+            Some(("Through", &through)),
+        )
     }
 
     fn element_stories(&self, body: &mut String, route: &str) -> Result<()> {
@@ -236,7 +419,14 @@ impl ThingBody<'_> {
         {
             if !used.is_empty() {
                 writeln!(body, "### {title}\n")?;
-                stories(self.site, body, used, route)?;
+                let needed = |story: &NamedNode| {
+                    requirement(self.site.facts, story, &self.thing.object.iri)
+                        .map_or("—", needed)
+                        .to_owned()
+                };
+                let extra: Extra<'_> =
+                    (title == "Input of").then_some(("Needed", &needed));
+                stories(self.site, body, used, route, extra)?;
             }
         }
         Ok(())

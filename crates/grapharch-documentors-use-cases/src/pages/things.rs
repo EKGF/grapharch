@@ -10,7 +10,13 @@ use {
         model::{Model, slug},
         object::Object,
         routes::{Segment, Segments},
-        vocabulary::{OUTCOME_STEREOTYPE, PERSONA_PART_OF, SUB_PERSONA_OF},
+        vocabulary::{
+            OUTCOME_STEREOTYPE,
+            PERSONA_PART_OF,
+            STORY_STEREOTYPE,
+            SUB_PERSONA_OF,
+            UC_STEREOTYPE,
+        },
     },
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},
@@ -284,14 +290,13 @@ impl Things {
         self.all.insert(iri.clone(), Thing {
             object: Object {
                 kind,
-                badge: Some(match kind {
-                    Kind::Outcome => {
-                        stereotype(facts, &iri)
-                            .unwrap_or_else(|| "Outcome".to_owned())
-                    },
-                    Kind::Persona => "Persona".to_owned(),
-                    _ => "Data Element Concept".to_owned(),
-                }),
+                badge: Some(
+                    match kind {
+                        Kind::Outcome => stereotype(facts, kind, &iri),
+                        _ => None,
+                    }
+                    .unwrap_or_else(|| kind.badge().to_owned()),
+                ),
                 iri,
                 title,
                 route: address.route,
@@ -317,10 +322,21 @@ fn only(set: &BTreeSet<NamedNode>) -> Option<&NamedNode> {
     set.first().filter(|_| set.len() == 1)
 }
 
-/// What kind of outcome `outcome` is, such as a goal or a benefit.
-pub(super) fn stereotype(facts: &Facts, outcome: &NamedNode) -> Option<String> {
+/// What sort of `kind` a use case, an outcome or a story says it is, such as
+/// a goal or a query.
+pub(super) fn stereotype(
+    facts: &Facts,
+    kind: Kind,
+    iri: &NamedNode,
+) -> Option<String> {
+    let property = match kind {
+        Kind::UseCase => UC_STEREOTYPE,
+        Kind::Story => STORY_STEREOTYPE,
+        Kind::Outcome => OUTCOME_STEREOTYPE,
+        Kind::Persona | Kind::DataElement => return None,
+    };
     facts
-        .nodes(outcome, OUTCOME_STEREOTYPE)
+        .nodes(iri, property)
         .next()
         .map(|stereotype| facts.title(stereotype))
 }
