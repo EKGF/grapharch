@@ -78,7 +78,7 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                 )))
             },
             RdfSyntax::JsonLd => {
-                Codec::JsonLd(Box::new(rdf_jsonld_codec::JsonLdWriter::new(
+                let writer = rdf_jsonld_codec::JsonLdWriter::new(
                     sink,
                     rdf_jsonld_codec::WriteOptions {
                         scope:            scope.clone(),
@@ -87,7 +87,8 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                         use_native_types: false,
                         rdf_direction:    None,
                     },
-                )))
+                );
+                Codec::JsonLd(Box::new(writer.grouping_subjects()))
             },
             RdfSyntax::HtmlRdfa | RdfSyntax::XhtmlRdfa | RdfSyntax::N3 => {
                 return Err(RdfCodecError::Unrepresentable(

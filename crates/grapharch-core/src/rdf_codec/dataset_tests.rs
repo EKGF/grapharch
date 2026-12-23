@@ -183,3 +183,26 @@ async fn line_syntaxes_keep_blank_node_labels() -> anyhow::Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn json_ld_describes_a_subject_once() -> anyhow::Result<()> {
+    let quads = RdfDocument::new(
+        b"<urn:s> a <urn:A> ; <urn:p> <urn:1>, <urn:2> ; <urn:q> 3 .",
+        RdfSyntax::Turtle,
+        BASE,
+    )
+    .quads()
+    .await?;
+    let mut writer = DatasetWriter::new(
+        Vec::new(),
+        RdfSyntax::JsonLd,
+        &Prefixes::default(),
+    )
+    .await?;
+    for quad in &quads {
+        writer.write(quad).await?;
+    }
+    let text = String::from_utf8(writer.finish().await?)?;
+    assert_eq!(text.matches("\"urn:s\"").count(), 1, "{text}");
+    Ok(())
+}
