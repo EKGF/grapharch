@@ -111,7 +111,7 @@ impl Output {
     ) -> Result<()> {
         let finished = match self.state {
             Ok(Codec::Rdf(writer)) => {
-                writer.finish().await.map_err(|error| {
+                writer.finish().await.map(drop).map_err(|error| {
                     SkipReason::Unwritable { message: error.to_string() }
                 })
             },
