@@ -3061,7 +3061,6 @@ dependencies = [
  "async-fs-io",
  "grapharch-core",
  "oxrdf",
- "oxrdfio",
  "pulldown-cmark",
  "tokio",
 ]

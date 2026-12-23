@@ -94,6 +94,14 @@ impl RdfSyntax {
         matches!(self, Self::NQuads | Self::TriG | Self::JsonLd)
     }
 
+    /// Whether [`RdfWriter::rdf11`] writes documents of the syntax: every
+    /// syntax but the HTML pages that carry RDFa.
+    ///
+    /// [`RdfWriter::rdf11`]: super::RdfWriter::rdf11
+    pub const fn serializable(self) -> bool {
+        !matches!(self, Self::HtmlRdfa | Self::XhtmlRdfa)
+    }
+
     /// Whether source discovery collects documents of the syntax. HTML pages
     /// are read for RDFa only when configured as RDF sources.
     pub const fn discoverable(self) -> bool {

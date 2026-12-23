@@ -125,7 +125,8 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                     quads:  syntax == RdfSyntax::NQuads,
                 }
             },
-            RdfSyntax::Turtle | RdfSyntax::TriG => {
+            // Every Turtle document is an N3 document.
+            RdfSyntax::Turtle | RdfSyntax::TriG | RdfSyntax::N3 => {
                 let mut writer =
                     Box::new(rdf_turtle_codec::TurtleWriter::with_limits(
                         sink,
@@ -151,10 +152,9 @@ impl<W: AsyncWrite + Unpin> RdfWriter<W> {
                         .map_err(|e| RdfCodecError::invalid(syntax, e))?,
                 ))
             },
-            RdfSyntax::JsonLd |
-            RdfSyntax::HtmlRdfa |
-            RdfSyntax::XhtmlRdfa |
-            RdfSyntax::N3 => return Self::new(sink, syntax, scope),
+            RdfSyntax::JsonLd | RdfSyntax::HtmlRdfa | RdfSyntax::XhtmlRdfa => {
+                return Self::new(sink, syntax, scope)
+            },
         };
         Ok(Self { codec, syntax })
     }

@@ -3,10 +3,9 @@
 //! that media type names. Nothing here maps format IRIs in code.
 use {
     super::names::{FileExtension, MediaType},
-    crate::view::RevisionView,
+    crate::{rdf_codec::RdfSyntax, view::RevisionView},
     anyhow::{Result, bail, ensure},
     oxrdf::{Literal, NamedNode, Term},
-    oxrdfio::RdfFormat,
 };
 
 /// A serialization declared by an RDF format IRI.
@@ -15,7 +14,7 @@ pub(super) struct Serialization {
     pub iri:        NamedNode,
     pub media_type: MediaType,
     pub extension:  FileExtension,
-    pub syntax:     RdfFormat,
+    pub syntax:     RdfSyntax,
 }
 
 impl Serialization {
@@ -26,7 +25,8 @@ impl Serialization {
     ) -> Result<Self> {
         let media_type =
             MediaType::try_new(&view.text(iri, "mediaType").await?)?;
-        let syntax = RdfFormat::from_media_type(media_type.as_str())
+        let syntax = RdfSyntax::from_media_type(media_type.as_str())
+            .filter(|syntax| syntax.serializable())
             .ok_or_else(|| {
                 anyhow::anyhow!(
                     "RDF format {iri} declares media type {media_type}, which \
@@ -79,9 +79,7 @@ impl Serialization {
     }
 
     /// Whether the syntax represents named graphs.
-    pub(super) fn holds_datasets(&self) -> bool {
-        self.syntax.supports_datasets()
-    }
+    pub(super) fn holds_datasets(&self) -> bool { self.syntax.holds_datasets() }
 }
 
 /// What one declared RDF format publishes.

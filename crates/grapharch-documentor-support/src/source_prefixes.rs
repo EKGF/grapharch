@@ -7,14 +7,20 @@
 use {
     crate::{prefix_declarations::Declarations, prefix_limit::PrefixLimit},
     anyhow::Result,
-    grapharch_core::diagnostics::{Diagnostic, Severity},
-    oxrdfio::{RdfFormat, RdfParser},
+    grapharch_core::{
+        diagnostics::{Diagnostic, Severity},
+        rdf_codec::{RdfDocument, RdfSyntax},
+    },
     std::{
         collections::{BTreeMap, BTreeSet},
         fmt,
         path::Path,
     },
 };
+
+/// The base IRI of every file: a namespace given relative to its file is no
+/// display namespace, so no file's own location may appear in it.
+const BASE: &str = "urn:grapharch:source-prefixes";
 
 /// One prefix bound to several namespaces, or one namespace given several
 /// preferred prefixes. The prefix is withdrawn: IRIs in its namespaces are
@@ -136,17 +142,12 @@ impl SourcePrefixes {
     ) -> Result<Self> {
         let mut declarations = Declarations::default();
         for (path, relative) in files {
-            let Some(format) = path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .and_then(RdfFormat::from_extension)
-                .filter(|format| {
-                    matches!(
-                        format,
-                        RdfFormat::Turtle | RdfFormat::TriG | RdfFormat::N3
-                    )
-                })
-            else {
+            let Some(syntax) = RdfSyntax::from_path(path).filter(|syntax| {
+                matches!(
+                    syntax,
+                    RdfSyntax::Turtle | RdfSyntax::TriG | RdfSyntax::N3
+                )
+            }) else {
                 continue;
             };
             // A file above the limit contributes no statements that a prefix
@@ -161,17 +162,12 @@ impl SourcePrefixes {
                 grapharch_core::MAX_RDF_BYTES.try_into()?,
             )
             .await?;
-            let mut parser = RdfParser::from_format(format)
-                .lenient()
-                .for_slice(text.as_slice());
+            let mut statements =
+                RdfDocument::new(&text, syntax, BASE).reader()?;
             // An unparseable file is reported by its collector; the
             // directives before the error still count.
-            for quad in &mut parser {
-                if quad.is_err() {
-                    break;
-                }
-            }
-            for (prefix, namespace) in parser.prefixes() {
+            while let Ok(Some(_)) = statements.next_quad().await {}
+            for (prefix, namespace) in statements.prefixes().iter() {
                 if prefix.is_empty() {
                     continue;
                 }
@@ -282,6 +278,37 @@ mod tests {
         .await;
         directory.remove().await?;
         assert!(prefixes?.found.is_empty());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_file_relative_namespace_is_no_conflict_and_an_error_keeps_the_rest()
+    -> anyhow::Result<()> {
+        let directory =
+            async_fs_io::TempDir::create(std::env::temp_dir()).await?;
+        // bounded: two fixture files.
+        let mut paths = Vec::new();
+        for name in ["a.ttl", "b.trig"] {
+            let path = directory.path().join(name);
+            async_fs_io::write_bytes(
+                &path,
+                b"@prefix own: <#> .\n@prefix ex: <https://example.org/> .\n\
+                  ex:s ex:p .\n@prefix late: <https://example.org/late/> .",
+            )
+            .await?;
+            paths.push((path, name));
+        }
+        let prefixes = SourcePrefixes::read(
+            paths.iter().map(|(path, name)| (path.as_path(), *name)),
+            PrefixLimit::DEFAULT,
+        )
+        .await;
+        directory.remove().await?;
+        let prefixes = prefixes?;
+        assert!(prefixes.conflicts().issues().is_empty());
+        assert_eq!(prefixes.found["ex"].0, "https://example.org/");
+        assert!(!prefixes.found.contains_key("late"));
+        assert!(!prefixes.found["own"].0.contains("a.ttl"));
         Ok(())
     }
 
