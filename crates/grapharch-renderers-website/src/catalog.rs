@@ -45,6 +45,10 @@ pub(super) struct Page {
 pub struct Catalog {
     pub(super) rustdoc:            super::rustdoc::Index,
     pub(super) chapters:           std::sync::Arc<super::chapters::Chapters>,
+    /// The rails that pages show.
+    pub(super) rails:              super::page_rail::Rails,
+    /// How many of `pages` are assets.
+    assets:                        usize,
     pub(super) abbreviations:
         std::sync::Arc<grapharch_render_engine::abbreviations::Abbreviations>,
     pub(super) conformance: grapharch_render_engine::normative::Conformance,
@@ -133,6 +137,8 @@ impl Catalog {
             },
             rustdoc:            Default::default(),
             chapters:           Default::default(),
+            rails:              Default::default(),
+            assets:             0,
             abbreviations:      plan.abbreviations.clone(),
             conformance:        plan.conformance,
             pages:              BTreeMap::new(),
@@ -296,6 +302,7 @@ impl Catalog {
         catalog.chapters = std::sync::Arc::new(
             super::chapters::Chapters::read(plan, &catalog.pages).await?,
         );
+        catalog.rails = super::page_rail::Rails::read(plan).await?;
         claimed_files::read(plan, &mut catalog).await?;
         references::read(plan, &mut catalog).await?;
         repository_sections::read(plan, &mut catalog).await?;
@@ -369,11 +376,11 @@ impl Catalog {
         let asset = binary || plan.source.has_type(&owner, "TextAsset").await?;
         // bounded: separate page and asset producer allowances; retained
         // gallery output is included in the shared website asset bound.
-        let count = self
-            .pages
-            .values()
-            .filter(|page| page.asset == asset)
-            .count();
+        let count = if asset {
+            self.assets
+        } else {
+            self.pages.len() - self.assets
+        };
         ensure!(
             count <
                 if asset {
@@ -468,6 +475,7 @@ impl Catalog {
             _ => anyhow::bail!("{owner} noindex must be a boolean"),
         };
         let title = title(&plan.source, &owner).await?;
+        self.assets += usize::from(asset);
         self.pages.insert(owner.as_str().into(), Page {
             navigation_label: title.clone(),
             title,
@@ -666,6 +674,10 @@ impl Catalog {
         id: &NamedNode,
         prefix: &str,
     ) -> Result<String> {
+        // Only Documentation pages have an order to be read in.
+        if self.chapters.contains(id.as_str()) {
+            return Ok(String::new());
+        }
         let mut ordered = Vec::new();
         self.flatten(None, &mut ordered);
         let Some(index) = ordered.iter().position(|page| &page.id == id) else {

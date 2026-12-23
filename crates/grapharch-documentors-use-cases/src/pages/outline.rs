@@ -4,7 +4,6 @@ use {
     super::{
         facts::Facts,
         quality::says,
-        routes::ROOT,
         site::{Site, link},
         tables::rows,
         text::{cell, paragraph, shortened},
@@ -46,7 +45,7 @@ pub(super) fn index(site: &Site<'_>) -> Result<String> {
                 body,
                 "| {}{} | {} | {} |",
                 OUTLINE_LEVEL.to_string().repeat(depth),
-                link(&case.object.title, ROOT, &case.object.route),
+                link(&case.object.title, &site.root, &case.object.route),
                 case.object.badge.as_deref().map(cell).unwrap_or_default(),
                 brief(site.facts, iri, LONGEST)
             )?;

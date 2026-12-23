@@ -1,11 +1,12 @@
 //! Which chapter and section each selected page belongs to.
 use {
-    super::super::catalog::Page,
+    super::{super::catalog::Page, sidebar::SectionTree},
     anyhow::{Result, ensure},
     grapharch_core::chapter::{
         ChapterCatalogue,
         ChapterInventory,
         ChapterIri,
+        ChapterSectionIri,
         Membership,
         OmittedChapters,
     },
@@ -38,6 +39,9 @@ pub(crate) struct Chapters {
     pub(super) pages:     BTreeMap<String, Placed>,
     // bounded: one edge per selected sectioned page.
     pub(super) children:  BTreeMap<String, Vec<String>>,
+    /// How the pages of each section are listed.
+    // bounded: declared sections.
+    pub(super) sections: Vec<(ChapterSectionIri, SectionTree)>,
     // bounded: declared chapters.
     pub(super) present:   BTreeSet<ChapterIri>,
     pub(super) shortcuts: super::shortcut::Shortcuts,
@@ -118,6 +122,7 @@ impl Chapters {
         present.retain(|chapter| omitted.shows(chapter));
         let chapters = Self {
             catalogue,
+            sections: SectionTree::all(&placed),
             pages: placed,
             children,
             present,
@@ -135,7 +140,7 @@ impl Chapters {
     }
 
     /// The value of `property` of every page that states one.
-    async fn values(
+    pub(crate) async fn values(
         plan: &Plan,
         property: &str,
     ) -> Result<BTreeMap<String, String>> {

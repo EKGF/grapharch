@@ -187,6 +187,18 @@ async fn a_full_search_index_is_in_the_report() -> Result<()> {
 }
 
 #[tokio::test]
+async fn pages_beyond_the_search_index_are_reported() -> Result<()> {
+    let capacity = PublicationCapacity {
+        search_pages: 2,
+        ..PublicationCapacity::default()
+    };
+    let site = reports(capacity, "search-pages-over-budget", 1, false).await?;
+    let index = site.page("search-index.json").await?;
+    assert_eq!(index.matches("\"title\":").count(), 2, "{index}");
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_pdf_beyond_its_limits_is_left_out() -> Result<()> {
     for capacity in [
         PublicationCapacity {

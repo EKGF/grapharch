@@ -35,6 +35,27 @@ impl FileInput {
         })
     }
 
+    /// A page a documentor wrote, which may be as long as a website's page.
+    pub fn generated(
+        project: &str,
+        collector: &str,
+        path: PathBuf,
+        source: String,
+        fragment: NamedNode,
+        body: String,
+        revision: String,
+    ) -> Result<Self> {
+        ensure!(
+            body.len() <= grapharch_core::limits::PAGE_CONTENT_BYTES,
+            "generated page exceeds byte budget"
+        );
+        let mut input = Self::new(project, collector, path)?;
+        input.supplied = Some((body, revision));
+        input.source_uri = Some(source);
+        input.fragment = Some(fragment);
+        Ok(input)
+    }
+
     pub fn supplied(
         project: &str,
         collector: &str,
@@ -48,11 +69,9 @@ impl FileInput {
             body.len() as u64 <= MAX_AUTHORED_BYTES,
             "authored Git blob exceeds byte budget"
         );
-        let mut input = Self::new(project, collector, path)?;
-        input.supplied = Some((body, revision));
-        input.source_uri = Some(source);
-        input.fragment = Some(fragment);
-        Ok(input)
+        Self::generated(
+            project, collector, path, source, fragment, body, revision,
+        )
     }
 
     pub fn source(&self) -> Result<&str> {

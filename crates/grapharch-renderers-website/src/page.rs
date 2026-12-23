@@ -241,7 +241,7 @@ impl PageWriter<'_> {
                 ));
             }
         }
-        let rail = super::page_rail::PageRail::read(plan, id, catalog).await?;
+        let rail = catalog.rails.of(id);
         // The rail takes the place of the outline beside the content.
         let page_outline = if outline.is_empty() || rail.is_some() {
             String::new()
@@ -281,8 +281,12 @@ impl PageWriter<'_> {
             format!("<h1>{}</h1>", esc(&page.title))
         };
         let heading = if let Some(rail) = &rail {
-            content.html =
-                rail.around(&format!("{heading}{}", content.html), page);
+            content.html = rail.around(
+                &format!("{heading}{}", content.html),
+                page,
+                &content.headings,
+                catalog,
+            );
             String::new()
         } else {
             heading

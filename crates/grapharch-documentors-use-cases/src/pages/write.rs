@@ -1,10 +1,11 @@
 //! Writing the pages as one generated contribution.
 use {
     super::{
+        authored::Authored,
         body::CaseBody,
         contents::Contents,
         evidence,
-        facts::Facts,
+        facts::{Facts, MAX_FACTS},
         fit::PageText,
         issues::{Issues, Problem},
         kind::{Kind, Part},
@@ -16,8 +17,8 @@ use {
         quality::{Quality, described},
         rail::Rail,
         retired,
-        routes::ROOT,
-        site::Site,
+        site::{Site, Subject},
+        sources::Sources,
         story::StoryBody,
         thing::ThingBody,
         things::Things,
@@ -28,18 +29,39 @@ use {
         GeneratedMarkdown,
         GeneratedPage,
         OBJECT_MAX_PAGES,
-        dataset::{Dataset, Stage, identity},
+        OTHER_MAX_PAGES,
+        WEBSITE_MAX_PAGES,
+        dataset::{CONTROL, Dataset, Stage, identity},
+        limits::{FRAGMENT_BYTES, PAGE_CONTENT_BYTES},
         namespace::{RDF_TYPE, term},
         use_cases::dataset_iri,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    std::collections::BTreeMap,
+    std::{
+        collections::BTreeMap,
+        sync::atomic::{AtomicUsize, Ordering},
+    },
 };
 
+/// The documentors whose pages are written after these.
+const LATER: [&str; 4] = [
+    "urn:grapharch:schemas-documentor",
+    "urn:grapharch:datasets-documentor",
+    "urn:grapharch:specs-section",
+    "urn:grapharch:site-section-landings",
+];
 const PROCESSOR: &str = "urn:grapharch:use-case-pages-documentor";
 const SUBJECT: &str = "http://purl.org/dc/terms/subject";
+/// The Markdown of all pages after which each other one is a short one, so
+/// that together they never use up what a website can hold.
+const PLENTY: usize = 48 * 1024 * 1024;
+/// Most Markdown of a page that lists everything, with room for the rest of
+/// the statement it is stored in.
+const LIST: usize = PAGE_CONTENT_BYTES - 4096;
+/// Most Markdown of a page after [`PLENTY`] of it.
+const SHORT: usize = 6 * 1024;
 
 /// Document the declared data elements and, when the website has a chapter
 /// for them, the use cases of the use case dataset.
@@ -69,9 +91,21 @@ pub async fn document(
         );
     }
     let facts = Facts::read(&view).await?;
+    if facts.full {
+        issues.add(
+            Problem::ThingsLeftOut,
+            &project,
+            format!(
+                "the use cases and what they share state more than the \
+                 {MAX_FACTS} facts one website documents; what the others say \
+                 is not shown"
+            ),
+        );
+    }
+    let authored = Authored::read(&view).await?;
     let model = if use_cases {
         retired::report(&view, &project, &mut issues).await?;
-        Model::new(&facts, &mut issues)?
+        Model::new(&facts, &authored, &project, &mut issues)
     } else {
         Model::default()
     };
@@ -84,6 +118,7 @@ pub async fn document(
         &facts,
         &model,
         &contents,
+        &authored,
         evidence.elements(),
         &mut issues,
     );
@@ -91,11 +126,19 @@ pub async fn document(
         dataset.clone(),
         dataset.snapshot_for(project.as_str()).await?,
     );
-    let site = Site::read(
-        &placed, &project, &facts, &model, &contents, &things, &evidence,
-    )
-    .await?;
-    let revision = format!("use-case-pages-v2:{snapshot}");
+    let origins = Sources::read(&view).await?.of_markdown(&view).await?;
+    let subject = Subject {
+        facts:    &facts,
+        model:    &model,
+        contents: &contents,
+        things:   &things,
+        evidence: &evidence,
+    };
+    let mut site =
+        Site::read(&placed, &project, &authored, origins, subject).await?;
+    let layout = Layout::new(&sizes(&site), room(&placed).await?);
+    site.place(&layout);
+    let revision = format!("use-case-pages-v3:{snapshot}:{}", layout.room);
     let mut stream = writer
         .begin_stage(
             project.as_str(),
@@ -110,8 +153,9 @@ pub async fn document(
         pages,
         project: &project,
         revision: &revision,
-        layout: Layout::new(&sizes(&site), OBJECT_MAX_PAGES),
+        layout,
         site: &site,
+        bytes: AtomicUsize::new(0),
     };
     let written = async {
         output.write(&mut stream, &mut issues).await?;
@@ -123,6 +167,37 @@ pub async fn document(
         return Err(error);
     }
     stream.complete().await
+}
+
+/// The pages a website has room for beside the authored ones and those of
+/// the documentors that have run.
+async fn room(placed: &RevisionView) -> Result<usize> {
+    let mut rows = placed
+        .dataset()
+        .select(format!(
+            "SELECT (COUNT(DISTINCT ?page) AS ?count) WHERE {{ {} GRAPH \
+             <{CONTROL}> {{ {} ?_attempt0 {} ?writer }} FILTER (?writer NOT \
+             IN ({})) }}",
+            placed.pattern(&format!("?page a {}", term("Page")), 0),
+            Dataset::logical_attempt(0),
+            term("collector"),
+            [PROCESSOR]
+                .iter()
+                .chain(&LATER)
+                .map(|writer| format!("<{writer}>"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+        .await?;
+    let others = match rows.next().await?.as_ref().map(|row| &row["count"]) {
+        Some(Term::Literal(count)) => count.value().parse::<usize>()?,
+        _ => 0,
+    };
+    // Two pages list all use cases and all data elements.
+    Ok(WEBSITE_MAX_PAGES
+        .saturating_sub(others + OTHER_MAX_PAGES)
+        .min(OBJECT_MAX_PAGES)
+        .saturating_sub(2))
 }
 
 /// How many pages the things of each kind have when every part has one.
@@ -179,6 +254,8 @@ struct Output<'a> {
     revision: &'a str,
     layout:   Layout,
     site:     &'a Site<'a>,
+    /// The Markdown written so far.
+    bytes:    AtomicUsize,
 }
 
 impl Output<'_> {
@@ -192,12 +269,16 @@ impl Output<'_> {
                 Problem::PartsOnOnePage,
                 self.project,
                 format!(
-                    "a website has room for {OBJECT_MAX_PAGES} pages of use \
-                     cases and what they share, so the parts of each {} are \
-                     together on its own page",
+                    "the website has room for {} pages of use cases and what \
+                     they share, so the parts of each {} are together on its \
+                     own page",
+                    self.layout.room,
                     kind.name()
                 ),
             );
+        }
+        for short in self.layout.short() {
+            issues.no_room(self.project, short.kind, short.things, short.of);
         }
         let site = self.site;
         if !site.model.cases.is_empty() {
@@ -215,7 +296,7 @@ impl Output<'_> {
                 Page {
                     id:      self.elements(),
                     title:   "Data Elements",
-                    route:   evidence::INDEX_ROUTE,
+                    route:   &site.elements,
                     body:    evidence::inventory(site)?,
                     section: Kind::DataElement.section(),
                     class:   "SectionIndexPage",
@@ -259,7 +340,7 @@ impl Output<'_> {
             Page {
                 id:      self.root(),
                 title:   "Use cases",
-                route:   ROOT,
+                route:   &self.site.root,
                 body:    index(self.site)?,
                 section: Kind::UseCase.section(),
                 class:   "SectionIndexPage",
@@ -273,7 +354,16 @@ impl Output<'_> {
                     (
                         term("printedBody"),
                         Literal::new_simple_literal(
-                            PrintedUseCases { facts, model }.markdown(),
+                            PageText::within(
+                                PrintedUseCases {
+                                    facts,
+                                    model,
+                                    route: &self.site.root,
+                                }
+                                .markdown(),
+                                LIST,
+                            )?
+                            .text,
                         )
                         .into(),
                     ),
@@ -354,6 +444,9 @@ impl Output<'_> {
     ) -> Result<()> {
         let project = self.project.as_str();
         let object = body.object();
+        if !self.site.has_page(object) {
+            return Ok(());
+        }
         let rail = Rail::new(project, body, self.layout.apart(object.kind));
         rail.write(stream, project).await?;
         for parts in rail.pages() {
@@ -466,7 +559,16 @@ impl Output<'_> {
         page: Page<'_>,
         issues: &mut Issues,
     ) -> Result<()> {
-        let body = PageText::new(page.body);
+        // A list of everything has the most to say, and is one page.
+        let most = if page.class == "SectionIndexPage" {
+            LIST
+        } else if self.bytes.load(Ordering::Relaxed) > PLENTY {
+            SHORT
+        } else {
+            FRAGMENT_BYTES
+        };
+        let body = PageText::within(page.body, most)?;
+        self.bytes.fetch_add(body.text.len(), Ordering::Relaxed);
         if body.cut {
             issues.add(
                 Problem::PageTooLong,
@@ -475,7 +577,7 @@ impl Output<'_> {
             );
         }
         self.pages
-            .page(self.project.as_str(), PROCESSOR, GeneratedPage {
+            .whole_page(self.project.as_str(), PROCESSOR, GeneratedPage {
                 source:   page.id.as_str(),
                 id:       &page.id,
                 path:     &format!("{}index.md", page.route),

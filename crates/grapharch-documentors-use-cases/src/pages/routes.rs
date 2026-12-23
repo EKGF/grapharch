@@ -1,6 +1,7 @@
 //! Readable routes that never collide and never change with an unrelated
 //! edit.
 use {
+    super::{authored::Authored, kind::Kind},
     oxrdf::NamedNode,
     sha2::{Digest, Sha256},
     std::collections::BTreeMap,
@@ -84,32 +85,65 @@ fn words(name: &str) -> String {
 
 /// Eight hexadecimal digits that identify `iri`.
 fn digest(iri: &NamedNode) -> String {
-    hex::encode(Sha256::digest(iri.as_str().as_bytes()))[..8].to_owned()
+    hexadecimal(iri.as_str())[..8].to_owned()
+}
+
+fn hexadecimal(identity: &str) -> String {
+    hex::encode(Sha256::digest(identity.as_bytes()))
+}
+
+/// Where a thing is published, and what has the address it wanted.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Address {
+    pub(super) route: String,
+    /// The other thing that has the address.
+    pub(super) thing: Option<NamedNode>,
+    /// The authored file that has it, and the address itself.
+    pub(super) page:  Option<(String, String)>,
 }
 
 /// The segments given out beneath one parent route.
 #[derive(Default)]
 pub(super) struct Segments {
-    // bounded: one per use case or story.
+    // bounded: one per use case, story or shared thing.
     taken: BTreeMap<Segment, NamedNode>,
 }
 
 impl Segments {
-    /// Give `iri` its `wanted` segment. The first resource, in IRI order,
-    /// keeps a segment several want; each other one has its own identity
-    /// appended, and the resource that kept the segment is returned.
+    /// Give the thing `iri` of `kind` its `wanted` segment beneath the route
+    /// `parent`. An authored page always keeps its address, and of several
+    /// things the first keeps the one they all want; each other one has the
+    /// digest of its `identity` appended.
     pub(super) fn assign(
         &mut self,
+        authored: &Authored,
+        (kind, parent): (Kind, &str),
         wanted: Segment,
         iri: &NamedNode,
-    ) -> (Segment, Option<NamedNode>) {
-        let Some(owner) = self.taken.get(&wanted).cloned() else {
-            self.taken.insert(wanted.clone(), iri.clone());
-            return (wanted, None);
-        };
-        let own = Segment(format!("{}-{}", wanted.0, digest(iri)));
-        self.taken.insert(own.clone(), iri.clone());
-        (own, Some(owner))
+        identity: &str,
+    ) -> Address {
+        let route = |segment: &Segment| format!("{parent}{}/", segment.0);
+        let first = route(&wanted);
+        let thing = self.taken.get(&wanted).cloned();
+        let page = authored
+            .within(kind, &first)
+            .map(|path| (path.to_owned(), first));
+        let mut segment = wanted.clone();
+        let mut attempt = 0;
+        while self.taken.contains_key(&segment) ||
+            authored.within(kind, &route(&segment)).is_some()
+        {
+            let digest = match attempt {
+                0 => hexadecimal(identity),
+                // Two things may have nothing that tells them apart.
+                more => hexadecimal(&format!("{identity}\n{more}")),
+            };
+            segment = Segment(format!("{}-{}", wanted.0, &digest[..8]));
+            attempt += 1;
+        }
+        let route = route(&segment);
+        self.taken.insert(segment, iri.clone());
+        Address { route, thing, page }
     }
 }
 
@@ -176,13 +210,33 @@ mod tests {
             );
         }
         let mut segments = Segments::default();
+        let authored = Authored::of(&[("persona/mate/", "persona/mate.md")]);
+        let mut assign = |name, by| {
+            let by = iri(by);
+            segments.assign(
+                &authored,
+                (Kind::Persona, "persona/"),
+                segment(name),
+                &by,
+                by.as_str(),
+            )
+        };
+        assert_eq!(assign("berth", "a"), Address {
+            route: "persona/berth/".into(),
+            thing: None,
+            page:  None,
+        });
+        let second = assign("berth", "b");
+        assert!(second.route.starts_with("persona/berth-"));
+        assert_eq!(second.thing, Some(iri("a")));
+        // Nothing tells these two apart, yet each has an address.
+        assert_ne!(assign("berth", "b").route, second.route);
+        let moved = assign("mate", "c");
+        assert!(moved.route.starts_with("persona/mate-"));
         assert_eq!(
-            segments.assign(segment("berth"), &iri("a")),
-            (segment("berth"), None)
+            moved.page,
+            Some(("persona/mate.md".into(), "persona/mate/".into()))
         );
-        let (second, owner) = segments.assign(segment("berth"), &iri("b"));
-        assert!(second.as_str().starts_with("berth-"));
-        assert_eq!(owner, Some(iri("a")));
     }
 
     #[test]

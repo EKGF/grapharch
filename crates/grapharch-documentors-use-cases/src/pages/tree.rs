@@ -146,7 +146,8 @@ impl<'a> Neighborhood<'a> {
     }
 
     /// The tree as nested lists of links, for the use case's overview page.
-    pub(super) fn markdown(&self) -> Result<String> {
+    /// `apart` says whether each part of a use case has a page of its own.
+    pub(super) fn markdown(&self, apart: bool) -> Result<String> {
         let mut body = Boundary::Tree {
             label: format!(
                 "{} in the tree of use cases",
@@ -154,18 +155,29 @@ impl<'a> Neighborhood<'a> {
             ),
         }
         .markdown()?;
-        self.write(&self.root, 0, &mut body);
+        self.write(&self.root, 0, apart, &mut body);
         body.push_str(&Boundary::End.markdown()?);
         Ok(body)
     }
 
-    fn write(&self, node: &Node<'_>, depth: usize, body: &mut String) {
+    fn write(
+        &self,
+        node: &Node<'_>,
+        depth: usize,
+        apart: bool,
+        body: &mut String,
+    ) {
         let link = |iri: &NamedNode, part: Part| {
             self.model.cases.get(iri).map_or_else(String::new, |case| {
+                let (page, section) = if apart || part == Part::Overview {
+                    (part.beneath(&case.object.route), "")
+                } else {
+                    (case.object.route.clone(), "#ownership")
+                };
                 relative(
                     &self.case.object.route,
-                    &format!("{}index.md", part.beneath(&case.object.route)),
-                )
+                    &format!("{page}index.md"),
+                ) + section
             })
         };
         let title = |iri: &NamedNode| {
@@ -199,7 +211,7 @@ impl<'a> Neighborhood<'a> {
         body.push_str(&line);
         body.push('\n');
         for child in children {
-            self.write(child, depth + 1, body);
+            self.write(child, depth + 1, apart, body);
         }
     }
 }
@@ -243,7 +255,7 @@ mod tests {
         let case =
             &model.cases[&NamedNode::new_unchecked(format!("urn:{name}"))];
         Neighborhood::new(model, case)
-            .markdown()
+            .markdown(true)
             .unwrap()
             .lines()
             .filter(|line| line.trim_start().starts_with("- "))
@@ -306,6 +318,18 @@ mod tests {
             "    - [+28 more](../harbour/-/ownership/index.md)"
         );
         assert_eq!(around, lines(&model, "berth-33"));
+        // Without room for a page for each part, it is a section.
+        let case = model
+            .cases
+            .values()
+            .find(|case| case.object.title == "berth-33")
+            .unwrap();
+        assert!(
+            Neighborhood::new(&model, case)
+                .markdown(false)
+                .unwrap()
+                .contains("[+28 more](../harbour/index.md#ownership)")
+        );
         let beneath = lines(&model, "harbour");
         assert_eq!(beneath.len(), 1 + MAX_CHILDREN + 1);
         assert_eq!(

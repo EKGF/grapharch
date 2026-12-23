@@ -164,7 +164,7 @@ impl CaseBody<'_> {
         let tree = Neighborhood::new(self.site.model, self.case);
         if !tree.is_empty() {
             body.push_str("### Place among the use cases\n\n");
-            body.push_str(&tree.markdown()?);
+            body.push_str(&tree.markdown(self.site.cases_apart)?);
         }
         self.part_of(body, route)?;
         for (path, text) in self.notes {
@@ -214,7 +214,10 @@ impl CaseBody<'_> {
                     body,
                     "A use case at the top of the tree. See [all use \
                      cases]({}).\n",
-                    super::routes::relative(route, "uc/index.md")
+                    super::routes::relative(
+                        route,
+                        &format!("{}index.md", self.site.root)
+                    )
                 )?;
             },
         }
@@ -252,11 +255,7 @@ impl CaseBody<'_> {
                     self.site.name(iri, route),
                     column.cell(self.site, iri),
                     self.site.summary(iri),
-                    if stated.by_case && stated.stories.is_empty() {
-                        "The use case itself".to_owned()
-                    } else {
-                        self.site.names(&stated.stories, route)
-                    }
+                    self.site.names(&stated.stories, route)
                 )?;
                 Ok(())
             },
@@ -328,7 +327,7 @@ impl CaseBody<'_> {
     }
 
     fn ownership(&self, body: &mut String, route: &str) -> Result<()> {
-        let mut path = vec![link("Use cases", route, super::routes::ROOT)]; // bounded: the depth of the tree.
+        let mut path = vec![link("Use cases", route, &self.site.root)]; // bounded: the depth of the tree.
         path.extend(
             self.site
                 .model

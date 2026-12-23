@@ -1,5 +1,6 @@
 //! What is wrong with the use cases, reported without failing the build.
 use {
+    super::{facts::Facts, kind::Kind, routes::Address},
     anyhow::Result,
     grapharch_core::{
         diagnostic_graph::Observer,
@@ -19,6 +20,7 @@ const MAX_RETIRED: usize = 500;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Problem {
     SlugCollision,
+    AddressTaken,
     UnknownParent,
     ParentCycle,
     SeveralParents,
@@ -34,6 +36,7 @@ pub(super) enum Problem {
     DocumentLink,
     PartsOnOnePage,
     ElementsLeftOut,
+    ThingsLeftOut,
     PageTooLong,
     RetiredTerm,
 }
@@ -42,6 +45,7 @@ impl Problem {
     fn code(self) -> &'static str {
         match self {
             Self::SlugCollision => "use-case-slug-collision",
+            Self::AddressTaken => "use-case-address-taken",
             Self::UnknownParent => "use-case-unknown-parent",
             Self::ParentCycle => "use-case-parent-cycle",
             Self::SeveralParents => "use-case-several-parents",
@@ -57,6 +61,7 @@ impl Problem {
             Self::DocumentLink => "use-case-document-link",
             Self::PartsOnOnePage => "use-case-parts-on-one-page",
             Self::ElementsLeftOut => "data-elements-left-out",
+            Self::ThingsLeftOut => "use-case-pages-left-out",
             Self::PageTooLong => "use-case-page-too-long",
             Self::RetiredTerm => "use-case-retired-term",
         }
@@ -77,6 +82,7 @@ impl Problem {
             Self::SeveralParents |
             Self::PartsOnOnePage |
             Self::StorySeveralUseCases => Severity::Info,
+            Self::ThingsLeftOut => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -84,6 +90,9 @@ impl Problem {
     fn suggestion(self) -> &'static str {
         match self {
             Self::SlugCollision => "Give each its own annotation:slug",
+            Self::AddressTaken => {
+                "Give it another annotation:slug, or move the authored page"
+            },
             Self::UnknownParent => {
                 "Collect the file that defines the parent, or correct uc:partOf"
             },
@@ -117,6 +126,7 @@ impl Problem {
                 "Publish fewer use cases, stories or data elements in one \
                  website to give each part a page"
             },
+            Self::ThingsLeftOut => "Publish the use cases in several websites",
             Self::ElementsLeftOut => {
                 "Publish the data elements in several websites, or shorten the \
                  value"
@@ -152,6 +162,60 @@ impl Issues {
         *count += 1;
         if listed.len() < problem.most_listed() {
             listed.push((about.clone(), message));
+        }
+    }
+
+    /// Report that only the first `shown` things of `kind`, of `count`, have
+    /// a page.
+    pub(super) fn no_room(
+        &mut self,
+        project: &NamedNode,
+        kind: Kind,
+        shown: usize,
+        count: usize,
+    ) {
+        self.add(
+            Problem::ThingsLeftOut,
+            project,
+            format!(
+                "{} of the {count} {} have no page, because the website has \
+                 no room for them: the first {shown}, in the order of their \
+                 IRIs, have one",
+                count - shown,
+                kind.plural()
+            ),
+        );
+    }
+
+    /// Report what already had the address that `title` wanted.
+    pub(super) fn address(
+        &mut self,
+        facts: &Facts,
+        iri: &NamedNode,
+        title: &str,
+        address: &Address,
+        several: &str,
+    ) {
+        let route = &address.route;
+        if let Some((path, wanted)) = &address.page {
+            self.add(
+                Problem::AddressTaken,
+                iri,
+                format!(
+                    "{title:?} is at {route} and not at {wanted}, because \
+                     {path} has that address or that of one of its parts"
+                ),
+            );
+        } else if let Some(owner) = &address.thing {
+            self.add(
+                Problem::SlugCollision,
+                iri,
+                format!(
+                    "{several}{:?} and {title:?} have the same address; \
+                     {title:?} is at {route}",
+                    facts.title(owner)
+                ),
+            );
         }
     }
 

@@ -5,6 +5,7 @@ use {
     grapharch_core::{
         content_blocks::{Boundary, LANGUAGE},
         diagnostics::{Diagnostic, Severity},
+        publication_capacity::PublicationCapacity,
     },
     grapharch_render_engine::{
         content::Entries,
@@ -13,13 +14,15 @@ use {
     },
     pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd},
     serde::Serialize,
-    std::path::Path,
+    std::{collections::HashSet, path::Path},
 };
 /// The part of the index kept for the titles of pages whose text no longer
 /// fits: one sixteenth.
 const TITLES: usize = 16;
 /// Stable diagnostic code of pages that search finds by title only.
 const OVER_BUDGET: &str = "search-text-over-budget";
+/// Stable diagnostic code of pages that search does not find.
+const LEFT_OUT: &str = "search-pages-over-budget";
 #[derive(Serialize)]
 struct Record<'a> {
     title: &'a str,
@@ -41,7 +44,8 @@ pub(super) async fn write(
     }
     let mut index = Index::create(
         &stage.join("search-index.json"),
-        plan.capacity.search_bytes,
+        &plan.capacity,
+        Index::spared(plan, catalog),
     )
     .await?;
     let mut entries = Entries::new(plan).await?;
@@ -88,7 +92,7 @@ pub(super) async fn write(
                 .await?;
         }
     }
-    if let Some(issue) = index.finish().await? {
+    for issue in index.finish().await? {
         catalog.issues.report(issue)?;
     }
     async_fs_io::write_bytes(
@@ -107,25 +111,62 @@ struct Index {
     /// The most bytes the index may have.
     capacity:   usize,
     count:      usize,
+    /// The most pages the index may have.
+    most:       usize,
     /// Pages whose text no longer fits.
     title_only: usize,
+    /// Pages that are left out to give the others room.
+    // bounded: the website's pages.
+    spared: HashSet<String>,
+    /// Pages that are not in the index.
+    left_out:   usize,
 }
 
 impl Index {
-    async fn create(path: &Path, capacity: usize) -> Result<Self> {
+    /// The pages of parts that are left out first when there are more pages
+    /// than the index may have: search still finds the thing they are parts
+    /// of.
+    fn spared(plan: &Plan, catalog: &Catalog) -> HashSet<String> {
+        let pages = || catalog.pages.values().filter(|page| page.searched());
+        let excess = pages().count().saturating_sub(plan.capacity.search_pages);
+        let mut parts: Vec<&str> = pages()
+            .filter(|page| excess > 0 && catalog.rails.is_part(&page.id))
+            .map(|page| page.route.as_str())
+            .collect(); // bounded: the website's pages.
+        parts.sort_unstable();
+        parts
+            .into_iter()
+            .rev()
+            .take(excess)
+            .map(str::to_owned)
+            .collect()
+    }
+
+    async fn create(
+        path: &Path,
+        capacity: &PublicationCapacity,
+        spared: HashSet<String>,
+    ) -> Result<Self> {
         let mut output = async_fs_io::AsyncFile::create(path).await?;
         output.write_all(b"[").await?;
         Ok(Self {
             output,
             bytes: 2,
-            capacity,
+            capacity: capacity.search_bytes,
             count: 0,
+            most: capacity.search_pages,
             title_only: 0,
+            spared,
+            left_out: 0,
         })
     }
 
     async fn page(&mut self, page: &Page, body: &str) -> Result<()> {
-        if page.asset || page.hidden || page.noindex {
+        if !page.searched() {
+            return Ok(());
+        }
+        if self.spared.contains(&page.route) {
+            self.left_out += 1;
             return Ok(());
         }
         self.record(Record {
@@ -137,18 +178,24 @@ impl Index {
     }
 
     async fn record(&mut self, record: Record<'_>) -> Result<()> {
+        if self.count == self.most {
+            self.left_out += 1;
+            return Ok(());
+        }
         let mut data = serde_json::to_vec(&record)?;
+        let mut title_only = false;
         if self.bytes + data.len() + 1 > self.capacity - self.capacity / TITLES
         {
-            self.title_only += 1;
+            title_only = true;
             data =
                 serde_json::to_vec(&Record { text: String::new(), ..record })?;
         }
+        if self.bytes + data.len() + 1 > self.capacity {
+            self.left_out += 1;
+            return Ok(());
+        }
         self.bytes += data.len() + 1;
-        ensure!(
-            self.bytes <= self.capacity && self.count < 10000,
-            "search index exceeds 32 MiB or 10000-page budget"
-        );
+        self.title_only += usize::from(title_only);
         if self.count > 0 {
             self.output.write_all(b",").await?;
         }
@@ -157,12 +204,28 @@ impl Index {
         Ok(())
     }
 
-    /// Close the index; the issue says which part of the website it leaves
+    /// Close the index; the issues say which part of the website it leaves
     /// out.
-    async fn finish(mut self) -> Result<Option<Diagnostic>> {
+    async fn finish(mut self) -> Result<Vec<Diagnostic>> {
         self.output.write_all(b"]").await?;
         self.output.flush().await?;
-        Ok((self.title_only > 0).then(|| {
+        let left_out = (self.left_out > 0).then(|| {
+            Diagnostic::new(
+                Severity::Error,
+                LEFT_OUT,
+                format!(
+                    "search does not find {} of {} pages, because the search \
+                     index holds at most {} pages and {} MiB",
+                    self.left_out,
+                    self.left_out + self.count,
+                    self.most,
+                    self.capacity / (1024 * 1024)
+                ),
+                "website",
+            )
+            .suggest("Publish the content in several websites")
+        });
+        let title_only = (self.title_only > 0).then(|| {
             Diagnostic::new(
                 Severity::Error,
                 OVER_BUDGET,
@@ -180,7 +243,8 @@ impl Index {
                 "Leave large data files out with ga:excludeSourcePath or \
                  ga:excludeSourcePattern",
             )
-        }))
+        });
+        Ok(left_out.into_iter().chain(title_only).collect())
     }
 }
 

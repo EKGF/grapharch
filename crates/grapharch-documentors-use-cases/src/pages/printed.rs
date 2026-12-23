@@ -5,7 +5,6 @@ use {
         facts::Facts,
         model::{Model, UseCase},
         outline::{brief, counted, counts},
-        routes::ROOT,
         site::link,
         text::cell,
     },
@@ -19,6 +18,8 @@ const LONGEST: usize = 240;
 pub(super) struct PrintedUseCases<'a> {
     pub(super) facts: &'a Facts,
     pub(super) model: &'a Model,
+    /// The route of the page that prints them.
+    pub(super) route: &'a str,
 }
 
 impl PrintedUseCases<'_> {
@@ -51,7 +52,7 @@ impl PrintedUseCases<'_> {
         let indent = "    ".repeat(depth);
         let mut entry = format!(
             "{indent}- **{}**",
-            link(&case.object.title, ROOT, &case.object.route)
+            link(&case.object.title, self.route, &case.object.route)
         );
         if let Some(stereotype) = &case.object.badge {
             entry.push_str(&format!(" · {}", cell(stereotype)));

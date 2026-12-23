@@ -166,11 +166,16 @@ impl<'a> Rail<'a> {
             if let Some(note) = &entry.note {
                 facts.push((iri.clone(), term("entryNote"), text(note)));
             }
-            if entry.shown && (self.apart || entry.part == Part::Overview) {
+            if entry.shown {
+                let page = if self.apart {
+                    entry.part
+                } else {
+                    Part::Overview
+                };
                 facts.push((
                     iri,
                     term("entryPage"),
-                    self.object.page(project, entry.part).into(),
+                    self.object.page(project, page).into(),
                 ));
             }
         }

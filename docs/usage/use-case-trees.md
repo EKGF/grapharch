@@ -151,7 +151,9 @@ one of these things, the name is a link to its page.
 | persona | Use Cases, Stories, Outcomes, Data Elements |
 | data element | Use Cases, Stories, Concept Sets, Manifestations, Sightings |
 
-An outcome or a persona has a page when a use case or a story names it. A data
+An outcome or a persona has a page when a use case or a story names it, also
+when it is a blank node: its address then comes from its label or description,
+and is the same in every build of the same files. A data
 element has one when a file declares it as a `concept:DataElementConcept`,
 also in a website without use cases or without their chapter. The personas and
 data elements of an outcome are those of the stories that contribute to it.
@@ -161,8 +163,10 @@ siblings, and two levels beneath it, each a link. At most 12 siblings, 10
 children and 6 use cases beneath each child are drawn, and at most 6
 ancestors; a **+N more** link leads to the page that lists them all.
 
-The sidebar lists every use case with its stereotype and the number of use
-cases directly beneath it. On the page of a story, or of an outcome that one
+The sidebar lists the use cases with their stereotype and the number of use
+cases directly beneath each. Of more than 256 things beneath one another it
+shows 100 around the current one, and **All N** leads to the page that lists
+them all. On the page of a story, or of an outcome that one
 use case has, that use case is the current one, and so is the use case that a
 persona belongs to. Outcomes and personas that several use cases share are
 directly beneath **Use cases**, and data elements beneath **Data**.
@@ -175,9 +179,19 @@ states its current one. **Quality** counts checks that the
 RDF answers, such as whether each story names a persona or has a query. It is
 not a judgement of the content.
 
-A website has room for 8,192 of these pages. In a project with more, the parts
-of its data elements are together on the page of each data element, and then
-those of its outcomes, its personas and its stories, until the pages fit.
+A page you wrote yourself keeps its address. When `persona/analyst.md` is in
+the project, the persona Analyst is published at another address, such as
+`/persona/analyst-3f2a1b/`; every link leads there, and an issue names your
+file. The same holds for a file at the address of one of its sections, and for
+the lists of all use cases and all data elements.
+
+A website has room for 8,192 of these pages, or fewer when its other pages
+leave less room. In a project with more, the parts of its data elements are
+together on the page of each data element, and then those of its outcomes, its
+personas, its stories and its use cases, until the pages fit. The entries of
+the rail then lead to the sections of that page. When one page each is still
+too many, the last things of the largest kind have none. They are named
+without a link, and an issue counts them.
 
 ### In the PDF
 
@@ -205,7 +219,9 @@ None of these stops the build.
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
 | `use-case-unknown-stereotype` | no collected file describes the stereotype of a use case or an outcome, so its name is made from its IRI |
 | `use-case-parts-on-one-page` | the website has no room for a page for each part of this kind of thing |
-| `use-case-page-too-long` | the end of a page is left out, because the page is longer than 256 KiB of Markdown |
+| `use-case-page-too-long` | the end of a page is left out, because the page is longer than 256 KiB of Markdown, or a list of everything than 1 MiB |
+| `use-case-pages-left-out` | the website has no room for a page for each thing of this kind, or for more facts; the message counts what is left out |
+| `use-case-address-taken` | a page you wrote has the address of this thing or of one of its parts, so the thing has another one |
 | `data-elements-left-out` | the website has no room for every data element, or for a long value |
 | `use-case-retired-term` | a file uses terms the EKGF ontologies no longer have, or have in another place; the issue names each one's replacement |
 | `use-case-slug-collision` | another use case, story, outcome, persona or data element has the same route |

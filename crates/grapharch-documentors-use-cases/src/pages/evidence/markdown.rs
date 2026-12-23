@@ -3,7 +3,6 @@ use {
     super::{
         super::{
             kind::Kind,
-            routes::relative,
             site::Site,
             text::{cell, code},
         },
@@ -38,12 +37,8 @@ pub(in super::super) fn inventory(site: &Site<'_>) -> Result<String> {
         };
         write!(
             body,
-            "- [{}]({})",
-            cell(&thing.object.title),
-            relative(
-                INDEX_ROUTE,
-                &format!("{}index.md", thing.object.route)
-            )
+            "- {}",
+            site.name(&thing.object.iri, &site.elements)
         )?;
         for id in graph.facts(element).values(DCT, "identifier") {
             write!(body, " · {}", term_code(id))?;

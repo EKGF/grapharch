@@ -7,7 +7,7 @@ use {
         object::Object,
         quality::Quality,
         site::Site,
-        text::cell,
+        text::{cell, summary},
         things::stereotype,
         vocabulary::STORY_PERSONA,
     },
@@ -283,9 +283,10 @@ pub(super) fn quality(
     Ok(())
 }
 
-/// The description of a thing whose page already opens with its start: the
-/// authored Markdown, or the plain text when the page has not shown all of
-/// it yet.
+/// The description of a thing whose page already opens with its start: each
+/// plain text that the page does not show in full elsewhere, and the
+/// authored Markdown. `source` is the file it is from, if that is not known
+/// better.
 pub(super) fn description(
     site: &Site<'_>,
     object: &Object,
@@ -295,14 +296,31 @@ pub(super) fn description(
     issues: &mut Issues,
 ) -> Result<()> {
     let (facts, iri) = (site.facts, &object.iri);
-    if let Some(text) = facts.markdown(iri) {
-        embed(site, body, iri, text, source, route, issues)?;
-    } else if let Some(text) = facts.description(iri) {
+    let markdown = facts.markdown(iri);
+    let lead = object.lead(site);
+    // bounded: one text for each property.
+    let mut shown: Vec<String> = markdown.map(words).into_iter().collect();
+    for text in facts.descriptions(iri) {
+        let said = words(text);
         let text = PlainText::new(text);
-        if object.lead(site).as_deref() != Some(text.cell().as_str()) {
+        // A short text beside the Markdown of a use case sums it up, and is
+        // in full in the lists that name the use case.
+        let brief = object.kind == Kind::UseCase &&
+            markdown.is_some() &&
+            summary(said.as_str()) == text.cell();
+        if !brief &&
+            lead.as_deref() != Some(text.cell().as_str()) &&
+            !shown.iter().any(|shown| shown.contains(&said))
+        {
             writeln!(body, "{}\n", text.prose())?;
+            shown.push(said);
         }
-    } else if facts.subtitle(iri).is_none() {
+    }
+    if let Some(text) = markdown {
+        let source = site.origins.get(iri).map(String::as_str).or(source);
+        embed(site, body, iri, text, source, route, issues)?;
+    } else if facts.description(iri).is_none() && facts.subtitle(iri).is_none()
+    {
         writeln!(
             body,
             "This {} is not described.\n",
@@ -310,4 +328,9 @@ pub(super) fn description(
         )?;
     }
     Ok(())
+}
+
+/// The words of `text`, whatever its layout.
+fn words(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ") // bounded: one text.
 }

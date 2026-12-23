@@ -2,9 +2,10 @@
 //! use cases and stories use each.
 use {
     super::{
+        authored::Authored,
         contents::Contents,
         facts::{Facts, anonymous},
-        issues::{Issues, Problem},
+        issues::Issues,
         kind::Kind,
         model::{Model, slug},
         object::Object,
@@ -26,6 +27,42 @@ pub(super) struct Uses {
     pub(super) outputs: BTreeSet<NamedNode>,
 }
 
+impl Uses {
+    /// `things` with what identifies each in every build, in that order. A
+    /// blank node is identified by what it says and what names it, and comes
+    /// after everything with an IRI.
+    fn ordered(
+        facts: &Facts,
+        things: BTreeMap<NamedNode, Self>,
+    ) -> Vec<Identified> {
+        let mut things: Vec<_> = things
+            .into_iter()
+            .map(|(iri, uses)| {
+                let mut identity = facts.identity(&iri);
+                if anonymous(&iri) {
+                    for user in uses.cases.iter().chain(&uses.stories) {
+                        identity.push('\n');
+                        identity.push_str(user.as_str());
+                    }
+                }
+                Identified { identity, iri, uses }
+            })
+            .collect(); // bounded: see `Things`.
+        things.sort_by(|left, right| {
+            (anonymous(&left.iri), &left.identity)
+                .cmp(&(anonymous(&right.iri), &right.identity))
+        });
+        things
+    }
+}
+
+/// A thing with what identifies it in every build.
+struct Identified {
+    identity: String,
+    iri:      NamedNode,
+    uses:     Uses,
+}
+
 pub(super) struct Thing {
     pub(super) object: Object,
     pub(super) uses:   Uses,
@@ -45,6 +82,7 @@ impl Things {
         facts: &Facts,
         model: &Model,
         contents: &BTreeMap<NamedNode, Contents>,
+        authored: &Authored,
         elements: impl Iterator<Item = &'a NamedNode>,
         issues: &mut Issues,
     ) -> Self {
@@ -59,9 +97,6 @@ impl Things {
                 (&mut personas, &contents.personas),
             ] {
                 for (iri, stated) in stated {
-                    if anonymous(iri) {
-                        continue;
-                    }
                     let uses = things.entry(iri.clone()).or_default();
                     uses.cases.insert(case.clone());
                     uses.stories.extend(stated.stories.iter().cloned());
@@ -84,18 +119,19 @@ impl Things {
         let mut pending: Vec<NamedNode> = personas.keys().cloned().collect(); // bounded: see `Things`.
         while let Some(persona) = pending.pop() {
             for broader in facts.nodes(&persona, SUB_PERSONA_OF) {
-                if !anonymous(broader) && !personas.contains_key(broader) {
+                if !personas.contains_key(broader) {
                     personas.insert(broader.clone(), Uses::default());
                     pending.push(broader.clone());
                 }
             }
         }
         let mut things = Self::default();
-        things.outcomes(facts, model, outcomes, issues);
+        things.outcomes(facts, model, outcomes, authored, issues);
         things.add(
             facts,
             Kind::Persona,
             personas,
+            authored,
             issues,
             |iri, uses| {
                 facts
@@ -105,9 +141,14 @@ impl Things {
                     .or_else(|| only(&uses.cases).cloned())
             },
         );
-        things.add(facts, Kind::DataElement, used, issues, |_, _| {
-            None
-        });
+        things.add(
+            facts,
+            Kind::DataElement,
+            used,
+            authored,
+            issues,
+            |_, _| None,
+        );
         things
     }
 
@@ -119,13 +160,15 @@ impl Things {
         facts: &Facts,
         model: &Model,
         outcomes: BTreeMap<NamedNode, Uses>,
+        authored: &Authored,
         issues: &mut Issues,
     ) {
-        let mut wanted: BTreeMap<(String, Segment), Vec<(NamedNode, Uses)>> =
+        let mut wanted: BTreeMap<(String, Segment), Vec<Identified>> =
             BTreeMap::new(); // bounded: the outcomes.
         let mut unknown: BTreeMap<&NamedNode, usize> = BTreeMap::new(); // bounded: the outcomes.
-        for (iri, uses) in outcomes {
-            let stereotype = facts.nodes(&iri, OUTCOME_STEREOTYPE).next();
+        for thing in Uses::ordered(facts, outcomes) {
+            let iri = &thing.iri;
+            let stereotype = facts.nodes(iri, OUTCOME_STEREOTYPE).next();
             if let Some(stereotype) = stereotype &&
                 !facts.describes(stereotype)
             {
@@ -148,9 +191,9 @@ impl Things {
                     format!("{}/", group.as_str())
                 });
             wanted
-                .entry((group, Self::segment(facts, &iri)))
+                .entry((group, Self::segment(facts, iri)))
                 .or_default()
-                .push((iri, uses));
+                .push(thing);
         }
         for (stereotype, count) in unknown {
             issues.unknown_stereotype(
@@ -165,9 +208,9 @@ impl Things {
             wanted.into_iter().partition(|(_, same)| same.len() == 1); // bounded: the outcomes.
         for ((group, name), same) in alone.into_iter().chain(clashing) {
             let clash = same.len() > 1;
-            for (iri, uses) in same {
-                let home =
-                    only(&uses.cases).and_then(|iri| model.cases.get(iri));
+            for thing in same {
+                let home = only(&thing.uses.cases)
+                    .and_then(|iri| model.cases.get(iri));
                 let name = match home.filter(|_| clash) {
                     Some(case) => name.after(case.segment()),
                     None => name.clone(),
@@ -175,10 +218,11 @@ impl Things {
                 self.insert(
                     facts,
                     Kind::Outcome,
-                    (iri, uses),
+                    thing,
                     home.map(|case| case.object.iri.clone()),
-                    (&group, name),
                     segments.entry(group.clone()).or_default(),
+                    (&group, name),
+                    authored,
                     issues,
                 );
             }
@@ -195,20 +239,22 @@ impl Things {
         facts: &Facts,
         kind: Kind,
         things: BTreeMap<NamedNode, Uses>,
+        authored: &Authored,
         issues: &mut Issues,
         home: impl Fn(&NamedNode, &Uses) -> Option<NamedNode>,
     ) {
         let mut segments = Segments::default();
-        for (iri, uses) in things {
-            let home = home(&iri, &uses);
-            let segment = Self::segment(facts, &iri);
+        for thing in Uses::ordered(facts, things) {
+            let home = home(&thing.iri, &thing.uses);
+            let segment = Self::segment(facts, &thing.iri);
             self.insert(
                 facts,
                 kind,
-                (iri, uses),
+                thing,
                 home,
-                ("", segment),
                 &mut segments,
+                ("", segment),
+                authored,
                 issues,
             );
         }
@@ -219,26 +265,22 @@ impl Things {
         &mut self,
         facts: &Facts,
         kind: Kind,
-        (iri, uses): (NamedNode, Uses),
+        Identified { identity, iri, uses }: Identified,
         home: Option<NamedNode>,
-        (group, wanted): (&str, Segment),
         segments: &mut Segments,
+        (group, wanted): (&str, Segment),
+        authored: &Authored,
         issues: &mut Issues,
     ) {
         let title = facts.title(&iri);
-        let (segment, taken) = segments.assign(wanted, &iri);
-        let route = format!("{}{group}{}/", kind.root(), segment.as_str());
-        if let Some(owner) = taken {
-            issues.add(
-                Problem::SlugCollision,
-                &iri,
-                format!(
-                    "{:?} and {title:?} have the same address; {title:?} is \
-                     at {route}",
-                    facts.title(&owner)
-                ),
-            );
-        }
+        let address = segments.assign(
+            authored,
+            (kind, &format!("{}{group}", kind.root())),
+            wanted,
+            &iri,
+            &identity,
+        );
+        issues.address(facts, &iri, &title, &address, "");
         self.all.insert(iri.clone(), Thing {
             object: Object {
                 kind,
@@ -252,7 +294,7 @@ impl Things {
                 }),
                 iri,
                 title,
-                route,
+                route: address.route,
                 home,
             },
             uses,

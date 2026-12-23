@@ -4,14 +4,11 @@
 use {
     super::{
         issues::{Issues, Problem},
-        vocabulary::{FILE_PATH, RDF_TYPE},
+        sources::Sources,
+        vocabulary::RDF_TYPE,
     },
     anyhow::Result,
-    grapharch_core::{
-        dataset::{CONTROL, Dataset},
-        namespace::term,
-        view::RevisionView,
-    },
+    grapharch_core::view::RevisionView,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
 };
@@ -200,12 +197,6 @@ fn replaced(term: &str) -> Option<String> {
         })
 }
 
-/// A collected file, as an issue names it.
-struct File {
-    path:         String,
-    distribution: NamedNode,
-}
-
 /// Report the files with a retired use of a term, and the uses of each.
 pub(super) async fn report(
     view: &RevisionView,
@@ -217,12 +208,8 @@ pub(super) async fn report(
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT DISTINCT ?term ?source WHERE {{ {found} GRAPH \
-                 <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} ?source }} \
-                 }}",
-                Dataset::logical_attempt(0),
-                term("stage"),
-                term("source")
+                "SELECT DISTINCT ?term ?source WHERE {{ {found} {} }}",
+                Sources::collected()
             ))
             .await?;
         while let Some(row) = rows.next().await? {
@@ -239,24 +226,13 @@ pub(super) async fn report(
     if used.is_empty() {
         return Ok(());
     }
-    let files = files(view).await?;
-    // Every collected path is beneath the root of the paths that are known.
-    let root = files
-        .iter()
-        .find_map(|(source, file)| source.strip_suffix(file.path.as_str()));
+    let sources = Sources::read(view).await?;
     for (source, terms) in used {
-        let file = files.get(&source);
-        let path = file.map_or_else(
-            || {
-                root.and_then(|root| source.strip_prefix(root))
-                    .unwrap_or(&source)
-            },
-            |file| file.path.as_str(),
-        );
+        let path = sources.path(&source);
         let terms = terms.into_iter().collect::<Vec<_>>().join(", "); // bounded: TERMS and MISPLACED.
         issues.add(
             Problem::RetiredTerm,
-            file.map_or(project, |file| &file.distribution),
+            sources.distribution(&source).unwrap_or(project),
             format!(
                 "{path} uses terms that {ONTOLOGIES} no longer has, or has in \
                  another place, so what it states with them is not shown: \
@@ -265,41 +241,4 @@ pub(super) async fn report(
         );
     }
     Ok(())
-}
-
-/// The collected files by the source they were read from.
-async fn files(view: &RevisionView) -> Result<BTreeMap<String, File>> {
-    let mut rows = view
-        .dataset()
-        .select(format!(
-            "SELECT DISTINCT ?source ?path ?file WHERE {{ {} }} ORDER BY \
-             ?source ?path ?file",
-            view.pattern(
-                &format!(
-                    "?file <{FILE_PATH}> ?path ; {} ?contribution . \
-                     ?contribution {} ?source",
-                    term("contribution"),
-                    term("source")
-                ),
-                0
-            )
-        ))
-        .await?;
-    let mut files = BTreeMap::new(); // bounded: one per collected file.
-    while let Some(row) = rows.next().await? {
-        if let (
-            Term::Literal(source),
-            Term::Literal(path),
-            Term::NamedNode(distribution),
-        ) = (&row["source"], &row["path"], &row["file"])
-        {
-            files.entry(source.value().to_owned()).or_insert_with(|| {
-                File {
-                    path:         path.value().to_owned(),
-                    distribution: distribution.clone(),
-                }
-            });
-        }
-    }
-    Ok(files)
 }

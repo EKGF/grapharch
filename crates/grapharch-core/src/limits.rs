@@ -18,5 +18,9 @@ pub const CODE_MAX_PAGES: usize = 8192;
 /// stories, outcomes, personas and data elements before the parts of each
 /// share a page.
 pub const OBJECT_MAX_PAGES: usize = 8192;
-/// Maximum pages of one website: authored, code and use case pages.
-pub const WEBSITE_MAX_PAGES: usize = 256 + CODE_MAX_PAGES + OBJECT_MAX_PAGES;
+/// Room for the other generated pages of one website, such as those of
+/// datasets, schemas and specifications.
+pub const OTHER_MAX_PAGES: usize = 2048;
+/// Maximum pages of one website: authored, code, use case and other pages.
+pub const WEBSITE_MAX_PAGES: usize =
+    256 + CODE_MAX_PAGES + OBJECT_MAX_PAGES + OTHER_MAX_PAGES;

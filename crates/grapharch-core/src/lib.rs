@@ -107,6 +107,7 @@ pub use {
         FRAGMENT_BYTES,
         MAX_RDF_BYTES,
         OBJECT_MAX_PAGES,
+        OTHER_MAX_PAGES,
         WEBSITE_MAX_PAGES,
     },
     scope_inclusion::{fragment_scopes, scopes},

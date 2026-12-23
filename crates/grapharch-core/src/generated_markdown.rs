@@ -23,4 +23,14 @@ pub trait GeneratedMarkdown: Send + Sync {
         processor: &str,
         page: GeneratedPage<'_>,
     ) -> Result<Box<dyn Collector>>;
+
+    /// The collector for one generated page that is a single topic, whatever
+    /// its headings: nothing but the page is documented there, and a website
+    /// has room for only so many topics.
+    fn whole_page(
+        &self,
+        project: &str,
+        processor: &str,
+        page: GeneratedPage<'_>,
+    ) -> Result<Box<dyn Collector>>;
 }

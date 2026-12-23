@@ -35,6 +35,16 @@ impl Kind {
         }
     }
 
+    pub(super) const fn plural(self) -> &'static str {
+        match self {
+            Self::UseCase => "use cases",
+            Self::Story => "stories",
+            Self::Outcome => "outcomes",
+            Self::Persona => "personas",
+            Self::DataElement => "data elements",
+        }
+    }
+
     /// The class of the page about the thing itself.
     pub(super) const fn page_class(self) -> &'static str {
         match self {
