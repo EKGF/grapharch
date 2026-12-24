@@ -901,3 +901,53 @@ async fn new_source_contribution_invalidates_reasoning_input()
     attempt.abort().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn instances_of_named_and_blank_classes_are_premises()
+-> anyhow::Result<()> {
+    let dataset = Dataset::memory()?;
+    let graph = GraphName::DefaultGraph;
+    let berth = oxrdf::BlankNode::new_unchecked("berth");
+    let other = oxrdf::BlankNode::new_unchecked("other");
+    let quad = |s: &'static str, p: &'static str, o: Term| {
+        Quad::new(
+            NamedNode::new_unchecked(s),
+            NamedNode::new_unchecked(p),
+            o,
+            graph.clone(),
+        )
+    };
+    let source = dataset.begin("urn:p", "urn:c", "source", "r1").await?;
+    source
+        .push(vec![
+            quad("urn:Quay", SUB, iri("urn:Place")),
+            Quad::new(
+                berth.clone(),
+                NamedNode::new_unchecked(SUB),
+                iri("urn:Place"),
+                graph.clone(),
+            ),
+            quad("urn:north", TYPE, iri("urn:Quay")),
+            quad("urn:first", TYPE, berth.into()),
+            // Neither has a superclass.
+            quad("urn:second", TYPE, other.into()),
+            quad("urn:ship", TYPE, iri("urn:Ship")),
+        ])
+        .await?;
+    source.complete().await?;
+    let snapshot = dataset.snapshot_for("urn:p").await?;
+    for (subject, expected) in [
+        ("urn:north", true),
+        ("urn:first", true),
+        ("urn:second", false),
+        ("urn:ship", false),
+    ] {
+        let place = quad(subject, TYPE, iri("urn:Place"));
+        assert_eq!(
+            dataset.contains(&snapshot, place).await?,
+            expected,
+            "{subject}"
+        );
+    }
+    Ok(())
+}

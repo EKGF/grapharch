@@ -11,7 +11,7 @@ use {
     },
     oxigraph::sparql::QueryResults,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    std::io,
+    std::{collections::HashSet, io},
     tokio_util::sync::CancellationToken,
     uuid::Uuid,
 };
@@ -51,6 +51,47 @@ fn tuple_id(triple: &[Term; 3]) -> NamedNode {
         &spelling[1],
         &spelling[2],
     ])
+}
+
+/// The assertions of one original graph in one snapshot.
+pub(super) struct Premises {
+    pub(super) snapshot: NamedNode,
+    pub(super) selected: GraphName,
+}
+
+impl Premises {
+    fn asserted(&self, pattern: &str) -> String {
+        format!(
+            "{} GRAPH <{CONTROL}> {{ ?_physical0 {} {} }}",
+            Dataset::logical_pattern(&self.snapshot, pattern, 0),
+            term("original"),
+            original_graph(&self.selected)
+        )
+    }
+
+    /// Every class with a superclass, and that superclass.
+    fn subclasses(&self) -> String {
+        format!(
+            "SELECT DISTINCT ?s ?o WHERE {{ {} }}",
+            self.asserted(&format!("?s <{SUBCLASS}> ?o"))
+        )
+    }
+
+    /// The instances of one class. One query for all classes read the type
+    /// of every resource in the dataset, also those of other projects.
+    pub(super) fn instances(&self, class: &Term) -> String {
+        if class.is_named_node() {
+            format!(
+                "SELECT DISTINCT ?s WHERE {{ {} }}",
+                self.asserted(&format!("?s <{TYPE}> {class}"))
+            )
+        } else {
+            format!(
+                "SELECT DISTINCT ?s ?o WHERE {{ {} FILTER(isBlank(?o)) }}",
+                self.asserted(&format!("?s <{TYPE}> ?o"))
+            )
+        }
+    }
 }
 
 pub(super) struct Adapter {
@@ -97,55 +138,55 @@ impl Adapter {
             byte_limit,
             cancellation,
         };
-        let result: io::Result<()> = async {
-            // Only the premises the subclass profile can use: every
-            // subclass assertion, and each type assertion of a class that
-            // has a superclass in the selected graph.
-            let original = original_graph(&selected);
-            let in_selected = |index: u16| {
-                format!(
-                    "GRAPH <{CONTROL}> {{ ?_physical{index} {} {original} }}",
-                    term("original")
-                )
-            };
-            let subclass = Dataset::logical_pattern(
-                &snapshot,
-                &format!("?s <{SUBCLASS}> ?o"),
-                0,
-            );
-            let typed = Dataset::logical_pattern(
-                &snapshot,
-                &format!("?s <{TYPE}> ?o"),
-                1,
-            );
-            let superclass = Dataset::logical_pattern(
-                &snapshot,
-                &format!("?o <{SUBCLASS}> ?_super"),
-                2,
-            );
-            let query = format!(
-                "SELECT DISTINCT ?s ?p ?o WHERE {{ {{ {subclass} {} \
-                 BIND(<{SUBCLASS}> AS ?p) }} UNION {{ {typed} {} FILTER \
-                 EXISTS {{ {superclass} {} }} BIND(<{TYPE}> AS ?p) }} }}",
-                in_selected(0),
-                in_selected(1),
-                in_selected(2),
-            );
-            let mut rows =
-                adapter.dataset.select(query).await.map_err(error)?;
-            while let Some(row) = rows.next().await.map_err(error)? {
-                let triple =
-                    [row["s"].clone(), row["p"].clone(), row["o"].clone()];
-                adapter.stage(triple, None).await?;
-            }
-            Ok(())
-        }
-        .await;
-        if let Err(failure) = result {
+        if let Err(failure) = adapter
+            .stage_premises(&Premises { snapshot, selected })
+            .await
+        {
             adapter.discard().await?;
             return Err(failure);
         }
         Ok(adapter)
+    }
+
+    /// Stage only the premises the subclass profile can use: every subclass
+    /// assertion, and each type assertion of a class that has a superclass
+    /// in the selected graph.
+    async fn stage_premises(&mut self, premises: &Premises) -> io::Result<()> {
+        let mut classes = HashSet::new(); // bounded: the staged assertions.
+        let mut rows = self
+            .dataset
+            .select(premises.subclasses())
+            .await
+            .map_err(error)?;
+        while let Some(row) = rows.next().await.map_err(error)? {
+            let class = row["s"].clone();
+            let triple = [
+                class.clone(),
+                NamedNode::new_unchecked(SUBCLASS).into(),
+                row["o"].clone(),
+            ];
+            self.stage(triple, None).await?;
+            classes.insert(class);
+        }
+        for class in &classes {
+            let mut rows = self
+                .dataset
+                .select(premises.instances(class))
+                .await
+                .map_err(error)?;
+            while let Some(row) = rows.next().await.map_err(error)? {
+                let triple = [
+                    row["s"].clone(),
+                    NamedNode::new_unchecked(TYPE).into(),
+                    class.clone(),
+                ];
+                // A blank class cannot be named in a query.
+                if row.get("o").is_none_or(|found| found == class) {
+                    self.stage(triple, None).await?;
+                }
+            }
+        }
+        Ok(())
     }
 
     async fn stage(
