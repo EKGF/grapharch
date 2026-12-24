@@ -1,12 +1,17 @@
-//! `grapharch serve`: the zero-configuration build behind a local preview
+//! `grapharch serve`: the build behind a local preview
 //! server.
 use {
     super::quick_build::{BuildOptions, BuildRequest},
-    anyhow::{Context, Result},
+    anyhow::{Context, Result, bail},
     clap::Args,
     grapharch_core::build_policy::BuildPolicy,
     grapharch_preview::{Pdfs, Preview, PreviewOptions, SiteBuilder},
-    std::path::{Path, PathBuf},
+    oxrdf::NamedNode,
+    std::{
+        collections::BTreeSet,
+        path::{Path, PathBuf},
+        sync::Mutex,
+    },
 };
 
 /// Preview the website that `grapharch build` generates from the same
@@ -41,6 +46,7 @@ impl ServeRequest {
             source: source.clone(),
             options: self.options.clone(),
             policy,
+            shown: Mutex::default(),
         };
         Preview::new(builder, source, PreviewOptions {
             port:  self.port,
@@ -57,6 +63,9 @@ struct SourceSite {
     source:  PathBuf,
     options: BuildOptions,
     policy:  BuildPolicy,
+    /// The declared targets of the site being served.
+    // bounded: the declared targets.
+    shown: Mutex<BTreeSet<NamedNode>>,
 }
 
 impl SiteBuilder for SourceSite {
@@ -68,11 +77,17 @@ impl SiteBuilder for SourceSite {
         };
         let site = Box::pin(request.publish(self.policy)).await?;
         // The build with PDFs repeats the issues the preview build reported.
-        if pdfs == Pdfs::Deferred &&
-            let Err(error) = site.conclude()
-        {
-            eprintln!("error: {error:#}");
+        if pdfs == Pdfs::Deferred {
+            if let Err(error) = site.conclude() {
+                eprintln!("error: {error:#}");
+            }
+            let mut shown = self.shown.lock().expect("no build panicked");
+            // The last good site has what this one would lose.
+            if let Some(failure) = site.failure_among(&shown) {
+                bail!(failure)
+            }
+            *shown = site.delivered();
         }
-        Ok(site.directory().to_owned())
+        Ok(site.home().to_owned())
     }
 }

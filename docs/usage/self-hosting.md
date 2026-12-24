@@ -27,10 +27,11 @@ cargo run -- publication build-site \
 ```
 
 The build creates a static site in `output/docs/site` and exports its complete
-KG to `output/docs/documentation.nq`. Serve the site with any static HTTP server:
+KG to `output/docs/documentation.nq`. `cargo run -- build docs --output
+output/docs` writes the same site. To preview it while you write, serve it:
 
 ```sh
-python3 -m http.server 8770 --directory output/docs/site
+cargo run -- serve docs
 ```
 
 All local links and heading references must resolve. Invalid navigation,

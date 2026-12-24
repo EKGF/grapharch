@@ -6,7 +6,10 @@ use {
     tokio::io::AsyncWriteExt,
 };
 
-pub(super) async fn append(graph: &Path, references: &Path) -> Result<()> {
+pub(in crate::app::quick_build) async fn append(
+    graph: &Path,
+    references: &Path,
+) -> Result<()> {
     let Some(mut source) = AsyncFile::open_if_exists(references).await? else {
         return Ok(());
     };

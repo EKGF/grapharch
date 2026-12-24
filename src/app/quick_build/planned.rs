@@ -1,0 +1,371 @@
+//! What one build publishes: a list of publications, each collected and
+//! rendered on its own, so that one that fails does not take the others with
+//! it. A project's declared targets replace the inferred website today; both
+//! are entries of this list, so one build can hold both.
+use {
+    super::{
+        configuration::Configuration,
+        definitions::DefinedPublication,
+        discover,
+        overlay::SiteOverlay,
+        published::{BuiltSite, PublishedTarget},
+        request::{BuildRequest, references},
+        targets::{DeclaredTargets, FailedTarget, TargetBuild, TargetOptions},
+    },
+    crate::{
+        app::graph_placement::GraphPlacement,
+        registry::renderers::{Publication, PublishOutcome, Publisher},
+    },
+    anyhow::{Result, bail, ensure},
+    grapharch_core::{
+        build_policy::BuildPolicy,
+        dataset::Dataset,
+        diagnostics::Diagnostic,
+        pdf_name::Edition,
+        resolved_plan::ResolvedPlan,
+        view::RevisionView,
+    },
+    std::path::{Path, PathBuf},
+};
+
+/// The documentation graph of a build with one publication.
+const GRAPH: &str = "documentation.nq";
+
+/// One publication of a build, before its sources are collected.
+pub(super) enum PlannedPublication {
+    /// The website inferred from the sources, refined by the overlay.
+    Inferred(Option<SiteOverlay>),
+    /// Targets that a `ga:Project` declares.
+    Declared {
+        build:       Box<TargetBuild>,
+        definitions: PathBuf,
+        /// The definitions declare more than one target.
+        several:     bool,
+        /// Its documentation graph, relative to the output root.
+        graph:       PathBuf,
+    },
+}
+
+impl BuildRequest {
+    /// The publications of `source`, in the order they are built.
+    pub(super) async fn planned(
+        &self,
+        source: &Path,
+    ) -> Result<Vec<PlannedPublication>> {
+        let overlay = match discover::configuration(source).await? {
+            None => None,
+            Some(file) => {
+                match file.inspect(source).await? {
+                    Configuration::Publication => {
+                        return self.declared(file.path()).await;
+                    },
+                    Configuration::Overlay(overlay) => Some(*overlay),
+                }
+            },
+        };
+        if let Some(target) = &self.options.target {
+            bail!(
+                "--target {target} selects a target of a declared ga:Project, \
+                 and {} declares none",
+                source.display()
+            )
+        }
+        Ok(vec![PlannedPublication::Inferred(overlay)])
+    }
+
+    async fn declared(
+        &self,
+        definitions: &Path,
+    ) -> Result<Vec<PlannedPublication>> {
+        let declared = DeclaredTargets::read(definitions).await?;
+        let builds = declared.builds(self.options.target.as_ref())?;
+        TargetBuild::check_options(&builds, &self.options)?;
+        let alone = builds.len() == 1;
+        let mut graphs: Vec<PathBuf> = Vec::new(); // bounded: the builds.
+        for build in &builds {
+            graphs.push(
+                if alone {
+                    PathBuf::from(GRAPH)
+                } else {
+                    // A file beside the targets, so it is in the way of none.
+                    // PDF and RDF targets may share a destination.
+                    (1..)
+                        .map(|number| {
+                            let mut name = String::from("documentation");
+                            for folder in build.destination() {
+                                name.push('.');
+                                name.push_str(&folder.to_string_lossy());
+                            }
+                            if number > 1 {
+                                name.push_str(&format!("-{number}"));
+                            }
+                            name.push_str(".nq");
+                            PathBuf::from(name)
+                        })
+                        .find(|graph| !graphs.contains(graph))
+                        .expect("an unused number")
+                },
+            );
+        }
+        Ok(builds
+            .into_iter()
+            .zip(graphs)
+            .map(|(build, graph)| {
+                PlannedPublication::Declared {
+                    build: Box::new(build),
+                    definitions: definitions.to_owned(),
+                    several: declared.several(),
+                    graph,
+                }
+            })
+            .collect()) // bounded: the builds.
+    }
+
+    /// [`Self::build`] up to its report: everything that was published, with
+    /// the issues found, whatever the policy makes of them. A lenient build
+    /// goes on after a target that cannot be built.
+    pub(crate) async fn publish(
+        &self,
+        policy: BuildPolicy,
+    ) -> Result<BuiltSite> {
+        let source = async_fs_io::canonicalize(&self.source).await?;
+        let planned = Box::pin(self.planned(&source)).await?;
+        let alone = planned.len() == 1;
+        // bounded: the planned publications' targets.
+        let mut published = Vec::new();
+        let mut failed: Vec<FailedTarget> = Vec::new(); // bounded: as above.
+        for publication in planned {
+            // Sub-builds are boxed: their futures would otherwise nest inline,
+            // and a debug build overflows Windows' 1 MiB main-thread stack.
+            match publication {
+                PlannedPublication::Inferred(overlay) => {
+                    published.push(
+                        Box::pin(self.publish_inferred(
+                            source.clone(),
+                            overlay,
+                            policy,
+                        ))
+                        .await?,
+                    );
+                },
+                PlannedPublication::Declared {
+                    build,
+                    definitions,
+                    several,
+                    graph,
+                } => {
+                    let result = Box::pin(self.publish_declared(
+                        &build,
+                        &TargetOptions {
+                            root: &source,
+                            definitions: &definitions,
+                            options: &self.options,
+                            policy,
+                        },
+                        &graph,
+                        several,
+                    ))
+                    .await;
+                    match result {
+                        Ok(built) => {
+                            published.extend(built.published);
+                            failed.extend(built.failed);
+                        },
+                        Err(error) if alone => return Err(error),
+                        Err(error) => {
+                            if policy != BuildPolicy::Lenient {
+                                return Err(error.context(format!(
+                                    "build {}",
+                                    build.destination().display()
+                                )));
+                            }
+                            failed.extend(build.failures(&error));
+                        },
+                    }
+                },
+            }
+        }
+        ensure!(
+            !published.is_empty(),
+            "no target was built\n{}",
+            failed
+                .iter()
+                .map(FailedTarget::message)
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        BuiltSite::complete(&self.output, published, failed).await
+    }
+
+    fn publisher(&self, dataset: &Dataset, policy: BuildPolicy) -> Publisher {
+        Publisher::new(dataset.clone())
+            .with_edition(Edition::Default)
+            .with_policy(policy)
+            .with_capacity(self.options.capacity)
+            .with_pdfs(self.options.pdfs)
+    }
+
+    /// Render `plan`, whose publication cannot have been superseded.
+    async fn render(
+        &self,
+        publisher: &Publisher,
+        plan: &ResolvedPlan,
+    ) -> Result<Box<Publication>> {
+        match Box::pin(publisher.render(plan, &self.output)).await? {
+            PublishOutcome::Published(publication) => Ok(publication),
+            PublishOutcome::Superseded => {
+                bail!("publication was superseded")
+            },
+        }
+    }
+
+    /// Export the documentation graph to `graph`, beneath the output root.
+    /// Reference decisions join it in their own named graph, so links are
+    /// queryable beside the content they connect.
+    async fn export<'a>(
+        &self,
+        dataset: &Dataset,
+        graph: &Path,
+        publications: impl IntoIterator<Item = &'a Publication>,
+    ) -> Result<PathBuf> {
+        let graph = self.output.join(graph);
+        dataset.export(graph.clone()).await?;
+        for publication in publications {
+            references::append(
+                &graph,
+                &publication
+                    .directory
+                    .join(grapharch_core::reference::RECORD_FILE),
+            )
+            .await?;
+        }
+        Ok(graph)
+    }
+
+    async fn publish_inferred(
+        &self,
+        source: PathBuf,
+        overlay: Option<SiteOverlay>,
+        policy: BuildPolicy,
+    ) -> Result<PublishedTarget> {
+        let (dataset, plan, specifications) =
+            Box::pin(self.collect_inferred(source, overlay)).await?;
+        let publisher = self.publisher(&dataset, policy);
+        let publication = self.render(&publisher, &plan).await?;
+        let specification_issues = match &specifications {
+            None => Vec::new(),
+            Some(specifications) => {
+                Box::pin(Self::publish_specifications(
+                    specifications,
+                    &dataset,
+                    &plan,
+                    &publication,
+                    &publisher,
+                ))
+                .await?
+            },
+        };
+        self.export(&dataset, Path::new(GRAPH), [&*publication])
+            .await?;
+        Ok(PublishedTarget::inferred(
+            publication,
+            specification_issues,
+        ))
+    }
+
+    /// Render the specifications that the inferred website lists. Returns
+    /// each publication's issue budget.
+    async fn publish_specifications(
+        specifications: &DefinedPublication,
+        dataset: &Dataset,
+        plan: &ResolvedPlan,
+        publication: &Publication,
+        publisher: &Publisher,
+    ) -> Result<Vec<Diagnostic>> {
+        let skin =
+            Box::pin(Publisher::new(dataset.clone()).site_bar_skin(plan))
+                .await?;
+        let project = RevisionView::new(dataset.clone(), plan.snapshot.clone())
+            .node(&plan.id, "project")
+            .await?;
+        let view = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for(project.as_str()).await?,
+        );
+        let title =
+            grapharch_render_engine::page_title(&view, &project).await?;
+        Box::pin(specifications.render(
+            &publication.directory,
+            &title,
+            &skin,
+            &project,
+            publisher,
+        ))
+        .await
+    }
+
+    async fn publish_declared(
+        &self,
+        build: &TargetBuild,
+        options: &TargetOptions<'_>,
+        graph: &Path,
+        several: bool,
+    ) -> Result<PublishedBuild> {
+        let collected = Box::pin(build.collect(options)).await?;
+        let publisher = self.publisher(&collected.dataset, options.policy);
+        let mut published = Vec::new(); // bounded: the build's targets.
+        let mut failed = collected.failed;
+        let alone = collected.plans.len() == 1;
+        let mut hosted = Some(collected.hosted);
+        for (target, plan) in collected.plans {
+            match self.render(&publisher, &plan).await {
+                Ok(publication) => {
+                    published.push(PublishedTarget::declared(
+                        target,
+                        hosted.take().unwrap_or_default(),
+                        publication,
+                    ));
+                },
+                Err(error)
+                    if !alone && options.policy == BuildPolicy::Lenient =>
+                {
+                    failed.push(FailedTarget {
+                        place: target.destination.clone(),
+                        target,
+                        error: format!("{error:#}"),
+                    });
+                },
+                Err(error) => return Err(error),
+            }
+        }
+        if published.is_empty() {
+            return Ok(PublishedBuild { published, failed });
+        }
+        let graph = self
+            .export(
+                &collected.dataset,
+                graph,
+                published.iter().map(PublishedTarget::publication),
+            )
+            .await?;
+        if several {
+            for target in &published {
+                GraphPlacement::retain_declared(
+                    &collected.dataset,
+                    target.publication(),
+                    &graph,
+                )
+                .await?;
+            }
+        }
+        Ok(PublishedBuild { published, failed })
+    }
+}
+
+/// What one build of declared targets came to.
+struct PublishedBuild {
+    // bounded: the build's targets.
+    published: Vec<PublishedTarget>,
+    // bounded: the build's targets.
+    failed:    Vec<FailedTarget>,
+}

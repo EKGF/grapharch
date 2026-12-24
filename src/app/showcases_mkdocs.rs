@@ -131,6 +131,7 @@ pub async fn configured(
         website::SourceConfiguration {
             max_prefixes: None,
             pdfs: grapharch_preview::Pdfs::Compiled,
+            omitted: &[],
             site_url: None,
             collector: Arc::new(importer),
             data_root: crate::app::website::DataRoot::ContentRoot,

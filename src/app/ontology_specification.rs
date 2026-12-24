@@ -2,7 +2,7 @@
 //! companion website KG. Sources are read only during collection/documentation.
 use {
     crate::registry::renderers::{PublishOutcome, Publisher},
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -19,6 +19,7 @@ use {
     oxrdf::{Literal, NamedNode, Term},
     std::{
         collections::{BTreeMap, HashSet},
+        fmt,
         path::{Path, PathBuf},
         sync::Arc,
     },
@@ -37,7 +38,8 @@ pub(crate) use {
 /// Build every configured specification. `members` gives, for an
 /// `ga:ontologySource` path, the other files whose terms belong to its
 /// ontology; the specification covers them too. `pdfs` says whether their PDF
-/// editions are compiled now.
+/// editions are compiled now. Targets in `omitted` are left out. A failure is
+/// a [`SpecificationFailure`] that names its target.
 pub(crate) async fn collect(
     root: &Path,
     dataset: &Dataset,
@@ -45,6 +47,7 @@ pub(crate) async fn collect(
     project: &str,
     members: &BTreeMap<String, Vec<PathBuf>>,
     pdfs: Pdfs,
+    omitted: &[NamedNode],
 ) -> Result<()> {
     let view = RevisionView::new(
         dataset.clone(),
@@ -68,6 +71,9 @@ pub(crate) async fn collect(
         }
     }
     for (target, source) in configured {
+        if omitted.contains(&target) {
+            continue;
+        }
         let others = members
             .get(source.trim_start_matches("./"))
             .map(Vec::as_slice)
@@ -84,9 +90,21 @@ pub(crate) async fn collect(
             },
             pdfs,
         )
-        .await?;
+        .await
+        .with_context(|| SpecificationFailure(target.clone()))?;
     }
     Ok(())
+}
+
+/// The specification target that a website could not be built with, as the
+/// context of the error.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SpecificationFailure(pub(crate) NamedNode);
+
+impl fmt::Display for SpecificationFailure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "build the specification {}", self.0)
+    }
 }
 
 /// One configured specification target and the files of its ontology.

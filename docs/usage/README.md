@@ -39,9 +39,14 @@ documentation graph. Override them with RDF, such as a
 [site overlay](site-overlays.md), or with hints in the frontmatter of a page.
 `grapharch serve` previews the same website.
 
-The `grapharch publication` commands name one project and target among several,
-build ontology families, and run single stages (collect, assemble, plan,
-render) against a retained knowledge graph.
+A repository that declares a `ga:Project` publishes its declared targets instead
+of the inferred website. `build` and `serve` publish all of them into one output;
+`--target` selects one. See
+[Build every target](publication-families.md#build-every-target).
+
+The `grapharch publication` commands build one target from another place, such as
+a remote repository or an exact commit, and run single stages (collect, assemble,
+plan, render) against a retained knowledge graph.
 
 See
 [Getting started](getting-started.md) for prebuilt installation options, current

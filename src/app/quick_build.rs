@@ -3,7 +3,6 @@
 mod aliases;
 mod brand_assets;
 mod configuration;
-mod configured;
 mod data_chapter;
 mod definitions;
 mod discover;
@@ -18,13 +17,16 @@ mod ontology_provenance;
 mod ontology_specs;
 mod ontology_summary;
 mod overlay;
+mod overview;
 mod page_measure;
 mod pdf_grouping;
 mod permalinks;
 pub(crate) mod pinned;
 mod plain;
+mod planned;
 mod prefix_issues;
 mod project_home;
+mod published;
 mod quads;
 mod rdf_models;
 mod rdf_page;
@@ -35,6 +37,7 @@ mod rdf_topics;
 mod reference_limits;
 mod request;
 mod subject_bound;
+mod targets;
 mod use_case_files;
 
 pub(crate) use {
@@ -45,4 +48,5 @@ pub(crate) use {
 pub use {
     definitions::CompetingDefinitions,
     request::{BuildOptions, BuildRequest},
+    targets::TargetSelector,
 };

@@ -280,9 +280,10 @@ configuration. If it declares only a `ga:SiteOverlay`, its theme, site
 registry, exclusions and disabled renderers are layered on this generated
 website, which keeps its header, sidebar and footer; see
 [Refine a zero-configuration site](site-overlays.md). If it declares a
-`ga:Project`, its single target uses the configured publication pipeline
-instead. Invalid configuration remains an error. For multiple targets or
-another configuration filename, use the explicit publication commands below.
+`ga:Project`, its targets are published instead, all of them into one output;
+see [Build every target](publication-families.md#build-every-target). Invalid
+configuration remains an error. For another configuration filename, use the
+explicit publication commands below.
 
 ## Publish your project
 

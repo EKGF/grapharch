@@ -1,0 +1,385 @@
+//! Collect the targets that share one collection, with the pipeline their
+//! renderer needs: the website pipeline of `publication build-site`, the
+//! ontology-family pipeline of `publication build-family`, or the project's
+//! configured collectors alone for RDF targets.
+use {
+    super::declared::DeclaredTarget,
+    crate::{
+        app::{
+            ontology_family::{
+                FamilySource,
+                {self},
+            },
+            ontology_specification::SpecificationFailure,
+            quick_build::request::BuildOptions,
+            website,
+        },
+        registry::collectors::configured,
+    },
+    anyhow::{Context, Result, ensure},
+    grapharch_collector_scanner::git,
+    grapharch_collectors_rdf::RdfFile,
+    grapharch_core::{
+        Collector,
+        build_policy::BuildPolicy,
+        dataset::Dataset,
+        resolved_plan::ResolvedPlan,
+        writer::GraphWriter,
+    },
+    grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
+    oxrdf::NamedNode,
+    std::path::{Path, PathBuf},
+};
+
+/// Targets published from one collection.
+#[derive(Clone, Debug)]
+pub(in crate::app::quick_build) struct TargetBuild {
+    pipeline:  Pipeline,
+    /// The targets to publish, in order.
+    // bounded: the declared targets.
+    publishes: Vec<DeclaredTarget>,
+}
+
+#[derive(Clone, Debug)]
+enum Pipeline {
+    /// A website, with the ontology specifications published beneath it.
+    Website {
+        // bounded: the declared targets.
+        hosted: Vec<DeclaredTarget>,
+    },
+    /// The sources of an ontology family.
+    Family,
+    /// The sources that the project's configured collectors name, for the
+    /// RDF targets that publish them.
+    Files,
+}
+
+/// A target that could not be built.
+pub(in crate::app::quick_build) struct FailedTarget {
+    pub(in crate::app::quick_build) target: DeclaredTarget,
+    /// Where it would have been published, relative to the output root.
+    pub(in crate::app::quick_build) place:  PathBuf,
+    pub(in crate::app::quick_build) error:  String,
+}
+
+/// The plans of one build, resolved from one dataset.
+pub(in crate::app::quick_build) struct CollectedTargets {
+    pub(in crate::app::quick_build) dataset: Dataset,
+    // bounded: the declared targets.
+    pub(in crate::app::quick_build) plans: Vec<(DeclaredTarget, ResolvedPlan)>,
+    /// Specifications published within the website.
+    // bounded: the declared targets.
+    pub(in crate::app::quick_build) hosted: Vec<DeclaredTarget>,
+    /// Specifications left out of the website.
+    // bounded: the declared targets.
+    pub(in crate::app::quick_build) failed: Vec<FailedTarget>,
+}
+
+/// What a target build reads.
+pub(in crate::app::quick_build) struct TargetOptions<'a> {
+    pub(in crate::app::quick_build) root:        &'a Path,
+    pub(in crate::app::quick_build) definitions: &'a Path,
+    pub(in crate::app::quick_build) options:     &'a BuildOptions,
+    pub(in crate::app::quick_build) policy:      BuildPolicy,
+}
+
+impl TargetBuild {
+    pub(super) fn website(
+        site: DeclaredTarget,
+        hosted: Vec<DeclaredTarget>,
+    ) -> Self {
+        Self {
+            pipeline:  Pipeline::Website { hosted },
+            publishes: vec![site],
+        }
+    }
+
+    pub(super) fn document(target: DeclaredTarget) -> Self {
+        Self {
+            pipeline:  Pipeline::Family,
+            publishes: vec![target],
+        }
+    }
+
+    pub(super) fn files(target: DeclaredTarget) -> Self {
+        Self {
+            pipeline:  Pipeline::Files,
+            publishes: vec![target],
+        }
+    }
+
+    /// Whether the sources collected here are those that the RDF target
+    /// `target` publishes.
+    pub(super) fn collects_for(&self, target: &DeclaredTarget) -> bool {
+        matches!(self.pipeline, Pipeline::Files) &&
+            self.publishes[0].project == target.project
+    }
+
+    pub(super) fn publish_too(&mut self, target: DeclaredTarget) {
+        self.publishes.push(target);
+    }
+
+    /// The destination of the first published target.
+    pub(in crate::app::quick_build) fn destination(&self) -> &Path {
+        &self.publishes[0].destination
+    }
+
+    /// This build failed as a whole.
+    pub(in crate::app::quick_build) fn failures(
+        &self,
+        error: &anyhow::Error,
+    ) -> Vec<FailedTarget> {
+        let hosted = match &self.pipeline {
+            Pipeline::Website { hosted } => hosted.as_slice(),
+            Pipeline::Family | Pipeline::Files => &[],
+        };
+        let own = self
+            .publishes
+            .iter()
+            .map(|target| (target, target.destination.clone()));
+        let hosted = hosted.iter().map(|target| {
+            (
+                target,
+                self.destination().join(&target.destination),
+            )
+        });
+        own.chain(hosted)
+            .map(|(target, place)| {
+                FailedTarget {
+                    target: target.clone(),
+                    place,
+                    error: format!("{error:#}"),
+                }
+            })
+            .collect() // bounded: the declared targets.
+    }
+
+    pub(in crate::app::quick_build) fn is_website(&self) -> bool {
+        matches!(self.pipeline, Pipeline::Website { .. })
+    }
+
+    /// Collect the sources and resolve the plan of every published target.
+    pub(in crate::app::quick_build) async fn collect(
+        &self,
+        build: &TargetOptions<'_>,
+    ) -> Result<CollectedTargets> {
+        let first = &self.publishes[0];
+        match &self.pipeline {
+            Pipeline::Website { hosted } => {
+                Self::require_scope(first, build)?;
+                self.collect_website(hosted, build).await
+            },
+            Pipeline::Family => {
+                Self::require_scope(first, build)?;
+                Self::collect_family(first, build).await
+            },
+            Pipeline::Files => self.collect_files(build).await,
+        }
+    }
+
+    async fn collect_family(
+        target: &DeclaredTarget,
+        build: &TargetOptions<'_>,
+    ) -> Result<CollectedTargets> {
+        let source =
+            if git::enclosing_repository(build.root, target.project.as_str())
+                .await?
+                .is_some()
+            {
+                FamilySource::LocalRepository(build.root)
+            } else {
+                FamilySource::Directory(build.root)
+            };
+        let built = Box::pin(ontology_family::collect_from(
+            Dataset::memory()?,
+            source,
+            build.definitions,
+            target.project.as_str(),
+            target.iri.as_str(),
+            4,
+        ))
+        .await?;
+        Ok(CollectedTargets {
+            dataset: built.dataset,
+            plans:   vec![(target.clone(), built.plan)],
+            hosted:  Vec::new(),
+            failed:  Vec::new(),
+        })
+    }
+
+    async fn collect_files(
+        &self,
+        build: &TargetOptions<'_>,
+    ) -> Result<CollectedTargets> {
+        let project = self.publishes[0].project.as_str();
+        let dataset = Dataset::memory()?;
+        let (writer, worker) =
+            GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let result = async {
+            RdfFile::new(
+                project,
+                "urn:grapharch:rdf-target-definitions",
+                build.definitions.to_owned(),
+            )?
+            .collect(&writer)
+            .await?;
+            configured::collect(build.root, &dataset, &writer, project, 4)
+                .await?;
+            let revision =
+                Assembler::new(dataset.clone()).assemble(project).await?;
+            let planner = TargetPlanner::new(dataset.clone(), revision);
+            let mut plans = Vec::new(); // bounded: the declared targets.
+            for target in &self.publishes {
+                plans.push((
+                    target.clone(),
+                    planner.resolve(project, &target.iri, &writer).await?,
+                ));
+            }
+            anyhow::Ok(plans)
+        }
+        .await;
+        drop(writer);
+        worker.await??;
+        Ok(CollectedTargets {
+            dataset,
+            plans: result?,
+            hosted: Vec::new(),
+            failed: Vec::new(),
+        })
+    }
+
+    /// Collect the website. A lenient build leaves out a specification that
+    /// cannot be built, so that it does not take the website with it.
+    async fn collect_website(
+        &self,
+        hosted: &[DeclaredTarget],
+        build: &TargetOptions<'_>,
+    ) -> Result<CollectedTargets> {
+        let site = &self.publishes[0];
+        let mut omitted: Vec<NamedNode> = Vec::new(); // bounded: `hosted`.
+        let mut failed: Vec<FailedTarget> = Vec::new(); // bounded: `hosted`.
+        loop {
+            let collected = Box::pin(website::collect_with_access(
+                build.root,
+                build.definitions,
+                site.project.as_str(),
+                site.iri.as_str(),
+                4,
+                &|project, request| {
+                    grapharch_collectors_image::cached_http_image(
+                        project,
+                        request,
+                        build.options.image_cache_mode(),
+                    )
+                },
+                website::WebsiteBuildOptions {
+                    forge:        build.options.forge_access(),
+                    site_url:     build.options.site_url.as_ref(),
+                    max_prefixes: build.options.max_prefixes,
+                    pdfs:         build.options.pdfs,
+                    omitted:      &omitted,
+                },
+            ))
+            .await;
+            let error = match collected {
+                Ok(built) => {
+                    return Ok(CollectedTargets {
+                        dataset: built.dataset,
+                        plans: vec![(site.clone(), built.plan)],
+                        hosted: hosted
+                            .iter()
+                            .filter(|target| !omitted.contains(&target.iri))
+                            .cloned()
+                            .collect(), // bounded: `hosted`.
+                        failed,
+                    });
+                },
+                Err(error) => error,
+            };
+            let specification = error
+                .downcast_ref::<SpecificationFailure>()
+                .and_then(|failure| {
+                    hosted.iter().find(|target| target.iri == failure.0)
+                });
+            match specification {
+                Some(target) if build.policy == BuildPolicy::Lenient => {
+                    omitted.push(target.iri.clone());
+                    failed.push(FailedTarget {
+                        target: target.clone(),
+                        place:  site.destination.join(&target.destination),
+                        error:  format!("{error:#}"),
+                    });
+                },
+                _ => return Err(error),
+            }
+        }
+    }
+
+    fn require_scope(
+        target: &DeclaredTarget,
+        build: &TargetOptions<'_>,
+    ) -> Result<()> {
+        ensure!(
+            target.scoped,
+            "{} declares ga:Project {}, which replaces the zero-configuration \
+             website, so its target {} needs a ga:scope naming a ga:Scope of \
+             the subjects to publish. To keep the generated website and only \
+             add a theme, a site registry or exclusions, remove the \
+             ga:Project and declare those statements on an `a ga:SiteOverlay` \
+             resource instead",
+            build.definitions.display(),
+            target.project,
+            target.iri
+        );
+        Ok(())
+    }
+
+    /// The website options need exactly one website to apply to.
+    pub(in crate::app::quick_build) fn check_options(
+        builds: &[Self],
+        options: &BuildOptions,
+    ) -> Result<()> {
+        let websites = builds.iter().filter(|build| build.is_website()).count();
+        ensure!(
+            options.max_prefixes.is_none() || websites > 0,
+            "--max-prefixes requires a website target"
+        );
+        if options.site_url.is_some() {
+            ensure!(
+                websites > 0,
+                "--site-url requires a website target"
+            );
+            ensure!(
+                websites == 1,
+                "--site-url names the address of one website, and {websites} \
+                 are declared; choose one with --target"
+            );
+        }
+        Ok(())
+    }
+}
+
+impl FailedTarget {
+    /// The failure in one line that names the target.
+    pub(in crate::app::quick_build) fn message(&self) -> String {
+        format!(
+            "target {} was not built: {}",
+            self.target.iri, self.error
+        )
+    }
+}
+
+impl CollectedTargets {
+    /// The only plan of a build that publishes one target.
+    pub(in crate::app::quick_build) fn single(
+        self,
+    ) -> Result<(Dataset, ResolvedPlan)> {
+        let mut plans = self.plans.into_iter();
+        let (_, plan) = plans.next().context("a build publishes a target")?;
+        ensure!(
+            plans.next().is_none(),
+            "the build publishes several targets"
+        );
+        Ok((self.dataset, plan))
+    }
+}

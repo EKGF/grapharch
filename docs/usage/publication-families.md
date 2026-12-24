@@ -86,6 +86,48 @@ target. An IRI declared as a target but not registered by the project fails.
 Read the [specification](urn:example:spec) or download the [PDF](urn:example:pdf).
 ```
 
+## Build every target
+
+`grapharch build` publishes every target that the `grapharch.ttl` or
+`project.ttl` of the source directory declares, and `grapharch serve`
+[previews](local-preview.md) the same output. Each target has one predictable
+place beneath the output directory:
+
+| Target | Place |
+| --- | --- |
+| Any target | Its `ga:destination` |
+| A specification with an `ga:ontologySource`, in a project with a website | Its `ga:destination` beneath the website's |
+
+These are the places the `publication` commands use, so a deployment finds the
+same files. GraphArch's own documentation declares a website at `site` and an
+ontology specification at `spec/develop`, and gets `site/index.html` and
+`site/spec/develop/index.html`.
+
+The command prints the page to open. That is the website when it contains every
+other target, as above or with `ga:containsTarget`. Otherwise GraphArch writes an
+`index.html` in the output directory that lists the targets.
+
+Select one target by its IRI:
+
+```sh
+grapharch build --target urn:example:spec
+```
+
+A specification that a website publishes beneath itself is built with that
+website.
+
+Each target is collected on its own. A build of several collections writes the
+documentation graph of each to its own file, such as
+`documentation.site.nq`; with one there is one `documentation.nq`.
+
+Two targets with the same place, or one inside another that does not declare it,
+stop the build before anything is written. PDF and RDF targets own only their
+files, so they may share a directory. A target that cannot be built is reported,
+the others are published, and the exit status is nonzero; with `--strict` or
+`--fail-fast` the build stops there. A specification, specification-pages,
+bookshelf or Typst target must publish an
+[ontology family](ontology-families.md), as in `publication build-family`.
+
 ## Pin the family to one revision
 
 Collect and document the sources, assemble one accepted revision, then resolve
@@ -130,9 +172,9 @@ documents one exact content commit with definitions from an exact controlling
 commit, then resolves and renders the selected targets from a restored KG; see
 [exact-revision builds](publication-pipeline.md#exact-revision-builds). The
 DPROD showcase builds this way, with `specification/`, `website/`, and `pdf/`
-output directories. The `publication build-site` convenience command builds a
-Markdown website target; it is not yet a general project configuration runner
-for arbitrary mixed collector and documentor pipelines.
+output directories. The `publication build-site` convenience command builds one
+Markdown website target; `grapharch build` builds [every
+target](#build-every-target).
 
 ## PDF edition names
 
