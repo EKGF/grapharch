@@ -4248,11 +4248,12 @@ checksum = "a588916bfdfd92e71cacef98a63d9b1f0d74d6599980d11894290e7ddefffcf7"
 
 [[package]]
 name = "inference-engine"
-version = "0.1.13"
+version = "0.1.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83d03fa4b68cb3066a00026655113227a22c5db1823902d40e8f0f3a29c57f46"
+checksum = "5e72092f7a4b022a780e966a945aead6fa91b8058ae25e0da91b80e78f19dacb"
 dependencies = [
  "datalog-structural-model",
+ "iri-rfc3987",
  "rdf-reasoning",
  "rdf-structural-model",
  "rhusky",
@@ -5024,12 +5025,13 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "owl-functional-codec"
-version = "0.0.10"
+version = "0.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7c6d46bef43a462d0174581270fd7b89e8b8dc61eb7c22e77691b9bd1429273"
+checksum = "ab1059773490dbe4f8a7519c42768b23faa9b6cceb4b2528fafe533af176bfe0"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",
+ "memory-budget",
  "owl-structural-model",
  "rdf-structural-model",
  "rdf-winnow",
@@ -5039,17 +5041,19 @@ dependencies = [
 
 [[package]]
 name = "owl-json-codec"
-version = "0.0.1"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69d83d7890f64aa6c538f35fb3dfa54f8b6bebb13abe60a6c750b29d68d52738"
+checksum = "6107728bff570172b5226c78394bf88cbdcc50531fdf1ce21433fed5e62f0b74"
 dependencies = [
  "futures-util",
  "iri-namespace",
  "iri-rfc3987",
  "memchr",
+ "memory-budget",
  "owl-structural-model",
  "rdf-structural-model",
  "serde",
+ "sha2 0.11.3",
  "sort-governor",
  "thiserror",
  "tokio",
@@ -5057,12 +5061,13 @@ dependencies = [
 
 [[package]]
 name = "owl-manchester-codec"
-version = "0.0.6"
+version = "0.0.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3934e246cbfd2bd6fd13289bba0d2a16b018c2bee2d4a520885c4e1bd0352d5c"
+checksum = "b036a618a6d7b5876ad0b0423f17b0bb9653086680d3c7ac692d51ea1e94d6b1"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",
+ "memory-budget",
  "owl-structural-model",
  "rdf-structural-model",
  "rdf-winnow",
@@ -5072,9 +5077,9 @@ dependencies = [
 
 [[package]]
 name = "owl-rdf-mapping"
-version = "0.0.23"
+version = "0.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97c8f120205f123ab5e7514cf1e904290b85d5dbdbb8a9681c6c0f72867a1be3"
+checksum = "cab4bbc152bba3a40d35e4c41a10a500b17854c8b4246e9c6025b59086fe11c2"
 dependencies = [
  "async-fs-io",
  "blake3",
@@ -5096,9 +5101,9 @@ dependencies = [
 
 [[package]]
 name = "owl-structural-model"
-version = "2.3.37"
+version = "2.3.43"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5dccfc6c066599947f3c7a0b7bd7374707406bf7f5f062b2ee2f69626ca69b2c"
+checksum = "4eed978ecc2ac6e707fddc6bffb97720e8978497483da8b1522ecf040c4194fe"
 dependencies = [
  "futures-core",
  "iri-rfc3987",
@@ -5139,13 +5144,14 @@ dependencies = [
 
 [[package]]
 name = "owl-xml-codec"
-version = "0.0.9"
+version = "0.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd8b9df97f82f841cc742b8f9c1f50ad6f6e3676939bcde967c63fdef22b2e7d"
+checksum = "17f2342f2c24fce345cdf6c5fb62d415382f1ebb2fe4feceaf367f5abf945dcc"
 dependencies = [
  "iri-namespace",
  "iri-rfc3987",
  "memchr",
+ "memory-budget",
  "owl-structural-model",
  "quick-xml 0.42.0",
  "rdf-structural-model",
