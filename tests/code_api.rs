@@ -252,5 +252,14 @@ async fn unresolved_api_declarations_reach_the_quality_report() -> Result<()> {
     let report =
         fs::read_to_string(site.directory.join("quality-issues.html")).await?;
     assert!(report.contains("Unresolved dynamic path"));
+    // The reference itself says that it is not complete.
+    let api = fs::read_to_string(
+        site.directory.join("code/api/app.py/app/index.html"),
+    )
+    .await?;
+    assert!(
+        api.contains("This API reference is incomplete."),
+        "{api}"
+    );
     Ok(())
 }

@@ -26,6 +26,12 @@ ga:AmbiguousOntologyMembership a owl:NamedIndividual , ekg-data-quality:IssueKin
     skos:notation "ambiguous-ontology-membership" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:ApiReferenceIncomplete a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "API reference incomplete"@en ;
+    rdfs:comment "An API declares more than GraphArch reads from one source. The operations read before the limit are documented, and the page of the API says that it is incomplete."@en ;
+    skos:notation "api-reference-incomplete" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:ApiStaticResolution a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "API route not resolved from the source"@en ;
     rdfs:comment "An API router in the source code could not be read without running the code, so some of its routes or methods are not documented."@en ;
@@ -744,6 +750,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     rdfs:label "Repositories"@en ;
     rdfs:comment "A Git repository, its forge, its manifests or its code that could not be read completely, or that differs from its declared profile."@en ;
     skos:member
+        ga:ApiReferenceIncomplete ,
         ga:ApiStaticResolution ,
         ga:ApiUnresolvedRouter ,
         ga:RepositoryDeliverableSourceInvalid ,

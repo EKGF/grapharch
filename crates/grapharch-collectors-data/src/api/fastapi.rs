@@ -1,7 +1,7 @@
 //! FastAPI decorators and router composition parsed with tree-sitter, never
 //! imported.
 use {
-    super::model::{Api, Operation, method},
+    super::model::{Api, Findings, Operation, SourceBudget, method},
     anyhow::{Context, Result, ensure},
     std::collections::{BTreeMap, BTreeSet},
     tree_sitter::Node,
@@ -62,74 +62,88 @@ fn canonical(name: &str, imports: &BTreeMap<String, String>) -> String {
     }
 }
 struct Router {
-    api:      Api,
-    prefix:   String,
-    mounts:   Vec<(String, String)>,
-    resolved: bool,
+    /// The declaration itself; its operations are listed when it is expanded.
+    api:        Api,
+    prefix:     String,
+    operations: Vec<Operation>, // bounded: decorators in one source.
+    mounts:     Vec<(String, String)>,
+    resolved:   bool,
 } // bounded: declarations in one source.
-fn expand(
-    key: &str,
-    prefix: &str,
-    routers: &BTreeMap<String, Router>,
-    stack: &mut BTreeSet<String>,
-    output: &mut Api,
-) -> Result<()> {
-    ensure!(
-        stack.len() < 64 && stack.insert(key.into()),
-        "cyclic or excessively nested FastAPI router {key}"
-    );
-    let router = &routers[key];
-    if !router.resolved {
-        output
-            .diagnostics
-            .extend(router.api.diagnostics.iter().cloned());
-        stack.remove(key);
-        return Ok(())
-    }
-    if router.api.key != output.key {
-        ensure!(
-            output.detail.len() + router.api.detail.len() + key.len() + 32 <=
-                32 * 1024 * 1024,
-            "FastAPI router context exceeds metadata budget"
-        );
-        output.detail.push_str(&format!(
-            "\n\nRouter {key}:\n{}",
-            router.api.detail
-        ));
-    }
-    let prefix = format!("{prefix}{}", router.prefix);
-    for op in &router.api.operations {
-        output.push(Operation {
-            method:  op.method.clone(),
-            path:    format!("{prefix}{}", op.path),
-            summary: op.summary.clone(),
-            detail:  op.detail.clone(),
-            handler: op.handler.clone(),
-            line:    op.line,
-        })?;
-    }
-    output
-        .diagnostics
-        .extend(router.api.diagnostics.iter().cloned());
-    for (child, mount) in &router.mounts {
-        if routers.contains_key(child) {
-            expand(
-                child,
-                &format!("{prefix}{mount}"),
-                routers,
-                stack,
-                output,
-            )?;
-        } else {
-            output
-                .mounts
-                .push((child.clone(), format!("{prefix}{mount}")));
-        }
-    }
-    stack.remove(key);
-    Ok(())
+
+/// One root router with the local routers it includes.
+struct Expansion<'a> {
+    routers: &'a BTreeMap<String, Router>,
+    budget:  &'a mut SourceBudget,
+    active:  BTreeSet<String>, // bounded: MAX_NESTING.
 }
+
+impl Expansion<'_> {
+    /// Most routers included in one another.
+    const MAX_NESTING: usize = 64;
+
+    fn run(&mut self, key: &str, prefix: &str, output: &mut Api) {
+        if self.active.contains(key) {
+            output.findings.omitted(format!(
+                "Router {key} includes itself; the cycle is not followed"
+            ));
+            return
+        }
+        if self.active.len() == Self::MAX_NESTING {
+            output.findings.limit(format!(
+                "This API includes routers more than {} deep",
+                Self::MAX_NESTING
+            ));
+            return
+        }
+        let router = &self.routers[key];
+        output.findings.extend(&router.api.findings);
+        if !router.resolved {
+            return
+        }
+        if router.api.key != output.key {
+            let context = format!("\n\nRouter {key}:\n{}", router.api.detail);
+            if !self.budget.take(context.len()) {
+                output.findings.limit(SourceBudget::EXHAUSTED);
+                return
+            }
+            output.detail.push_str(&context);
+        }
+        self.active.insert(key.into());
+        let prefix = format!("{prefix}{}", router.prefix);
+        for op in &router.operations {
+            output.push(
+                Operation {
+                    method:  op.method.clone(),
+                    path:    format!("{prefix}{}", op.path),
+                    summary: op.summary.clone(),
+                    detail:  op.detail.clone(),
+                    handler: op.handler.clone(),
+                    line:    op.line,
+                },
+                self.budget,
+            );
+        }
+        for (child, mount) in &router.mounts {
+            if output.findings.is_limited() {
+                break
+            }
+            let mount = format!("{prefix}{mount}");
+            if self.routers.contains_key(child) {
+                self.run(child, &mount, output);
+            } else if self.budget.take(child.len() + mount.len()) {
+                output.mounts.push((child.clone(), mount));
+            } else {
+                output.findings.limit(SourceBudget::EXHAUSTED);
+            }
+        }
+        self.active.remove(key);
+    }
+}
+
 pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
+    if !source.contains("fastapi") {
+        return Ok(Vec::new())
+    }
     let mut parser = tree_sitter::Parser::new();
     parser.set_language(&tree_sitter_python::LANGUAGE.into())?;
     let tree = parser
@@ -207,6 +221,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         }
     }
     let mut routers = BTreeMap::new(); // bounded: assignments in one capped source.
+    let mut ambiguous = Findings::default();
     let mut models = String::new(); // bounded: class declarations in one capped source.
     for node in &nodes {
         if node.kind() == "class_definition" {
@@ -241,18 +256,18 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         }
         let left = field(statement, "left")?;
         let key = text(left, source);
-        ensure!(
-            left.kind() == "identifier",
-            "ambiguous FastAPI router binding {key}"
-        );
-        ensure!(
-            assignments.get(key) == Some(&1) &&
-                !definitions.contains(key) &&
-                !assignments.contains_key(root) &&
-                !definitions.contains(root),
-            "ambiguous FastAPI binding: router {key} or constructor {root} is \
-             rebound or shadowed"
-        );
+        if left.kind() != "identifier" ||
+            assignments.get(key) != Some(&1) ||
+            definitions.contains(key) ||
+            assignments.contains_key(root) ||
+            definitions.contains(root)
+        {
+            ambiguous.omitted(format!(
+                "ambiguous FastAPI binding: router {key} or constructor \
+                 {root} is rebound or shadowed"
+            ));
+            continue
+        }
         let (_, kwargs) = arguments(right, source)?;
         let mut api = Api::new(key, "FastAPI");
         if let Some(title) =
@@ -267,10 +282,9 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     Some(p) => p,
                     None => {
                         resolved = false;
-                        api.diagnostics.push(
+                        api.findings.omitted(
                             "Unresolved dynamic router prefix; operations \
-                             omitted rather than publishing guessed paths."
-                                .into(),
+                             omitted rather than publishing guessed paths.",
                         );
                         String::new()
                     },
@@ -282,14 +296,17 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         routers.insert(key.to_owned(), Router {
             api,
             prefix,
+            operations: Vec::new(),
             mounts: Vec::new(),
             resolved,
         });
     }
     if routers.is_empty() {
+        let findings = ambiguous.into_all();
+        ensure!(findings.is_empty(), "{}", findings[0].text());
         return Ok(Vec::new())
     }
-    let mut observed_bytes = 0usize;
+    let mut observed = SourceBudget::new();
     let mut mounted = BTreeSet::new(); // bounded: local include_router calls.
     for node in &nodes {
         if node.kind() == "decorated_definition" {
@@ -314,7 +331,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     continue
                 };
                 if !method(verb) {
-                    router.api.diagnostics.push(format!(
+                    router.api.findings.omitted(format!(
                         "Unresolved FastAPI decorator {function}"
                     ));
                     continue
@@ -326,7 +343,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     .or_else(|| kwargs.get("path").copied())
                     .and_then(|n| literal(n, source));
                 let Some(path) = path else {
-                    router.api.diagnostics.push(format!(
+                    router.api.findings.omitted(format!(
                         "Unresolved dynamic path for {function}"
                     ));
                     continue
@@ -354,19 +371,19 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                     .get("summary")
                     .and_then(|n| literal(*n, source))
                     .unwrap_or_default();
-                observed_bytes += detail.len() + path.len() + summary.len();
-                ensure!(
-                    observed_bytes <= 32 * 1024 * 1024,
-                    "FastAPI source metadata exceeds budget"
-                );
-                router.api.push(Operation {
+                let operation = Operation {
                     method: verb.into(),
                     path,
                     summary,
                     handler: text(field(definition, "name")?, source).into(),
                     line: definition.start_position().row + 1,
                     detail,
-                })?;
+                };
+                if observed.take(operation.bytes()) {
+                    router.operations.push(operation);
+                } else {
+                    router.api.findings.limit(SourceBudget::EXHAUSTED);
+                }
             }
         }
         let statement = if node.kind() == "expression_statement" {
@@ -395,7 +412,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
                 match literal(*n, source) {
                     Some(p) => p,
                     None => {
-                        router.api.diagnostics.push(format!(
+                        router.api.findings.omitted(format!(
                             "Unresolved include_router prefix for {child}; \
                              mount omitted."
                         ));
@@ -410,8 +427,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         mounted.insert(child.to_owned());
         router.mounts.push((child.into(), prefix));
     }
-    let mut result_bytes = 0usize;
-    let mut mount_bytes = 0usize;
+    let mut budget = SourceBudget::new();
     let mut result = Vec::new(); // bounded: local routers.
     for (key, router) in &routers {
         if mounted.contains(key) {
@@ -420,16 +436,17 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
         let mut api = Api::new(key, "FastAPI");
         api.name = router.api.name.clone();
         api.detail = router.api.detail.clone();
-        expand(key, "", &routers, &mut BTreeSet::new(), &mut api)?;
+        Expansion {
+            routers: &routers,
+            budget:  &mut budget,
+            active:  BTreeSet::new(),
+        }
+        .run(key, "", &mut api);
+        // Any API of the file may be the one that lost the router.
+        api.findings.extend(&ambiguous);
         for (symbol, _) in &mut api.mounts {
             *symbol = canonical(symbol, &imports);
-            mount_bytes += symbol.len();
-            ensure!(
-                mount_bytes <= 32 * 1024 * 1024,
-                "FastAPI mount metadata exceeds budget"
-            );
         }
-        super::model::charge(&api, &mut result_bytes)?;
         result.push(api);
     }
     ensure!(

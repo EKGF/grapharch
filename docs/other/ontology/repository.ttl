@@ -1099,6 +1099,14 @@ ga:apiDiagnostic a owl:DatatypeProperty ;
     rdfs:domain ga:Api ;
     rdfs:range xsd:string .
 
+ga:apiOmission a owl:DatatypeProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "API omission"@en ;
+    skos:definition "A part of the source of an API whose operations the API reference does not list, because it could not be resolved statically or a limit was reached. An API with such a part has an incomplete reference."@en ;
+    dct:description "A part of the source of an API whose operations the API reference does not list, because it could not be resolved statically or a limit was reached. An API with such a part has an incomplete reference."@en ;
+    rdfs:domain ga:Api ;
+    rdfs:range xsd:string .
+
 ga:apiSymbol a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     rdfs:label "Qualified API declaration symbol"@en ;

@@ -23,6 +23,64 @@ fn inert(value: &str) -> String {
     // or fences.
     value.lines().map(|line| format!("    {line}\n")).collect()
 }
+/// What the source of one API left unresolved.
+struct Unresolved {
+    details:   String, // bounded: the findings one source may have.
+    omissions: usize,
+}
+
+impl Unresolved {
+    async fn read(view: &RevisionView, api: &oxrdf::NamedNode) -> Result<Self> {
+        let pattern = view.pattern(
+            &format!("{api} {} ?message", term("apiDiagnostic")),
+            0,
+        );
+        let omitted = view.pattern(
+            &format!("{api} {} ?message", term("apiOmission")),
+            1,
+        );
+        let mut rows = view
+            .dataset()
+            .select(format!(
+                "SELECT DISTINCT ?message ?omitted WHERE {{ {pattern} \
+                 BIND(EXISTS {{ {omitted} }} AS ?omitted) }} ORDER BY \
+                 DESC(?omitted) ?message LIMIT 4096"
+            ))
+            .await?;
+        let mut unresolved = Self { details: String::new(), omissions: 0 };
+        while let Some(row) = rows.next().await? {
+            if unresolved.details.is_empty() {
+                unresolved.details.push_str("## Unresolved detail\n\n");
+            }
+            if value(&row, "omitted")? == "true" {
+                unresolved.omissions += 1;
+            }
+            // Each is a code block of its own, which a comment separates.
+            writeln!(
+                unresolved.details,
+                "{}\n<!-- -->\n",
+                inert(value(&row, "message")?)
+            )?;
+        }
+        Ok(unresolved)
+    }
+
+    /// Says before anything else that the reference is not complete.
+    fn warning(&self) -> String {
+        match self.omissions {
+            0 => String::new(),
+            count => {
+                format!(
+                    "**This API reference is incomplete.** {count} {} of its \
+                     source could not be resolved, so operations are missing \
+                     here. They are listed under Unresolved detail.\n\n",
+                    if count == 1 { "part" } else { "parts" }
+                )
+            },
+        }
+    }
+}
+
 pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
     let pattern = view.pattern(
         &format!(
@@ -61,30 +119,13 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
              a guarantee of deployed behaviour.\n\n",
             code(source)
         );
+        let unresolved = Unresolved::read(view, id).await?;
+        listing.push_str(&unresolved.warning());
         let details = value(&row, "contract")?;
         if !details.trim().is_empty() {
             writeln!(listing, "## API contract\n\n{}", inert(details))?;
         }
-        let diagnostic_pattern = view.pattern(
-            &format!("{id} {} ?message", term("apiDiagnostic")),
-            0,
-        );
-        let mut diagnostics = view
-            .dataset()
-            .select(format!(
-                "SELECT ?message WHERE {{ {diagnostic_pattern} }} LIMIT 4097"
-            ))
-            .await?;
-        let mut count = 0;
-        while let Some(diagnostic) = diagnostics.next().await? {
-            count += 1;
-            anyhow::ensure!(count <= 4096, "API diagnostics exceed 4096");
-            writeln!(
-                listing,
-                "## Unresolved detail\n\n{}",
-                inert(value(&diagnostic, "message")?)
-            )?;
-        }
+        listing.push_str(&unresolved.details);
         let pattern = view.pattern(
             &format!(
                 "{id} {} ?operation . ?operation {} ?method ; {} ?path ; {} \
@@ -107,6 +148,11 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
                  ?line WHERE {{ {pattern} }} ORDER BY ?path ?method LIMIT 4097"
             ))
             .await?;
+        let partial = if unresolved.omissions > 0 {
+            ", incomplete reference"
+        } else {
+            ""
+        };
         while let Some(op) = operations.next().await? {
             let method = value(&op, "method")?;
             let path = value(&op, "path")?;
@@ -118,7 +164,7 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
             let name = format!("{method} {path}");
             writeln!(
                 overview,
-                "- [{}](<../../{op_route}>) — {} ({framework})",
+                "- [{}](<../../{op_route}>) — {} ({framework}{partial})",
                 PlainText::new(&name).prose(),
                 PlainText::new(title).prose()
             )?;
