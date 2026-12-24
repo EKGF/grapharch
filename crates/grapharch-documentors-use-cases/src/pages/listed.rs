@@ -8,7 +8,7 @@ use {
         kind::Kind,
         reach::Far,
         site::MAX_NAMED,
-        table::{Column, Table, stated},
+        table::{Column, Table, full, stated},
         tables::status,
         text::{cell, code},
         things::stereotype,
@@ -120,36 +120,30 @@ impl CaseBody<'_> {
             return Ok(());
         }
         body.push_str("### From the use cases beneath it\n\n");
-        if found.rows.is_empty() {
+        let all = found.rows.len() + found.more;
+        if found.rows.is_empty() || full(body) {
             writeln!(
                 body,
-                "They have {}. Each of them lists its own.\n",
-                found.more
+                "They have {all}. Each of them lists its own.\n"
             )?;
             return Ok(());
         }
         let things: Vec<&NamedNode> =
             found.rows.iter().map(|row| row.thing).collect(); // bounded: MOST.
-        self.rows(
-            body,
-            kind,
-            kinds,
-            &things,
-            Some(&found.rows),
-            route,
-        )?;
-        if found.more > 0 {
+        let rows = Some(&found.rows[..]);
+        let more = all - self.rows(body, kind, kinds, &things, rows, route)?;
+        if more > 0 {
             writeln!(
                 body,
-                "{} more are not listed here. Each use case lists its own.\n",
-                found.more
+                "{more} more are not listed here. Each use case lists its \
+                 own.\n"
             )?;
         }
         Ok(())
     }
 
     /// One table of `things`; `owners` are the use cases beneath this one
-    /// that have them, when these are not its own.
+    /// that have them, when these are not its own. Returns its rows.
     fn rows(
         &self,
         body: &mut String,
@@ -158,7 +152,7 @@ impl CaseBody<'_> {
         things: &[&NamedNode],
         owners: Option<&[Row<'_>]>,
         route: &str,
-    ) -> Result<()> {
+    ) -> Result<usize> {
         let owners: Option<BTreeMap<&NamedNode, &Row<'_>>> = owners
             .map(|rows| rows.iter().map(|row| (row.thing, row)).collect()); // bounded: MOST.
         let case = owners.is_some().then_some(Column::Text("Use case"));
@@ -195,7 +189,7 @@ impl CaseBody<'_> {
         case: Option<Column>,
         owner: impl Fn(&NamedNode) -> String,
         route: &str,
-    ) -> Result<()> {
+    ) -> Result<usize> {
         let site = self.site;
         let part = site.order.part(&self.case.object.iri);
         Table(vec![
@@ -209,7 +203,7 @@ impl CaseBody<'_> {
             Some(Column::Number("Personas")),
             Some(Column::Number("Data elements")),
         ])
-        .write(body, things, |iri| {
+        .fill(body, things, case.is_some(), |iri| {
             let through = site.reach_outcomes.within(iri, &part);
             Ok([
                 format!(
@@ -241,7 +235,7 @@ impl CaseBody<'_> {
         case: Option<Column>,
         owner: impl Fn(&NamedNode) -> String,
         route: &str,
-    ) -> Result<()> {
+    ) -> Result<usize> {
         let site = self.site;
         let part = site.order.part(&self.case.object.iri);
         Table(vec![
@@ -253,7 +247,7 @@ impl CaseBody<'_> {
             Some(Column::Number("Stories in all")),
             Some(Column::Number("Outcomes")),
         ])
-        .write(body, things, |iri| {
+        .fill(body, things, case.is_some(), |iri| {
             let through = site.reach_personas.within(iri, &part);
             let all = site.things.get(iri);
             Ok([
@@ -276,7 +270,7 @@ impl CaseBody<'_> {
         case: Option<Column>,
         owner: impl Fn(&NamedNode) -> String,
         route: &str,
-    ) -> Result<()> {
+    ) -> Result<usize> {
         let (site, facts) = (self.site, self.site.facts);
         Table(vec![
             Some(Column::Text("Story")),
@@ -289,7 +283,7 @@ impl CaseBody<'_> {
             Some(Column::Number("Data elements")),
             Some(Column::Number("Scenarios")),
         ])
-        .write(body, things, |story| {
+        .fill(body, things, case.is_some(), |story| {
             let elements: BTreeSet<NamedNode> = [STORY_INPUT, STORY_OUTPUT]
                 .into_iter()
                 .flat_map(|property| elements(facts, story, property))

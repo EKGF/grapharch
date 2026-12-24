@@ -284,7 +284,9 @@ impl<'a> Standing<'a> {
                 self.missing
                     .iter()
                     .map(move |missing| missing.totals[at].min(NAMED))
-                    .chain([parts.min(MOST), parts, case.stories.len()])
+                    .chain(
+                        [parts, parts, case.stories.len()].map(|n| n.min(MOST)),
+                    )
             })
             .collect()
     }

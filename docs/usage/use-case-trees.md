@@ -220,7 +220,8 @@ first. Those of the use cases beneath it follow, with the use cases that have
 them; what the use case has itself is not listed again. The number in the rail
 counts only its own.
 
-One page lists at most 500 things from beneath. All these lists of a website
+One page lists at most 500 things from beneath, and fewer when the page is
+full. All these lists of a website
 together have at most 32,768 links: short lists are complete, and only the
 longest are cut. The page says how many things it leaves out.
 

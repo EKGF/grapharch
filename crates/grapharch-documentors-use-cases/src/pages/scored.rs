@@ -7,7 +7,7 @@ use {
         model::UseCase,
         share::Count,
         standing::{Group, NAMED, QUESTIONS, Tally},
-        table::{Column, Table},
+        table::{Column, Table, full},
         text::code,
     },
     anyhow::Result,
@@ -173,18 +173,18 @@ impl CaseBody<'_> {
         parts.sort_by_key(|(_, tally)| tally.score().rank());
         let shown = parts.len().min(MOST).min(site.beneath.share());
         body.push_str("### Parts, lowest first\n\n");
-        let left_out = parts.len() - shown;
-        if shown > 0 {
+        let mut written = 0;
+        if shown > 0 && !full(body) {
             body.push_str(
                 &Boundary::Listing { filters: Vec::new() }.markdown()?,
             );
-            Table(vec![
+            written = Table(vec![
                 Some(Column::Text("Use case")),
                 Some(Column::Text("Score")),
                 Some(Column::Text("Described")),
                 Some(Column::Text("Tested")),
             ])
-            .write(body, &parts[..shown], |(case, tally)| {
+            .repeat(body, &parts[..shown], |(case, tally)| {
                 Ok([
                     site.name(&case.object.iri, route),
                     tally.score().measure().map_or_else(
@@ -197,6 +197,7 @@ impl CaseBody<'_> {
             })?;
             body.push_str(&Boundary::End.markdown()?);
         }
+        let left_out = parts.len() - written;
         if left_out > 0 {
             writeln!(body, "{left_out} more are not listed here.\n")?;
         }

@@ -2,6 +2,7 @@
 //! tables with the same facts.
 use {
     super::{
+        beneath::MOST,
         body::CaseBody,
         kind::{Kind, Part},
         routes::relative,
@@ -175,7 +176,7 @@ impl CaseBody<'_> {
     /// well has no more links than the lists from beneath.
     fn shown(&self, group: &Group<'_>) -> usize {
         let most = match group.listed {
-            Some(_) => self.site.beneath.share(),
+            Some(_) => self.site.beneath.share().min(MOST),
             None => usize::MAX,
         };
         group.things.len().min(most)
@@ -200,33 +201,33 @@ impl CaseBody<'_> {
         } else {
             Kind::UseCase
         };
-        let shown = self.shown(group);
-        if shown > 0 {
-            Table(vec![
-                Some(Column::Text(match kind {
-                    Kind::Story => "Story",
-                    _ => "Use case",
-                })),
-                Some(Column::Text("Stereotype")),
-                Some(Column::Text("Description")),
+        let table = Table(vec![
+            Some(Column::Text(match kind {
+                Kind::Story => "Story",
+                _ => "Use case",
+            })),
+            Some(Column::Text("Stereotype")),
+            Some(Column::Text("Description")),
+        ]);
+        let cells = |iri: &&NamedNode| {
+            Ok([
+                site.name(iri, route),
+                stereotype(site.facts, kind, iri).map_or_else(
+                    || NOT_STATED.to_owned(),
+                    |title| cell(&title),
+                ),
+                stated(site.summary(iri)),
             ])
-            .write(body, &group.things[..shown], |iri| {
-                Ok([
-                    site.name(iri, route),
-                    stereotype(site.facts, kind, iri).map_or_else(
-                        || NOT_STATED.to_owned(),
-                        |title| cell(&title),
-                    ),
-                    stated(site.summary(iri)),
-                ])
-            })?;
-        }
-        if let Some(part) = group.listed.filter(|_| shown < group.things.len())
-        {
+        };
+        let things = &group.things;
+        let repeated = group.listed.is_some();
+        let most = &things[..self.shown(group)];
+        let shown = table.fill(body, most, repeated, cells)?;
+        if let Some(part) = group.listed.filter(|_| shown < things.len()) {
             writeln!(
                 body,
                 "{} more are in [{}]({}).\n",
-                group.things.len() - shown,
+                things.len() - shown,
                 part.label(),
                 if site.apart(Kind::UseCase) {
                     let object = &self.case.object.route;
