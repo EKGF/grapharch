@@ -16,6 +16,7 @@ use {
     grapharch_core::{
         Collector,
         SourceIdentity,
+        dataset::identity,
         diagnostic_graph::Observer,
         rdf_codec::{QuadReader, RdfSyntax, ReadBounds},
         writer::ContributionStream,
@@ -194,7 +195,12 @@ impl Collector for RdfUrl {
                 };
                 Unavailable::report(&observer, &self.url, &error, output)
                     .await?;
-                return Ok("rdf-url-unavailable-v1".into());
+                // The recorded cause is the content of this contribution, so
+                // a host failing differently is another revision.
+                return Ok(identity("rdf-url-unavailable", &[&format!(
+                    "{error:#}"
+                )])
+                .into_string());
             },
             Err(error) => return Err(error),
         };

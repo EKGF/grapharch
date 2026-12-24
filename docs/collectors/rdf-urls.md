@@ -62,7 +62,9 @@ most three redirects. A document its host does not deliver, because the host is
 unreachable, times out, answers with an error status or breaks off the
 transfer, is reported as a `remote-rdf-unavailable` error and the build
 continues without its statements. Pages that depend on them may then miss terms,
-so `--strict` builds fail and `--fail-fast` builds stop.
+so `--strict` builds fail and `--fail-fast` builds stop. An
+[ontology family](../usage/ontology-families.md) that registers the document's
+ontology as a member always stops; its error names the document and the cause.
 
 ## An RDF download is different from an endpoint query
 

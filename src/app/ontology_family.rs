@@ -36,6 +36,7 @@ mod modules;
 mod reference;
 mod site;
 mod tables;
+mod unread;
 
 const GOVERNANCE: &str = "https://ekgf.org/ontology/artifact-governance#";
 const PUBLICATION: &str = "https://ekgf.org/ontology/artifact-publication#";
@@ -592,6 +593,7 @@ async fn build(
     let mut known = HashSet::new();
     let mut scheme_terms = HashSet::new(); // bounded: FAMILY_RESOURCES shared terms.
     let mut term_memberships = 0usize;
+    let mut unread = unread::UnreadSources::default();
     let collected_snapshot = snapshot.clone();
     for processor in sources {
         let snapshot = dataset
@@ -765,6 +767,9 @@ async fn build(
                 missing,
             });
         }
+        if roots == 0 {
+            unread.observe(dataset, &source).await?;
+        }
     }
     for (reference, aliases) in references {
         let loaded = members
@@ -774,7 +779,7 @@ async fn build(
         ensure!(
             loaded > 0,
             "registered family member {reference} has no loaded ontology \
-             source"
+             source{unread}"
         );
         ensure!(
             loaded == 1,
