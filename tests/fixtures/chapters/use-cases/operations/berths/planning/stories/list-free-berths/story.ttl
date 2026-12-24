@@ -1,5 +1,5 @@
 @prefix story: <https://ekgf.org/ontology/story#> .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -12,10 +12,10 @@
   story:partOfUseCase <https://harbour.example/id/planning> ;
   story:playedBy <https://harbour.example/id/harbour-master> ;
   story:contributesTo <https://harbour.example/id/no-waiting> ;
-  story:hasInputConcept [ a story:StoryInput ; story:isMandatory true ;
-    concept:hasConcept <https://harbour.example/id/vessel-name> ] ;
-  story:hasOutputConcept [ a story:StoryOutput ;
-    concept:hasConcept <https://harbour.example/id/berth-name> ] ;
+  story:input [ a story:StoryInput ; story:isMandatory true ;
+    data-element:dataElement <https://harbour.example/id/vessel-name> ] ;
+  story:output [ a story:StoryOutput ;
+    data-element:dataElement <https://harbour.example/id/berth-name> ] ;
   story:providedBy <https://harbour.example/id/quay-office> ;
   story:implementedBy <https://harbour.example/id/list-free-berths-sparql> .
 <https://harbour.example/id/quay-office> rdfs:label "Quay office" .

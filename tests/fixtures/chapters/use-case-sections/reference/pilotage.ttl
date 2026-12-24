@@ -2,7 +2,7 @@
 @prefix story: <https://ekgf.org/ontology/story#> .
 @prefix outcome: <https://ekgf.org/ontology/outcome#> .
 @prefix persona: <https://ekgf.org/ontology/persona#> .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix h: <https://harbour.example/id/> .
 
@@ -39,7 +39,7 @@ h:on-time a outcome:Outcome ; rdfs:label "Pilots on time" ;
 h:rested-crews a outcome:Outcome ; rdfs:label "Rested pilots" ;
   rdfs:comment "No pilot works two nights in a row." .
 
-h:pilot-name a concept:DataElementConcept ; rdfs:label "Pilot name" ;
+h:pilot-name a data-element:DataElement ; rdfs:label "Pilot name" ;
   rdfs:comment "The name of a pilot." .
-h:boarding-time a concept:DataElementConcept ; rdfs:label "Boarding time" ;
+h:boarding-time a data-element:DataElement ; rdfs:label "Boarding time" ;
   rdfs:comment "When a pilot boards a vessel." .

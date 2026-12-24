@@ -400,7 +400,7 @@ async fn a_profile_can_omit_the_use_cases_chapter() -> Result<()> {
     let element = page(&site.directory, "data-element/berth-name");
     assert_eq!(rail(&element), [
         "Overview",
-        "Concept Sets 0",
+        "Data Element Sets 0",
         "Manifestations 0",
         "Sightings 0",
     ]);

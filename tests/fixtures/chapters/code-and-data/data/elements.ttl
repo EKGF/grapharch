@@ -1,12 +1,12 @@
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix ex: <https://example.test/harbour/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-ex:berthNumber a concept:DataElementConcept ;
-    concept:preferredBusinessTerm ex:berthNumberTerm ;
-    concept:hasManifestation ex:berthColumn ;
+ex:berthNumber a data-element:DataElement ;
+    data-element:preferredBusinessTerm ex:berthNumberTerm ;
+    data-element:manifestation ex:berthColumn ;
     skos:definition "The number painted on a berth."@en .
-ex:berthNumberTerm a concept:BusinessTerm ; rdfs:label "Berth number"@en .
-ex:berthColumn a concept:RawSourceFieldManifestation ;
-    concept:manifestationValue "berth_no" .
+ex:berthNumberTerm a data-element:BusinessTerm ; rdfs:label "Berth number"@en .
+ex:berthColumn a data-element:RawSourceFieldManifestation ;
+    data-element:manifestationValue "berth_no" .

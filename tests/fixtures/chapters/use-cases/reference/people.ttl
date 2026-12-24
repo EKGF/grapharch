@@ -1,5 +1,5 @@
 @prefix persona: <https://ekgf.org/ontology/persona#> .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix outcome: <https://ekgf.org/ontology/outcome#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
@@ -18,10 +18,10 @@
 <https://harbour.example/id/faster-clearance> a outcome:OutcomeRelationship ;
   outcome:useCase <https://harbour.example/id/customs> ;
   outcome:targetOutcome <https://harbour.example/id/no-waiting> .
-<https://harbour.example/id/berth-name> a concept:DataElementConcept ;
+<https://harbour.example/id/berth-name> a data-element:DataElement ;
   rdfs:label "Berth name" ;
-  concept:usedInUseCase <https://harbour.example/id/planning> .
-<https://harbour.example/id/vessel-name> a concept:DataElementConcept ;
-  concept:preferredBusinessTerm <https://harbour.example/id/vessel-name-term> .
-<https://harbour.example/id/vessel-name-term> a concept:BusinessTerm ;
+  data-element:usedInUseCase <https://harbour.example/id/planning> .
+<https://harbour.example/id/vessel-name> a data-element:DataElement ;
+  data-element:preferredBusinessTerm <https://harbour.example/id/vessel-name-term> .
+<https://harbour.example/id/vessel-name-term> a data-element:BusinessTerm ;
   rdfs:label "Vessel name" .

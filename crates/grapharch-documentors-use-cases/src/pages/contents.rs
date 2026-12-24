@@ -7,10 +7,9 @@ use {
         lifecycle::{State, states},
         model::{Model, Story, UseCase},
         vocabulary::{
-            CONCEPT,
-            CONCEPT_USED_IN,
             CONFORMS_TO,
             DATA_ELEMENT,
+            DATA_ELEMENT_USED_IN,
             DATASET,
             DEFINED_IN,
             GIVEN,
@@ -18,10 +17,11 @@ use {
             HAS_SCENARIO,
             INVOLVED_PERSONA,
             INVOLVEMENT_USE_CASE,
+            NAMED_DATA_ELEMENT,
             OUTCOME_CONTRIBUTION,
             OUTCOME_TARGET,
             OUTCOME_USE_CASE,
-            OWNS_CONCEPTS,
+            OWNS_DATA_ELEMENTS,
             PERSONA_INVOLVED,
             PERSONA_PART_OF,
             SCENARIO_DATASET,
@@ -111,7 +111,7 @@ impl Contents {
     pub(super) fn of(facts: &Facts, model: &Model, case: &UseCase) -> Self {
         let mut contents = Self {
             sets: facts
-                .nodes(&case.object.iri, OWNS_CONCEPTS)
+                .nodes(&case.object.iri, OWNS_DATA_ELEMENTS)
                 .cloned()
                 .collect(),
             profiles: facts
@@ -161,7 +161,7 @@ impl Contents {
         for persona in facts.naming(PERSONA_PART_OF, iri) {
             self.personas.entry(persona.clone()).or_default();
         }
-        for element in facts.naming(CONCEPT_USED_IN, iri) {
+        for element in facts.naming(DATA_ELEMENT_USED_IN, iri) {
             self.elements.entry(element.clone()).or_default().by_case = true;
         }
         for used in facts.naming(UC_USED_IN, iri) {
@@ -276,7 +276,7 @@ pub(super) fn element<'a>(
     facts: &'a Facts,
     parameter: &NamedNode,
 ) -> Option<&'a NamedNode> {
-    facts.nodes(parameter, CONCEPT).next()
+    facts.nodes(parameter, NAMED_DATA_ELEMENT).next()
 }
 
 /// The data elements of a story's inputs or outputs.

@@ -25,13 +25,13 @@ const fn retired(term: &'static str, now: &'static str) -> Retired {
     Retired { term, now }
 }
 
-const TERMS: [Retired; 37] = [
+const TERMS: [Retired; 51] = [
     retired("api#slug", "annotation#slug"),
-    retired("concept#concept", "concept#hasConcept"),
-    retired("concept#hasTerm", "concept#hasManifestation"),
+    retired("concept#concept", "data-element#dataElement"),
+    retired("concept#hasTerm", "data-element#manifestation"),
     retired(
         "concept#preferredTerm",
-        "concept#preferredBusinessTerm",
+        "data-element#preferredBusinessTerm",
     ),
     retired(
         "lifecycle#hasState",
@@ -40,7 +40,7 @@ const TERMS: [Retired; 37] = [
     retired("sdlc#status", "lifecycle#inState"),
     retired(
         "specification-by-example/conceptValue",
-        "specification-by-example#conceptValue",
+        "specification-by-example#dataElementValue",
     ),
     retired(
         "specification-by-example/dataset",
@@ -56,7 +56,7 @@ const TERMS: [Retired; 37] = [
     ),
     retired(
         "specification-by-example/key",
-        "concept#hasConcept",
+        "data-element#dataElement",
     ),
     retired(
         "specification-by-example/then",
@@ -71,9 +71,9 @@ const TERMS: [Retired; 37] = [
         "specification-by-example#when",
     ),
     retired("story#hasImplementation", "story#implementedBy"),
-    retired("story#hasInput", "story#hasInputConcept"),
+    retired("story#hasInput", "story#input"),
     retired("story#hasOutcome", "story#contributesTo"),
-    retired("story#hasOutput", "story#hasOutputConcept"),
+    retired("story#hasOutput", "story#output"),
     retired("story#hasPersona", "story#playedBy"),
     retired(
         "story#implementationOf",
@@ -92,7 +92,7 @@ const TERMS: [Retired; 37] = [
     retired("use-case#isPartOf", "use-case#partOf"),
     retired(
         "use-case#isUsedInUseCase",
-        "concept#usedInUseCase",
+        "data-element#usedInUseCase",
     ),
     retired("use-case#isUsedIn", "use-case#usedIn"),
     retired("use-case#lifecycleOrder", "lifecycle#order"),
@@ -103,11 +103,11 @@ const TERMS: [Retired; 37] = [
     ),
     retired(
         "use-case#ownsConceptSet",
-        "concept#ownsConceptSet",
+        "data-element#ownsDataElementSet",
     ),
     retired(
         "use-case#usesConcept",
-        "concept#usedInUseCase on the concept",
+        "data-element#usedInUseCase on the data element",
     ),
     // Classes, which are stated with rdf:type.
     retired("dataset/Dataset", "dcat:Dataset"),
@@ -121,7 +121,119 @@ const TERMS: [Retired; 37] = [
     ),
     retired("story#OptionalParameter", "story#StoryInput"),
     retired("use-case#LifecycleState", "lifecycle#State"),
+    // The names from before a data element concept became a data element.
+    retired(
+        "concept#ConceptManifestation",
+        "data-element#DataElementManifestation",
+    ),
+    retired(
+        "concept#ConceptSet",
+        "data-element#DataElementSet",
+    ),
+    retired(
+        "concept#DataElementConcept",
+        "data-element#DataElement",
+    ),
+    retired("concept#hasConcept", "data-element#dataElement"),
+    retired(
+        "concept#hasManifestation",
+        "data-element#manifestation",
+    ),
+    retired(
+        "concept#inConceptSet",
+        "data-element#inDataElementSet",
+    ),
+    retired(
+        "concept#ownsConceptSet",
+        "data-element#ownsDataElementSet",
+    ),
+    retired(
+        "specification-by-example#conceptValue",
+        "specification-by-example#dataElementValue",
+    ),
+    retired(
+        "specification-by-example#ConceptValue",
+        "specification-by-example#DataElementValue",
+    ),
+    retired("story#hasInputConcept", "story#input"),
+    retired("story#hasOutputConcept", "story#output"),
+    retired("story#hasDependentConcept", "story#dependent"),
+    retired("story#hasConceptUsage", "story#dataElementUsage"),
+    retired(
+        "story#StoryConceptUsage",
+        "story#StoryDataElementUsage",
+    ),
 ];
+
+/// The terms that moved from `concept#` to `data-element#` with their name.
+const MOVED: [&str; 63] = [
+    "Abbreviation",
+    "BusinessTerm",
+    "CypherIdentifierManifestation",
+    "Description",
+    "FullPluralBusinessTerm",
+    "FullSingularBusinessTerm",
+    "GraphPatternPosition",
+    "GraphTemplatePosition",
+    "JSONFieldManifestation",
+    "JavaIdentifierManifestation",
+    "JavaScriptIdentifierManifestation",
+    "LegacyTemplateManifestationShape",
+    "LiteralDatatypeManifestation",
+    "ManifestationOccurrence",
+    "OWLAxiomManifestation",
+    "OWLClassManifestation",
+    "OWLNamedIndividualManifestation",
+    "OWLPropertyManifestation",
+    "OccurrenceContainmentShape",
+    "OccurrenceSightingShape",
+    "ParameterPosition",
+    "ProjectionPosition",
+    "PythonIdentifierManifestation",
+    "RDFPredicateManifestation",
+    "RDFSClassManifestation",
+    "RawSourceFieldManifestation",
+    "SHACLShapeManifestation",
+    "SHACLShapeSetManifestation",
+    "SKOSConceptManifestation",
+    "SKOSConceptSchemeManifestation",
+    "SPARQLResultColumnManifestation",
+    "SPARQLVariableManifestation",
+    "SQLColumnManifestation",
+    "SQLTableManifestation",
+    "SourceCodeIdentifierManifestation",
+    "StatementPosition",
+    "StatementPositionShape",
+    "Tagline",
+    "TechnicalManifestation",
+    "TemplateLanguage",
+    "TemplateLanguageShape",
+    "TemplateParameterManifestation",
+    "TemplateParameterManifestationShape",
+    "URIParameterManifestation",
+    "foundIn",
+    "manifestationResource",
+    "manifestationValue",
+    "occurrenceOf",
+    "occursWithin",
+    "preferredBusinessTerm",
+    "preferredManifestation",
+    "preferredQueryParameterManifestation",
+    "preferredResultColumnManifestation",
+    "sourceColumn",
+    "sourceCommit",
+    "sourceLine",
+    "sourcePath",
+    "sourceRepository",
+    "sourceSystem",
+    "statementPosition",
+    "taxonomyKind",
+    "templateLanguage",
+    "usedInUseCase",
+];
+
+const MOVED_FROM: &str = "concept#";
+const MOVED_TO: &str = "data-element#";
 
 /// A term beneath [`ONTOLOGIES`] that is still there, stated where its
 /// current domain and range have no place for it.
@@ -155,7 +267,12 @@ fn uses(view: &RevisionView) -> Vec<String> {
     let terms = TERMS
         .iter()
         .map(|retired| format!("<{ONTOLOGIES}{}>", retired.term))
-        .collect::<Vec<_>>() // bounded: TERMS.
+        .chain(
+            MOVED
+                .iter()
+                .map(|name| format!("<{ONTOLOGIES}{MOVED_FROM}{name}>")),
+        )
+        .collect::<Vec<_>>() // bounded: TERMS and MOVED.
         .join(" ");
     let gone = ["?s ?term ?o".to_owned(), format!("?s <{RDF_TYPE}> ?term")];
     gone.iter()
@@ -185,6 +302,11 @@ fn replaced(term: &str) -> Option<String> {
         .find(|retired| retired.term == term)
         .map(|retired| format!("{term} (now {})", retired.now))
         .or_else(|| {
+            term.strip_prefix(MOVED_FROM)
+                .filter(|name| MOVED.contains(name))
+                .map(|name| format!("{term} (now {MOVED_TO}{name})"))
+        })
+        .or_else(|| {
             MISPLACED
                 .iter()
                 .find(|misplaced| misplaced.term == term)
@@ -203,7 +325,7 @@ pub(super) async fn report(
     project: &NamedNode,
     issues: &mut Issues,
 ) -> Result<()> {
-    let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new(); // bounded: the collected files, TERMS and MISPLACED each.
+    let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new(); // bounded: the collected files, TERMS, MOVED and MISPLACED each.
     for found in uses(view) {
         let mut rows = view
             .dataset()
@@ -229,7 +351,7 @@ pub(super) async fn report(
     let sources = Sources::read(view).await?;
     for (source, terms) in used {
         let path = sources.path(&source);
-        let terms = terms.into_iter().collect::<Vec<_>>().join(", "); // bounded: TERMS and MISPLACED.
+        let terms = terms.into_iter().collect::<Vec<_>>().join(", "); // bounded: TERMS, MOVED and MISPLACED.
         issues.add(
             Problem::RetiredTerm,
             sources.distribution(&source).unwrap_or(project),

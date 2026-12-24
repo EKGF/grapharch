@@ -149,17 +149,17 @@ const PREFIXES: &str =
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix story: <https://ekgf.org/ontology/story#> \
      .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
-@prefix outcome: <https://ekgf.org/ontology/outcome#> \
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
+@prefix \
+     outcome: <https://ekgf.org/ontology/outcome#> .
+@prefix persona: <https://ekgf.org/ontology/persona#> \
      .
-@prefix persona: <https://ekgf.org/ontology/persona#> .
-@prefix lifecycle: \
-     <https://ekgf.org/ontology/lifecycle#> .
-@prefix annotation: <https://ekgf.org/ontology/annotation#> \
+@prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
+@prefix annotation: \
+     <https://ekgf.org/ontology/annotation#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> \
      .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix h: <https://harbour.example/id/> \
-     .
+@prefix h: <https://harbour.example/id/> .
 ";
 
 /// The harbour of the use case fixture, with more Turtle `files`.

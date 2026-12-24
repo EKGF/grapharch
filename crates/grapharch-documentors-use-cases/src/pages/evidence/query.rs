@@ -2,7 +2,8 @@
 //! a different source contribution.
 use grapharch_core::view::RevisionView;
 
-pub(super) const CONCEPT: &str = "https://ekgf.org/ontology/concept#";
+pub(super) const DATA_ELEMENT_NS: &str =
+    "https://ekgf.org/ontology/data-element#";
 pub(super) const DCT: &str = "http://purl.org/dc/terms/";
 pub(super) const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 pub(super) const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
@@ -70,8 +71,8 @@ pub(super) fn facts(view: &RevisionView) -> String {
         unresolved_scope(view, 24),
         view.pattern(
             &format!(
-                "VALUES ?context {{ <{CONCEPT}foundIn> \
-                 <{CONCEPT}statementPosition> }}
+                "VALUES ?context {{ <{DATA_ELEMENT_NS}foundIn> \
+                 <{DATA_ELEMENT_NS}statementPosition> }}
                  ?sighting ?context ?subject ."
             ),
             29,
@@ -86,15 +87,15 @@ pub(super) fn facts(view: &RevisionView) -> String {
         format!("<{SKOS}prefLabel>"),
         format!("<{DCT}description>"),
         format!("<{DCT}title>"),
-        format!("<{CONCEPT}manifestationValue>"),
-        format!("<{CONCEPT}manifestationResource>"),
-        format!("<{CONCEPT}foundIn>"),
-        format!("<{CONCEPT}statementPosition>"),
-        format!("<{CONCEPT}sourceRepository>"),
-        format!("<{CONCEPT}sourceCommit>"),
-        format!("<{CONCEPT}sourcePath>"),
-        format!("<{CONCEPT}sourceLine>"),
-        format!("<{CONCEPT}sourceColumn>"),
+        format!("<{DATA_ELEMENT_NS}manifestationValue>"),
+        format!("<{DATA_ELEMENT_NS}manifestationResource>"),
+        format!("<{DATA_ELEMENT_NS}foundIn>"),
+        format!("<{DATA_ELEMENT_NS}statementPosition>"),
+        format!("<{DATA_ELEMENT_NS}sourceRepository>"),
+        format!("<{DATA_ELEMENT_NS}sourceCommit>"),
+        format!("<{DATA_ELEMENT_NS}sourcePath>"),
+        format!("<{DATA_ELEMENT_NS}sourceLine>"),
+        format!("<{DATA_ELEMENT_NS}sourceColumn>"),
     ]
     .join(" ");
     select(
@@ -117,26 +118,21 @@ fn select(fields: &str, body: &str, order: &str, limit: usize) -> String {
 
 fn element(view: &RevisionView, index: u16) -> String {
     view.pattern(
-        &format!("?element a <{CONCEPT}DataElementConcept> ."),
+        &format!("?element a <{DATA_ELEMENT_NS}DataElement> ."),
         index,
     )
 }
 
 fn membership(view: &RevisionView, index: u16) -> String {
     format!(
-        "{{ {{ VALUES ?relationship {{
-            <{CONCEPT}hasManifestation>
-            <{CONCEPT}preferredManifestation>
-            <{CONCEPT}preferredBusinessTerm>
-            <{CONCEPT}preferredQueryParameterManifestation>
-            <{CONCEPT}preferredResultColumnManifestation>
-          }} {}
-        }} UNION {{ {} }} }}",
+        "{{ VALUES ?relationship {{
+            <{DATA_ELEMENT_NS}manifestation>
+            <{DATA_ELEMENT_NS}preferredManifestation>
+            <{DATA_ELEMENT_NS}preferredBusinessTerm>
+            <{DATA_ELEMENT_NS}preferredQueryParameterManifestation>
+            <{DATA_ELEMENT_NS}preferredResultColumnManifestation>
+        }} {} }}",
         view.pattern("?element ?relationship ?manifestation .", index),
-        view.pattern(
-            &format!("?manifestation <{CONCEPT}concept> ?element ."),
-            index + 1
-        ),
     )
 }
 
@@ -146,7 +142,9 @@ fn sighting_scope(view: &RevisionView, index: u16) -> String {
         element(view, index),
         membership(view, index + 1),
         view.pattern(
-            &format!("?sighting <{CONCEPT}occurrenceOf> ?manifestation ."),
+            &format!(
+                "?sighting <{DATA_ELEMENT_NS}occurrenceOf> ?manifestation ."
+            ),
             index + 3
         ),
     )
@@ -158,11 +156,15 @@ fn unresolved_scope(view: &RevisionView, index: u16) -> String {
     format!(
         "{} {} FILTER NOT EXISTS {{ {} {} }}",
         view.pattern(
-            &format!("?sighting a <{CONCEPT}ManifestationOccurrence> ."),
+            &format!(
+                "?sighting a <{DATA_ELEMENT_NS}ManifestationOccurrence> ."
+            ),
             index,
         ),
         view.pattern(
-            &format!("?sighting <{CONCEPT}occurrenceOf> ?manifestation ."),
+            &format!(
+                "?sighting <{DATA_ELEMENT_NS}occurrenceOf> ?manifestation ."
+            ),
             index + 1,
         ),
         element(view, index + 2),

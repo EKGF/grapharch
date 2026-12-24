@@ -22,9 +22,9 @@ use {
         things::Thing,
         vocabulary::{
             ACCOUNTABILITY,
-            IN_CONCEPT_SET,
+            IN_DATA_ELEMENT_SET,
             OUTCOME_PRIORITY,
-            OWNS_CONCEPTS,
+            OWNS_DATA_ELEMENTS,
             PERSONA_PART_OF,
             STORY_INPUT,
             STORY_OUTPUT,
@@ -73,7 +73,7 @@ impl ObjectBody for ThingBody<'_> {
             Part::Outcomes => self.outcomes().len(),
             Part::Personas => self.personas().len(),
             Part::DataElements => self.elements().len(),
-            Part::ConceptSets => self.sets().count(),
+            Part::DataElementSets => self.sets().count(),
             Part::Manifestations => {
                 self.site.evidence.manifestations(iri).count()
             },
@@ -120,7 +120,7 @@ impl ObjectBody for ThingBody<'_> {
             Part::DataElements => {
                 self.found(body, Kind::DataElement, &self.elements(), route)
             },
-            Part::ConceptSets => self.concept_sets(body, route),
+            Part::DataElementSets => self.data_element_sets(body, route),
             Part::Manifestations => {
                 evidence::manifestations(site.evidence, iri, body)
             },
@@ -273,9 +273,12 @@ impl ThingBody<'_> {
             |case| Note::why(self.through(case)),
         )?;
         rows.row(
-            ("Belongs to", "The sets of concepts it is in."),
+            (
+                "Belongs to",
+                "The sets of data elements it is in.",
+            ),
             self.sets(),
-            Some(Part::ConceptSets),
+            Some(Part::DataElementSets),
             |_| Note::default(),
         )?;
         rows.values(
@@ -444,12 +447,13 @@ impl ThingBody<'_> {
     fn sets(&self) -> impl Iterator<Item = &NamedNode> {
         self.site
             .facts
-            .nodes(&self.thing.object.iri, IN_CONCEPT_SET)
+            .nodes(&self.thing.object.iri, IN_DATA_ELEMENT_SET)
     }
 
-    fn concept_sets(&self, body: &mut String, route: &str) -> Result<()> {
+    fn data_element_sets(&self, body: &mut String, route: &str) -> Result<()> {
         body.push_str(
-            "| Concept set | Description | Owned by |\n| --- | --- | --- |\n",
+            "| Data element set | Description | Owned by |\n| --- | --- | --- \
+             |\n",
         );
         let site = self.site;
         rows(body, &site.by_title(self.sets()), |body, set| {
@@ -458,7 +462,7 @@ impl ThingBody<'_> {
                 "| {} | {} | {} |",
                 site.name(set, route),
                 site.summary(set),
-                site.names(site.facts.naming(OWNS_CONCEPTS, set), route)
+                site.names(site.facts.naming(OWNS_DATA_ELEMENTS, set), route)
             )?;
             Ok(())
         })

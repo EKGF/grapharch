@@ -7,7 +7,7 @@ use {
             text::{cell, code},
         },
         model::Graph,
-        query::{CONCEPT, DCT, RDF},
+        query::{DATA_ELEMENT_NS, DCT, RDF},
     },
     anyhow::Result,
     grapharch_core::{
@@ -163,12 +163,12 @@ pub(in super::super) fn manifestations(
         evidence(
             body,
             "Value",
-            facts.values(CONCEPT, "manifestationValue"),
+            facts.values(DATA_ELEMENT_NS, "manifestationValue"),
         )?;
         evidence(
             body,
             "Resource",
-            facts.values(CONCEPT, "manifestationResource"),
+            facts.values(DATA_ELEMENT_NS, "manifestationResource"),
         )?;
         evidence(body, "Type", facts.values(RDF, "type"))?;
     }
@@ -201,14 +201,14 @@ fn write_sighting(
         plain(graph.manifestation_title(manifestation)),
         code(sighting.as_str())
     )?;
-    for artifact in facts.values(CONCEPT, "foundIn") {
+    for artifact in facts.values(DATA_ELEMENT_NS, "foundIn") {
         writeln!(
             body,
             "- Found in {}",
             named_resource(graph, artifact)?
         )?;
     }
-    for position in facts.values(CONCEPT, "statementPosition") {
+    for position in facts.values(DATA_ELEMENT_NS, "statementPosition") {
         writeln!(
             body,
             "- Statement role {}",
@@ -237,7 +237,7 @@ impl<'a> Location<'a> {
             path:         facts.location("sourcePath")?,
             line:         facts.location("sourceLine")?,
             column:       facts.location("sourceColumn")?,
-            has_artifact: !facts.values(CONCEPT, "foundIn").is_empty(),
+            has_artifact: !facts.values(DATA_ELEMENT_NS, "foundIn").is_empty(),
         })
     }
 

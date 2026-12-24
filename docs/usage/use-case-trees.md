@@ -86,10 +86,10 @@ The pages read the terms the EKGF ontologies have now:
 | the kind of a story | `story:hasStereoType` |
 | the use case's own words on how it contributes to an outcome | `outcome:contributionDescription` on the `outcome:OutcomeRelationship` |
 | a broader persona, and what a persona is accountable for | `persona:isSubPersonaOf`, `persona:accountability` |
-| the concept set of a data element | `concept:inConceptSet` |
+| the data element set of a data element | `data-element:inDataElementSet` |
 | outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or `story:contributesTo` |
-| inputs and outputs of a story | `story:hasInputConcept` and `story:hasOutputConcept`, each a usage that names its data element with `concept:hasConcept`; an input is optional unless it states `story:isMandatory true` |
-| a data element a use case uses | `concept:usedInUseCase` |
+| inputs and outputs of a story | `story:input` and `story:output`, each a usage that names its data element with `data-element:dataElement`; an input is optional unless it states `story:isMandatory true` |
+| a data element a use case uses | `data-element:usedInUseCase` |
 | who or what provides a story | `story:providedBy` on the story |
 | the state of a use case or story | `lifecycle:inState`, with a `lifecycle:StateTransition` whose `lifecycle:currentState` is the state |
 | the phase of a state | `lifecycle:phase` on the state |
@@ -152,13 +152,13 @@ one of these things, the name is a link to its page.
 | story | Lifecycle, Personas, Outcomes, Inputs, Outputs, Scenarios, Query, Dependencies, Files, Quality |
 | outcome | Use Cases, Stories, Personas, Data Elements |
 | persona | Use Cases, Stories, Outcomes, Data Elements |
-| data element | Use Cases, Stories, Concept Sets, Manifestations, Sightings |
+| data element | Use Cases, Stories, Data Element Sets, Manifestations, Sightings |
 
 An outcome or a persona has a page when a use case or a story names it, also
 when it is a blank node, and so has a use case or a story: its address then
 comes from its label or description, and is the same in every build of the same
 files. A data element has one when a file declares it as a
-`concept:DataElementConcept`, also in a website without use cases or without
+`data-element:DataElement`, also in a website without use cases or without
 their chapter. The personas and data elements of an outcome are those of the
 stories that contribute to it.
 

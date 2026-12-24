@@ -330,7 +330,7 @@ impl Facts {
             .then_some(label)
     }
 
-    /// The label, else the one of the term that names a concept.
+    /// The label, else the one of the term that names a data element.
     pub(super) fn named(&self, subject: &NamedNode) -> Option<String> {
         self.label(subject)
             .or_else(|| {

@@ -630,27 +630,27 @@ kv:ekgf-communication-main-ttl a ga:VocabularyDistribution ;
     dct:description "The copy of EKGF Communication ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-communication.ttl."@en ;
     ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-communication.ttl> .
 
-kv:ekgf-concept a ga:KnownVocabulary ;
-    dct:description "EKGF Concept ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
-    rdfs:label "EKGF Concept ontology" ;
-    ga:knownOntology <https://ekgf.org/ontology/concept#> ;
-    vann:preferredNamespaceUri "https://ekgf.org/ontology/concept#" ;
-    vann:preferredNamespacePrefix "ekg-concept" ;
+kv:ekgf-data-element a ga:KnownVocabulary ;
+    dct:description "EKGF Data Element ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
+    rdfs:label "EKGF Data Element ontology" ;
+    ga:knownOntology <https://ekgf.org/ontology/data-element#> ;
+    vann:preferredNamespaceUri "https://ekgf.org/ontology/data-element#" ;
+    vann:preferredNamespacePrefix "ekg-data-element" ;
     ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
     dct:publisher kv:ekgf ;
     dct:license <https://opensource.org/licenses/MIT> ;
     ga:authoritativeSource <https://github.com/EKGF/ekg-ontologies> ;
     ga:vocabularyFamily kv:ekg-ontologies ;
-    ga:knownVersion kv:ekgf-concept-main .
-kv:ekgf-concept-main a ga:KnownVocabularyVersion ;
-    rdfs:label "EKGF Concept ontology main"@en ;
-    dct:description "Version main of EKGF Concept ontology."@en ;
+    ga:knownVersion kv:ekgf-data-element-main .
+kv:ekgf-data-element-main a ga:KnownVocabularyVersion ;
+    rdfs:label "EKGF Data Element ontology main"@en ;
+    dct:description "Version main of EKGF Data Element ontology."@en ;
     owl:versionInfo "main" ;
-    ga:distribution kv:ekgf-concept-main-ttl .
-kv:ekgf-concept-main-ttl a ga:VocabularyDistribution ;
-    rdfs:label "EKGF Concept ontology main distribution"@en ;
-    dct:description "The copy of EKGF Concept ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-concept.ttl."@en ;
-    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-concept.ttl> .
+    ga:distribution kv:ekgf-data-element-main-ttl .
+kv:ekgf-data-element-main-ttl a ga:VocabularyDistribution ;
+    rdfs:label "EKGF Data Element ontology main distribution"@en ;
+    dct:description "The copy of EKGF Data Element ontology main retrieved from https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-data-element.ttl."@en ;
+    ga:retrievedFrom <https://raw.githubusercontent.com/EKGF/ekg-ontologies/main/ekgf-data-element.ttl> .
 
 kv:ekgf-dataops a ga:KnownVocabulary ;
     dct:description "EKGF Dataops ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;

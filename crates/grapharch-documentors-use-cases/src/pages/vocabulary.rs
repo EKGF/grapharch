@@ -24,36 +24,36 @@ terms! {
     OUTCOME_PRIORITY = "https://ekgf.org/ontology/outcome#" "priority";
     ACCOUNTABILITY = "https://ekgf.org/ontology/persona#" "accountability";
     SUB_PERSONA_OF = "https://ekgf.org/ontology/persona#" "isSubPersonaOf";
-    IN_CONCEPT_SET = "https://ekgf.org/ontology/concept#" "inConceptSet";
+    IN_DATA_ELEMENT_SET = "https://ekgf.org/ontology/data-element#" "inDataElementSet";
     PERSONA_INVOLVED = "https://ekgf.org/ontology/persona#" "involvedInUseCase";
     PERSONA_PART_OF = "https://ekgf.org/ontology/persona#" "partOfUseCase";
     INVOLVEMENT_USE_CASE = "https://ekgf.org/ontology/persona#" "useCase";
     INVOLVED_PERSONA = "https://ekgf.org/ontology/persona#" "involvedPersona";
-    CONCEPT_USED_IN = "https://ekgf.org/ontology/concept#" "usedInUseCase";
-    OWNS_CONCEPTS = "https://ekgf.org/ontology/concept#" "ownsConceptSet";
+    DATA_ELEMENT_USED_IN = "https://ekgf.org/ontology/data-element#" "usedInUseCase";
+    OWNS_DATA_ELEMENTS = "https://ekgf.org/ontology/data-element#" "ownsDataElementSet";
     STORY_PART_OF = "https://ekgf.org/ontology/story#" "partOfUseCase";
     STORY_STEREOTYPE = "https://ekgf.org/ontology/story#" "hasStereoType";
     STORY_PERSONA = "https://ekgf.org/ontology/story#" "playedBy";
     STORY_CONTRIBUTES = "https://ekgf.org/ontology/story#" "contributesTo";
-    STORY_INPUT = "https://ekgf.org/ontology/story#" "hasInputConcept";
-    STORY_OUTPUT = "https://ekgf.org/ontology/story#" "hasOutputConcept";
+    STORY_INPUT = "https://ekgf.org/ontology/story#" "input";
+    STORY_OUTPUT = "https://ekgf.org/ontology/story#" "output";
     STORY_MANDATORY = "https://ekgf.org/ontology/story#" "isMandatory";
     STORY_IMPLEMENTED_BY = "https://ekgf.org/ontology/story#" "implementedBy";
     STORY_PROVIDED_BY = "https://ekgf.org/ontology/story#" "providedBy";
     QUERY_FLAVOR = "https://ekgf.org/ontology/story-impl-sparql#" "flavor";
     BUSINESS_TERM =
-        "https://ekgf.org/ontology/concept#" "preferredBusinessTerm";
+        "https://ekgf.org/ontology/data-element#" "preferredBusinessTerm";
     PREFERRED_MANIFESTATION =
-        "https://ekgf.org/ontology/concept#" "preferredManifestation";
-    MANIFESTATION = "https://ekgf.org/ontology/concept#" "hasManifestation";
-    CONCEPT = "https://ekgf.org/ontology/concept#" "hasConcept";
+        "https://ekgf.org/ontology/data-element#" "preferredManifestation";
+    MANIFESTATION = "https://ekgf.org/ontology/data-element#" "manifestation";
+    NAMED_DATA_ELEMENT = "https://ekgf.org/ontology/data-element#" "dataElement";
     HAS_SCENARIO =
         "https://ekgf.org/ontology/specification-by-example#" "hasScenario";
     GIVEN = "https://ekgf.org/ontology/specification-by-example#" "given";
     WHEN = "https://ekgf.org/ontology/specification-by-example#" "when";
     THEN = "https://ekgf.org/ontology/specification-by-example#" "then";
-    CONCEPT_VALUE =
-        "https://ekgf.org/ontology/specification-by-example#" "conceptValue";
+    DATA_ELEMENT_VALUE =
+        "https://ekgf.org/ontology/specification-by-example#" "dataElementValue";
     VALUE = "https://ekgf.org/ontology/specification-by-example#" "value";
     SCENARIO_DATASET =
         "https://ekgf.org/ontology/specification-by-example#" "dataset";
@@ -88,7 +88,7 @@ pub(super) const LIFECYCLE_STATE: &str =
     "https://ekgf.org/ontology/lifecycle#State";
 pub(super) const DATASET: &str = "http://www.w3.org/ns/dcat#Dataset";
 pub(super) const DATA_ELEMENT: &str =
-    "https://ekgf.org/ontology/concept#DataElementConcept";
+    "https://ekgf.org/ontology/data-element#DataElement";
 /// The classes whose instances the pages look for.
 pub(super) const CLASSES: [&str; 10] = [
     USE_CASE,

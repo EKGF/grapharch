@@ -2,7 +2,7 @@
 //! What a website has no room for is left out and named, never a failure.
 use {
     super::query::{
-        CONCEPT,
+        DATA_ELEMENT_NS,
         LABELS,
         {self},
     },
@@ -216,7 +216,7 @@ impl Graph {
         resource: &'a NamedNode,
     ) -> &'a str {
         const VALUE: &str =
-            "https://ekgf.org/ontology/concept#manifestationValue";
+            "https://ekgf.org/ontology/data-element#manifestationValue";
         self.label_if_present(resource)
             .or_else(|| self.facts.get(resource)?.text(&[VALUE]))
             .unwrap_or_else(|| resource.as_str())
@@ -278,7 +278,7 @@ impl Facts {
     }
 
     pub(super) fn location(&self, property: &str) -> Result<Option<&str>> {
-        match self.values(CONCEPT, property) {
+        match self.values(DATA_ELEMENT_NS, property) {
             [] => Ok(None),
             [Term::Literal(value)] => Ok(Some(value.value())),
             _ => {

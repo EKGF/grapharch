@@ -58,7 +58,7 @@ async (page) => {
     const article = document.querySelector('article');
     const count = article.querySelectorAll('code').length;
     if (!count || article.querySelector('code abbr, pre abbr')) throw new Error('Actual code examples must stay literal');
-    if (![...article.querySelectorAll('code')].some(code => code.textContent.includes('ekg-concept:ConceptSet'))) throw new Error('Canonical identifier code was changed');
+    if (![...article.querySelectorAll('code')].some(code => code.textContent.includes('ekg-data-element:DataElementSet'))) throw new Error('Canonical identifier code was changed');
     return {literalCodeElements: count};
   });
   reports.push({site: 'lexical-boundaries-and-code', boundaries, code, header: reports[0].header});

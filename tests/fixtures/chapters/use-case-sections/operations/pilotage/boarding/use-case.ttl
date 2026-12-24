@@ -1,6 +1,6 @@
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix impl: <https://ekgf.org/ontology/story-impl-sparql#> .
 @prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
 @prefix outcome: <https://ekgf.org/ontology/outcome#> .
@@ -24,15 +24,15 @@ h:book-pilot a story:Story ;
   story:partOfUseCase h:boarding ;
   story:playedBy h:pilot-planner ;
   story:contributesTo h:safe-passage , h:on-time ;
-  story:hasInputConcept [ a story:StoryInput ; story:isMandatory true ;
-    concept:hasConcept h:boarding-time ] ;
-  story:hasOutputConcept [ a story:StoryOutput ; concept:hasConcept h:pilot-name ] ;
+  story:input [ a story:StoryInput ; story:isMandatory true ;
+    data-element:dataElement h:boarding-time ] ;
+  story:output [ a story:StoryOutput ; data-element:dataElement h:pilot-name ] ;
   story:implementedBy h:book-pilot-sparql ;
   sbe:hasScenario [ a sbe:Scenario ; rdfs:label "One pilot is free" ;
-    sbe:when [ a sbe:StoryRequest ; sbe:conceptValue [
-      concept:hasConcept h:boarding-time ; sbe:value "06:00" ] ] ;
-    sbe:then [ a sbe:State ; sbe:conceptValue [
-      concept:hasConcept h:pilot-name ; sbe:value "Marit" ] ] ] .
+    sbe:when [ a sbe:StoryRequest ; sbe:dataElementValue [
+      data-element:dataElement h:boarding-time ; sbe:value "06:00" ] ] ;
+    sbe:then [ a sbe:State ; sbe:dataElementValue [
+      data-element:dataElement h:pilot-name ; sbe:value "Marit" ] ] ] .
 h:book-pilot-sparql a impl:SELECT ; rdfs:label "Book a pilot, in SPARQL" ;
   impl:sparql "SELECT ?pilot WHERE { ?pilot a <https://harbour.example/id/Pilot> }" .
 
