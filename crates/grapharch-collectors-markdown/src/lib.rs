@@ -1,12 +1,10 @@
 //! Markdown Collector Suite: authored Markdown and SPARQL pages, MkDocs and
-//! mdBook imports, page navigation, ADRs, abbreviations and authored use
-//! cases.
+//! mdBook imports, page navigation, ADRs and abbreviations.
 
 pub mod abbreviations;
 pub mod adr;
 pub(crate) mod anchors;
 pub(crate) mod authored;
-pub mod authored_use_cases;
 pub(crate) mod badges;
 pub(crate) mod figures;
 pub(crate) mod includes;

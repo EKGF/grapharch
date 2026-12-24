@@ -5,7 +5,7 @@ use {
     crate::{app::showcases, registry::renderers::Publisher},
     anyhow::{Context, Result, ensure},
     clap::Args,
-    grapharch_collector_scanner::git::{
+    grapharch_collectors_git::git::{
         CommittedDefinitions,
         {self},
     },

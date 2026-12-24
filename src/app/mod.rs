@@ -1,7 +1,6 @@
-//! The application: the CLI, builds, galleries, showcases, hosting and the
-//! MCP server, which orchestrate the stages.
+//! The application: builds, galleries, showcases, hosting and the MCP server,
+//! which orchestrate the stages.
 
-pub mod cli;
 pub(crate) mod gallery;
 pub(crate) mod graph_placement;
 pub mod hosting;

@@ -200,8 +200,7 @@ pub(crate) struct SourceConfiguration<'a> {
     pub collector:        Arc<dyn Collector>,
     pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
-    pub repository:
-        Option<Arc<grapharch_collector_scanner::git::RepositoryScan>>,
+    pub repository: Option<Arc<grapharch_collectors_git::git::RepositoryScan>>,
     pub extra_collectors: Vec<Arc<dyn Collector>>,
     /// Whether the Code and Repository chapters may ask the forge API.
     pub forge:            ForgeAccess,
@@ -333,7 +332,7 @@ pub(crate) async fn collect_with_configuration(
                 .expect("canonical definitions have a parent"),
         ] {
             if let Some(scan) =
-                grapharch_collector_scanner::git::enclosing_repository(
+                grapharch_collectors_git::git::enclosing_repository(
                     directory, project,
                 )
                 .await? &&
@@ -372,7 +371,7 @@ pub(crate) async fn collect_with_configuration(
             concurrency,
         )
         .await?;
-        grapharch_collector_scanner::umbrella_source::collect(
+        grapharch_collectors_git::umbrella_source::collect(
             &source,
             &dataset,
             &writer,

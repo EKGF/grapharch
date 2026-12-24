@@ -2,8 +2,8 @@
 use {
     anyhow::{Context, Result, bail, ensure},
     async_trait::async_trait,
-    grapharch_collector_scanner::git,
     grapharch_collectors_diagram as diagram,
+    grapharch_collectors_git::git,
     grapharch_collectors_markdown as markdown,
     grapharch_collectors_owl::OwlFile,
     grapharch_collectors_rdf::{RdfFile, RdfUrl},
@@ -64,7 +64,7 @@ pub async fn collect(
         }
         if kind == CollectorKind::AuthoredUseCases {
             work.extend(
-                markdown::authored_use_cases::configured(
+                grapharch_collectors_use_cases::authored::configured(
                     project, processor, &source, root, &view,
                 )
                 .await?,

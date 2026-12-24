@@ -296,12 +296,12 @@ async fn repository_publication_hints_can_live_inside_an_ontology_without_local_
     );
     // Preparing resolves HEAD once. Advancing the upstream must not change that
     // scan.
-    let prepared = grapharch_collector_scanner::git::remote_publication(
+    let prepared = grapharch_collectors_git::git::remote_publication(
         &url,
         "HEAD",
         &root.path().join("cache"),
         None,
-        &grapharch_collector_scanner::git::TargetSelection::All,
+        &grapharch_collectors_git::git::TargetSelection::All,
     )
     .await?;
     let checkout = root.path().join("remote/checkout");
@@ -410,7 +410,7 @@ async fn filesystem_discovery_preserves_the_selected_dataset_for_directory_and_c
         dataset,
         FamilySource::Directory(&source),
         None,
-        &grapharch_collector_scanner::git::TargetSelection::All,
+        &grapharch_collectors_git::git::TargetSelection::All,
         2,
     )
     .await?;
@@ -423,7 +423,7 @@ async fn filesystem_discovery_preserves_the_selected_dataset_for_directory_and_c
         dataset,
         FamilySource::LocalRepository(&remote.join("checkout")),
         Some(std::path::Path::new("publication/grapharch.ttl")),
-        &grapharch_collector_scanner::git::TargetSelection::All,
+        &grapharch_collectors_git::git::TargetSelection::All,
         2,
     )
     .await?;
@@ -436,7 +436,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
 -> Result<()> {
     use {
         grapharch::app::ontology_family,
-        grapharch_collector_scanner::git::remote_publication,
+        grapharch_collectors_git::git::remote_publication,
         grapharch_core::dataset::Dataset,
     };
     let root = tempfile::tempdir()?;
@@ -452,7 +452,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
         "HEAD",
         &root.path().join("cache"),
         None,
-        &grapharch_collector_scanner::git::TargetSelection::All,
+        &grapharch_collectors_git::git::TargetSelection::All,
     )
     .await?;
     let expected_origin =
@@ -472,7 +472,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
             "HEAD",
             &root.path().join("offline-probe"),
             None,
-            &grapharch_collector_scanner::git::TargetSelection::All,
+            &grapharch_collectors_git::git::TargetSelection::All,
         )
         .await
         .is_err(),

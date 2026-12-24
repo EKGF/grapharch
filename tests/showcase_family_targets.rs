@@ -261,7 +261,7 @@ async fn single_target_discovery_names_every_registered_target() -> Result<()> {
             FamilySource,
             {self},
         },
-        grapharch_collector_scanner::git::TargetSelection,
+        grapharch_collectors_git::git::TargetSelection,
         grapharch_core::dataset::Dataset,
     };
     let root = tempfile::tempdir()?;

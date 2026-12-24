@@ -22,8 +22,9 @@ use {
 /// crate (`grapharch-collector-support`, `grapharch-documentor-support`,
 /// `grapharch-render-engine`). Each is a declared allowance:
 ///
-/// - the collector scanner feeds the Markdown, Image and RDF suites, and the
-///   Markdown suite reads image references;
+/// - the Git suite reads the Markdown, images and RDF of a pinned revision with
+///   the Markdown, Image and RDF suites, and the Markdown suite reads image
+///   references;
 /// - the OWL Class Diagram Renderer Suite is a fragment renderer embedded in
 ///   every Markdown rendering: the render engine's Markdown pipeline and the
 ///   Website, PDF and Bookshelf suites resolve class-diagram blocks with it;
@@ -33,15 +34,15 @@ use {
 ///   suite's pages and the PDF suite's Typst document.
 const SUITE_EDGES: &[(&str, &str)] = &[
     (
-        "grapharch-collector-scanner",
+        "grapharch-collectors-git",
         "grapharch-collectors-image",
     ),
     (
-        "grapharch-collector-scanner",
+        "grapharch-collectors-git",
         "grapharch-collectors-markdown",
     ),
     (
-        "grapharch-collector-scanner",
+        "grapharch-collectors-git",
         "grapharch-collectors-rdf",
     ),
     (
@@ -118,8 +119,6 @@ impl Place {
             "grapharch-preview" => Self::Preview,
             "grapharch" => Self::App,
             "grapharch-collector-support" => Self::Support("collector"),
-            // The scanner is a collector suite that feeds other suites.
-            "grapharch-collector-scanner" => Self::Suite("collector"),
             "grapharch-documentor-support" => Self::Support("documentor"),
             "grapharch-render-engine" => Self::Support("renderer"),
             _ if name.starts_with("grapharch-collectors-") => {

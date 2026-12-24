@@ -4,7 +4,7 @@
 use {
     crate::app::website::SitePages,
     anyhow::{Result, bail, ensure},
-    grapharch_collector_scanner::git::RepositoryScan,
+    grapharch_collectors_git::git::RepositoryScan,
     grapharch_core::{Collector, view::RevisionView},
     oxrdf::{NamedNode, Term},
     std::{

@@ -6,8 +6,8 @@ use {
         showcase_configuration::ShowcaseConfiguration,
     },
     anyhow::{Result, ensure},
-    grapharch_collector_scanner::git,
     grapharch_collectors_asset::TextAssetFile,
+    grapharch_collectors_git::git,
     grapharch_core::{
         Collector,
         dataset::{Dataset, identity},

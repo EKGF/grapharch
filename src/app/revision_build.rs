@@ -3,7 +3,7 @@
 //! designated branch never needs, and cannot supply, GraphArch configuration.
 use {
     anyhow::{Context, Result, bail, ensure},
-    grapharch_collector_scanner::{
+    grapharch_collectors_git::{
         configured_git,
         git::{CommittedDefinitions, RepositoryScan},
     },

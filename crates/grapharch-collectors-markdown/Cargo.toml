@@ -1,6 +1,6 @@
 [package]
 name = "grapharch-collectors-markdown"
-description = "GraphArch Markdown Collector Suite: authored Markdown and SPARQL pages, MkDocs and mdBook imports, ADRs, abbreviations and use cases"
+description = "GraphArch Markdown Collector Suite: authored Markdown and SPARQL pages, MkDocs and mdBook imports, page navigation, ADRs and abbreviations"
 readme = "README.md"
 include = ["/src/**", "/README.md"]
 version.workspace = true

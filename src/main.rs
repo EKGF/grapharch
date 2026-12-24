@@ -1,15 +1,12 @@
 use {
     clap::Parser,
-    grapharch::{
-        cli::{Cli, Commands},
-        util::setup_tracing,
-    },
+    grapharch::cli::{Cli, Commands, publication},
 };
 
 async fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
-    setup_tracing(cli.verbose)?;
+    cli.start_logging()?;
 
     cli.log_info();
 
@@ -22,7 +19,7 @@ async fn run() -> anyhow::Result<()> {
             Box::pin(request.serve(cli.policy())).await
         },
         Commands::Publication { command } => {
-            Box::pin(grapharch::app::cli::run(command, cli.policy())).await
+            Box::pin(publication::run(command, cli.policy())).await
         },
     }
 }

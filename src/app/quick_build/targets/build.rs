@@ -17,7 +17,7 @@ use {
         registry::collectors::configured,
     },
     anyhow::{Context, Result, ensure},
-    grapharch_collector_scanner::git,
+    grapharch_collectors_git::git,
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,

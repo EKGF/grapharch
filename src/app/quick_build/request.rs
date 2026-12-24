@@ -11,7 +11,7 @@ use {
     },
     anyhow::{Context, Result, ensure},
     clap::Args,
-    grapharch_collector_scanner::source_checkout::SourceCheckout,
+    grapharch_collectors_git::source_checkout::SourceCheckout,
     grapharch_collectors_rdf::RdfFile,
     grapharch_collectors_repository::{
         ForgeAccess,
@@ -257,7 +257,7 @@ impl BuildRequest {
             .await;
         let mut extra: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: provenance and repository facts.
         if let Some(repository) =
-            grapharch_collector_scanner::git::enclosing_repository(
+            grapharch_collectors_git::git::enclosing_repository(
                 &inventory.root,
                 project.as_str(),
             )

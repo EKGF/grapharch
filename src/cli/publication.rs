@@ -97,7 +97,7 @@ pub enum PublicationCommand {
         #[arg(long)]
         json:    bool,
         #[command(flatten)]
-        request: Box<super::revision_build::BuildRequest>,
+        request: Box<crate::app::revision_build::BuildRequest>,
     },
     /// Regenerate the known-vocabulary registry's canonical hashes and term
     /// digests from the official distributions it lists. A maintainer tool:
@@ -339,9 +339,12 @@ pub async fn run(
             }
         },
         PublicationCommand::PackageSite { config, output_root, mount } => {
-            let package =
-                super::hosting::package(config, output_root, mount.as_deref())
-                    .await?;
+            let package = crate::app::hosting::package(
+                config,
+                output_root,
+                mount.as_deref(),
+            )
+            .await?;
             println!("{}", package.display());
         },
         PublicationCommand::BuildRevision { json, request } => {
@@ -359,7 +362,7 @@ pub async fn run(
             project,
             output_root,
         } => {
-            let report = super::showcases::verify_gallery(
+            let report = crate::app::showcases::verify_gallery(
                 backend.open().await?,
                 source,
                 project,
@@ -408,13 +411,13 @@ pub async fn run(
                     "Git options require a Git source"
                 );
                 let configs = grapharch_core::yaml::from_slice::<
-                    Vec<super::ontology_family::SparqlFamilyCollector>,
+                    Vec<crate::app::ontology_family::SparqlFamilyCollector>,
                 >(
                     &bounded_file(path, 256 * 1024).await?
                 )?;
                 collect_configured_family(
                     dataset,
-                    super::ontology_family::FamilySource::Sparql(&configs),
+                    crate::app::ontology_family::FamilySource::Sparql(&configs),
                     definitions.as_deref(),
                     project.as_deref(),
                     target.as_deref(),
@@ -428,7 +431,9 @@ pub async fn run(
                 );
                 collect_configured_family(
                     dataset,
-                    super::ontology_family::FamilySource::Directory(source),
+                    crate::app::ontology_family::FamilySource::Directory(
+                        source,
+                    ),
                     definitions.as_deref(),
                     project.as_deref(),
                     target.as_deref(),
@@ -442,7 +447,7 @@ pub async fn run(
                 );
                 collect_configured_family(
                     dataset,
-                    super::ontology_family::FamilySource::LocalRepository(
+                    crate::app::ontology_family::FamilySource::LocalRepository(
                         source,
                     ),
                     definitions.as_deref(),
@@ -481,7 +486,7 @@ pub async fn run(
                 });
                 collect_configured_family(
                     dataset,
-                    super::ontology_family::FamilySource::RemoteRepository {
+                    crate::app::ontology_family::FamilySource::RemoteRepository {
                         url: &url,
                         reference,
                         cache: &cache,
@@ -506,7 +511,7 @@ pub async fn run(
                 .dataset
                 .export(output_root.join("documentation.nq"))
                 .await?;
-            super::graph_placement::GraphPlacement::retain_declared(
+            crate::app::graph_placement::GraphPlacement::retain_declared(
                 &built.dataset,
                 &publication,
                 &output_root.join("documentation.nq"),
@@ -543,7 +548,7 @@ pub async fn run(
             edition,
             offline,
         }) => {
-            let built = super::website::collect_from_forge(
+            let built = crate::app::website::collect_from_forge(
                 source,
                 definitions,
                 project,
@@ -565,7 +570,7 @@ pub async fn run(
                 .dataset
                 .export(output_root.join("documentation.nq"))
                 .await?;
-            super::graph_placement::GraphPlacement::retain_declared(
+            crate::app::graph_placement::GraphPlacement::retain_declared(
                 &built.dataset,
                 &publication,
                 &output_root.join("documentation.nq"),
@@ -851,7 +856,7 @@ pub async fn run(
             println!("{}", result?.id.as_str());
         },
         PublicationCommand::Mcp { store, snapshot } => {
-            super::mcp::serve(store.clone(), snapshot).await?;
+            crate::app::mcp::serve(store.clone(), snapshot).await?;
         },
         PublicationCommand::Query { store, query } => {
             let query =
@@ -934,15 +939,15 @@ async fn print_build_json(
 
 async fn collect_configured_family(
     dataset: Dataset,
-    source: super::ontology_family::FamilySource<'_>,
+    source: crate::app::ontology_family::FamilySource<'_>,
     definitions: Option<&Path>,
     project: Option<&str>,
     target: Option<&str>,
     concurrency: usize,
-) -> Result<super::ontology_family::CollectedFamily> {
+) -> Result<crate::app::ontology_family::CollectedFamily> {
     match (definitions, project, target) {
         (Some(definitions), Some(project), Some(target)) => {
-            super::ontology_family::collect_from(
+            crate::app::ontology_family::collect_from(
                 dataset,
                 source,
                 definitions,
@@ -953,12 +958,12 @@ async fn collect_configured_family(
             .await
         },
         (None, None, None) => {
-            super::ontology_family::collect_discovered_from(
+            crate::app::ontology_family::collect_discovered_from(
                 dataset,
                 source,
                 None,
                 // build-family publishes one target.
-                &grapharch_collector_scanner::git::TargetSelection::Single,
+                &grapharch_collectors_git::git::TargetSelection::Single,
                 concurrency,
             )
             .await
