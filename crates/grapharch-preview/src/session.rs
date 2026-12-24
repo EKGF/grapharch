@@ -13,13 +13,16 @@ use {
         net::Ipv4Addr,
         path::{Path, PathBuf},
         sync::Arc,
-        time::Instant,
+        time::{Duration, Instant},
     },
     tokio::{
         net::TcpListener,
         sync::{mpsc, watch},
     },
 };
+
+/// How long the open pages have to hear that the builds ended.
+const FAREWELL: Duration = Duration::from_secs(1);
 
 /// What a build does with the PDFs of the site.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -74,10 +77,12 @@ impl<B: SiteBuilder> Preview<B> {
                 format!("listen on port {port}; choose another with --port")
             })?;
         let url = format!("http://{}/", listener.local_addr()?);
-        let (status, served) = watch::channel(Status::starting());
+        let (status, served) =
+            watch::channel(Status::starting(self.options.watch));
         // bounded: more PDF requests wait in their connections.
         let (sender, pdfs) = mpsc::channel(8);
-        let server = tokio::spawn(Server::new(served, sender).run(listener));
+        let mut server =
+            tokio::spawn(Server::new(served, sender).run(listener));
         let builds = Builds {
             preview: &self,
             status,
@@ -87,8 +92,15 @@ impl<B: SiteBuilder> Preview<B> {
         };
         // Leaving here drops the generations, which removes their files.
         tokio::select! {
-            result = builds.run(&url, pdfs) => result,
-            result = server => result?,
+            result = builds.run(&url, pdfs) => {
+                // The builds have ended, which ends the server once the open
+                // pages have heard why. A page that keeps its connection
+                // does not hold it.
+                let _ = tokio::time::timeout(FAREWELL, &mut server).await;
+                server.abort();
+                result
+            },
+            result = &mut server => result?,
             result = tokio::signal::ctrl_c() => {
                 result.context("wait for Ctrl-C")
             },
@@ -203,7 +215,81 @@ impl<B: SiteBuilder> Builds<'_, B> {
     }
 
     fn report(&self, progress: Progress) {
-        self.status
-            .send_replace(Status { site: self.current.clone(), progress });
+        self.status.send_replace(Status {
+            site: self.current.clone(),
+            progress,
+            watching: self.preview.options.watch,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::*,
+        tokio::{
+            io::{AsyncReadExt, AsyncWriteExt},
+            net::TcpStream,
+            sync::Notify,
+        },
+    };
+
+    /// A build that fails once the test has a page open.
+    struct FailsWhenSeen(Arc<Notify>);
+
+    impl SiteBuilder for FailsWhenSeen {
+        async fn build(&self, _: &Path, _: Pdfs) -> Result<PathBuf> {
+            self.0.notified().await;
+            anyhow::bail!("no berth is free")
+        }
+    }
+
+    #[tokio::test]
+    async fn an_open_page_hears_why_a_build_without_watching_failed()
+    -> Result<()> {
+        let sources = tempfile::tempdir()?;
+        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await?
+            .local_addr()?
+            .port();
+        let seen = Arc::new(Notify::new());
+        let preview = Preview::new(
+            FailsWhenSeen(seen.clone()),
+            sources.path().to_owned(),
+            PreviewOptions { port, watch: false, open: false },
+        );
+        let page = async {
+            let mut page = loop {
+                match TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await {
+                    Ok(page) => break page,
+                    Err(_) => tokio::time::sleep(FAREWELL / 50).await,
+                }
+            };
+            page.write_all(
+                b"GET /.grapharch/events HTTP/1.1\r\nHost: localhost\r\n\r\n",
+            )
+            .await?;
+            let mut heard = Vec::new();
+            while !String::from_utf8_lossy(&heard).contains("building") {
+                anyhow::ensure!(page.read_buf(&mut heard).await? > 0);
+            }
+            seen.notify_one();
+            // The stream ends with the server.
+            page.read_to_end(&mut heard).await?;
+            Ok(String::from_utf8(heard)?)
+        };
+        let (result, heard) =
+            tokio::time::timeout(Duration::from_secs(60), async {
+                tokio::join!(preview.run(), page)
+            })
+            .await?;
+        assert!(result.is_err());
+        let heard = heard?;
+        assert!(heard.contains("no berth is free"), "{heard}");
+        assert!(
+            heard.contains("grapharch serve has stopped"),
+            "{heard}"
+        );
+        Ok(())
     }
 }

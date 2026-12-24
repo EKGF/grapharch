@@ -7,6 +7,7 @@ mod live_reload;
 mod server;
 mod session;
 mod status;
+mod waiting;
 
 pub use {
     deferred_pdf::DeferredPdf,

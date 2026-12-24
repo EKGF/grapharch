@@ -38,10 +38,23 @@
     notice = undefined;
   };
 
+  // The page shown until a build completes says itself how the build goes.
+  const waiting = document.querySelector("[data-grapharch-waiting]");
+  const wait = ({ heading, detail }, message) => {
+    document.title = `${heading} · GraphArch`;
+    waiting.querySelector("h1").textContent = heading;
+    waiting.querySelector("p").textContent = detail;
+    const error = waiting.querySelector("pre");
+    error.textContent = message ?? "";
+    error.hidden = !message;
+  };
+
   const receive = ({ data }) => {
     const status = JSON.parse(data);
     if (status.version !== version) {
       location.reload();
+    } else if (waiting && status.waiting) {
+      wait(status.waiting, status.message);
     } else if (status.state === "failed") {
       show("The build failed; this is the last good version.", status.message);
     } else if (status.state === "building") {

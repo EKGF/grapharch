@@ -50,7 +50,10 @@ For a single source file, only that file is watched.
 
 While a rebuild runs, the previous website stays available. If a build fails,
 the open pages show the error and keep the last good version; the next change
-tries again. With `--no-watch`, a failed build ends the command with an error.
+tries again. If the first build fails there is no website yet: the page then
+says that the build failed, shows the error, and opens the website once a change
+makes the build succeed. With `--no-watch`, a failed build ends the command with
+an error, which a page opened during the build shows.
 
 When a change breaks one of several targets, the last version that had it stays
 too. A target that could not be built from the start is reported in the terminal,
