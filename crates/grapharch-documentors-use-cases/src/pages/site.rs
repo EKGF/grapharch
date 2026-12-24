@@ -13,6 +13,7 @@ use {
         order::Order,
         reach::Reach,
         routes::{ROOT, relative},
+        sentence::Sentence,
         standing::Standing,
         text::{LinkTargets, cell},
         things::Things,
@@ -379,8 +380,21 @@ impl<'a> Site<'a> {
         })
     }
 
-    /// The plain or first Markdown description, for one table cell.
+    /// The sentence of `iri`, when that is a story, in words alone.
+    pub(super) fn sentence(&self, iri: &NamedNode) -> Option<String> {
+        self.model
+            .stories
+            .contains_key(iri)
+            .then(|| Sentence::of(self, iri))?
+            .map(|sentence| sentence.words())
+    }
+
+    /// The plain description or the subtitle, for one table cell; of a story
+    /// its sentence.
     pub(super) fn summary(&self, iri: &NamedNode) -> String {
+        if let Some(sentence) = self.sentence(iri) {
+            return sentence;
+        }
         self.facts
             .description(iri)
             .or_else(|| self.facts.subtitle(iri))

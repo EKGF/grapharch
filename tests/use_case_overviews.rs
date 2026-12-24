@@ -71,8 +71,6 @@ h:tide a data-element:DataElement ; rdfs:label \"Tide\" .
 h:my-kind a story:StoryStereoType ; rdfs:label \"Question\" .
 
 h:told a story:Story ; rdfs:label \"Tugs at work\" ;
-  rdfs:comment \"As an officer, I want to know which tugs work, so that I can \
-                    send one.\" ;
   story:hasStereoType h:my-kind ;
   story:partOfUseCase h:tugs ; story:playedBy h:officer .
 h:marked a story:Story ; rdfs:label \"Tug rota\" ;
@@ -101,90 +99,56 @@ h:dutch a story:Story ; rdfs:label \"Find een sleepboot\"@nl ;
 ";
 
 #[tokio::test]
-async fn a_story_opens_with_a_sentence_when_it_is_surely_right() -> Result<()> {
+async fn a_story_opens_with_its_sentence() -> Result<()> {
     let built = harbour(&[("operations/tugs/use-case.ttl", TUGS)]).await?;
     let site = built.site();
-    let quote = |story: &str| {
-        all(
-            &page(&site, &format!("story/tugs/{story}")),
-            "main .ga-sentence",
-        )
-        .into_iter()
-        .map(text)
-        .collect::<Vec<_>>()
-    };
-    // What the author wrote is used as it is, and shown once.
-    let told = page(&site, "story/tugs/tugs-at-work");
-    let sentence = "As an officer, I want to know which tugs work, so that I \
-                    can send one.";
-    assert_eq!(texts(&told, "main .ga-sentence"), [sentence]);
-    assert_eq!(
-        text(all(&told, "main")[0]).matches(sentence).count(),
-        1
-    );
-    // The persona it names is a link, and the words are the author's.
-    let links = |html: &Html| {
-        all(html, "main .ga-sentence a")
-            .into_iter()
-            .map(|link| {
-                (
-                    text(link),
-                    link.value().attr("href").unwrap().to_owned(),
-                )
-            })
-            .collect::<Vec<_>>()
-    };
-    let to_persona = links(&told);
-    assert_eq!(to_persona.len(), 1, "{to_persona:?}");
-    assert_eq!(to_persona[0].0, "officer");
-    assert!(to_persona[0].1.ends_with("persona/officer/"));
-    let marked = page(&site, "story/tugs/tug-rota");
-    // It names no persona that the story has.
-    assert!(links(&marked).is_empty());
-    assert_eq!(quote("tug-rota"), [
-        "As a pilot, I want to see the rota."
-    ]);
-    assert_eq!(texts(&marked, "main .ga-sentence strong"), [
-        "pilot"
-    ]);
-    assert!(
-        texts(&marked, "main p").contains(&"It changes every week.".to_owned())
-    );
+    for (story, sentence) in [
+        (
+            "tugs-at-work",
+            "As an Officer, I want \u{201c}Tugs at work\u{201d}.",
+        ),
+        ("tug-rota", "I want \u{201c}Tug rota\u{201d}."),
+        (
+            "find-a-free-tug",
+            "As an Officer or a Pilot, I want to find a free tug, so that I \
+             can reduce the fuel used and achieve ETD accuracy and quick \
+             departure.",
+        ),
+        ("see-the-tides", "I want to see the tides."),
+        (
+            "order-history",
+            "As an Officer, I want \u{201c}Order history\u{201d}.",
+        ),
+        (
+            "find-een-sleepboot",
+            "I want \u{201c}Find een sleepboot\u{201d}.",
+        ),
+    ] {
+        let html = page(&site, &format!("story/tugs/{story}"));
+        assert_eq!(texts(&html, "main .ga-sentence"), [sentence]);
+        // The page of a section says it too.
+        let part = page(&site, &format!("story/tugs/{story}/-/quality"));
+        assert!(
+            texts(&part, "main p").contains(&sentence.to_owned()),
+            "{story}"
+        );
+    }
     let built_one = page(&site, "story/tugs/find-a-free-tug");
-    assert_eq!(texts(&built_one, "main .ga-sentence"), [
-        "As an Officer or a Pilot, I want to find a free tug, so that I can \
-         reduce the fuel used and achieve ETD accuracy and quick departure."
-    ]);
     let links: Vec<_> = all(&built_one, "main .ga-sentence strong a")
         .iter()
         .map(|link| link.value().attr("href").unwrap().to_owned())
         .collect();
     assert_eq!(links.len(), 5, "{links:?}");
     assert!(links.iter().any(|link| link.ends_with("persona/pilot/")));
-    // Its description stays beneath the title.
-    assert!(
-        texts(&built_one, "main p")
-            .contains(&"Shows the tugs without work.".to_owned())
-    );
-    // Nothing takes the place of what is missing.
-    assert_eq!(quote("see-the-tides"), [
-        "I want to see the tides."
-    ]);
-    for none in ["order-history", "find-een-sleepboot"] {
-        assert!(quote(none).is_empty(), "{none}");
-    }
-    // Its outcome says that nothing happens, which nobody achieves: the
-    // sentence leaves it out, and a row has it.
+    // What else is said about it comes after the sentence.
+    let content = text(all(&built_one, "main article")[0]);
+    let note = content.find("Shows the tugs without work.").unwrap();
+    assert!(content.find("As an Officer or a Pilot").unwrap() < note);
     let list = page(&site, "story/planning/list-free-berths");
     assert_eq!(texts(&list, "main .ga-sentence"), [
-        "As a Harbour master, I want to list the free berths."
+        "As a Harbour master, I want to list the free berths, so that no \
+         vessel waits for a berth."
     ]);
-    assert_eq!(row(&list, "Contributes to"), [
-        "No vessel waits for a berth"
-    ]);
-    // The page of a section still says what the story is.
-    let part = page(&site, "story/tugs/tugs-at-work/-/personas");
-    assert!(texts(&part, "main p").contains(&sentence.to_owned()));
     Ok(())
 }
 
@@ -226,10 +190,17 @@ async fn overviews_explain_each_relationship() -> Result<()> {
     );
 
     let element = page(&site, "data-element/rope");
+    // A list says what a story is in its sentence, never in a comment.
     assert_eq!(row(&element, "Input of"), ["Find a free tug \
                                             Unheard Required \
-                                            Shows the tugs \
-                                            without work."]);
+                                            As an Officer or a \
+                                            Pilot, I want to \
+                                            find a free tug, \
+                                            so that I can \
+                                            reduce the fuel \
+                                            used and achieve \
+                                            ETD accuracy and \
+                                            quick departure."]);
     assert_eq!(row(&element, "Identified by"), [
         "https://harbour.example/id/rope"
     ]);
@@ -268,7 +239,8 @@ async fn overviews_explain_each_relationship() -> Result<()> {
     );
     assert!(!index.contains("\\\"kind\\\":\\\"relations"));
     assert!(!index.contains("\\\"kind\\\":\\\"sentence"));
-    assert!(!index.contains(['\u{201c}', '\u{201d}']));
+    assert!(index.contains("As an Officer or a Pilot, I want to find"));
+    assert!(!index.contains("\u{201c}As a"));
     Ok(())
 }
 
@@ -408,7 +380,7 @@ async fn a_use_case_and_a_story_without_an_iri_have_a_page() -> Result<()> {
     let site = built.site();
     assert_eq!(
         row(&page(&site, "uc/use-case/buoys"), "Has stories"),
-        ["Paint a buoy"]
+        ["Paint a buoy I want \u{201c}Paint a buoy\u{201d}."]
     );
     assert_eq!(
         texts(&page(&site, "story/buoys/paint-a-buoy"), "h1"),
@@ -418,95 +390,24 @@ async fn a_use_case_and_a_story_without_an_iri_have_a_page() -> Result<()> {
 }
 
 #[tokio::test]
-async fn the_sentence_an_author_wrote_is_a_description() -> Result<()> {
-    let told = "As a pilot, I want to see the tides.";
-    // The slug, the label and what else is stated; whether a line on the
-    // page, and the checks, say that the story is not described.
-    let cases = [
-        (
-            "in-markdown",
-            "Tides one",
-            format!("annotation:markdownDescription \"{told}\"@en"),
-            false,
-            false,
-        ),
-        (
-            "in-plain",
-            "Tides two",
-            format!("rdfs:comment \"{told}\""),
-            false,
-            false,
-        ),
-        (
-            "beside-a-reminder",
-            "Tides three",
-            format!(
-                "<http://purl.org/dc/terms/description> \"TODO\" ; \
-                 rdfs:comment \"{told}\" ; skos:definition \"TODO\""
-            ),
-            false,
-            false,
-        ),
-        (
-            "built",
-            "See the tides",
-            "a story:Story".to_owned(),
-            false,
-            true,
-        ),
-        (
-            "neither",
-            "Tides four",
-            "a story:Story".to_owned(),
-            true,
-            true,
-        ),
-    ];
-    let turtle: String = cases
-        .iter()
-        .map(|(slug, label, stated, ..)| {
-            format!(
-                "h:{slug} a story:Story ; annotation:slug \"{slug}\" ; \
-                 rdfs:label \"{label}\" ; story:partOfUseCase h:operations ; \
-                 {stated} .\n"
-            )
-        })
-        .collect();
-    let turtle = format!(
-        "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n{turtle}"
-    );
-    let built = harbour(&[("operations/tides/use-case.ttl", &turtle)]).await?;
+async fn a_story_without_a_comment_lacks_nothing() -> Result<()> {
+    let built = harbour(&[(
+        "operations/tides/use-case.ttl",
+        "h:tides a story:Story ; annotation:slug \"tides\" ;
+  rdfs:label \"See the tides\" ;
+  story:partOfUseCase h:operations .
+",
+    )])
+    .await?;
     let site = built.site();
-    let issues = issues(&built);
-    for (slug, label, _, line, missing) in &cases {
-        let story = page(&site, &format!("story/operations/{slug}"));
-        assert_eq!(
-            texts(&story, "main p")
-                .contains(&"This story is not described.".to_owned()),
-            *line,
-            "{slug}: the line"
-        );
-        assert_eq!(
-            texts(&story, ".ga-sentence").is_empty(),
-            *slug == "neither",
-            "{slug}: the sentence"
-        );
-        let quality = page(
-            &site,
-            &format!("story/operations/{slug}/-/quality"),
-        );
-        // Its persona, label and outcome describe it.
-        assert!(
-            table(&quality)
-                .into_iter()
-                .all(|(row, _)| !row.join(" ").contains("described")),
-            "{slug}: the checks"
-        );
-        assert_eq!(
-            issues.contains(&format!("story \"{label}\" is not described")),
-            *missing,
-            "{slug}: the issue"
-        );
-    }
+    let story = page(&site, "story/operations/tides");
+    assert!(!text(all(&story, "main")[0]).contains("is not described"));
+    let quality = page(&site, "story/operations/tides/-/quality");
+    assert!(
+        !table(&quality)
+            .iter()
+            .any(|(row, _)| row[0] == "Is described")
+    );
+    assert!(!issues(&built).contains("story \"See the tides\" is not"));
     Ok(())
 }

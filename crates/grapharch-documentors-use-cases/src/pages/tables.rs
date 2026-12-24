@@ -279,8 +279,7 @@ pub(super) fn quality(body: &mut String, quality: &Quality) -> Result<()> {
 
 /// The description of a thing whose page already opens with its start: each
 /// plain text that the page does not show in full elsewhere, and the
-/// authored Markdown. The sentence that tells a story is shown before it, and
-/// is not repeated. `source` is the file it is from, if that is not known
+/// authored Markdown. `source` is the file it is from, if that is not known
 /// better.
 pub(super) fn description(
     site: &Site<'_>,
@@ -291,31 +290,16 @@ pub(super) fn description(
     issues: &mut Issues,
 ) -> Result<()> {
     let (facts, iri) = (site.facts, &object.iri);
-    let told = object.told(site);
-    let untold = |text: &str| {
-        told.as_ref()
-            .map_or_else(|| text.to_owned(), |told| told.without(text))
-    };
-    let markdown = facts
-        .markdown(iri)
-        .map(|text| {
-            told.as_ref().map_or_else(
-                || text.to_owned(),
-                |told| told.without_in_markdown(text),
-            )
-        })
-        .filter(|text| !text.trim().is_empty());
-    let markdown = markdown.as_deref();
+    let markdown = facts.markdown(iri).filter(|text| !text.trim().is_empty());
     let lead = object.lead(site);
     // bounded: one text for each property.
     let mut shown: Vec<String> = markdown.map(words).into_iter().collect();
     for text in facts.descriptions(iri) {
-        let text = untold(text);
-        let said = words(&text);
+        let said = words(text);
         if said.is_empty() {
             continue;
         }
-        let text = PlainText::new(&text);
+        let text = PlainText::new(text);
         // A short text beside the Markdown of a use case sums it up, and is
         // in full in the lists that name the use case.
         let brief = object.kind == Kind::UseCase &&

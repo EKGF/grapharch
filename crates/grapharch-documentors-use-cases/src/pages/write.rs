@@ -418,13 +418,7 @@ impl Output<'_> {
     ) -> Result<()> {
         let site = self.site;
         let iri = &story.object.iri;
-        if !described(site.facts, iri) {
-            issues.add(
-                Problem::StoryNoDescription,
-                iri,
-                format!("story {:?} is not described", story.object.title),
-            );
-        }
+        story.check_aims(site.facts, issues);
         let mut queries = Vec::new(); // bounded: one story's implementations.
         for implementation in site.queries(iri) {
             let text = NamedNode::new_unchecked(QUERY_TEXT);

@@ -136,10 +136,13 @@ impl<'a> Relations<'a> {
             write!(self.rows, " {}", code(badge))?;
         }
         let facts = self.site.facts;
-        let description = facts
-            .description(iri)
-            .or_else(|| facts.subtitle(iri))
-            .map(|text| line(&shortened(text, DESCRIPTION)));
+        // A sentence is whole: it ends with what the story is for.
+        let description = self.site.sentence(iri).or_else(|| {
+            facts
+                .description(iri)
+                .or_else(|| facts.subtitle(iri))
+                .map(|text| line(&shortened(text, DESCRIPTION)))
+        });
         // Two spaces break the line, and are nothing where a page is cut.
         let why = note.why.map(|why| line(&why));
         for text in description.into_iter().chain(why) {

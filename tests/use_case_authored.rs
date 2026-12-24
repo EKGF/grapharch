@@ -18,13 +18,6 @@ fn story(slug: &str, markdown: &str) -> String {
     )
 }
 
-fn sentence(html: &Html) -> Vec<String> {
-    texts(html, ".ga-sentence")
-        .into_iter()
-        .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
-        .collect()
-}
-
 /// The rows are rows, and nothing of the page is inside the sentence.
 fn intact(html: &Html, slug: &str) {
     assert!(
@@ -117,15 +110,6 @@ h:harbour-master annotation:markdownDescription '''{open}''' .
             "{slug}: {text}"
         );
     }
-    let of = |slug: &str| {
-        sentence(&page(&site, &format!("story/operations/{slug}")))
-    };
-    assert_eq!(of("fence"), ["As a pilot, I want to run this:"]);
-    assert_eq!(of("comment"), ["As a pilot, I want tides."]);
-    assert_eq!(of("pre"), ["As a pilot, I want tides:"]);
-    assert_eq!(of("list"), ["As a pilot, I want tides:"]);
-    // A heading is no paragraph.
-    assert!(of("rule").is_empty());
     for route in [
         "uc/service/planning",
         "outcome/no-vessel-waits-for-a-berth",
@@ -139,62 +123,52 @@ h:harbour-master annotation:markdownDescription '''{open}''' .
 }
 
 #[tokio::test]
-async fn the_words_of_a_told_story_stay_as_they_are() -> Result<()> {
-    let plain = |slug: &str, text: &str| {
-        format!(
-            "h:{slug} a story:Story ; annotation:slug \"{slug}\" ; rdfs:label \
-             \"Tides {slug}\" ; rdfs:comment \"{text}\" ;\n  \
-             story:partOfUseCase h:operations ; story:playedBy \
-             h:harbour-master .\n"
-        )
-    };
+async fn what_people_write_about_a_story_is_beside_its_sentence() -> Result<()>
+{
+    let written = "As a **pilot**, I want `berth_id` and [tides][t].\n\nMore \
+                   of it.\n\n[t]: https://tides.example/";
     let stories = [
-        plain(
-            "names",
-            "As a harbour master, I want to filter on berth_id and \
-             vessel_name, so that 2*3*4 fits.",
-        ),
-        plain(
-            "rule",
-            "As a general rule vessels wait. Masters say I want a berth, and \
-             get none.",
-        ),
-        plain("tight", "As a harbour master,I want to see tides."),
-        story(
-            "marked",
-            "As a **harbour master**, I want `berth_id` and [tides][t] and \
-             *calm* water.\n\nMore of it.\n\n[t]: https://tides.example/",
-        ),
+        "h:plain a story:Story ; annotation:slug \"plain\" ; rdfs:label \"See \
+         the tides\" ; story:partOfUseCase h:operations ; story:playedBy \
+         h:harbour-master ;\n  rdfs:comment \"As a pilot, I want berth_id, so \
+         that 2*3*4 fits. More of it.\" .\n"
+            .to_owned(),
+        story("marked", written),
     ]
     .concat();
     let built = harbour(&[("operations/tides/use-case.ttl", &stories)]).await?;
     let site = built.site();
-    let of = |slug: &str| page(&site, &format!("story/operations/{slug}"));
-    assert_eq!(sentence(&of("names")), ["As a harbour master, \
-                                         I want to filter on \
-                                         berth_id and \
-                                         vessel_name, so that \
-                                         2*3*4 fits."]);
-    assert!(sentence(&of("rule")).is_empty());
-    assert_eq!(sentence(&of("tight")), [
-        "As a harbour master,I want to see tides."
-    ]);
-    let marked = of("marked");
-    let told = "As a harbour master, I want berth_id and tides and calm water.";
-    assert_eq!(sentence(&marked), [told]);
-    assert_eq!(texts(&marked, ".ga-sentence code"), ["berth_id"]);
-    assert_eq!(texts(&marked, ".ga-sentence em"), ["calm"]);
-    assert_eq!(texts(&marked, ".ga-sentence a"), [
-        "harbour master",
-        "tides"
-    ]);
+    let plain = page(&site, "story/operations/plain");
+    let sentence = "As a Harbour master, I want to see the tides.";
+    assert_eq!(texts(&plain, ".ga-sentence"), [sentence]);
+    let note = "As a pilot, I want berth_id, so that 2*3*4 fits. More of it.";
+    let paragraphs = texts(&plain, "main p");
     assert_eq!(
-        texts(&marked, "main").join(" ").matches("I want").count(),
-        1
+        paragraphs.iter().filter(|text| *text == note).count(),
+        1,
+        "{paragraphs:?}"
     );
-    // The page of a section has its words, not its source.
-    let part = page(&site, "story/operations/marked/-/personas");
-    assert!(texts(&part, "main p").contains(&told.to_owned()));
+    let marked = page(&site, "story/operations/marked");
+    assert_eq!(texts(&marked, ".ga-sentence"), ["As a Harbour \
+                                                 master, I want \
+                                                 \u{201c}Tides \
+                                                 marked\u{201d}.\
+                                                 "]);
+    let paragraphs = texts(&marked, "main p");
+    for note in ["As a pilot, I want berth_id and tides.", "More of it."] {
+        assert!(
+            paragraphs.contains(&note.to_owned()),
+            "{paragraphs:?}"
+        );
+    }
+    // Every other page of the story opens with the sentence alone.
+    let part = page(&site, "story/operations/plain/-/personas");
+    let paragraphs = texts(&part, "main p");
+    assert!(
+        paragraphs.contains(&sentence.to_owned()),
+        "{paragraphs:?}"
+    );
+    assert!(!paragraphs.contains(&note.to_owned()));
     Ok(())
 }
 

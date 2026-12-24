@@ -2,10 +2,12 @@
 //! stories, outcomes, personas and data elements: one page for each thing,
 //! with one beneath it for each of its parts.
 mod about;
+mod aims;
 mod authored;
 mod beneath;
 mod body;
 mod budget;
+mod clause;
 mod contents;
 mod english;
 mod evidence;
@@ -20,6 +22,7 @@ mod listed;
 mod model;
 mod object;
 mod order;
+mod outcome_name;
 mod outline;
 mod overview;
 mod printed;
@@ -45,7 +48,6 @@ mod tables;
 mod text;
 mod thing;
 mod things;
-mod told;
 mod tree;
 mod vocabulary;
 mod write;

@@ -29,7 +29,9 @@ pub(super) enum Problem {
     UnknownStereotype,
     NoLabel,
     NoDescription,
-    StoryNoDescription,
+    StoryNoPersona,
+    StoryNoOutcome,
+    StoryUnrelatedOutcome,
     StoryWithoutUseCase,
     StorySeveralUseCases,
     UnknownStoryUseCase,
@@ -54,7 +56,9 @@ impl Problem {
             Self::UnknownStereotype => "use-case-unknown-stereotype",
             Self::NoLabel => "use-case-without-label",
             Self::NoDescription => "use-case-without-description",
-            Self::StoryNoDescription => "story-without-description",
+            Self::StoryNoPersona => "story-without-persona",
+            Self::StoryNoOutcome => "story-without-outcome",
+            Self::StoryUnrelatedOutcome => "story-unrelated-outcome",
             Self::StoryWithoutUseCase => "story-without-use-case",
             Self::StorySeveralUseCases => "story-several-use-cases",
             Self::UnknownStoryUseCase => "story-unknown-use-case",
@@ -77,7 +81,8 @@ impl Problem {
     fn severity(self) -> Severity {
         match self {
             Self::NoDescription |
-            Self::StoryNoDescription |
+            Self::StoryNoPersona |
+            Self::StoryNoOutcome |
             Self::NoStereotype |
             Self::SeveralParents |
             Self::PartsOnOnePage |
@@ -108,9 +113,17 @@ impl Problem {
                  uc:hasStereoType or outcome:stereotype"
             },
             Self::NoLabel => "Give it an rdfs:label",
-            Self::NoDescription | Self::StoryNoDescription => {
+            Self::NoDescription => {
                 "Describe it with annotation:markdownDescription or \
                  rdfs:comment"
+            },
+            Self::StoryNoPersona => "Name who wants it with story:playedBy",
+            Self::StoryNoOutcome => {
+                "Name what it helps achieve with story:contributesTo"
+            },
+            Self::StoryUnrelatedOutcome => {
+                "Name an outcome of the use case of the story or of one above \
+                 it, or state the outcome there with outcome:hasOutcome"
             },
             Self::StoryWithoutUseCase => {
                 "Name the use case it belongs to with story:partOfUseCase"
