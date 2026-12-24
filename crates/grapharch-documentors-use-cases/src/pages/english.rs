@@ -88,8 +88,9 @@ pub(super) const STATEMENTS: &str =
      people staff children men women crew police that which who when";
 
 /// Words that make a name of the verb before them, as in "Submit button".
-const NAMING: &str = "base button dialog field form icon link menu page rate \
-                      screen side trade well";
+const NAMING: &str = "button dialog icon menu";
+/// Names that start with a verb, by their first two words.
+const NAMES: &str = "attach-rate carry-trade get-well install-base sell-side";
 
 pub(super) fn among(words: &str, word: &str) -> bool {
     words.split_ascii_whitespace().any(|known| known == word)
@@ -164,6 +165,7 @@ pub(super) fn is_action(label: &str) -> bool {
     }
     // "Know how to dock", but not "Know how transfer".
     if among(NAMING, next) ||
+        among(NAMES, &format!("{verb}-{next}")) ||
         verb == "know" &&
             next == "how" &&
             words.get(2).is_none_or(|third| third != "to")
@@ -287,6 +289,8 @@ mod tests {
             "Start the engine",
             "Show all berths",
             "Know how to dock",
+            "Find trade between related parties",
+            "Calculate rate changes",
         ] {
             assert!(is_action(label), "{label}");
         }
