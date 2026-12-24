@@ -126,7 +126,8 @@ impl Adapter {
             let query = format!(
                 "SELECT DISTINCT ?s ?p ?o WHERE {{ {{ {subclass} {} \
                  BIND(<{SUBCLASS}> AS ?p) }} UNION {{ {typed} {} FILTER \
-                 EXISTS {{ {superclass} {} }} BIND(<{TYPE}> AS ?p) }} }}",
+                 EXISTS {{ {superclass} FILTER EXISTS {{ {} }} }} \
+                 BIND(<{TYPE}> AS ?p) }} }}",
                 in_selected(0),
                 in_selected(1),
                 in_selected(2),

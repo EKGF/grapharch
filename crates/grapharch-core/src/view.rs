@@ -7,7 +7,7 @@ use {
     },
     crate::namespace::{RDF_TYPE, term},
     anyhow::{Result, bail, ensure},
-    oxrdf::{NamedNode, Term},
+    oxrdf::{NamedNode, NamedNodeRef, Term},
 };
 
 /// A read-only view that cannot expose private or superseded contribution
@@ -53,11 +53,8 @@ impl RevisionView {
         subject: &NamedNode,
         predicate: &NamedNode,
     ) -> Result<Rows> {
-        let pattern = self.pattern(&format!("{subject} {predicate} ?value"), 0);
         self.dataset
-            .select(format!(
-                "SELECT DISTINCT ?value WHERE {{ {pattern} }}"
-            ))
+            .values(&self.revision, subject, predicate)
             .await
     }
 
@@ -67,17 +64,14 @@ impl RevisionView {
         property: &str,
         object: &NamedNode,
     ) -> Result<bool> {
-        let pattern = self.pattern(
-            &format!("?subject {} {object}", term(property)),
-            0,
-        );
-        let mut rows = self
-            .dataset
-            .select(format!(
-                "SELECT ?subject WHERE {{ {pattern} }} LIMIT 1"
-            ))
-            .await?;
-        Ok(rows.next().await?.is_some())
+        self.dataset
+            .states(
+                &self.revision,
+                None,
+                term(property).as_ref(),
+                object,
+            )
+            .await
     }
 
     /// Stream at most `limit` distinct subjects stating `property` with
@@ -166,30 +160,35 @@ impl RevisionView {
         subject: &NamedNode,
         class: &str,
     ) -> Result<bool> {
-        let classes = if class == "Processor" {
-            format!(
-                "VALUES ?class {{ {} {} {} }}",
-                term("Processor"),
-                term("CollectorUse"),
-                term("DocumentorUse")
-            )
-        } else if class == "Authority" {
-            format!(
-                "VALUES ?class {{ <{}> }}",
-                super::governance::AUTHORITY
-            )
-        } else {
-            format!("VALUES ?class {{ {} }}", term(class))
+        // bounded: at most the three processor classes.
+        let classes = match class {
+            "Processor" => {
+                vec![
+                    term("Processor"),
+                    term("CollectorUse"),
+                    term("DocumentorUse"),
+                ]
+            },
+            "Authority" => {
+                vec![NamedNode::new_unchecked(super::governance::AUTHORITY)]
+            },
+            _ => vec![term(class)],
         };
-        let pattern =
-            self.pattern(&format!("{subject} <{RDF_TYPE}> ?class"), 0);
-        let mut rows = self
-            .dataset
-            .select(format!(
-                "SELECT ?class WHERE {{ {classes} {pattern} }} LIMIT 1"
-            ))
-            .await?;
-        Ok(rows.next().await?.is_some())
+        for class in &classes {
+            if self
+                .dataset
+                .states(
+                    &self.revision,
+                    Some(subject),
+                    NamedNodeRef::new_unchecked(RDF_TYPE),
+                    class,
+                )
+                .await?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Validate logical definitions using the same field contracts as

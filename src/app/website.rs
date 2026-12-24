@@ -221,6 +221,7 @@ pub(crate) async fn collect_with_configuration(
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let writer = writer.within(&source);
+    let mut clock = grapharch_core::stage_clock::StageClock::start();
     let result = async {
         configuration.collector.collect(&writer).await?;
         let view = RevisionView::new(
@@ -360,6 +361,7 @@ pub(crate) async fn collect_with_configuration(
         }
         work.extend(pages);
         collect_all(work, &writer, concurrency).await?;
+        clock.lap("collect");
 
         crate::registry::collectors::configured::collect(
             &source,
@@ -417,6 +419,7 @@ pub(crate) async fn collect_with_configuration(
             )
             .await?;
         collect_all(revisions, &writer, concurrency).await?;
+        clock.lap("collect-revisions");
         let (ontologies, mut rdf_pages) = match &data {
             Some(data) => {
                 let (ontologies, limits) = data
@@ -431,6 +434,7 @@ pub(crate) async fn collect_with_configuration(
             },
             None => (None, None),
         };
+        clock.lap("document-rdf-pages");
         let images =
             grapharch_collectors_image::http_image_collectors_with_factory(
                 &dataset,
@@ -439,6 +443,7 @@ pub(crate) async fn collect_with_configuration(
             )
             .await?;
         collect_all(images, &writer, concurrency).await?;
+        clock.lap("collect-images");
 
         grapharch_collectors_people::person::collect(
             &dataset,
@@ -501,6 +506,7 @@ pub(crate) async fn collect_with_configuration(
                 )
                 .await?;
         }
+        clock.lap("ontology-specifications");
         CustomChapters::bind(&dataset, &writer, &project_id, &mut issues)
             .await?;
         let issues = issues
@@ -540,12 +546,17 @@ pub(crate) async fn collect_with_configuration(
         if let Some(pages) = &mut rdf_pages {
             pages.settle(&dataset, &writer, &project_id).await?;
         }
+        clock.lap("document");
         place(&dataset, &writer, project, target).await?;
+        clock.lap("place");
         let revision =
             Assembler::new(dataset.clone()).assemble(project).await?;
-        TargetPlanner::new(dataset.clone(), revision)
+        clock.lap("assemble");
+        let plan = TargetPlanner::new(dataset.clone(), revision)
             .resolve(project, &target_id, &writer)
-            .await
+            .await?;
+        clock.lap("resolve");
+        Ok(plan)
     }
     .await;
     drop(writer);

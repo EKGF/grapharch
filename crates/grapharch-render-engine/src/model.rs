@@ -374,7 +374,10 @@ impl Plan {
         let website_only = self
             .source
             .pattern(&format!("?page {} true", term("websiteOnly")), 7);
-        format!("FILTER NOT EXISTS {{ {website_only} {owner} }}")
+        format!(
+            "FILTER NOT EXISTS {{ {owner} FILTER EXISTS {{ {website_only} }} \
+             }}"
+        )
     }
 
     fn companion_order(&self) -> String {
@@ -394,8 +397,9 @@ impl Plan {
         // Preserve existing appendices and then append the ADR index and
         // records.
         format!(
-            "BIND(IF(EXISTS {{ {index} {owner} }}, 2,
-                 IF(EXISTS {{ {record} {owner} }}, 3, 0)) AS ?sectionRank)"
+            "BIND(IF(EXISTS {{ {owner} FILTER EXISTS {{ {index} }} }}, 2,
+                 IF(EXISTS {{ {owner} FILTER EXISTS {{ {record} }} }}, 3, 0)) \
+             AS ?sectionRank)"
         )
     }
 

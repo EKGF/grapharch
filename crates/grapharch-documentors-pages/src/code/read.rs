@@ -2,7 +2,7 @@
 use {
     super::{Index, Node, segment},
     anyhow::{Context, Result, ensure},
-    grapharch_core::{namespace::term, view::RevisionView},
+    grapharch_core::{dataset::Dataset, namespace::term, view::RevisionView},
     oxigraph::sparql::QuerySolution,
     oxrdf::{NamedNode, Term},
     sha2::{Digest, Sha256},
@@ -28,40 +28,45 @@ pub(super) async fn rust(view: &RevisionView, index: &mut Index) -> Result<()> {
         2,
     );
     let packages = view.pattern(&format!("?software {} ?package . ?package <http://usefulinc.com/ns/doap#name> ?packageName", term("codePackage")), 0);
+    let module = term("rustModule");
+    let member = format!("({module}|{})", term("rustDeclaration"));
+    let name = term("rustQualifiedName");
+    let kind = term("rustKind");
+    let doc = term("rustDocComment");
     let structure = view.pattern(
         &format!(
-            "?package {m} ?root . ?root {name} ?rootName ; {kind} ?target . \
-             {{ ?root ({m}|{d})* ?item }} ?item {name} ?name ; {kind} ?kind ; \
-             {file} ?file ; {line} ?line . ?file {path} ?path . OPTIONAL {{ \
-             ?file {commit} ?commit }} OPTIONAL {{ ?item {status} ?status }} \
-             OPTIONAL {{ ?item {sig} ?signature }} OPTIONAL {{ ?item {doc} \
-             ?itemDoc }} OPTIONAL {{ ?item {body} ?body . ?body {doc} \
-             ?fileDoc }} OPTIONAL {{ ?memberOwner ({m}|{d}) ?item }} \
-             BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc)",
-            m = term("rustModule"),
-            d = term("rustDeclaration"),
-            name = term("rustQualifiedName"),
-            kind = term("rustKind"),
+            "?package {module} ?root . ?root {name} ?rootName ; {kind} \
+             ?target . ?root {member}* ?item . ?item {name} ?name ; {kind} \
+             ?kind ; {file} ?file ; {line} ?line . ?file {path} ?path",
             file = term("rustSourceFile"),
             line = term("sourceLine"),
             path = term("sourcePath"),
-            sig = term("rustSignature"),
-            doc = term("rustDocComment"),
-            body = term("rustModuleBody"),
-            commit = term("rustSourceCommit"),
-            status = term("rustModuleStatus")
         ),
         1,
     );
+    let details = [
+        format!("?file {} ?commit", term("rustSourceCommit")),
+        format!("?item {} ?status", term("rustModuleStatus")),
+        format!("?item {} ?signature", term("rustSignature")),
+        format!("?item {doc} ?itemDoc"),
+        format!(
+            "?item {} ?body . ?body {doc} ?fileDoc",
+            term("rustModuleBody")
+        ),
+        format!("?memberOwner {member} ?item"),
+    ]
+    .map(|detail| Dataset::logical_optional(&detail, 1))
+    .join(" "); // bounded: the six details above.
     let mut rows = view
         .dataset()
         .select(format!(
             "SELECT DISTINCT ?item ?packageName ?rootName ?target ?name ?kind \
              ?path ?line ?signature ?doc ?commit ?status ?memberOwner \
-             ?conditions WHERE {{ {packages} {structure} OPTIONAL {{ SELECT \
+             ?conditions WHERE {{ {packages} {structure} {details} \
+             BIND(COALESCE(?itemDoc, ?fileDoc) AS ?doc) OPTIONAL {{ SELECT \
              ?item (GROUP_CONCAT(DISTINCT ?condition; SEPARATOR=\"\\n\") AS \
              ?conditions) WHERE {{ {conditions} }} GROUP BY ?item }} }} ORDER \
-             BY ?packageName ?target ?name ?kind LIMIT {limit}",
+             BY ?packageName ?target ?name ?kind ?item LIMIT {limit}",
             limit = super::MAX_PAGES + 1
         ))
         .await?;

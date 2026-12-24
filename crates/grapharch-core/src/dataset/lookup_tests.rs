@@ -1,0 +1,134 @@
+use {super::*, crate::dataset::Stage, oxrdf::Quad};
+
+const PROJECT: &str = "urn:test:project";
+
+fn node(name: &str) -> NamedNode {
+    NamedNode::new_unchecked(format!("urn:test:{name}"))
+}
+
+async fn contribute(
+    dataset: &Dataset,
+    source: &str,
+    revision: &str,
+    values: impl IntoIterator<Item = NamedNode>,
+) -> Result<()> {
+    let attempt = dataset
+        .begin_stage(
+            PROJECT,
+            "urn:test:collector",
+            source,
+            revision,
+            Stage::Collect,
+        )
+        .await?;
+    for value in values {
+        attempt
+            .push(vec![Quad::new(
+                node("subject"),
+                node("property"),
+                value,
+                node(source),
+            )])
+            .await?;
+    }
+    attempt.complete().await
+}
+
+async fn all(mut rows: Rows) -> Result<Vec<Term>> {
+    let mut values = Vec::new();
+    while let Some(row) = rows.next().await? {
+        values.push(row["value"].clone());
+    }
+    Ok(values)
+}
+
+/// The point read, after checking that SPARQL answers the same in the same
+/// order.
+async fn read(dataset: &Dataset, snapshot: &NamedNode) -> Result<Vec<Term>> {
+    let (subject, property) = (node("subject"), node("property"));
+    let point =
+        all(dataset.values(snapshot, &subject, &property).await?).await?;
+    let mut queried = dataset.clone();
+    queried.point_reads = PointReads::Query;
+    let query =
+        all(queried.values(snapshot, &subject, &property).await?).await?;
+    assert_eq!(point, query);
+    for name in ["a", "b", "c", "d"] {
+        for subject in [Some(&subject), None] {
+            let object = node(name);
+            let found = dataset
+                .states(snapshot, subject, property.as_ref(), &object)
+                .await?;
+            assert_eq!(
+                found,
+                queried
+                    .states(snapshot, subject, property.as_ref(), &object)
+                    .await?
+            );
+            assert_eq!(found, point.contains(&object.into()));
+        }
+    }
+    Ok(point)
+}
+
+#[tokio::test]
+async fn a_point_read_sees_exactly_the_pinned_contributions() -> Result<()> {
+    let dataset = Dataset::memory()?;
+    contribute(&dataset, "one", "r1", [node("a"), node("b")]).await?;
+    contribute(&dataset, "two", "r1", [node("b"), node("c")]).await?;
+    let first = dataset.snapshot().await?;
+    assert_eq!(read(&dataset, &first).await?.len(), 3);
+    // A staged attempt, its replacement and a removal are other snapshots'.
+    let staged = dataset
+        .begin(PROJECT, "urn:test:collector", "one", "r2")
+        .await?;
+    staged
+        .push(vec![Quad::new(
+            node("subject"),
+            node("property"),
+            node("d"),
+            node("one"),
+        )])
+        .await?;
+    assert_eq!(read(&dataset, &first).await?.len(), 3);
+    staged.complete().await?;
+    let second = dataset.snapshot().await?;
+    assert_eq!(read(&dataset, &first).await?.len(), 3);
+    assert_eq!(read(&dataset, &second).await?.len(), 3);
+    assert!(read(&dataset, &second).await?.contains(&node("d").into()));
+    dataset.remove(PROJECT, "urn:test:collector", "two").await?;
+    let third = dataset.snapshot().await?;
+    assert_eq!(read(&dataset, &third).await?, [node("d").into()]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_property_with_many_values_is_streamed() -> Result<()> {
+    let dataset = Dataset::memory()?;
+    for count in [MAX_VALUES, MAX_VALUES + 1] {
+        contribute(
+            &dataset,
+            "many",
+            &format!("{count}"),
+            (0..count).map(|index| node(&index.to_string())),
+        )
+        .await?;
+        let snapshot = dataset.snapshot().await?;
+        assert_eq!(read(&dataset, &snapshot).await?.len(), count);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_snapshot_is_pinned_again_only_after_a_write() -> Result<()> {
+    let dataset = Dataset::memory()?;
+    contribute(&dataset, "one", "r1", [node("a")]).await?;
+    let first = dataset.snapshot().await?;
+    assert_eq!(dataset.snapshot().await?, first);
+    contribute(&dataset, "one", "r2", [node("b")]).await?;
+    let second = dataset.snapshot().await?;
+    assert_ne!(second, first);
+    contribute(&dataset, "one", "r1", [node("a")]).await?;
+    assert_eq!(dataset.snapshot().await?, first);
+    Ok(())
+}

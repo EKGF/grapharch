@@ -1,7 +1,7 @@
 //! Engine-owned shared definitions retained alongside project source
 //! contributions.
 use {
-    super::dataset::{Dataset, Stage},
+    super::dataset::{Dataset, MAX_CHUNK_QUADS, Stage},
     crate::rdf_codec::RdfDocument,
     anyhow::Result,
     sha2::{Digest, Sha256},
@@ -53,14 +53,30 @@ pub async fn load(store: &oxigraph::store::Store) -> Result<()> {
     Ok(())
 }
 
+const PROCESSOR: &str = "urn:grapharch:processor:definition-catalogue";
+
+/// Retain the shipped definitions beside `project`'s sources. A definition
+/// the project already holds at this revision is not written again.
 pub async fn retain(dataset: &Dataset, project: &str) -> Result<()> {
     for (name, source) in sources() {
         let catalogue = iri(name);
         let revision = hex::encode(Sha256::digest(source.as_bytes()));
+        if dataset
+            .is_current(
+                Stage::Collect,
+                project,
+                PROCESSOR,
+                &catalogue,
+                &revision,
+            )
+            .await?
+        {
+            continue;
+        }
         let attempt = dataset
             .begin_stage(
                 project,
-                "urn:grapharch:processor:definition-catalogue",
+                PROCESSOR,
                 &catalogue,
                 &revision,
                 Stage::Collect,
@@ -68,9 +84,14 @@ pub async fn retain(dataset: &Dataset, project: &str) -> Result<()> {
             .await?;
         let mut statements =
             RdfDocument::turtle(source, &catalogue).reader()?;
+        let mut chunk = Vec::new(); // bounded: MAX_CHUNK_QUADS short definitions.
         while let Some(quad) = statements.next_quad().await? {
-            attempt.push(vec![quad]).await?;
+            chunk.push(quad);
+            if chunk.len() == MAX_CHUNK_QUADS {
+                attempt.push(std::mem::take(&mut chunk)).await?;
+            }
         }
+        attempt.push(chunk).await?;
         attempt.complete().await?;
     }
     Ok(())

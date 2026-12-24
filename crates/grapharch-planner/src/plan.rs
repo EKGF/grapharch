@@ -278,7 +278,7 @@ impl TargetPlanner {
                 None => String::new(),
                 _ => bail!("productLogo must be an asset IRI"),
             };
-        let members = Self::asset_assertion(
+        let members = Dataset::logical_pattern(
             selection.scope_snapshot,
             &format!(
                 "{} {} ?asset",
@@ -287,12 +287,12 @@ impl TargetPlanner {
             ),
             0,
         );
-        let edges = Self::asset_assertion(
+        let edges = Dataset::logical_pattern(
             &self.revision,
             &format!("?owner {} ?asset", term("asset")),
             1,
         );
-        let direct = Self::asset_assertion(
+        let direct = Dataset::logical_pattern(
             selection.scope_snapshot,
             &format!(
                 "{} {} ?owner",
@@ -301,12 +301,12 @@ impl TargetPlanner {
             ),
             2,
         );
-        let fragment = Self::asset_assertion(
+        let fragment = Dataset::logical_pattern(
             &self.revision,
             &format!("?owner {} ?selected", term("subject")),
             3,
         );
-        let selected = Self::asset_assertion(
+        let selected = Dataset::logical_pattern(
             selection.scope_snapshot,
             &format!(
                 "{} {} ?selected",
@@ -315,29 +315,31 @@ impl TargetPlanner {
             ),
             4,
         );
-        let derived = Self::asset_assertion(
+        let derived = Dataset::logical_pattern(
             &self.revision,
             &format!("?fragment {} ?owner", term("derivedFrom")),
             5,
         );
-        let fragment_subject = Self::asset_assertion(
+        let fragment_subject = Dataset::logical_pattern(
             &self.revision,
             &format!("?fragment {} ?selected", term("subject")),
             6,
         );
-        let types = Self::asset_assertion(
+        let types = Dataset::logical_pattern(
             &self.revision,
             &format!("?asset a {}", term("BinaryAsset")),
             7,
         );
-        // Start with real attachment assertions. Snapshot membership is a
-        // correlated existence check, never a source-head Cartesian product.
+        // Start with real attachment assertions. Each step of a check is
+        // nested in the previous one: a join inside FILTER EXISTS would be a
+        // Cartesian product.
         let query = format!(
             "SELECT DISTINCT ?asset WHERE {{ {{ {product_logo} {{ {members} \
-             }} UNION {{ {edges} FILTER EXISTS {{ {{ {direct} }} UNION {{ \
-             {fragment} {selected} }} UNION {{ {derived} {fragment_subject} \
-             {selected} }} }} }} }} FILTER EXISTS {{ {types} }} }} ORDER BY \
-             ?asset"
+             }} UNION {{ {edges} FILTER(EXISTS {{ {direct} }} || EXISTS {{ \
+             {fragment} FILTER EXISTS {{ {selected} }} }} || EXISTS {{ \
+             {derived} FILTER EXISTS {{ {fragment_subject} FILTER EXISTS {{ \
+             {selected} }} }} }}) }} }} FILTER EXISTS {{ {types} }} }} ORDER \
+             BY ?asset"
         );
         let mut rows = self.dataset.select(query).await?;
         let mut count = 0;
@@ -378,25 +380,6 @@ impl TargetPlanner {
         Ok(())
     }
 
-    fn asset_assertion(
-        snapshot: &NamedNode,
-        assertion: &str,
-        index: u16,
-    ) -> String {
-        format!(
-            "GRAPH ?_asset_physical{index} {{ {assertion} }} FILTER EXISTS {{ \
-             GRAPH <{}> {{ ?_asset_physical{index} {} ?_asset_attempt{index} \
-             ; {} ?_asset_original{index} . ?_asset_version{index} {} \
-             ?_asset_attempt{index} }} GRAPH {snapshot} {{ \
-             ?_asset_owner{index} {} ?_asset_version{index} }} }}",
-            grapharch_core::dataset::CONTROL,
-            term("attempt"),
-            term("original"),
-            term("data"),
-            term("head")
-        )
-    }
-
     async fn documented_subjects(
         &self,
         view: &RevisionView,
@@ -431,10 +414,11 @@ impl TargetPlanner {
             &format!("{scope_plan} {} ?subject", term("member")),
             4,
         );
+        let selected = format!("{placements} {components} {fragments}");
+        // Each branch is one flat group, so that the store orders its joins.
         self.named_index(format!(
-            "SELECT DISTINCT ?subject WHERE {{ {placements} {components} \
-             {fragments} {{ {{ {subjects} {scope} }} UNION {{ {omitted} }} }} \
-             }}"
+            "SELECT DISTINCT ?subject WHERE {{ {{ {selected} {subjects} \
+             {scope} }} UNION {{ {selected} {omitted} }} }}"
         ))
         .await
     }
