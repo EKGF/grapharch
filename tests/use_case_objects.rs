@@ -325,16 +325,15 @@ h:cheaper-pier a outcome:Outcome ; rdfs:label \"Cheaper\" .
     let listed = page(&site, "uc/use-case/tugs/-/outcomes");
     assert_eq!(texts(&listed, "main th"), [
         "Outcome",
-        "Stereotype",
-        "Description",
-        "Stated by",
         "How far",
+        "Stereotype",
+        "Stated by",
         "Stories",
         "Personas",
         "Data elements"
     ]);
     let listed = page(&site, "uc/use-case/pier/-/outcomes");
-    assert_eq!(texts(&listed, "main th").len(), 7);
+    assert_eq!(texts(&listed, "main th").len(), 6);
     let text = issues(&site);
     assert!(
         text.contains(

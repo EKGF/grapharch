@@ -55,7 +55,7 @@ fn row(html: &Html, name: &str) -> Vec<(String, String)> {
             .collect::<Vec<_>>();
         for row in table.select(&Selector::parse("tbody tr").unwrap()) {
             let row: Vec<String> = row.select(&cells).map(words).collect();
-            if row.first().is_some_and(|first| first == name) {
+            if row.first().is_some_and(|first| first.starts_with(name)) {
                 return heads.into_iter().zip(row).collect();
             }
         }
@@ -195,8 +195,8 @@ async fn an_outcome_says_who_states_it_and_how_far_it_is() -> Result<()> {
     assert!(safe("Stated by").contains("This use case"));
     assert!(safe("Stated by").contains("Its stories"));
     assert_eq!(
-        safe("Description"),
-        "Every vessel reaches its berth without damage."
+        safe("Outcome"),
+        "Safe passage Every vessel reaches its berth without damage."
     );
     assert_eq!(
         cell(&outcomes, "Rested pilots", "How far"),
@@ -226,7 +226,7 @@ async fn a_persona_says_who_names_it_and_its_stories() -> Result<()> {
     let personas = page(&site, &format!("{PILOTAGE}/-/personas"));
     for (name, by, here, in_all, outcomes) in [
         ("Port authority", "This use case", "0", "0", "0"),
-        ("Pilot planner", "Their stories", "2", "2", "2"),
+        ("Pilot planner", "Stories beneath", "2", "2", "2"),
     ] {
         for (head, value) in [
             ("Named by", by),

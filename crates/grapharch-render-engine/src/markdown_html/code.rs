@@ -30,6 +30,12 @@ pub(super) fn events<'a>(
                 Event::Code(text) if containers.in_measures() => {
                     measure::code(text)
                 },
+                Event::Start(Tag::Strong) if containers.in_listing() => {
+                    Event::InlineHtml("<span class=\"ga-note\">".into())
+                },
+                Event::End(TagEnd::Strong) if containers.in_listing() => {
+                    Event::InlineHtml("</span>".into())
+                },
                 Event::Start(Tag::Strong) if containers.in_tree() => {
                     Event::InlineHtml("<strong aria-current=\"page\">".into())
                 },

@@ -45,7 +45,7 @@ impl Source {
             Self::Stories => "Its stories",
             Self::Owner => "Owned by this use case",
             Self::Beneath => "Use cases beneath",
-            Self::StoriesBeneath => "Their stories",
+            Self::StoriesBeneath => "Stories beneath",
             Self::OwnerBeneath => "Owned by use cases beneath",
         }
     }
@@ -199,12 +199,12 @@ impl CaseBody<'_> {
         let site = self.site;
         let part = site.order.part(&self.case.object.iri);
         Table(vec![
+            // With its description: the numbers need the width.
             Some(Column::Text("Outcome")),
+            Some(Column::Text("How far")),
             case,
             kinds.then_some(Column::Text("Stereotype")),
-            Some(Column::Text("Description")),
             Some(Column::Text("Stated by")),
-            Some(Column::Text("How far")),
             Some(Column::Number("Stories")),
             Some(Column::Number("Personas")),
             Some(Column::Number("Data elements")),
@@ -212,16 +212,21 @@ impl CaseBody<'_> {
         .write(body, things, |iri| {
             let through = site.reach_outcomes.within(iri, &part);
             Ok([
-                site.name(iri, route),
-                owner(iri),
-                self.stereotype(Kind::Outcome, iri),
-                stated(site.summary(iri)),
-                self.sources(Kind::Outcome, iri, route),
+                format!(
+                    "{} **{}**",
+                    site.name(iri, route),
+                    Some(site.summary(iri))
+                        .filter(|text| text != "—")
+                        .unwrap_or_else(|| "No description".to_owned())
+                ),
                 match through.far(site.facts) {
                     Far::NoStory => "*No story yet*".to_owned(),
                     Far::NotStated => format!("*{NOT_STATED}*"),
                     Far::States(measure) => code(&measure.to_string()),
                 },
+                owner(iri),
+                self.stereotype(Kind::Outcome, iri),
+                self.sources(Kind::Outcome, iri, route),
                 through.stories().to_string(),
                 through.personas(site.facts).to_string(),
                 through.elements(site.facts).to_string(),

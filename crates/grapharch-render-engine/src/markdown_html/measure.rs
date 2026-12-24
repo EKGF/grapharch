@@ -52,7 +52,11 @@ fn html(measure: &Measure) -> String {
                 let _ = write!(
                     html,
                     "{}<span class=\"ga-part {}\" data-value=\"{}\">{}</span>",
-                    if index > 0 { " · " } else { "" },
+                    if index > 0 {
+                        "<span class=\"ga-and\"> · </span>"
+                    } else {
+                        ""
+                    },
                     class(index),
                     html_escape(&part.label),
                     html_escape(words)
@@ -127,13 +131,15 @@ mod tests {
 
     #[test]
     fn a_list_states_its_filters_and_values() {
-        let table = "| Outcome | How far |\n| --- | --- |\n| A | `1 of 3 \
-                     <Run> · 2 Not stated` |\n| B | *No story yet* |\n";
+        let table = "| Outcome | How far |\n| --- | --- |\n| A **Why** | `1 \
+                     of 3 <Run> · 2 Not stated` |\n| B | *No story yet* |\n";
         let filters = vec!["How far".to_owned()];
         let listing = render(&Boundary::Listing { filters }, table);
         for part in [
             "data-filters=\"[&quot;How far&quot;]\"",
-            "data-value=\"&lt;Run&gt;\">1 of 3 &lt;Run&gt;</span> · <span",
+            "data-value=\"&lt;Run&gt;\">1 of 3 &lt;Run&gt;</span><span \
+             class=\"ga-and\"> · ",
+            "A <span class=\"ga-note\">Why</span>",
             "class=\"ga-unstated\" style=\"width:66.67%\"",
             "<span data-value=\"No story yet\">No story yet</span>",
             "<script>",

@@ -68,9 +68,10 @@ pub enum Boundary {
     /// with its text, and what does not meet it.
     Checks,
     /// Markdown tables of one list. Code spans that are measures are bars
-    /// with their text, and emphasized text is one of the values of its
-    /// column. A website lets readers choose the rows by the values of the
-    /// `filters`; without its script, and elsewhere, all rows are there.
+    /// with their text, emphasized text is one of the values of its column,
+    /// and bold text is a note beneath the rest of its cell. A website lets
+    /// readers choose the rows by the values of the `filters`; without its
+    /// script, and elsewhere, all rows are there.
     Listing {
         /// Headings of columns, which a table may leave out.
         // bounded: a table has eight columns at most.

@@ -231,7 +231,7 @@ and of those beneath it. A story that several of them have counts once.
 
 | Section | What each row says |
 | --- | --- |
-| Outcomes | who states it: this use case, its stories, the use cases beneath or their stories; how far it is; the number of stories that contribute to it, and of the personas and data elements of these |
+| Outcomes | who states it: this use case, its stories, the use cases beneath or the stories beneath; how far it is; the number of stories that contribute to it, and of the personas and data elements of these |
 | Personas | who names it, in the same words; its stories here, and in the whole website; the outcomes of its stories here |
 | Stories | its persona, outcome and state, and the number of its data elements and scenarios |
 
