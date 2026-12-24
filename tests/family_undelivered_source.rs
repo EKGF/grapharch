@@ -48,43 +48,29 @@ fn ontology(name: &str) -> String {
     )
 }
 
-/// Answer two requests: the berth ontology, and a refusal of the crane.
-async fn throttling_host()
--> Result<(String, tokio::task::JoinHandle<Result<()>>)> {
+/// The answer of a host that delivers `body`.
+fn delivered(body: &str) -> String {
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/turtle\r\nContent-Length: \
+         {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+}
+
+/// Why the family is not published when its host delivers the berth ontology
+/// and gives `crane` as the answer for the crane.
+async fn failure_with(crane: String) -> Result<String> {
+    let directory = tempfile::tempdir()?;
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let origin = format!("http://{}", listener.local_addr()?);
-    let task = tokio::spawn(async move {
-        for answer in [
-            format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: \
-                 text/turtle\r\nContent-Length: {}\r\nConnection: \
-                 close\r\n\r\n{}",
-                ontology("berth").len(),
-                ontology("berth")
-            ),
-            "HTTP/1.1 429 Too Many Requests\r\nContent-Length: \
-             0\r\nConnection: close\r\n\r\n"
-                .to_owned(),
-        ] {
+    let server = tokio::spawn(async move {
+        for answer in [delivered(&ontology("berth")), crane] {
             let (mut socket, _) = listener.accept().await?;
             http::read_request_headers(&mut socket).await?;
             socket.write_all(answer.as_bytes()).await?;
         }
-        Ok(())
+        anyhow::Ok(())
     });
-    Ok((origin, task))
-}
-
-async fn definitions(directory: &Path) -> Result<std::path::PathBuf> {
-    let path = directory.join("project.ttl");
-    async_fs_io::write_bytes(&path, DEFINITIONS.as_bytes()).await?;
-    Ok(path)
-}
-
-#[tokio::test]
-async fn a_member_its_host_did_not_deliver_is_explained() -> Result<()> {
-    let directory = tempfile::tempdir()?;
-    let (origin, server) = throttling_host().await?;
     let documents = ["berth", "crane"].map(|name| {
         RdfUrlFamilyCollector {
             url:        format!("{origin}/{name}.ttl"),
@@ -111,9 +97,39 @@ async fn a_member_its_host_did_not_deliver_is_explained() -> Result<()> {
         ),
         "{message}"
     );
+    Ok(message)
+}
+
+async fn definitions(directory: &Path) -> Result<std::path::PathBuf> {
+    let path = directory.join("project.ttl");
+    async_fs_io::write_bytes(&path, DEFINITIONS.as_bytes()).await?;
+    Ok(path)
+}
+
+#[tokio::test]
+async fn a_member_its_host_did_not_deliver_is_explained() -> Result<()> {
+    let message = failure_with(
+        "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: \
+         close\r\n\r\n"
+            .into(),
+    )
+    .await?;
     assert!(message.contains("/crane.ttl"), "{message}");
     assert!(
         message.contains("429 Too Many Requests"),
+        "{message}"
+    );
+    Ok(())
+}
+
+/// A delivered document that is wrong fails its collector, which leaves the
+/// source out with a `collection-failed` issue.
+#[tokio::test]
+async fn a_member_whose_collector_failed_is_explained() -> Result<()> {
+    let message =
+        failure_with(delivered("<https://example.org/crane/> a")).await?;
+    assert!(
+        message.contains("This source is left out"),
         "{message}"
     );
     Ok(())
