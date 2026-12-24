@@ -74,7 +74,8 @@ renderer or send ontology content to an external service. Rendering an already
 collected and documented KG requires neither Java nor PlantUML.
 
 Repository CI uses `.github/actions/setup-plantuml`, which calls the same
-installer. Direct CLI users must install Java and PlantUML on PATH themselves.
+installer. It uses the Java 21 of GitHub's runner images and downloads Java only
+on a runner without it. Direct CLI users must install Java and PlantUML on PATH themselves.
 The JAR is an explicit CI tool dependency, not bundled into GraphArch binaries.
 
 ## Candidate CI compilation
