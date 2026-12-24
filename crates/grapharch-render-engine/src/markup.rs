@@ -435,12 +435,23 @@ fn slug(text: &str) -> String {
 }
 
 pub fn html_escape(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
+    let mut escaped = String::with_capacity(value.len());
+    let mut plain = 0;
+    for (at, byte) in value.bytes().enumerate() {
+        let entity = match byte {
+            b'&' => "&amp;",
+            b'<' => "&lt;",
+            b'>' => "&gt;",
+            b'"' => "&quot;",
+            b'\'' => "&#39;",
+            _ => continue,
+        };
+        escaped.push_str(&value[plain..at]);
+        escaped.push_str(entity);
+        plain = at + 1;
+    }
+    escaped.push_str(&value[plain..]);
+    escaped
 }
 
 pub fn quote(value: &str) -> String {

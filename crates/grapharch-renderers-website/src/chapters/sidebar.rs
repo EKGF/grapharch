@@ -208,7 +208,15 @@ impl Chapters {
             all
         };
         for child in shown {
-            items.push_str(&self.item(child, position, prefix, tree, depth)?);
+            if tree.whole && !position.ancestors.contains(child.as_str()) {
+                items.push_str(&*self.closed.get(prefix, child, || {
+                    self.item(child, position, prefix, tree, depth)
+                })?);
+            } else {
+                items.push_str(
+                    &self.item(child, position, prefix, tree, depth)?,
+                );
+            }
         }
         Ok(items)
     }
@@ -245,5 +253,80 @@ impl Chapters {
         }
         let nested = self.beneath(id, position, prefix, tree, depth + 1)?;
         Ok(link.branch(prefix, open, &nested))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::{super::placement::Placed, *},
+        grapharch_core::chapter::{ChapterIri, Membership},
+    };
+
+    /// Three levels of three pages each beneath one page.
+    fn chapters() -> Chapters {
+        let mut chapters = Chapters::default();
+        let mut add = |id: &str, parent: Option<&str>| {
+            chapters.pages.insert(id.to_owned(), Placed {
+                membership: Membership {
+                    chapter: ChapterIri::specs(),
+                    section: None,
+                    index:   parent.is_none(),
+                    landing: false,
+                    listed:  true,
+                },
+                title:      format!("Page {id}"),
+                route:      format!("{id}/index.html"),
+                order:      0,
+                parent:     parent.map(str::to_owned),
+                hint:       None,
+                badge:      None,
+                railed:     false,
+            });
+            if let Some(parent) = parent {
+                chapters
+                    .children
+                    .entry(parent.to_owned())
+                    .or_default()
+                    .push(id.to_owned());
+            }
+        };
+        add("r", None);
+        for a in 0..3 {
+            add(&format!("r{a}"), Some("r"));
+            for b in 0..3 {
+                add(&format!("r{a}{b}"), Some(&format!("r{a}")));
+                for c in 0..3 {
+                    let parent = format!("r{a}{b}");
+                    add(&format!("{parent}{c}"), Some(&parent));
+                }
+            }
+        }
+        chapters
+    }
+
+    fn items(chapters: &Chapters, active: &str, prefix: &str) -> String {
+        let position = Position {
+            active,
+            shown: active,
+            // An identifier extends that of the page above it.
+            ancestors: (1..=active.len()).map(|n| &active[..n]).collect(),
+        };
+        let tree = Tree { whole: true, kinds: false };
+        chapters.beneath("r", &position, prefix, tree, 0).unwrap()
+    }
+
+    #[test]
+    fn shared_items_never_carry_the_state_of_another_page() {
+        let shared = chapters();
+        for prefix in ["../", "../../"] {
+            for active in shared.pages.keys() {
+                let alone = items(&chapters(), active, prefix);
+                assert_eq!(items(&shared, active, prefix), alone);
+                let current = usize::from(active != "r");
+                assert_eq!(alone.matches("aria-current").count(), current);
+                assert_eq!(alone.matches("<li").count(), 39);
+            }
+        }
     }
 }

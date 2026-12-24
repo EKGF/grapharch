@@ -10,7 +10,14 @@ use {
     anyhow::{Result, bail, ensure},
     grapharch_core::{native_html, validation::unsigned},
     oxrdf::{NamedNode, Term},
+    regex::Regex,
+    std::sync::LazyLock,
 };
+
+/// A heading element and its content.
+static NOTICE_HEADING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>").expect("valid pattern")
+});
 
 const MAX_NOTICES: usize = 32;
 const MAX_HOLDERS: usize = 64;
@@ -249,10 +256,9 @@ fn notice_body(
     html: &str,
     native: &super::native_typst::NativeTypst<'_>,
 ) -> Result<String> {
-    let heading = regex::Regex::new(r"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>")?;
     let mut output = String::new();
     let mut rest = 0;
-    for found in heading.captures_iter(html) {
+    for found in NOTICE_HEADING.captures_iter(html) {
         let whole = found.get(0).expect("match");
         let chunk = &html[rest..whole.start()];
         if !chunk.trim().is_empty() {

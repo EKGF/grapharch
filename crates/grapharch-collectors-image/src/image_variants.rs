@@ -4,14 +4,19 @@ use {
     grapharch_core::image_hints::{ColorScheme, ImageHints},
     pulldown_cmark::{Event, Parser, Tag},
     regex::Regex,
+    std::sync::LazyLock,
 };
+
+/// A color-scheme attribute directly after an image.
+static COLOR_SCHEME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[ \t]*\{[ \t]*\.(only-light|only-dark)[ \t]*\}")
+        .expect("valid pattern")
+});
 pub fn normalize(body: &str) -> Result<String> {
     ensure!(
         body.len() <= 1024 * 1024,
         "image variant source exceeds 1 MiB"
     );
-    let attribute =
-        Regex::new(r"^[ \t]*\{[ \t]*\.(only-light|only-dark)[ \t]*\}")?;
     let mut output = String::new();
     let mut offset = 0;
     let mut count = 0;
@@ -22,7 +27,7 @@ pub fn normalize(body: &str) -> Result<String> {
         let Event::Start(Tag::Image { dest_url, title, .. }) = event else {
             continue
         };
-        let Some(capture) = attribute.captures(&body[range.end..]) else {
+        let Some(capture) = COLOR_SCHEME.captures(&body[range.end..]) else {
             continue
         };
         count += 1;

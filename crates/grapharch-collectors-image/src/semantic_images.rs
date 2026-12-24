@@ -5,11 +5,23 @@ use {
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     regex::Regex,
     scraper::{Html, Selector},
+    std::sync::LazyLock,
 };
 
+/// An object element.
+static OBJECT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is)<object\b[^>]*>.*?</object\s*>").expect("valid pattern")
+});
+/// A figure that holds only one retained image.
+static IMAGE_FIGURE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?is)<figure(?:\s+markdown)?\s*>\s*(!\[[^\n]*?\]\(<[^>]+> "grapharch:image [^\n]*?"\))\s*</figure\s*>"#,
+    )
+    .expect("valid pattern")
+});
+
 pub fn normalize(body: &str) -> Result<String> {
-    let objects = Regex::new(r"(?is)<object\b[^>]*>.*?</object\s*>")?;
-    if !objects.is_match(body) {
+    if !OBJECT.is_match(body) {
         return Ok(body.to_owned());
     }
     ensure!(
@@ -41,7 +53,7 @@ pub fn normalize(body: &str) -> Result<String> {
     let mut result = String::new();
     let mut offset = 0;
     let mut count = 0;
-    for matched in objects.find_iter(body) {
+    for matched in OBJECT.find_iter(body) {
         while protected
             .next_if(|range| range.end <= matched.start())
             .is_some()
@@ -164,10 +176,7 @@ pub fn normalize(body: &str) -> Result<String> {
         offset = matched.end();
     }
     result.push_str(&body[offset..]);
-    let figures = Regex::new(
-        r#"(?is)<figure(?:\s+markdown)?\s*>\s*(!\[[^\n]*?\]\(<[^>]+> "grapharch:image [^\n]*?"\))\s*</figure\s*>"#,
-    )?;
-    Ok(figures.replace_all(&result, "$1").into_owned())
+    Ok(IMAGE_FIGURE.replace_all(&result, "$1").into_owned())
 }
 
 #[cfg(test)]

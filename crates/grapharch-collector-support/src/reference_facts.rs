@@ -22,11 +22,19 @@ use {
     },
     oxrdf::{Literal, Quad},
     pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd},
+    regex::Regex,
     std::{
         collections::BTreeSet,
         path::{Component, Path, PathBuf},
+        sync::LazyLock,
     },
 };
+
+/// An HTML attribute whose value refers to another resource.
+static REFERENCE_ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)\b(href|src|data|srcset)\s*=\s*["']([^"']*)["']"#)
+        .expect("valid pattern")
+});
 
 /// Most references recorded per source.
 const MAX_REFERENCES: usize = 4096;
@@ -77,10 +85,6 @@ fn find_with_badges(
             ordered.push((context, value.to_owned()));
         }
     };
-    let attribute = regex::Regex::new(
-        r#"(?i)\b(href|src|data|srcset)\s*=\s*["']([^"']*)["']"#,
-    )
-    .expect("valid attribute pattern");
     let mut diagram = false;
     let mut link = None;
     for event in Parser::new_ext(body, grapharch_core::markdown::options()) {
@@ -112,7 +116,7 @@ fn find_with_badges(
                 }
             },
             Event::Html(html) | Event::InlineHtml(html) => {
-                for capture in attribute.captures_iter(&html) {
+                for capture in REFERENCE_ATTRIBUTE.captures_iter(&html) {
                     if capture[1].eq_ignore_ascii_case("srcset") {
                         for candidate in capture[2].split(',') {
                             if let Some(url) =
