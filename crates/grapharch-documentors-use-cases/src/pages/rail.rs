@@ -1,9 +1,9 @@
 //! The rail every page of one thing shows: its parts, with what each holds.
 use {
     super::{
-        contents::{current_states, phase},
         facts::Facts,
         kind::Part,
+        lifecycle::{current_states, phase},
         object::{Object, ObjectBody},
     },
     anyhow::Result,

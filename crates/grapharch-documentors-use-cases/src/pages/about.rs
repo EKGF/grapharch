@@ -31,15 +31,18 @@ impl Part {
                 "What the stories of this persona help achieve."
             },
             (Self::Outcomes, _) => {
-                "What this use case, or one of its stories, is meant to \
-                 achieve."
+                "What this use case is meant to achieve, who states it, and \
+                 how far the stories that contribute to it are. The numbers \
+                 are of the stories here and in the use cases beneath."
             },
             (Self::Personas, Kind::Story) => "Who this story is for.",
             (Self::Personas, Kind::Outcome) => {
                 "Who the stories that contribute to this outcome are for."
             },
             (Self::Personas, _) => {
-                "Who this use case, or one of its stories, is for."
+                "Who this use case is for, and who says so. Stories here are \
+                 those of this use case and of the use cases beneath; stories \
+                 in all are those of the whole website."
             },
             (Self::Stories, Kind::Outcome) => {
                 "Stories that contribute to this outcome."
@@ -95,7 +98,8 @@ impl Part {
                  cases that rely on it."
             },
             (Self::Dependencies, _) => {
-                "Use cases that this one uses, and use cases that use it."
+                "What this use case belongs to and what uses it, and what it \
+                 consists of and uses."
             },
             (Self::ConceptSets, _) => {
                 "The sets of concepts that this data element belongs to."
@@ -110,6 +114,10 @@ impl Part {
             (Self::Files, _) => {
                 "The files that define or describe this story, or hold its \
                  query."
+            },
+            (Self::Quality, Kind::UseCase) => {
+                "What the repository states about this use case and everything \
+                 beneath it, and what is missing."
             },
             (Self::Quality, _) => {
                 "What the repository states about it, and what is missing."

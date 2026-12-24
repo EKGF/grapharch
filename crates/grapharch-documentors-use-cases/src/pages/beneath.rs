@@ -1,7 +1,13 @@
 //! What the use cases beneath a use case have, read once from the tree: the
 //! things of a use case and of all beneath it are next to each other.
 use {
-    super::{contents::Contents, kind::Kind, model::Model},
+    super::{
+        contents::Contents,
+        kind::Kind,
+        list::List,
+        model::Model,
+        order::Order,
+    },
     grapharch_core::family_limits::LINK_INDEX_ENTRIES,
     oxrdf::NamedNode,
     std::{
@@ -14,7 +20,7 @@ use {
 const KINDS: [Kind; 4] =
     [Kind::Story, Kind::Outcome, Kind::Persona, Kind::DataElement];
 /// Things that one page lists, so that no tree makes pages slow.
-const MOST: usize = 500;
+pub(super) const MOST: usize = 500;
 /// Use cases that one row names before it counts the others.
 const NAMED: usize = super::site::MAX_NAMED;
 /// Links that all these lists of a website have together: they repeat what
@@ -41,136 +47,6 @@ pub(super) struct Found<'a> {
     pub(super) more: usize,
 }
 
-/// The things of one kind, in the order of the tree.
-#[derive(Default)]
-struct List<'a> {
-    /// Use cases and what each has.
-    // bounded: the facts of the use cases.
-    pairs: Vec<(&'a NamedNode, &'a NamedNode)>,
-    /// Where each thing is in `pairs`, in order.
-    // bounded: `pairs`.
-    places: BTreeMap<&'a NamedNode, Vec<usize>>,
-    /// A tree of the least place before each pair that has the same thing,
-    /// counted from 1; 0 is none. The leaves are the last half.
-    // bounded: four numbers for each pair.
-    before: Vec<usize>,
-}
-
-impl<'a> List<'a> {
-    /// Find the places, when all pairs are there.
-    fn index(&mut self) {
-        let leaves = self.pairs.len().next_power_of_two();
-        self.before = vec![usize::MAX; 2 * leaves]; // bounded: `pairs`.
-        for (at, (_, thing)) in self.pairs.iter().enumerate() {
-            let places = self.places.entry(thing).or_default();
-            self.before[leaves + at] =
-                places.last().map_or(0, |place| place + 1);
-            places.push(at);
-        }
-        for node in (1..leaves).rev() {
-            self.before[node] =
-                self.before[2 * node].min(self.before[2 * node + 1]);
-        }
-    }
-
-    /// The first place from `from` on whose thing is not earlier in the part
-    /// of the list that starts at `start`.
-    fn next(&self, from: usize, start: usize) -> Option<usize> {
-        let leaves = self.before.len() / 2;
-        let mut node = leaves + from;
-        if from >= leaves {
-            return None;
-        }
-        // Up to the first tree on the right that has one, then down in it.
-        while self.before[node] > start {
-            while node % 2 == 1 {
-                node /= 2;
-                if node <= 1 {
-                    return None;
-                }
-            }
-            node += 1;
-        }
-        while node < leaves {
-            node *= 2;
-            if self.before[node] > start {
-                node += 1;
-            }
-        }
-        Some(node - leaves)
-    }
-
-    /// The use cases in `part` that have `thing`.
-    fn owners(&self, thing: &NamedNode, part: &Range<usize>) -> &[usize] {
-        let places = self.places.get(thing).map_or(&[][..], Vec::as_slice);
-        let first = places.partition_point(|place| *place < part.start);
-        let last = places.partition_point(|place| *place < part.end);
-        &places[first..last]
-    }
-
-    /// How many different things each of `parts` has.
-    fn different(&self, parts: &[Range<usize>]) -> Vec<usize> {
-        let mut ends: Vec<usize> = (0..parts.len()).collect(); // bounded: `parts`.
-        ends.sort_unstable_by_key(|part| parts[*part].end);
-        let mut counted = vec![0; parts.len()]; // bounded: `parts`.
-        let mut last = Lasts::new(self.pairs.len());
-        let leaves = self.before.len() / 2;
-        let mut read = 0;
-        for part in ends {
-            while read < parts[part].end {
-                if let Some(earlier) = self.before[leaves + read].checked_sub(1)
-                {
-                    last.remove(earlier);
-                }
-                last.add(read);
-                read += 1;
-            }
-            counted[part] =
-                last.until(parts[part].end) - last.until(parts[part].start);
-        }
-        counted
-    }
-}
-
-/// Counts the places where a thing was last seen, up to any place.
-struct Lasts {
-    // bounded: one number for each pair.
-    sums: Vec<usize>,
-}
-
-impl Lasts {
-    fn new(places: usize) -> Self {
-        Self { sums: vec![0; places + 1] } // bounded: one number for each pair.
-    }
-
-    fn add(&mut self, place: usize) {
-        let mut at = place + 1;
-        while at < self.sums.len() {
-            self.sums[at] += 1;
-            at += at.isolate_lowest_one();
-        }
-    }
-
-    fn remove(&mut self, place: usize) {
-        let mut at = place + 1;
-        while at < self.sums.len() {
-            self.sums[at] -= 1;
-            at += at.isolate_lowest_one();
-        }
-    }
-
-    /// How many are before `place`.
-    fn until(&self, place: usize) -> usize {
-        let mut at = place;
-        let mut sum = 0;
-        while at > 0 {
-            sum += self.sums[at];
-            at &= at - 1;
-        }
-        sum
-    }
-}
-
 /// What is beneath one use case, of one kind.
 #[derive(Clone, Default)]
 struct Part {
@@ -190,58 +66,29 @@ pub(super) struct Beneath<'a> {
 }
 
 impl<'a> Beneath<'a> {
+    /// `needs` are the links of other lists that share what these have.
     pub(super) fn new(
         model: &'a Model,
         contents: &'a BTreeMap<NamedNode, Contents>,
+        order: &Order<'a>,
+        needs: impl IntoIterator<Item = usize>,
     ) -> Self {
-        Self::within(model, contents, LINKS)
-    }
-
-    fn within(
-        model: &'a Model,
-        contents: &'a BTreeMap<NamedNode, Contents>,
-        links: usize,
-    ) -> Self {
-        let mut beneath = Self::default();
-        // bounded: the use cases.
-        let mut places: Vec<(&NamedNode, [Range<usize>; KINDS.len()])> =
-            Vec::new();
-        // Use cases to visit; those with starts are to be closed.
-        // bounded: the use cases.
-        let mut open: Vec<(&NamedNode, Option<[usize; KINDS.len()]>)> =
-            model.roots.iter().rev().map(|root| (root, None)).collect(); // bounded: the use cases at the top.
-        while let Some((iri, starts)) = open.pop() {
-            if let Some(starts) = starts {
-                let ends = beneath.ends();
-                places.push((
-                    iri,
-                    std::array::from_fn(|kind| starts[kind]..ends[kind]),
-                ));
-                continue;
-            }
-            let Some(case) = model.cases.get(iri) else {
-                continue
-            };
-            for (kind, list) in KINDS.iter().zip(&mut beneath.lists) {
-                list.pairs.extend(
-                    contents[iri]
-                        .things(case, *kind)
-                        .into_iter()
-                        .map(|thing| (iri, thing)),
-                );
-            }
-            open.push((iri, Some(beneath.ends())));
-            open.extend(case.children.iter().rev().map(|child| (child, None)));
-        }
-        for (kind, list) in beneath.lists.iter_mut().enumerate() {
-            list.index();
-            let ranges: Vec<Range<usize>> = places
-                .iter()
-                .map(|(_, ranges)| ranges[kind].clone())
+        let mut beneath = Self {
+            lists: KINDS.map(|kind| {
+                List::of(order, |iri| {
+                    contents[iri].things(&model.cases[iri], kind)
+                })
+            }),
+            ..Self::default()
+        };
+        for (kind, list) in beneath.lists.iter().enumerate() {
+            let ranges: Vec<Range<usize>> = order
+                .parts()
+                .map(|part| list.range(&(part.start + 1..part.end)))
                 .collect(); // bounded: the use cases.
             let counted = list.different(&ranges);
-            for (((iri, _), range), different) in
-                places.iter().zip(ranges).zip(counted)
+            for ((iri, range), different) in
+                order.cases().iter().zip(ranges).zip(counted)
             {
                 // What the use case has itself is on its page already.
                 let own = contents[*iri]
@@ -253,17 +100,37 @@ impl<'a> Beneath<'a> {
                     Part { range, things: different - own };
             }
         }
-        beneath.share = beneath.fair(links);
+        beneath.share = beneath.fair(LINKS, needs);
         beneath
     }
 
-    fn ends(&self) -> [usize; KINDS.len()] {
-        self.lists.each_ref().map(|list| list.pairs.len())
+    /// Links that one list may have.
+    pub(super) fn share(&self) -> usize { self.share }
+
+    /// The use cases beneath `case` that have `thing`.
+    pub(super) fn owners(
+        &self,
+        case: &NamedNode,
+        kind: Kind,
+        thing: &NamedNode,
+    ) -> impl Iterator<Item = &'a NamedNode> {
+        self.part(case, kind)
+            .into_iter()
+            .flat_map(move |(index, part)| {
+                let list = &self.lists[index];
+                list.owners(thing, &part.range)
+                    .iter()
+                    .map(|place| list.pairs[*place].0)
+            })
     }
 
     /// The most links one list may have, so that all have `links` at most:
     /// short lists are complete before a long one gets more.
-    fn fair(&self, links: usize) -> usize {
+    fn fair(
+        &self,
+        links: usize,
+        others: impl IntoIterator<Item = usize>,
+    ) -> usize {
         // Each row links its thing and the use cases that have it, and that
         // of a story its personas: never more than there are of each.
         let mut needs: Vec<usize> = self
@@ -283,6 +150,7 @@ impl<'a> Beneath<'a> {
                     },
                 )
             })
+            .chain(others)
             .filter(|need| *need > 0)
             .collect(); // bounded: one for each use case and kind.
         needs.sort_unstable();
@@ -369,55 +237,12 @@ mod tests {
     }
 
     #[test]
-    fn a_part_of_a_list_has_each_thing_once() {
-        let owner = iri("case");
-        let things = ["a", "b", "a", "c", "b", "a", "d"].map(iri);
-        let mut list = List {
-            pairs: things.iter().map(|thing| (&owner, thing)).collect(),
-            ..List::default()
-        };
-        list.index();
-        // bounded: a test.
-        let mut parts = Vec::new();
-        for start in 0..=things.len() {
-            parts.extend((start..=things.len()).map(|end| start..end));
-        }
-        let counted = list.different(&parts);
-        for (part, counted) in parts.iter().zip(counted) {
-            let mut seen: Vec<&NamedNode> = Vec::new();
-            for thing in &things[part.clone()] {
-                if !seen.contains(&thing) {
-                    seen.push(thing);
-                }
-            }
-            assert_eq!(counted, seen.len(), "{part:?}");
-            let mut found = Vec::new();
-            let mut from = part.start;
-            while let Some(place) = list
-                .next(from, part.start)
-                .filter(|place| *place < part.end)
-            {
-                found.push(&things[place]);
-                from = place + 1;
-            }
-            assert_eq!(found, seen, "{part:?}");
-        }
-        assert_eq!(list.owners(&things[0], &(1..6)), [2, 5]);
-        assert!(List::default().different(&[]).is_empty());
-    }
-
-    #[test]
     fn what_a_list_has_no_room_for_is_counted() {
         let [case, one, two] = ["case", "one", "two"].map(iri);
         let things = ["a", "b", "a", "c", "own"].map(iri);
-        let mut list = List {
-            pairs: [&one, &one, &two, &two, &two]
-                .into_iter()
-                .zip(&things)
-                .collect(),
-            ..List::default()
-        };
-        list.index();
+        let list = List::from_pairs(
+            [&one, &one, &two, &two, &two].into_iter().zip(&things),
+        );
         let mut beneath = Beneath {
             parts: BTreeMap::from([(&case, {
                 let mut parts: [Part; KINDS.len()] = Default::default();
@@ -458,7 +283,7 @@ mod tests {
                     .collect(),
                 ..Beneath::default()
             };
-            beneath.fair(links)
+            beneath.fair(links, [])
         };
         assert_eq!(share(&[10, 20], 60), usize::MAX);
         assert_eq!(share(&[10, 20, 200], 160), 100);

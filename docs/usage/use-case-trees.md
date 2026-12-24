@@ -220,9 +220,43 @@ first. Those of the use cases beneath it follow, with the use cases that have
 them; what the use case has itself is not listed again. The number in the rail
 counts only its own.
 
-One page lists at most 500 things from beneath. All these lists of a website
+One page lists at most 500 things from beneath, and fewer when the page is
+full. All these lists of a website
 together have at most 32,768 links: short lists are complete, and only the
 longest are cut. The page says how many things it leaves out.
+
+#### How outcomes, personas and stories stand
+
+The numbers beside an outcome or a persona are of the stories of this use case
+and of those beneath it. A story that several of them have counts once.
+
+| Section | What each row says |
+| --- | --- |
+| Outcomes | who states it: this use case, its stories, the use cases beneath or the stories beneath; how far it is; the number of stories that contribute to it, and of the personas and data elements of these |
+| Personas | who names it, in the same words; its stories here, and in the whole website; the outcomes of its stories here |
+| Stories | its persona, outcome and state, and the number of its data elements and scenarios |
+
+**How far** an outcome is, is the number of its stories in each state of their
+lifecycle, the furthest state first by its `lifecycle:order`: "2 of 6 Deployed ·
+4 Planned". A story in several states counts in the furthest. "Not stated"
+means that the RDF does not say it, and "No story yet" that no story here
+contributes to the outcome.
+
+Above the stories, checkboxes choose the rows by persona and by stereotype, and
+above the outcomes by who states them and by how far they are. Two choices of
+one kind show the rows that have either; choices of two kinds show the rows that
+have both. They also choose among the rows from the use cases beneath. There are
+none when all rows have the same value. They need JavaScript; without it, the
+whole table shows.
+
+#### Dependencies
+
+A diagram has the use case in the middle. On the left is what it is part of and
+what uses it, and on the right what it consists of, what it uses and its
+stories. Each group has its number and at most nine links; **and N more** leads
+to its table. The tables beneath have the same things with their descriptions,
+and take the place of the diagram on a phone. The number in the rail counts each
+thing once.
 
 #### The tree
 
@@ -243,9 +277,33 @@ A dataset in a scenario is a link to the file that describes it as a
 `dcat:Dataset`, when a use case claims that file and the repository is known.
 
 **Lifecycle** appears with a number of states only when the use case or story
-states its current one. **Quality** counts checks that the
-RDF answers, such as whether each story names a persona or has a query. It is
-not a judgement of the content.
+states its current one.
+
+#### Quality
+
+The quality of a use case is one score: the percentage in the rail. It is the
+mean of two shares, over the use case and everything beneath it in the tree:
+
+| Share | What is counted |
+| --- | --- |
+| Described | of each use case: a stereotype, a description, an outcome, a persona, and contents, which are stories or smaller use cases; of each story: a persona, an outcome, a stereotype, a state, an implementation and data elements |
+| Tested | stories that have a scenario |
+
+- A share with nothing to count is left out of the mean, and the page says so.
+- A story that several use cases have counts once. A use case with several
+  parents counts beneath the first one.
+- An implementation, data elements and a scenario come after planning. They are
+  asked only of a story whose state is in a later `lifecycle:phase` than the
+  first one of its lifecycle, by `lifecycle:order`, and of a story that states
+  no lifecycle. The page counts the stories that are not asked.
+- Only what is complete has 100%, and only what has nothing has 0%.
+
+The page then has the use cases directly beneath, the lowest score first, and
+each check with its question, its number and the first twelve things that miss
+it. The score counts what the RDF states. It is not a judgement of the content,
+and GraphArch does not run scenarios. The quality of a story is a list of checks
+of that story alone. A story is not asked for a description: its persona, label
+and outcome describe it.
 
 A page you wrote yourself keeps its address. When `persona/analyst.md` is in
 the project, the persona Analyst is published at another address, such as
@@ -268,7 +326,9 @@ whole tree, each use case with its stereotype, its number of stories and a
 short description, and a link to its page on the website. The description is
 the plain one, the subtitle, or the first paragraph of the Markdown one,
 whichever comes first and says something. The page that lists the files of
-the use case dataset is on the website only as well.
+the use case dataset is on the website only as well. Of a deep tree the PDF
+indents 16 levels; a use case further down names its level. The sidebar of the
+website goes 64 levels down.
 
 The links lead to the website's address when the project states it, and
 otherwise to the pages beside the PDF.

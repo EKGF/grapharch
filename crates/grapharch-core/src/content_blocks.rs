@@ -59,6 +59,32 @@ pub enum Boundary {
     /// with one [`OUTLINE_LEVEL`] per level it is beneath the top. Renderers
     /// that draw no outline show the cell with that indentation.
     Outline,
+    /// How something stands: a share in bold, the sentences that say of what,
+    /// and a list of the groups it is the mean of. Code spans that are a
+    /// [`Measure`](crate::measure::Measure) are bars with their text.
+    Score,
+    /// Questions about many things, as a nested list like that of
+    /// [`Self::Relations`]: beneath each question its measure, which is a bar
+    /// with its text, and what does not meet it.
+    Checks,
+    /// Markdown tables of one list. Code spans that are measures are bars
+    /// with their text, emphasized text is one of the values of its column,
+    /// and bold text is a note beneath the rest of its cell. A website lets
+    /// readers choose the rows by the values of the `filters`; without its
+    /// script, and elsewhere, all rows are there.
+    Listing {
+        /// Headings of columns, which a table may leave out.
+        // bounded: a table has eight columns at most.
+        filters: Vec<String>,
+    },
+    /// What is around one thing: a list of groups that lead to it, the thing
+    /// in bold, and a list of groups that it leads to. Each group has a name
+    /// in bold, its size as a code span, and a list of links. Renderers that
+    /// draw nothing show the lists.
+    Surroundings {
+        /// What it shows, for readers who cannot see it.
+        label: String,
+    },
     /// One table cell; the Markdown up to its end boundary is its content.
     Cell,
     End,
@@ -158,10 +184,19 @@ impl Boundary {
                     "invalid table figure caption or label"
                 )
             },
-            Self::Tree { label } => {
+            Self::Tree { label } | Self::Surroundings { label } => {
                 ensure!(
                     !label.trim().is_empty() && label.len() <= 2048,
-                    "invalid tree label"
+                    "invalid diagram label"
+                )
+            },
+            Self::Listing { filters } => {
+                ensure!(
+                    filters.len() <= 8 &&
+                        filters.iter().all(|filter| {
+                            !filter.trim().is_empty() && filter.len() <= 128
+                        }),
+                    "a list has at most eight filters, each a heading"
                 )
             },
             Self::Table { columns } => {
@@ -236,8 +271,25 @@ impl Stack {
     pub fn in_badges(&self) -> bool {
         matches!(
             self.0.last(),
-            Some(Boundary::Badges | Boundary::Relations)
+            Some(
+                Boundary::Badges |
+                    Boundary::Relations |
+                    Boundary::Surroundings { .. }
+            )
         )
+    }
+
+    /// Whether code spans in the innermost open container are measures.
+    pub fn in_measures(&self) -> bool {
+        matches!(
+            self.0.last(),
+            Some(Boundary::Score | Boundary::Checks | Boundary::Listing { .. })
+        )
+    }
+
+    /// Whether the innermost open container is a list with values.
+    pub fn in_listing(&self) -> bool {
+        matches!(self.0.last(), Some(Boundary::Listing { .. }))
     }
 
     /// Whether the innermost open container is an outline.

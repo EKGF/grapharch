@@ -130,8 +130,8 @@ node tests/browser/run.cjs tests/browser/overview.js http://127.0.0.1:8000/uc/ar
 ```
 
 The runner takes several addresses, prints one line for each, and fails when a
-check does. Every check of a page of a use case (`overview.js`, `page-rail.js`
-and `use-case-table.js`) goes through all widths and both colour schemes itself.
+check does. Every check of a page of a use case (`overview.js`, `page-rail.js`,
+`sections.js` and `use-case-table.js`) goes through all widths and both colour schemes itself.
 Run it in each theme that the change can affect.
 
 ## Work safely with other contributors

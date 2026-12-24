@@ -44,6 +44,7 @@ pub mod limits;
 pub mod markdown;
 pub mod markdown_escape;
 pub mod markdown_outline;
+pub mod measure;
 pub mod mermaid;
 pub mod namespace;
 pub mod native_html;

@@ -14,6 +14,11 @@ use {
 /// Characters of a printed description.
 const LONGEST: usize = 240;
 
+/// Levels of the printed tree that are indented. Those beneath are as far as
+/// the last of these and name their level, because a line needs some width
+/// and Typst reads only so many lists in each other.
+const LEVELS: usize = 16;
+
 /// The use cases of a website, for readers of its PDF.
 pub(super) struct PrintedUseCases<'a> {
     pub(super) facts: &'a Facts,
@@ -49,11 +54,14 @@ impl PrintedUseCases<'_> {
     }
 
     fn entry(&self, depth: usize, case: &UseCase) -> String {
-        let indent = "    ".repeat(depth);
+        let indent = "    ".repeat(depth.min(LEVELS - 1));
         let mut entry = format!(
             "{indent}- **{}**",
             link(&case.object.title, self.route, &case.object.route)
         );
+        if depth >= LEVELS {
+            entry.push_str(&format!(" · level {}", depth + 1));
+        }
         if let Some(stereotype) = &case.object.badge {
             entry.push_str(&format!(" · {}", cell(stereotype)));
         }

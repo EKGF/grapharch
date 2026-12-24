@@ -1,0 +1,35 @@
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix outcome: <https://ekgf.org/ontology/outcome#> .
+@prefix prof: <http://www.w3.org/ns/dx/prof/> .
+@prefix story: <https://ekgf.org/ontology/story#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix h: <https://harbour.example/id/> .
+
+h:pilotage a uc:UseCase ;
+  uc:hasStereoType h:stereotype-area ;
+  annotation:slug "pilotage" ; rdfs:label "Pilotage" ;
+  rdfs:comment "Brings vessels in and out with a pilot on board." ;
+  uc:partOf h:operations ; uc:usedIn h:customs ;
+  outcome:hasOutcome h:safe-passage ;
+  dct:conformsTo h:pilotage-profile .
+h:pilotage-profile a prof:Profile ; rdfs:label "Pilotage profile" ;
+  rdfs:comment "How pilotage data is described in this harbour." .
+
+h:change-booking a story:Story ;
+  annotation:slug "change-booking" ; rdfs:label "Change a booking" ;
+  rdfs:comment "Moves a pilot to another time." ;
+  story:hasStereoType h:command ;
+  story:partOfUseCase h:pilotage ; uc:usedIn h:boarding ;
+  story:playedBy h:ships-agent ;
+  story:contributesTo h:safe-passage ;
+  story:hasInputConcept [ a story:StoryInput ; concept:hasConcept h:boarding-time ] ;
+  story:implementedBy h:change-booking-workflow .
+h:change-booking-workflow a story:WorkflowImplementation ;
+  rdfs:label "Change a booking, by hand" .
+
+h:night a uc:UseCase ;
+  annotation:slug "night" ; rdfs:label "Night pilotage" ;
+  uc:partOf h:pilotage , h:planning .

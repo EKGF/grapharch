@@ -141,8 +141,8 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         "Datasets 0",
         "Ownership 2",
         "Profiles 0",
-        "Dependencies 1",
-        "Quality 3/9",
+        "Dependencies 5",
+        "Quality 21%",
     ]);
     assert_eq!(
         texts(&berths, ".page-rail a[aria-current=page]"),
@@ -209,7 +209,7 @@ async fn use_case_folders_become_one_dataset_and_a_page_per_use_case()
         "Query 1",
         "Dependencies 1",
         "Files 2",
-        "Quality 5/5",
+        "Quality 4/4",
     ]);
     // The trail names the use case once.
     let trail = texts(&story, ".breadcrumbs a, .breadcrumbs > span");

@@ -8,10 +8,10 @@ use {
             implementations,
             outcomes,
             requirement,
-            states,
         },
         issues::Issues,
         kind::{Kind, Part},
+        lifecycle::states,
         model::Story,
         object::{Object, ObjectBody},
         quality::Quality,
@@ -137,9 +137,7 @@ impl ObjectBody for StoryBody<'_> {
             Part::Query => self.query(body, route),
             Part::Dependencies => self.dependencies(body, route),
             Part::Files => files(site, body, self.files().into_iter()),
-            Part::Quality => {
-                quality(site, body, &self.quality, "The story", route)
-            },
+            Part::Quality => quality(body, &self.quality),
             _ => self.overview(body, route, issues),
         }
     }

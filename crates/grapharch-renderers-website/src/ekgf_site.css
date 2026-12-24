@@ -209,7 +209,7 @@ html[data-color-scheme="dark"] .ekgf-site .repository-header .repository-topbar>
 }
 
 /* Dark colour scheme. */
-html[data-color-scheme="dark"] .ekgf-site{--ink:#e4e4e7;--muted:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#8c9eff;--paper:#09090b;background:#09090b;color:#e4e4e7}
+html[data-color-scheme="dark"] .ekgf-site{--ink:#e4e4e7;--muted:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#8c9eff;--paper:#09090b;--chrome:#18181b;background:#09090b;color:#e4e4e7}
 html[data-color-scheme="dark"] .ekgf-site :is(.repository-header,.site-footer){background:#09090b}
 html[data-color-scheme="dark"] [data-page-frame="marketing"].ekgf-site main>article{color:#e4e4e7cc}
 html[data-color-scheme="dark"] [data-page-frame="marketing"].ekgf-site .project-card{background:#09090b}

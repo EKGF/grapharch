@@ -6,10 +6,12 @@ use {
 };
 #[derive(Default)]
 pub struct Containers {
-    stack:    Stack,
-    pub tabs: bool,
+    stack:       Stack,
+    pub tabs:    bool,
+    /// Whether a list has rows to choose from.
+    pub filters: bool,
     // bounded: one entry per open table, at most the 16-container nesting.
-    tables:   Vec<TableCells>,
+    tables:      Vec<TableCells>,
 }
 /// Cell progress of one open table, which closes only on a complete row.
 struct TableCells {
@@ -62,6 +64,12 @@ impl Containers {
     /// Whether the innermost open container is a table whose rows are a tree.
     pub fn in_outline(&self) -> bool { self.stack.in_outline() }
 
+    /// Whether code spans in the innermost open container are measures.
+    pub fn in_measures(&self) -> bool { self.stack.in_measures() }
+
+    /// Whether the innermost open container is a list with values.
+    pub fn in_listing(&self) -> bool { self.stack.in_listing() }
+
     pub fn html(&mut self, source: &str) -> Result<String> {
         let value = Boundary::parse(source)?;
         let end = matches!(value, Boundary::End);
@@ -79,6 +87,10 @@ impl Containers {
                 Boundary::Tree { .. } |
                 Boundary::Badges |
                 Boundary::Relations |
+                Boundary::Score |
+                Boundary::Checks |
+                Boundary::Listing { .. } |
+                Boundary::Surroundings { .. } |
                 Boundary::Outline => "</div>\n".into(),
                 Boundary::Sentence => "</blockquote>\n".into(),
                 Boundary::Cell => {
@@ -151,6 +163,27 @@ impl Containers {
                 Boundary::Badges => "<div class=\"ga-badges\">\n".into(),
                 Boundary::Relations => "<div class=\"ga-relations\">\n".into(),
                 Boundary::Outline => "<div class=\"ga-outline\">\n".into(),
+                Boundary::Score => "<div class=\"ga-score\">\n".into(),
+                Boundary::Checks => {
+                    "<div class=\"ga-relations ga-checks\">\n".into()
+                },
+                Boundary::Listing { filters } if filters.is_empty() => {
+                    "<div class=\"ga-listing\">\n".into()
+                },
+                Boundary::Listing { filters } => {
+                    self.filters = true;
+                    format!(
+                        "<div class=\"ga-listing\" data-filters=\"{}\">\n",
+                        escape(&serde_json::to_string(&filters)?)
+                    )
+                },
+                Boundary::Surroundings { label } => {
+                    format!(
+                        "<div class=\"ga-surroundings\" role=\"group\" \
+                         aria-label=\"{}\">\n",
+                        escape(&label)
+                    )
+                },
                 Boundary::Sentence => {
                     "<blockquote class=\"ga-sentence\">\n".into()
                 },
@@ -310,6 +343,10 @@ impl Containers {
                 Boundary::Tree { .. } |
                 Boundary::Badges |
                 Boundary::Relations |
+                Boundary::Score |
+                Boundary::Checks |
+                Boundary::Listing { .. } |
+                Boundary::Surroundings { .. } |
                 Boundary::Outline => String::new(),
                 Boundary::Sentence => {
                     "#block(above: 12pt, below: 16pt, inset: (left: 12pt, y: \
@@ -368,6 +405,7 @@ impl Containers {
     }
 }
 pub const SCRIPT: &str = include_str!("content_blocks.js");
+pub const LISTING_SCRIPT: &str = include_str!("listing.js");
 
 /// Apply only the outer context of the selected contiguous fragment range.
 pub async fn enclosing(

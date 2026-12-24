@@ -84,7 +84,7 @@ struct Position<'a> {
     /// The page itself, or the nearest page above it that is listed.
     // bounded: one page.
     shown: &'a str,
-    // bounded: MAX_DEPTH + 2 pages.
+    // bounded: the pages above one page.
     ancestors: BTreeSet<&'a str>,
 }
 
@@ -122,12 +122,12 @@ impl Chapters {
         active: &str,
         prefix: &str,
     ) -> Result<String> {
-        let mut ancestors = BTreeSet::new(); // bounded: MAX_DEPTH + 2 pages.
+        let mut ancestors = BTreeSet::new(); // bounded: the pages above one page.
         let mut cursor = Some(active);
         while let Some(id) = cursor {
             ensure!(
-                ancestors.len() <= MAX_DEPTH + 1 && ancestors.insert(id),
-                "cycle or excessive chapter navigation depth at {id}"
+                ancestors.insert(id),
+                "the pages above {id} lead back to it"
             );
             cursor = self.pages.get(id).and_then(|p| p.parent.as_deref());
         }
@@ -221,10 +221,6 @@ impl Chapters {
         tree: Tree,
         depth: usize,
     ) -> Result<String> {
-        ensure!(
-            depth <= MAX_DEPTH,
-            "chapter navigation depth exceeded"
-        );
         let page = &self.pages[id];
         let link = SidebarLink {
             id,
@@ -240,7 +236,11 @@ impl Chapters {
             }),
         };
         let open = position.ancestors.contains(id);
-        if !self.children.contains_key(id) || !(tree.whole || open) {
+        // Beneath the last level the pages themselves lead further.
+        if !self.children.contains_key(id) ||
+            !(tree.whole || open) ||
+            depth >= MAX_DEPTH
+        {
             return Ok(link.leaf(prefix))
         }
         let nested = self.beneath(id, position, prefix, tree, depth + 1)?;

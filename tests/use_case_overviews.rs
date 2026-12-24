@@ -496,12 +496,13 @@ async fn the_sentence_an_author_wrote_is_a_description() -> Result<()> {
             &site,
             &format!("story/operations/{slug}/-/quality"),
         );
-        let check = table(&quality)
-            .into_iter()
-            .map(|(row, _)| row.join(" "))
-            .find(|row| row.contains("Is described"))
-            .unwrap();
-        assert_eq!(check.contains("0/1"), *missing, "{slug}: {check}");
+        // Its persona, label and outcome describe it.
+        assert!(
+            table(&quality)
+                .into_iter()
+                .all(|(row, _)| !row.join(" ").contains("described")),
+            "{slug}: the checks"
+        );
         assert_eq!(
             issues.contains(&format!("story \"{label}\" is not described")),
             *missing,
