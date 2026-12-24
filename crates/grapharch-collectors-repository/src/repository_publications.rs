@@ -135,6 +135,10 @@ impl Collector for RepositoryPublications {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let (versions, revision) = self
             .api

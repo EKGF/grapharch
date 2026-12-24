@@ -1,6 +1,6 @@
 //! Bounded reading of .pages.yaml and its directory membership.
 use {
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     grapharch_core::source_discovery::exclusions::{
         EntryKind,
         SourceExclusions,
@@ -85,7 +85,10 @@ impl Directory {
                         )?;
                     let (body, _) = input.authored().await?;
                     super::super::mkdocs::validate_yaml_syntax(&body)?;
-                    let hints = grapharch_core::yaml::from_str::<Hints>(&body)?;
+                    let hints = grapharch_core::yaml::from_str::<Hints>(&body)
+                        .with_context(|| {
+                            format!("navigation hints {source}")
+                        })?;
                     ensure!(
                         !hints.collapse,
                         "collapse: true is not supported; express the desired \

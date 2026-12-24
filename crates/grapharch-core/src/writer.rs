@@ -6,7 +6,7 @@ use {
     super::dataset::{Attempt, Dataset, MAX_CHUNK_BYTES, Stage},
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Quad},
-    std::sync::Arc,
+    std::{path::Path, sync::Arc},
     tokio::{
         sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot},
         task::JoinHandle,
@@ -19,6 +19,7 @@ pub struct GraphWriter {
     sender:     mpsc::Sender<Command>,
     bytes:      Arc<Semaphore>,
     byte_limit: usize,
+    root:       Option<Arc<Path>>,
 }
 
 enum Command {
@@ -83,6 +84,27 @@ pub struct ContributionStream {
 }
 
 impl GraphWriter {
+    /// Name the sources beneath `root` relative to it in the quality issues
+    /// of this writer, so that no publication tells where it was built.
+    pub fn within(mut self, root: &Path) -> Self {
+        self.root = Some(root.into());
+        self
+    }
+
+    /// `text` with every path beneath the root of this writer relative to it.
+    pub(crate) fn relative(&self, text: &str) -> String {
+        match &self.root {
+            Some(root) => {
+                let mut root = root.display().to_string();
+                if !root.ends_with(std::path::MAIN_SEPARATOR) {
+                    root.push(std::path::MAIN_SEPARATOR);
+                }
+                text.replace(&root, "")
+            },
+            None => text.to_owned(),
+        }
+    }
+
     /// Start the embedded backend's serial writer. Both queue count and bytes
     /// are bounded.
     pub fn spawn(
@@ -174,7 +196,10 @@ impl GraphWriter {
             }
             Ok(())
         });
-        Ok((Self { sender, bytes, byte_limit }, handle))
+        Ok((
+            Self { sender, bytes, byte_limit, root: None },
+            handle,
+        ))
     }
 
     /// Persist an error as an output diagnostic and documentation fragment.
@@ -388,6 +413,7 @@ mod tests {
             sender,
             bytes: Arc::new(Semaphore::new(size)),
             byte_limit: size,
+            root: None,
         };
         let mut first = ContributionStream {
             writer:         writer.clone(),

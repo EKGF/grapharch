@@ -334,6 +334,10 @@ impl Collector for UmbrellaSource {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let (base, bytes) = self.location.read().await?;
         let digest = ContentDigest::of(&bytes);

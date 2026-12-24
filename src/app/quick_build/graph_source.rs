@@ -59,6 +59,13 @@ impl Collector for GraphSource {
         }
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        match self {
+            Self::Rdf(file) => file.role(),
+            Self::Owl(file) => file.role(),
+        }
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         match self {
             Self::Rdf(file) => file.produce(output).await,

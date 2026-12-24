@@ -98,7 +98,13 @@ pub mod writer;
 pub mod yaml;
 
 pub use {
-    collector::{Collector, SourceIdentity, collect_all},
+    collector::{
+        Collector,
+        SourceIdentity,
+        SourceRole,
+        UnreadableSource,
+        collect_all,
+    },
     generated_markdown::{GeneratedMarkdown, GeneratedPage},
     image_asset::ImageAsset,
     limits::{

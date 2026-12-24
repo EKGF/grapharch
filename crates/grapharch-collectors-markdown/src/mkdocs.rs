@@ -82,6 +82,10 @@ impl Collector for MkDocs {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         ensure!(
             async_fs_io::metadata(&self.path).await?.len() <= 128 * 1024,

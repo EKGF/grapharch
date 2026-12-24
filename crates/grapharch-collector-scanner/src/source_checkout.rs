@@ -51,6 +51,10 @@ impl Collector for SourceCheckout {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let mut fields: Vec<(NamedNode, Term)> = vec![
             // bounded: four fixed fields.

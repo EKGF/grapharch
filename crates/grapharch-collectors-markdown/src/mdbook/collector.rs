@@ -109,6 +109,10 @@ impl Collector for MdBook {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let body = Self::read(&self.path, MAX_CONFIG_BYTES).await?;
         let config = BookConfig::parse(&body)?;

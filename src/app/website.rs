@@ -220,6 +220,7 @@ pub(crate) async fn collect_with_configuration(
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
+    let writer = writer.within(&source);
     let result = async {
         configuration.collector.collect(&writer).await?;
         let view = RevisionView::new(
