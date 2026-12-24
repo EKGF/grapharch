@@ -311,6 +311,10 @@ documentor can put the same property on a selected fragment to redirect an old
 page address to that fragment's heading. The original content identity and
 navigation placement remain independent of these addresses.
 
+A former address that cannot belong to this website, such as a full URL or one
+that starts with `../`, is left out with a `route-alias-invalid` quality issue.
+The page itself is published.
+
 Each alias produces a small static HTML redirect with a visible continuation
 link, so it works on GitHub Pages without server routing rules. Browser redirects
 preserve incoming query parameters and fragment identifiers; otherwise a fragment

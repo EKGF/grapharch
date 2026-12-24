@@ -149,7 +149,8 @@ async fn dictionary_source_and_skos_meanings_survive_source_deletion()
     Ok(())
 }
 #[tokio::test]
-async fn malformed_conflicting_and_oversized_dictionaries_fail() -> Result<()> {
+async fn malformed_and_oversized_dictionaries_are_left_out_and_reported()
+-> Result<()> {
     let cases = [
         (b"ordinary prose".to_vec(), "line 1"),
         (vec![0xff], "UTF-8"),
@@ -176,20 +177,28 @@ async fn malformed_conflicting_and_oversized_dictionaries_fail() -> Result<()> {
     ];
     for (body, expected) in cases {
         let source = fixture(&body).await?;
-        let error = match website::collect(
+        let built = website::collect(
             source.path(),
             &source.path().join("project.ttl"),
             "urn:p",
             "urn:web",
             2,
         )
-        .await
-        {
-            Ok(_) => panic!("invalid dictionary accepted"),
-            Err(error) => format!("{error:#}"),
-        };
-        assert!(error.contains(expected), "{error}");
-        assert!(error.contains("abbreviations.md"), "{error}");
+        .await?;
+        let archive = source.path().join("graph.nq");
+        built.dataset.export(archive.clone()).await?;
+        let graph = tokio::fs::read_to_string(archive).await?;
+        assert!(
+            graph.lines().any(|line| {
+                line.contains("This source is left out") &&
+                    line.contains(expected)
+            }),
+            "{expected}: {graph}"
+        );
+        assert!(
+            graph.lines().any(|line| line.contains("abbreviations.md")),
+            "{graph}"
+        );
     }
     Ok(())
 }

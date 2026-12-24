@@ -94,8 +94,8 @@ what its name says, costs only itself. It is left out with a `collection-failed`
 error that names the file and the cause, and everything else is published.
 
 What the publication cannot do without still ends the build in every mode: the
-configuration of the site, publication definitions and the records of credited
-people.
+configuration of the site, publication definitions, the pages of an authored
+use-case catalogue and the records of credited people.
 
 ## Large RDF files
 

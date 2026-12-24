@@ -84,11 +84,16 @@ impl Directory {
                             file,
                         )?;
                     let (body, _) = input.authored().await?;
-                    super::super::mkdocs::validate_yaml_syntax(&body)?;
-                    let hints = grapharch_core::yaml::from_str::<Hints>(&body)
-                        .with_context(|| {
-                            format!("navigation hints {source}")
-                        })?;
+                    let hints =
+                        super::super::mkdocs::validate_yaml_syntax(&body)
+                            .and_then(|()| {
+                                Ok(grapharch_core::yaml::from_str::<Hints>(
+                                    &body,
+                                )?)
+                            })
+                            .with_context(|| {
+                                format!("navigation hints {source}")
+                            })?;
                     ensure!(
                         !hints.collapse,
                         "collapse: true is not supported; express the desired \
