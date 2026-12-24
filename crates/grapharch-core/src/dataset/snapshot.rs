@@ -103,7 +103,12 @@ impl Dataset {
     }
 
     async fn snapshot_matching(&self, filter: String) -> Result<NamedNode> {
-        self.run(move |store| {
+        let dataset = self.clone();
+        // The capture and the snapshot name contributions; they change none.
+        self.observe(move |store| {
+            if let Some(snapshot) = dataset.settled.snapshot(&filter) {
+                return Ok(snapshot);
+            }
             // A staging snapshot is captured by one transactional update.
             let capture = NamedNode::new(format!(
                 "urn:grapharch:capture:{}",
@@ -154,6 +159,9 @@ impl Dataset {
                 )
                 .as_str(),
             )?;
+            if dataset.is_exclusive() {
+                dataset.settled.pinned(filter, revision.clone());
+            }
             Ok(revision)
         })
         .await

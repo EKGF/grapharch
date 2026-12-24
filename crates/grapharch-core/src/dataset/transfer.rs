@@ -69,6 +69,7 @@ impl Dataset {
                     }
                     Ok(())
                 })?;
+                dataset.visibility.clear();
                 Ok(())
             })
         })

@@ -78,6 +78,7 @@ pub mod source_walk;
 pub mod sparql;
 pub mod specs;
 pub mod stable_route;
+pub mod stage_clock;
 pub mod subject_limit;
 pub mod svg_css;
 pub(crate) mod svg_foreign_object;

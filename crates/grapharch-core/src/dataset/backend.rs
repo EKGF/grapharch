@@ -232,6 +232,50 @@ impl Transaction<'_, '_> {
         }
     }
 
+    /// Remove every value of the `cleared` properties in `graph`, then state
+    /// `stated`: one update at a remote store, index operations here.
+    pub(super) fn restate(
+        &mut self,
+        graph: NamedNodeRef<'_>,
+        cleared: &[(NamedNodeRef<'_>, NamedNodeRef<'_>)],
+        stated: &[Quad],
+    ) -> io::Result<()> {
+        if let Self::Remote(session) = self {
+            let mut update = String::new();
+            for (subject, predicate) in cleared {
+                let pattern =
+                    format!("GRAPH {graph} {{ {subject} {predicate} ?old }}");
+                update.push_str(&format!(
+                    "DELETE {{ {pattern} }} WHERE {{ {pattern} }} ; "
+                ));
+            }
+            update.push_str("INSERT DATA {");
+            for quad in stated {
+                update.push(' ');
+                update.push_str(&remote::quad_pattern(quad.as_ref()));
+            }
+            update.push_str(" }");
+            return session.update(&update);
+        }
+        for (subject, predicate) in cleared {
+            let old = self
+                .quads_for_pattern(
+                    Some((*subject).into()),
+                    Some(*predicate),
+                    None,
+                    Some(graph.into()),
+                )
+                .collect::<io::Result<Vec<_>>>()?; // bounded: the few values of one control property.
+            for quad in old {
+                self.remove(quad.as_ref())?;
+            }
+        }
+        for quad in stated {
+            self.insert(quad.as_ref())?;
+        }
+        Ok(())
+    }
+
     pub fn contains(&self, quad: QuadRef<'_>) -> io::Result<bool> {
         match self {
             Self::Embedded(s) => s.contains(quad).map_err(error),

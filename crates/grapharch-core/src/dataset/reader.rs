@@ -9,22 +9,39 @@ use {
 
 /// Bounded streaming query results. Dropping the receiver releases a blocked
 /// producer.
-pub struct Rows {
-    receiver: mpsc::Receiver<QuerySolution>,
-    task:     Option<JoinHandle<Result<()>>>,
+pub struct Rows(Source);
+
+enum Source {
+    /// A query that runs while its rows are read.
+    Query {
+        receiver: mpsc::Receiver<QuerySolution>,
+        task:     Option<JoinHandle<Result<()>>>,
+    },
+    /// The few rows of a point read.
+    Ready(std::vec::IntoIter<QuerySolution>),
 }
 
 impl Rows {
     /// Read the next row, propagating parser, evaluator, and producer errors at
     /// EOF.
     pub async fn next(&mut self) -> Result<Option<QuerySolution>> {
-        if let Some(row) = self.receiver.recv().await {
-            return Ok(Some(row));
+        match &mut self.0 {
+            Source::Ready(rows) => Ok(rows.next()),
+            Source::Query { receiver, task } => {
+                if let Some(row) = receiver.recv().await {
+                    return Ok(Some(row));
+                }
+                if let Some(task) = task.take() {
+                    task.await??;
+                }
+                Ok(None)
+            },
         }
-        if let Some(task) = self.task.take() {
-            task.await??;
-        }
-        Ok(None)
+    }
+
+    /// Rows that are already read.
+    pub(super) fn ready(rows: Vec<QuerySolution>) -> Self {
+        Self(Source::Ready(rows.into_iter()))
     }
 }
 
@@ -139,6 +156,8 @@ impl Dataset {
                 anyhow::bail!("expected SELECT query")
             };
             let mut count = 0_usize;
+            // How long the reader of the rows kept this query waiting.
+            let mut waited = std::time::Duration::ZERO;
             for row in rows {
                 count += 1;
                 let row = row?;
@@ -146,20 +165,23 @@ impl Dataset {
                     row.len() <= 32,
                     "query exceeds projected-column limit"
                 );
+                let sending = std::time::Instant::now();
                 if sender.blocking_send(row).is_err() {
                     break;
                 }
+                waited += sending.elapsed();
             }
             tracing::debug!(
                 target: "grapharch::sparql",
-                elapsed_us = started.elapsed().as_micros(),
+                elapsed_us = (started.elapsed() - waited).as_micros(),
+                waited_us = waited.as_micros(),
                 rows = count,
                 %query,
                 "SPARQL SELECT finished"
             );
             Ok(())
         });
-        Ok(Rows { receiver, task: Some(task) })
+        Ok(Rows(Source::Query { receiver, task: Some(task) }))
     }
 }
 
@@ -172,7 +194,7 @@ impl Dataset {
         quad: Quad,
     ) -> Result<bool> {
         let snapshot = snapshot.clone();
-        self.run(move |store| {
+        self.observe(move |store| {
             let original = original_graph(&quad.graph_name);
             let query = format!(
                 "ASK {{ GRAPH {snapshot} {{ ?owner {} ?version }} GRAPH \
@@ -197,7 +219,7 @@ impl Dataset {
     /// Number of distinct active assertions, counting independent
     /// contributions.
     pub async fn active_count(&self) -> Result<u64> {
-        self.run(|store| {
+        self.observe(|store| {
             let query = format!(
                 "SELECT (COUNT(*) AS ?count) WHERE {{ GRAPH <{CONTROL}> {{ \
                  ?owner {} ?version . ?version {} ?attempt . ?physical {} \

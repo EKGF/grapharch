@@ -5,7 +5,7 @@ use {
     crate::namespace::term,
     anyhow::{Result, ensure},
     oxigraph::sparql::QueryResults,
-    oxrdf::{GraphName, Literal, NamedNode},
+    oxrdf::{GraphName, Literal, NamedNode, NamedNodeRef, Quad, Term},
     sha2::{Digest, Sha256},
     std::{
         path::PathBuf,
@@ -16,12 +16,14 @@ use {
 
 mod attempt;
 mod backend;
+mod lookup;
 use backend::BackendStore;
 pub use backend::SparqlStoreConfig;
 mod reader;
 mod reason_guard;
 pub mod reasoning;
 mod repeat_check;
+mod settled;
 mod snapshot;
 pub use reader::Rows;
 mod transfer;
@@ -66,6 +68,9 @@ pub struct Dataset {
     pub(crate) store: Arc<BackendStore>,
     coordination:     Arc<Mutex<()>>,
     reasoning:        reasoning::ReasonStage,
+    point_reads:      lookup::PointReads,
+    visibility:       lookup::Visibility,
+    settled:          settled::Settled,
     /// SELECTs issued, for tests that bound a stage's query count.
     #[cfg(any(test, feature = "select-counter"))]
     pub select_calls: Arc<std::sync::atomic::AtomicUsize>,
@@ -80,6 +85,9 @@ impl Dataset {
             store: Arc::new(BackendStore::memory()?),
             coordination: Arc::new(Mutex::new(())),
             reasoning: reasoning::ReasonStage::default(),
+            point_reads: lookup::PointReads::Memory,
+            visibility: lookup::Visibility::default(),
+            settled: settled::Settled::default(),
         })
     }
 
@@ -91,6 +99,9 @@ impl Dataset {
             select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             coordination: Arc::new(Mutex::new(())),
             reasoning: reasoning::ReasonStage::default(),
+            point_reads: lookup::PointReads::Disk,
+            visibility: lookup::Visibility::default(),
+            settled: settled::Settled::default(),
             store: Arc::new(
                 tokio::task::spawn_blocking(move || BackendStore::open(path))
                     .await??,
@@ -110,6 +121,9 @@ impl Dataset {
             store: Arc::new(BackendStore::Remote(remote)),
             coordination: Arc::new(Mutex::new(())),
             reasoning: reasoning::ReasonStage::default(),
+            point_reads: lookup::PointReads::Query,
+            visibility: lookup::Visibility::default(),
+            settled: settled::Settled::default(),
             #[cfg(any(test, feature = "select-counter"))]
             select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         })
@@ -124,7 +138,29 @@ impl Dataset {
             .await?
     }
 
+    /// [`Self::run`] an operation that changes no contribution, so what was
+    /// settled before it still holds.
+    async fn observe<T: Send + 'static>(
+        &self,
+        operation: impl FnOnce(&BackendStore) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let dataset = self.clone();
+        tokio::task::spawn_blocking(move || dataset.exclusive(operation))
+            .await?
+    }
+
     pub(crate) fn coordinated<T>(
+        &self,
+        operation: impl FnOnce(&BackendStore) -> Result<T>,
+    ) -> Result<T> {
+        self.exclusive(|store| {
+            let result = operation(store);
+            self.settled.wrote();
+            result
+        })
+    }
+
+    fn exclusive<T>(
         &self,
         operation: impl FnOnce(&BackendStore) -> Result<T>,
     ) -> Result<T> {
@@ -184,29 +220,41 @@ impl Dataset {
             "urn:grapharch:attempt:{}",
             Uuid::new_v4()
         ))?;
-        let query = format!(
-            "DELETE {{ GRAPH <{CONTROL}> {{ {owner} {} ?old . {owner} {} \
-             ?failed }} }} INSERT {{ GRAPH <{CONTROL}> {{ {owner} {} \
-             {attempt} . {attempt} {} {version} ; {} {collector} ; {} \
-             {project} ; <https://ekgf.org/ontology/grapharch#stage> {} ; {} {} ; {} {} }} }} WHERE {{ OPTIONAL {{ GRAPH \
-             <{CONTROL}> {{ {owner} {} ?old }} }} OPTIONAL {{ GRAPH \
-             <{CONTROL}> {{ {owner} {} ?failed }} }} }}",
-            term("pending"),
-            term("failed"),
-            term("pending"),
-            term("version"),
-            term("collector"),
-            term("project"),
-            Literal::new_simple_literal(stage.name()),
-            term("source"),
-            Literal::new_simple_literal(source),
-            term("revision"),
-            Literal::new_simple_literal(revision),
-            term("pending"),
-            term("failed")
-        );
+        // bounded: the fixed description of one attempt.
+        let stated = [
+            (&owner, "pending", Term::from(attempt.clone())),
+            (&attempt, "version", version.clone().into()),
+            (&attempt, "collector", collector.into()),
+            (&attempt, "project", project.into()),
+            (
+                &attempt,
+                "stage",
+                Literal::new_simple_literal(stage.name()).into(),
+            ),
+            (
+                &attempt,
+                "source",
+                Literal::new_simple_literal(source).into(),
+            ),
+            (
+                &attempt,
+                "revision",
+                Literal::new_simple_literal(revision).into(),
+            ),
+        ]
+        .map(|(subject, property, value)| control(subject, property, value));
+        let superseded = owner.clone();
         self.run(move |store| {
-            store.update(query.as_str())?;
+            store.transaction::<_, std::io::Error>(|mut transaction| {
+                transaction.restate(
+                    NamedNodeRef::new_unchecked(CONTROL),
+                    &[
+                        (superseded.as_ref(), term("pending").as_ref()),
+                        (superseded.as_ref(), term("failed").as_ref()),
+                    ],
+                    &stated,
+                )
+            })?;
             Ok(())
         })
         .await?;
@@ -259,19 +307,26 @@ impl Dataset {
             stage.name(),
             revision,
         ]);
-        self.run(move |store| {
-            let query = format!(
-                "ASK {{ GRAPH <{CONTROL}> {{ {owner} {} {version} FILTER NOT \
-                 EXISTS {{ {owner} {} ?pending }} FILTER NOT EXISTS {{ \
-                 {owner} {} ?failed }} }} }}",
-                term("head"),
-                term("pending"),
-                term("failed")
-            );
-            match store.query(query.as_str())? {
-                QueryResults::Boolean(value) => Ok(value),
-                _ => anyhow::bail!("expected current-version result"),
+        self.observe(move |store| {
+            if !store.contains(control(&owner, "head", version).as_ref())? {
+                return Ok(false);
             }
+            for unfinished in ["pending", "failed"] {
+                if store
+                    .quads_for_pattern(
+                        Some(owner.as_ref().into()),
+                        Some(term(unfinished).as_ref()),
+                        None,
+                        Some(NamedNodeRef::new_unchecked(CONTROL).into()),
+                    )
+                    .next()
+                    .transpose()?
+                    .is_some()
+                {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
         })
         .await
     }
@@ -280,7 +335,7 @@ impl Dataset {
     /// incomplete or failed.
     pub async fn ensure_ready(&self, project: &str) -> Result<()> {
         let project = NamedNode::new(project)?;
-        self.run(move |store| {
+        self.observe(move |store| {
             let query = format!(
                 "SELECT ?source ?state WHERE {{ GRAPH <{CONTROL}> {{ ?owner \
                  ?state ?attempt . ?attempt {} {project} ; {} ?source . \
@@ -318,6 +373,20 @@ pub fn identity(kind: &str, parts: &[&str]) -> NamedNode {
         "urn:grapharch:{kind}:{}",
         hex::encode(digest.finalize())
     ))
+}
+
+/// One statement of the control graph.
+fn control(
+    subject: &NamedNode,
+    property: &str,
+    value: impl Into<Term>,
+) -> Quad {
+    Quad::new(
+        subject.clone(),
+        term(property),
+        value,
+        NamedNode::new_unchecked(CONTROL),
+    )
 }
 
 pub(crate) fn original_graph(graph: &GraphName) -> Literal {

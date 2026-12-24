@@ -73,6 +73,7 @@ pub(super) async fn plain(
     .await?;
     let target = identity("quick-target", &[project.as_str()]);
     let dataset = Dataset::memory()?;
+    let mut clock = grapharch_core::stage_clock::StageClock::start();
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let writer = writer.within(&inventory.root);
@@ -188,6 +189,7 @@ pub(super) async fn plain(
         inputs.extend(use_cases.collectors(&inventory.root, &project).await?);
         inputs.extend(extra);
         collect_all(inputs, &writer, 4).await?;
+        clock.lap("collect");
         let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
         let title = match overlay
@@ -230,6 +232,7 @@ pub(super) async fn plain(
         )
         .await?;
         collect_all(revisions, &writer, 4).await?;
+        clock.lap("collect-revisions");
         let mut pages = super::rdf_pages::rdf_pages(
             &dataset,
             &writer,
@@ -243,6 +246,7 @@ pub(super) async fn plain(
             limits,
         )
         .await?;
+        clock.lap("document-rdf-pages");
         ensure!(
             pages.documented ||
                 has_code ||
@@ -262,6 +266,7 @@ pub(super) async fn plain(
             });
             home.bind(&dataset, &writer, &project, &profile).await?;
         }
+        clock.lap("document-home");
         let images = grapharch_collectors_image::http_image_collectors_in(
             &dataset,
             project.as_str(),
@@ -271,6 +276,7 @@ pub(super) async fn plain(
         collect_all(images, &writer, 4).await?;
         grapharch_collectors_diagram::fletcher::collect_requested(&dataset, &writer, project.as_str(), &inventory.root).await?;
         grapharch_documentors_diagram::fletcher::document(&dataset, project.as_str(), &writer).await?;
+        clock.lap("collect-images");
         // Each ontology specification is a nested build; see `request.rs`.
         Box::pin(
             super::data_chapter::Ontologies {
@@ -295,6 +301,7 @@ pub(super) async fn plain(
             ),
         )
         .await?;
+        clock.lap("ontology-specifications");
         crate::app::website::document(
             &dataset,
             &writer,
@@ -303,6 +310,7 @@ pub(super) async fn plain(
         )
         .await?;
         pages.limits.settle(&dataset, &writer, &project).await?;
+        clock.lap("document");
         crate::app::website::place(
             &dataset,
             &writer,
@@ -310,12 +318,16 @@ pub(super) async fn plain(
             target.as_str(),
         )
         .await?;
+        clock.lap("place");
         let revision = Assembler::new(dataset.clone())
             .assemble(project.as_str())
             .await?;
-        TargetPlanner::new(dataset.clone(), revision)
+        clock.lap("assemble");
+        let plan = TargetPlanner::new(dataset.clone(), revision)
             .resolve(project.as_str(), &target, &writer)
-            .await
+            .await?;
+        clock.lap("resolve");
+        Ok(plan)
     }
     .await;
     drop(writer);

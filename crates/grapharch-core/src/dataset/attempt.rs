@@ -5,13 +5,14 @@ use {
         MAX_CHUNK_BYTES,
         MAX_CHUNK_QUADS,
         backend::Transaction,
+        control,
         identity,
         original_graph,
     },
     crate::namespace::term,
     anyhow::{Result, ensure},
     oxigraph::sparql::QueryResults,
-    oxrdf::{NamedNode, Quad},
+    oxrdf::{GraphName, Literal, NamedNode, NamedNodeRef, Quad, QuadRef},
     std::io,
 };
 
@@ -58,45 +59,52 @@ impl Attempt {
             .run(move |store| {
                 store.transaction::<_, io::Error>(|mut transaction| {
                     attempt.check_pending(&transaction)?;
+                    // The staging graph of the previous quad, usually this
+                    // one's too.
+                    let mut staged: Option<(&GraphName, NamedNode)> = None;
                     for quad in &quads {
-                        let original = original_graph(&quad.graph_name);
-                        let physical = identity("graph", &[
-                            attempt.id.as_str(),
-                            original.value(),
-                        ]);
-                        transaction.insert(
-                            Quad::new(
-                                physical.clone(),
-                                term("attempt"),
-                                attempt.id.clone(),
-                                NamedNode::new_unchecked(CONTROL),
-                            )
-                            .as_ref(),
-                        )?;
-                        transaction.insert(
-                            Quad::new(
-                                physical.clone(),
-                                term("original"),
-                                original,
-                                NamedNode::new_unchecked(CONTROL),
-                            )
-                            .as_ref(),
-                        )?;
-                        transaction.insert(
-                            Quad::new(
-                                quad.subject.clone(),
-                                quad.predicate.clone(),
-                                quad.object.clone(),
-                                physical,
-                            )
-                            .as_ref(),
-                        )?;
+                        let physical = match staged.take() {
+                            Some((graph, physical))
+                                if graph == &quad.graph_name =>
+                            {
+                                physical
+                            },
+                            _ => {
+                                attempt.stage_graph(
+                                    &mut transaction,
+                                    &quad.graph_name,
+                                )?
+                            },
+                        };
+                        transaction.insert(QuadRef::new(
+                            quad.subject.as_ref(),
+                            quad.predicate.as_ref(),
+                            quad.object.as_ref(),
+                            physical.as_ref(),
+                        ))?;
+                        staged = Some((&quad.graph_name, physical));
                     }
                     Ok(())
                 })?;
                 Ok(())
             })
             .await
+    }
+
+    /// Record the private graph that stages this attempt's part of the
+    /// original graph `original`.
+    fn stage_graph(
+        &self,
+        transaction: &mut Transaction<'_, '_>,
+        original: &GraphName,
+    ) -> io::Result<NamedNode> {
+        let original = original_graph(original);
+        let physical = identity("graph", &[self.id.as_str(), original.value()]);
+        transaction
+            .insert(control(&physical, "attempt", self.id.clone()).as_ref())?;
+        transaction
+            .insert(control(&physical, "original", original).as_ref())?;
+        Ok(physical)
     }
 
     fn check_pending(
@@ -139,25 +147,21 @@ impl Attempt {
             .run(move |store| {
                 store.transaction::<_, io::Error>(|mut transaction| {
                     attempt.check_pending(&transaction)?;
-                    let update = format!(
-                        "DELETE {{ GRAPH <{CONTROL}> {{ {} {} ?version ; {} \
-                         ?revision }} }} INSERT {{ GRAPH <{CONTROL}> {{ {} {} \
-                         {version} ; {} {} }} }} WHERE {{ GRAPH <{CONTROL}> \
-                         {{ {} {} ?version ; {} ?revision }} }}",
-                        attempt.id,
-                        term("version"),
-                        term("revision"),
-                        attempt.id,
-                        term("version"),
-                        term("revision"),
-                        oxrdf::Literal::new_simple_literal(&revision),
-                        attempt.id,
-                        term("version"),
-                        term("revision")
-                    );
-                    transaction
-                        .update(update.as_str())
-                        .map_err(io::Error::other)?;
+                    transaction.restate(
+                        NamedNodeRef::new_unchecked(CONTROL),
+                        &[
+                            (attempt.id.as_ref(), term("version").as_ref()),
+                            (attempt.id.as_ref(), term("revision").as_ref()),
+                        ],
+                        &[
+                            control(&attempt.id, "version", version.clone()),
+                            control(
+                                &attempt.id,
+                                "revision",
+                                Literal::new_simple_literal(&revision),
+                            ),
+                        ],
+                    )?;
                     Ok(())
                 })?;
                 Ok(())
@@ -196,42 +200,39 @@ impl Attempt {
                     // one is compared graph by graph with indexed lookups:
                     // a SPARQL set difference rescans every staged graph
                     // per triple, quadratic in the contribution.
-                    if let Some(previous) =
-                        attempt.previous_data(&transaction)? &&
-                        attempt.differs_from(&transaction, &previous)?
+                    let previous = attempt.previous_data(&transaction)?;
+                    if let Some(previous) = &previous &&
+                        attempt.differs_from(&transaction, previous)?
                     {
                         return Err(io::Error::other(
                             "same input revision produced different \
                              contribution content",
                         ));
                     }
-                    let update = format!(
-                        "DELETE {{ GRAPH <{CONTROL}> {{ {} {} ?old . {} {} {} \
-                         }} }} INSERT {{ GRAPH <{CONTROL}> {{ {} {} {} }} }} \
-                         WHERE {{ OPTIONAL {{ GRAPH <{CONTROL}> {{ {} {} ?old \
-                         }} }} }}; INSERT {{ GRAPH <{CONTROL}> {{ {} {} {} }} \
-                         }} WHERE {{ FILTER NOT EXISTS {{ GRAPH <{CONTROL}> \
-                         {{ {} {} ?existing }} }} }}",
-                        attempt.owner,
-                        term("head"),
-                        attempt.owner,
-                        term("pending"),
-                        attempt.id,
-                        attempt.owner,
-                        term("head"),
-                        attempt.version,
-                        attempt.owner,
-                        term("head"),
-                        attempt.version,
-                        term("data"),
-                        attempt.id,
-                        attempt.version,
-                        term("data")
-                    );
-                    transaction
-                        .update(update.as_str())
-                        .map_err(io::Error::other)?;
-                    discard_unreferenced(&mut transaction, &attempt.id)?;
+                    // bounded: the new head and the version's first data.
+                    let mut stated = vec![control(
+                        &attempt.owner,
+                        "head",
+                        attempt.version.clone(),
+                    )];
+                    if previous.is_none() {
+                        stated.push(control(
+                            &attempt.version,
+                            "data",
+                            attempt.id.clone(),
+                        ));
+                    }
+                    transaction.restate(
+                        NamedNodeRef::new_unchecked(CONTROL),
+                        &[
+                            (attempt.owner.as_ref(), term("head").as_ref()),
+                            (attempt.owner.as_ref(), term("pending").as_ref()),
+                        ],
+                        &stated,
+                    )?;
+                    if previous.is_some() {
+                        discard_unreferenced(&mut transaction, &attempt.id)?;
+                    }
                     Ok(())
                 })?;
                 Ok(())

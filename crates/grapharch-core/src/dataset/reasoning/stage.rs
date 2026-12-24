@@ -56,6 +56,21 @@ impl Dataset {
     /// outdated contribution is withdrawn, never reused.
     pub(crate) async fn ensure_reasoned(&self, project: &str) -> Result<()> {
         let _serial = self.reasoning.serial.lock().await;
+        if self.settled.is_reasoned(project) {
+            return Ok(());
+        }
+        let mut clock = crate::stage_clock::StageClock::start();
+        let before = self.settled.writes();
+        self.reason(project).await?;
+        // A run that wrote inference is confirmed by the next one.
+        if self.is_exclusive() && self.settled.writes() == before {
+            self.settled.reasoned(project, before);
+        }
+        clock.lap("reason");
+        Ok(())
+    }
+
+    async fn reason(&self, project: &str) -> Result<()> {
         let project_id = NamedNode::new(project)?;
         // Without subclass assertions or earlier inference there is nothing
         // to reason over, and the engine definitions are not retained.
@@ -148,7 +163,7 @@ impl Dataset {
             term("project"),
             term("collector"),
         );
-        self.run(move |store| {
+        self.observe(move |store| {
             match store.query(&query)? {
                 QueryResults::Boolean(found) => Ok(found),
                 _ => anyhow::bail!("expected inference presence result"),
@@ -177,7 +192,7 @@ impl Dataset {
             oxrdf::Literal::new_simple_literal(selected),
             term("reasonInput"),
         );
-        self.run(move |store| {
+        self.observe(move |store| {
             match store.query(&query)? {
                 QueryResults::Boolean(found) => Ok(found),
                 _ => anyhow::bail!("expected reasoning currency result"),

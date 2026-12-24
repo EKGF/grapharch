@@ -23,6 +23,7 @@ use {
         diagnostics::Diagnostic,
         pdf_name::Edition,
         resolved_plan::ResolvedPlan,
+        stage_clock::StageClock,
         view::RevisionView,
     },
     std::path::{Path, PathBuf},
@@ -211,7 +212,10 @@ impl BuildRequest {
         publisher: &Publisher,
         plan: &ResolvedPlan,
     ) -> Result<Box<Publication>> {
-        match Box::pin(publisher.render(plan, &self.output)).await? {
+        let mut clock = StageClock::start();
+        let outcome = Box::pin(publisher.render(plan, &self.output)).await?;
+        clock.lap("render");
+        match outcome {
             PublishOutcome::Published(publication) => Ok(publication),
             PublishOutcome::Superseded => {
                 bail!("publication was superseded")
@@ -228,6 +232,7 @@ impl BuildRequest {
         graph: &Path,
         publications: impl IntoIterator<Item = &'a Publication>,
     ) -> Result<PathBuf> {
+        let mut clock = StageClock::start();
         let graph = self.output.join(graph);
         dataset.export(graph.clone()).await?;
         for publication in publications {
@@ -239,6 +244,7 @@ impl BuildRequest {
             )
             .await?;
         }
+        clock.lap("export");
         Ok(graph)
     }
 
@@ -248,8 +254,10 @@ impl BuildRequest {
         overlay: Option<SiteOverlay>,
         policy: BuildPolicy,
     ) -> Result<PublishedTarget> {
+        let mut clock = StageClock::start();
         let (dataset, plan, specifications) =
             Box::pin(self.collect_inferred(source, overlay)).await?;
+        clock.lap("plan");
         let publisher = self.publisher(&dataset, policy);
         let publication = self.render(&publisher, &plan).await?;
         let specification_issues = match &specifications {
@@ -311,7 +319,9 @@ impl BuildRequest {
         graph: &Path,
         several: bool,
     ) -> Result<PublishedBuild> {
+        let mut clock = StageClock::start();
         let collected = Box::pin(build.collect(options)).await?;
+        clock.lap("plan");
         let publisher = self.publisher(&collected.dataset, options.policy);
         let mut published = Vec::new(); // bounded: the build's targets.
         let mut failed = collected.failed;
