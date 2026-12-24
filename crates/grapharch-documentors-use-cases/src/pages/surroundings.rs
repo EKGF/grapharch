@@ -2,11 +2,10 @@
 //! tables with the same facts.
 use {
     super::{
-        beneath::MOST,
         body::CaseBody,
         kind::{Kind, Part},
         routes::relative,
-        table::{Column, Table, stated},
+        table::{Column, Room, Table, stated},
         text::{cell, code},
         things::stereotype,
     },
@@ -64,7 +63,7 @@ impl CaseBody<'_> {
                 "surroundings-consists-of",
                 Side::After,
                 Some(Part::Ownership),
-                case.children.iter().collect(),
+                case.consists_of().collect(),
             ),
             self.group_of(
                 "Uses",
@@ -155,8 +154,7 @@ impl CaseBody<'_> {
                 code(&count.to_string())
             )?;
             // One more is not worth a click.
-            let shown = if count > BOXES + 1 { BOXES } else { count }
-                .min(self.shown(group));
+            let shown = if count > BOXES + 1 { BOXES } else { count };
             for iri in &group.things[..shown] {
                 writeln!(body, "    - {}", self.site.name(iri, route))?;
             }
@@ -170,16 +168,6 @@ impl CaseBody<'_> {
             }
         }
         Ok(())
-    }
-
-    /// How many things of a group have a row. What another section lists as
-    /// well has no more links than the lists from beneath.
-    fn shown(&self, group: &Group<'_>) -> usize {
-        let most = match group.listed {
-            Some(_) => self.site.beneath.share().min(MOST),
-            None => usize::MAX,
-        };
-        group.things.len().min(most)
     }
 
     fn group(
@@ -220,14 +208,20 @@ impl CaseBody<'_> {
             ])
         };
         let things = &group.things;
-        let repeated = group.listed.is_some();
-        let most = &things[..self.shown(group)];
-        let shown = table.fill(body, most, repeated, cells)?;
-        if let Some(part) = group.listed.filter(|_| shown < things.len()) {
-            writeln!(
+        let room = match group.listed {
+            Some(_) => Room::Repeated,
+            None => Room::Own,
+        };
+        let shown = table.fill(body, things, room, cells)?;
+        if shown == things.len() {
+            return Ok(());
+        }
+        write!(body, "Not listed here: {}.", things.len() - shown)?;
+        if let Some(part) = group.listed {
+            // That page may be too long for all of them as well.
+            write!(
                 body,
-                "Not listed here: {}. All are in [{}]({}).\n",
-                things.len() - shown,
+                " [{}]({}) lists more.",
                 part.label(),
                 if site.apart(Kind::UseCase) {
                     let object = &self.case.object.route;
@@ -240,6 +234,7 @@ impl CaseBody<'_> {
                 }
             )?;
         }
+        body.push_str("\n\n");
         Ok(())
     }
 }

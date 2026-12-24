@@ -3,7 +3,7 @@
 //! of each use case and story of the website.
 use {
     super::{
-        beneath::MOST,
+        budget,
         contents::{Contents, elements, outcomes},
         facts::Facts,
         kind::Kind,
@@ -12,7 +12,7 @@ use {
         model::{Model, UseCase},
         order::Order,
         quality::{described, implemented},
-        share::{Count, Score},
+        share::{Count, Early, Score},
         things::stereotype,
         vocabulary::{HAS_SCENARIO, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
@@ -20,8 +20,8 @@ use {
     std::{collections::BTreeMap, ops::Range},
 };
 
-/// Things that one question names as not meeting it.
-pub(super) const NAMED: usize = super::site::MAX_NAMED;
+/// Things that one question names at most as not meeting it.
+const NAMED: usize = super::site::MAX_NAMED;
 
 /// Questions that are one part of the score.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +35,8 @@ enum Meets {
     Case(fn(&Facts, &UseCase, &Contents) -> bool),
     Story(fn(&Facts, &NamedNode) -> bool),
     /// Asked only of a story that is not known to be in its first phase.
-    LaterStory(fn(&Facts, &NamedNode) -> bool),
+    /// With what one story and several do that meet it.
+    LaterStory(fn(&Facts, &NamedNode) -> bool, [&'static str; 2]),
 }
 
 /// One question, asked of each use case or of each story.
@@ -49,7 +50,7 @@ pub(super) struct Question {
 impl Question {
     /// Whether it is asked only of stories that are past planning.
     pub(super) fn is_later(&self) -> bool {
-        matches!(self.meets, Meets::LaterStory(_))
+        matches!(self.meets, Meets::LaterStory(..))
     }
 }
 
@@ -88,7 +89,7 @@ pub(super) const QUESTIONS: [Question; 12] = [
         asks:  "Does each have stories, or consist of smaller use cases?",
         group: Group::Described,
         meets: Meets::Case(|_, case, _| {
-            !(case.stories.is_empty() && case.children.is_empty())
+            !case.stories.is_empty() || case.consists_of().next().is_some()
         }),
     },
     Question {
@@ -125,25 +126,32 @@ pub(super) const QUESTIONS: [Question; 12] = [
         name:  "Stories have an implementation",
         asks:  "Does each have a query or a workflow?",
         group: Group::Described,
-        meets: Meets::LaterStory(implemented),
+        meets: Meets::LaterStory(implemented, [
+            "has an implementation",
+            "have an implementation",
+        ]),
     },
     Question {
         name:  "Stories state their data elements",
         asks:  "Does each say what data it takes or returns?",
         group: Group::Described,
-        meets: Meets::LaterStory(|facts, story| {
-            [STORY_INPUT, STORY_OUTPUT]
-                .iter()
-                .any(|property| !elements(facts, story, property).is_empty())
-        }),
+        meets: Meets::LaterStory(
+            |facts, story| {
+                [STORY_INPUT, STORY_OUTPUT].iter().any(|property| {
+                    !elements(facts, story, property).is_empty()
+                })
+            },
+            ["states its data elements", "state their data elements"],
+        ),
     },
     Question {
         name:  "Stories have a scenario",
         asks:  "Does each have an example of what it returns or changes?",
         group: Group::Tested,
-        meets: Meets::LaterStory(|facts, story| {
-            facts.nodes(story, HAS_SCENARIO).next().is_some()
-        }),
+        meets: Meets::LaterStory(
+            |facts, story| facts.nodes(story, HAS_SCENARIO).next().is_some(),
+            ["has a scenario", "have a scenario"],
+        ),
     },
 ];
 
@@ -166,6 +174,11 @@ pub(super) struct Standing<'a> {
     stories:  Vec<usize>,
     later:    Vec<usize>,
     planning: Vec<usize>,
+    /// How many stories meet each question that is asked later, due or not.
+    // bounded: QUESTIONS.
+    already: Vec<Vec<usize>>,
+    /// Things that each question names as not meeting it.
+    named:    usize,
 }
 
 /// How one use case and everything beneath it stand.
@@ -179,6 +192,8 @@ pub(super) struct Tally {
     pub(super) unknown:  usize,
     /// What each of [`QUESTIONS`] found.
     pub(super) counts:   [Count; QUESTIONS.len()],
+    /// How many stories meet each question that is asked later, due or not.
+    already:             [usize; QUESTIONS.len()],
 }
 
 impl Tally {
@@ -188,6 +203,28 @@ impl Tally {
             .zip(self.counts)
             .filter(|(question, _)| question.group == group)
             .fold(Count::default(), |sum, (_, count)| sum + count)
+    }
+
+    /// What the stories already have for the question at `index`, when it is
+    /// asked of none of them yet.
+    pub(super) fn early(&self, index: usize) -> Option<Early> {
+        let Meets::LaterStory(_, does) = QUESTIONS[index].meets else {
+            return None;
+        };
+        (self.stories > 0 && self.counts[index].of == 0).then_some(Early {
+            met: self.already[index],
+            stories: self.stories,
+            known: self.unknown == 0,
+            does,
+        })
+    }
+
+    /// The same for a group in which nothing is asked yet.
+    pub(super) fn early_group(&self, group: Group) -> Option<Early> {
+        (self.group(group).of == 0)
+            .then(|| QUESTIONS.iter().position(|asked| asked.group == group))
+            .flatten()
+            .and_then(|index| self.early(index))
     }
 
     pub(super) fn score(&self) -> Score {
@@ -234,61 +271,53 @@ impl<'a> Standing<'a> {
                     .collect::<Vec<_>>() // bounded: the stories of one use case.
             })
         };
+        let missing: Vec<Missing<'a>> = QUESTIONS
+            .iter()
+            .map(|question| {
+                match question.meets {
+                    Meets::Case(meets) => {
+                        Missing::of(order, |iri| {
+                            (!meets(facts, &model.cases[iri], &contents[iri]))
+                                .then_some(iri)
+                        })
+                    },
+                    Meets::Story(meets) => {
+                        stories(&|story| !meets(facts, story))
+                    },
+                    Meets::LaterStory(meets, _) => {
+                        stories(&|story| {
+                            is_later(story) && !meets(facts, story)
+                        })
+                    },
+                }
+            })
+            .collect(); // bounded: QUESTIONS.
+        let needs = missing
+            .iter()
+            .flat_map(|missing| &missing.totals)
+            .map(|total| total.min(&NAMED));
+        let named = budget::share(budget::MISSING, needs.copied());
         Self {
-            missing:  QUESTIONS
+            named: named.clamp(1, NAMED),
+            missing,
+            already: QUESTIONS
                 .iter()
                 .map(|question| {
                     match question.meets {
-                        Meets::Case(meets) => {
-                            Missing::of(order, |iri| {
-                                (!meets(
-                                    facts,
-                                    &model.cases[iri],
-                                    &contents[iri],
-                                ))
-                                .then_some(iri)
-                            })
+                        Meets::LaterStory(meets, _) => {
+                            stories(&|story| meets(facts, story)).totals
                         },
-                        Meets::Story(meets) => {
-                            stories(&|story| !meets(facts, story))
-                        },
-                        Meets::LaterStory(meets) => {
-                            stories(&|story| {
-                                is_later(story) && !meets(facts, story)
-                            })
-                        },
+                        _ => Vec::new(),
                     }
                 })
                 .collect(), // bounded: QUESTIONS.
-            stories:  stories(&|_| true).totals,
-            later:    stories(&is_later).totals,
+            stories: stories(&|_| true).totals,
+            later: stories(&is_later).totals,
             planning: stories(&|story| {
                 progress.get(story) == Some(&Progress::Planning)
             })
             .totals,
         }
-    }
-
-    /// The links that the lists of each use case need at most: what does not
-    /// meet a question, its direct parts, and these and its stories once more
-    /// where its surroundings are.
-    pub(super) fn needs(&self, model: &Model, order: &Order<'_>) -> Vec<usize> {
-        // bounded: the use cases, for each question and three more.
-        order
-            .cases()
-            .iter()
-            .enumerate()
-            .flat_map(|(at, iri)| {
-                let case = &model.cases[*iri];
-                let parts = case.children.len();
-                self.missing
-                    .iter()
-                    .map(move |missing| missing.totals[at].min(NAMED))
-                    .chain(
-                        [parts, parts, case.stories.len()].map(|n| n.min(MOST)),
-                    )
-            })
-            .collect()
     }
 
     /// How the part of the tree at `part` stands.
@@ -302,11 +331,16 @@ impl<'a> Standing<'a> {
             let of = match question.meets {
                 Meets::Case(_) => cases,
                 Meets::Story(_) => stories,
-                Meets::LaterStory(_) => self.later[at],
+                Meets::LaterStory(..) => self.later[at],
             };
             *count = Count { met: of - missing.totals[at], of };
         }
+        let mut already = [0; QUESTIONS.len()];
+        for (totals, already) in self.already.iter().zip(&mut already) {
+            *already = totals.get(at).copied().unwrap_or(0);
+        }
         Tally {
+            already,
             cases,
             stories,
             planning: self.planning[at],
@@ -315,13 +349,12 @@ impl<'a> Standing<'a> {
         }
     }
 
-    /// The first `most` things that do not meet the question at `question`.
+    /// The first things that do not meet the question at `question`.
     pub(super) fn missing(
         &self,
         question: usize,
         part: &Range<usize>,
-        most: usize,
     ) -> Vec<&'a NamedNode> {
-        self.missing[question].list.first(part, most)
+        self.missing[question].list.first(part, self.named)
     }
 }

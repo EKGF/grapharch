@@ -72,6 +72,7 @@ fn render_content(
                 if grapharch_core::badge::label(dest_url).is_none() &&
                     grapharch_core::anchor::label(dest_url).is_none() &&
                     grapharch_core::temporal::lexical(dest_url).is_none() &&
+                    !grapharch_core::measure::semantic(dest_url) &&
                     grapharch_core::content_blocks::table_reference(dest_url)
                         .is_none()
                 {

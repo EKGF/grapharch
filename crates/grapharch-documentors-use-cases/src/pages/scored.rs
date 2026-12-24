@@ -2,13 +2,12 @@
 //! its parts, and what each question found.
 use {
     super::{
-        beneath::MOST,
         body::CaseBody,
         model::UseCase,
-        share::Count,
-        standing::{Group, NAMED, QUESTIONS, Tally},
-        table::{Column, Table, full},
-        text::code,
+        share::{Count, Early},
+        standing::{Group, QUESTIONS, Tally},
+        table::{Column, Room, Table},
+        text::measure,
     },
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
@@ -35,11 +34,22 @@ fn counted(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-fn measured(count: Count) -> String {
-    if count.of == 0 {
-        NOTHING.to_owned()
-    } else {
-        code(&count.measure().to_string())
+/// What was found, or what is there already when nothing is asked yet.
+fn measured(count: Count, early: Option<Early>) -> String {
+    match early {
+        Some(early) => early.to_string(),
+        None if count.of == 0 => format!("{NOTHING}."),
+        None => measure(&count.measure()),
+    }
+}
+
+/// The same in a table.
+fn in_cell(tally: &Tally, group: Group) -> String {
+    let count = tally.group(group);
+    match tally.early_group(group) {
+        Some(early) => early.cell(),
+        None if count.of == 0 => NOTHING.to_owned(),
+        None => measure(&count.measure()),
     }
 }
 
@@ -58,11 +68,17 @@ impl CaseBody<'_> {
     }
 
     fn score(body: &mut String, tally: &Tally) -> Result<()> {
-        let groups =
-            GROUPS.map(|(group, name, says)| (name, says, tally.group(group)));
+        let groups = GROUPS.map(|(group, name, says)| {
+            (
+                name,
+                says,
+                tally.group(group),
+                tally.early_group(group),
+            )
+        });
         let asked: Vec<&str> = groups
             .iter()
-            .filter(|(_, _, count)| count.of > 0)
+            .filter(|(_, _, count, _)| count.of > 0)
             .map(|(name, ..)| *name)
             .collect(); // bounded: GROUPS.
         let mut over = String::from("this use case");
@@ -81,10 +97,20 @@ impl CaseBody<'_> {
         writeln!(body, "**{}**\n", tally.score().text())?;
         match asked.as_slice() {
             [one] => {
+                let other = if groups.iter().any(|group| group.3.is_some()) {
+                    if tally.unknown == 0 {
+                        "Nothing in the other group is due yet, so it is"
+                    } else {
+                        "Nothing in the other group is known to be due, so it \
+                         is"
+                    }
+                } else {
+                    "The other group has nothing to measure, and is"
+                };
                 writeln!(
                     body,
-                    "The share of *{one}* alone, over {over}. The other group \
-                     has nothing to measure, and is left out.\n"
+                    "The share of *{one}* alone, over {over}. {other} left \
+                     out.\n"
                 )?;
             },
             many => {
@@ -95,12 +121,11 @@ impl CaseBody<'_> {
                 )?;
             },
         }
-        for (name, says, count) in groups {
-            let stop = if count.of == 0 { "." } else { "" };
+        for (name, says, count, early) in groups {
             writeln!(
                 body,
-                "- **{name}** {}{stop} {says}",
-                measured(count)
+                "- **{name}** {} {says}",
+                measured(count, early)
             )?;
         }
         body.push_str(&Boundary::End.markdown()?);
@@ -152,14 +177,13 @@ impl CaseBody<'_> {
         Ok(())
     }
 
-    /// The use cases directly beneath this one, the lowest score first.
+    /// The use cases that this one consists of, the lowest score first.
     fn parts(&self, body: &mut String, route: &str) -> Result<()> {
         let site = self.site;
         // bounded: the use cases.
-        let mut parts: Vec<(&UseCase, Tally)> = self
-            .case
-            .children
-            .iter()
+        let mut parts: Vec<(&UseCase, Tally)> = site
+            .by_title(self.case.consists_of())
+            .into_iter()
             .filter_map(|iri| site.model.cases.get(iri))
             .map(|case| {
                 let part = site.order.part(&case.object.iri);
@@ -169,39 +193,47 @@ impl CaseBody<'_> {
         if parts.is_empty() {
             return Ok(());
         }
-        // The children are by title, which stays the order of equal scores.
+        // They are by title, which stays the order of equal scores.
         parts.sort_by_key(|(_, tally)| tally.score().rank());
-        let shown = parts.len().min(MOST).min(site.beneath.share());
         body.push_str("### Parts, lowest first\n\n");
-        let mut written = 0;
-        if shown > 0 && !full(body) {
-            body.push_str(
-                &Boundary::Listing { filters: Vec::new() }.markdown()?,
-            );
-            written = Table(vec![
-                Some(Column::Text("Use case")),
-                Some(Column::Text("Score")),
-                Some(Column::Text("Described")),
-                Some(Column::Text("Tested")),
+        body.push_str(&Boundary::Listing { filters: Vec::new() }.markdown()?);
+        let written = Table(vec![
+            Some(Column::Text("Use case")),
+            Some(Column::Text("Score")),
+            Some(Column::Text("Described")),
+            Some(Column::Text("Tested")),
+        ])
+        .fill(body, &parts, Room::Repeated, |(case, tally)| {
+            Ok([
+                self.part(case, route),
+                tally.score().measure().map_or_else(
+                    || NOTHING.to_owned(),
+                    |score| measure(&score),
+                ),
+                in_cell(tally, Group::Described),
+                in_cell(tally, Group::Tested),
             ])
-            .repeat(body, &parts[..shown], |(case, tally)| {
-                Ok([
-                    site.name(&case.object.iri, route),
-                    tally.score().measure().map_or_else(
-                        || NOTHING.to_owned(),
-                        |measure| code(&measure.to_string()),
-                    ),
-                    measured(tally.group(Group::Described)),
-                    measured(tally.group(Group::Tested)),
-                ])
-            })?;
-            body.push_str(&Boundary::End.markdown()?);
-        }
+        })?;
+        body.push_str(&Boundary::End.markdown()?);
         let left_out = parts.len() - written;
         if left_out > 0 {
             writeln!(body, "Not listed here: {left_out}.\n")?;
         }
         Ok(())
+    }
+
+    /// The name of a part, and where it counts when that is not here.
+    fn part(&self, part: &UseCase, route: &str) -> String {
+        let name = self.site.name(&part.object.iri, route);
+        match &part.parent {
+            Some(parent) if *parent != self.case.object.iri => {
+                format!(
+                    "{name} **Counts beneath {}**",
+                    self.site.name(parent, route)
+                )
+            },
+            _ => name,
+        }
     }
 
     /// Every question, with what does not meet it.
@@ -228,20 +260,15 @@ impl CaseBody<'_> {
                 } else {
                     ""
                 },
-                measured(count)
+                measured(count, tally.early(index))
             )?;
             let missing = count.of - count.met;
             if missing == 0 {
                 continue;
             }
-            let most = NAMED.min(site.beneath.share());
-            let named = site.standing.missing(index, &part, most);
+            let named = site.standing.missing(index, &part);
             let rest = missing - named.len();
             write!(body, "    - Missing in ")?;
-            if named.is_empty() {
-                writeln!(body, "{missing}")?;
-                continue;
-            }
             body.push_str(&site.names(named, route));
             if rest > 0 {
                 write!(body, " and {rest} more")?;

@@ -183,10 +183,12 @@ pub fn convert(markdown: &Markdown<'_>) -> Result<String> {
                             ));
                             continue;
                         }
-                        if grapharch_core::temporal::lexical(dest_url).is_some()
+                        if grapharch_core::temporal::lexical(dest_url).is_some() ||
+                            grapharch_core::measure::semantic(dest_url)
                         {
                             // The display text renders every lexical
-                            // component of the date or date-time.
+                            // component of the date or date-time, and all
+                            // of a measure.
                             output.push_str("#text[");
                             continue;
                         }

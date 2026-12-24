@@ -1,5 +1,8 @@
 //! Shares of things that meet a question, and the score they make.
-use {grapharch_core::measure::Measure, std::ops::Add};
+use {
+    grapharch_core::measure::Measure,
+    std::{fmt, ops::Add},
+};
 
 /// How many of some things meet what is asked of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -68,6 +71,51 @@ impl Score {
 
     /// Where it comes when the lowest is first.
     pub(super) fn rank(self) -> u8 { self.0.unwrap_or(u8::MAX) }
+}
+
+/// What is there of something that no story has to have yet.
+#[derive(Clone, Copy)]
+pub(super) struct Early {
+    pub(super) met:     usize,
+    pub(super) stories: usize,
+    /// Whether all the stories are known to be in their first phase.
+    pub(super) known:   bool,
+    pub(super) does:    [&'static str; 2],
+}
+
+impl Early {
+    /// The cell of a table.
+    pub(super) fn cell(self) -> String {
+        format!(
+            "{} · {} of {}",
+            if self.known {
+                "Not due yet"
+            } else {
+                "Not known to be due"
+            },
+            self.met,
+            self.stories
+        )
+    }
+}
+
+impl fmt::Display for Early {
+    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { met, stories, known, does: [one, many] } = self;
+        to.write_str(
+            if *known {
+                "None is due yet. "
+            } else {
+                "None is known to be due. "
+            },
+        )?;
+        match (*met, *stories) {
+            (0, _) => write!(to, "No story {one} yet."),
+            (1, 1) => write!(to, "The one story already {one}."),
+            (1, _) => write!(to, "1 of {stories} stories already {one}."),
+            _ => write!(to, "{met} of {stories} stories already {many}."),
+        }
+    }
 }
 
 #[cfg(test)]

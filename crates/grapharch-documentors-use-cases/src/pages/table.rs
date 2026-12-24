@@ -1,6 +1,6 @@
 //! One table of a section, written from the cells of its rows.
 use {
-    super::tables::rows,
+    super::fit::stored,
     anyhow::Result,
     grapharch_core::{limits::FRAGMENT_BYTES, measure::NOT_STATED},
     std::fmt::Write,
@@ -13,12 +13,29 @@ pub(super) enum Column {
     Number(&'static str),
 }
 
-/// How far a page fills up with rows that another page has as well. What
-/// follows needs the rest.
-const ROOM: usize = FRAGMENT_BYTES / 4 * 3;
+/// How far a page fills up with the rows of a table.
+#[derive(Clone, Copy)]
+pub(super) enum Room {
+    /// What no other page lists.
+    Own,
+    /// What another page has as well. What follows needs the rest.
+    Repeated,
+    /// What is beneath a use case, on one page with all that it has itself.
+    Shared,
+}
 
-/// Whether `body` has no room for what another page has as well.
-pub(super) fn full(body: &str) -> bool { body.len() >= ROOM }
+impl Room {
+    const fn bytes(self) -> usize {
+        match self {
+            Self::Own => FRAGMENT_BYTES / 8 * 7,
+            Self::Repeated => FRAGMENT_BYTES / 4 * 3,
+            Self::Shared => FRAGMENT_BYTES / 2,
+        }
+    }
+}
+
+/// Rows that a table has on a page that is full.
+const LEAST: usize = 3;
 
 /// The columns of a table; a cell of one that is `None` is left out.
 // bounded: the columns of one table.
@@ -26,58 +43,34 @@ pub(super) struct Table(pub(super) Vec<Option<Column>>);
 
 impl Table {
     /// Write a row for each of `items`, or for as many as the page has room
-    /// for when they are `repeated`: another page has them as well. Returns
-    /// how many rows there are.
+    /// for, which is less when another page has them as well. Returns how
+    /// many rows there are.
     pub(super) fn fill<T, const CELLS: usize>(
         &self,
         body: &mut String,
         items: &[T],
-        repeated: bool,
-        cells: impl FnMut(&T) -> Result<[String; CELLS]>,
-    ) -> Result<usize> {
-        if repeated {
-            return self.repeat(body, items, cells);
-        }
-        self.write(body, items, cells)?;
-        Ok(items.len())
-    }
-
-    /// Write rows as [`Self::write`] does while the page has room for what
-    /// another page has as well. Returns how many there are.
-    pub(super) fn repeat<T, const CELLS: usize>(
-        &self,
-        body: &mut String,
-        items: &[T],
+        room: Room,
         mut cells: impl FnMut(&T) -> Result<[String; CELLS]>,
     ) -> Result<usize> {
-        if items.is_empty() || full(body) {
+        if items.is_empty() {
             return Ok(0);
         }
         self.head(body)?;
+        let room = room.bytes();
+        let mut taken = stored(body);
         let mut written = 0;
         for item in items {
-            if full(body) {
+            let start = body.len();
+            self.row(body, cells(item)?)?;
+            taken += stored(&body[start..]);
+            if taken > room && written >= LEAST {
+                body.truncate(start);
                 break;
             }
-            self.row(body, cells(item)?)?;
             written += 1;
         }
         body.push('\n');
         Ok(written)
-    }
-
-    /// Write one row for each of `items`, whose cells are in the order of
-    /// the columns.
-    fn write<T, const CELLS: usize>(
-        &self,
-        body: &mut String,
-        items: &[T],
-        mut cells: impl FnMut(&T) -> Result<[String; CELLS]>,
-    ) -> Result<()> {
-        self.head(body)?;
-        rows(body, items, |body, item| {
-            self.row(body, cells(item)?)
-        })
     }
 
     fn head(&self, body: &mut String) -> Result<()> {
@@ -125,20 +118,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn what_another_page_has_stops_where_the_page_is_full() -> Result<()> {
+    fn a_table_stops_where_the_page_is_full() -> Result<()> {
         let table = Table(vec![Some(Column::Text("Use case"))]);
         let items = vec!["x".repeat(1000); 400];
         let cells = |item: &String| Ok([item.clone()]);
         let mut body = String::new();
-        let written = table.fill(&mut body, &items, true, cells)?;
+        let written = table.fill(&mut body, &items, Room::Repeated, cells)?;
         assert!((150..200).contains(&written), "{written}");
-        assert!(body.len() < ROOM + 2000);
-        // A full page does not get the head of a table without rows.
+        assert!(body.len() <= Room::Repeated.bytes() + 1);
+        // What only this page has takes more room.
+        let written = table.fill(&mut body, &items, Room::Own, cells)?;
+        assert!((20..40).contains(&written), "{written}");
+        assert!(body.len() <= Room::Own.bytes() + 1);
+        // No table is empty, and none is without rows.
+        assert_eq!(
+            table.fill(&mut body, &items, Room::Repeated, cells)?,
+            LEAST
+        );
         let before = body.clone();
-        assert_eq!(table.fill(&mut body, &items, true, cells)?, 0);
+        assert_eq!(table.fill(&mut body, &[], Room::Own, cells)?, 0);
         assert_eq!(body, before);
-        // What only this page has is there all the same.
-        assert_eq!(table.fill(&mut body, &items, false, cells)?, 400);
         Ok(())
     }
 }

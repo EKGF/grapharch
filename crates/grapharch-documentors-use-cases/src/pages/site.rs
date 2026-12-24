@@ -16,7 +16,14 @@ use {
         standing::Standing,
         text::{LinkTargets, cell},
         things::Things,
-        vocabulary::{COMPANION, DATASET, DEFINED_IN, FILE_PATH, WORKFLOW},
+        vocabulary::{
+            COMPANION,
+            DATASET,
+            DEFINED_IN,
+            FILE_PATH,
+            STORY_PERSONA,
+            WORKFLOW,
+        },
     },
     anyhow::Result,
     grapharch_core::{
@@ -118,7 +125,9 @@ impl<'a> Site<'a> {
         };
         let order = Order::new(model);
         let standing = Standing::new(facts, model, contents, &order);
-        let needs = standing.needs(model, &order);
+        let beneath = Beneath::new(model, contents, &order, |kind, thing| {
+            Self::linked(facts, kind, thing)
+        });
         Ok(Self {
             facts,
             model,
@@ -130,7 +139,7 @@ impl<'a> Site<'a> {
             origins,
             root: list(ROOT),
             elements: list(evidence::INDEX_ROUTE),
-            beneath: Beneath::new(model, contents, &order, needs),
+            beneath,
             reach_outcomes: Reach::of(&order, contents, |contents| {
                 &contents.outcomes
             }),
@@ -142,6 +151,19 @@ impl<'a> Site<'a> {
             together: BTreeSet::new(),
             left_out: BTreeSet::new(),
         })
+    }
+
+    /// What the row of a thing from beneath links with it and its use cases.
+    pub(super) fn linked(
+        facts: &'a Facts,
+        kind: Kind,
+        thing: &NamedNode,
+    ) -> Vec<&'a NamedNode> {
+        if kind != Kind::Story {
+            return Vec::new();
+        }
+        // bounded: MAX_NAMED.
+        facts.nodes(thing, STORY_PERSONA).take(MAX_NAMED).collect()
     }
 
     /// Give the things that `layout` has room for their pages, and lead the

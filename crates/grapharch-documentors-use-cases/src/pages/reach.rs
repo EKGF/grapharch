@@ -4,11 +4,12 @@ use {
     super::{
         contents::{Contents, Stated, elements, outcomes},
         facts::Facts,
-        lifecycle::{current_states, order},
+        lifecycle::{can_be_deployed, current_states, order},
         order::Order,
-        vocabulary::{STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
+        text::{cell, measure, values},
+        vocabulary::{DEPLOYED, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
-    grapharch_core::measure::{Measure, NOT_STATED},
+    grapharch_core::measure::{Measure, NOT_STATED, Values},
     oxrdf::NamedNode,
     std::{
         cmp::Reverse,
@@ -101,46 +102,121 @@ impl Through<'_> {
         if self.0.is_empty() {
             return Far::NoStory;
         }
-        // Each story counts once, in the last of its states.
+        // Each story counts once, in the last of its states, and first of
+        // those of a lifecycle in which things are deployed.
         let mut states: BTreeMap<String, (Option<i64>, usize)> =
             BTreeMap::new(); // bounded: the declared states.
-        let mut unstated = 0;
+        let (mut deployed, mut unstated, mut deployable) = (0, 0, false);
         for story in &self.0 {
             let last = current_states(facts, story)
                 .into_iter()
-                .map(|state| (order(facts, state), Reverse(facts.title(state))))
+                .map(|state| {
+                    (
+                        can_be_deployed(facts, state),
+                        order(facts, state),
+                        Reverse(facts.title(state)),
+                        state,
+                    )
+                })
                 .max();
-            match last {
-                Some((order, Reverse(title))) => {
-                    let (known, count) = states.entry(title).or_default();
-                    *known = order.max(*known);
-                    *count += 1;
-                },
-                None => unstated += 1,
+            let Some((can, order, Reverse(title), state)) = last else {
+                unstated += 1;
+                continue;
+            };
+            deployable |= can;
+            if state.as_str() == DEPLOYED {
+                deployed += 1;
+                continue;
             }
-        }
-        if states.is_empty() {
-            return Far::NotStated;
+            let (known, count) = states.entry(title).or_default();
+            *known = order.max(*known);
+            *count += 1;
         }
         let mut states: Vec<_> = states.into_iter().collect(); // bounded: the declared states.
         // The furthest first; a state that has no place comes after.
         states.sort_by_key(|(_, (order, _))| Reverse(*order));
-        Measure::parts(
-            states
-                .into_iter()
-                .map(|(title, (_, count))| (title, count))
-                .chain(
-                    (unstated > 0).then(|| (NOT_STATED.to_owned(), unstated)),
-                ),
-        )
-        .map_or(Far::NotStated, Far::States)
+        // bounded: the declared states.
+        let states: Vec<(String, usize)> = states
+            .into_iter()
+            .map(|(title, (_, count))| (title, count))
+            .collect();
+        Far::States {
+            deployed: deployable.then_some(deployed),
+            states,
+            unstated,
+        }
     }
 }
 
 /// How far something is, as far as its stories say.
 pub(super) enum Far {
     NoStory,
-    /// No story says in which state it is.
-    NotStated,
-    States(Measure),
+    States {
+        /// How many are deployed; `None` when no state of theirs is of a
+        /// lifecycle in which things are.
+        deployed: Option<usize>,
+        /// The other states, the furthest first.
+        // bounded: the declared states.
+        states: Vec<(String, usize)>,
+        /// Stories that do not say in which state they are.
+        unstated: usize,
+    },
+}
+
+impl Far {
+    /// The cell of a list, with its values for the filter.
+    pub(super) fn cell(self) -> String {
+        let (words, found) = match self {
+            Self::NoStory => {
+                (None, Values {
+                    none: Some("No story yet".to_owned()),
+                    ..Values::default()
+                })
+            },
+            Self::States { deployed, states, unstated } => {
+                let is_deployed = deployed.is_some_and(|count| count > 0);
+                let found = Values {
+                    values: is_deployed
+                        .then(|| "Deployed".to_owned())
+                        .into_iter()
+                        .chain(states.iter().map(|(title, _)| title.clone()))
+                        .collect(), // bounded: the declared states.
+                    none:   (unstated > 0).then(|| NOT_STATED.to_owned()),
+                };
+                (Self::words(deployed, states, unstated), found)
+            },
+        };
+        // Without a state there is only what the filter says as well.
+        let words = words.or_else(|| found.none.clone()).unwrap_or_default();
+        format!("{words}{}", values(&found))
+    }
+
+    /// The states in words: a bar when things can be deployed. `None` when
+    /// no story says its state.
+    fn words(
+        deployed: Option<usize>,
+        states: Vec<(String, usize)>,
+        unstated: usize,
+    ) -> Option<String> {
+        if let Some(count) = deployed {
+            let first = ("deployed".to_owned(), count);
+            let all = [first].into_iter().chain(states);
+            return Measure::parts(all, unstated).map(|all| measure(&all));
+        }
+        if states.is_empty() {
+            return None;
+        }
+        let Some(Measure::Counts { parts, .. }) =
+            Measure::parts(states, unstated)
+        else {
+            return None;
+        };
+        Some(
+            parts
+                .iter()
+                .map(|part| format!("*{} {}*", part.count, cell(&part.label)))
+                .collect::<Vec<_>>() // bounded: the parts of one measure.
+                .join(" · "),
+        )
+    }
 }

@@ -61,7 +61,7 @@ impl ObjectBody for CaseBody<'_> {
             Part::Ownership => {
                 return Entry::counted(
                     part,
-                    self.case.children.len() + contents.sets.len(),
+                    self.case.consists_of().count() + contents.sets.len(),
                 )
                 .shown(true);
             },
@@ -82,9 +82,9 @@ impl ObjectBody for CaseBody<'_> {
         let contents = self.contents;
         match part {
             Part::Lifecycle => lifecycle(self.site, body, &contents.states),
-            Part::Outcomes => self.listed(body, Kind::Outcome, route),
-            Part::Personas => self.listed(body, Kind::Persona, route),
-            Part::Stories => self.listed(body, Kind::Story, route),
+            Part::Outcomes => self.listed(body, Kind::Outcome, route, issues),
+            Part::Personas => self.listed(body, Kind::Persona, route, issues),
+            Part::Stories => self.listed(body, Kind::Story, route, issues),
             Part::Scenarios => self.scenarios(body, route),
             Part::DataElements => {
                 self.elements(body, route)?;
@@ -208,14 +208,6 @@ impl CaseBody<'_> {
         }
         let found = self.found(kind);
         body.push_str("### From the use cases beneath it\n\n");
-        if found.rows.is_empty() {
-            writeln!(
-                body,
-                "They have {}. Each of them lists its own.\n",
-                found.more
-            )?;
-            return Ok(());
-        }
         body.push_str(
             "| Data element | Use case | Description |\n| --- | --- | --- |\n",
         );
@@ -252,13 +244,14 @@ impl CaseBody<'_> {
         );
         path.push(format!("**{}**", cell(&self.case.object.title)));
         writeln!(body, "### Path\n\n{}\n", path.join(" › "))?;
-        if !self.case.children.is_empty() {
+        let parts = self.site.by_title(self.case.consists_of());
+        if !parts.is_empty() {
             body.push_str(
                 "### Use cases it consists of\n\n| Use case | Stereotype | \
                  Stories |\n| --- | --- | ---: |\n",
             );
-            rows(body, &self.case.children, |body, iri| {
-                if let Some(child) = self.site.model.cases.get(iri) {
+            rows(body, &parts, |body, iri| {
+                if let Some(child) = self.site.model.cases.get(*iri) {
                     writeln!(
                         body,
                         "| {} | {} | {} |",

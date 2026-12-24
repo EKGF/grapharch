@@ -1,83 +1,18 @@
 //! The section pages of a use case say how it stands: its score, what
 //! surrounds it, and how far its outcomes, personas and stories are.
+#[path = "support/page_words.rs"]
+mod page_words;
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
 
 use {
     anyhow::Result,
-    scraper::{ElementRef, Html, Selector},
-    site_fixture::{
-        Built,
-        build_prepared,
-        copy,
-        harbour,
-        page,
-        prepare,
-        texts,
-    },
-    std::path::Path,
+    page_words::{all, cell, pilotage, rail, words},
+    scraper::{Html, Selector},
+    site_fixture::{harbour, page, texts},
 };
 
 const PILOTAGE: &str = "uc/area/pilotage";
-
-/// The harbour with the files of `use-case-sections`.
-async fn pilotage() -> Result<Built> {
-    let (root, source) = prepare("use-cases")?;
-    let more = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/chapters/use-case-sections");
-    for folder in ["operations", "reference"] {
-        copy(&more.join(folder), &source.join(folder));
-    }
-    build_prepared(root, source).await
-}
-
-fn words(node: ElementRef<'_>) -> String {
-    node.text()
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn all(html: &Html, selector: &str) -> Vec<String> {
-    html.select(&Selector::parse(selector).unwrap())
-        .map(words)
-        .collect()
-}
-
-/// The cells of the row that starts with `name`, by the heading of each.
-fn row(html: &Html, name: &str) -> Vec<(String, String)> {
-    let cells = Selector::parse("td").unwrap();
-    for table in html.select(&Selector::parse("main table").unwrap()) {
-        let heads = table
-            .select(&Selector::parse("th").unwrap())
-            .map(words)
-            .collect::<Vec<_>>();
-        for row in table.select(&Selector::parse("tbody tr").unwrap()) {
-            let row: Vec<String> = row.select(&cells).map(words).collect();
-            if row.first().is_some_and(|first| first.starts_with(name)) {
-                return heads.into_iter().zip(row).collect();
-            }
-        }
-    }
-    panic!("no row {name}: {:?}", texts(html, "main table"));
-}
-
-/// The cell of the row `name` beneath `head`.
-fn cell(html: &Html, name: &str, head: &str) -> String {
-    row(html, name)
-        .into_iter()
-        .find(|(of, _)| of == head)
-        .unwrap_or_else(|| panic!("no column {head}"))
-        .1
-}
-
-fn rail(html: &Html, part: &str) -> String {
-    all(html, ".page-rail li")
-        .into_iter()
-        .find_map(|entry| Some(entry.strip_prefix(part)?.trim().to_owned()))
-        .unwrap()
-}
 
 /// What the check `name` found and what misses it.
 fn check(html: &Html, name: &str) -> (String, Vec<String>) {
@@ -182,7 +117,7 @@ async fn an_outcome_says_who_states_it_and_how_far_it_is() -> Result<()> {
     let safe = |head| cell(&outcomes, "Safe passage", head);
     assert_eq!(
         safe("How far"),
-        "1 of 3 Deployed · 1 Planned · 1 Not stated"
+        "1 of 3 deployed · 1 Planned · 1 Not stated"
     );
     assert_eq!(
         (
@@ -208,7 +143,7 @@ async fn an_outcome_says_who_states_it_and_how_far_it_is() -> Result<()> {
     );
     assert_eq!(
         cell(&outcomes, "Pilots on time", "How far"),
-        "1 of 2 Deployed · 1 In progress"
+        "1 of 2 deployed · 1 In progress"
     );
     // No state at all.
     let berths = page(&site, "uc/service/planning/-/outcomes");
@@ -278,15 +213,6 @@ async fn all_rows_and_no_controls_show_without_a_script() -> Result<()> {
     );
     let tables = Selector::parse("table").unwrap();
     assert_eq!(filters[0].select(&tables).count(), 2);
-    let outcomes = page(&site, &format!("{PILOTAGE}/-/outcomes"));
-    let states = Selector::parse(".ga-listing [data-value]").unwrap();
-    let values: Vec<_> = outcomes
-        .select(&states)
-        .filter_map(|value| value.value().attr("data-value"))
-        .collect();
-    for value in ["Deployed", "Not stated", "No story yet", "This use case"] {
-        assert!(values.contains(&value), "{value}: {values:?}");
-    }
     Ok(())
 }
 

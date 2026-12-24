@@ -1,3 +1,4 @@
+@prefix ci: <https://ekgf.org/lifecycle/continuous-improvement#> .
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
 @prefix data-element: <https://ekgf.org/ontology/data-element#> .
@@ -19,7 +20,7 @@ h:boarding a uc:UseCase ;
 h:book-pilot a story:Story ;
   annotation:slug "book-pilot" ; rdfs:label "Book a pilot" ;
   rdfs:comment "Reserves a pilot for a vessel." ;
-  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState h:deployed ] ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deployed ] ;
   story:hasStereoType h:command ;
   story:partOfUseCase h:boarding ;
   story:playedBy h:pilot-planner ;
@@ -39,7 +40,7 @@ h:book-pilot-sparql a impl:SELECT ; rdfs:label "Book a pilot, in SPARQL" ;
 h:on-duty a story:Story ;
   annotation:slug "on-duty" ; rdfs:label "See who is on duty" ;
   rdfs:comment "Lists the pilots of a day." ;
-  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState h:in-progress ] ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:InProgress ] ;
   story:hasStereoType h:question ;
   story:partOfUseCase h:boarding ;
   story:playedBy h:pilot-planner ;
@@ -48,6 +49,6 @@ h:on-duty a story:Story ;
 h:warn-fog a story:Story ;
   annotation:slug "warn-fog" ; rdfs:label "Warn about fog" ;
   rdfs:comment "Tells pilots when they cannot board." ;
-  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState h:planned ] ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Planned ] ;
   story:partOfUseCase h:boarding ;
   story:contributesTo h:safe-passage .

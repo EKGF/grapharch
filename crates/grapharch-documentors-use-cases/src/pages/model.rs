@@ -37,11 +37,20 @@ pub(super) struct UseCase {
     pub(super) also_in:  Vec<NamedNode>,
     // bounded: MAX_CASES, by title.
     pub(super) children: Vec<NamedNode>,
+    /// Use cases that say they are part of it as well, and are beneath
+    /// another in the tree.
+    // bounded: MAX_CASES, by title.
+    pub(super) also_has: Vec<NamedNode>,
     // bounded: MAX_STORIES, by title.
     pub(super) stories:  Vec<NamedNode>,
 }
 
 impl UseCase {
+    /// All that say they are part of it, whatever their place in the tree.
+    pub(super) fn consists_of(&self) -> impl Iterator<Item = &NamedNode> {
+        self.children.iter().chain(&self.also_has)
+    }
+
     /// The last segment of its route, which names it in the addresses of
     /// what belongs to it.
     pub(super) fn segment(&self) -> &str {
@@ -244,6 +253,7 @@ impl Model {
             parent,
             also_in,
             children: Vec::new(),
+            also_has: Vec::new(),
             stories: Vec::new(),
         }
     }
@@ -330,6 +340,11 @@ impl Model {
             .collect(); // bounded: MAX_CASES.
         ordered.sort();
         for (_, iri, parent) in ordered {
+            for other in self.cases[&iri].also_in.clone() {
+                if let Some(other) = self.cases.get_mut(&other) {
+                    other.also_has.push(iri.clone());
+                }
+            }
             match parent.and_then(|parent| self.cases.get_mut(&parent)) {
                 Some(parent) => parent.children.push(iri),
                 None => self.roots.push(iri),
