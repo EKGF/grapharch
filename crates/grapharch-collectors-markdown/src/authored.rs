@@ -622,10 +622,33 @@ impl Collector for MarkdownFile {
                 self.1.as_deref(),
                 &described,
                 self.6.as_deref(),
+                &grapharch_collectors_image::markdown_images::AuthoredPage {
+                    file:   match &self.1 {
+                        Some(root) => {
+                            grapharch_core::page::source_path(
+                                root,
+                                &input.path,
+                            )?
+                        },
+                        None => {
+                            input
+                                .path
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .into_owned()
+                        },
+                    },
+                    source: &source,
+                },
             )
             .await?;
             if !images.is_empty() {
-                revision = format!("markdown-http-images-v1:{revision}");
+                // Whether an image file exists is observed input too.
+                revision = format!(
+                    "markdown-images-v2:{}:{revision}",
+                    digest(&images)
+                );
             }
             metadata.extend(images);
         }
@@ -644,20 +667,8 @@ impl Collector for MarkdownFile {
                     &files,
                     matches!(self.9, Some(RepositoryInput::Readme)),
                 )?;
-            let digest = references.iter().fold(
-                <sha2::Sha256 as sha2::Digest>::new(),
-                |mut hash, quad| {
-                    sha2::Digest::update(
-                        &mut hash,
-                        quad.to_string().as_bytes(),
-                    );
-                    hash
-                },
-            );
-            revision = format!(
-                "references-v1:{}:{revision}",
-                hex::encode(sha2::Digest::finalize(digest))
-            );
+            revision =
+                format!("references-v1:{}:{revision}", digest(&references));
             metadata.extend(references);
         }
         let mut quads = input.description(
@@ -673,6 +684,16 @@ impl Collector for MarkdownFile {
         }
         Ok(revision)
     }
+}
+
+/// The digest of observed statements, for a source revision.
+fn digest(quads: &[oxrdf::Quad]) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    for quad in quads {
+        hash.update(quad.to_string().as_bytes());
+    }
+    hex::encode(hash.finalize())
 }
 
 #[async_trait]

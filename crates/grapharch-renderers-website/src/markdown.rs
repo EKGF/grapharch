@@ -2,8 +2,10 @@ use {
     super::catalog::{Catalog, Page},
     anyhow::{Result, ensure},
     grapharch_core::{
+        diagnostics::SourceLocation,
         markdown::heading_ids::HeadingIds,
         reference::ReferenceClassifier,
+        unresolved_image::UnresolvedImage,
     },
     pulldown_cmark::{Event, Tag, TagEnd},
 };
@@ -104,13 +106,11 @@ fn render_content(
                 let hints =
                     grapharch_core::image_hints::ImageHints::parse(title)?;
                 let key = (page.id.as_str().into(), dest_url.to_string());
-                let (_, remote, id) =
-                    catalog.references.get(&key).ok_or_else(|| {
-                        anyhow::anyhow!(
-                            "image is not retained in the publication KG: \
-                             {dest_url}"
-                        )
-                    })?;
+                let Some((_, remote, id)) = catalog.references.get(&key) else {
+                    // The page's collector reported why it has no asset.
+                    unlinked.push(index);
+                    continue;
+                };
                 if id.is_none() &&
                     url::Url::parse(remote).is_ok_and(|url| {
                         grapharch_core::reference::is_badge(&url)
@@ -122,9 +122,17 @@ fn render_content(
                 let id = id
                     .as_ref()
                     .ok_or_else(|| anyhow::anyhow!("image asset is missing"))?;
-                let asset = catalog.pages.get(id).ok_or_else(|| {
-                    anyhow::anyhow!("image asset is not selected: {dest_url}")
-                })?;
+                let Some(asset) = catalog.pages.get(id) else {
+                    // The image's collector reported the file; this names
+                    // the page that shows it.
+                    catalog.issues.report(
+                        UnresolvedImage::NotPublished
+                            .issue(dest_url)
+                            .at(SourceLocation::file(&page.source)),
+                    )?;
+                    unlinked.push(index);
+                    continue;
+                };
                 let projection = if hints.interactive_svg {
                     ensure!(
                         catalog.presentations.contains(&key),

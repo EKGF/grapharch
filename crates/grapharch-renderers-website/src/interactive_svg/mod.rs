@@ -37,6 +37,11 @@ pub(super) async fn prepare(
             .ok_or_else(|| {
                 anyhow::anyhow!("interactive image has no retained asset")
             })?;
+        if !catalog.pages.contains_key(asset) {
+            // Not published; the page shows its alternative text and
+            // reports it.
+            continue;
+        }
         selected.insert(asset.clone());
         ensure!(
             selected.len() <= super::budget::PROJECTIONS,

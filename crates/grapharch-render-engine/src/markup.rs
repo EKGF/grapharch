@@ -151,13 +151,13 @@ impl<'a> Markdown<'a> {
                         }
                         end += 1;
                     }
-                    ensure!(
-                        !alt.trim().is_empty() && alt.len() <= 1024,
-                        "Markdown image alternative text must be nonempty and \
-                         at most 1024 bytes"
-                    );
-                    match plan.images.image(fragment, dest_url)? {
+                    match plan.images.image(fragment, dest_url) {
                         Some(path) => {
+                            ensure!(
+                                !alt.trim().is_empty() && alt.len() <= 1024,
+                                "Markdown image alternative text must be \
+                                 nonempty and at most 1024 bytes"
+                            );
                             let path = path.to_owned();
                             if let Event::Start(Tag::Image {
                                 dest_url, ..
@@ -186,10 +186,13 @@ impl<'a> Markdown<'a> {
                             external_images.push((index..=end, alt));
                         },
                         None => {
-                            bail!(
-                                "Markdown image reference has no retained \
-                                 image bytes: {dest_url}"
-                            )
+                            // Collection reported why it is not published.
+                            tracing::warn!(
+                                code = "image-unresolved",
+                                "image {dest_url} is not published; its \
+                                 alternative text is shown instead"
+                            );
+                            external_images.push((index..=end, alt));
                         },
                     }
                 },

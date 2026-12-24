@@ -116,6 +116,12 @@ ga:ImageDarkVariantMissing a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "image-dark-variant-missing" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:ImageUnresolved a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Image not shown"@en ;
+    rdfs:comment "A page shows an image that cannot be published, for example because its file does not exist, is outside the documentation or is not an SVG, PNG or JPEG image. The page shows the image's alternative text or caption instead."@en ;
+    skos:notation "image-unresolved" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:InvalidChapterDeclaration a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Invalid chapter declaration"@en ;
     rdfs:comment "A chapter or one of its sections is not declared completely or correctly, for example without a label, route, order or the path of its pages."@en ;
@@ -667,6 +673,7 @@ ga:SourceReading a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     skos:member
         ga:CollectionFailed ,
         ga:ImageDarkVariantMissing ,
+        ga:ImageUnresolved ,
         ga:InvalidImageSkipped ,
         ga:InvalidOwlFileSkipped ,
         ga:InvalidRdfFileSkipped ,

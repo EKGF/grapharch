@@ -54,8 +54,10 @@ A local website source tree can keep illustrations beside its canonical Markdown
 The website collector discovers SVG, PNG, and JPEG files beneath the documentation
 root and retains them as bounded binary assets. Relative Markdown image paths
 resolve from the Markdown file's directory; their canonical paths must stay
-inside that root. Missing files, paths escaping the root, query strings, and
-fragment identifiers fail explicitly. The same source file can supply website
+inside that root. An image that cannot be published, such as a missing file, a
+path escaping the root, one with a query string or fragment identifier, or an
+unsupported format, does not stop the build: the page shows its alternative
+text, and an `image-unresolved` quality issue names the page. The same source file can supply website
 and PDF profiles, including selected section fragments, without fetching an
 absolute production URL. Rendering reads the validated bytes from the pinned KG.
 

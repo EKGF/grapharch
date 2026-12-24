@@ -10,6 +10,7 @@ use {
         diagnostics::{Diagnostic, Severity, SourceLocation},
         image_assets::MAX_IMAGE_BYTES,
         svg_css::LenientStyles,
+        unresolved_image::UnresolvedImage,
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
@@ -109,6 +110,30 @@ impl LocalImageFile {
             anyhow::anyhow!("invalid local Markdown image path")
         })?;
         Ok((async_fs_io::canonicalize(root).await?, path))
+    }
+
+    /// Why [`Self::reference`] refuses `destination`, without the paths of
+    /// the build machine that its error names.
+    pub(crate) async fn refusal(
+        root: Option<&Path>,
+        source: &Path,
+        destination: &str,
+    ) -> UnresolvedImage {
+        match Self::reference_path(root, source, destination).await {
+            Ok((root, path)) => Self::refusal_of(&root, &path).await,
+            Err(_) => UnresolvedImage::Outside,
+        }
+    }
+
+    /// Why [`Self::new`] refuses the file at `path` beneath `root`.
+    pub async fn refusal_of(root: &Path, path: &Path) -> UnresolvedImage {
+        let Ok(path) = async_fs_io::canonicalize(path).await else {
+            return UnresolvedImage::Missing;
+        };
+        match async_fs_io::canonicalize(root).await {
+            Ok(root) if path.starts_with(&root) => UnresolvedImage::Unsupported,
+            _ => UnresolvedImage::Outside,
+        }
     }
 
     /// Retain the image as a configured collector use's declared asset.

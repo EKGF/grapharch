@@ -168,3 +168,124 @@ async fn a_website_and_its_family_figure_publish_one_shared_image_file()
     }
     Ok(())
 }
+
+/// `grapharch build` of a repository that declares a paginated specification
+/// and a PDF of its family, whose chapter has one authored figure.
+struct FigureBuild {
+    root:   tempfile::TempDir,
+    stderr: String,
+}
+
+impl FigureBuild {
+    /// Build with `image` as the figure's image file, or without one.
+    async fn run(image: Option<&str>) -> Result<Self> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        repository(&source)?;
+        let file = source.join("publication/site/figures/idea.svg");
+        match image {
+            Some(image) => std::fs::write(&file, image)?,
+            None => std::fs::remove_file(&file)?,
+        }
+        std::fs::write(
+            source.join("publication/grapharch.ttl"),
+            PROJECT.replace(
+                "ga:SpecificationRenderer",
+                "ga:SpecificationPagesRenderer",
+            ) + PDF,
+        )?;
+        std::fs::write(source.join("README.md"), "# Figures\n\nProse.\n")?;
+        let result =
+            tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+                .args(["build", "--offline", "--output"])
+                .arg(root.path().join("output"))
+                .arg(&source)
+                .output()
+                .await?;
+        let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
+        assert!(result.status.success(), "{stderr}");
+        assert!(root.path().join("output/site/index.html").is_file());
+        Ok(Self { root, stderr })
+    }
+
+    /// The published page of the ontology's chapter.
+    fn chapter(&self) -> Result<String> {
+        let specs = self.root.path().join("output/site/spec");
+        for entry in walkdir(&specs)? {
+            if entry.ends_with("example/index.html") {
+                return Ok(std::fs::read_to_string(entry)?);
+            }
+        }
+        anyhow::bail!("no chapter page beneath {}", specs.display())
+    }
+}
+
+fn walkdir(root: &Path) -> Result<Vec<std::path::PathBuf>> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(root)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            files.extend(walkdir(&path)?);
+        } else {
+            files.push(path);
+        }
+    }
+    Ok(files)
+}
+
+const PDF: &str = r#"
+<urn:example:project> ga:target <urn:example:pdf> .
+<urn:example:pdf> a ga:Target; dct:title "Figure family"; dct:description "A repository-backed example.";
+ <http://www.w3.org/2000/01/rdf-schema#comment> "Documentation preview.";
+ ga:scope <urn:example:scope>; ga:profile <urn:example:profile>; ga:renderer ga:TypstRenderer ; ga:documentType ga:SpecificationDocument ; ga:slug "book"; ga:destination "site/pdf";
+ ga:thisVersion <https://example.org/book.pdf>; ga:latestVersion <https://example.org/book.pdf>;
+ ga:license <https://creativecommons.org/publicdomain/zero/1.0/>; ga:publicationStatus "Draft";
+ ga:publicationDate "2026-10-25"^^<http://www.w3.org/2001/XMLSchema#date>; ga:publisher <urn:example:authority> .
+"#;
+
+#[tokio::test]
+async fn a_build_shows_the_figures_of_its_paginated_specification() -> Result<()>
+{
+    let build = FigureBuild::run(Some(IMAGE)).await?;
+    let chapter = build.chapter()?;
+    assert!(
+        chapter.contains("<figure class=\"ga-figure\"><img ") &&
+            chapter
+                .contains("<figcaption>One illustrated idea.</figcaption>"),
+        "{chapter}"
+    );
+    assert!(
+        !build.stderr.contains("image-unresolved"),
+        "{}",
+        build.stderr
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_figure_without_a_usable_image_keeps_its_caption_and_the_site()
+-> Result<()> {
+    let unsafe_image =
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>"#;
+    for image in [None, Some(unsafe_image)] {
+        let build = FigureBuild::run(image).await?;
+        let chapter = build.chapter()?;
+        assert!(
+            chapter.contains("One illustrated idea."),
+            "{chapter}"
+        );
+        assert!(
+            !chapter.contains("<img src=\"figure-1"),
+            "{chapter}"
+        );
+        assert!(
+            build.stderr.lines().any(|issue| {
+                issue.contains("image-unresolved") &&
+                    issue.contains("https://example.org/ontology#")
+            }),
+            "the issue names the ontology's chapter: {}",
+            build.stderr
+        );
+    }
+    Ok(())
+}

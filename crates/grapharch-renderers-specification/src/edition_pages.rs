@@ -4,7 +4,11 @@ use {
     super::pages,
     anyhow::Result,
     grapharch_core::{dataset::Dataset, resolved_plan::ResolvedPlan},
-    grapharch_render_engine::{model::Plan, page_route::PageRoute},
+    grapharch_render_engine::{
+        collected_images::Images,
+        model::Plan,
+        page_route::PageRoute,
+    },
     oxrdf::NamedNode,
 };
 
@@ -38,7 +42,7 @@ pub async fn edition_outline(
     plan: ResolvedPlan,
     paginated: bool,
 ) -> Result<EditionOutline> {
-    let plan = Plan::read(dataset, plan).await?;
+    let mut plan = Plan::read(dataset, plan).await?;
     let mut rows = plan
         .dataset
         .select(format!(
@@ -64,6 +68,9 @@ pub async fn edition_outline(
             ontology,
         });
     }
+    // The outline renders the pages' Markdown, whose images only this index
+    // resolves; a plan is read without it.
+    plan.images = Images::read(&plan).await?;
     let catalog = pages::catalog(&plan).await?;
     let mut pages = Vec::new(); // bounded: the specification page budget.
     for page in catalog
