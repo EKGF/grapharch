@@ -360,3 +360,26 @@ h:flow a uc:UseCase ; rdfs:label \"Flow\" ; uc:partOf h:ebb .\n",
     assert!(missing.len() <= 12, "{missing:?}");
     Ok(())
 }
+
+#[tokio::test]
+async fn a_long_chain_of_use_cases_has_its_pages() -> Result<()> {
+    use std::fmt::Write;
+    let mut chain =
+        String::from("h:c0 a uc:UseCase ; rdfs:label \"Link 0\" .\n");
+    for link in 1..80 {
+        writeln!(
+            chain,
+            "h:c{link} a uc:UseCase ; rdfs:label \"Link {link}\" ;
+  uc:partOf h:c{} .",
+            link - 1
+        )?;
+    }
+    let built = harbour(&[("operations/chain/use-case.ttl", &chain)]).await?;
+    let site = built.site();
+    let quality = page(&site, "uc/use-case/link-0/-/quality");
+    let (found, _) = check(&quality, "Use cases are described");
+    assert_eq!(found, "0 of 80");
+    let last = page(&site, "uc/use-case/link-79/-/quality");
+    assert_eq!(rail(&last, "Quality"), "0%");
+    Ok(())
+}

@@ -324,7 +324,9 @@ whole tree, each use case with its stereotype, its number of stories and a
 short description, and a link to its page on the website. The description is
 the plain one, the subtitle, or the first paragraph of the Markdown one,
 whichever comes first and says something. The page that lists the files of
-the use case dataset is on the website only as well.
+the use case dataset is on the website only as well. Of a deep tree the PDF
+indents 16 levels; a use case further down names its level. The sidebar of the
+website goes 64 levels down.
 
 The links lead to the website's address when the project states it, and
 otherwise to the pages beside the PDF.

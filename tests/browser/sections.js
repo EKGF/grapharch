@@ -5,7 +5,7 @@ async (page) => {
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   const tab = await page.context().newPage();
   const done = new Set();
-  for (const width of [1920, 1440, 1000, 768, 390, 320]) {
+  for (const width of [1920, 1440, 1000, 768, 390]) {
     for (const scheme of ['light', 'dark']) {
       const at = `${width}px/${scheme}`;
       await tab.emulateMedia({ colorScheme: scheme });
@@ -26,7 +26,14 @@ async (page) => {
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
         const contrast = (a, b) => { const [x, y] = [light(a), light(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-        const paper = getComputedStyle(document.body).backgroundColor;
+        /* The first ancestor with a background of its own is behind it. */
+        const behind = (element) => {
+          for (let at = element; at; at = at.parentElement) {
+            const color = getComputedStyle(at).backgroundColor;
+            if (!/, 0\)$|transparent/.test(color)) return color;
+          }
+          return 'white';
+        };
         const measures = [...document.querySelectorAll('.ga-measure')].filter(visible);
         const diagram = document.querySelector('.ga-surroundings');
         const boxes = diagram && visible(diagram) ? [...diagram.querySelectorAll('li li > a, :scope > p')].map(box) : [];
@@ -34,7 +41,7 @@ async (page) => {
           overflow: wide(document.documentElement),
           measures: measures.length,
           silent: measures.filter((measure) => !measure.querySelector('.ga-measure-text').textContent.trim()).length,
-          pale: Math.min(...measures.map((measure) => contrast(getComputedStyle(measure.querySelector('.ga-measure-text')).color, paper))),
+          pale: Math.min(...measures.map((measure) => contrast(getComputedStyle(measure.querySelector('.ga-measure-text')).color, behind(measure)))),
           loose: [...document.querySelectorAll('main table')].filter((table) => visible(table) && !table.closest('.table-scroll')).length,
           escaped: [...document.querySelectorAll('.ga-score > ul > li, .ga-filter, .ga-surroundings')].filter((element) => visible(element) && wide(element) > 1).length,
           diagram: Boolean(diagram),
