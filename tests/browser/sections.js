@@ -41,6 +41,7 @@ async (page) => {
           overflow: wide(document.documentElement),
           measures: measures.length,
           silent: measures.filter((measure) => !measure.querySelector('.ga-measure-text').textContent.trim()).length,
+          heads: Math.min(21, ...[...document.querySelectorAll('main th')].map((head) => contrast(getComputedStyle(head).color, behind(head)))),
           pale: Math.min(...measures.map((measure) => contrast(getComputedStyle(measure.querySelector('.ga-measure-text')).color, behind(measure)))),
           loose: [...document.querySelectorAll('main table')].filter((table) => visible(table) && !table.closest('.table-scroll')).length,
           escaped: [...document.querySelectorAll('.ga-score > ul > li, .ga-filter, .ga-surroundings')].filter((element) => visible(element) && wide(element) > 1).length,
@@ -53,6 +54,7 @@ async (page) => {
       });
       check(found.overflow <= 0, `The page scrolls sideways by ${found.overflow}px at ${at}`);
       check(!found.silent, `${found.silent} bars have no text at ${at}`);
+      check(found.heads >= 4.5, `The head of a table has contrast ${found.heads.toFixed(2)} at ${at}`);
       check(!found.measures || found.pale >= 4.5, `The text of a bar has contrast ${found.pale.toFixed(2)} at ${at}`);
       check(!found.loose, `A table does not scroll within itself at ${at}`);
       check(!found.escaped, `Something is cut at ${at}`);
