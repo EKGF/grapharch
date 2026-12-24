@@ -5,6 +5,8 @@ use {
         facts::Facts,
         vocabulary::{
             CURRENT_STATE,
+            DEPLOYED,
+            DEPLOYED_LIFECYCLE,
             FOLLOWS_LIFECYCLE,
             IN_LIFECYCLE,
             IN_STATE,
@@ -143,6 +145,19 @@ pub(super) fn order(facts: &Facts, state: &NamedNode) -> Option<i64> {
     facts
         .text(state, ORDER)
         .and_then(|order| order.trim().parse().ok())
+}
+
+/// Whether what is in `state` can be deployed, now or in another state of
+/// the same lifecycle.
+pub(super) fn can_be_deployed(facts: &Facts, state: &NamedNode) -> bool {
+    let deployed = NamedNode::new_unchecked(DEPLOYED);
+    *state == deployed ||
+        facts.nodes(state, IN_LIFECYCLE).any(|lifecycle| {
+            lifecycle.as_str() == DEPLOYED_LIFECYCLE ||
+                facts
+                    .nodes(&deployed, IN_LIFECYCLE)
+                    .any(|known| known == lifecycle)
+        })
 }
 
 /// The states a use case or story is in now: what it is in is the occurrence

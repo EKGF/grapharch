@@ -1,0 +1,55 @@
+@prefix ci: <https://ekgf.org/lifecycle/continuous-improvement#> .
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
+@prefix sbe: <https://ekgf.org/ontology/specification-by-example#> .
+@prefix story: <https://ekgf.org/ontology/story#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix h: <https://harbour.example/id/> .
+
+h:dredging a uc:UseCase ;
+  uc:hasStereoType h:stereotype-area ;
+  annotation:slug "dredging" ; rdfs:label "Dredging" ;
+  rdfs:comment "Keeps the harbour deep enough." ;
+  uc:partOf h:operations .
+h:soundings a uc:UseCase ;
+  uc:hasStereoType h:stereotype-service ;
+  annotation:slug "soundings" ; rdfs:label "Soundings" ;
+  rdfs:comment "Measures how deep the harbour is." ;
+  uc:partOf h:dredging .
+
+h:order-dredger a story:Story ;
+  annotation:slug "order-dredger" ; rdfs:label "Order a dredger" ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deployed ] ;
+  story:hasStereoType h:command ;
+  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
+  story:contributesTo h:safe-depth .
+
+h:fax-dredger a story:Story ;
+  annotation:slug "fax-dredger" ; rdfs:label "Fax a dredger" ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deprecated ] ;
+  story:hasStereoType h:command ;
+  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
+  story:contributesTo h:safe-depth .
+
+h:sell-sand a story:Story ;
+  annotation:slug "sell-sand" ; rdfs:label "Sell sand" ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState h:on-trial ] ;
+  story:hasStereoType h:command ;
+  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
+  story:contributesTo h:clean-sand .
+
+h:sound-basin a story:Story ;
+  annotation:slug "sound-basin" ; rdfs:label "Sound a basin" ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Planned ] ;
+  story:hasStereoType h:command ;
+  story:partOfUseCase h:soundings ; story:playedBy h:dredge-master ;
+  story:contributesTo h:recent-charts ;
+  sbe:hasScenario [ a sbe:Scenario ; rdfs:label "A quiet day" ] .
+
+h:compare-soundings a story:Story ;
+  annotation:slug "compare-soundings" ; rdfs:label "Compare soundings" ;
+  lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Planned ] ;
+  story:hasStereoType h:command ;
+  story:partOfUseCase h:soundings ; story:playedBy h:dredge-master ;
+  story:contributesTo h:recent-charts .

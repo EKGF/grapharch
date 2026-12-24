@@ -86,6 +86,13 @@ pub(super) const WORKFLOW: &str =
     "https://ekgf.org/ontology/story#WorkflowImplementation";
 pub(super) const LIFECYCLE_STATE: &str =
     "https://ekgf.org/ontology/lifecycle#State";
+/// The one state that the EKGF ontologies define for what is in use. They
+/// have no property that says so of a state of another lifecycle.
+pub(super) const DEPLOYED: &str =
+    "https://ekgf.org/lifecycle/continuous-improvement#Deployed";
+/// The lifecycle of [`DEPLOYED`].
+pub(super) const DEPLOYED_LIFECYCLE: &str =
+    "https://ekgf.org/lifecycle/continuous-improvement";
 pub(super) const DATASET: &str = "http://www.w3.org/ns/dcat#Dataset";
 pub(super) const DATA_ELEMENT: &str =
     "https://ekgf.org/ontology/concept#DataElementConcept";

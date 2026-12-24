@@ -1,3 +1,4 @@
+@prefix ci: <https://ekgf.org/lifecycle/continuous-improvement#> .
 @prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
 @prefix story: <https://ekgf.org/ontology/story#> .
 @prefix outcome: <https://ekgf.org/ontology/outcome#> .
@@ -6,16 +7,31 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix h: <https://harbour.example/id/> .
 
-h:delivery a lifecycle:Lifecycle ; rdfs:label "Delivery" .
-h:plan rdfs:label "Plan" ; lifecycle:inLifecycle h:delivery .
-h:build rdfs:label "Build" ; lifecycle:inLifecycle h:delivery .
-h:run rdfs:label "Run" ; lifecycle:inLifecycle h:delivery .
-h:planned a lifecycle:State ; rdfs:label "Planned" ; lifecycle:order 1 ;
-  lifecycle:inLifecycle h:delivery ; lifecycle:phase h:plan .
-h:in-progress a lifecycle:State ; rdfs:label "In progress" ; lifecycle:order 2 ;
-  lifecycle:inLifecycle h:delivery ; lifecycle:phase h:build .
-h:deployed a lifecycle:State ; rdfs:label "Deployed" ; lifecycle:order 3 ;
-  lifecycle:inLifecycle h:delivery ; lifecycle:phase h:run .
+# The states of the EKGF lifecycle that the stories here use.
+<https://ekgf.org/lifecycle/continuous-improvement> a lifecycle:Lifecycle ;
+  rdfs:label "Continuous improvement" .
+ci:Plan a lifecycle:Phase ; rdfs:label "Plan" .
+ci:Build a lifecycle:Phase ; rdfs:label "Build" .
+ci:Run a lifecycle:Phase ; rdfs:label "Run" .
+ci:Evolve a lifecycle:Phase ; rdfs:label "Evolve" .
+ci:Planned a lifecycle:State ; rdfs:label "Planned" ; lifecycle:order 4 ;
+  lifecycle:phase ci:Plan ;
+  lifecycle:inLifecycle <https://ekgf.org/lifecycle/continuous-improvement> .
+ci:InProgress a lifecycle:State ; rdfs:label "In progress" ; lifecycle:order 5 ;
+  lifecycle:phase ci:Build ;
+  lifecycle:inLifecycle <https://ekgf.org/lifecycle/continuous-improvement> .
+ci:Deployed a lifecycle:State ; rdfs:label "Deployed" ; lifecycle:order 7 ;
+  lifecycle:phase ci:Run ;
+  lifecycle:inLifecycle <https://ekgf.org/lifecycle/continuous-improvement> .
+ci:Deprecated a lifecycle:State ; rdfs:label "Deprecated" ; lifecycle:order 8 ;
+  lifecycle:phase ci:Evolve ;
+  lifecycle:inLifecycle <https://ekgf.org/lifecycle/continuous-improvement> .
+# A lifecycle of the harbour, in which nothing is deployed.
+h:trial a lifecycle:Lifecycle ; rdfs:label "Trial" .
+h:prepared a lifecycle:State ; rdfs:label "Prepared" ; lifecycle:order 1 ;
+  lifecycle:inLifecycle h:trial .
+h:on-trial a lifecycle:State ; rdfs:label "On trial" ; lifecycle:order 2 ;
+  lifecycle:inLifecycle h:trial .
 
 h:question a story:StoryStereoType ; rdfs:label "Question" .
 h:command a story:StoryStereoType ; rdfs:label "Command" .
@@ -43,3 +59,15 @@ h:pilot-name a concept:DataElementConcept ; rdfs:label "Pilot name" ;
   rdfs:comment "The name of a pilot." .
 h:boarding-time a concept:DataElementConcept ; rdfs:label "Boarding time" ;
   rdfs:comment "When a pilot boards a vessel." .
+
+h:safe-depth a outcome:Outcome ; rdfs:label "Safe depth" ;
+  outcome:stereotype h:goal ;
+  rdfs:comment "No vessel touches the bottom." .
+h:recent-charts a outcome:Outcome ; rdfs:label "Recent charts" ;
+  outcome:stereotype h:benefit ;
+  rdfs:comment "Every chart shows the depth of this month." .
+h:clean-sand a outcome:Outcome ; rdfs:label "Clean sand" ;
+  outcome:stereotype h:benefit ;
+  rdfs:comment "Sand from the harbour is used again." .
+h:dredge-master a persona:Persona ; rdfs:label "Dredge master" ;
+  rdfs:comment "Decides where to dredge, and when." .

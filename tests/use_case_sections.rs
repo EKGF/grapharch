@@ -182,7 +182,7 @@ async fn an_outcome_says_who_states_it_and_how_far_it_is() -> Result<()> {
     let safe = |head| cell(&outcomes, "Safe passage", head);
     assert_eq!(
         safe("How far"),
-        "1 of 3 Deployed · 1 Planned · 1 Not stated"
+        "1 of 3 deployed · 1 Planned · 1 Not stated"
     );
     assert_eq!(
         (
@@ -208,7 +208,7 @@ async fn an_outcome_says_who_states_it_and_how_far_it_is() -> Result<()> {
     );
     assert_eq!(
         cell(&outcomes, "Pilots on time", "How far"),
-        "1 of 2 Deployed · 1 In progress"
+        "1 of 2 deployed · 1 In progress"
     );
     // No state at all.
     let berths = page(&site, "uc/service/planning/-/outcomes");
@@ -381,5 +381,134 @@ async fn a_long_chain_of_use_cases_has_its_pages() -> Result<()> {
     assert_eq!(found, "0 of 80");
     let last = page(&site, "uc/use-case/link-79/-/quality");
     assert_eq!(rail(&last, "Quality"), "0%");
+    Ok(())
+}
+
+/// The filled widths of the bar in the row that starts with `name`.
+fn bar(html: &Html, name: &str) -> Option<Vec<(String, String)>> {
+    let [rows, bar, fill] = ["main tbody tr", ".ga-bar", ".ga-bar > span"]
+        .map(|selector| Selector::parse(selector).unwrap());
+    let row = html
+        .select(&rows)
+        .find(|row| words(*row).starts_with(name))
+        .unwrap_or_else(|| panic!("no row {name}"));
+    row.select(&bar).next()?;
+    Some(
+        row.select(&fill)
+            .map(|part| {
+                let of = |name| part.value().attr(name).unwrap().to_owned();
+                (of("class"), of("style"))
+            })
+            .collect(),
+    )
+}
+
+#[tokio::test]
+async fn only_deployed_stories_fill_the_bar_of_an_outcome() -> Result<()> {
+    let built = pilotage().await?;
+    let site = built.site();
+    let outcomes = page(&site, "uc/area/dredging/-/outcomes");
+    // One that is retired is not deployed any more.
+    assert_eq!(
+        cell(&outcomes, "Safe depth", "How far"),
+        "1 of 2 deployed · 1 Deprecated"
+    );
+    let part = |class: &str, width: &str| {
+        (class.to_owned(), format!("width:{width}%"))
+    };
+    assert_eq!(
+        bar(&outcomes, "Safe depth"),
+        Some(vec![
+            part("ga-part-1", "50.00"),
+            part("ga-part-2", "50.00")
+        ])
+    );
+    // What is only planned fills nothing.
+    assert_eq!(
+        cell(&outcomes, "Recent charts", "How far"),
+        "0 of 2 deployed · 2 Planned"
+    );
+    assert_eq!(
+        bar(&outcomes, "Recent charts"),
+        Some(vec![part("ga-part-2", "100.00")])
+    );
+    // A lifecycle without that state has no bar.
+    assert_eq!(
+        cell(&outcomes, "Clean sand", "How far"),
+        "1 On trial"
+    );
+    assert_eq!(bar(&outcomes, "Clean sand"), None);
+    // The filter offers what some story is, and no more.
+    let values = Selector::parse("main tbody td:nth-child(2) [data-value]");
+    let mut values: Vec<_> = outcomes
+        .select(&values.unwrap())
+        .filter_map(|value| value.value().attr("data-value"))
+        .collect();
+    values.sort_unstable();
+    assert_eq!(values, [
+        "Deployed",
+        "Deprecated",
+        "On trial",
+        "Planned"
+    ]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_state_is_not_deployed_because_of_its_label() -> Result<()> {
+    let turtle = "\
+h:ebb a uc:UseCase ; rdfs:label \"Ebb\" .
+h:live a lifecycle:State ; rdfs:label \"Deployed\" ;
+  lifecycle:inLifecycle h:own .
+h:read-tide a story:Story ; rdfs:label \"Read the tide\" ;
+  story:partOfUseCase h:ebb ; story:contributesTo h:known-tide ;
+  lifecycle:inState [ lifecycle:currentState h:live ] .
+h:known-tide a outcome:Outcome ; rdfs:label \"Known tide\" .
+";
+    let built = harbour(&[("operations/ebb/use-case.ttl", turtle)]).await?;
+    let outcomes = page(&built.site(), "uc/use-case/ebb/-/outcomes");
+    assert_eq!(
+        cell(&outcomes, "Known tide", "How far"),
+        "1 Deployed"
+    );
+    assert_eq!(bar(&outcomes, "Known tide"), None);
+    Ok(())
+}
+
+#[tokio::test]
+async fn what_is_not_due_yet_says_what_is_there() -> Result<()> {
+    let built = pilotage().await?;
+    let site = built.site();
+    let quality = page(&site, "uc/service/soundings/-/quality");
+    let card = &all(&quality, ".ga-score > ul > li")[1];
+    assert!(
+        card.starts_with(
+            "Tested None is due yet. 1 of 2 stories already has a scenario."
+        ),
+        "{card}"
+    );
+    let said = all(&quality, ".ga-score > p").join(" ");
+    assert!(
+        said.contains(
+            "Nothing in the other group is due yet, so it is left out."
+        ),
+        "{said}"
+    );
+    let text = all(&quality, "main article").join(" ");
+    for part in [
+        "None is due yet. No story has an implementation yet.",
+        "None is due yet. No story states its data elements yet.",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    assert!(!text.contains("Nothing to measure"), "{text}");
+    // The score is that of the other group alone.
+    let score = texts(&quality, ".ga-score > p > strong");
+    assert_eq!(rail(&quality, "Quality"), score[0]);
+    let above = page(&site, "uc/area/dredging/-/quality");
+    assert_eq!(
+        cell(&above, "Soundings", "Tested"),
+        "Not due yet · 1 of 2"
+    );
     Ok(())
 }

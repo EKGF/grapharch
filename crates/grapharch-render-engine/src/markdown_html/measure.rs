@@ -49,16 +49,24 @@ fn html(measure: &Measure) -> String {
             for (index, (part, words)) in
                 parts.iter().zip(text.split(" · ")).enumerate()
             {
+                // Nothing has the value of a part that is empty.
+                let value = if part.count > 0 {
+                    format!(
+                        " data-value=\"{}\"",
+                        html_escape(&heading(&part.label))
+                    )
+                } else {
+                    String::new()
+                };
                 let _ = write!(
                     html,
-                    "{}<span class=\"ga-part {}\" data-value=\"{}\">{}</span>",
+                    "{}<span class=\"ga-part {}\"{value}>{}</span>",
                     if index > 0 {
                         "<span class=\"ga-and\"> · </span>"
                     } else {
                         ""
                     },
                     class(index),
-                    html_escape(&part.label),
                     html_escape(words)
                 );
             }
@@ -67,6 +75,14 @@ fn html(measure: &Measure) -> String {
     }
     html.push_str("</span></span>");
     html
+}
+
+/// `label` as the name of a value, which starts with a capital.
+fn heading(label: &str) -> String {
+    let mut rest = label.chars();
+    rest.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(rest).collect()
+    })
 }
 
 /// The emphasized text that `input` continues with, as one value of its
@@ -127,6 +143,22 @@ mod tests {
             "{score}"
         );
         assert!(score.contains("<code>cargo</code>"), "{score}");
+    }
+
+    #[test]
+    fn an_empty_part_has_no_value_and_no_width() {
+        let table = "| How far |\n| --- |\n| `0 of 2 deployed · 2 Planned` \
+                     |\n| `1 of 1 deployed` |\n";
+        let filters = vec!["How far".to_owned()];
+        let listing = render(&Boundary::Listing { filters }, table);
+        for part in [
+            "aria-hidden=\"true\"><span class=\"ga-part-2\" \
+             style=\"width:100.00%\"></span></span>",
+            "<span class=\"ga-part ga-part-1\">0 of 2 deployed</span>",
+            "data-value=\"Deployed\">1 of 1 deployed</span>",
+        ] {
+            assert!(listing.contains(part), "{part}: {listing}");
+        }
     }
 
     #[test]

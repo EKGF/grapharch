@@ -5,7 +5,7 @@ use {
         beneath::MOST,
         body::CaseBody,
         model::UseCase,
-        share::Count,
+        share::{Count, Early},
         standing::{Group, NAMED, QUESTIONS, Tally},
         table::{Column, Table, full},
         text::code,
@@ -35,11 +35,22 @@ fn counted(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-fn measured(count: Count) -> String {
-    if count.of == 0 {
-        NOTHING.to_owned()
-    } else {
-        code(&count.measure().to_string())
+/// What was found, or what is there already when nothing is asked yet.
+fn measured(count: Count, early: Option<Early>) -> String {
+    match early {
+        Some(early) => early.to_string(),
+        None if count.of == 0 => format!("{NOTHING}."),
+        None => code(&count.measure().to_string()),
+    }
+}
+
+/// The same in a table.
+fn in_cell(tally: &Tally, group: Group) -> String {
+    let count = tally.group(group);
+    match tally.early_group(group) {
+        Some(early) => early.cell(),
+        None if count.of == 0 => NOTHING.to_owned(),
+        None => code(&count.measure().to_string()),
     }
 }
 
@@ -58,11 +69,17 @@ impl CaseBody<'_> {
     }
 
     fn score(body: &mut String, tally: &Tally) -> Result<()> {
-        let groups =
-            GROUPS.map(|(group, name, says)| (name, says, tally.group(group)));
+        let groups = GROUPS.map(|(group, name, says)| {
+            (
+                name,
+                says,
+                tally.group(group),
+                tally.early_group(group),
+            )
+        });
         let asked: Vec<&str> = groups
             .iter()
-            .filter(|(_, _, count)| count.of > 0)
+            .filter(|(_, _, count, _)| count.of > 0)
             .map(|(name, ..)| *name)
             .collect(); // bounded: GROUPS.
         let mut over = String::from("this use case");
@@ -81,10 +98,20 @@ impl CaseBody<'_> {
         writeln!(body, "**{}**\n", tally.score().text())?;
         match asked.as_slice() {
             [one] => {
+                let other = if groups.iter().any(|group| group.3.is_some()) {
+                    if tally.unknown == 0 {
+                        "Nothing in the other group is due yet, so it is"
+                    } else {
+                        "Nothing in the other group is known to be due, so it \
+                         is"
+                    }
+                } else {
+                    "The other group has nothing to measure, and is"
+                };
                 writeln!(
                     body,
-                    "The share of *{one}* alone, over {over}. The other group \
-                     has nothing to measure, and is left out.\n"
+                    "The share of *{one}* alone, over {over}. {other} left \
+                     out.\n"
                 )?;
             },
             many => {
@@ -95,12 +122,11 @@ impl CaseBody<'_> {
                 )?;
             },
         }
-        for (name, says, count) in groups {
-            let stop = if count.of == 0 { "." } else { "" };
+        for (name, says, count, early) in groups {
             writeln!(
                 body,
-                "- **{name}** {}{stop} {says}",
-                measured(count)
+                "- **{name}** {} {says}",
+                measured(count, early)
             )?;
         }
         body.push_str(&Boundary::End.markdown()?);
@@ -191,8 +217,8 @@ impl CaseBody<'_> {
                         || NOTHING.to_owned(),
                         |measure| code(&measure.to_string()),
                     ),
-                    measured(tally.group(Group::Described)),
-                    measured(tally.group(Group::Tested)),
+                    in_cell(tally, Group::Described),
+                    in_cell(tally, Group::Tested),
                 ])
             })?;
             body.push_str(&Boundary::End.markdown()?);
@@ -228,7 +254,7 @@ impl CaseBody<'_> {
                 } else {
                     ""
                 },
-                measured(count)
+                measured(count, tally.early(index))
             )?;
             let missing = count.of - count.met;
             if missing == 0 {

@@ -6,11 +6,10 @@ use {
         body::CaseBody,
         contents::{Stated, elements, outcomes},
         kind::Kind,
-        reach::Far,
         site::MAX_NAMED,
         table::{Column, Table, full, stated},
         tables::status,
-        text::{cell, code},
+        text::cell,
         things::stereotype,
         vocabulary::{HAS_SCENARIO, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
@@ -212,11 +211,7 @@ impl CaseBody<'_> {
                         .filter(|text| text != "—")
                         .unwrap_or_else(|| "No description".to_owned())
                 ),
-                match through.far(site.facts) {
-                    Far::NoStory => "*No story yet*".to_owned(),
-                    Far::NotStated => format!("*{NOT_STATED}*"),
-                    Far::States(measure) => code(&measure.to_string()),
-                },
+                through.far(site.facts).cell(),
                 owner(iri),
                 self.stereotype(Kind::Outcome, iri),
                 self.sources(Kind::Outcome, iri, route),

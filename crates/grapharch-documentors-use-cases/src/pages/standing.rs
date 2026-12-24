@@ -12,7 +12,7 @@ use {
         model::{Model, UseCase},
         order::Order,
         quality::{described, implemented},
-        share::{Count, Score},
+        share::{Count, Early, Score},
         things::stereotype,
         vocabulary::{HAS_SCENARIO, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
@@ -35,7 +35,8 @@ enum Meets {
     Case(fn(&Facts, &UseCase, &Contents) -> bool),
     Story(fn(&Facts, &NamedNode) -> bool),
     /// Asked only of a story that is not known to be in its first phase.
-    LaterStory(fn(&Facts, &NamedNode) -> bool),
+    /// With what one story and several do that meet it.
+    LaterStory(fn(&Facts, &NamedNode) -> bool, [&'static str; 2]),
 }
 
 /// One question, asked of each use case or of each story.
@@ -49,7 +50,7 @@ pub(super) struct Question {
 impl Question {
     /// Whether it is asked only of stories that are past planning.
     pub(super) fn is_later(&self) -> bool {
-        matches!(self.meets, Meets::LaterStory(_))
+        matches!(self.meets, Meets::LaterStory(..))
     }
 }
 
@@ -125,25 +126,32 @@ pub(super) const QUESTIONS: [Question; 12] = [
         name:  "Stories have an implementation",
         asks:  "Does each have a query or a workflow?",
         group: Group::Described,
-        meets: Meets::LaterStory(implemented),
+        meets: Meets::LaterStory(implemented, [
+            "has an implementation",
+            "have an implementation",
+        ]),
     },
     Question {
         name:  "Stories state their data elements",
         asks:  "Does each say what data it takes or returns?",
         group: Group::Described,
-        meets: Meets::LaterStory(|facts, story| {
-            [STORY_INPUT, STORY_OUTPUT]
-                .iter()
-                .any(|property| !elements(facts, story, property).is_empty())
-        }),
+        meets: Meets::LaterStory(
+            |facts, story| {
+                [STORY_INPUT, STORY_OUTPUT].iter().any(|property| {
+                    !elements(facts, story, property).is_empty()
+                })
+            },
+            ["states its data elements", "state their data elements"],
+        ),
     },
     Question {
         name:  "Stories have a scenario",
         asks:  "Does each have an example of what it returns or changes?",
         group: Group::Tested,
-        meets: Meets::LaterStory(|facts, story| {
-            facts.nodes(story, HAS_SCENARIO).next().is_some()
-        }),
+        meets: Meets::LaterStory(
+            |facts, story| facts.nodes(story, HAS_SCENARIO).next().is_some(),
+            ["has a scenario", "have a scenario"],
+        ),
     },
 ];
 
@@ -166,6 +174,9 @@ pub(super) struct Standing<'a> {
     stories:  Vec<usize>,
     later:    Vec<usize>,
     planning: Vec<usize>,
+    /// How many stories meet each question that is asked later, due or not.
+    // bounded: QUESTIONS.
+    already: Vec<Vec<usize>>,
 }
 
 /// How one use case and everything beneath it stand.
@@ -179,6 +190,8 @@ pub(super) struct Tally {
     pub(super) unknown:  usize,
     /// What each of [`QUESTIONS`] found.
     pub(super) counts:   [Count; QUESTIONS.len()],
+    /// How many stories meet each question that is asked later, due or not.
+    already:             [usize; QUESTIONS.len()],
 }
 
 impl Tally {
@@ -188,6 +201,28 @@ impl Tally {
             .zip(self.counts)
             .filter(|(question, _)| question.group == group)
             .fold(Count::default(), |sum, (_, count)| sum + count)
+    }
+
+    /// What the stories already have for the question at `index`, when it is
+    /// asked of none of them yet.
+    pub(super) fn early(&self, index: usize) -> Option<Early> {
+        let Meets::LaterStory(_, does) = QUESTIONS[index].meets else {
+            return None;
+        };
+        (self.stories > 0 && self.counts[index].of == 0).then_some(Early {
+            met: self.already[index],
+            stories: self.stories,
+            known: self.unknown == 0,
+            does,
+        })
+    }
+
+    /// The same for a group in which nothing is asked yet.
+    pub(super) fn early_group(&self, group: Group) -> Option<Early> {
+        (self.group(group).of == 0)
+            .then(|| QUESTIONS.iter().position(|asked| asked.group == group))
+            .flatten()
+            .and_then(|index| self.early(index))
     }
 
     pub(super) fn score(&self) -> Score {
@@ -252,11 +287,22 @@ impl<'a> Standing<'a> {
                         Meets::Story(meets) => {
                             stories(&|story| !meets(facts, story))
                         },
-                        Meets::LaterStory(meets) => {
+                        Meets::LaterStory(meets, _) => {
                             stories(&|story| {
                                 is_later(story) && !meets(facts, story)
                             })
                         },
+                    }
+                })
+                .collect(), // bounded: QUESTIONS.
+            already:  QUESTIONS
+                .iter()
+                .map(|question| {
+                    match question.meets {
+                        Meets::LaterStory(meets, _) => {
+                            stories(&|story| meets(facts, story)).totals
+                        },
+                        _ => Vec::new(),
                     }
                 })
                 .collect(), // bounded: QUESTIONS.
@@ -302,11 +348,16 @@ impl<'a> Standing<'a> {
             let of = match question.meets {
                 Meets::Case(_) => cases,
                 Meets::Story(_) => stories,
-                Meets::LaterStory(_) => self.later[at],
+                Meets::LaterStory(..) => self.later[at],
             };
             *count = Count { met: of - missing.totals[at], of };
         }
+        let mut already = [0; QUESTIONS.len()];
+        for (totals, already) in self.already.iter().zip(&mut already) {
+            *already = totals.get(at).copied().unwrap_or(0);
+        }
         Tally {
+            already,
             cases,
             stories,
             planning: self.planning[at],

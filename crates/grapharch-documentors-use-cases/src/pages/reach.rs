@@ -4,11 +4,12 @@ use {
     super::{
         contents::{Contents, Stated, elements, outcomes},
         facts::Facts,
-        lifecycle::{current_states, order},
+        lifecycle::{can_be_deployed, current_states, order},
         order::Order,
-        vocabulary::{STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
+        text::{cell, code},
+        vocabulary::{DEPLOYED, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
-    grapharch_core::measure::{Measure, NOT_STATED},
+    grapharch_core::measure::{Measure, NOT_STATED, Part},
     oxrdf::NamedNode,
     std::{
         cmp::Reverse,
@@ -101,39 +102,55 @@ impl Through<'_> {
         if self.0.is_empty() {
             return Far::NoStory;
         }
-        // Each story counts once, in the last of its states.
+        // Each story counts once, in the last of its states, and first of
+        // those of a lifecycle in which things are deployed.
         let mut states: BTreeMap<String, (Option<i64>, usize)> =
             BTreeMap::new(); // bounded: the declared states.
-        let mut unstated = 0;
+        let (mut deployed, mut unstated, mut deployable) = (0, 0, false);
         for story in &self.0 {
             let last = current_states(facts, story)
                 .into_iter()
-                .map(|state| (order(facts, state), Reverse(facts.title(state))))
+                .map(|state| {
+                    (
+                        can_be_deployed(facts, state),
+                        order(facts, state),
+                        Reverse(facts.title(state)),
+                        state,
+                    )
+                })
                 .max();
-            match last {
-                Some((order, Reverse(title))) => {
-                    let (known, count) = states.entry(title).or_default();
-                    *known = order.max(*known);
-                    *count += 1;
-                },
-                None => unstated += 1,
+            let Some((can, order, Reverse(title), state)) = last else {
+                unstated += 1;
+                continue;
+            };
+            deployable |= can;
+            if state.as_str() == DEPLOYED {
+                deployed += 1;
+                continue;
             }
-        }
-        if states.is_empty() {
-            return Far::NotStated;
+            let (known, count) = states.entry(title).or_default();
+            *known = order.max(*known);
+            *count += 1;
         }
         let mut states: Vec<_> = states.into_iter().collect(); // bounded: the declared states.
         // The furthest first; a state that has no place comes after.
         states.sort_by_key(|(_, (order, _))| Reverse(*order));
-        Measure::parts(
-            states
-                .into_iter()
-                .map(|(title, (_, count))| (title, count))
-                .chain(
-                    (unstated > 0).then(|| (NOT_STATED.to_owned(), unstated)),
-                ),
-        )
-        .map_or(Far::NotStated, Far::States)
+        let others = states
+            .into_iter()
+            .map(|(title, (_, count))| (title, count))
+            .chain((unstated > 0).then(|| (NOT_STATED.to_owned(), unstated)));
+        if deployable {
+            let first = ("deployed".to_owned(), deployed);
+            Measure::parts([first].into_iter().chain(others))
+                .map_or(Far::NotStated, Far::Deployed)
+        } else if unstated == self.0.len() {
+            Far::NotStated
+        } else {
+            match Measure::parts(others) {
+                Some(Measure::Counts { parts, .. }) => Far::States(parts),
+                _ => Far::NotStated,
+            }
+        }
     }
 }
 
@@ -142,5 +159,29 @@ pub(super) enum Far {
     NoStory,
     /// No story says in which state it is.
     NotStated,
-    States(Measure),
+    /// How many are deployed, and the states of the others.
+    Deployed(Measure),
+    /// The states of stories that no lifecycle says can be deployed.
+    // bounded: the parts of one measure.
+    States(Vec<Part>),
+}
+
+impl Far {
+    /// The cell of a list, with its values for the filter.
+    pub(super) fn cell(&self) -> String {
+        match self {
+            Self::NoStory => "*No story yet*".to_owned(),
+            Self::NotStated => format!("*{NOT_STATED}*"),
+            Self::Deployed(measure) => code(&measure.to_string()),
+            Self::States(parts) => {
+                parts
+                    .iter()
+                    .map(|part| {
+                        format!("{} *{}*", part.count, cell(&part.label))
+                    })
+                    .collect::<Vec<_>>() // bounded: the parts of one measure.
+                    .join(" · ")
+            },
+        }
+    }
 }
