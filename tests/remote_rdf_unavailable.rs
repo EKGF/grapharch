@@ -11,7 +11,13 @@ use {
         app::website,
         registry::renderers::{PublishOutcome, Publisher},
     },
-    grapharch_core::build_policy::BuildPolicy,
+    grapharch_collectors_rdf::RdfUrl,
+    grapharch_core::{
+        Collector,
+        build_policy::BuildPolicy,
+        dataset::Dataset,
+        writer::GraphWriter,
+    },
     tokio::{io::AsyncWriteExt, net::TcpListener},
 };
 
@@ -126,5 +132,72 @@ async fn fail_fast_builds_stop_at_unreachable_remote_rdf() -> Result<()> {
         format!("{error:#}").contains("remote-rdf-unavailable"),
         "{error:#}"
     );
+    Ok(())
+}
+
+/// A host refusing the same document for another reason each time.
+async fn refusing(
+    statuses: &'static [&'static str],
+) -> Result<(String, tokio::task::JoinHandle<Result<()>>)> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!(
+        "http://{}/vocabulary/terms.ttl",
+        listener.local_addr()?
+    );
+    let task = tokio::spawn(async move {
+        for status in statuses {
+            let (mut socket, _) = listener.accept().await?;
+            http::read_request_headers(&mut socket).await?;
+            socket
+                .write_all(
+                    format!(
+                        "HTTP/1.1 {status}\r\nContent-Length: \
+                         0\r\nConnection: close\r\n\r\n"
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+        }
+        Ok(())
+    });
+    Ok((url, task))
+}
+
+/// A later build into the same dataset meets the host in another state.
+#[tokio::test]
+async fn a_host_failing_differently_replaces_the_recorded_cause() -> Result<()>
+{
+    let (url, server) =
+        refusing(&["429 Too Many Requests", "503 Service Unavailable"]).await?;
+    let dataset = Dataset::memory()?;
+    let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
+    let document = RdfUrl::new(
+        "urn:deps:project",
+        "urn:deps:remote",
+        &url,
+        "text/turtle",
+    )?;
+    document.collect(&writer).await?;
+    document.collect(&writer).await?;
+    server.await??;
+    drop(writer);
+    worker.await??;
+    let snapshot = dataset
+        .snapshot_for_processor("urn:deps:project", "urn:deps:remote")
+        .await?;
+    let message = Dataset::logical_pattern(
+        &snapshot,
+        "?issue <http://www.w3.org/ns/shacl#resultMessage> ?message",
+        0,
+    );
+    let mut rows = dataset
+        .select(format!("SELECT ?message WHERE {{ {message} }}"))
+        .await?;
+    let mut messages = Vec::new();
+    while let Some(row) = rows.next().await? {
+        messages.push(row["message"].to_string());
+    }
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(messages[0].contains("503"), "{messages:?}");
     Ok(())
 }

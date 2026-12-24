@@ -38,7 +38,30 @@ async fn fibo_be_inventory_is_complete_pinned_and_does_not_collect_other_domains
             "missing {path}"
         );
     }
-    assert!(!async_fs_io::try_exists("examples/fibo-be/sources").await?);
+    // Every document is read from a verified copy: 48 requests per build
+    // lost an ontology whenever the host refused one of them.
+    let copies = showcases::verify_copied_sources(Path::new(
+        "examples/fibo-be/showcase.ttl",
+    ))
+    .await?;
+    let root = async_fs_io::canonicalize("examples/fibo-be/sources").await?;
+    let copied = copies
+        .iter()
+        .map(|copy| {
+            let relative = copy
+                .strip_prefix(&root)?
+                .to_str()
+                .ok_or_else(|| anyhow::anyhow!("copy path must be UTF-8"))?
+                .replace('\\', "/");
+            Ok(format!(
+                "https://raw.githubusercontent.com/edmcouncil/fibo/{COMMIT}/BE/{relative}"
+            ))
+        })
+        .collect::<Result<std::collections::BTreeSet<_>>>()?; // bounded: 48 copies.
+    assert_eq!(
+        copied.iter().collect::<std::collections::BTreeSet<_>>(),
+        urls
+    );
     let definitions =
         tokio::fs::read_to_string("examples/fibo-be/project.ttl").await?;
     assert_eq!(
@@ -52,8 +75,8 @@ async fn fibo_be_inventory_is_complete_pinned_and_does_not_collect_other_domains
 }
 
 #[tokio::test]
-#[ignore = "live pinned FIBO BE acceptance; requires network and PlantUML"]
-async fn live_fibo_be_renders_html_and_pdf_from_restored_graph() -> Result<()> {
+#[ignore = "pinned FIBO BE acceptance; requires PlantUML"]
+async fn fibo_be_renders_html_and_pdf_from_restored_graph() -> Result<()> {
     let started = std::time::Instant::now();
     let output = Path::new("output/fibo-be-review");
     async_fs_io::ensure_dir(output).await?;
@@ -64,6 +87,15 @@ async fn live_fibo_be_renders_html_and_pdf_from_restored_graph() -> Result<()> {
             config.path().join(file),
         )
         .await?;
+    }
+    let root = async_fs_io::canonicalize("examples/fibo-be").await?;
+    for copy in
+        showcases::verify_copied_sources(&root.join("showcase.ttl")).await?
+    {
+        let target = config.path().join(copy.strip_prefix(&root)?);
+        async_fs_io::ensure_dir(target.parent().expect("a sources directory"))
+            .await?;
+        async_fs_io::copy(&copy, &target).await?;
     }
     let (dataset, plans) = showcases::family(
         &config.path().join("showcase.ttl"),
