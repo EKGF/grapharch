@@ -12,6 +12,7 @@ use {
     grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
     grapharch_core::{
         Collector,
+        UnreadableSource,
         collect_all,
         dataset::{Dataset, identity},
         repository::resources::Document,
@@ -74,6 +75,7 @@ pub(super) async fn plain(
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
+    let writer = writer.within(&inventory.root);
     let result = async {
         let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
         for path in &inventory.files {
@@ -151,26 +153,36 @@ pub(super) async fn plain(
                 inputs.push(Arc::new(grapharch_collectors_asset::published_artifact::PublishedArtifactFile::pdf(
                     project.as_str(), path.clone(), relative,
                 )?));
-            } else if LocalImageFile::supported(path) {
-                inputs.push(Arc::new(
-                    LocalImageFile::new(
-                        project.as_str(),
-                        &inventory.root,
-                        path,
-                    )
-                    .await?,
-                ));
             } else {
-                inputs.push(Arc::new(
-                    GraphSource::new(
+                // A file its collector refuses is reported and left out.
+                let made: Result<Arc<dyn Collector>> =
+                    if LocalImageFile::supported(path) {
+                        LocalImageFile::new(
+                            project.as_str(),
+                            &inventory.root,
+                            path,
+                        )
+                        .await
+                        .map(|image| Arc::new(image) as _)
+                    } else {
+                        GraphSource::new(
+                            project.as_str(),
+                            collector.as_str(),
+                            path.clone(),
+                        )
+                        .await
+                        .map(|graph| {
+                            Arc::new(graph.retaining_text().content()) as _
+                        })
+                    };
+                inputs.push(made.unwrap_or_else(|error| {
+                    Arc::new(UnreadableSource::new(
                         project.as_str(),
                         collector.as_str(),
-                        path.clone(),
-                    )
-                    .await?
-                    .retaining_text()
-                    .content(),
-                ));
+                        &path.display().to_string(),
+                        &error,
+                    ))
+                }));
             }
         }
         inputs.extend(use_cases.collectors(&inventory.root, &project).await?);

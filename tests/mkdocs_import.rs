@@ -380,15 +380,21 @@ async fn mkdocs_reads_native_dot_pages_hints_without_python() -> Result<()> {
         ("sort: natural\n").as_ref(),
     )
     .await?;
-    let result = BuildRequest {
+    // Such a file is left out and reported; the pages keep their own order.
+    let (dataset, _) = BuildRequest {
         source:  source.path().to_owned(),
         output:  output.path().to_owned(),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
-    .await;
+    .await?;
+    let archive = output.path().join("graph.nq");
+    dataset.export(archive.clone()).await?;
+    let graph = tokio::fs::read_to_string(archive).await?;
     assert!(
-        result.is_err(),
+        graph.lines().any(|line| {
+            line.contains("This source is left out: navigation hints")
+        }),
         "unsupported .pages options must not disappear silently"
     );
     Ok(())

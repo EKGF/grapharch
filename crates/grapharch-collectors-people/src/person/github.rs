@@ -355,6 +355,10 @@ impl Collector for GitHubContributors {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let client = api::Endpoint::client()?;
         let mut hash = Sha256::new();

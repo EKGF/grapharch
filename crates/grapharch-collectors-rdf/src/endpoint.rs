@@ -96,6 +96,10 @@ impl Collector for SparqlEndpointSource {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let client = self.config.http.asynchronous()?;
         let byte_limit = self

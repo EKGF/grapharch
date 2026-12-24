@@ -19,6 +19,7 @@ pub(crate) mod page_presentation;
 pub(crate) mod page_regions;
 pub mod pages_navigation;
 pub(crate) mod repository_sections;
+pub(crate) mod route_aliases;
 
 pub use authored::{
     GeneratedMarkdownFiles,

@@ -87,6 +87,16 @@ validation are dropped with an issue, never published.
 | `warning` | Content was published with a fallback | A heading that skips a level, raw HTML, an SVG style that references an external resource, a prefix bound to several namespaces (shown in full), an undeclared GraphArch term in content, an unreadable package manifest or CI workflow |
 | `info` | A review finding | Competing source annotations, a missing label or description, an unreachable or offline forge |
 
+## Files that cannot be read
+
+A file that its collector cannot read, because it is damaged, too large or not
+what its name says, costs only itself. It is left out with a `collection-failed`
+error that names the file and the cause, and everything else is published.
+
+What the publication cannot do without still ends the build in every mode: the
+configuration of the site, publication definitions, the pages of an authored
+use-case catalogue and the records of credited people.
+
 ## Large RDF files
 
 A large RDF file never stops a lenient build. GraphArch keeps its memory use

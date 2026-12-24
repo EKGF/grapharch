@@ -444,17 +444,11 @@ impl Collector for MarkdownFile {
             let fragment =
                 subject.clone().unwrap_or_else(|| input.fragment_id());
             let source = grapharch_core::page::source_path(root, &input.path)?;
-            ensure!(
-                frontmatter.page.aliases.len() <= 64,
-                "page exceeds 64 route aliases"
+            let aliases = super::route_aliases::RouteAliases::declared(
+                &frontmatter.page.aliases,
             );
-            for alias in &frontmatter.page.aliases {
-                ensure!(
-                    alias.len() <= 2048,
-                    "route alias exceeds 2048 bytes"
-                );
-                let route =
-                    grapharch_core::page::route("index.md", Some(alias))?;
+            metadata.extend(aliases.issues(&input.fragment_id())?);
+            for route in aliases.routes {
                 metadata.push(input.quad(
                     &fragment,
                     "routeAlias",

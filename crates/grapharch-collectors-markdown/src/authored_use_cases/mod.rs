@@ -82,6 +82,12 @@ pub async fn configured(
 }
 #[async_trait]
 impl Collector for AuthoredUseCase {
+    /// The pages of a catalogue refer to each other and are checked as one,
+    /// so the catalogue has no meaning without one of them.
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     fn identity(&self) -> Result<SourceIdentity<'_>> {
         Ok(SourceIdentity {
             project:   self.input.project.as_str(),

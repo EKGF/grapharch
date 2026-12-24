@@ -116,6 +116,14 @@ impl Collector for RdfFile {
         self.0.identity()
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        if self.2 {
+            grapharch_core::SourceRole::Content
+        } else {
+            grapharch_core::SourceRole::Definition
+        }
+    }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let format = self.syntax().await?;
         let oversized = Oversized::of_file(&self.0.path).await?;

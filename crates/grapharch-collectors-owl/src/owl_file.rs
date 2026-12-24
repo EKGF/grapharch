@@ -140,6 +140,14 @@ impl Collector for OwlFile {
         self.input.identity()
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        if self.content {
+            grapharch_core::SourceRole::Content
+        } else {
+            grapharch_core::SourceRole::Definition
+        }
+    }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let syntax = self.syntax().await?;
         let oversized = Oversized::of_file(&self.input.path).await?;

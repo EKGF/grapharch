@@ -248,6 +248,10 @@ impl Collector for OrcidPerson {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let id = OrcidId::from_iri(&self.reference)?;
         let url = self.endpoint.url(&format!("{id}/person"))?;

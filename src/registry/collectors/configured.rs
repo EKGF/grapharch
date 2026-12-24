@@ -221,6 +221,10 @@ impl Collector for GitRdfDependency {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let repository = git::remote_repository(
             &self.source,

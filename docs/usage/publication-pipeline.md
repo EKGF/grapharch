@@ -230,7 +230,10 @@ checks until the source is successfully recollected or explicitly removed.
 
 - `Collector::produce` streams normalized assertions into `ContributionStream`;
   the shared `collect` lifecycle registers, finalizes, or aborts the attempt.
-- `collect_all` schedules a lazy collector iterator with bounded concurrency.
+- `collect_all` schedules a lazy collector iterator with bounded concurrency. A
+  source that fails is left out with a `collection-failed` quality issue, and
+  the other sources are collected; only a source whose `Collector::role` is
+  `Definition`, such as publication definitions, ends the build.
 - `GraphWriter` owns the embedded backend's serial write queue; `write` splits
   output on both byte and quad counts, while `push` accepts already bounded chunks.
 - `Dataset` supports memory/disk storage, source attempts, immutable snapshots,

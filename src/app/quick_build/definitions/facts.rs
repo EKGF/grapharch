@@ -276,6 +276,10 @@ impl Collector for SpecificationFacts {
         })
     }
 
+    fn role(&self) -> grapharch_core::SourceRole {
+        grapharch_core::SourceRole::Definition
+    }
+
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let mut hash = Sha256::new();
         for quad in &self.quads {

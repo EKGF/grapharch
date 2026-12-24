@@ -61,7 +61,7 @@ async fn appended_dictionary_resolves_under_snippet_roots_without_becoming_a_pag
 }
 
 #[tokio::test]
-async fn native_pages_hints_reject_yaml_aliases() -> Result<()> {
+async fn native_pages_hints_never_expand_yaml_aliases() -> Result<()> {
     let source = tempfile::tempdir()?;
     async_fs_io::create_dir(source.path().join("docs")).await?;
     async_fs_io::write_bytes(
@@ -79,16 +79,23 @@ async fn native_pages_hints_reject_yaml_aliases() -> Result<()> {
         ("nav: &menu\n  - index.md\n").as_ref(),
     )
     .await?;
-    let result = BuildRequest {
+    let (dataset, _) = BuildRequest {
         source:  source.path().to_owned(),
         output:  source.path().join("output"),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
-    .await;
+    .await?;
+    let archive = source.path().join("graph.nq");
+    dataset.export(archive.clone()).await?;
+    let graph = tokio::fs::read_to_string(archive).await?;
     assert!(
-        result.is_err(),
-        "navigation YAML must not expand aliases before checking limits"
+        graph.lines().any(|line| {
+            line.contains("This source is left out: navigation hints") &&
+                line.contains(".pages")
+        }),
+        "navigation YAML must not expand aliases before checking limits: \
+         {graph}"
     );
     Ok(())
 }

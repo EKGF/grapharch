@@ -422,6 +422,12 @@ ga:RepositoryReadmeUnreadable a owl:NamedIndividual , ekg-data-quality:IssueKind
     skos:notation "repository-readme-unreadable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:RouteAliasInvalid a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Former address not redirected"@en ;
+    rdfs:comment "A page declares a former address that cannot be an address of this website, for example because it is a full URL or leaves the website, or it declares too many. The page is published without that redirect."@en ;
+    skos:notation "route-alias-invalid" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:SearchPagesOverBudget a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Pages missing from search"@en ;
     rdfs:comment "The search index holds a limited number of pages. The pages beyond that are published, but search does not find them."@en ;
@@ -686,6 +692,7 @@ ga:SourceReading a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:RemoteImageNotCached ,
         ga:RemoteImageUnavailable ,
         ga:RemoteRdfUnavailable ,
+        ga:RouteAliasInvalid ,
         ga:SvgExternalStyleDropped ,
         ga:UnknownGrapharchTerm ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
