@@ -141,7 +141,7 @@ impl RdfSource {
             .select(format!(
                 "SELECT ?s ?kind WHERE {{ {} FILTER(isIRI(?s) && \
                  !STRSTARTS(STR(?s), \"urn:grapharch:\")) }} ORDER BY ?s",
-                self.view.pattern("?s a ?kind", 0)
+                self.view.contribution_pattern("?s a ?kind", 0)
             ))
             .await?;
         // One entry per named typed subject of this file.

@@ -66,6 +66,29 @@ impl Dataset {
         )
     }
 
+    /// Match one graph pattern like [`Self::logical_pattern`], in a snapshot
+    /// of only a few contributions, such as that of one source file.
+    ///
+    /// The contributions are enumerated first, so the work depends on them
+    /// and not on what the rest of the dataset asserts. In a snapshot of a
+    /// whole project that order costs every contribution for each match.
+    pub fn contribution_pattern(
+        snapshot: &NamedNode,
+        pattern: &str,
+        discriminator: u16,
+    ) -> String {
+        format!(
+            "GRAPH {snapshot} {{ ?_owner{discriminator} {} \
+             ?_version{discriminator} }} GRAPH <{CONTROL}> {{ \
+             ?_version{discriminator} {} ?_attempt{discriminator} . \
+             ?_physical{discriminator} {} ?_attempt{discriminator} }} GRAPH \
+             ?_physical{discriminator} {{ {pattern} }}",
+            term("head"),
+            term("data"),
+            term("attempt"),
+        )
+    }
+
     /// Control-graph triples binding `?_attempt{discriminator}` to the
     /// attempt that wrote the physical graph matched by the
     /// [`Self::logical_pattern`] with the same discriminator. Place them
