@@ -146,3 +146,34 @@ async fn exhausted_budget_fails_fail_fast_and_strict_builds() {
         Verdict::Failed { .. }
     ));
 }
+
+/// Every snapshot checks that inference is current, so the check must not
+/// compare the contributions pairwise.
+#[tokio::test]
+async fn inference_of_a_project_with_many_sources_stays_current() {
+    let dataset = Dataset::memory().unwrap();
+    for source in 0..1500 {
+        collect(&dataset, &format!("s{source}"), vec![subclass(
+            &format!("urn:berth:{source}"),
+            "urn:Berth",
+        )])
+        .await;
+    }
+    let snapshot = dataset.snapshot_for(PROJECT).await.unwrap();
+    assert_eq!(
+        dataset.snapshot_for(PROJECT).await.unwrap(),
+        snapshot
+    );
+    collect(&dataset, "late", vec![subclass(
+        "urn:Berth",
+        "urn:Place",
+    )])
+    .await;
+    let later = dataset.snapshot_for(PROJECT).await.unwrap();
+    assert!(
+        dataset
+            .contains(&later, subclass("urn:berth:7", "urn:Place"))
+            .await
+            .unwrap()
+    );
+}
