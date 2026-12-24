@@ -16,6 +16,7 @@ crates/grapharch-core/ontology/*.ttl text eol=lf
 # upstream bytes on every platform.
 tests/fixtures/chapters/vendored/vocabularies/** -text -whitespace
 examples/omg-commons/sources/** -text -whitespace
+examples/fibo-be/sources/** -text -whitespace
 
 # OWL/JSON forbids carriage returns outside strings, so a CRLF checkout of
 # these files is not OWL/JSON.
