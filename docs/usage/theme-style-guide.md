@@ -172,7 +172,8 @@ is missing. Theme-catalogue coverage is checked in
 `packaging/tests/test_theme_guides.py`; a new built-in theme needs both a guide
 entry and a specimen.
 
-Use the existing browser checks in `tests/browser/` for project content widths,
+Use the existing [browser checks](../other/contribute/ai-agents.md#browser-checks)
+in `tests/browser/` for project content widths,
 feature/resource cards, repository navigation, colour schemes and PDF links.
 The EKGF project and documentation edge-rule checks measure the rule against
 the content edge and OMG divider at wide and compact sizes. Run the

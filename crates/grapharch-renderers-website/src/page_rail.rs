@@ -112,8 +112,10 @@ struct Rail {
     label:   String,
     /// The entries in order, by IRI.
     entries: Vec<(String, Entry)>, // bounded: MAX_ENTRIES.
-    /// The states the thing is in, by label.
-    states:  Vec<State>, // bounded: MAX_STATES.
+    /// The first states the thing is in, by label.
+    states:  Vec<State>, // bounded: MAX_STATES, once all are read.
+    /// How many others it is in.
+    more:    usize,
 }
 
 /// What one page shows of a rail.
@@ -184,9 +186,13 @@ impl Rails {
                         label:   String::new(),
                         entries: Vec::new(),
                         states:  Vec::new(),
+                        more:    0,
                     }
                 });
             match &row["value"] {
+                Term::Literal(more) if *property == term("moreRailStates") => {
+                    rail.more += more.value().parse::<usize>().unwrap_or(0);
+                },
                 Term::Literal(label) if property.as_str() == LABEL => {
                     label.value().clone_into(&mut rail.label);
                 },
@@ -200,10 +206,6 @@ impl Rails {
                     }
                 },
                 Term::NamedNode(state) if *property == term("railState") => {
-                    ensure!(
-                        rail.states.len() < MAX_STATES,
-                        "page rail {iri} has more than {MAX_STATES} states"
-                    );
                     rail.states.extend(states.get(state.as_str()).cloned());
                 },
                 _ => {},
@@ -217,6 +219,8 @@ impl Rails {
             );
             rail.states
                 .sort_by(|left, right| left.label.cmp(&right.label));
+            rail.more += rail.states.len().saturating_sub(MAX_STATES);
+            rail.states.truncate(MAX_STATES);
             rail.entries.sort_by(|(_, left), (_, right)| {
                 (left.order, &left.label).cmp(&(right.order, &right.label))
             });
@@ -276,6 +280,12 @@ impl PageRail<'_> {
             badges = format!("<p class=\"title-badge\">{}</p>", esc(badge));
         }
         badges.extend(self.rail.states.iter().map(State::html));
+        if self.rail.more > 0 {
+            badges.push_str(&format!(
+                "<p class=\"title-badge title-state\">and {} more</p>",
+                self.rail.more
+            ));
+        }
         let lead = lead.replacen("</h1>", &format!("</h1>{badges}"), 1);
         format!(
             "{lead}<div class=\"railed\"><div class=\"railed-frame\">{}<div \

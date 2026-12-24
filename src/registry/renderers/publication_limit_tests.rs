@@ -198,6 +198,56 @@ async fn pages_beyond_the_search_index_are_reported() -> Result<()> {
     Ok(())
 }
 
+/// Links that find no room are decided when their page is rendered: they
+/// work, and a broken one is reported.
+#[tokio::test]
+async fn references_beyond_the_record_stop_nothing() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    async_fs_io::ensure_dir(&source).await?;
+    for (name, text) in [
+        (
+            "index.md",
+            "# Home\n\n[One](one.md) [Two](two.md) [Gone](gone.md)\n",
+        ),
+        (
+            "one.md",
+            "# One\n\n[Home](index.md) [Two](two.md) [Lost](lost.md)\n",
+        ),
+        (
+            "two.md",
+            "# Two\n\n[Home](index.md) [One](one.md)\n",
+        ),
+    ] {
+        async_fs_io::write_bytes(source.join(name), text.as_bytes()).await?;
+    }
+    let request = BuildRequest {
+        source,
+        output: root.path().join("output"),
+        options: BuildOptions {
+            capacity: PublicationCapacity {
+                references: 1,
+                ..PublicationCapacity::default()
+            },
+            ..BuildOptions::offline()
+        },
+    };
+    let result = Box::pin(request.build(BuildPolicy::Lenient)).await;
+    let site = Site { root, result };
+    if let Err(error) = &site.result {
+        anyhow::bail!("{error:#}");
+    }
+    let home = site.page("index.html").await?;
+    for link in ["href=\"one/\"", "href=\"two/\""] {
+        assert!(home.contains(link), "{link} is not in {home}");
+    }
+    let report = site.page("quality-issues.html").await?;
+    for lost in ["gone.md", "lost.md"] {
+        assert!(report.contains(lost), "{lost} is not reported");
+    }
+    Ok(())
+}
+
 /// The titles in the search index of a use case with four things around it,
 /// when the index holds at most `pages` pages.
 async fn found(pages: usize) -> Result<Vec<String>> {

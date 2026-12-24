@@ -109,6 +109,31 @@ render and inspect the affected pages; successful compilation alone does not
 establish readable output. Report precisely which checks passed and which
 remain incomplete.
 
+### Browser checks
+
+Each script in `tests/browser/` is one check: a function of a Playwright page
+that throws when something is wrong. The comment at its top says which page it
+is for. CI does not run them. They need Google Chrome and the `playwright-core`
+package, which is not a dependency of this repository, so install it elsewhere:
+
+```sh
+pnpm add --dir "$HOME/.cache/grapharch-browser" playwright-core
+export NODE_PATH="$HOME/.cache/grapharch-browser/node_modules"
+```
+
+Build the website, serve its `site` directory, and run a check on its pages:
+
+```sh
+cargo run --locked -- build --offline tests/fixtures/chapters/use-cases --output target/use-cases
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/use-cases/site &
+node tests/browser/run.cjs tests/browser/overview.js http://127.0.0.1:8000/uc/area/berths/
+```
+
+The runner takes several addresses, prints one line for each, and fails when a
+check does. Every check of a page of a use case (`overview.js`, `page-rail.js`
+and `use-case-table.js`) goes through all widths and both colour schemes itself.
+Run it in each theme that the change can affect.
+
 ## Work safely with other contributors
 
 Inspect Git status before editing and before staging. Preserve unrelated edits

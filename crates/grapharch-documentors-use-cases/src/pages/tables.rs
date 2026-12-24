@@ -308,7 +308,12 @@ pub(super) fn description(
     };
     let markdown = facts
         .markdown(iri)
-        .map(untold)
+        .map(|text| {
+            told.as_ref().map_or_else(
+                || text.to_owned(),
+                |told| told.without_in_markdown(text),
+            )
+        })
         .filter(|text| !text.trim().is_empty());
     let markdown = markdown.as_deref();
     let lead = object.lead(site);

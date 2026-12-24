@@ -141,7 +141,8 @@ impl<'a> Relations<'a> {
             .or_else(|| facts.subtitle(iri))
             .map(|text| line(&shortened(text, DESCRIPTION)));
         // Two spaces break the line, and are nothing where a page is cut.
-        for text in description.into_iter().chain(note.why) {
+        let why = note.why.map(|why| line(&why));
+        for text in description.into_iter().chain(why) {
             write!(self.rows, "  \n      {text}")?;
         }
         self.rows.push('\n');

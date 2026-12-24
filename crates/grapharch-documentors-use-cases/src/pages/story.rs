@@ -31,7 +31,7 @@ use {
             use_cases,
         },
         text::{cell, fenced, summary},
-        told,
+        told::{self, Told},
         vocabulary::{
             COMPANION,
             DEFINED_IN,
@@ -158,13 +158,13 @@ impl StoryBody<'_> {
             .find_map(|file| site.facts.text(file, FILE_PATH));
         let object = &self.story.object;
         let sentence = match object.told(site) {
-            Some(wrote) if wrote.markdown => {
+            Some(Told { markdown: Some(paragraph), .. }) => {
                 let mut quoted = String::new();
                 embed(
                     site,
                     &mut quoted,
                     iri,
-                    &wrote.paragraph,
+                    &paragraph,
                     site.origins.get(iri).map(String::as_str).or(source),
                     route,
                     issues,

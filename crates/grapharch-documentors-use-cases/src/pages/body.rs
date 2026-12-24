@@ -336,12 +336,23 @@ impl CaseBody<'_> {
     /// what the use cases beneath it have counts none, and has a page.
     fn listed(&self, part: Part, kind: Kind) -> Entry {
         let own = self.contents.things(self.case, kind).len();
-        Entry::counted(part, own).shown(!self.found(kind).is_empty())
+        Entry::counted(part, own)
+            .shown(self.site.beneath.has(&self.case.object.iri, kind))
     }
 
     fn found(&self, kind: Kind) -> Found<'_> {
         let own = self.contents.things(self.case, kind).into_iter().collect(); // bounded: one use case's facts.
-        self.site.beneath.of(&self.case.object.iri, kind, &own)
+        let facts = self.site.facts;
+        self.site
+            .beneath
+            .of(&self.case.object.iri, kind, &own, |thing| {
+                if kind == Kind::Story {
+                    // bounded: MAX_NAMED.
+                    facts.nodes(thing, STORY_PERSONA).take(MAX_NAMED).collect()
+                } else {
+                    Vec::new()
+                }
+            })
     }
 
     /// What the use cases beneath this one have of `kind`, and which.
@@ -351,16 +362,22 @@ impl CaseBody<'_> {
         kind: Kind,
         route: &str,
     ) -> Result<()> {
-        let (site, found) = (self.site, self.found(kind));
-        if found.is_empty() {
+        let site = self.site;
+        if !site.beneath.has(&self.case.object.iri, kind) {
             return Ok(());
         }
+        let found = self.found(kind);
         body.push_str("### From the use cases beneath it\n\n");
-        let column = Stereotypes::of(
-            site,
-            kind,
-            found.things.iter().map(|(iri, _)| *iri),
-        );
+        if found.rows.is_empty() {
+            writeln!(
+                body,
+                "They have {}. Each of them lists its own.\n",
+                found.more
+            )?;
+            return Ok(());
+        }
+        let column =
+            Stereotypes::of(site, kind, found.rows.iter().map(|row| row.thing));
         let (name, says) = match kind {
             Kind::Story => ("Story", "Persona"),
             Kind::Outcome => ("Outcome", "Description"),
@@ -373,12 +390,16 @@ impl CaseBody<'_> {
             column.heading(),
             column.rule()
         )?;
-        rows(body, &found.things, |body, (iri, cases)| {
+        rows(body, &found.rows, |body, row| {
+            let iri = row.thing;
+            let mut cases = site.names(row.owners.iter().copied(), route);
+            if row.others > 0 {
+                write!(cases, " and {} more", row.others)?;
+            }
             writeln!(
                 body,
-                "| {} | {} |{} {} |",
+                "| {} | {cases} |{} {} |",
                 site.name(iri, route),
-                site.names(cases.iter().copied(), route),
                 column.cell(site, iri),
                 if kind == Kind::Story {
                     site.names(site.facts.nodes(iri, STORY_PERSONA), route)
@@ -388,11 +409,12 @@ impl CaseBody<'_> {
             )?;
             Ok(())
         })?;
-        if found.more {
-            body.push_str(
-                "The use cases beneath it have more than this page lists. \
-                 Each has a list of its own.\n\n",
-            );
+        if found.more > 0 {
+            writeln!(
+                body,
+                "{} more are not listed here. Each use case lists its own.\n",
+                found.more
+            )?;
         }
         Ok(())
     }

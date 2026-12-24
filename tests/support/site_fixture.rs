@@ -142,3 +142,33 @@ pub fn overview(html: &Html) -> Vec<(String, String, String)> {
         .map(|(cells, href)| (cells[0].clone(), cells[1].clone(), href))
         .collect()
 }
+
+/// The prefixes of the files that [`harbour`] adds.
+const PREFIXES: &str =
+    "\
+@prefix uc: <https://ekgf.org/ontology/use-case#> .
+@prefix story: <https://ekgf.org/ontology/story#> \
+     .
+@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix outcome: <https://ekgf.org/ontology/outcome#> \
+     .
+@prefix persona: <https://ekgf.org/ontology/persona#> .
+@prefix lifecycle: \
+     <https://ekgf.org/ontology/lifecycle#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> \
+     .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix h: <https://harbour.example/id/> \
+     .
+";
+
+/// The harbour of the use case fixture, with more Turtle `files`.
+pub async fn harbour(files: &[(&str, &str)]) -> Result<Built> {
+    let (root, source) = prepare("use-cases")?;
+    for (path, text) in files {
+        let path = source.join(path);
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::write(path, format!("{PREFIXES}{text}"))?;
+    }
+    build_prepared(root, source).await
+}

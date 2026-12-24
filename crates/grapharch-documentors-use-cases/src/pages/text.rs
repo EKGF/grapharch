@@ -1,6 +1,6 @@
 //! Markdown written from the graph's texts.
 use {
-    super::routes::relative,
+    super::{prose::Prose, routes::relative},
     anyhow::Result,
     grapharch_core::{
         markdown::options,
@@ -137,7 +137,8 @@ pub(super) struct Embedded {
 
 impl LinkTargets<'_> {
     /// `text`, written in the repository file or directory at `source`, as
-    /// Markdown for the page at `route`, its headings at `level` and below.
+    /// Markdown for the page at `route`, its headings at `level` and below,
+    /// and every block of it closed.
     pub(super) fn embed(
         &self,
         text: &str,
@@ -198,8 +199,11 @@ impl LinkTargets<'_> {
             output.replace_range(range, &replacement);
         }
         Ok(Embedded {
-            markdown: description::nested(&output, level)
-                .unwrap_or_else(|_| flattened(&output, level)),
+            markdown: Prose::new(
+                &description::nested(&output, level)
+                    .unwrap_or_else(|_| flattened(&output, level)),
+            )
+            .closed(),
             lost,
         })
     }

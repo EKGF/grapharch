@@ -166,7 +166,9 @@ The first badge is the stereotype of a use case, an outcome or a story, or the
 kind of thing it is. Define your own kinds of story as instances of
 `story:StoryStereoType`, in any file; a story does not need one. The next badge
 is the state of its lifecycle, when the RDF states it. When the lifecycle puts
-that state in a phase, the badge names the phase and has the phase's colour.
+that state in a phase, the badge names the phase and has the phase's colour. Of
+more than eight states the first eight have a badge, and one more counts the
+others.
 
 #### The overview
 
@@ -183,31 +185,44 @@ The overview of a story starts with the story as one sentence:
 > As a **Harbour master**, I want to find a free berth, so that I can achieve
 > **quick departure**.
 
-- A paragraph of its description that starts with "As a" or "As an" and says
-  "I want" is used as it is, and is not repeated. The persona is a link when the words
-  between "As a" and "I want" are its label, and an outcome when its label is
-  somewhere after "so that". Capitals make no difference.
+- A paragraph of its description that says "As a …, I want …", or "As an …", in
+  one sentence is used as it is, and is not repeated. The persona is a link when
+  the words between "As a" and ", I want" are its label, and an outcome when its
+  label is somewhere after "so that". Capitals make no difference. A list, code
+  or HTML directly after the paragraph stays below it.
 - Otherwise the sentence is made from the label of the story, its persona and
   its outcomes. Without a persona it starts with "I want to", and without an
-  outcome it ends after the story.
-- The first letter becomes a small one, unless the first word is an acronym or
-  a name. A name is recognized when the description writes it with a capital
-  in the middle of a sentence, or when all words of the label have one.
+  outcome that fits it ends after the story.
 
-There is no sentence when it might be a wrong one. The label of the story has to
-be English, or without a language, and to start with a common English verb. A
-verb that is often a noun or an adjective, as in "Order history", also needs a
-word such as "a", "the" or "my" after it. The labels of the persona and the
-outcomes have to be English too, the persona has to be one that can follow "a",
-which "Stevedores" and "Management" cannot, and an outcome such as "No vessel
-waits" cannot follow "achieve". Write the sentence yourself in these cases.
+There is no such sentence when it might be a wrong one, so many stories have
+none. Write the sentence yourself for those. The labels have to be English, or
+without a language, and without markup.
+
+- **The label of the story** has to start with a verb and say more. A verb that
+  is also a noun or an adjective, as in "Order history" or "Start date", needs a
+  word such as "a", "the" or "my" after it: "Start the engine". A label that
+  addresses the system, such as "Show me the berths", or that starts with a word
+  in capitals makes no sentence.
+- **The label of the persona** has to be the name of one role that can follow
+  "a": "Harbour master", but not "Stevedores", "Police", "Legal" or the name of a
+  person. There is no sentence when its first word is an acronym that can be read
+  as a word or as letters with a different article, such as "SWIFT" or "NATO".
+- **The label of an outcome** has to start with such a verb, or to be a noun that
+  can follow "achieve": "Quick departure", but not "Vessels leave on time". The
+  sentence leaves out an outcome that does not fit; the rows below have it.
+  Its first letter becomes a small one only when its first word is a common one.
+  "Basel III compliance" keeps its capital.
 
 #### Use cases beneath a use case
 
 The stories, outcomes, personas and data elements of a use case are listed
 first. Those of the use cases beneath it follow, with the use cases that have
 them; what the use case has itself is not listed again. The number in the rail
-counts only its own. One page lists at most 500 from beneath.
+counts only its own.
+
+One page lists at most 500 things from beneath. All these lists of a website
+together have at most 32,768 links: short lists are complete, and only the
+longest are cut. The page says how many things it leaves out.
 
 #### The tree
 

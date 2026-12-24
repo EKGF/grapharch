@@ -820,7 +820,8 @@ ga:PageRailShape a sh:NodeShape ;
     sh:name "Page rail shape"@en ; sh:targetClass ga:PageRail ;
     sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path ga:railEntry ; sh:minCount 1 ; sh:maxCount 64 ; sh:class ga:RailEntry ] ;
-    sh:property [ sh:path ga:railState ; sh:maxCount 16 ; sh:class ga:ThingState ] .
+    sh:property [ sh:path ga:railState ; sh:maxCount 16 ; sh:class ga:ThingState ] ;
+    sh:property [ sh:path ga:moreRailStates ; sh:maxCount 1 ; sh:datatype xsd:nonNegativeInteger ] .
 
 ga:ThingStateShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:ThingState."@en ;

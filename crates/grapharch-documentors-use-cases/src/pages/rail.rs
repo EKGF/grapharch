@@ -17,6 +17,9 @@ use {
 
 const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 
+/// States shown beside a title, which counts the others: a line or two.
+const STATES: usize = 8;
+
 fn count(count: usize) -> Term {
     Literal::new_typed_literal(
         count.to_string(),
@@ -72,9 +75,11 @@ pub(super) struct Rail<'a> {
     iri:                NamedNode,
     object:             &'a Object,
     pub(super) entries: Vec<Entry>, // bounded: Kind::parts.
-    /// The states the thing is in.
-    // bounded: one thing's facts.
+    /// The first states the thing is in, by name.
+    // bounded: STATES.
     states: Vec<NamedNode>,
+    /// How many others it is in.
+    more_states:        usize,
     /// Whether each part has a page of its own.
     apart:              bool,
 }
@@ -86,6 +91,8 @@ impl<'a> Rail<'a> {
         apart: bool,
     ) -> Self {
         let object = body.object();
+        let site = body.site();
+        let states = site.by_title(current_states(site.facts, &object.iri));
         Self {
             iri: identity("use-case-rail", &[
                 project,
@@ -94,8 +101,10 @@ impl<'a> Rail<'a> {
             ]),
             object,
             entries: body.entries(),
-            states: current_states(body.site().facts, &object.iri)
+            more_states: states.len().saturating_sub(STATES),
+            states: states
                 .into_iter()
+                .take(STATES)
                 .map(|state| Self::state(project, state))
                 .collect(),
             apart,
@@ -194,6 +203,13 @@ impl<'a> Rail<'a> {
                 state.clone().into(),
             )
         }));
+        if self.more_states > 0 {
+            facts.push((
+                self.iri.clone(),
+                term("moreRailStates"),
+                self::count(self.more_states),
+            ));
+        }
         for (order, entry) in self.entries.iter().enumerate() {
             let iri = self.entry(entry.part);
             facts.extend([

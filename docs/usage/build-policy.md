@@ -98,7 +98,7 @@ or subject and the limit; the rest of the file and of the site is published.
 | `rdf-subjects-not-linked` | Links lead to at most 98,304 subjects of RDF files | Every page; other subjects are named by their IRI, without a link |
 | `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms |
 | `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 16 MiB of Typst source, because compiling more takes too much memory | The pages, without a PDF and without links to one |
-| `references-not-recorded` (a `warning`) | `references.nq` records at most 131,072 references of a website | Every page and every link; the other links have no record |
+| `references-not-recorded` (a `warning`) | `references.nq` records at most 131,072 references of a website | Every page and every link; the other links have no record, and a broken one is still reported |
 | `search-pages-over-budget` | The search index holds at most 10,000 pages | Every page; search leaves out the pages of parts first, such as the stories of a use case, and still finds what they are parts of |
 | `search-text-over-budget` | The search index holds at most 32 MiB | Every page; search finds the pages whose text does not fit by their title only |
 

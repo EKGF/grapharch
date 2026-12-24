@@ -17,6 +17,8 @@ pub struct PublicationCapacity {
     pub entries:       usize,
     /// The subjects of RDF files that links lead to.
     pub links:         usize,
+    /// The references whose decision is kept from collection to rendering.
+    pub references:    usize,
     /// The search index, in bytes.
     pub search_bytes:  usize,
     /// The pages of the search index.
@@ -35,6 +37,7 @@ impl Default for PublicationCapacity {
             // The website's link index also holds the subject of every other
             // fragment.
             links:         LINK_INDEX_ENTRIES / 4 * 3,
+            references:    LINK_INDEX_ENTRIES,
             search_bytes:  32 * 1024 * 1024,
             search_pages:  10_000,
             typst_bytes:   PDF_SOURCE_BYTES,

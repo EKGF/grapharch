@@ -3,42 +3,62 @@ use {
     super::{
         contents::outcomes,
         facts::Facts,
+        prose::Prose,
         routes::relative,
         site::Site,
         text::{cell, dedented},
         vocabulary::STORY_PERSONA,
     },
-    grapharch_core::markdown::options,
+    grapharch_core::{markdown::options, plain_text::PlainText},
     oxrdf::NamedNode,
     pulldown_cmark::{Event, Parser, Tag},
     std::ops::Range,
 };
 
-/// The words of a text without its layout and emphasis.
-pub(super) fn plain(text: &str) -> String {
+/// Whether `words` tell a story: "As a …, I want …", in one sentence.
+fn tells(words: &str) -> bool {
+    let Some(rest) = words
+        .strip_prefix("As a ")
+        .or_else(|| words.strip_prefix("As an "))
+    else {
+        return false;
+    };
+    rest.match_indices(',').any(|(at, _)| {
+        let persona = rest[..at].trim();
+        !persona.is_empty() &&
+            !persona.contains([';', ':']) &&
+            !persona.ends_with(['.', '!', '?']) &&
+            ![". ", "! ", "? "].iter().any(|end| persona.contains(end)) &&
+            rest[at + 1..]
+                .trim_start()
+                .strip_prefix("I want")
+                .is_some_and(|goal| !goal.starts_with(char::is_alphanumeric))
+    })
+}
+
+/// The words of `text` whatever its layout and emphasis, to find the same
+/// sentence in another description.
+fn key(text: &str) -> String {
     text.split_whitespace()
         .collect::<Vec<_>>() // bounded: one paragraph.
         .join(" ")
-        .replace(['*', '_'], "")
+        .replace(['*', '_', '`'], "")
 }
 
-/// Whether a paragraph tells a story: "As a …, I want …".
-fn tells(paragraph: &str) -> bool {
-    let words = plain(paragraph);
-    ["As a ", "As an "]
-        .iter()
-        .any(|start| words.starts_with(start)) &&
-        words.contains("I want ")
+/// The paragraphs of a plain text, which blank lines separate.
+fn blocks(text: &str) -> Vec<String> {
+    PlainText::new(text)
+        .paragraphs()
+        .map(|lines| lines.join("\n"))
+        .collect() // bounded: one text.
 }
 
 /// The sentence that the author of a story wrote.
 pub(super) struct Told {
-    /// Its words, without layout and emphasis.
-    pub(super) words:     String,
-    /// The paragraph, as it is written.
-    pub(super) paragraph: String,
-    /// Whether it is Markdown.
-    pub(super) markdown:  bool,
+    /// Its words, as a reader sees them.
+    pub(super) words:    String,
+    /// The paragraph as it is written, when that is Markdown.
+    pub(super) markdown: Option<String>,
 }
 
 impl Told {
@@ -46,35 +66,60 @@ impl Told {
     pub(super) fn of(facts: &Facts, story: &NamedNode) -> Option<Self> {
         facts
             .descriptions(story)
-            .map(|text| (dedented(text), false))
-            .chain(facts.markdown(story).map(|text| (dedented(text), true)))
-            .find_map(|(text, markdown)| {
-                Self::paragraphs(&text).find(|text| tells(text)).map(
-                    |paragraph| {
-                        Self {
-                            words: plain(paragraph),
-                            paragraph: paragraph.to_owned(),
-                            markdown,
-                        }
-                    },
-                )
+            .find_map(Self::in_plain)
+            .or_else(|| Self::in_markdown(facts.markdown(story)?))
+    }
+
+    fn in_plain(text: &str) -> Option<Self> {
+        blocks(text)
+            .into_iter()
+            .map(|paragraph| {
+                paragraph.split_whitespace().collect::<Vec<_>>().join(" ") // bounded: one paragraph.
+            })
+            .find(|words| tells(words))
+            .map(|words| Self { words, markdown: None })
+    }
+
+    fn in_markdown(text: &str) -> Option<Self> {
+        Prose::new(&dedented(text))
+            .paragraphs()
+            .into_iter()
+            .find(|paragraph| tells(&paragraph.words))
+            .map(|paragraph| {
+                Self {
+                    words:    paragraph.words,
+                    markdown: Some(paragraph.markdown),
+                }
             })
     }
 
-    fn paragraphs(text: &str) -> impl Iterator<Item = &str> {
-        text.split("\n\n").map(str::trim)
-    }
-
-    /// `text` without the paragraph that is the sentence.
+    /// The plain `text` without the paragraph that is the sentence.
     pub(super) fn without(&self, text: &str) -> String {
-        let text = dedented(text);
-        if !Self::paragraphs(&text).any(|part| plain(part) == self.words) {
-            return text;
+        let told = key(&self.words);
+        let blocks = blocks(text);
+        if !blocks.iter().any(|block| key(block) == told) {
+            return text.to_owned();
         }
-        text.split("\n\n")
-            .filter(|part| plain(part) != self.words)
+        blocks
+            .into_iter()
+            .filter(|block| key(block) != told)
             .collect::<Vec<_>>() // bounded: one text.
             .join("\n\n")
+    }
+
+    /// The Markdown `text` without the paragraph that is the sentence.
+    pub(super) fn without_in_markdown(&self, text: &str) -> String {
+        let told = key(&self.words);
+        let mut text = dedented(text);
+        for paragraph in Prose::new(&text.clone())
+            .paragraphs()
+            .into_iter()
+            .rev()
+            .filter(|paragraph| key(&paragraph.words) == told)
+        {
+            text.replace_range(paragraph.range, "\n");
+        }
+        text.trim().to_owned()
     }
 }
 
@@ -292,21 +337,41 @@ mod tests {
     }
 
     #[test]
+    fn only_one_sentence_about_a_persona_tells_a_story() {
+        for told in [
+            "As a pilot, I want tides.",
+            "As an old pilot,I want to see tides.",
+            "As a pilot, master or agent, I want tides.",
+        ] {
+            assert!(tells(told), "{told}");
+        }
+        for other in [
+            "As a rule, vessels wait.",
+            "As a general rule vessels wait. Masters say, I want a berth.",
+            "As a general rule vessels wait. Masters say I want a berth.",
+            "As a pilot: tides, I want them.",
+            "As a pilot, I wanted tides.",
+            "I want tides.",
+        ] {
+            assert!(!tells(other), "{other}");
+        }
+    }
+
+    #[test]
     fn a_told_story_is_taken_out_of_the_text_around_it() {
-        let paragraph = "As a **pilot**,\nI want to see the tides.";
-        assert!(tells(paragraph));
-        assert!(!tells("As a rule, vessels wait."));
-        let told = Told {
-            words:     plain(paragraph),
-            paragraph: paragraph.into(),
-            markdown:  true,
-        };
+        let paragraph = "As a **pilot**,\nI want to see `berth_id`.";
+        let told =
+            Told::in_markdown(&format!("Before.\n\n{paragraph}\n- a")).unwrap();
+        assert_eq!(told.words, "As a pilot, I want to see berth_id.");
+        assert_eq!(told.markdown.as_deref(), Some(paragraph));
         assert_eq!(
-            told.without(&format!("Before.\n\n{paragraph}\n\nAfter.")),
-            "Before.\n\nAfter."
+            told.without_in_markdown(&format!(
+                "Before.\n\n{paragraph}\n\nAfter."
+            )),
+            "Before.\n\n\n\nAfter."
         );
         assert_eq!(
-            told.without("As a pilot, I want to see the tides."),
+            told.without("As a pilot, I want to see berth_id."),
             ""
         );
         assert_eq!(told.without("Another text."), "Another text.");

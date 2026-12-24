@@ -687,6 +687,14 @@ ga:railState a owl:ObjectProperty ;
     rdfs:domain ga:PageRail ;
     rdfs:range ga:ThingState .
 
+ga:moreRailStates a owl:DatatypeProperty ;
+    rdfs:label "More rail states"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Counts the states that the thing described on the pages of a rail is in now, beyond those that ga:railState names."@en ;
+    dct:description "Counts the states that the thing described on the pages of a rail is in now, beyond those that ga:railState names."@en ;
+    rdfs:domain ga:PageRail ;
+    rdfs:range xsd:nonNegativeInteger .
+
 ga:statePhase a owl:DatatypeProperty ;
     rdfs:label "State phase"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

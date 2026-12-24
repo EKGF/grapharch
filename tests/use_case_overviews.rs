@@ -6,36 +6,8 @@ mod site_fixture;
 use {
     anyhow::Result,
     scraper::{ElementRef, Html, Selector},
-    site_fixture::{Built, build_prepared, page, prepare, table, texts},
+    site_fixture::{Built, harbour, page, table, texts},
 };
-
-const PREFIXES: &str =
-    "\
-@prefix uc: <https://ekgf.org/ontology/use-case#> .
-@prefix story: <https://ekgf.org/ontology/story#> \
-     .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
-@prefix outcome: <https://ekgf.org/ontology/outcome#> \
-     .
-@prefix persona: <https://ekgf.org/ontology/persona#> .
-@prefix lifecycle: \
-     <https://ekgf.org/ontology/lifecycle#> .
-@prefix annotation: <https://ekgf.org/ontology/annotation#> \
-     .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix h: <https://harbour.example/id/> \
-     .
-";
-
-async fn harbour(files: &[(&str, &str)]) -> Result<Built> {
-    let (root, source) = prepare("use-cases")?;
-    for (path, text) in files {
-        let path = source.join(path);
-        std::fs::create_dir_all(path.parent().unwrap())?;
-        std::fs::write(path, format!("{PREFIXES}{text}"))?;
-    }
-    build_prepared(root, source).await
-}
 
 fn all<'a>(html: &'a Html, selector: &str) -> Vec<ElementRef<'a>> {
     html.select(&Selector::parse(selector).unwrap()).collect()
@@ -202,14 +174,15 @@ async fn a_story_opens_with_a_sentence_when_it_is_surely_right() -> Result<()> {
     for none in ["order-history", "find-een-sleepboot"] {
         assert!(quote(none).is_empty(), "{none}");
     }
-    // Its outcome says that nothing happens, which nobody achieves.
-    assert!(
-        texts(
-            &page(&site, "story/planning/list-free-berths"),
-            "main .ga-sentence"
-        )
-        .is_empty()
-    );
+    // Its outcome says that nothing happens, which nobody achieves: the
+    // sentence leaves it out, and a row has it.
+    let list = page(&site, "story/planning/list-free-berths");
+    assert_eq!(texts(&list, "main .ga-sentence"), [
+        "As a Harbour master, I want to list the free berths."
+    ]);
+    assert_eq!(row(&list, "Contributes to"), [
+        "No vessel waits for a berth"
+    ]);
     // The page of a section still says what the story is.
     let part = page(&site, "story/tugs/tugs-at-work/-/personas");
     assert!(texts(&part, "main p").contains(&sentence.to_owned()));
