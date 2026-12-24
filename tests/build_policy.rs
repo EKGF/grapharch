@@ -39,7 +39,7 @@ struct Case {
     shows: &'static str,
 }
 
-const CASES: [Case; 9] = [
+const CASES: [Case; 10] = [
     Case {
         name:  "heading level skip",
         code:  "markdown-heading-level-skipped",
@@ -69,6 +69,16 @@ const CASES: [Case; 9] = [
             "# Home\n\nRead the [missing guide](missing.md).\n",
         )],
         shows: "missing guide",
+    },
+    Case {
+        name:  "missing image",
+        code:  "image-unresolved",
+        error: true,
+        files: &[(
+            "index.md",
+            "# Home\n\n![A lost diagram](gone.svg)\n",
+        )],
+        shows: "A lost diagram",
     },
     Case {
         name:  "invalid SVG",
@@ -336,3 +346,104 @@ async fn strict_and_fail_fast_are_exclusive() -> Result<()> {
     assert!(!result.status.success());
     Ok(())
 }
+
+/// An image a page cannot show costs neither the page nor the site: the
+/// reader gets its alternative text, and an issue names the page.
+#[tokio::test]
+async fn images_that_cannot_be_published_leave_their_alternative_text()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    write(
+        root.path(),
+        "source/index.md",
+        "# Home\n\nThe pictures follow.\n",
+    );
+    write(
+        root.path(),
+        "source/guide/pictures.md",
+        "# Pictures\n\n\
+         ![Missing file](gone.svg)\n\n\
+         ![Outside the site](../../outside.svg)\n\n\
+         ![Unsupported format](photo.webp)\n\n\
+         ![Malformed address](https://[broken/a.png)\n\n\
+         ![Inline data](data:image/png;base64,AAAA)\n\n\
+         ![Insecure host](http://example.org/a.png)\n\n\
+         ![Unreadable drawing](drawing.svg)\n\n\
+         ![Unreadable navigation](drawing.svg \"grapharch:interactive-svg\")\n\n\
+         [![Linked thumbnail](thumb.png)](thumb.png)\n\n\
+         ![](untitled.png)\n\n\
+         ![Present drawing](present.svg)\n\n\
+         The last paragraph.\n",
+    );
+    write(root.path(), "outside.svg", SVG);
+    write(root.path(), "source/guide/photo.webp", "RIFF");
+    write(root.path(), "source/guide/present.svg", SVG);
+    write(
+        root.path(),
+        "source/guide/drawing.svg",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>",
+    );
+    let result = build(root.path(), &[]).await?;
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{stderr}");
+    let page = std::fs::read_to_string(
+        site(root.path()).join("guide/pictures/index.html"),
+    )?;
+    for text in [
+        "Missing file",
+        "Outside the site",
+        "Unsupported format",
+        "Malformed address",
+        "Inline data",
+        "Insecure host",
+        "Unreadable drawing",
+        "Unreadable navigation",
+        "Linked thumbnail",
+        "The last paragraph.",
+    ] {
+        assert!(page.contains(text), "{text}: {page}");
+        assert!(
+            !page.contains(&format!("alt=\"{text}\"")),
+            "{text} is no broken image"
+        );
+    }
+    assert!(page.contains("alt=\"Present drawing\""), "{page}");
+    for (line, image) in [
+        (3, "gone.svg"),
+        (5, "../../outside.svg"),
+        (7, "photo.webp"),
+        (9, "https://[broken/a.png"),
+        (11, "data:image/png;base64,AAAA"),
+        (19, "thumb.png"),
+        (21, "untitled.png"),
+    ] {
+        assert!(
+            stderr.lines().any(|issue| {
+                issue.contains("image-unresolved") &&
+                    issue.contains(&format!("guide/pictures.md:{line}: ")) &&
+                    issue.contains(image)
+            }),
+            "{image}: {stderr}"
+        );
+    }
+    assert!(
+        stderr.lines().any(|issue| {
+            issue.contains("image-unresolved") &&
+                issue.contains("guide/pictures.md: ") &&
+                issue.contains("drawing.svg")
+        }),
+        "an unreadable image names the page that shows it: {stderr}"
+    );
+    assert!(
+        !stderr.contains(&*root.path().to_string_lossy()) ||
+            !stderr.lines().any(|issue| {
+                issue.contains("image-unresolved") &&
+                    issue.contains(&*root.path().to_string_lossy())
+            }),
+        "no issue publishes a path of the build machine: {stderr}"
+    );
+    Ok(())
+}
+
+const SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" \
+                   height=\"10\"><rect width=\"10\" height=\"10\"/></svg>";

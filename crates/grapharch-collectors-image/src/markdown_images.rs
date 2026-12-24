@@ -7,14 +7,17 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
+        diagnostics::SourceLocation,
         namespace::term,
+        quality_result::QualityResult,
         remote_image::{CacheMode, RemoteImageCache, RemoteImagePolicy},
+        unresolved_image::UnresolvedImage,
         view::RevisionView,
     },
-    oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
+    oxrdf::{GraphName, Literal, NamedNode, NamedOrBlankNode, Quad, Term},
     pulldown_cmark::{Event, Parser, Tag},
     std::{
-        collections::{BTreeMap, BTreeSet},
+        collections::{BTreeMap, BTreeSet, HashSet},
         path::Path,
         sync::Arc,
     },
@@ -94,12 +97,157 @@ pub fn generated_binding<'a>(
     Ok(bindings.get(&relative))
 }
 
+/// The authored source of one Markdown page, which its image issues locate.
+pub struct AuthoredPage<'a> {
+    /// The page's path beneath the documentation root.
+    pub file:   String,
+    /// Its text before any normalization, so that lines are the author's.
+    pub source: &'a str,
+}
+
+impl AuthoredPage<'_> {
+    /// The issue of the image `destination` that the page cannot show.
+    fn issue(
+        &self,
+        input: &FileInput,
+        destination: &str,
+        reason: UnresolvedImage,
+    ) -> Result<Vec<Quad>> {
+        // An included image is on no line of this page.
+        let line = self
+            .source
+            .lines()
+            .position(|line| line.contains(destination))
+            .and_then(|index| u32::try_from(index + 1).ok());
+        let issue = reason
+            .issue(destination)
+            .at(SourceLocation { file: self.file.clone(), line });
+        let about = input.fragment_id();
+        let id = grapharch_core::dataset::identity("unresolved-image", &[
+            about.as_str(),
+            destination,
+        ]);
+        QualityResult::contributed(&about, id, &issue)
+    }
+}
+
+/// The retained image a Markdown destination names.
+struct ImageTarget {
+    asset: NamedNode,
+    url:   String,
+    /// Statements that request the asset.
+    // bounded: at most one.
+    facts: Vec<Quad>,
+}
+
+impl ImageTarget {
+    /// The image `destination` names, or why the page cannot show it: no
+    /// reason for a remote address that its renderer reports.
+    async fn resolve(
+        input: &FileInput,
+        root: Option<&Path>,
+        destination: &str,
+        bindings: Option<&BTreeMap<String, NamedNode>>,
+    ) -> std::result::Result<Self, Option<UnresolvedImage>> {
+        if destination.len() > 4096 {
+            return Err(Some(UnresolvedImage::Address));
+        }
+        match url::Url::parse(destination) {
+            Ok(url) => {
+                match HttpImage::new(input.project.as_str(), destination) {
+                    Ok(image) => {
+                        Ok(Self {
+                            asset: image.id(),
+                            url:   destination.to_owned(),
+                            facts: Vec::new(),
+                        })
+                    },
+                    // The allowlist refuses it too, with its own issue.
+                    Err(_) if matches!(url.scheme(), "http" | "https") => {
+                        Err(None)
+                    },
+                    Err(_) => Err(Some(UnresolvedImage::Address)),
+                }
+            },
+            Err(url::ParseError::RelativeUrlWithoutBase) => {
+                match Self::local(input, root, destination, bindings).await {
+                    Ok(target) => Ok(target),
+                    Err(_) => {
+                        Err(Some(
+                            LocalImageFile::refusal(
+                                root,
+                                &input.path,
+                                destination,
+                            )
+                            .await,
+                        ))
+                    },
+                }
+            },
+            Err(_) => Err(Some(UnresolvedImage::Address)),
+        }
+    }
+
+    /// An image of the documentation tree, or one a collector generates.
+    async fn local(
+        input: &FileInput,
+        root: Option<&Path>,
+        destination: &str,
+        bindings: Option<&BTreeMap<String, NamedNode>>,
+    ) -> Result<Self> {
+        let retained = |asset: NamedNode, facts| {
+            Self { url: asset.as_str().to_owned(), asset, facts }
+        };
+        if let Some(asset) =
+            generated_binding(root, &input.path, destination, bindings)?
+        {
+            return Ok(retained(asset.clone(), Vec::new()));
+        }
+        if let Some(root) = root &&
+            destination.ends_with(".typ")
+        {
+            let (root, path) = LocalImageFile::reference_path(
+                Some(root),
+                &input.path,
+                destination,
+            )
+            .await?;
+            let path = async_fs_io::canonicalize(path).await?;
+            let relative = grapharch_core::page::source_path(&root, &path)?;
+            let asset =
+                grapharch_core::dataset::identity("local-image-asset", &[
+                    input.project.as_str(),
+                    &relative,
+                ]);
+            let request = input.quad(
+                &asset,
+                "typstImageRequest",
+                Literal::new_simple_literal(relative),
+            );
+            return Ok(retained(asset, vec![request]));
+        }
+        let image = LocalImageFile::reference(
+            input.project.as_str(),
+            root,
+            &input.path,
+            destination,
+        )
+        .await?;
+        Ok(retained(image.id(), Vec::new()))
+    }
+}
+
+/// The references to the images of `body`. An image that cannot be
+/// published gets a quality issue located in `authored` and no reference.
 pub async fn describe(
     input: &FileInput,
     root: Option<&Path>,
     body: &str,
     bindings: Option<&BTreeMap<String, NamedNode>>,
+    authored: &AuthoredPage<'_>,
 ) -> Result<Vec<Quad>> {
+    // bounded: 128 images per source.
+    let mut unresolved = HashSet::<NamedOrBlankNode>::new();
     let mut seen = BTreeSet::new();
     let mut metadata = Vec::new();
     let mut interactive = BTreeSet::new();
@@ -153,70 +301,34 @@ pub async fn describe(
             seen.len() <= 128,
             "Markdown source exceeds image request budget"
         );
-        ensure!(
-            dest_url.len() <= 4096,
-            "Markdown image URL exceeds byte budget"
-        );
         if let Some(badge) = BadgeImage::parse(&dest_url) {
             // A badge is a live status image: linked, never fetched, so an
             // unreachable or unusual badge can never fail the build.
             metadata.extend(badge.reference(&input.fragment_id()));
             continue;
         }
-        let (asset, url) = match url::Url::parse(&dest_url) {
-            Ok(_) => {
-                (
-                    HttpImage::new(input.project.as_str(), &dest_url)?.id(),
-                    dest_url.to_string(),
-                )
-            },
-            Err(url::ParseError::RelativeUrlWithoutBase) => {
-                if let Some(asset) =
-                    generated_binding(root, &input.path, &dest_url, bindings)?
-                {
-                    (asset.clone(), asset.as_str().to_owned())
-                } else if let Some(root) = root &&
-                    dest_url.ends_with(".typ")
-                {
-                    let (root, path) = LocalImageFile::reference_path(
-                        Some(root),
-                        &input.path,
-                        &dest_url,
-                    )
-                    .await?;
-                    let path = async_fs_io::canonicalize(path).await?;
-                    let relative =
-                        grapharch_core::page::source_path(&root, &path)?;
-                    let asset = grapharch_core::dataset::identity(
-                        "local-image-asset",
-                        &[input.project.as_str(), &relative],
-                    );
-                    metadata.push(input.quad(
-                        &asset,
-                        "typstImageRequest",
-                        Literal::new_simple_literal(relative),
-                    ));
-                    (asset.clone(), asset.as_str().to_owned())
-                } else {
-                    let image = LocalImageFile::reference(
-                        input.project.as_str(),
-                        root,
-                        &input.path,
-                        &dest_url,
-                    )
-                    .await?;
-                    let asset = image.id();
-                    let url = asset.as_str().to_owned();
-                    (asset, url)
-                }
-            },
-            Err(error) => return Err(error.into()),
-        };
         let reference =
             grapharch_core::dataset::identity("markdown-image-reference", &[
                 input.fragment_id().as_str(),
                 &dest_url,
             ]);
+        let ImageTarget { asset, url, facts } = match ImageTarget::resolve(
+            input, root, &dest_url, bindings,
+        )
+        .await
+        {
+            Ok(target) => target,
+            Err(refused) => {
+                // Without a reference, publications show its alternative
+                // text.
+                unresolved.insert(reference.into());
+                if let Some(reason) = refused {
+                    metadata.extend(authored.issue(input, &dest_url, reason)?);
+                }
+                continue;
+            },
+        };
+        metadata.extend(facts);
         metadata.extend([
             input.quad(&input.fragment_id(), "asset", asset.clone()),
             input.quad(
@@ -239,6 +351,8 @@ pub async fn describe(
             ),
         ]);
     }
+    // The presentation hints of an image that is not shown.
+    metadata.retain(|quad| !unresolved.contains(&quad.subject));
     Ok(metadata)
 }
 

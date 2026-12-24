@@ -10,6 +10,7 @@ use {
         class_diagram::ClassDiagrams,
         collect_all,
         dataset::{Dataset, identity},
+        diagnostics::Diagnostic,
         documentor::Documentor,
         namespace::term,
         resolved_plan::ResolvedPlan,
@@ -456,18 +457,19 @@ async fn build(
         dataset.clone(),
         dataset.snapshot_collected_for(project).await?,
     );
-    let (images, configured) = figures::Figures::image_collectors(
+    let mut images = figures::ConfiguredImages::read(
         &collected,
         project,
         &definitions.image_root(site)?,
     )
     .await?;
-    for input in &images {
+    let image_collectors = std::mem::take(&mut images.collectors);
+    for input in &image_collectors {
         let id = input.identity()?;
         managed.add(id.processor, id.source, false)?;
     }
     managed.persist_inventory(writer, true).await?;
-    collect_all(images, writer, concurrency).await?;
+    collect_all(image_collectors, writer, concurrency).await?;
     managed.retire(writer, false).await?;
     tracing::info!(
         elapsed_ms = started.elapsed().as_millis(),
@@ -482,7 +484,7 @@ async fn build(
         &view,
         project,
         targets.selected(),
-        &configured,
+        &images.files,
     )
     .await?;
     for page in &website.collectors {
@@ -874,32 +876,40 @@ async fn build(
                 Literal::new_simple_literal(snapshot.as_str()),
             ),
         ];
-        if !prefix_issues.is_empty() {
+        // The statements of the issues that `job` found about `about`.
+        let issue_quads = |job: &str,
+                           about: NamedNode,
+                           issues: &[Diagnostic]|
+         -> Result<Vec<Quad>> {
             let context = grapharch_core::diagnostic_graph::Context {
-                graph:     NamedNode::new_unchecked("urn:grapharch:quality"),
-                id:        contribution.clone(),
-                project:   NamedNode::new(project)?,
-                about:     NamedNode::new(project)?,
-                revision:  snapshot.clone(),
+                graph: NamedNode::new_unchecked("urn:grapharch:quality"),
+                id: contribution.clone(),
+                project: NamedNode::new(project)?,
+                about,
+                revision: snapshot.clone(),
                 processor: identity("family-bindings", &[
                     project,
                     target.as_str(),
                 ]),
-                source:    target.as_str().into(),
+                source: target.as_str().into(),
             };
+            Ok(
+                grapharch_core::diagnostic_graph::quads(&context, job, issues)?
+                    .into_iter()
+                    .filter(|quad| quad.predicate != term("issueCount"))
+                    .collect(),
+            )
+        };
+        if !prefix_issues.is_empty() {
             let job = identity("family-prefix-conflicts", &[
                 project,
                 target.as_str(),
             ]);
-            data.extend(
-                grapharch_core::diagnostic_graph::quads(
-                    &context,
-                    job.as_str(),
-                    &prefix_issues,
-                )?
-                .into_iter()
-                .filter(|quad| quad.predicate != term("issueCount")),
-            );
+            data.extend(issue_quads(
+                job.as_str(),
+                NamedNode::new(project)?,
+                &prefix_issues,
+            )?);
         }
         let arrangement =
             arrangement::FamilyArrangement::read(&view, &profile).await?;
@@ -1120,15 +1130,28 @@ async fn build(
             if let Some(table) = &term_table &&
                 !member.scheme
             {
-                figures::Figures::read(&view, &member.ontology)
-                    .await?
-                    .write(
-                        &mut data,
-                        &target,
-                        &member.ontology,
-                        &contribution,
-                        1,
-                    );
+                let figures =
+                    figures::Figures::read(&view, &member.ontology, &images)
+                        .await?;
+                figures.write(
+                    &mut data,
+                    &target,
+                    &member.ontology,
+                    &contribution,
+                    1,
+                );
+                let issues = figures.issues();
+                if !issues.is_empty() {
+                    let job = identity("family-figure-issues", &[
+                        target.as_str(),
+                        member.ontology.as_str(),
+                    ]);
+                    data.extend(issue_quads(
+                        job.as_str(),
+                        member.ontology.clone(),
+                        &issues,
+                    )?);
+                }
                 table_jobs
                     .bind(
                         &family_tables,
@@ -1208,7 +1231,8 @@ async fn build(
                 0,
             );
             let figures =
-                figures::Figures::read(&view, &member.ontology).await?;
+                figures::Figures::read(&view, &member.ontology, &images)
+                    .await?;
             figures.write(
                 &mut data,
                 &target,
@@ -1216,6 +1240,18 @@ async fn build(
                 &contribution,
                 1,
             );
+            let issues = figures.issues();
+            if !issues.is_empty() {
+                let job = identity("family-figure-issues", &[
+                    target.as_str(),
+                    member.ontology.as_str(),
+                ]);
+                data.extend(issue_quads(
+                    job.as_str(),
+                    member.ontology.clone(),
+                    &issues,
+                )?);
+            }
             let groups =
                 layout.group(dataset, &member.view, &member.terms).await?;
             let mut arranged_groups = Vec::new();

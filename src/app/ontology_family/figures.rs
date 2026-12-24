@@ -10,7 +10,9 @@ use {
     grapharch_collectors_image::LocalImageFile,
     grapharch_core::{
         Collector,
+        diagnostics::Diagnostic,
         namespace::term,
+        unresolved_image::UnresolvedImage,
         validation::unsigned,
         view::RevisionView,
     },
@@ -29,6 +31,9 @@ const MAX_IMAGES: usize = 256;
 
 struct Figure {
     asset:   NamedNode,
+    /// The issue of an image that is not published; the figure then shows
+    /// its caption alone.
+    issue:   Option<Diagnostic>,
     caption: String,
     order:   u32,
 }
@@ -43,6 +48,7 @@ impl Figures {
     pub async fn read(
         view: &RevisionView,
         ontology: &NamedNode,
+        images: &ConfiguredImages,
     ) -> Result<Self> {
         let mut figures = Vec::new();
         let mut rows = view.objects(ontology, "figure").await?;
@@ -59,10 +65,11 @@ impl Figures {
                 "{figure} must be typed ga:Figure"
             );
             let asset = view.node(figure, "asset").await?;
-            ensure!(
-                view.has_type(&asset, "BinaryAsset").await?,
-                "figure {figure} must show a retained image asset"
-            );
+            let issue = if view.has_type(&asset, "BinaryAsset").await? {
+                None
+            } else {
+                Some(images.issue(&asset, ontology))
+            };
             let caption = match view
                 .optional_by(figure, &NamedNode::new_unchecked(TITLE))
                 .await?
@@ -81,7 +88,7 @@ impl Figures {
                 })?,
                 "figure order",
             )?;
-            figures.push(Figure { asset, caption, order });
+            figures.push(Figure { asset, issue, caption, order });
         }
         figures.sort_by_key(|figure| figure.order);
         ensure!(
@@ -91,6 +98,15 @@ impl Figures {
             "{ontology} has ambiguous figure orders"
         );
         Ok(Self { figures })
+    }
+
+    /// The issues of the figures shown without their image.
+    pub fn issues(&self) -> Vec<Diagnostic> {
+        // bounded: at most MAX_FIGURES.
+        self.figures
+            .iter()
+            .filter_map(|figure| figure.issue.clone())
+            .collect()
     }
 
     /// The chapter fragment showing every figure, placed at `order`.
@@ -116,6 +132,9 @@ impl Figures {
                 "![{}]({original} \"grapharch:figure\")\n\n",
                 Self::escape(&figure.caption)
             ));
+            if figure.issue.is_some() {
+                continue;
+            }
             let reference = identity("family-figure-reference", &[
                 fragment.as_str(),
                 &original,
@@ -180,22 +199,30 @@ impl Figures {
         }
         escaped
     }
+}
 
-    /// Collectors for the images that the definitions declare with
-    /// `ga:ImageCollector` uses, read from beside the definitions file, and
-    /// each image file's declared asset: canonical paths for a local root,
+/// The images that the definitions declare with `ga:ImageCollector` uses,
+/// read from beside the definitions file.
+#[derive(Default)]
+pub(super) struct ConfiguredImages {
+    // bounded: at most MAX_IMAGES.
+    pub collectors: Vec<Arc<dyn Collector>>,
+    /// Each image file's declared asset: canonical paths for a local root,
     /// repository-relative paths for a pinned one.
-    pub async fn image_collectors(
+    // bounded: at most MAX_IMAGES.
+    pub files: BTreeMap<PathBuf, NamedNode>,
+    /// The declared assets whose file cannot be read, with its path.
+    // bounded: at most MAX_IMAGES.
+    refused: BTreeMap<NamedNode, (String, UnresolvedImage)>,
+}
+
+impl ConfiguredImages {
+    pub async fn read(
         view: &RevisionView,
         project: &str,
         root: &ImageRoot<'_>,
-    ) -> Result<(
-        Vec<Arc<dyn Collector>>,
-        BTreeMap<PathBuf, NamedNode>,
-    )> {
-        let mut collectors: Vec<Arc<dyn Collector>> = Vec::new();
-        // bounded: at most MAX_IMAGES files.
-        let mut files = BTreeMap::new();
+    ) -> Result<Self> {
+        let mut images = Self::default();
         let mut uses =
             view.objects(&NamedNode::new(project)?, "collector").await?;
         while let Some(row) = uses.next().await? {
@@ -208,19 +235,34 @@ impl Figures {
                 continue;
             }
             ensure!(
-                collectors.len() < MAX_IMAGES,
+                images.collectors.len() + images.refused.len() < MAX_IMAGES,
                 "definitions exceed {MAX_IMAGES} image collectors"
             );
             let source = view.text(usage, "sourcePath").await?;
             let asset = view.node(usage, "asset").await?;
             let (path, collector): (_, Arc<dyn Collector>) = match root {
                 ImageRoot::Directory(root) => {
-                    let path =
-                        async_fs_io::canonicalize(root.join(&source)).await?;
-                    let image = LocalImageFile::new(project, root, &path)
-                        .await?
-                        .with_asset(usage, asset.clone())?;
-                    (path, Arc::new(image))
+                    let path = root.join(&source);
+                    let image = match LocalImageFile::new(project, root, &path)
+                        .await
+                    {
+                        Ok(image) => image,
+                        Err(error) => {
+                            tracing::warn!(
+                                code = UnresolvedImage::CODE,
+                                "{error:#}"
+                            );
+                            let reason =
+                                LocalImageFile::refusal_of(root, &path).await;
+                            images.refused.insert(asset, (source, reason));
+                            continue;
+                        },
+                    };
+                    let image = image.with_asset(usage, asset.clone())?;
+                    (
+                        async_fs_io::canonicalize(path).await?,
+                        Arc::new(image),
+                    )
                 },
                 ImageRoot::Pinned { scan, directory } => {
                     let path = directory.join(&source);
@@ -231,15 +273,29 @@ impl Figures {
                     (path, image)
                 },
             };
-            if let Some(previous) = files.insert(path, asset.clone()) {
+            if let Some(previous) = images.files.insert(path, asset.clone()) {
                 ensure!(
                     previous == asset,
                     "image {source} is configured as two assets"
                 );
             }
-            collectors.push(collector);
+            images.collectors.push(collector);
         }
-        Ok((collectors, files))
+        Ok(images)
+    }
+
+    /// The issue of the chapter of `ontology`, which shows a figure whose
+    /// image `asset` is not retained.
+    fn issue(&self, asset: &NamedNode, ontology: &NamedNode) -> Diagnostic {
+        let mut issue = match self.refused.get(asset) {
+            Some((source, reason)) => reason.issue(source),
+            None if self.files.values().any(|file| file == asset) => {
+                UnresolvedImage::NotPublished.issue(asset.as_str())
+            },
+            None => UnresolvedImage::Undeclared.issue(asset.as_str()),
+        };
+        issue.reference = ontology.as_str().to_owned();
+        issue
     }
 }
 

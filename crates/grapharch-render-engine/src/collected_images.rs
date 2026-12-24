@@ -167,6 +167,15 @@ impl Images {
                     retained,
                 "unsafe collected reference URL {url}"
             );
+            // An image its collector could not publish has no bytes and a
+            // quality issue: it is shown as its alternative text.
+            if retained &&
+                asset
+                    .as_ref()
+                    .is_some_and(|asset| !images.assets.contains_key(asset))
+            {
+                continue;
+            }
             // A remote image of a host the allowlist does not allow was never
             // fetched and has no retained asset. An allowed image must have
             // its bytes, a PDF being complete offline, unless its collector
@@ -237,30 +246,21 @@ impl Images {
             })
     }
 
-    pub fn image(
-        &self,
-        fragment: &NamedNode,
-        original: &str,
-    ) -> Result<Option<&str>> {
-        let Some(reference) =
-            self.references.get(&(fragment.clone(), original.into()))
-        else {
-            // A remote image not on the allowlist, or not fetched or
-            // cached, has no retained copy; the caller reports it.
-            if url::Url::parse(original)
-                .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
-            {
-                return Ok(None);
-            }
-            anyhow::bail!("Markdown image has no collected asset: {original}")
-        };
-        Ok(reference.asset.as_ref().map(|asset| {
+    /// The route of the retained image `fragment` shows as `original`;
+    /// `None` when there is none, so its alternative text is shown.
+    pub fn image(&self, fragment: &NamedNode, original: &str) -> Option<&str> {
+        let asset = self
+            .references
+            .get(&(fragment.clone(), original.into()))?
+            .asset
+            .as_ref()?;
+        Some(
             self.assets
                 .get(asset)
                 .expect("indexed image asset")
                 .route
-                .as_str()
-        }))
+                .as_str(),
+        )
     }
 
     pub async fn write(

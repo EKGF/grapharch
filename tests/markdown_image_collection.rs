@@ -393,8 +393,7 @@ async fn fail_fast_builds_stop_at_an_unreachable_remote_image() {
 }
 
 #[tokio::test]
-async fn regular_markdown_rejects_non_https_images_before_request_factory_runs()
--> Result<()> {
+async fn regular_markdown_never_requests_non_https_images() -> Result<()> {
     let source = tempfile::tempdir()?;
     let path = source.path().join("unsafe.md");
     std::fs::write(
@@ -403,12 +402,17 @@ async fn regular_markdown_rejects_non_https_images_before_request_factory_runs()
     )?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
-    let error =
-        MarkdownFile::new("urn:test:project", "urn:test:collector", path)?
-            .collect(&writer)
-            .await
-            .expect_err("unsupported image scheme must fail collection");
-    assert!(format!("{error:#}").contains("credential-free HTTPS"));
+    MarkdownFile::new("urn:test:project", "urn:test:collector", path)?
+        .collect(&writer)
+        .await?;
+    let requests =
+        grapharch_collectors_image::http_image_collectors_with_factory(
+            &dataset,
+            "urn:test:project",
+            &|_, request| panic!("{} was requested", request.url),
+        )
+        .await?;
+    assert!(requests.is_empty());
     drop(writer);
     worker.await??;
     Ok(())

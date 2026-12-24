@@ -227,8 +227,8 @@ async fn standalone_and_website_collectors_keep_the_same_fragment_identities()
 }
 
 #[tokio::test]
-async fn local_markdown_images_reject_missing_and_escaping_paths() -> Result<()>
-{
+async fn missing_and_escaping_local_markdown_images_are_quality_issues()
+-> Result<()> {
     for destination in ["assets/missing.svg", "../outside.svg"] {
         let parent = tempfile::tempdir()?;
         let root = parent.path().join("site");
@@ -245,23 +245,47 @@ async fn local_markdown_images_reject_missing_and_escaping_paths() -> Result<()>
             (source(&format!("![Invalid image]({destination})"))).as_ref(),
         )
         .await?;
-        let result =
+        let built =
             website::collect(&root, &settings, "urn:project", "urn:site", 2)
-                .await;
-        let error = match result {
-            Ok(_) => panic!("invalid local image must fail"),
-            Err(error) => error,
-        };
-        let message = format!("{error:#}");
+                .await?;
+        let mut issues = built
+            .dataset
+            .select(format!(
+                "SELECT ?message WHERE {{ GRAPH ?g {{ ?issue \
+                 <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+                 <{}> ; <http://www.w3.org/ns/shacl#resultMessage> ?message \
+                 }} }}",
+                grapharch_core::issue_kind::IssueKind::for_code(
+                    "image-unresolved"
+                )
+                .iri()
+                .as_str()
+            ))
+            .await?;
+        let row = issues.next().await?.expect("the refused image is an issue");
+        let message = row["message"].to_string();
         assert!(
-            message.contains(
-                if destination.starts_with("..") {
-                    "escapes documentation root"
-                } else {
-                    "local Markdown image"
-                }
-            ),
+            message.contains(destination) &&
+                message.contains(
+                    if destination.starts_with("..") {
+                        "inside the documentation root"
+                    } else {
+                        "does not exist"
+                    }
+                ),
             "{message}"
+        );
+        let mut assets = built
+            .dataset
+            .select(
+                "SELECT ?asset WHERE { GRAPH ?g { ?asset a \
+                 <https://ekgf.org/ontology/grapharch#BinaryAsset> } } LIMIT 1"
+                    .to_owned(),
+            )
+            .await?;
+        assert!(
+            assets.next().await?.is_none(),
+            "a refused image is never retained"
         );
     }
     Ok(())

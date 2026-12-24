@@ -98,8 +98,10 @@ publication; rendering does not contact their hosts.
 PNG, JPEG, and validated SVG images retain their original bytes and source
 provenance. Supply meaningful alternative text. See the
 [Image Collector](images.md) for file and decoding budgets, safe SVG rules,
-interactive SVG navigation, and light/dark image variants. Missing assets,
-unsafe SVG content, and paths escaping the selected root fail explicitly.
+interactive SVG navigation, and light/dark image variants. In a local source
+tree, a missing image, unsafe SVG content or a path escaping the selected root
+leaves the image's alternative text on the page and is reported as a
+[quality issue](../usage/build-policy.md).
 
 ### Draw a flowchart in Markdown
 
