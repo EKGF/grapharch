@@ -3,7 +3,7 @@ use {
     super::{
         authored::Authored,
         body::CaseBody,
-        contents::Contents,
+        contents::{Contents, current_states},
         evidence,
         facts::{Facts, MAX_FACTS},
         fit::PageText,
@@ -40,7 +40,7 @@ use {
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::{
-        collections::BTreeMap,
+        collections::{BTreeMap, BTreeSet},
         sync::atomic::{AtomicUsize, Ordering},
     },
 };
@@ -138,7 +138,7 @@ pub async fn document(
         Site::read(&placed, &project, &authored, origins, subject).await?;
     let layout = Layout::new(&sizes(&site), room(&placed).await?);
     site.place(&layout);
-    let revision = format!("use-case-pages-v3:{snapshot}:{}", layout.room);
+    let revision = format!("use-case-pages-v4:{snapshot}:{}", layout.room);
     let mut stream = writer
         .begin_stage(
             project.as_str(),
@@ -281,6 +281,19 @@ impl Output<'_> {
             issues.no_room(self.project, short.kind, short.things, short.of);
         }
         let site = self.site;
+        let objects = site
+            .model
+            .cases
+            .keys()
+            .chain(site.model.stories.keys())
+            .chain(site.things.all.keys());
+        let states: BTreeSet<&NamedNode> = objects
+            .flat_map(|iri| current_states(site.facts, iri))
+            .collect(); // bounded: the states in use.
+        for state in states {
+            Rail::write_state(stream, self.project.as_str(), site.facts, state)
+                .await?;
+        }
         if !site.model.cases.is_empty() {
             self.chapter(stream, issues).await?;
         }

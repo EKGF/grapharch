@@ -97,16 +97,23 @@ async fn use_cases_have_what_the_current_terms_state() -> Result<()> {
     // The input is a usage of a concept, required by its own statement.
     let story = "story/planning/list-free-berths";
     let inputs = page(&site, &format!("{story}/-/inputs"));
-    assert_eq!(table(&inputs)[0].0, ["Vessel name", "Yes"]);
+    assert_eq!(table(&inputs)[0].0, ["Vessel name", "Required"]);
     // Whether an output is needed is not a question.
     let outputs = page(&site, &format!("{story}/-/outputs"));
     assert_eq!(texts(&outputs, "main th"), [
         "Data element",
         "Description"
     ]);
-    let text = texts(&page(&site, story), "main article").join(" ");
-    assert!(text.contains("Provided by Quay office"), "{text}");
-    assert!(text.contains("Status Pilot"), "{text}");
+    let overview = page(&site, story);
+    let text = texts(&overview, ".ga-relations")
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(text.contains("Provided by"), "{text}");
+    assert!(text.contains("Quay office"), "{text}");
+    let state = texts(&overview, ".title-state").join(" ");
+    assert!(state.starts_with("Pilot"), "{state}");
     let scenarios = page(&site, &format!("{story}/-/scenarios"));
     let text = texts(&scenarios, "main article").join(" ");
     assert!(text.contains("Berth name is North 3"), "{text}");
@@ -294,10 +301,10 @@ h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
         "Customs Clearance"
     ]);
     let story = page(&site, "story/tugs/book-a-tug");
-    let shown = texts(&story, "main article").join(" ");
+    let shown = texts(&story, ".ga-relations li a");
     assert!(
-        shown.contains("Provided by Move a vessel"),
-        "{shown}"
+        shown.contains(&"Move a vessel".to_owned()),
+        "{shown:?}"
     );
     Ok(())
 }

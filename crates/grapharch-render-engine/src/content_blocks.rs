@@ -78,7 +78,9 @@ impl Containers {
                 },
                 Boundary::Tree { .. } |
                 Boundary::Badges |
+                Boundary::Relations |
                 Boundary::Outline => "</div>\n".into(),
+                Boundary::Sentence => "</blockquote>\n".into(),
                 Boundary::Cell => {
                     let closes = self.current_row_closes()?;
                     if closes { "</td></tr>\n" } else { "</td>\n" }.into()
@@ -147,7 +149,11 @@ impl Containers {
                     )
                 },
                 Boundary::Badges => "<div class=\"ga-badges\">\n".into(),
+                Boundary::Relations => "<div class=\"ga-relations\">\n".into(),
                 Boundary::Outline => "<div class=\"ga-outline\">\n".into(),
+                Boundary::Sentence => {
+                    "<blockquote class=\"ga-sentence\">\n".into()
+                },
                 Boundary::Cell => {
                     let (opens, _) = self.step_cell()?;
                     if opens { "<tr><td>\n" } else { "<td>\n" }.into()
@@ -237,6 +243,7 @@ impl Containers {
                     "],\n".into()
                 },
                 Boundary::Admonition { .. } => "]\n".into(),
+                Boundary::Sentence => "]]\n".into(),
                 _ => "\n".into(),
             }
         } else {
@@ -302,7 +309,14 @@ impl Containers {
                 Boundary::CardGroup |
                 Boundary::Tree { .. } |
                 Boundary::Badges |
+                Boundary::Relations |
                 Boundary::Outline => String::new(),
+                Boundary::Sentence => {
+                    "#block(above: 12pt, below: 16pt, inset: (left: 12pt, y: \
+                     3pt), stroke: (left: 2pt + luma(150)))[#text(size: 1.2em, \
+                     style: \"italic\")[\n"
+                        .into()
+                },
                 Boundary::Alternative { title, .. } => {
                     format!(
                         "#block(sticky: true, above: 12pt, below: \

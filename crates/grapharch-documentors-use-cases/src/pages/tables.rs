@@ -83,35 +83,11 @@ pub(super) fn status(site: &Site<'_>, story: &NamedNode) -> String {
     site.names(current_states(site.facts, story), "")
 }
 
-/// The things of a list that says more than their names: each `label value`
-/// pair with a value.
-pub(super) fn facts(
-    body: &mut String,
-    facts: impl IntoIterator<Item = (&'static str, String)>,
-) -> Result<()> {
-    let before = body.len();
-    for (label, value) in facts {
-        if value != "—" {
-            writeln!(body, "- **{label}** {value}")?;
-        }
-    }
-    if body.len() > before {
-        body.push('\n');
-    }
-    Ok(())
-}
-
 pub(super) fn lifecycle(
     site: &Site<'_>,
     body: &mut String,
     states: &[State],
-    of: &str,
 ) -> Result<()> {
-    writeln!(
-        body,
-        "The states of this {of}'s lifecycle, in order. The current state is \
-         the one the repository states.\n"
-    )?;
     for state in states {
         let title = cell(&site.facts.title(&state.iri));
         if state.current {
@@ -123,17 +99,29 @@ pub(super) fn lifecycle(
     Ok(())
 }
 
+/// A column that says something else about each thing of a table.
+pub(super) type Extra<'a> = Option<(&'a str, &'a dyn Fn(&NamedNode) -> String)>;
+
 /// Stories, each with its use case, persona and status.
 pub(super) fn stories<'a>(
     site: &Site<'_>,
     body: &mut String,
     stories: impl IntoIterator<Item = &'a NamedNode>,
     route: &str,
+    extra: Extra<'_>,
 ) -> Result<()> {
-    body.push_str(
-        "| Story | Use case | Persona | Status |\n| --- | --- | --- | --- |\n",
-    );
-    rows(body, &site.by_title(stories), |body, story| {
+    let stories = site.by_title(stories);
+    let column = Stereotypes::of(site, Kind::Story, stories.iter().copied());
+    writeln!(
+        body,
+        "| Story |{}{} Use case | Persona | Status |\n| --- |{}{} --- | --- | \
+         --- |",
+        column.heading(),
+        extra.map_or_else(String::new, |(name, _)| format!(" {name} |")),
+        column.rule(),
+        extra.map_or("", |_| " --- |"),
+    )?;
+    rows(body, &stories, |body, story| {
         let home = site
             .model
             .stories
@@ -141,8 +129,12 @@ pub(super) fn stories<'a>(
             .and_then(|story| story.object.home.as_ref());
         writeln!(
             body,
-            "| {} | {} | {} | {} |",
+            "| {} |{}{} {} | {} | {} |",
             site.name(story, route),
+            column.cell(site, story),
+            extra.map_or_else(String::new, |(_, says)| {
+                format!(" {} |", says(story))
+            }),
             site.names(home, route),
             site.names(site.facts.nodes(story, STORY_PERSONA), route),
             status(site, story)
@@ -186,35 +178,41 @@ pub(super) fn things<'a>(
     kind: Kind,
     things: impl IntoIterator<Item = &'a NamedNode>,
     route: &str,
+    extra: Extra<'_>,
 ) -> Result<()> {
     let things = site.by_title(things);
     let column = Stereotypes::of(site, kind, things.iter().copied());
     writeln!(
         body,
-        "| {} |{} Description |\n| --- |{} --- |",
+        "| {} |{} Description |{}\n| --- |{} --- |{}",
         match kind {
             Kind::Outcome => "Outcome",
             Kind::Persona => "Persona",
             _ => "Data element",
         },
         column.heading(),
-        column.rule()
+        extra.map_or_else(String::new, |(name, _)| format!(" {name} |")),
+        column.rule(),
+        extra.map_or("", |_| " --- |"),
     )?;
     rows(body, &things, |body, iri| {
         writeln!(
             body,
-            "| {} |{} {} |",
+            "| {} |{} {} |{}",
             site.name(iri, route),
             column.cell(site, iri),
-            site.summary(iri)
+            site.summary(iri),
+            extra.map_or_else(String::new, |(_, says)| {
+                format!(" {} |", says(iri))
+            }),
         )?;
         Ok(())
     })
 }
 
-/// The column that says what kind of outcome each one of a table is, when
-/// any of them states it.
-pub(super) struct Stereotypes(bool);
+/// The column that says what kind of outcome or story each one of a table is,
+/// when any of them states it.
+pub(super) struct Stereotypes(Option<Kind>);
 
 impl Stereotypes {
     pub(super) fn of<'a>(
@@ -223,26 +221,32 @@ impl Stereotypes {
         mut things: impl Iterator<Item = &'a NamedNode>,
     ) -> Self {
         Self(
-            kind == Kind::Outcome &&
-                things.any(|iri| stereotype(site.facts, iri).is_some()),
+            (matches!(kind, Kind::Outcome | Kind::Story) &&
+                things
+                    .any(|iri| stereotype(site.facts, kind, iri).is_some()))
+            .then_some(kind),
         )
     }
 
     pub(super) fn heading(&self) -> &'static str {
-        if self.0 { " Stereotype |" } else { "" }
+        if self.0.is_some() {
+            " Stereotype |"
+        } else {
+            ""
+        }
     }
 
     pub(super) fn rule(&self) -> &'static str {
-        if self.0 { " --- |" } else { "" }
+        if self.0.is_some() { " --- |" } else { "" }
     }
 
-    pub(super) fn cell(&self, site: &Site<'_>, outcome: &NamedNode) -> String {
-        if !self.0 {
+    pub(super) fn cell(&self, site: &Site<'_>, thing: &NamedNode) -> String {
+        let Some(kind) = self.0 else {
             return String::new();
-        }
+        };
         format!(
             " {} |",
-            stereotype(site.facts, outcome)
+            stereotype(site.facts, kind, thing)
                 .map_or_else(|| "—".to_owned(), |title| cell(&title))
         )
     }
@@ -285,7 +289,8 @@ pub(super) fn quality(
 
 /// The description of a thing whose page already opens with its start: each
 /// plain text that the page does not show in full elsewhere, and the
-/// authored Markdown. `source` is the file it is from, if that is not known
+/// authored Markdown. The sentence that tells a story is shown before it, and
+/// is not repeated. `source` is the file it is from, if that is not known
 /// better.
 pub(super) fn description(
     site: &Site<'_>,
@@ -296,13 +301,31 @@ pub(super) fn description(
     issues: &mut Issues,
 ) -> Result<()> {
     let (facts, iri) = (site.facts, &object.iri);
-    let markdown = facts.markdown(iri);
+    let told = object.told(site);
+    let untold = |text: &str| {
+        told.as_ref()
+            .map_or_else(|| text.to_owned(), |told| told.without(text))
+    };
+    let markdown = facts
+        .markdown(iri)
+        .map(|text| {
+            told.as_ref().map_or_else(
+                || text.to_owned(),
+                |told| told.without_in_markdown(text),
+            )
+        })
+        .filter(|text| !text.trim().is_empty());
+    let markdown = markdown.as_deref();
     let lead = object.lead(site);
     // bounded: one text for each property.
     let mut shown: Vec<String> = markdown.map(words).into_iter().collect();
     for text in facts.descriptions(iri) {
-        let said = words(text);
-        let text = PlainText::new(text);
+        let text = untold(text);
+        let said = words(&text);
+        if said.is_empty() {
+            continue;
+        }
+        let text = PlainText::new(&text);
         // A short text beside the Markdown of a use case sums it up, and is
         // in full in the lists that name the use case.
         let brief = object.kind == Kind::UseCase &&
@@ -319,7 +342,22 @@ pub(super) fn description(
     if let Some(text) = markdown {
         let source = site.origins.get(iri).map(String::as_str).or(source);
         embed(site, body, iri, text, source, route, issues)?;
-    } else if facts.description(iri).is_none() && facts.subtitle(iri).is_none()
+    }
+    Ok(())
+}
+
+/// Say that nothing describes a thing, when that is so.
+pub(super) fn undescribed(
+    site: &Site<'_>,
+    object: &Object,
+    body: &mut String,
+) -> Result<()> {
+    let (facts, iri) = (site.facts, &object.iri);
+    if facts
+        .markdown(iri)
+        .is_none_or(|text| text.trim().is_empty()) &&
+        facts.description(iri).is_none() &&
+        facts.subtitle(iri).is_none()
     {
         writeln!(
             body,

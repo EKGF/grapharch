@@ -40,10 +40,38 @@
 }
 .title-badge{display:inline-block;margin:0 0 1rem;padding:.15rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:.8rem;font-weight:600;line-height:1.6}
 h1:has(+.title-badge),article h1:has(+.title-badge){margin-bottom:.9rem!important}
+.title-badge:has(+.title-badge){margin-right:.45rem}
+/* A state is coloured by its phase, which it also names. */
+.title-phase-1{--phase:#3f6fb5}.title-phase-2{--phase:#b7791f}.title-phase-3{--phase:#2f855a}.title-phase-4{--phase:#8054b0}
+.title-state[class*=title-phase-]{border-color:color-mix(in srgb,var(--phase) 60%,var(--paper));background:color-mix(in srgb,var(--phase) 16%,var(--paper))}
+.title-phase{margin-left:.3rem;padding-left:.45rem;border-left:1px solid currentColor;font-weight:400}
 .ga-badges .title-badge{margin:0 0 0 .35rem;vertical-align:baseline}
 /* The kind and size of a sidebar item, on the line beneath its label. */
 .sidebar-note{display:block;font-size:.8em;font-weight:400;line-height:1.35;color:var(--muted)}
 [aria-current]>.sidebar-note{color:inherit}
+/* What the page is about, as one sentence. Its quotation marks are not text:
+   they are not read aloud, copied or found by search. */
+blockquote.ga-sentence{margin:1.25rem 0 1.75rem;padding:.15rem 0 .15rem 1.25rem;border:0;border-left:4px solid var(--accent);border-radius:0;background:none;color:var(--ink);font-size:1.35rem;font-style:italic;line-height:1.5}
+blockquote.ga-sentence p{margin:0;color:inherit;font-size:inherit;line-height:inherit}
+blockquote.ga-sentence p+p{margin-top:.6rem}
+blockquote.ga-sentence>p:first-child::before{content:"\201C";content:"\201C"/""}
+blockquote.ga-sentence>p:last-child::after{content:"\201D";content:"\201D"/""}
+@container (max-width:36rem){blockquote.ga-sentence{padding-left:1rem;font-size:1.2rem}}
+/* The relationships of one thing: what each means, and the other things. */
+.ga-relations{margin:1.5rem 0 1.75rem}
+.ga-relations ul,.ga-relations li{margin:0!important}
+.ga-relations ul{list-style:none;padding:0;max-width:none}
+.ga-relations>ul>li{display:grid;grid-template:auto 1fr/minmax(0,13rem) minmax(0,1fr);column-gap:2rem;padding:.9rem 0;border-top:1px solid var(--line)}
+.ga-relations>ul>li:last-child{border-bottom:1px solid var(--line)}
+.ga-relations>ul>li>strong{color:var(--ink);line-height:1.5}
+.ga-relations em{font-style:normal;color:var(--muted);font-size:.85rem;line-height:1.45}
+.ga-relations>ul>li>ul{grid-area:1/2/3/3;display:grid;gap:.7rem;min-width:0}
+.ga-relations>ul>li>ul>li{line-height:1.5;overflow-wrap:anywhere}
+.ga-relations .title-badge{margin:0 0 0 .35rem;padding:.05rem .5rem;font-size:.72rem;vertical-align:.08em}
+@container (max-width:36rem){
+.ga-relations>ul>li{grid-template:none/minmax(0,1fr);row-gap:.15rem}
+.ga-relations>ul>li>ul{grid-area:auto;margin-top:.45rem!important}
+}
 /* A tree drawn left to right from one nested list. */
 .ga-tree{display:flex;overflow-x:auto;margin:1rem 0 1.75rem;padding:1rem;border:1px solid var(--line);border-radius:8px;--branch:1.7rem;--stub:.65rem;--link:color-mix(in srgb,var(--muted) 55%,var(--paper));--middle:calc(50% - .75px);scrollbar-width:thin}
 .ga-tree:focus-visible{outline:3px solid #df9b3a;outline-offset:2px}

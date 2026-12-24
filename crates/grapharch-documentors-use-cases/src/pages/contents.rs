@@ -3,6 +3,7 @@
 use {
     super::{
         facts::Facts,
+        kind::Kind,
         model::{Model, Story, UseCase},
         vocabulary::{
             CONCEPT,
@@ -21,15 +22,18 @@ use {
             INVOLVEMENT_USE_CASE,
             LIFECYCLE_STATE,
             ORDER,
+            OUTCOME_CONTRIBUTION,
             OUTCOME_TARGET,
             OUTCOME_USE_CASE,
             OWNS_CONCEPTS,
             PERSONA_INVOLVED,
             PERSONA_PART_OF,
+            PHASE,
             SCENARIO_DATASET,
             STORY_CONTRIBUTES,
             STORY_IMPLEMENTED_BY,
             STORY_INPUT,
+            STORY_MANDATORY,
             STORY_OUTPUT,
             STORY_PERSONA,
             THEN,
@@ -40,6 +44,19 @@ use {
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},
 };
+
+/// How a use case says it contributes to an outcome.
+pub(super) fn contribution<'a>(
+    facts: &'a Facts,
+    outcome: &NamedNode,
+    case: &NamedNode,
+) -> Option<&'a str> {
+    facts
+        .naming(OUTCOME_TARGET, outcome)
+        .iter()
+        .filter(|link| facts.nodes(link, OUTCOME_USE_CASE).any(|of| of == case))
+        .find_map(|link| facts.text(link, OUTCOME_CONTRIBUTION))
+}
 
 /// Where one thing of a use case is stated.
 #[derive(Default)]
@@ -86,6 +103,22 @@ pub(super) struct Contents {
 }
 
 impl Contents {
+    /// What `case`, whose contents these are, has of `kind` itself.
+    pub(super) fn things<'a>(
+        &'a self,
+        case: &'a UseCase,
+        kind: Kind,
+    ) -> Vec<&'a NamedNode> {
+        // bounded: the facts of one use case and its stories.
+        match kind {
+            Kind::Story => case.stories.iter().collect(),
+            Kind::Outcome => self.outcomes.keys().collect(),
+            Kind::Persona => self.personas.keys().collect(),
+            Kind::DataElement => self.elements.keys().collect(),
+            Kind::UseCase => Vec::new(),
+        }
+    }
+
     pub(super) fn of(facts: &Facts, model: &Model, case: &UseCase) -> Self {
         let mut contents = Self {
             sets: facts
@@ -270,6 +303,65 @@ pub(super) fn elements(
         .collect() // bounded: one story's facts.
 }
 
+/// Whether a story must be given a data element, or can do without it;
+/// `None` when it is no input of the story.
+pub(super) fn requirement(
+    facts: &Facts,
+    story: &NamedNode,
+    wanted: &NamedNode,
+) -> Option<&'static str> {
+    // An input that does not say it is mandatory is optional.
+    facts
+        .nodes(story, STORY_INPUT)
+        .filter(|input| element(facts, input) == Some(wanted))
+        .map(|input| {
+            facts
+                .text(input, STORY_MANDATORY)
+                .is_some_and(|value| matches!(value, "true" | "1"))
+        })
+        .max()
+        .map(|required| if required { "required" } else { "optional" })
+}
+
+/// The name of the phase a state is in, and its position among the phases
+/// of the lifecycle, in the order of their first states.
+pub(super) fn phase(
+    facts: &Facts,
+    state: &NamedNode,
+) -> Option<(String, usize)> {
+    let phase = facts.nodes(state, PHASE).next()?;
+    let lifecycles: BTreeSet<&NamedNode> =
+        facts.nodes(state, IN_LIFECYCLE).collect(); // bounded: one state's facts.
+    let mut first: BTreeMap<&NamedNode, i64> = BTreeMap::new(); // bounded: the declared phases.
+    for other in facts.instances(LIFECYCLE_STATE).iter().chain([state]) {
+        if !lifecycles.is_empty() &&
+            other != state &&
+            !facts
+                .nodes(other, IN_LIFECYCLE)
+                .any(|lifecycle| lifecycles.contains(lifecycle))
+        {
+            continue;
+        }
+        for phase in facts.nodes(other, PHASE) {
+            let order = order(facts, other);
+            let known = first.entry(phase).or_insert(order);
+            *known = order.min(*known);
+        }
+    }
+    let mut phases: Vec<_> = first.into_iter().collect(); // bounded: the declared phases.
+    phases.sort_by_key(|(iri, order)| (*order, iri.as_str()));
+    let position = phases.iter().position(|(iri, _)| *iri == phase)?;
+    Some((facts.title(phase), position))
+}
+
+/// The position of a state in its lifecycle.
+fn order(facts: &Facts, state: &NamedNode) -> i64 {
+    facts
+        .text(state, ORDER)
+        .and_then(|order| order.trim().parse().ok())
+        .unwrap_or(i64::MAX)
+}
+
 /// The states a use case or story is in now: what it is in is the occurrence
 /// of entering a state, which names the state.
 pub(super) fn current_states<'a>(
@@ -307,15 +399,7 @@ pub(super) fn states(facts: &Facts, iri: &NamedNode) -> Vec<State> {
         .collect(); // bounded: the declared states.
     states.sort();
     states.dedup();
-    states.sort_by_key(|state| {
-        (
-            facts
-                .text(state, ORDER)
-                .and_then(|order| order.trim().parse::<i64>().ok())
-                .unwrap_or(i64::MAX),
-            facts.title(state),
-        )
-    });
+    states.sort_by_key(|state| (order(facts, state), facts.title(state)));
     states
         .into_iter()
         .map(|state| {

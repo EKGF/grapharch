@@ -8,8 +8,11 @@ pub(crate) const OWL_ONTOLOGY: &str = "http://www.w3.org/2002/07/owl#Ontology";
 const OUTCOME: &str = "https://ekgf.org/ontology/outcome#";
 /// The namespaces of which every file that defines a use case or a
 /// stereotype names one, as written in the file.
-pub(crate) const MARKERS: [&[u8]; 2] =
-    [b"ekgf.org/ontology/use-case", b"ekgf.org/ontology/outcome"];
+pub(crate) const MARKERS: [&[u8]; 3] = [
+    b"ekgf.org/ontology/use-case",
+    b"ekgf.org/ontology/outcome",
+    b"ekgf.org/ontology/story#",
+];
 const DCAT: &str = "http://www.w3.org/ns/dcat#";
 const DCT: &str = "http://purl.org/dc/terms/";
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
@@ -18,11 +21,12 @@ pub(crate) fn is_use_case(iri: &str) -> bool {
     iri.strip_prefix(USE_CASE) == Some("UseCase")
 }
 
-/// Whether `iri` is the class of the kinds of use case or of outcome, of
-/// which people define their own.
+/// Whether `iri` is the class of the kinds of use case, of outcome or of
+/// story, of which people define their own.
 pub(crate) fn is_stereotype(iri: &str) -> bool {
     iri.strip_prefix(USE_CASE) == Some("UseCaseStereoType") ||
-        iri.strip_prefix(OUTCOME) == Some("OutcomeStereoType")
+        iri.strip_prefix(OUTCOME) == Some("OutcomeStereoType") ||
+        iri.strip_prefix(STORY) == Some("StoryStereoType")
 }
 
 pub(crate) fn is_story(iri: &str) -> bool {

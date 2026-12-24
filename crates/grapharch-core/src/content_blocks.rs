@@ -47,6 +47,14 @@ pub enum Boundary {
     /// Text in which code spans are badges: the kind of the thing named
     /// before them. Renderers without badges show the code spans.
     Badges,
+    /// One sentence that sums up what the page is about, in the words of the
+    /// person it is for. Renderers show it larger than the text around it.
+    Sentence,
+    /// What one thing has to do with others, as a nested list: each item
+    /// names a relationship in bold and says in italics what it means, and
+    /// the list beneath it has the other things, whose code spans are
+    /// badges. Renderers that draw no rows show the list.
+    Relations,
     /// A Markdown table whose rows are a tree: each row's first cell starts
     /// with one [`OUTLINE_LEVEL`] per level it is beneath the top. Renderers
     /// that draw no outline show the cell with that indentation.
@@ -226,7 +234,10 @@ impl Stack {
 
     /// Whether the innermost open container has badges.
     pub fn in_badges(&self) -> bool {
-        matches!(self.0.last(), Some(Boundary::Badges))
+        matches!(
+            self.0.last(),
+            Some(Boundary::Badges | Boundary::Relations)
+        )
     }
 
     /// Whether the innermost open container is an outline.

@@ -77,6 +77,8 @@ pub(super) const STEREOTYPE: &str =
     "https://ekgf.org/ontology/use-case#UseCaseStereoType";
 pub(super) const OUTCOME_STEREOTYPES: &str =
     "https://ekgf.org/ontology/outcome#OutcomeStereoType";
+pub(super) const STORY_STEREOTYPES: &str =
+    "https://ekgf.org/ontology/story#StoryStereoType";
 pub(super) const STORY: &str = "https://ekgf.org/ontology/story#Story";
 pub(super) const WORKFLOW: &str =
     "https://ekgf.org/ontology/story#WorkflowImplementation";
@@ -86,10 +88,11 @@ pub(super) const DATASET: &str = "http://www.w3.org/ns/dcat#Dataset";
 pub(super) const DATA_ELEMENT: &str =
     "https://ekgf.org/ontology/concept#DataElementConcept";
 /// The classes whose instances the pages look for.
-pub(super) const CLASSES: [&str; 9] = [
+pub(super) const CLASSES: [&str; 10] = [
     USE_CASE,
     STEREOTYPE,
     OUTCOME_STEREOTYPES,
+    STORY_STEREOTYPES,
     STORY,
     WORKFLOW,
     LIFECYCLE_STATE,

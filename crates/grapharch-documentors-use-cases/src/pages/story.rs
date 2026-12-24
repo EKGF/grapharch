@@ -1,28 +1,38 @@
 //! The parts of a story.
 use {
     super::{
-        contents::{element, implementations, outcomes, states},
+        contents::{
+            contribution,
+            element,
+            elements,
+            implementations,
+            outcomes,
+            requirement,
+            states,
+        },
         issues::Issues,
         kind::{Kind, Part},
         model::Story,
         object::{Object, ObjectBody},
         quality::Quality,
         rail::Entry,
+        relations::{Note, Relations},
         scenario::Scenarios,
+        sentence,
         site::Site,
         tables::{
             description,
             embed,
-            facts,
             files,
             lifecycle,
             quality,
-            status,
             stories,
             things,
+            undescribed,
             use_cases,
         },
-        text::{cell, fenced},
+        text::{cell, fenced, summary},
+        told::{self, Told},
         vocabulary::{
             COMPANION,
             DEFINED_IN,
@@ -34,11 +44,11 @@ use {
             STORY_OUTPUT,
             STORY_PERSONA,
             STORY_PROVIDED_BY,
-            STORY_STEREOTYPE,
             WORKFLOW,
         },
     },
     anyhow::Result,
+    grapharch_core::content_blocks::Boundary,
     oxrdf::NamedNode,
     std::{collections::BTreeSet, fmt::Write},
 };
@@ -110,18 +120,14 @@ impl ObjectBody for StoryBody<'_> {
     ) -> Result<()> {
         let (site, iri) = (self.site, &self.story.object.iri);
         match part {
-            Part::Lifecycle => {
-                lifecycle(site, body, &states(site.facts, iri), "story")
-            },
+            Part::Lifecycle => lifecycle(site, body, &states(site.facts, iri)),
             Part::Personas => {
-                body.push_str("Who this story is for.\n\n");
                 let personas = site.facts.nodes(iri, STORY_PERSONA);
-                things(site, body, Kind::Persona, personas, route)
+                things(site, body, Kind::Persona, personas, route, None)
             },
             Part::Outcomes => {
-                body.push_str("What this story contributes to.\n\n");
                 let outcomes = outcomes(site.facts, iri);
-                things(site, body, Kind::Outcome, outcomes, route)
+                things(site, body, Kind::Outcome, outcomes, route, None)
             },
             Part::Inputs => self.inputs(body, route),
             Part::Outputs => self.outputs(body, route),
@@ -151,42 +157,137 @@ impl StoryBody<'_> {
             .facts
             .nodes(iri, DEFINED_IN)
             .find_map(|file| site.facts.text(file, FILE_PATH));
-        description(
-            site,
-            &self.story.object,
-            body,
-            source,
-            route,
-            issues,
-        )?;
-        let named =
-            |property| site.names(site.facts.nodes(iri, property), route);
-        let workflows = implementations(site.facts, iri)
-            .into_iter()
-            .filter(|node| site.facts.is_a(node, WORKFLOW));
-        facts(body, [
-            (
-                "Part of",
-                site.names(&self.story.object.home, route),
-            ),
-            ("Persona", named(STORY_PERSONA)),
-            (
-                "Outcome",
-                site.names(outcomes(site.facts, iri), route),
-            ),
-            ("Provided by", named(STORY_PROVIDED_BY)),
-            ("Carried out by", site.names(workflows, route)),
-            ("Status", status(site, iri)),
-            ("Kind", named(STORY_STEREOTYPE)),
-            (
-                "Also used in",
-                site.names(&self.story.use_cases[1..], route),
-            ),
-        ])?;
+        let object = &self.story.object;
+        let sentence = match object.told(site) {
+            Some(Told { markdown: Some(paragraph), .. }) => {
+                let mut quoted = String::new();
+                embed(
+                    site,
+                    &mut quoted,
+                    iri,
+                    &paragraph,
+                    site.origins.get(iri).map(String::as_str).or(source),
+                    route,
+                    issues,
+                )?;
+                Some(told::linked(site, iri, quoted.trim(), route))
+            },
+            Some(wrote) => {
+                Some(told::linked(
+                    site,
+                    iri,
+                    &cell(&wrote.words),
+                    route,
+                ))
+            },
+            None => sentence::built(site, iri, route),
+        };
+        if let Some(sentence) = &sentence {
+            body.push_str(&Boundary::Sentence.markdown()?);
+            body.push_str(sentence.trim());
+            body.push('\n');
+            body.push_str(&Boundary::End.markdown()?);
+        }
+        description(site, object, body, source, route, issues)?;
+        // A sentence says what the story is.
+        if sentence.is_none() {
+            undescribed(site, object, body)?;
+        }
+        self.relations()?.write(body)?;
         for (path, text) in &self.notes {
             embed(site, body, iri, text, Some(path), route, issues)?;
         }
         Ok(())
+    }
+
+    /// What the story has to do with others.
+    fn relations(&self) -> Result<Relations<'_>> {
+        let (site, iri) = (self.site, &self.story.object.iri);
+        let facts = site.facts;
+        let mut rows = Relations::new(site, &self.story.object);
+        let plain = |_: &NamedNode| Note::default();
+        rows.row(
+            (
+                "Performed by",
+                "The persona who wants what this story does.",
+            ),
+            facts.nodes(iri, STORY_PERSONA),
+            Some(Part::Personas),
+            plain,
+        )?;
+        rows.row(
+            (
+                "Part of",
+                "The use case that this story belongs to.",
+            ),
+            &self.story.object.home,
+            None,
+            plain,
+        )?;
+        rows.row(
+            ("Contributes to", "What it helps achieve."),
+            outcomes(facts, iri),
+            Some(Part::Outcomes),
+            |outcome| {
+                let home = self.story.object.home.as_ref();
+                Note::why(
+                    home.and_then(|case| contribution(facts, outcome, case))
+                        .map(summary),
+                )
+            },
+        )?;
+        rows.row(
+            ("Takes", "The data it is given."),
+            &elements(facts, iri, STORY_INPUT),
+            Some(Part::Inputs),
+            |element| {
+                Note::badge(requirement(facts, iri, element).map(|needed| {
+                    if needed == "required" {
+                        "Required"
+                    } else {
+                        "Optional"
+                    }
+                }))
+            },
+        )?;
+        rows.row(
+            ("Returns", "The data it gives back."),
+            &elements(facts, iri, STORY_OUTPUT),
+            Some(Part::Outputs),
+            plain,
+        )?;
+        rows.mixed(
+            (
+                "Provided by",
+                "Who or what supplies what this story needs.",
+            ),
+            facts.nodes(iri, STORY_PROVIDED_BY),
+            plain,
+        )?;
+        rows.row(
+            ("Provides", "The stories that rely on this one."),
+            self.provides(),
+            Some(Part::Dependencies),
+            plain,
+        )?;
+        rows.row(
+            (
+                "Carried out by",
+                "The workflows that do the work.",
+            ),
+            implementations(facts, iri)
+                .into_iter()
+                .filter(|node| facts.is_a(node, WORKFLOW)),
+            None,
+            plain,
+        )?;
+        rows.row(
+            ("Also used in", "Other use cases that rely on it."),
+            &self.story.use_cases[1..],
+            Some(Part::Dependencies),
+            plain,
+        )?;
+        Ok(rows)
     }
 
     fn inputs(&self, body: &mut String, route: &str) -> Result<()> {
@@ -201,7 +302,7 @@ impl StoryBody<'_> {
                 body,
                 "| {} | {} |",
                 self.site.names(element(facts, input), route),
-                if needed { "Yes" } else { "Optional" }
+                if needed { "Required" } else { "Optional" }
             )?;
         }
         body.push('\n');
@@ -252,7 +353,7 @@ impl StoryBody<'_> {
         let provides = self.provides();
         if !provides.is_empty() {
             body.push_str("### Provides\n\n");
-            stories(site, body, provides, route)?;
+            stories(site, body, provides, route, None)?;
         }
         let others = &self.story.use_cases[1..];
         if !others.is_empty() {

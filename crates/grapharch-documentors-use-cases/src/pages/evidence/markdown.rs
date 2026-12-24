@@ -2,7 +2,7 @@
 use {
     super::{
         super::{
-            kind::Kind,
+            kind::{Kind, Part},
             site::Site,
             text::{cell, code},
         },
@@ -82,10 +82,11 @@ pub(in super::super) fn printed(site: &Site<'_>) -> Result<String> {
         }
         identity(graph, element, &mut body)?;
         if graph.manifestations(element).next().is_some() {
-            body.push('\n');
+            about(&mut body, Part::Manifestations)?;
             manifestations(graph, element, &mut body)?;
         }
         if graph.sightings_of(element).next().is_some() {
+            about(&mut body, Part::Sightings)?;
             sightings(graph, element, &mut body)?;
         }
         if body.len() > MAX_PRINTED {
@@ -97,8 +98,44 @@ pub(in super::super) fn printed(site: &Site<'_>) -> Result<String> {
     Ok(body)
 }
 
+/// Say what a part of a data element lists, where no heading does.
+fn about(body: &mut String, part: Part) -> Result<()> {
+    if let Some(about) = part.about(Kind::DataElement) {
+        writeln!(body, "\n{about}\n")?;
+    }
+    Ok(())
+}
+
+/// The IRI and identifiers of `element`, as plain text.
+pub(in super::super) fn names(
+    graph: &Graph,
+    element: &NamedNode,
+) -> Vec<String> {
+    // bounded: one element's facts.
+    std::iter::once(element.as_str().to_owned())
+        .chain(
+            graph
+                .facts(element)
+                .values(DCT, "identifier")
+                .iter()
+                .map(|id| {
+                    match id {
+                        Term::NamedNode(id) => id.as_str().to_owned(),
+                        Term::Literal(id) => id.value().to_owned(),
+                        _ => {
+                            unreachable!(
+                                "data element facts checked named or literal \
+                                 terms"
+                            )
+                        },
+                    }
+                }),
+        )
+        .collect()
+}
+
 /// The IRI and identifiers of `element`, as list items.
-pub(in super::super) fn identity(
+fn identity(
     graph: &Graph,
     element: &NamedNode,
     body: &mut String,
@@ -115,10 +152,6 @@ pub(in super::super) fn manifestations(
     element: &NamedNode,
     body: &mut String,
 ) -> Result<()> {
-    body.push_str(
-        "The terms, columns, parameters and other forms in which this data \
-         element appears.\n\n",
-    );
     for id in graph.manifestations(element) {
         let facts = graph.facts(id);
         let title = graph.manifestation_title(id);
@@ -148,7 +181,6 @@ pub(in super::super) fn sightings(
     element: &NamedNode,
     body: &mut String,
 ) -> Result<()> {
-    body.push_str("Where a manifestation of this data element was found.\n\n");
     for (manifestation, sighting) in graph.sightings_of(element) {
         write_sighting(body, graph, manifestation, sighting)?;
     }

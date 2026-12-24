@@ -5,7 +5,8 @@ use {
         kind::{Kind, Part},
         rail::Entry,
         site::Site,
-        text::cell,
+        text::{cell, summary},
+        told::Told,
     },
     anyhow::Result,
     grapharch_core::dataset::identity,
@@ -47,9 +48,15 @@ impl Object {
     }
 
     /// The title and the lines beneath it that open every page of a thing.
-    fn heading(&self, site: &Site<'_>) -> String {
+    fn heading(&self, site: &Site<'_>, overview: bool) -> String {
         let mut body = format!("# {}\n\n", cell(&self.title));
-        if let Some(lead) = self.lead(site) {
+        // The overview shows the sentence that tells a story by itself.
+        let lead = self.lead(site).or_else(|| {
+            self.told(site)
+                .filter(|_| !overview)
+                .map(|told| summary(&told.words))
+        });
+        if let Some(lead) = lead {
             body.push_str(&lead);
             body.push_str("\n\n");
         }
@@ -57,14 +64,28 @@ impl Object {
     }
 
     /// One short text that says what it is: its subtitle, or the start of
-    /// its description. A use case's description is in its overview.
+    /// its description. A use case's description is in its overview, and so
+    /// is the sentence that tells a story.
     pub(super) fn lead(&self, site: &Site<'_>) -> Option<String> {
-        site.facts.subtitle(&self.iri).map(cell).or_else(|| {
-            (self.kind != Kind::UseCase)
-                .then(|| site.facts.description(&self.iri))
-                .flatten()
-                .map(super::text::summary)
-        })
+        if let Some(subtitle) = site.facts.subtitle(&self.iri) {
+            return Some(cell(subtitle));
+        }
+        let told = self.told(site);
+        (self.kind != Kind::UseCase)
+            .then(|| site.facts.descriptions(&self.iri))?
+            .map(|text| {
+                told.as_ref()
+                    .map_or_else(|| text.to_owned(), |told| told.without(text))
+            })
+            .find(|text| !text.trim().is_empty())
+            .map(|text| summary(&text))
+    }
+
+    /// The sentence in which its author tells a story.
+    pub(super) fn told(&self, site: &Site<'_>) -> Option<Told> {
+        (self.kind == Kind::Story)
+            .then(|| Told::of(site.facts, &self.iri))
+            .flatten()
     }
 }
 
@@ -105,9 +126,15 @@ pub(super) trait ObjectBody {
         route: &str,
         issues: &mut Issues,
     ) -> Result<String> {
-        let mut body = self.object().heading(self.site());
+        let kind = self.object().kind;
+        let mut body = self
+            .object()
+            .heading(self.site(), parts.contains(&Part::Overview));
         for part in parts {
             writeln!(body, "## {}\n", part.label())?;
+            if let Some(about) = part.about(kind) {
+                writeln!(body, "{about}\n")?;
+            }
             self.write(*part, route, &mut body, issues)?;
             if !body.ends_with("\n\n") {
                 body.push('\n');

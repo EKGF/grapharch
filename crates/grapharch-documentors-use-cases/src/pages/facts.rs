@@ -315,6 +315,21 @@ impl Facts {
         self.first(subject, &LABELS).map(str::trim)
     }
 
+    /// The label, when it is English or does not say what language it is.
+    pub(super) fn english_label(&self, subject: &NamedNode) -> Option<&str> {
+        let label = self.label(subject)?;
+        LABELS
+            .iter()
+            .flat_map(|property| self.literals(subject, property))
+            .any(|literal| {
+                literal.value().trim() == label &&
+                    literal
+                        .language()
+                        .is_none_or(|language| language.starts_with("en"))
+            })
+            .then_some(label)
+    }
+
     /// The label, else the one of the term that names a concept.
     pub(super) fn named(&self, subject: &NamedNode) -> Option<String> {
         self.label(subject)

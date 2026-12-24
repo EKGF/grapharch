@@ -672,6 +672,46 @@ ga:railEntry a owl:ObjectProperty ;
     rdfs:domain ga:PageRail ;
     rdfs:range ga:RailEntry .
 
+ga:ThingState a owl:Class ;
+    rdfs:label "Thing state"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The state of its lifecycle that a documented thing is in, as the website shows it beside a title."@en ;
+    dct:description "The state of its lifecycle that a documented thing is in, as the website shows it beside a title."@en .
+
+ga:railState a owl:ObjectProperty ;
+    rdfs:label "Rail state"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names a state that the thing described on the pages of a rail is in now."@en ;
+    dct:description "Names a state that the thing described on the pages of a rail is in now."@en ;
+    skos:scopeNote "Every page of the thing shows it beside the title. A thing that follows several lifecycles can have several."@en ;
+    rdfs:domain ga:PageRail ;
+    rdfs:range ga:ThingState .
+
+ga:moreRailStates a owl:DatatypeProperty ;
+    rdfs:label "More rail states"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Counts the states that the thing described on the pages of a rail is in now, beyond those that ga:railState names."@en ;
+    dct:description "Counts the states that the thing described on the pages of a rail is in now, beyond those that ga:railState names."@en ;
+    rdfs:domain ga:PageRail ;
+    rdfs:range xsd:nonNegativeInteger .
+
+ga:statePhase a owl:DatatypeProperty ;
+    rdfs:label "State phase"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the name of the phase that the lifecycle puts a state in."@en ;
+    dct:description "Gives the name of the phase that the lifecycle puts a state in."@en ;
+    skos:scopeNote "The website shows the name and colours the state by its phase. A state without a phase has no colour."@en ;
+    rdfs:domain ga:ThingState ;
+    rdfs:range xsd:string .
+
+ga:statePhaseOrder a owl:DatatypeProperty ;
+    rdfs:label "State phase order"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the position of a state's phase among the phases of its lifecycle, from zero."@en ;
+    dct:description "Gives the position of a state's phase among the phases of its lifecycle, from zero."@en ;
+    rdfs:domain ga:ThingState ;
+    rdfs:range xsd:nonNegativeInteger .
+
 ga:entryCount a owl:DatatypeProperty ;
     rdfs:label "Entry count"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

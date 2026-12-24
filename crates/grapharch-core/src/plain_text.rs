@@ -10,7 +10,7 @@ impl<'a> PlainText<'a> {
     pub fn new(text: &'a str) -> Self { Self(text) }
 
     /// Source paragraphs, separated by lines that hold only whitespace.
-    fn paragraphs(self) -> impl Iterator<Item = Vec<&'a str>> {
+    pub fn paragraphs(self) -> impl Iterator<Item = Vec<&'a str>> {
         let mut paragraphs = Vec::new(); // bounded: the caller's literal budget.
         let mut current = Vec::new();
         for line in self.0.lines() {

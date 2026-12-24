@@ -7,9 +7,9 @@ mod query;
 pub(super) use {
     markdown::{
         INDEX_ROUTE,
-        identity,
         inventory,
         manifestations,
+        names,
         printed,
         sightings,
     },

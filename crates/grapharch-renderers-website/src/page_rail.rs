@@ -18,6 +18,8 @@ use {
 
 /// Most entries of one rail.
 const MAX_ENTRIES: usize = 64;
+/// Most states of one thing.
+const MAX_STATES: usize = 16;
 
 /// The styles of rails, title badges and trees.
 pub(super) const CSS: &str = include_str!("page_rail.css");
@@ -56,11 +58,64 @@ impl Entry {
     }
 }
 
+/// A state that a thing is in.
+#[derive(Clone, Default)]
+struct State {
+    label: String,
+    phase: Option<String>,
+    /// The position of the phase in the lifecycle.
+    order: Option<usize>,
+}
+
+impl State {
+    /// Phases that have a colour of their own.
+    const TONES: usize = 4;
+
+    fn state(&mut self, property: &str, value: &Term) {
+        let Term::Literal(value) = value else { return };
+        match property.strip_prefix(NAMESPACE).unwrap_or(property) {
+            LABEL => value.value().clone_into(&mut self.label),
+            "statePhase" => self.phase = Some(value.value().to_owned()),
+            "statePhaseOrder" => self.order = value.value().parse().ok(),
+            _ => {},
+        }
+    }
+
+    /// The badge, which names the phase that its colour stands for.
+    fn html(&self) -> String {
+        let tone = self
+            .phase
+            .as_ref()
+            .and(self.order)
+            .filter(|order| *order < Self::TONES)
+            .map(|order| format!(" title-phase-{}", order + 1))
+            .unwrap_or_default();
+        let phase = self
+            .phase
+            .as_ref()
+            .map(|phase| {
+                format!(
+                    " <span class=\"title-phase\">{} phase</span>",
+                    esc(phase)
+                )
+            })
+            .unwrap_or_default();
+        format!(
+            "<p class=\"title-badge title-state{tone}\">{}{phase}</p>",
+            esc(&self.label)
+        )
+    }
+}
+
 /// The parts of one thing.
 struct Rail {
     label:   String,
     /// The entries in order, by IRI.
     entries: Vec<(String, Entry)>, // bounded: MAX_ENTRIES.
+    /// The first states the thing is in, by label.
+    states:  Vec<State>, // bounded: MAX_STATES, once all are read.
+    /// How many others it is in.
+    more:    usize,
 }
 
 /// What one page shows of a rail.
@@ -104,6 +159,18 @@ impl Rails {
                     .state(property.as_str(), &row["value"]);
             }
         }
+        let mut states: BTreeMap<String, State> = BTreeMap::new(); // bounded: the states of the lifecycles.
+        let mut rows = Self::statements(plan, "ThingState").await?;
+        while let Some(row) = rows.next().await? {
+            if let (Term::NamedNode(state), Term::NamedNode(property)) =
+                (&row["subject"], &row["property"])
+            {
+                states
+                    .entry(state.as_str().to_owned())
+                    .or_default()
+                    .state(property.as_str(), &row["value"]);
+            }
+        }
         let mut rows = Self::statements(plan, "PageRail").await?;
         while let Some(row) = rows.next().await? {
             let (Term::NamedNode(iri), Term::NamedNode(property)) =
@@ -111,11 +178,21 @@ impl Rails {
             else {
                 continue
             };
-            let rail =
-                rails.rails.entry(iri.as_str().to_owned()).or_insert_with(
-                    || Rail { label: String::new(), entries: Vec::new() },
-                );
+            let rail = rails
+                .rails
+                .entry(iri.as_str().to_owned())
+                .or_insert_with(|| {
+                    Rail {
+                        label:   String::new(),
+                        entries: Vec::new(),
+                        states:  Vec::new(),
+                        more:    0,
+                    }
+                });
             match &row["value"] {
+                Term::Literal(more) if *property == term("moreRailStates") => {
+                    rail.more += more.value().parse::<usize>().unwrap_or(0);
+                },
                 Term::Literal(label) if property.as_str() == LABEL => {
                     label.value().clone_into(&mut rail.label);
                 },
@@ -128,6 +205,9 @@ impl Rails {
                         rail.entries.push((entry.as_str().to_owned(), found));
                     }
                 },
+                Term::NamedNode(state) if *property == term("railState") => {
+                    rail.states.extend(states.get(state.as_str()).cloned());
+                },
                 _ => {},
             }
         }
@@ -137,6 +217,10 @@ impl Rails {
                     rail.entries.iter().all(|(_, e)| !e.label.is_empty()),
                 "page rail {iri} or one of its entries has no label"
             );
+            rail.states
+                .sort_by(|left, right| left.label.cmp(&right.label));
+            rail.more += rail.states.len().saturating_sub(MAX_STATES);
+            rail.states.truncate(MAX_STATES);
             rail.entries.sort_by(|(_, left), (_, right)| {
                 (left.order, &left.label).cmp(&(right.order, &right.label))
             });
@@ -191,19 +275,18 @@ impl PageRail<'_> {
     ) -> String {
         let (lead, sections) =
             content.split_at(content.find("<h2").unwrap_or(content.len()));
-        let lead = match &self.place.badge {
-            Some(badge) => {
-                lead.replacen(
-                    "</h1>",
-                    &format!(
-                        "</h1><p class=\"title-badge\">{}</p>",
-                        esc(badge)
-                    ),
-                    1,
-                )
-            },
-            None => lead.to_owned(),
-        };
+        let mut badges = String::new();
+        if let Some(badge) = &self.place.badge {
+            badges = format!("<p class=\"title-badge\">{}</p>", esc(badge));
+        }
+        badges.extend(self.rail.states.iter().map(State::html));
+        if self.rail.more > 0 {
+            badges.push_str(&format!(
+                "<p class=\"title-badge title-state\">and {} more</p>",
+                self.rail.more
+            ));
+        }
+        let lead = lead.replacen("</h1>", &format!("</h1>{badges}"), 1);
         format!(
             "{lead}<div class=\"railed\"><div class=\"railed-frame\">{}<div \
              class=\"railed-content\">{sections}</div></div></\

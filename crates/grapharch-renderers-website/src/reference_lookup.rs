@@ -283,9 +283,8 @@ impl ReferenceLookup for PageLookup<'_> {
     ) -> Option<Result<String>> {
         if self
             .catalog
-            .repository_files
-            .get(&(page.to_owned(), link.to_owned())) ==
-            Some(&false)
+            .missing_files
+            .contains(&(page.to_owned(), link.to_owned()))
         {
             return Some(Err(anyhow::anyhow!(
                 "{link} does not exist in the repository at the build commit"

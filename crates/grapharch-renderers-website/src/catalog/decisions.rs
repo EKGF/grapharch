@@ -2,7 +2,7 @@
 //! once, before any page renders; rendering only applies the decisions.
 use {
     super::{Catalog, Plan},
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_core::{
         namespace::term,
         reference::{Classification, ReferenceClassifier},
@@ -33,12 +33,10 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
             "SELECT DISTINCT ?source ?original ?exists WHERE {{ {pattern} }}"
         ))
         .await?;
-    let mut recorded = Vec::new(); // bounded: LINK_INDEX_ENTRIES references.
+    // bounded: the capacity for references. A reference beyond it is decided
+    // again when its page renders.
+    let mut decisions = Decisions::new();
     while let Some(row) = rows.next().await? {
-        ensure!(
-            recorded.len() < grapharch_core::family_limits::LINK_INDEX_ENTRIES,
-            "recorded references exceed the link index budget"
-        );
         let (Term::Literal(source), Term::Literal(original)) =
             (&row["source"], &row["original"])
         else {
@@ -48,47 +46,56 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
             source.value().to_owned(),
             original.value().to_owned(),
         );
-        if let Some(Term::Literal(exists)) = row.get("exists") {
-            catalog
-                .repository_files
-                .insert(key.clone(), exists.value() == "true");
+        let missing = matches!(
+            row.get("exists"),
+            Some(Term::Literal(exists)) if exists.value() != "true"
+        );
+        // Only a file that is missing changes a decision.
+        if missing {
+            catalog.missing_files.insert(key.clone());
         }
-        recorded.push(key);
-    }
-    let pages: HashMap<&str, &str> = catalog
-        .sources
-        .iter()
-        .map(|(source, id)| (source.as_str(), id.as_str()))
-        .collect(); // bounded: one entry per selected page.
-    let mut decisions = Decisions::new(); // bounded: recorded references.
-    for (source, original) in recorded {
-        let Some(page) = pages
-            .get(source.as_str())
-            .and_then(|id| catalog.pages.get(*id))
-        else {
-            continue;
-        };
-        if page.asset {
-            continue;
-        }
-        let lookup =
-            super::super::reference_lookup::PageLookup { page, catalog };
-        // A lookup failure surfaces when the page renders, with the page's
-        // own context; record only decisions here.
-        if let Ok(classification) = ReferenceClassifier::new(&lookup).classify(
-            &original,
-            &page.source,
-            &page.route,
-            false,
-        ) {
-            // Every broken reference is known before any page renders, so
-            // the report and its links are complete on every page.
-            if let Some(issue) = classification.issue(&original, &page.source) {
-                catalog.issues.report(issue)?;
-            }
-            decisions.insert((source, original), classification);
+        let decided = decide(catalog, &key)?;
+        if let Some(classification) = decided &&
+            decisions.len() < plan.capacity.references
+        {
+            decisions.insert(key, classification);
+        } else if missing &&
+            catalog.missing_files.len() > plan.capacity.references
+        {
+            catalog.missing_files.remove(&key);
         }
     }
     catalog.decisions = decisions;
     Ok(())
+}
+
+/// Classify one reference of a page of this website, and report it when it
+/// is broken: the report and its links are complete before any page renders.
+fn decide(
+    catalog: &Catalog,
+    (source, original): &(String, String),
+) -> Result<Option<Classification>> {
+    let Some(page) = catalog
+        .sources
+        .get(source.as_str())
+        .and_then(|id| catalog.pages.get(id))
+        .filter(|page| !page.asset)
+    else {
+        return Ok(None);
+    };
+    let lookup = super::super::reference_lookup::PageLookup { page, catalog };
+    // A lookup failure surfaces when the page renders, with the page's own
+    // context; record only decisions here.
+    let Ok(classification) = ReferenceClassifier::new(&lookup).classify(
+        original,
+        &page.source,
+        &page.route,
+        false,
+    ) else {
+        return Ok(None);
+    };
+    if let Some(issue) = classification.issue(original, &page.source) {
+        catalog.issues.report(issue)?;
+    }
+    Ok(Some(classification))
 }

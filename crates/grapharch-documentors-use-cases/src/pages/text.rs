@@ -1,6 +1,6 @@
 //! Markdown written from the graph's texts.
 use {
-    super::routes::relative,
+    super::{prose::Prose, routes::relative},
     anyhow::Result,
     grapharch_core::{
         markdown::options,
@@ -23,6 +23,8 @@ pub(super) fn shortened(text: &str, longest: usize) -> String {
     let (words, cut) = first_words(text, longest);
     let mut words = cell(&words);
     if cut {
+        // An end of a sentence before the ellipsis reads as a mistake.
+        words.truncate(words.trim_end_matches(['.', ',', ';', ':']).len());
         words.push('…');
     }
     words
@@ -135,7 +137,8 @@ pub(super) struct Embedded {
 
 impl LinkTargets<'_> {
     /// `text`, written in the repository file or directory at `source`, as
-    /// Markdown for the page at `route`, its headings at `level` and below.
+    /// Markdown for the page at `route`, its headings at `level` and below,
+    /// and every block of it closed.
     pub(super) fn embed(
         &self,
         text: &str,
@@ -196,8 +199,11 @@ impl LinkTargets<'_> {
             output.replace_range(range, &replacement);
         }
         Ok(Embedded {
-            markdown: description::nested(&output, level)
-                .unwrap_or_else(|_| flattened(&output, level)),
+            markdown: Prose::new(
+                &description::nested(&output, level)
+                    .unwrap_or_else(|_| flattened(&output, level)),
+            )
+            .closed(),
             lost,
         })
     }
@@ -295,6 +301,15 @@ mod tests {
             Some("Keeps every berth in view.")
         );
         assert_eq!(super::paragraph("# Only a title"), None);
+    }
+
+    #[test]
+    fn a_cut_text_ends_in_an_ellipsis_alone() {
+        assert_eq!(
+            shortened("Keeps berths. And more.", 14),
+            "Keeps berths…"
+        );
+        assert_eq!(shortened("Keeps berths.", 14), "Keeps berths.");
     }
 
     #[test]
