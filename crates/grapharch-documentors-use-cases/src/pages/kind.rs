@@ -42,7 +42,7 @@ impl Kind {
             Self::Story => "Story",
             Self::Outcome => "Outcome",
             Self::Persona => "Persona",
-            Self::DataElement => "Data Element Concept",
+            Self::DataElement => "Data Element",
         }
     }
 
@@ -133,7 +133,7 @@ impl Kind {
                     Part::Overview,
                     Part::UseCases,
                     Part::Stories,
-                    Part::ConceptSets,
+                    Part::DataElementSets,
                     Part::Manifestations,
                     Part::Sightings,
                 ]
@@ -161,7 +161,7 @@ pub(super) enum Part {
     Ownership,
     Profiles,
     Dependencies,
-    ConceptSets,
+    DataElementSets,
     Manifestations,
     Sightings,
     Files,
@@ -187,7 +187,7 @@ impl Part {
             Self::Ownership => "Ownership",
             Self::Profiles => "Profiles",
             Self::Dependencies => "Dependencies",
-            Self::ConceptSets => "Concept Sets",
+            Self::DataElementSets => "Data Element Sets",
             Self::Manifestations => "Manifestations",
             Self::Sightings => "Sightings",
             Self::Files => "Files",
@@ -215,7 +215,7 @@ impl Part {
             Self::Ownership => "-/ownership/",
             Self::Profiles => "-/profiles/",
             Self::Dependencies => "-/dependencies/",
-            Self::ConceptSets => "-/concept-sets/",
+            Self::DataElementSets => "-/data-element-sets/",
             Self::Manifestations => "-/manifestations/",
             Self::Sightings => "-/sightings/",
             Self::Files => "-/files/",

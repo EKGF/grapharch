@@ -237,9 +237,9 @@ collects module-level public declarations. A
 declared module whose external source is unavailable is recorded with its
 location and coverage status.
 
-If collected RDF explicitly declares EKGF Data Element Concepts or contains
+If collected RDF explicitly declares EKGF Data Elements or contains
 unresolved manifestation sightings, the website's **Data** section includes
-**Data Elements** at `/data/elements/`. The inventory links to a page per concept,
+**Data Elements** at `/data/elements/`. The inventory links to a page per data element,
 such as `/data-element/product-category/`, with its asserted label or preferred
 business term, IRI, identifiers, available definition, manifestations, and
 sightings, and with the use cases and stories that use it. In the website's PDF

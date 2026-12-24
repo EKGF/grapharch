@@ -1,6 +1,6 @@
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix outcome: <https://ekgf.org/ontology/outcome#> .
 @prefix prof: <http://www.w3.org/ns/dx/prof/> .
@@ -25,7 +25,7 @@ h:change-booking a story:Story ;
   story:partOfUseCase h:pilotage ; uc:usedIn h:boarding ;
   story:playedBy h:ships-agent ;
   story:contributesTo h:safe-passage ;
-  story:hasInputConcept [ a story:StoryInput ; concept:hasConcept h:boarding-time ] ;
+  story:input [ a story:StoryInput ; data-element:dataElement h:boarding-time ] ;
   story:implementedBy h:change-booking-workflow .
 h:change-booking-workflow a story:WorkflowImplementation ;
   rdfs:label "Change a booking, by hand" .

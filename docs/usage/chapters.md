@@ -90,7 +90,7 @@ graph, so a site rendered from an exported graph has the same chapters.
 | Code | Deliverables | 10 | one page per deliverable |
 | Code | Modules | 20 | packages and modules; symbol pages are reached from them |
 | Data | Datasets | 10 | one page per data file homed there, see [one home per file](#one-home-per-file) |
-| Data | Data Elements | 20 | one page per declared data element concept, at `/data-element/` |
+| Data | Data Elements | 20 | one page per declared data element, at `/data-element/` |
 | Data | Ontologies | 30 | one page per RDF file that declares an `owl:Ontology`, or classes or properties without one |
 | Data | Taxonomies | 40 | one page per RDF file that declares a `skos:ConceptScheme` |
 | Data | Shapes | 50 | one page per RDF file that declares SHACL node or property shapes |

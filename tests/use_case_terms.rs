@@ -17,12 +17,12 @@ const PREFIXES: &str =
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix story: <https://ekgf.org/ontology/story#> \
      .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
-@prefix api: <https://ekgf.org/ontology/api#> \
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
+@prefix \
+     api: <https://ekgf.org/ontology/api#> .
+@prefix annotation: <https://ekgf.org/ontology/annotation#> \
      .
-@prefix annotation: <https://ekgf.org/ontology/annotation#> .
-@prefix sdlc: \
-     <https://ekgf.org/ontology/sdlc#> .
+@prefix sdlc: <https://ekgf.org/ontology/sdlc#> .
 @prefix sbe: <https://ekgf.org/ontology/specification-by-example/> \
      .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -93,7 +93,7 @@ async fn use_cases_have_what_the_current_terms_state() -> Result<()> {
         .find(|check| check.starts_with("Use cases have a persona"))
         .unwrap();
     assert!(involved.contains("Operations"), "{involved}");
-    // The input is a usage of a concept, required by its own statement.
+    // The input is a usage of a data element, required by its own statement.
     let story = "story/planning/list-free-berths";
     let inputs = page(&site, &format!("{story}/-/inputs"));
     assert_eq!(table(&inputs)[0].0, ["Vessel name", "Required"]);
@@ -139,8 +139,11 @@ h:old-story a story:Story ; rdfs:label \"Old story\" ;
         // No use case claims this file.
         (
             "reference/old-concepts.ttl",
-            "h:draught a concept:DataElementConcept ;
-  concept:preferredTerm h:draught-term .\n",
+            "@prefix concept: <https://ekgf.org/ontology/concept#> .
+h:draught a concept:DataElementConcept ;
+  concept:preferredTerm h:draught-term ;
+  concept:hasManifestation h:draught-column ;
+  concept:usedInUseCase h:berths .\n",
         ),
     ])
     .await?;
@@ -171,7 +174,7 @@ h:old-story a story:Story ; rdfs:label \"Old story\" ;
         (
             "old/use-case.ttl",
             "story#hasInput",
-            "story#hasInputConcept",
+            "story#input",
         ),
         (
             "old/use-case.ttl",
@@ -186,7 +189,23 @@ h:old-story a story:Story ; rdfs:label \"Old story\" ;
         (
             "reference/old-concepts.ttl",
             "concept#preferredTerm",
-            "concept#preferredBusinessTerm",
+            "data-element#preferredBusinessTerm",
+        ),
+        (
+            "reference/old-concepts.ttl",
+            "concept#DataElementConcept",
+            "data-element#DataElement",
+        ),
+        (
+            "reference/old-concepts.ttl",
+            "concept#hasManifestation",
+            "data-element#manifestation",
+        ),
+        // The name stayed, the ontology did not.
+        (
+            "reference/old-concepts.ttl",
+            "concept#usedInUseCase",
+            "data-element#usedInUseCase",
         ),
     ] {
         let start = format!("{file} uses terms that");
@@ -223,8 +242,8 @@ h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf h:operations ;
 h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
   story:partOfUseCase h:tugs ; lifecycle:hasState h:pilot ;
   story:hasImplementation h:book-tug-sparql ;
-  story:hasInputConcept [ a story:StoryInput ;
-    concept:hasConcept h:vessel-name ; story:providedBy h:move-vessel ] ;
+  story:input [ a story:StoryInput ;
+    data-element:dataElement h:vessel-name ; story:providedBy h:move-vessel ] ;
   by:hasScenario [ a by:Scenario ; rdfs:label \"A tug is booked\" ;
     by:given [ a by:State ; by:dataset h:tugs-before ] ;
     by:then [ a by:State ; by:dataset h:tugs-after ] ] .

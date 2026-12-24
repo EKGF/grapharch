@@ -16,17 +16,17 @@ const PREFIXES: &str =
     "@prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix story: <https://ekgf.org/ontology/story#> \
      .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
-@prefix outcome: <https://ekgf.org/ontology/outcome#> \
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
+@prefix \
+     outcome: <https://ekgf.org/ontology/outcome#> .
+@prefix persona: <https://ekgf.org/ontology/persona#> \
      .
-@prefix persona: <https://ekgf.org/ontology/persona#> .
-@prefix annotation: \
-     <https://ekgf.org/ontology/annotation#> .
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> \
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix skos: \
+     <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> \
      .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix h: <https://harbour.example/id/> \
-     .
+@prefix h: <https://harbour.example/id/> .
 ";
 
 fn add(source: &Path, files: &[(&str, &str)]) -> Result<()> {
@@ -90,12 +90,12 @@ const PIER: &str = "h:pier a uc:UseCase ; rdfs:label \"Pier\" ;
 h:walk a story:Story ; rdfs:label \"Walk the pier\" ;
   rdfs:comment \"See it all.\" ; story:partOfUseCase h:mole ;
   story:playedBy h:warden ; outcome:hasOutcome h:dry ;
-  story:hasInputConcept [ concept:hasConcept h:plank ] .
+  story:input [ data-element:dataElement h:plank ] .
 h:mole a uc:UseCase ; rdfs:label \"Mole\" .
 h:dry a outcome:Outcome ; rdfs:label \"Dry feet\" .
 h:warden a persona:Persona ; rdfs:label \"Warden\" .
-h:plank a concept:DataElementConcept ; rdfs:label \"Plank\" .
-h:tide a concept:DataElementConcept ; rdfs:label \"Tide\" .
+h:plank a data-element:DataElement ; rdfs:label \"Plank\" .
+h:tide a data-element:DataElement ; rdfs:label \"Tide\" .
 ";
 
 #[tokio::test]
@@ -167,7 +167,7 @@ async fn a_long_sidebar_shows_the_page_and_leads_to_the_full_list() -> Result<()
     let elements: String = (0..600)
         .map(|index| {
             format!(
-                "h:gauge-{index} a concept:DataElementConcept ;
+                "h:gauge-{index} a data-element:DataElement ;
   rdfs:label \"Gauge {index:03}\" .\n"
             )
         })
@@ -225,7 +225,7 @@ h:walk a story:Story ; rdfs:label \"Walk\" ; story:partOfUseCase h:pier ;
 h:calm a outcome:Outcome ; rdfs:label \"Calm\" ;
   rdfs:comment \"Calm water.\" ;
   annotation:markdownDescription \"See [the notes](../../notes.md).\" .
-h:tide a concept:DataElementConcept ; rdfs:label \"Tide\" ;
+h:tide a data-element:DataElement ; rdfs:label \"Tide\" ;
   skos:definition \"{long}\" ;
   annotation:markdownDescription \"Measured **twice** a day.\" .
 "
@@ -323,13 +323,13 @@ async fn parts_share_a_page_when_there_is_no_room() -> Result<()> {
   rdfs:comment \"Do it.\" ; story:partOfUseCase h:yard ;
   story:playedBy h:harbour-master ;
   outcome:hasOutcome h:done ;
-  story:hasInputConcept [ concept:hasConcept h:tool ] ;
-  story:hasOutputConcept [ concept:hasConcept h:tool ] .\n"
+  story:input [ data-element:dataElement h:tool ] ;
+  story:output [ data-element:dataElement h:tool ] .\n"
         ));
     }
     text.push_str(
         "h:done a outcome:Outcome ; rdfs:label \"Done\" .
-h:tool a concept:DataElementConcept ; rdfs:label \"Tool\" .\n",
+h:tool a data-element:DataElement ; rdfs:label \"Tool\" .\n",
     );
     let built = harbour(&[("operations/yard/use-case.ttl", &text)]).await?;
     let site = built.site();

@@ -66,8 +66,8 @@ h:quick a outcome:Outcome ; rdfs:label \"Quick departure\"@en ;
   rdfs:comment \"Vessels leave on time.\" .
 h:etd a outcome:Outcome ; rdfs:label \"ETD accuracy\"@en .
 h:save-fuel a outcome:Outcome ; rdfs:label \"Reduce the fuel used\"@en .
-h:rope a concept:DataElementConcept ; rdfs:label \"Rope\" .
-h:tide a concept:DataElementConcept ; rdfs:label \"Tide\" .
+h:rope a data-element:DataElement ; rdfs:label \"Rope\" .
+h:tide a data-element:DataElement ; rdfs:label \"Tide\" .
 h:my-kind a story:StoryStereoType ; rdfs:label \"Question\" .
 
 h:told a story:Story ; rdfs:label \"Tugs at work\" ;
@@ -89,10 +89,9 @@ h:built a story:Story ; rdfs:label \"Find a free tug\"@en ;
   story:hasStereoType h:Unheard ;
   story:partOfUseCase h:tugs ; story:playedBy h:pilot-person , h:officer ;
   story:contributesTo h:quick , h:etd , h:save-fuel ;
-  story:hasInputConcept [ story:isMandatory true ; concept:hasConcept h:rope ] \
-                    ,
-    [ concept:hasConcept h:tide ] ;
-  story:hasOutputConcept [ concept:hasConcept h:rope ] .
+  story:input [ story:isMandatory true ; data-element:dataElement h:rope ] ,
+    [ data-element:dataElement h:tide ] ;
+  story:output [ data-element:dataElement h:rope ] .
 h:alone a story:Story ; rdfs:label \"See the tides\" ;
   story:partOfUseCase h:tugs .
 h:noun a story:Story ; rdfs:label \"Order history\" ;

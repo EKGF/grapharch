@@ -5,10 +5,10 @@ use {
         site::Site,
         text::{cell, code},
         vocabulary::{
-            CONCEPT,
-            CONCEPT_VALUE,
+            DATA_ELEMENT_VALUE,
             GIVEN,
             HAS_SCENARIO,
+            NAMED_DATA_ELEMENT,
             SCENARIO_DATASET,
             THEN,
             VALUE,
@@ -71,12 +71,12 @@ impl Scenarios<'_> {
             })
             .collect(); // bounded: MAX_RESULTS and one state's datasets.
         let values: Vec<&NamedNode> =
-            facts.nodes(state, CONCEPT_VALUE).collect(); // bounded: one state's facts.
+            facts.nodes(state, DATA_ELEMENT_VALUE).collect(); // bounded: one state's facts.
         for value in values.iter().take(MAX_RESULTS) {
             let name = facts
-                .nodes(value, CONCEPT)
+                .nodes(value, NAMED_DATA_ELEMENT)
                 .next()
-                .map(|concept| self.site.name(concept, route));
+                .map(|element| self.site.name(element, route));
             let given = facts.terms(value, VALUE).iter().map(|term| {
                 match term {
                     Term::NamedNode(iri) => {

@@ -16,15 +16,16 @@ const PREFIXES: &str =
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
 @prefix story: <https://ekgf.org/ontology/story#> \
      .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
-@prefix outcome: <https://ekgf.org/ontology/outcome#> \
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
+@prefix \
+     outcome: <https://ekgf.org/ontology/outcome#> .
+@prefix persona: <https://ekgf.org/ontology/persona#> \
      .
-@prefix persona: <https://ekgf.org/ontology/persona#> .
-@prefix annotation: \
-     <https://ekgf.org/ontology/annotation#> .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> \
+@prefix annotation: <https://ekgf.org/ontology/annotation#> .
+@prefix rdfs: \
+     <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix h: <https://harbour.example/id/> \
      .
-@prefix h: <https://harbour.example/id/> .
 ";
 
 async fn harbour(files: &[(&str, &str)]) -> Result<Built> {
@@ -132,13 +133,13 @@ async fn everything_around_a_use_case_has_a_page_with_a_rail() -> Result<()> {
 
     let element = page(&site, "data-element/vessel-name");
     assert_eq!(texts(&element, "h1 + .title-badge"), [
-        "Data Element Concept"
+        "Data Element"
     ]);
     assert_eq!(rail(&element), [
         "Overview",
         "Use Cases 1",
         "Stories 1",
-        "Concept Sets 0",
+        "Data Element Sets 0",
         "Manifestations 1",
         "Sightings 0",
     ]);
@@ -383,7 +384,7 @@ async fn more_than_a_hundred_data_elements_do_not_stop_the_build() -> Result<()>
     let elements: String = (0..300)
         .map(|index| {
             format!(
-                "h:gauge-{index} a concept:DataElementConcept ;
+                "h:gauge-{index} a data-element:DataElement ;
   rdfs:label \"Gauge {index}\" .\n"
             )
         })

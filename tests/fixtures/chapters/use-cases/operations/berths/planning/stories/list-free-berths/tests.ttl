@@ -1,13 +1,13 @@
 @prefix sbe: <https://ekgf.org/ontology/specification-by-example#> .
 @prefix annotation: <https://ekgf.org/ontology/annotation#> .
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 <https://harbour.example/id/list-free-berths> sbe:hasScenario [ a sbe:Scenario ;
   annotation:markdownDescription "One berth is free" ;
   sbe:given [ a sbe:State ; sbe:dataset <https://harbour.example/id/quay-data> ] ;
-  sbe:when [ a sbe:StoryRequest ; sbe:conceptValue [
-    concept:hasConcept <https://harbour.example/id/vessel-name> ; sbe:value "Aurora" ] ] ;
-  sbe:then [ a sbe:StoryRequest ; sbe:conceptValue [
-    concept:hasConcept <https://harbour.example/id/berth-name> ; sbe:value "North 3" ] ] ] .
+  sbe:when [ a sbe:StoryRequest ; sbe:dataElementValue [
+    data-element:dataElement <https://harbour.example/id/vessel-name> ; sbe:value "Aurora" ] ] ;
+  sbe:then [ a sbe:StoryRequest ; sbe:dataElementValue [
+    data-element:dataElement <https://harbour.example/id/berth-name> ; sbe:value "North 3" ] ] ] .
 <https://harbour.example/id/quay-data> rdfs:label "Quay example data" .

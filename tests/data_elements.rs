@@ -9,61 +9,60 @@ use {
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
 const CATALOG: &str = r#"
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix ex: <https://example.test/> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-ex:productCategory a concept:DataElementConcept ;
-    concept:preferredBusinessTerm ex:categoryLabel ;
-    concept:hasManifestation ex:categoryColumn ;
+ex:productCategory a data-element:DataElement ;
+    data-element:preferredBusinessTerm ex:categoryLabel ;
+    data-element:manifestation ex:categoryColumn, ex:templateVariable ;
     skos:definition "Classification assigned to a product."@en ;
     dct:identifier "DEC-123" .
-ex:categoryLabel a concept:BusinessTerm ; rdfs:label "Product category"@en .
-ex:categoryColumn a concept:RawSourceFieldManifestation ;
-    concept:manifestationValue "product_category" .
-ex:templateVariable a concept:TemplateParameterManifestation ;
-    concept:concept ex:productCategory ;
-    concept:manifestationValue "$category" .
+ex:categoryLabel a data-element:BusinessTerm ; rdfs:label "Product category"@en .
+ex:categoryColumn a data-element:RawSourceFieldManifestation ;
+    data-element:manifestationValue "product_category" .
+ex:templateVariable a data-element:TemplateParameterManifestation ;
+    data-element:manifestationValue "$category" .
 ex:unrelated a skos:Concept ; rdfs:label "Unrelated vocabulary entry"@en .
 "#;
 
 fn sightings() -> String {
     format!(
         r#"
-@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix data-element: <https://ekgf.org/ontology/data-element#> .
 @prefix ex: <https://example.test/> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-ex:columnSighting a concept:ManifestationOccurrence ;
-    concept:occurrenceOf ex:categoryColumn ;
-    concept:foundIn ex:catalogExtract ;
-    concept:sourcePath "extracts/catalog.csv" .
+ex:columnSighting a data-element:ManifestationOccurrence ;
+    data-element:occurrenceOf ex:categoryColumn ;
+    data-element:foundIn ex:catalogExtract ;
+    data-element:sourcePath "extracts/catalog.csv" .
 ex:catalogExtract rdfs:label "Catalog extract"@en .
 
-ex:parameterSighting a concept:ManifestationOccurrence ;
-    concept:occurrenceOf ex:templateVariable ;
-    concept:foundIn ex:catalogStatement ;
-    concept:sourcePath "queries/catalog.rq" ;
-    concept:sourceLine 9 ;
-    concept:sourceColumn 0 ;
-    concept:sourceRepository "https://github.com/example/catalog"^^xsd:anyURI ;
-    concept:sourceCommit "{COMMIT}" ;
-    concept:statementPosition concept:ParameterPosition .
+ex:parameterSighting a data-element:ManifestationOccurrence ;
+    data-element:occurrenceOf ex:templateVariable ;
+    data-element:foundIn ex:catalogStatement ;
+    data-element:sourcePath "queries/catalog.rq" ;
+    data-element:sourceLine 9 ;
+    data-element:sourceColumn 0 ;
+    data-element:sourceRepository "https://github.com/example/catalog"^^xsd:anyURI ;
+    data-element:sourceCommit "{COMMIT}" ;
+    data-element:statementPosition data-element:ParameterPosition .
 ex:catalogStatement rdfs:label "Catalog lookup"@en .
-concept:ParameterPosition rdfs:label "Parameter position"@en .
+data-element:ParameterPosition rdfs:label "Parameter position"@en .
 
-ex:unmappedColumn a concept:RawSourceFieldManifestation ;
-    concept:manifestationValue "product_category" .
-ex:unmappedSighting a concept:ManifestationOccurrence ;
-    concept:occurrenceOf ex:unmappedColumn ;
-    concept:foundIn ex:unmappedExtract ;
-    concept:sourcePath "extracts/unmapped.csv" .
+ex:unmappedColumn a data-element:RawSourceFieldManifestation ;
+    data-element:manifestationValue "product_category" .
+ex:unmappedSighting a data-element:ManifestationOccurrence ;
+    data-element:occurrenceOf ex:unmappedColumn ;
+    data-element:foundIn ex:unmappedExtract ;
+    data-element:sourcePath "extracts/unmapped.csv" .
 ex:unmappedExtract rdfs:label "Unmapped extract"@en .
-ex:untypedObservation concept:occurrenceOf ex:unmappedColumn ;
-    concept:sourcePath "extracts/untyped.csv" .
+ex:untypedObservation data-element:occurrenceOf ex:unmappedColumn ;
+    data-element:sourcePath "extracts/untyped.csv" .
 "#
     )
 }
@@ -181,7 +180,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
         "extracts/catalog.csv",
         "queries/catalog.rq:9:0",
         "Parameter position",
-        "Data Element Concept",
+        "Data Element",
     ] {
         assert!(detail.contains(text), "missing detail {text}");
     }
@@ -246,7 +245,7 @@ async fn data_elements_publish_from_explicit_facts_and_restore_without_sources()
 }
 
 #[tokio::test]
-async fn data_elements_publish_unresolved_sightings_without_concepts()
+async fn data_elements_publish_unresolved_sightings_without_elements()
 -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let source = fixture.path().join("source");

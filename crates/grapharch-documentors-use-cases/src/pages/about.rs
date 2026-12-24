@@ -101,8 +101,8 @@ impl Part {
                 "What this use case belongs to and what uses it, and what it \
                  consists of and uses."
             },
-            (Self::ConceptSets, _) => {
-                "The sets of concepts that this data element belongs to."
+            (Self::DataElementSets, _) => {
+                "The sets of data elements that this data element belongs to."
             },
             (Self::Manifestations, _) => {
                 "The terms, columns, parameters and other forms in which this \

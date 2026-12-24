@@ -71,8 +71,8 @@ ga:PersonaPage a owl:Class ;
 ga:DataElementPage a owl:Class ;
     rdfs:label "Data element page"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The generated overview page of one data element concept."@en ;
-    dct:description "The generated overview page of one data element concept."@en ;
+    skos:definition "The generated overview page of one data element."@en ;
+    dct:description "The generated overview page of one data element."@en ;
     rdfs:subClassOf ga:Page .
 
 ga:ObjectPartPage a owl:Class ;

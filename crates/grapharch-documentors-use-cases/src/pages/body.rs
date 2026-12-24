@@ -275,7 +275,7 @@ impl CaseBody<'_> {
             })?;
         }
         if !self.contents.sets.is_empty() {
-            body.push_str("### Concept sets it owns\n\n");
+            body.push_str("### Data element sets it owns\n\n");
             for set in &self.contents.sets {
                 writeln!(body, "- {}", self.site.name(set, route))?;
             }

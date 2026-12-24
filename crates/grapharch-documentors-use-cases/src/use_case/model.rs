@@ -23,8 +23,8 @@ const STATED_ON_IT: [(&str, &str); 2] = [
         "ekg-persona:involvedInUseCase",
     ),
     (
-        "https://ekgf.org/ontology/concept#usedInUseCase",
-        "ekg-concept:usedInUseCase",
+        "https://ekgf.org/ontology/data-element#usedInUseCase",
+        "ekg-data-element:usedInUseCase",
     ),
 ];
 pub(super) struct Related {
