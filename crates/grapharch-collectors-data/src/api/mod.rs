@@ -5,6 +5,7 @@ mod fastapi;
 mod model;
 mod openapi;
 mod python_identity;
+mod source;
 #[cfg(test)]
 mod tests;
 use {
@@ -19,9 +20,8 @@ use {
         writer::ContributionStream,
     },
     oxrdf::{Literal, NamedNode},
-    sha2::{Digest, Sha256},
+    source::ApiSource,
     std::path::{Path, PathBuf},
-    tokio::io::AsyncReadExt,
 };
 pub fn supported(path: &Path) -> bool {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -56,31 +56,18 @@ impl Collector for ApiFile {
     fn identity(&self) -> Result<SourceIdentity<'_>> { self.input.identity() }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let file = async_fs_io::AsyncFile::open(&self.input.path).await?;
-        let mut bytes = Vec::new(); // bounded: one MiB plus the overflow sentinel.
-        file.take(1024 * 1024 + 1).read_to_end(&mut bytes).await?;
-        anyhow::ensure!(
-            bytes.len() <= 1024 * 1024,
-            "API source {} exceeds one MiB",
-            self.relative
-        );
-        let revision =
-            format!("api-v1:{}", hex::encode(Sha256::digest(&bytes)));
-        let source =
-            String::from_utf8(bytes).context("API source is not UTF-8")?;
-        let apis = match self.input.path.extension().and_then(|e| e.to_str()) {
-            Some("rs") => axum::parse(&source),
-            Some("py") => fastapi::parse(&source),
-            _ => openapi::parse(&source),
-        }
-        .with_context(|| format!("API source {}", self.relative))?;
+        let (revision, source) =
+            ApiSource::read(&self.input.path, &self.relative).await?;
+        let Some(source) = source else {
+            return Ok(revision)
+        };
+        let apis = source
+            .apis()
+            .with_context(|| format!("API source {}", self.relative))?;
         for api in apis {
             // A components-only specification is a data schema, not an HTTP
             // surface.
-            if api.operations.is_empty() &&
-                api.mounts.is_empty() &&
-                api.diagnostics.is_empty()
-            {
+            if api.is_empty() {
                 continue
             }
             let id = identity("api", &[
@@ -142,37 +129,21 @@ impl Collector for ApiFile {
                         .await?;
                 }
             }
-            for diagnostic in api.diagnostics {
+            for finding in api.findings.into_all() {
+                let text = Literal::new_simple_literal(finding.text());
                 grapharch_core::diagnostic_graph::Observer {
                     project:   input.project.as_str(),
                     processor: input.collector.as_str(),
                     source:    input.source()?,
                 }
-                .contribute(
-                    stream,
-                    &id,
-                    grapharch_core::diagnostics::Diagnostic::new(
-                        grapharch_core::diagnostics::Severity::Warning,
-                        "api-static-resolution",
-                        diagnostic.clone(),
-                        id.as_str(),
-                    )
-                    .at(grapharch_core::diagnostics::SourceLocation::file(
-                        &self.relative,
-                    ))
-                    .suggest(
-                        "Use a statically resolvable declaration or provide \
-                         an OpenAPI specification",
-                    ),
-                )
+                .contribute(stream, &id, finding.issue(&id, &self.relative))
                 .await?;
-                stream
-                    .write(input.quad(
-                        &id,
-                        "apiDiagnostic",
-                        Literal::new_simple_literal(diagnostic),
-                    ))
-                    .await?;
+                if finding.omits() {
+                    stream
+                        .write(input.quad(&id, "apiOmission", text.clone()))
+                        .await?;
+                }
+                stream.write(input.quad(&id, "apiDiagnostic", text)).await?;
             }
             for op in api.operations {
                 let line = op.line;

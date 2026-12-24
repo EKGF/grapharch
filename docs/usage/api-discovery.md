@@ -16,8 +16,8 @@ OpenAPI 3.0/3.1 and Swagger 2.0 operations retain descriptions, operation IDs,
 examples, request bodies, responses and authentication declarations. Path-level
 parameters and security defaults are inherited; operation parameters override
 matching name/location pairs. Local path-item and parameter references are
-resolved with a bounded traversal. External references are never fetched and
-fail collection where resolution is required. Component schemas are also
+resolved with a bounded traversal. External references are never fetched: the
+path or operation that needs one is left out and reported. Component schemas are also
 available in **Data → Schemas**.
 
 FastAPI discovery recognises imported `FastAPI` and `APIRouter` constructors,
@@ -27,8 +27,8 @@ security/dependency declarations), and observed class declarations. These are
 source observations, not executable Pydantic-generated schemas. Imported routers are composed through collected module identities, including
 relative imports and aliases in repository-root and src layouts. Missing or
 ambiguous imported declarations, dynamic paths/prefixes and unsupported
-decorators produce explicit unresolved details (ambiguity fails the build). Unknown prefixes never produce guessed
-operation URLs.
+decorators produce explicit unresolved details. Unknown prefixes never produce
+guessed operation URLs.
 
 Axum discovery recognises imported or qualified `axum::Router::new`, literal
 `route` paths, routing-method chains, local bindings, `nest` and `merge` expressions.
@@ -45,9 +45,26 @@ When a handler already has a uniquely matching Code page, its operation links
 to that page. Source and unresolved details remain visible on the API pages and
 queryable as graph evidence.
 
-Collection accepts at most one MiB per API source and 4,096 operations per API.
-The existing Code chapter page and metadata budgets also apply. Exceeding a
-budget fails explicitly. Exported graphs retain the evidence needed to render
-these pages after the original source files have been removed.
+## Incomplete references
 
-FastAPI discovery requires imported framework constructors and unambiguous, single-assignment router bindings. Rebound or shadowed constructor and router names fail explicitly. Annotation-only globals do not create bindings.
+An API reference is published as far as it could be read. When a part of it
+could not be resolved, the page of the API starts by saying that the reference
+is incomplete and lists each part under **Unresolved detail**, the API index
+marks its operations, and the [quality report](build-policy.md) names the source
+file. A router may have any number of routes, methods and middleware layers in
+one chain. These limits apply:
+
+| Limit | Beyond it |
+| --- | --- |
+| 1 MiB for one source file that declares an API | The file is left out |
+| 4,096 operations of one API, 32 MiB of metadata of one file | The operations read so far are listed |
+| 64 routers nested in one another | The deeper routers are left out |
+
+A file that cannot be parsed is left out and reported. The existing Code chapter
+page and metadata budgets also apply. Exported graphs retain the evidence needed
+to render these pages after the original source files have been removed.
+
+FastAPI discovery requires imported framework constructors and unambiguous,
+single-assignment router bindings. A router with a rebound or shadowed
+constructor or name is left out and reported. Annotation-only globals do not
+create bindings.
