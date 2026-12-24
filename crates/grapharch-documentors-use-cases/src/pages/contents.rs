@@ -4,31 +4,26 @@ use {
     super::{
         facts::Facts,
         kind::Kind,
+        lifecycle::{State, states},
         model::{Model, Story, UseCase},
         vocabulary::{
             CONCEPT,
             CONCEPT_USED_IN,
             CONFORMS_TO,
-            CURRENT_STATE,
             DATA_ELEMENT,
             DATASET,
             DEFINED_IN,
             GIVEN,
             HAS_OUTCOME,
             HAS_SCENARIO,
-            IN_LIFECYCLE,
-            IN_STATE,
             INVOLVED_PERSONA,
             INVOLVEMENT_USE_CASE,
-            LIFECYCLE_STATE,
-            ORDER,
             OUTCOME_CONTRIBUTION,
             OUTCOME_TARGET,
             OUTCOME_USE_CASE,
             OWNS_CONCEPTS,
             PERSONA_INVOLVED,
             PERSONA_PART_OF,
-            PHASE,
             SCENARIO_DATASET,
             STORY_CONTRIBUTES,
             STORY_IMPLEMENTED_BY,
@@ -74,12 +69,6 @@ pub(super) struct ElementUse {
     // bounded: the use case's stories.
     pub(super) inputs:  Vec<NamedNode>,
     pub(super) outputs: Vec<NamedNode>,
-}
-
-/// One state of the lifecycle a use case follows.
-pub(super) struct State {
-    pub(super) iri:     NamedNode,
-    pub(super) current: bool,
 }
 
 // bounded: every collection, by the facts of one use case and its stories.
@@ -321,92 +310,4 @@ pub(super) fn requirement(
         })
         .max()
         .map(|required| if required { "required" } else { "optional" })
-}
-
-/// The name of the phase a state is in, and its position among the phases
-/// of the lifecycle, in the order of their first states.
-pub(super) fn phase(
-    facts: &Facts,
-    state: &NamedNode,
-) -> Option<(String, usize)> {
-    let phase = facts.nodes(state, PHASE).next()?;
-    let lifecycles: BTreeSet<&NamedNode> =
-        facts.nodes(state, IN_LIFECYCLE).collect(); // bounded: one state's facts.
-    let mut first: BTreeMap<&NamedNode, i64> = BTreeMap::new(); // bounded: the declared phases.
-    for other in facts.instances(LIFECYCLE_STATE).iter().chain([state]) {
-        if !lifecycles.is_empty() &&
-            other != state &&
-            !facts
-                .nodes(other, IN_LIFECYCLE)
-                .any(|lifecycle| lifecycles.contains(lifecycle))
-        {
-            continue;
-        }
-        for phase in facts.nodes(other, PHASE) {
-            let order = order(facts, other);
-            let known = first.entry(phase).or_insert(order);
-            *known = order.min(*known);
-        }
-    }
-    let mut phases: Vec<_> = first.into_iter().collect(); // bounded: the declared phases.
-    phases.sort_by_key(|(iri, order)| (*order, iri.as_str()));
-    let position = phases.iter().position(|(iri, _)| *iri == phase)?;
-    Some((facts.title(phase), position))
-}
-
-/// The position of a state in its lifecycle.
-fn order(facts: &Facts, state: &NamedNode) -> i64 {
-    facts
-        .text(state, ORDER)
-        .and_then(|order| order.trim().parse().ok())
-        .unwrap_or(i64::MAX)
-}
-
-/// The states a use case or story is in now: what it is in is the occurrence
-/// of entering a state, which names the state.
-pub(super) fn current_states<'a>(
-    facts: &'a Facts,
-    iri: &NamedNode,
-) -> BTreeSet<&'a NamedNode> {
-    facts
-        .nodes(iri, IN_STATE)
-        .flat_map(|entered| facts.nodes(entered, CURRENT_STATE))
-        .collect() // bounded: one resource's facts.
-}
-
-/// The states of the lifecycle a use case or story is in, in order, with the
-/// current one marked; none when no current state is stated.
-pub(super) fn states(facts: &Facts, iri: &NamedNode) -> Vec<State> {
-    let current = current_states(facts, iri);
-    if current.is_empty() {
-        return Vec::new();
-    }
-    let lifecycles: BTreeSet<&NamedNode> = current
-        .iter()
-        .flat_map(|state| facts.nodes(state, IN_LIFECYCLE))
-        .collect(); // bounded: one use case's facts.
-    // The states of the same lifecycle, when the current state names one.
-    let mut states: Vec<&NamedNode> = facts
-        .instances(LIFECYCLE_STATE)
-        .iter()
-        .filter(|state| {
-            lifecycles.is_empty() ||
-                facts
-                    .nodes(state, IN_LIFECYCLE)
-                    .any(|lifecycle| lifecycles.contains(lifecycle))
-        })
-        .chain(current.iter().copied())
-        .collect(); // bounded: the declared states.
-    states.sort();
-    states.dedup();
-    states.sort_by_key(|state| (order(facts, state), facts.title(state)));
-    states
-        .into_iter()
-        .map(|state| {
-            State {
-                iri:     state.clone(),
-                current: current.contains(state),
-            }
-        })
-        .collect()
 }

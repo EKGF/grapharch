@@ -105,7 +105,8 @@ pub async fn write(
                 include_str!("back_to_top.css"),
                 grapharch_render_engine::shared_assets::ONTOLOGY_CARD_CSS,
                 super::page_rail::CSS,
-                include_str!("outline.css")
+                include_str!("outline.css"),
+                include_str!("sections.css")
             )
         ))
         .as_ref(),

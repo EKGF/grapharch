@@ -1,28 +1,24 @@
-//! How complete the statements about one use case are: checks that count
-//! facts, never a judgement.
+//! How complete the statements about one story are: checks that count facts,
+//! never a judgement.
 use {
     super::{
-        contents::{Contents, implementations, outcomes},
+        contents::{implementations, outcomes},
         facts::Facts,
-        model::UseCase,
         vocabulary::{HAS_SCENARIO, STORY_PERSONA, WORKFLOW},
     },
     oxrdf::NamedNode,
 };
 
-/// One question asked of the graph, about one thing or about each of many.
+/// One question asked of the graph about a story.
 pub(super) struct Check {
     pub(super) question: &'static str,
-    pub(super) asked:    &'static str,
-    pub(super) met:      usize,
-    pub(super) total:    usize,
-    /// The things that do not meet it.
-    // bounded: the use case's stories and outcomes.
-    pub(super) unmet: Vec<NamedNode>,
+    pub(super) met:      bool,
 }
 
+/// What the page of a story says about it. A use case has a score, over
+/// everything beneath it: see [`Standing`](super::standing::Standing).
 pub(super) struct Quality {
-    pub(super) checks: Vec<Check>, // bounded: the nine checks below.
+    pub(super) checks: Vec<Check>, // bounded: STORY_CHECKS.
 }
 
 /// Whether a description says something: `TODO` and its like do not.
@@ -51,23 +47,20 @@ pub(super) fn says(text: &str) -> bool {
     !(word.is_empty() || reminder && alone)
 }
 
-impl Check {
-    /// A question about one thing.
-    fn own(question: &'static str, asked: &'static str, met: bool) -> Self {
-        Self {
-            question,
-            asked,
-            met: usize::from(met),
-            total: 1,
-            unmet: Vec::new(),
-        }
-    }
+/// Whether a story has a query or a workflow.
+pub(super) fn implemented(facts: &Facts, story: &NamedNode) -> bool {
+    implementations(facts, story)
+        .into_iter()
+        .any(|implementation| {
+            facts.is_a(implementation, WORKFLOW) ||
+                facts.has_query(implementation)
+        })
 }
 
 /// A question about a story, and whether it meets it.
 type StoryCheck = (&'static str, fn(&Facts, &NamedNode) -> bool);
 
-/// What is asked of a story, by itself or as one of a use case's stories.
+/// What is asked of a story.
 const STORY_CHECKS: [StoryCheck; 5] = [
     ("Is described", described),
     ("Names a persona", |facts, story| {
@@ -76,93 +69,31 @@ const STORY_CHECKS: [StoryCheck; 5] = [
     ("Contributes to an outcome", |facts, story| {
         !outcomes(facts, story).is_empty()
     }),
-    ("Has a query or a workflow", |facts, story| {
-        implementations(facts, story)
-            .into_iter()
-            .any(|implementation| {
-                facts.is_a(implementation, WORKFLOW) ||
-                    facts.has_query(implementation)
-            })
-    }),
+    ("Has a query or a workflow", implemented),
     ("Has a scenario", |facts, story| {
         facts.nodes(story, HAS_SCENARIO).next().is_some()
     }),
 ];
 
 impl Quality {
-    pub(super) fn of(
-        facts: &Facts,
-        case: &UseCase,
-        contents: &Contents,
-    ) -> Self {
-        Self {
-            checks: [
-                Check::own(
-                    "Has a stereotype",
-                    "The use case",
-                    case.object.badge.is_some(),
-                ),
-                Check::own(
-                    "Is described",
-                    "The use case",
-                    described(facts, &case.object.iri),
-                ),
-                Check::own(
-                    "Has an outcome",
-                    "The use case or one of its stories",
-                    !contents.outcomes.is_empty(),
-                ),
-                Check::own(
-                    "Involves a persona",
-                    "The use case or one of its stories",
-                    contents.personas.values().any(|stated| {
-                        stated.by_case || !stated.stories.is_empty()
-                    }),
-                ),
-            ]
-            .into_iter()
-            .chain(STORY_CHECKS.iter().map(|(question, meets)| {
-                let unmet: Vec<NamedNode> = case
-                    .stories
-                    .iter()
-                    .filter(|story| !meets(facts, story))
-                    .cloned()
-                    .collect(); // bounded: see `Check::unmet`.
-                Check {
-                    question,
-                    asked: "Each story",
-                    met: case.stories.len() - unmet.len(),
-                    total: case.stories.len(),
-                    unmet,
-                }
-            }))
-            .collect(),
-        }
-    }
-
-    /// The checks that ask something of a story, of one.
-    pub(super) fn of_story(facts: &Facts, story: &NamedNode) -> Self {
+    pub(super) fn of(facts: &Facts, story: &NamedNode) -> Self {
         Self {
             checks: STORY_CHECKS
                 .iter()
                 .map(|(question, meets)| {
-                    Check::own(question, "The story", meets(facts, story))
+                    Check { question, met: meets(facts, story) }
                 })
                 .collect(),
         }
     }
 
     pub(super) fn met(&self) -> usize {
-        self.checks.iter().map(|check| check.met).sum()
-    }
-
-    pub(super) fn total(&self) -> usize {
-        self.checks.iter().map(|check| check.total).sum()
+        self.checks.iter().filter(|check| check.met).count()
     }
 
     /// The checks met of those made, as the rail shows it.
     pub(super) fn summary(&self) -> String {
-        format!("{}/{}", self.met(), self.total())
+        format!("{}/{}", self.met(), self.checks.len())
     }
 }
 

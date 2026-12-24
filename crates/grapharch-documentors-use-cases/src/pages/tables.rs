@@ -1,9 +1,9 @@
 //! The lists and tables that the pages of every kind of thing share.
 use {
     super::{
-        contents::{State, current_states},
         issues::{Issues, Problem},
         kind::Kind,
+        lifecycle::{State, current_states},
         object::Object,
         quality::Quality,
         site::Site,
@@ -252,14 +252,8 @@ impl Stereotypes {
     }
 }
 
-/// The checks made of one use case or story, `of` which the page is.
-pub(super) fn quality(
-    site: &Site<'_>,
-    body: &mut String,
-    quality: &Quality,
-    of: &str,
-    route: &str,
-) -> Result<()> {
+/// The checks made of one story.
+pub(super) fn quality(body: &mut String, quality: &Quality) -> Result<()> {
     writeln!(
         body,
         "{} of {} checks are met. Each check asks whether the repository \
@@ -267,21 +261,18 @@ pub(super) fn quality(
          description that only says to-do counts as missing.\n\n| Check | \
          Asked of | Met | Missing on |\n| --- | --- | ---: | --- |",
         quality.met(),
-        quality.total()
+        quality.checks.len()
     )?;
     for check in &quality.checks {
+        let (met, missing) = if check.met {
+            ("1/1", "—")
+        } else {
+            ("0/1", "The story")
+        };
         writeln!(
             body,
-            "| {} | {} | {}/{} | {} |",
-            check.question,
-            check.asked,
-            check.met,
-            check.total,
-            if check.unmet.is_empty() && check.met < check.total {
-                of.to_owned()
-            } else {
-                site.names(&check.unmet, route)
-            }
+            "| {} | The story | {met} | {missing} |",
+            check.question
         )?;
     }
     Ok(())

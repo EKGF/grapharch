@@ -3,13 +3,14 @@ use {
     super::{
         authored::Authored,
         body::CaseBody,
-        contents::{Contents, current_states},
+        contents::Contents,
         evidence,
         facts::{Facts, MAX_FACTS},
         fit::PageText,
         issues::{Issues, Problem},
         kind::{Kind, Part},
         layout::{Layout, Size},
+        lifecycle::current_states,
         model::{Model, Story, UseCase},
         object::{Object, ObjectBody},
         outline::index,
@@ -138,7 +139,7 @@ pub async fn document(
         Site::read(&placed, &project, &authored, origins, subject).await?;
     let layout = Layout::new(&sizes(&site), room(&placed).await?);
     site.place(&layout);
-    let revision = format!("use-case-pages-v4:{snapshot}:{}", layout.room);
+    let revision = format!("use-case-pages-v5:{snapshot}:{}", layout.room);
     let mut stream = writer
         .begin_stage(
             project.as_str(),
@@ -210,19 +211,13 @@ fn sizes(site: &Site<'_>) -> BTreeMap<Kind, Size> {
     };
     for case in site.model.cases.values() {
         let contents = &site.contents[&case.object.iri];
-        add(&CaseBody {
-            site,
-            case,
-            contents,
-            quality: &Quality::of(site.facts, case, contents),
-            notes: &[],
-        });
+        add(&CaseBody { site, case, contents, notes: &[] });
     }
     for story in site.model.stories.values() {
         add(&StoryBody {
             site,
             story,
-            quality: Quality::of_story(site.facts, &story.object.iri),
+            quality: Quality::of(site.facts, &story.object.iri),
             queries: Vec::new(),
             notes: Vec::new(),
         });
@@ -410,7 +405,6 @@ impl Output<'_> {
             site,
             case,
             contents,
-            quality: &Quality::of(site.facts, case, contents),
             notes: &self.notes(iri).await?,
         };
         self.object(stream, &body, issues).await
@@ -441,7 +435,7 @@ impl Output<'_> {
         let body = StoryBody {
             site,
             story,
-            quality: Quality::of_story(site.facts, iri),
+            quality: Quality::of(site.facts, iri),
             queries,
             notes: self.notes(iri).await?,
         };

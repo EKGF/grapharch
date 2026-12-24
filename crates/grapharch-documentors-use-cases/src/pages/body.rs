@@ -1,53 +1,27 @@
 //! The Markdown of each part of a use case.
 use {
     super::{
-        beneath::Found,
-        contents::{
-            Contents,
-            ElementUse,
-            Stated,
-            contribution,
-            outcomes,
-            requirement,
-        },
+        contents::{Contents, Stated, requirement},
         issues::Issues,
         kind::{Kind, Part},
         model::UseCase,
         object::{Object, ObjectBody},
-        quality::Quality,
         rail::Entry,
-        relations::{Note, Relations},
         site::{MAX_NAMED, Site, link},
-        tables::{
-            Stereotypes,
-            description,
-            embed,
-            files,
-            lifecycle,
-            quality,
-            rows,
-            status,
-            undescribed,
-            use_cases,
-        },
+        tables::{files, lifecycle, rows},
         text::cell,
-        tree::Neighborhood,
-        vocabulary::{COMPANION, FILE_PATH, HAS_SCENARIO, STORY_PERSONA},
+        vocabulary::COMPANION,
     },
     anyhow::Result,
     oxrdf::NamedNode,
     std::{collections::BTreeMap, fmt::Write},
 };
 
-/// Stories named beneath one thing of a row.
-const FEW: usize = 3;
-
 /// The pages of one use case.
 pub(super) struct CaseBody<'a> {
     pub(super) site:     &'a Site<'a>,
     pub(super) case:     &'a UseCase,
     pub(super) contents: &'a Contents,
-    pub(super) quality:  &'a Quality,
     /// The texts of the Markdown files that describe it, with their paths.
     // bounded: the files of one use case.
     pub(super) notes: &'a [(String, String)],
@@ -62,7 +36,8 @@ impl ObjectBody for CaseBody<'_> {
         let contents = self.contents;
         let count = match part {
             Part::Quality => {
-                return Entry::always(part).noted(Some(self.quality.summary()));
+                return Entry::always(part)
+                    .noted(Some(self.tally().score().text()));
             },
             Part::Lifecycle => {
                 return Entry::counted(part, contents.states.len()).noted(
@@ -73,12 +48,12 @@ impl ObjectBody for CaseBody<'_> {
                         .map(|state| self.site.facts.title(&state.iri)),
                 );
             },
-            Part::Outcomes => return self.listed(part, Kind::Outcome),
-            Part::Personas => return self.listed(part, Kind::Persona),
-            Part::Stories => return self.listed(part, Kind::Story),
+            Part::Outcomes => return self.section(part, Kind::Outcome),
+            Part::Personas => return self.section(part, Kind::Persona),
+            Part::Stories => return self.section(part, Kind::Story),
             Part::Scenarios => contents.scenarios.len(),
             Part::DataElements => {
-                return self.listed(part, Kind::DataElement);
+                return self.section(part, Kind::DataElement);
             },
             Part::Workflows => contents.workflows.len(),
             Part::Datasets => contents.datasets.len(),
@@ -91,7 +66,7 @@ impl ObjectBody for CaseBody<'_> {
                 .shown(true);
             },
             Part::Profiles => contents.profiles.len(),
-            Part::Dependencies => contents.uses.len() + contents.used_by.len(),
+            Part::Dependencies => self.surrounding(),
             _ => return Entry::always(part),
         };
         Entry::counted(part, count)
@@ -107,22 +82,13 @@ impl ObjectBody for CaseBody<'_> {
         let contents = self.contents;
         match part {
             Part::Lifecycle => lifecycle(self.site, body, &contents.states),
-            Part::Outcomes => {
-                self.table(body, "Outcome", &contents.outcomes, route)?;
-                self.beneath(body, Kind::Outcome, route)
-            },
-            Part::Personas => {
-                self.table(body, "Persona", &contents.personas, route)?;
-                self.beneath(body, Kind::Persona, route)
-            },
-            Part::Stories => {
-                self.stories(body, route)?;
-                self.beneath(body, Kind::Story, route)
-            },
+            Part::Outcomes => self.listed(body, Kind::Outcome, route),
+            Part::Personas => self.listed(body, Kind::Persona, route),
+            Part::Stories => self.listed(body, Kind::Story, route),
             Part::Scenarios => self.scenarios(body, route),
             Part::DataElements => {
                 self.elements(body, route)?;
-                self.beneath(body, Kind::DataElement, route)
+                self.elements_beneath(body, route)
             },
             Part::Workflows => {
                 self.table(body, "Workflow", &contents.workflows, route)
@@ -133,292 +99,19 @@ impl ObjectBody for CaseBody<'_> {
             Part::Ownership => self.ownership(body, route),
             Part::Profiles => self.profiles(body),
             Part::Dependencies => self.dependencies(body, route),
-            Part::Quality => {
-                quality(
-                    self.site,
-                    body,
-                    self.quality,
-                    "The use case",
-                    route,
-                )
-            },
+            Part::Quality => self.quality(body, route),
             _ => self.overview(body, route, issues),
         }
     }
 }
 
 impl CaseBody<'_> {
-    fn overview(
-        &self,
-        body: &mut String,
-        route: &str,
-        issues: &mut Issues,
-    ) -> Result<()> {
-        let source = self
-            .contents
-            .defined_in
-            .first()
-            .and_then(|file| self.site.facts.text(file, FILE_PATH));
-        description(
-            self.site,
-            &self.case.object,
-            body,
-            source,
-            route,
-            issues,
-        )?;
-        undescribed(self.site, &self.case.object, body)?;
-        let tree = Neighborhood::new(self.site.model, self.case);
-        let rows = self.relations()?;
-        if !tree.is_empty() {
-            body.push_str("### Place among the use cases\n\n");
-            body.push_str(&tree.markdown(self.site.apart(Kind::UseCase))?);
-        }
-        if self.case.parent.is_none() {
-            writeln!(
-                body,
-                "A use case at the top of the tree. See [all use cases]({}).\n",
-                super::routes::relative(
-                    route,
-                    &format!("{}index.md", self.site.root)
-                )
-            )?;
-        }
-        if !tree.is_empty() && !rows.is_empty() {
-            body.push_str("### What belongs to it\n\n");
-        }
-        rows.write(body)?;
-        for (path, text) in self.notes {
-            embed(
-                self.site,
-                body,
-                &self.case.object.iri,
-                text,
-                Some(path),
-                route,
-                issues,
-            )?;
-        }
-        Ok(())
-    }
-
-    /// What the use case has to do with others.
-    fn relations(&self) -> Result<Relations<'_>> {
-        let (site, contents) = (self.site, self.contents);
-        let iri = &self.case.object.iri;
-        let mut rows = Relations::new(site, &self.case.object);
-        let plain = |_: &NamedNode| Note::default();
-        rows.row(
-            (
-                "Part of",
-                "The larger use case that this one belongs to.",
-            ),
-            &self.case.parent,
-            None,
-            plain,
-        )?;
-        rows.row(
-            (
-                "Also part of",
-                "Other use cases that it says it belongs to.",
-            ),
-            &self.case.also_in,
-            None,
-            plain,
-        )?;
-        rows.row(
-            (
-                "Consists of",
-                "The smaller use cases that make it up.",
-            ),
-            &self.case.children,
-            Some(Part::Ownership),
-            plain,
-        )?;
-        rows.row(
-            ("Aims for", "The outcomes it is meant to achieve."),
-            contents.outcomes.keys(),
-            Some(Part::Outcomes),
-            |outcome| {
-                Note::why(
-                    contribution(site.facts, outcome, iri)
-                        .map(super::text::summary)
-                        .or_else(|| self.through(&contents.outcomes[outcome])),
-                )
-            },
-        )?;
-        rows.row(
-            (
-                "Involves",
-                "The personas it is for, or who take part in it.",
-            ),
-            contents.personas.keys(),
-            Some(Part::Personas),
-            |persona| Note::why(self.through(&contents.personas[persona])),
-        )?;
-        rows.row(
-            ("Has stories", "What those personas can do in it."),
-            &self.case.stories,
-            Some(Part::Stories),
-            plain,
-        )?;
-        rows.row(
-            (
-                "Works with",
-                "The data its stories take or return.",
-            ),
-            contents.elements.keys(),
-            Some(Part::DataElements),
-            |element| {
-                Note::why(self.used_by(element, &contents.elements[element]))
-            },
-        )?;
-        rows.row(
-            ("Uses", "Other use cases that it relies on."),
-            &contents.uses,
-            Some(Part::Dependencies),
-            plain,
-        )?;
-        rows.row(
-            ("Used by", "Other use cases that rely on it."),
-            &contents.used_by,
-            Some(Part::Dependencies),
-            plain,
-        )?;
-        Ok(rows)
-    }
-
-    /// The stories through which the use case has a thing.
-    fn through(&self, stated: &Stated) -> Option<String> {
-        (!stated.stories.is_empty()).then(|| {
-            format!(
-                "Through {}",
-                self.site.first_names(
-                    stated.stories.iter().map(|story| (story, None)),
-                    FEW,
-                    &self.case.object.route
-                )
-            )
-        })
-    }
-
-    /// The stories that take a data element, and that return it.
-    fn used_by(
-        &self,
-        element: &NamedNode,
-        uses: &ElementUse,
-    ) -> Option<String> {
-        let (site, route) = (self.site, &self.case.object.route);
-        let inputs = uses
-            .inputs
-            .iter()
-            .map(|story| (story, requirement(site.facts, story, element)));
-        let outputs = uses.outputs.iter().map(|story| (story, None));
-        let said: Vec<String> = [
-            (!uses.inputs.is_empty()).then(|| {
-                format!(
-                    "Input of {}",
-                    site.first_names(inputs, FEW, route)
-                )
-            }),
-            (!uses.outputs.is_empty()).then(|| {
-                format!(
-                    "Output of {}",
-                    site.first_names(outputs, FEW, route)
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect(); // bounded: two texts.
-        (!said.is_empty()).then(|| said.join(" · "))
-    }
-
     /// The rail counts what the use case has itself. A section that has only
     /// what the use cases beneath it have counts none, and has a page.
-    fn listed(&self, part: Part, kind: Kind) -> Entry {
+    fn section(&self, part: Part, kind: Kind) -> Entry {
         let own = self.contents.things(self.case, kind).len();
         Entry::counted(part, own)
             .shown(self.site.beneath.has(&self.case.object.iri, kind))
-    }
-
-    fn found(&self, kind: Kind) -> Found<'_> {
-        let own = self.contents.things(self.case, kind).into_iter().collect(); // bounded: one use case's facts.
-        let facts = self.site.facts;
-        self.site
-            .beneath
-            .of(&self.case.object.iri, kind, &own, |thing| {
-                if kind == Kind::Story {
-                    // bounded: MAX_NAMED.
-                    facts.nodes(thing, STORY_PERSONA).take(MAX_NAMED).collect()
-                } else {
-                    Vec::new()
-                }
-            })
-    }
-
-    /// What the use cases beneath this one have of `kind`, and which.
-    fn beneath(
-        &self,
-        body: &mut String,
-        kind: Kind,
-        route: &str,
-    ) -> Result<()> {
-        let site = self.site;
-        if !site.beneath.has(&self.case.object.iri, kind) {
-            return Ok(());
-        }
-        let found = self.found(kind);
-        body.push_str("### From the use cases beneath it\n\n");
-        if found.rows.is_empty() {
-            writeln!(
-                body,
-                "They have {}. Each of them lists its own.\n",
-                found.more
-            )?;
-            return Ok(());
-        }
-        let column =
-            Stereotypes::of(site, kind, found.rows.iter().map(|row| row.thing));
-        let (name, says) = match kind {
-            Kind::Story => ("Story", "Persona"),
-            Kind::Outcome => ("Outcome", "Description"),
-            Kind::Persona => ("Persona", "Description"),
-            _ => ("Data element", "Description"),
-        };
-        writeln!(
-            body,
-            "| {name} | Use case |{} {says} |\n| --- | --- |{} --- |",
-            column.heading(),
-            column.rule()
-        )?;
-        rows(body, &found.rows, |body, row| {
-            let iri = row.thing;
-            let mut cases = site.names(row.owners.iter().copied(), route);
-            if row.others > 0 {
-                write!(cases, " and {} more", row.others)?;
-            }
-            writeln!(
-                body,
-                "| {} | {cases} |{} {} |",
-                site.name(iri, route),
-                column.cell(site, iri),
-                if kind == Kind::Story {
-                    site.names(site.facts.nodes(iri, STORY_PERSONA), route)
-                } else {
-                    site.summary(iri)
-                }
-            )?;
-            Ok(())
-        })?;
-        if found.more > 0 {
-            writeln!(
-                body,
-                "{} more are not listed here. Each use case lists its own.\n",
-                found.more
-            )?;
-        }
-        Ok(())
     }
 
     /// Say that a list has nothing of the use case itself.
@@ -434,68 +127,24 @@ impl CaseBody<'_> {
         things: &BTreeMap<NamedNode, Stated>,
         route: &str,
     ) -> Result<()> {
-        if things.is_empty() {
-            Self::none(body);
-            return Ok(());
-        }
-        let kind = if name == "Outcome" {
-            Kind::Outcome
-        } else {
-            Kind::Persona
-        };
-        let column = Stereotypes::of(self.site, kind, things.keys());
         writeln!(
             body,
-            "| {name} |{} Description | Stories |\n| --- |{} --- | --- |",
-            column.heading(),
-            column.rule()
+            "| {name} | Description | Stories |\n| --- | --- | --- |"
         )?;
         rows(
             body,
             &self.site.by_title(things.keys()),
             |body, iri| {
-                let stated = &things[*iri];
                 writeln!(
                     body,
-                    "| {} |{} {} | {} |",
+                    "| {} | {} | {} |",
                     self.site.name(iri, route),
-                    column.cell(self.site, iri),
                     self.site.summary(iri),
-                    self.site.names(&stated.stories, route)
+                    self.site.names(&things[*iri].stories, route)
                 )?;
                 Ok(())
             },
         )
-    }
-
-    fn stories(&self, body: &mut String, route: &str) -> Result<()> {
-        let site = self.site;
-        if self.case.stories.is_empty() {
-            Self::none(body);
-            return Ok(());
-        }
-        let column =
-            Stereotypes::of(site, Kind::Story, self.case.stories.iter());
-        writeln!(
-            body,
-            "| Story |{} Persona | Outcome | Status | Scenarios |\n| --- |{} \
-             --- | --- | --- | ---: |",
-            column.heading(),
-            column.rule()
-        )?;
-        rows(body, &self.case.stories, |body, story| {
-            writeln!(
-                body,
-                "| {} |{} {} | {} | {} | {} |",
-                site.name(story, route),
-                column.cell(site, story),
-                site.names(site.facts.nodes(story, STORY_PERSONA), route),
-                site.names(outcomes(site.facts, story), route),
-                status(site, story),
-                site.facts.nodes(story, HAS_SCENARIO).count()
-            )?;
-            Ok(())
-        })
     }
 
     fn scenarios(&self, body: &mut String, route: &str) -> Result<()> {
@@ -549,6 +198,45 @@ impl CaseBody<'_> {
             )?;
             Ok(())
         })
+    }
+
+    /// The data elements that only use cases beneath this one have.
+    fn elements_beneath(&self, body: &mut String, route: &str) -> Result<()> {
+        let (site, kind) = (self.site, Kind::DataElement);
+        if !site.beneath.has(&self.case.object.iri, kind) {
+            return Ok(());
+        }
+        let found = self.found(kind);
+        body.push_str("### From the use cases beneath it\n\n");
+        if found.rows.is_empty() {
+            writeln!(
+                body,
+                "They have {}. Each of them lists its own.\n",
+                found.more
+            )?;
+            return Ok(());
+        }
+        body.push_str(
+            "| Data element | Use case | Description |\n| --- | --- | --- |\n",
+        );
+        rows(body, &found.rows, |body, row| {
+            writeln!(
+                body,
+                "| {} | {} | {} |",
+                site.name(row.thing, route),
+                self.owners(row, route),
+                site.summary(row.thing)
+            )?;
+            Ok(())
+        })?;
+        if found.more > 0 {
+            writeln!(
+                body,
+                "{} more are not listed here. Each use case lists its own.\n",
+                found.more
+            )?;
+        }
+        Ok(())
     }
 
     fn ownership(&self, body: &mut String, route: &str) -> Result<()> {
@@ -612,20 +300,6 @@ impl CaseBody<'_> {
                 cell(&self.site.facts.title(profile)),
                 profile.as_str()
             )?;
-        }
-        Ok(())
-    }
-
-    fn dependencies(&self, body: &mut String, route: &str) -> Result<()> {
-        for (title, dependencies) in [
-            ("Uses", &self.contents.uses),
-            ("Used by", &self.contents.used_by),
-        ] {
-            if dependencies.is_empty() {
-                continue;
-            }
-            writeln!(body, "### {title}\n")?;
-            use_cases(self.site, body, dependencies, route, |_| None)?;
         }
         Ok(())
     }

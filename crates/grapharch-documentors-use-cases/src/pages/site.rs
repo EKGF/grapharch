@@ -10,7 +10,10 @@ use {
         layout::Layout,
         model::Model,
         object::Object,
+        order::Order,
+        reach::Reach,
         routes::{ROOT, relative},
+        standing::Standing,
         text::{LinkTargets, cell},
         things::Things,
         vocabulary::{COMPANION, DATASET, DEFINED_IN, FILE_PATH, WORKFLOW},
@@ -43,25 +46,32 @@ pub(super) struct Subject<'a> {
 }
 
 pub(super) struct Site<'a> {
-    pub(super) facts:    &'a Facts,
-    pub(super) model:    &'a Model,
+    pub(super) facts:          &'a Facts,
+    pub(super) model:          &'a Model,
     // bounded: the use cases.
-    pub(super) contents: &'a BTreeMap<NamedNode, Contents>,
-    pub(super) things:   &'a Things,
-    pub(super) evidence: &'a evidence::Graph,
+    pub(super) contents:       &'a BTreeMap<NamedNode, Contents>,
+    pub(super) things:         &'a Things,
+    pub(super) evidence:       &'a evidence::Graph,
     /// The page each claimed Markdown file is shown on, by file path.
     // bounded: one per collected file.
     pub(super) shown: BTreeMap<String, String>,
-    pub(super) links:    Option<SourceLinks>,
+    pub(super) links:          Option<SourceLinks>,
     /// The file that states the Markdown description of a resource.
     // bounded: the described resources.
     pub(super) origins: BTreeMap<NamedNode, String>,
     /// The route of the list of all use cases.
-    pub(super) root:     String,
+    pub(super) root:           String,
     /// The route of the list of all data elements.
-    pub(super) elements: String,
+    pub(super) elements:       String,
     /// What the use cases beneath each one have.
-    pub(super) beneath:  Beneath<'a>,
+    pub(super) beneath:        Beneath<'a>,
+    /// Each use case followed by those beneath it.
+    pub(super) order:          Order<'a>,
+    /// How complete each use case and everything beneath it is.
+    pub(super) standing:       Standing<'a>,
+    /// The stories of the outcomes and of the personas.
+    pub(super) reach_outcomes: Reach<'a>,
+    pub(super) reach_personas: Reach<'a>,
     /// The kinds whose parts are together on one page.
     // bounded: the kinds.
     together: BTreeSet<Kind>,
@@ -106,6 +116,9 @@ impl<'a> Site<'a> {
                 None => route.to_owned(),
             }
         };
+        let order = Order::new(model);
+        let standing = Standing::new(facts, model, contents, &order);
+        let needs = standing.needs(model, &order);
         Ok(Self {
             facts,
             model,
@@ -117,7 +130,15 @@ impl<'a> Site<'a> {
             origins,
             root: list(ROOT),
             elements: list(evidence::INDEX_ROUTE),
-            beneath: Beneath::new(model, contents),
+            beneath: Beneath::new(model, contents, &order, needs),
+            reach_outcomes: Reach::of(&order, contents, |contents| {
+                &contents.outcomes
+            }),
+            reach_personas: Reach::of(&order, contents, |contents| {
+                &contents.personas
+            }),
+            standing,
+            order,
             together: BTreeSet::new(),
             left_out: BTreeSet::new(),
         })

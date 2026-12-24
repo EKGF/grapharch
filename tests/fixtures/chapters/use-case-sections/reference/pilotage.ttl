@@ -1,0 +1,45 @@
+@prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
+@prefix story: <https://ekgf.org/ontology/story#> .
+@prefix outcome: <https://ekgf.org/ontology/outcome#> .
+@prefix persona: <https://ekgf.org/ontology/persona#> .
+@prefix concept: <https://ekgf.org/ontology/concept#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix h: <https://harbour.example/id/> .
+
+h:delivery a lifecycle:Lifecycle ; rdfs:label "Delivery" .
+h:plan rdfs:label "Plan" ; lifecycle:inLifecycle h:delivery .
+h:build rdfs:label "Build" ; lifecycle:inLifecycle h:delivery .
+h:run rdfs:label "Run" ; lifecycle:inLifecycle h:delivery .
+h:planned a lifecycle:State ; rdfs:label "Planned" ; lifecycle:order 1 ;
+  lifecycle:inLifecycle h:delivery ; lifecycle:phase h:plan .
+h:in-progress a lifecycle:State ; rdfs:label "In progress" ; lifecycle:order 2 ;
+  lifecycle:inLifecycle h:delivery ; lifecycle:phase h:build .
+h:deployed a lifecycle:State ; rdfs:label "Deployed" ; lifecycle:order 3 ;
+  lifecycle:inLifecycle h:delivery ; lifecycle:phase h:run .
+
+h:question a story:StoryStereoType ; rdfs:label "Question" .
+h:command a story:StoryStereoType ; rdfs:label "Command" .
+h:goal a outcome:OutcomeStereoType ; rdfs:label "Goal" .
+h:benefit a outcome:OutcomeStereoType ; rdfs:label "Benefit" .
+
+h:port-authority a persona:Persona ; rdfs:label "Port authority" ;
+  rdfs:comment "Answers for safety in the harbour." ;
+  persona:involvedInUseCase h:pilotage .
+h:pilot-planner a persona:Persona ; rdfs:label "Pilot planner" ;
+  rdfs:comment "Decides which pilot boards which vessel." .
+h:ships-agent a persona:Persona ; rdfs:label "Ship's agent" ;
+  rdfs:comment "Speaks for the owner of a vessel in port." .
+
+h:safe-passage a outcome:Outcome ; rdfs:label "Safe passage" ;
+  outcome:stereotype h:goal ;
+  rdfs:comment "Every vessel reaches its berth without damage." .
+h:on-time a outcome:Outcome ; rdfs:label "Pilots on time" ;
+  outcome:stereotype h:benefit ;
+  rdfs:comment "No vessel waits for a pilot." .
+h:rested-crews a outcome:Outcome ; rdfs:label "Rested pilots" ;
+  rdfs:comment "No pilot works two nights in a row." .
+
+h:pilot-name a concept:DataElementConcept ; rdfs:label "Pilot name" ;
+  rdfs:comment "The name of a pilot." .
+h:boarding-time a concept:DataElementConcept ; rdfs:label "Boarding time" ;
+  rdfs:comment "When a pilot boards a vessel." .

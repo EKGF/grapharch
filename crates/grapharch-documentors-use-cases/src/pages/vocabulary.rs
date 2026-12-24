@@ -58,6 +58,8 @@ terms! {
     SCENARIO_DATASET =
         "https://ekgf.org/ontology/specification-by-example#" "dataset";
     IN_STATE = "https://ekgf.org/ontology/lifecycle#" "inState";
+    FOLLOWS_LIFECYCLE =
+        "https://ekgf.org/ontology/lifecycle#" "followsLifecycle";
     CURRENT_STATE = "https://ekgf.org/ontology/lifecycle#" "currentState";
     PHASE = "https://ekgf.org/ontology/lifecycle#" "phase";
     ORDER = "https://ekgf.org/ontology/lifecycle#" "order";

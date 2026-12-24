@@ -327,10 +327,14 @@ h:cheaper-pier a outcome:Outcome ; rdfs:label \"Cheaper\" .
         "Outcome",
         "Stereotype",
         "Description",
-        "Stories"
+        "Stated by",
+        "How far",
+        "Stories",
+        "Personas",
+        "Data elements"
     ]);
     let listed = page(&site, "uc/use-case/pier/-/outcomes");
-    assert_eq!(texts(&listed, "main th").len(), 3);
+    assert_eq!(texts(&listed, "main th").len(), 7);
     let text = issues(&site);
     assert!(
         text.contains(

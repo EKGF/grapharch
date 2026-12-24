@@ -84,16 +84,15 @@ async fn use_cases_have_what_the_current_terms_state() -> Result<()> {
     let owned = page(&site, "uc/area/operations/-/personas");
     let (row, _) = &table(&owned)[0];
     assert_eq!(
-        (row[0].as_str(), row[2].as_str()),
-        ("Stevedore", "—")
+        (row[0].as_str(), row[2].as_str(), row[3].as_str()),
+        ("Stevedore", "Owned by this use case", "0")
     );
     let quality = page(&site, "uc/area/operations/-/quality");
-    let involved = table(&quality)
+    let involved = texts(&quality, ".ga-checks > ul > li")
         .into_iter()
-        .find(|(row, _)| row[0] == "Involves a persona")
-        .unwrap()
-        .0;
-    assert_eq!(involved[2], "0/1");
+        .find(|check| check.starts_with("Use cases have a persona"))
+        .unwrap();
+    assert!(involved.contains("Operations"), "{involved}");
     // The input is a usage of a concept, required by its own statement.
     let story = "story/planning/list-free-berths";
     let inputs = page(&site, &format!("{story}/-/inputs"));
@@ -263,7 +262,8 @@ h:tugs-after rdfs:label \"Tugs after\" .\n",
         assert!(!shown.contains(absent), "{absent}: {shown}");
     }
     assert!(!site.join("uc/use-case/tugs/-/lifecycle").exists());
-    assert!(!site.join("uc/use-case/tugs/-/dependencies").exists());
+    let depends = page(&site, "uc/use-case/tugs/-/dependencies");
+    assert!(!texts(&depends, "main h3").contains(&"Used by".to_owned()));
     // A state before or after the request depends on its dataset.
     let datasets = page(&site, "uc/use-case/tugs/-/datasets");
     let named: Vec<String> = table(&datasets)
@@ -286,20 +286,24 @@ h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
     )])
     .await?;
     let site = built.site();
-    let named = |route: &str| -> Vec<String> {
-        table(&page(&site, route))
+    // What `uc:usedIn` states, among the groups of the diagram.
+    let named = |route: &str, group: &str| -> Vec<String> {
+        let html = page(&site, route);
+        texts(&html, ".ga-surroundings > ul > li")
             .into_iter()
-            .map(|(row, _)| row[0].clone())
+            .find_map(|item| Some(item.strip_prefix(group)?.to_owned()))
+            .unwrap_or_default()
+            .lines()
+            .map(|line| line.trim().to_owned())
+            .filter(|line| line.contains(char::is_alphabetic))
             .collect()
     };
-    assert_eq!(named("uc/use-case/tugs/-/dependencies"), [
-        "Berth management"
-    ]);
-    // Tugs, which it uses, and customs, which uses it.
-    assert_eq!(named("uc/area/berths/-/dependencies"), [
-        "Tugs",
-        "Customs Clearance"
-    ]);
+    let tugs = "uc/use-case/tugs/-/dependencies";
+    assert_eq!(named(tugs, "Used by"), ["Berth management"]);
+    assert!(named(tugs, "Uses").is_empty());
+    let berths = "uc/area/berths/-/dependencies";
+    assert_eq!(named(berths, "Uses"), ["Tugs"]);
+    assert_eq!(named(berths, "Used by"), ["Customs Clearance"]);
     let story = page(&site, "story/tugs/book-a-tug");
     let shown = texts(&story, ".ga-relations li a");
     assert!(

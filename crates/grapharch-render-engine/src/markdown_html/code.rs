@@ -1,6 +1,9 @@
 //! Static code presentation; authored fences retain their language and example
 //! role.
-use pulldown_cmark::{CodeBlockKind, Event, Tag, TagEnd};
+use {
+    super::measure,
+    pulldown_cmark::{CodeBlockKind, Event, Tag, TagEnd},
+};
 
 pub(super) fn events<'a>(
     input: Vec<Event<'a>>,
@@ -17,7 +20,16 @@ pub(super) fn events<'a>(
                 outline.event(event, &mut output);
                 continue;
             }
+            if containers.in_listing() &&
+                matches!(event, Event::Start(Tag::Emphasis))
+            {
+                output.push(measure::value(&mut input));
+                continue;
+            }
             output.push(match event {
+                Event::Code(text) if containers.in_measures() => {
+                    measure::code(text)
+                },
                 Event::Start(Tag::Strong) if containers.in_tree() => {
                     Event::InlineHtml("<strong aria-current=\"page\">".into())
                 },
@@ -74,6 +86,15 @@ pub(super) fn events<'a>(
             format!(
                 "<script>{}</script>",
                 super::super::content_blocks::SCRIPT
+            )
+            .into(),
+        ));
+    }
+    if containers.filters {
+        output.push(Event::Html(
+            format!(
+                "<script>{}</script>",
+                super::super::content_blocks::LISTING_SCRIPT
             )
             .into(),
         ));
