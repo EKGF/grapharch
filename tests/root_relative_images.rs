@@ -5,7 +5,12 @@ use {
         registry::renderers::{PublishOutcome, Publisher},
     },
     grapharch_collectors_markdown::MarkdownFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        issue_kind::IssueKind,
+        writer::GraphWriter,
+    },
 };
 #[tokio::test]
 async fn site_root_image_paths_are_retained_independently_of_page_depth()
@@ -79,7 +84,8 @@ async fn root_relative_images_require_an_authorized_root_and_cannot_escape()
         )
         .await?;
         let dataset = Dataset::memory()?;
-        let (writer, worker) = GraphWriter::spawn(dataset, 4, 1024 * 1024)?;
+        let (writer, worker) =
+            GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
         let collector = if explicit {
             MarkdownFile::in_site(
                 "urn:p",
@@ -90,9 +96,36 @@ async fn root_relative_images_require_an_authorized_root_and_cannot_escape()
         } else {
             MarkdownFile::new("urn:p", "urn:c", source.clone())?
         };
-        assert!(collector.collect(&writer).await.is_err());
+        collector.collect(&writer).await?;
         drop(writer);
         worker.await??;
+        let count = async |pattern: String| -> Result<usize> {
+            let mut rows = dataset
+                .select(format!(
+                    "SELECT ?found WHERE {{ GRAPH ?g {{ {pattern} }} }}"
+                ))
+                .await?;
+            let mut count = 0;
+            while rows.next().await?.is_some() {
+                count += 1;
+            }
+            Ok(count)
+        };
+        let assets = count(
+            "?found a <https://ekgf.org/ontology/grapharch#BinaryAsset>"
+                .to_owned(),
+        );
+        assert_eq!(assets.await?, 0, "{destination} was retained");
+        let issues = count(format!(
+            "?found <http://www.w3.org/ns/shacl#sourceConstraintComponent> \
+             <{}>",
+            IssueKind::for_code("image-unresolved").iri().as_str()
+        ));
+        assert_eq!(
+            issues.await?,
+            1,
+            "{destination} is one quality issue"
+        );
     }
     Ok(())
 }
