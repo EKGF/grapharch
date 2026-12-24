@@ -60,9 +60,9 @@ pub(super) fn implemented(facts: &Facts, story: &NamedNode) -> bool {
 /// A question about a story, and whether it meets it.
 type StoryCheck = (&'static str, fn(&Facts, &NamedNode) -> bool);
 
-/// What is asked of a story.
-const STORY_CHECKS: [StoryCheck; 5] = [
-    ("Is described", described),
+/// What is asked of a story. Its description follows from its persona, label
+/// and outcome, so it is not asked for another.
+const STORY_CHECKS: [StoryCheck; 4] = [
     ("Names a persona", |facts, story| {
         facts.nodes(story, STORY_PERSONA).next().is_some()
     }),

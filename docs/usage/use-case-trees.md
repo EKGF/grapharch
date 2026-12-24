@@ -302,7 +302,8 @@ The page then has the use cases directly beneath, the lowest score first, and
 each check with its question, its number and the first twelve things that miss
 it. The score counts what the RDF states. It is not a judgement of the content,
 and GraphArch does not run scenarios. The quality of a story is a list of checks
-of that story alone.
+of that story alone. A story is not asked for a description: its persona, label
+and outcome describe it.
 
 A page you wrote yourself keeps its address. When `persona/analyst.md` is in
 the project, the persona Analyst is published at another address, such as

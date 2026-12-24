@@ -257,9 +257,8 @@ pub(super) fn quality(body: &mut String, quality: &Quality) -> Result<()> {
     writeln!(
         body,
         "{} of {} checks are met. Each check asks whether the repository \
-         states something; it says nothing about how good that is. A \
-         description that only says to-do counts as missing.\n\n| Check | \
-         Asked of | Met | Missing on |\n| --- | --- | ---: | --- |",
+         states something; it says nothing about how good that is.\n\n| Check \
+         | Asked of | Met | Missing on |\n| --- | --- | ---: | --- |",
         quality.met(),
         quality.checks.len()
     )?;
