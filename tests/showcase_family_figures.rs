@@ -172,8 +172,8 @@ async fn a_website_and_its_family_figure_publish_one_shared_image_file()
 /// `grapharch build` of a repository that declares a paginated specification
 /// and a PDF of its family, whose chapter has one authored figure.
 struct FigureBuild {
-    root:   tempfile::TempDir,
-    stderr: String,
+    root:     tempfile::TempDir,
+    messages: String,
 }
 
 impl FigureBuild {
@@ -197,15 +197,19 @@ impl FigureBuild {
         std::fs::write(source.join("README.md"), "# Figures\n\nProse.\n")?;
         let result =
             tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-                .args(["build", "--offline", "--output"])
+                // The log shows an image that any rendering, also one that
+                // only outlines the specification, could not resolve.
+                .env_remove("RUST_LOG")
+                .args(["-v", "build", "--offline", "--output"])
                 .arg(root.path().join("output"))
                 .arg(&source)
                 .output()
                 .await?;
-        let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
-        assert!(result.status.success(), "{stderr}");
+        let messages = String::from_utf8_lossy(&result.stdout).into_owned() +
+            &String::from_utf8_lossy(&result.stderr);
+        assert!(result.status.success(), "{messages}");
         assert!(root.path().join("output/site/index.html").is_file());
-        Ok(Self { root, stderr })
+        Ok(Self { root, messages })
     }
 
     /// The published page of the ontology's chapter.
@@ -255,9 +259,9 @@ async fn a_build_shows_the_figures_of_its_paginated_specification() -> Result<()
         "{chapter}"
     );
     assert!(
-        !build.stderr.contains("image-unresolved"),
+        !build.messages.contains("image-unresolved"),
         "{}",
-        build.stderr
+        build.messages
     );
     Ok(())
 }
@@ -279,12 +283,12 @@ async fn a_figure_without_a_usable_image_keeps_its_caption_and_the_site()
             "{chapter}"
         );
         assert!(
-            build.stderr.lines().any(|issue| {
+            build.messages.lines().any(|issue| {
                 issue.contains("image-unresolved") &&
                     issue.contains("https://example.org/ontology#")
             }),
             "the issue names the ontology's chapter: {}",
-            build.stderr
+            build.messages
         );
     }
     Ok(())
