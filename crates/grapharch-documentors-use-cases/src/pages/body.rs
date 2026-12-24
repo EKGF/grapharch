@@ -27,6 +27,7 @@ use {
             quality,
             rows,
             status,
+            undescribed,
             use_cases,
         },
         text::cell,
@@ -166,6 +167,7 @@ impl CaseBody<'_> {
             route,
             issues,
         )?;
+        undescribed(self.site, &self.case.object, body)?;
         let tree = Neighborhood::new(self.site.model, self.case);
         let rows = self.relations()?;
         if !tree.is_empty() {

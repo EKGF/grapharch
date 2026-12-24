@@ -10,7 +10,15 @@ use {
         rail::Entry,
         relations::{Note, Relations},
         site::{MAX_NAMED, Site},
-        tables::{Extra, description, rows, stories, things, use_cases},
+        tables::{
+            Extra,
+            description,
+            rows,
+            stories,
+            things,
+            undescribed,
+            use_cases,
+        },
         things::Thing,
         vocabulary::{
             ACCOUNTABILITY,
@@ -131,6 +139,7 @@ impl ThingBody<'_> {
     ) -> Result<()> {
         let object = &self.thing.object;
         description(self.site, object, body, None, route, issues)?;
+        undescribed(self.site, object, body)?;
         let mut rows = Relations::new(self.site, object);
         match object.kind {
             Kind::Outcome => self.outcome(&mut rows)?,

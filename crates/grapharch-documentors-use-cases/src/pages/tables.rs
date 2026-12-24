@@ -342,7 +342,22 @@ pub(super) fn description(
     if let Some(text) = markdown {
         let source = site.origins.get(iri).map(String::as_str).or(source);
         embed(site, body, iri, text, source, route, issues)?;
-    } else if facts.description(iri).is_none() && facts.subtitle(iri).is_none()
+    }
+    Ok(())
+}
+
+/// Say that nothing describes a thing, when that is so.
+pub(super) fn undescribed(
+    site: &Site<'_>,
+    object: &Object,
+    body: &mut String,
+) -> Result<()> {
+    let (facts, iri) = (site.facts, &object.iri);
+    if facts
+        .markdown(iri)
+        .is_none_or(|text| text.trim().is_empty()) &&
+        facts.description(iri).is_none() &&
+        facts.subtitle(iri).is_none()
     {
         writeln!(
             body,

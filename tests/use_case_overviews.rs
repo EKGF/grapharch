@@ -417,3 +417,96 @@ async fn a_use_case_and_a_story_without_an_iri_have_a_page() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn the_sentence_an_author_wrote_is_a_description() -> Result<()> {
+    let told = "As a pilot, I want to see the tides.";
+    // The slug, the label and what else is stated; whether a line on the
+    // page, and the checks, say that the story is not described.
+    let cases = [
+        (
+            "in-markdown",
+            "Tides one",
+            format!("annotation:markdownDescription \"{told}\"@en"),
+            false,
+            false,
+        ),
+        (
+            "in-plain",
+            "Tides two",
+            format!("rdfs:comment \"{told}\""),
+            false,
+            false,
+        ),
+        (
+            "beside-a-reminder",
+            "Tides three",
+            format!(
+                "<http://purl.org/dc/terms/description> \"TODO\" ; \
+                 rdfs:comment \"{told}\" ; skos:definition \"TODO\""
+            ),
+            false,
+            false,
+        ),
+        (
+            "built",
+            "See the tides",
+            "a story:Story".to_owned(),
+            false,
+            true,
+        ),
+        (
+            "neither",
+            "Tides four",
+            "a story:Story".to_owned(),
+            true,
+            true,
+        ),
+    ];
+    let turtle: String = cases
+        .iter()
+        .map(|(slug, label, stated, ..)| {
+            format!(
+                "h:{slug} a story:Story ; annotation:slug \"{slug}\" ; \
+                 rdfs:label \"{label}\" ; story:partOfUseCase h:operations ; \
+                 {stated} .\n"
+            )
+        })
+        .collect();
+    let turtle = format!(
+        "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n{turtle}"
+    );
+    let built = harbour(&[("operations/tides/use-case.ttl", &turtle)]).await?;
+    let site = built.site();
+    let issues = issues(&built);
+    for (slug, label, _, line, missing) in &cases {
+        let story = page(&site, &format!("story/operations/{slug}"));
+        assert_eq!(
+            texts(&story, "main p")
+                .contains(&"This story is not described.".to_owned()),
+            *line,
+            "{slug}: the line"
+        );
+        assert_eq!(
+            texts(&story, ".ga-sentence").is_empty(),
+            *slug == "neither",
+            "{slug}: the sentence"
+        );
+        let quality = page(
+            &site,
+            &format!("story/operations/{slug}/-/quality"),
+        );
+        let check = table(&quality)
+            .into_iter()
+            .map(|(row, _)| row.join(" "))
+            .find(|row| row.contains("Is described"))
+            .unwrap();
+        assert_eq!(check.contains("0/1"), *missing, "{slug}: {check}");
+        assert_eq!(
+            issues.contains(&format!("story \"{label}\" is not described")),
+            *missing,
+            "{slug}: the issue"
+        );
+    }
+    Ok(())
+}

@@ -28,6 +28,7 @@ use {
             quality,
             stories,
             things,
+            undescribed,
             use_cases,
         },
         text::{cell, fenced, summary},
@@ -181,13 +182,17 @@ impl StoryBody<'_> {
             },
             None => sentence::built(site, iri, route),
         };
-        if let Some(sentence) = sentence {
+        if let Some(sentence) = &sentence {
             body.push_str(&Boundary::Sentence.markdown()?);
             body.push_str(sentence.trim());
             body.push('\n');
             body.push_str(&Boundary::End.markdown()?);
         }
         description(site, object, body, source, route, issues)?;
+        // A sentence says what the story is.
+        if sentence.is_none() {
+            undescribed(site, object, body)?;
+        }
         self.relations()?.write(body)?;
         for (path, text) in &self.notes {
             embed(site, body, iri, text, Some(path), route, issues)?;

@@ -28,7 +28,7 @@ pub(super) struct Quality {
 /// Whether a description says something: `TODO` and its like do not.
 pub(super) fn described(facts: &Facts, iri: &NamedNode) -> bool {
     facts.markdown(iri).is_some_and(says) ||
-        facts.description(iri).is_some_and(says) ||
+        facts.descriptions(iri).any(says) ||
         facts.subtitle(iri).is_some_and(says)
 }
 
