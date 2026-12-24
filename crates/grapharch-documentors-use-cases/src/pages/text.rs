@@ -4,6 +4,7 @@ use {
     anyhow::Result,
     grapharch_core::{
         markdown::options,
+        measure::{Measure, Values},
         plain_text::PlainText,
         source_link::SourceLinks,
     },
@@ -95,6 +96,20 @@ pub(super) fn code(text: &str) -> String {
         "{fence} {} {fence}",
         text.replace(['\r', '\n', '|'], " ")
     )
+}
+
+/// The words of `measure`, which a renderer can draw as a bar.
+pub(super) fn measure(measure: &Measure) -> String {
+    format!(
+        "[{}]({})",
+        cell(&measure.to_string()),
+        measure.destination()
+    )
+}
+
+/// The values of a cell by which readers can choose its row.
+pub(super) fn values(values: &Values) -> String {
+    format!("[]({})", values.destination())
 }
 
 /// `text` without the indentation all its lines share. A triple-quoted

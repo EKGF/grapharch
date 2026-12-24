@@ -2,13 +2,12 @@
 //! its parts, and what each question found.
 use {
     super::{
-        beneath::MOST,
         body::CaseBody,
         model::UseCase,
         share::{Count, Early},
-        standing::{Group, NAMED, QUESTIONS, Tally},
-        table::{Column, Table, full},
-        text::code,
+        standing::{Group, QUESTIONS, Tally},
+        table::{Column, Table},
+        text::measure,
     },
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
@@ -40,7 +39,7 @@ fn measured(count: Count, early: Option<Early>) -> String {
     match early {
         Some(early) => early.to_string(),
         None if count.of == 0 => format!("{NOTHING}."),
-        None => code(&count.measure().to_string()),
+        None => measure(&count.measure()),
     }
 }
 
@@ -50,7 +49,7 @@ fn in_cell(tally: &Tally, group: Group) -> String {
     match tally.early_group(group) {
         Some(early) => early.cell(),
         None if count.of == 0 => NOTHING.to_owned(),
-        None => code(&count.measure().to_string()),
+        None => measure(&count.measure()),
     }
 }
 
@@ -178,14 +177,13 @@ impl CaseBody<'_> {
         Ok(())
     }
 
-    /// The use cases directly beneath this one, the lowest score first.
+    /// The use cases that this one consists of, the lowest score first.
     fn parts(&self, body: &mut String, route: &str) -> Result<()> {
         let site = self.site;
         // bounded: the use cases.
-        let mut parts: Vec<(&UseCase, Tally)> = self
-            .case
-            .children
-            .iter()
+        let mut parts: Vec<(&UseCase, Tally)> = site
+            .by_title(self.case.consists_of())
+            .into_iter()
             .filter_map(|iri| site.model.cases.get(iri))
             .map(|case| {
                 let part = site.order.part(&case.object.iri);
@@ -195,39 +193,47 @@ impl CaseBody<'_> {
         if parts.is_empty() {
             return Ok(());
         }
-        // The children are by title, which stays the order of equal scores.
+        // They are by title, which stays the order of equal scores.
         parts.sort_by_key(|(_, tally)| tally.score().rank());
-        let shown = parts.len().min(MOST).min(site.beneath.share());
         body.push_str("### Parts, lowest first\n\n");
-        let mut written = 0;
-        if shown > 0 && !full(body) {
-            body.push_str(
-                &Boundary::Listing { filters: Vec::new() }.markdown()?,
-            );
-            written = Table(vec![
-                Some(Column::Text("Use case")),
-                Some(Column::Text("Score")),
-                Some(Column::Text("Described")),
-                Some(Column::Text("Tested")),
+        body.push_str(&Boundary::Listing { filters: Vec::new() }.markdown()?);
+        let written = Table(vec![
+            Some(Column::Text("Use case")),
+            Some(Column::Text("Score")),
+            Some(Column::Text("Described")),
+            Some(Column::Text("Tested")),
+        ])
+        .fill(body, &parts, true, |(case, tally)| {
+            Ok([
+                self.part(case, route),
+                tally.score().measure().map_or_else(
+                    || NOTHING.to_owned(),
+                    |score| measure(&score),
+                ),
+                in_cell(tally, Group::Described),
+                in_cell(tally, Group::Tested),
             ])
-            .repeat(body, &parts[..shown], |(case, tally)| {
-                Ok([
-                    site.name(&case.object.iri, route),
-                    tally.score().measure().map_or_else(
-                        || NOTHING.to_owned(),
-                        |measure| code(&measure.to_string()),
-                    ),
-                    in_cell(tally, Group::Described),
-                    in_cell(tally, Group::Tested),
-                ])
-            })?;
-            body.push_str(&Boundary::End.markdown()?);
-        }
+        })?;
+        body.push_str(&Boundary::End.markdown()?);
         let left_out = parts.len() - written;
         if left_out > 0 {
             writeln!(body, "Not listed here: {left_out}.\n")?;
         }
         Ok(())
+    }
+
+    /// The name of a part, and where it counts when that is not here.
+    fn part(&self, part: &UseCase, route: &str) -> String {
+        let name = self.site.name(&part.object.iri, route);
+        match &part.parent {
+            Some(parent) if *parent != self.case.object.iri => {
+                format!(
+                    "{name} **Counts beneath {}**",
+                    self.site.name(parent, route)
+                )
+            },
+            _ => name,
+        }
     }
 
     /// Every question, with what does not meet it.
@@ -260,14 +266,9 @@ impl CaseBody<'_> {
             if missing == 0 {
                 continue;
             }
-            let most = NAMED.min(site.beneath.share());
-            let named = site.standing.missing(index, &part, most);
+            let named = site.standing.missing(index, &part);
             let rest = missing - named.len();
             write!(body, "    - Missing in ")?;
-            if named.is_empty() {
-                writeln!(body, "{missing}")?;
-                continue;
-            }
             body.push_str(&site.names(named, route));
             if rest > 0 {
                 write!(body, " and {rest} more")?;

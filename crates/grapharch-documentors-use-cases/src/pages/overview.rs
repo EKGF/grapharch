@@ -103,7 +103,7 @@ impl CaseBody<'_> {
                 "Consists of",
                 "The smaller use cases that make it up.",
             ),
-            &self.case.children,
+            self.case.consists_of(),
             Some(Part::Ownership),
             plain,
         )?;

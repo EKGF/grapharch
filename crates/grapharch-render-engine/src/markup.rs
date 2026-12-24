@@ -236,6 +236,7 @@ impl<'a> Markdown<'a> {
                 Event::Start(Tag::Link { dest_url, .. }) => {
                     if grapharch_core::badge::label(dest_url).is_some() ||
                         grapharch_core::temporal::lexical(dest_url).is_some() ||
+                        grapharch_core::measure::semantic(dest_url) ||
                         grapharch_core::content_blocks::table_reference(
                             dest_url,
                         )

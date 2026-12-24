@@ -10,7 +10,7 @@ const REMARK: usize = 1024;
 
 /// The bytes of `text` in the graph, where a page is one statement and some
 /// characters are written as two.
-fn stored(text: &str) -> usize {
+pub(super) fn stored(text: &str) -> usize {
     let escaped = |byte: &u8| matches!(byte, b'"' | b'\\' | 0..32 | 127);
     text.len() + text.bytes().filter(|byte| escaped(byte)).count()
 }

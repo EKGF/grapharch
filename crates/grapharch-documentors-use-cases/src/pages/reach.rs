@@ -6,10 +6,10 @@ use {
         facts::Facts,
         lifecycle::{can_be_deployed, current_states, order},
         order::Order,
-        text::{cell, code},
+        text::{cell, measure, values},
         vocabulary::{DEPLOYED, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
-    grapharch_core::measure::{Measure, NOT_STATED, Part},
+    grapharch_core::measure::{Measure, NOT_STATED, Values},
     oxrdf::NamedNode,
     std::{
         cmp::Reverse,
@@ -135,21 +135,15 @@ impl Through<'_> {
         let mut states: Vec<_> = states.into_iter().collect(); // bounded: the declared states.
         // The furthest first; a state that has no place comes after.
         states.sort_by_key(|(_, (order, _))| Reverse(*order));
-        let others = states
+        // bounded: the declared states.
+        let states: Vec<(String, usize)> = states
             .into_iter()
             .map(|(title, (_, count))| (title, count))
-            .chain((unstated > 0).then(|| (NOT_STATED.to_owned(), unstated)));
-        if deployable {
-            let first = ("deployed".to_owned(), deployed);
-            Measure::parts([first].into_iter().chain(others))
-                .map_or(Far::NotStated, Far::Deployed)
-        } else if unstated == self.0.len() {
-            Far::NotStated
-        } else {
-            match Measure::parts(others) {
-                Some(Measure::Counts { parts, .. }) => Far::States(parts),
-                _ => Far::NotStated,
-            }
+            .collect();
+        Far::States {
+            deployed: deployable.then_some(deployed),
+            states,
+            unstated,
         }
     }
 }
@@ -157,31 +151,72 @@ impl Through<'_> {
 /// How far something is, as far as its stories say.
 pub(super) enum Far {
     NoStory,
-    /// No story says in which state it is.
-    NotStated,
-    /// How many are deployed, and the states of the others.
-    Deployed(Measure),
-    /// The states of stories that no lifecycle says can be deployed.
-    // bounded: the parts of one measure.
-    States(Vec<Part>),
+    States {
+        /// How many are deployed; `None` when no state of theirs is of a
+        /// lifecycle in which things are.
+        deployed: Option<usize>,
+        /// The other states, the furthest first.
+        // bounded: the declared states.
+        states: Vec<(String, usize)>,
+        /// Stories that do not say in which state they are.
+        unstated: usize,
+    },
 }
 
 impl Far {
     /// The cell of a list, with its values for the filter.
-    pub(super) fn cell(&self) -> String {
-        match self {
-            Self::NoStory => "*No story yet*".to_owned(),
-            Self::NotStated => format!("*{NOT_STATED}*"),
-            Self::Deployed(measure) => code(&measure.to_string()),
-            Self::States(parts) => {
-                parts
-                    .iter()
-                    .map(|part| {
-                        format!("{} *{}*", part.count, cell(&part.label))
-                    })
-                    .collect::<Vec<_>>() // bounded: the parts of one measure.
-                    .join(" · ")
+    pub(super) fn cell(self) -> String {
+        let (words, found) = match self {
+            Self::NoStory => {
+                (None, Values {
+                    none: Some("No story yet".to_owned()),
+                    ..Values::default()
+                })
             },
+            Self::States { deployed, states, unstated } => {
+                let is_deployed = deployed.is_some_and(|count| count > 0);
+                let found = Values {
+                    values: is_deployed
+                        .then(|| "Deployed".to_owned())
+                        .into_iter()
+                        .chain(states.iter().map(|(title, _)| title.clone()))
+                        .collect(), // bounded: the declared states.
+                    none:   (unstated > 0).then(|| NOT_STATED.to_owned()),
+                };
+                (Self::words(deployed, states, unstated), found)
+            },
+        };
+        // Without a state there is only what the filter says as well.
+        let words = words.or_else(|| found.none.clone()).unwrap_or_default();
+        format!("{words}{}", values(&found))
+    }
+
+    /// The states in words: a bar when things can be deployed. `None` when
+    /// no story says its state.
+    fn words(
+        deployed: Option<usize>,
+        states: Vec<(String, usize)>,
+        unstated: usize,
+    ) -> Option<String> {
+        if let Some(count) = deployed {
+            let first = ("deployed".to_owned(), count);
+            let all = [first].into_iter().chain(states);
+            return Measure::parts(all, unstated).map(|all| measure(&all));
         }
+        if states.is_empty() {
+            return None;
+        }
+        let Some(Measure::Counts { parts, .. }) =
+            Measure::parts(states, unstated)
+        else {
+            return None;
+        };
+        Some(
+            parts
+                .iter()
+                .map(|part| format!("*{} {}*", part.count, cell(&part.label)))
+                .collect::<Vec<_>>() // bounded: the parts of one measure.
+                .join(" · "),
+        )
     }
 }

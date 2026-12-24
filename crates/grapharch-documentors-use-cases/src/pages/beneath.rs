@@ -2,13 +2,13 @@
 //! things of a use case and of all beneath it are next to each other.
 use {
     super::{
+        budget,
         contents::Contents,
         kind::Kind,
         list::List,
         model::Model,
         order::Order,
     },
-    grapharch_core::family_limits::LINK_INDEX_ENTRIES,
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -23,9 +23,8 @@ const KINDS: [Kind; 4] =
 pub(super) const MOST: usize = 500;
 /// Use cases that one row names before it counts the others.
 const NAMED: usize = super::site::MAX_NAMED;
-/// Links that all these lists of a website have together: they repeat what
-/// other pages say, which need the rest.
-const LINKS: usize = LINK_INDEX_ENTRIES / 4;
+/// Rows that each list has, however many links the others need.
+const LEAST: usize = 3;
 
 /// One thing of the use cases beneath another.
 pub(super) struct Row<'a> {
@@ -45,6 +44,8 @@ pub(super) struct Found<'a> {
     pub(super) rows: Vec<Row<'a>>,
     /// How many others there are.
     pub(super) more: usize,
+    /// The links of the rows, each once.
+    links:           usize,
 }
 
 /// What is beneath one use case, of one kind.
@@ -66,12 +67,12 @@ pub(super) struct Beneath<'a> {
 }
 
 impl<'a> Beneath<'a> {
-    /// `needs` are the links of other lists that share what these have.
+    /// `linked` are the others that the row of a thing links.
     pub(super) fn new(
         model: &'a Model,
         contents: &'a BTreeMap<NamedNode, Contents>,
         order: &Order<'a>,
-        needs: impl IntoIterator<Item = usize>,
+        linked: impl Fn(Kind, &NamedNode) -> Vec<&'a NamedNode>,
     ) -> Self {
         let mut beneath = Self {
             lists: KINDS.map(|kind| {
@@ -100,12 +101,27 @@ impl<'a> Beneath<'a> {
                     Part { range, things: different - own };
             }
         }
-        beneath.share = beneath.fair(LINKS, needs);
+        beneath.share = usize::MAX;
+        // What each list costs is known when its rows are read.
+        let needs: Vec<usize> = beneath
+            .parts
+            .keys()
+            .flat_map(|iri| {
+                let (beneath, linked) = (&beneath, &linked);
+                KINDS.iter().map(move |kind| {
+                    let own = contents[*iri]
+                        .things(&model.cases[*iri], *kind)
+                        .into_iter()
+                        .collect(); // bounded: one use case's facts.
+                    beneath
+                        .of(iri, *kind, &own, |thing| linked(*kind, thing))
+                        .links
+                })
+            })
+            .collect(); // bounded: one for each use case and kind.
+        beneath.share = budget::share(budget::BENEATH, needs);
         beneath
     }
-
-    /// Links that one list may have.
-    pub(super) fn share(&self) -> usize { self.share }
 
     /// The use cases beneath `case` that have `thing`.
     pub(super) fn owners(
@@ -122,47 +138,6 @@ impl<'a> Beneath<'a> {
                     .iter()
                     .map(|place| list.pairs[*place].0)
             })
-    }
-
-    /// The most links one list may have, so that all have `links` at most:
-    /// short lists are complete before a long one gets more.
-    fn fair(
-        &self,
-        links: usize,
-        others: impl IntoIterator<Item = usize>,
-    ) -> usize {
-        // Each row links its thing and the use cases that have it, and that
-        // of a story its personas: never more than there are of each.
-        let mut needs: Vec<usize> = self
-            .parts
-            .values()
-            .flat_map(|parts| {
-                let rows = parts.each_ref().map(|part| part.things.min(MOST));
-                parts.each_ref().into_iter().enumerate().map(
-                    move |(kind, part)| {
-                        let owners = part.range.len().min(rows[kind] * NAMED);
-                        let personas = if KINDS[kind] == Kind::Story {
-                            rows[kind] * NAMED
-                        } else {
-                            0
-                        };
-                        rows[kind] + owners + personas
-                    },
-                )
-            })
-            .chain(others)
-            .filter(|need| *need > 0)
-            .collect(); // bounded: one for each use case and kind.
-        needs.sort_unstable();
-        let mut left = links;
-        for (index, need) in needs.iter().enumerate() {
-            let share = left / (needs.len() - index);
-            if *need > share {
-                return share;
-            }
-            left -= need;
-        }
-        usize::MAX
     }
 
     fn part(&self, case: &NamedNode, kind: Kind) -> Option<(usize, &Part)> {
@@ -211,83 +186,188 @@ impl<'a> Beneath<'a> {
                 .take(NAMED)
                 .map(|place| list.pairs[*place].0)
                 .collect(); // bounded: NAMED.
-            links += 1;
+            let mut needed = links + 1;
             for other in owners.iter().copied().chain(linked(thing)) {
-                links += usize::from(others.insert(other));
+                needed += usize::from(others.insert(other));
             }
-            if links > self.share {
+            if needed > self.share && rows.len() >= LEAST {
                 break;
             }
+            links = needed;
             rows.push(Row {
                 thing,
                 others: places.len() - owners.len(),
                 owners,
             });
         }
-        Found { more: part.things - rows.len(), rows }
+        Found { more: part.things - rows.len(), rows, links }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use {
+        super::{
+            super::{contents::Stated, model::UseCase, object::Object},
+            *,
+        },
+        std::array,
+    };
 
     fn iri(name: &str) -> NamedNode {
         NamedNode::new_unchecked(format!("urn:example:{name}"))
     }
 
+    /// `cases` use cases, each beneath the one that `parent` says, and with
+    /// `stories` stories of one persona and one outcome each.
+    fn tree(
+        cases: usize,
+        stories: usize,
+        parent: impl Fn(usize) -> usize,
+    ) -> (Model, BTreeMap<NamedNode, Contents>) {
+        const SHARED: usize = 40;
+        let (mut model, mut contents) = (Model::default(), BTreeMap::new());
+        let name = |case: usize| iri(&format!("case-{case}"));
+        for case in 0..cases {
+            let stories: Vec<usize> =
+                (case * stories..(case + 1) * stories).collect();
+            let of = |kind: &str| -> BTreeMap<NamedNode, Stated> {
+                stories
+                    .iter()
+                    .map(|story| {
+                        let thing = iri(&format!("{kind}-{}", story % SHARED));
+                        (thing, Stated::default())
+                    })
+                    .collect()
+            };
+            contents.insert(name(case), Contents {
+                outcomes: of("outcome"),
+                personas: of("persona"),
+                ..Contents::default()
+            });
+            model.cases.insert(name(case), UseCase {
+                object:   Object {
+                    kind:  Kind::UseCase,
+                    iri:   name(case),
+                    title: String::new(),
+                    badge: None,
+                    route: String::new(),
+                    home:  None,
+                },
+                parent:   None,
+                also_in:  Vec::new(),
+                also_has: Vec::new(),
+                children: Vec::new(),
+                stories:  stories
+                    .iter()
+                    .map(|story| iri(&format!("story-{story}")))
+                    .collect(),
+            });
+            if case > 0 {
+                let parent = name(parent(case));
+                let parent = model.cases.get_mut(&parent).unwrap();
+                parent.children.push(name(case));
+            }
+        }
+        model.roots.push(name(0));
+        (model, contents)
+    }
+
+    /// What the lists of each use case have and leave out, by kind.
+    fn lists(
+        model: &Model,
+        contents: &BTreeMap<NamedNode, Contents>,
+    ) -> (Vec<[(usize, usize); KINDS.len()]>, usize) {
+        let order = Order::new(model);
+        // One of forty personas for each story.
+        let personas: Vec<NamedNode> =
+            (0..40).map(|at| iri(&format!("persona-{at}"))).collect();
+        let personas = &personas;
+        let linked = |kind: Kind, thing: &NamedNode| {
+            let story = thing.as_str().rsplit('-').next().unwrap();
+            let story: usize = story.parse().unwrap();
+            (kind == Kind::Story)
+                .then(|| &personas[story % 40])
+                .into_iter()
+                .collect()
+        };
+        let beneath = Beneath::new(model, contents, &order, linked);
+        let mut links = 0;
+        let found = order
+            .cases()
+            .iter()
+            .map(|case| {
+                array::from_fn(|index| {
+                    let kind = KINDS[index];
+                    let own = contents[*case]
+                        .things(&model.cases[*case], kind)
+                        .into_iter()
+                        .collect();
+                    let found = beneath
+                        .of(case, kind, &own, |thing| linked(kind, thing));
+                    links += found.links;
+                    (found.rows.len(), found.more)
+                })
+            })
+            .collect();
+        (found, links)
+    }
+
+    #[test]
+    fn a_large_tree_leaves_out_only_what_a_page_cannot_hold() {
+        // 1,000 use cases with 8 stories each, 8 beneath one another.
+        let (model, contents) = tree(1000, 8, |case| (case - 1) / 8);
+        let (found, links) = lists(&model, &contents);
+        assert_eq!(found[0], [(500, 7492), (32, 0), (32, 0), (0, 0)]);
+        for list in found.iter().flatten() {
+            assert!(list.1 == 0 || list.0 == MOST, "{list:?}");
+        }
+        assert!(links <= budget::BENEATH, "{links}");
+    }
+
+    #[test]
+    fn no_list_of_a_long_chain_is_empty() {
+        let (model, contents) = tree(400, 20, |case| case - 1);
+        let (found, links) = lists(&model, &contents);
+        for lists in &found {
+            for (rows, more) in lists {
+                assert!(*more == 0 || *rows >= LEAST, "{rows} {more}");
+            }
+            // What is short is complete.
+            assert_eq!(lists[1].1 + lists[2].1, 0);
+        }
+        assert!(found[0][0].1 > 0);
+        assert!(links <= budget::BENEATH, "{links}");
+    }
+
     #[test]
     fn what_a_list_has_no_room_for_is_counted() {
-        let [case, one, two] = ["case", "one", "two"].map(iri);
-        let things = ["a", "b", "a", "c", "own"].map(iri);
+        let case = iri("case");
+        let owners = ["one", "two"].map(iri);
+        let things = ["a", "b", "a", "c", "d", "e", "own"].map(iri);
+        let [one, two] = &owners;
         let list = List::from_pairs(
-            [&one, &one, &two, &two, &two].into_iter().zip(&things),
+            [one, one, two, two, two, two, two].into_iter().zip(&things),
         );
         let mut beneath = Beneath {
             parts: BTreeMap::from([(&case, {
                 let mut parts: [Part; KINDS.len()] = Default::default();
-                parts[1] = Part { range: 0..5, things: 3 };
+                parts[1] = Part { range: 0..7, things: 5 };
                 parts
             })]),
             ..Beneath::default()
         };
         beneath.lists[1] = list;
-        let own = BTreeSet::from([&things[4]]);
-        // Row a has three links and row b, of the same use case, one.
-        for (share, listed) in [(0, 0), (2, 0), (3, 1), (4, 2), (5, 3)] {
+        let own = BTreeSet::from([&things[6]]);
+        // Row a has three links, and each other row one.
+        for (share, listed) in [(0, LEAST), (5, 3), (6, 4), (7, 5)] {
             beneath.share = share;
             let found = beneath.of(&case, Kind::Outcome, &own, |_| Vec::new());
             assert_eq!(found.rows.len(), listed, "{share}");
-            assert_eq!(found.more, 3 - listed, "{share}");
+            assert_eq!(found.more, 5 - listed, "{share}");
+            assert_eq!(found.links, listed + 2);
         }
         assert!(beneath.has(&case, Kind::Outcome));
         assert!(!beneath.has(&case, Kind::Story));
-    }
-
-    #[test]
-    fn short_lists_are_complete_before_a_long_one_gets_more() {
-        let share = |things: &[usize], links: usize| {
-            let names: Vec<NamedNode> = (0..things.len())
-                .map(|index| iri(&index.to_string()))
-                .collect();
-            let beneath = Beneath {
-                parts: names
-                    .iter()
-                    .zip(things)
-                    .map(|(name, things)| {
-                        let mut parts: [Part; KINDS.len()] = Default::default();
-                        // Each thing has one use case: two links.
-                        parts[1] = Part { range: 0..*things, things: *things };
-                        (name, parts)
-                    })
-                    .collect(),
-                ..Beneath::default()
-            };
-            beneath.fair(links, [])
-        };
-        assert_eq!(share(&[10, 20], 60), usize::MAX);
-        assert_eq!(share(&[10, 20, 200], 160), 100);
-        assert_eq!(share(&[200, 200], 100), 50);
-        assert_eq!(share(&[], 0), usize::MAX);
     }
 }

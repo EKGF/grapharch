@@ -15,6 +15,7 @@ use {
         content_blocks,
         dataset::identity,
         icon::Icon,
+        measure,
         namespace::term,
         reference::ReferenceForm,
         temporal,
@@ -88,6 +89,7 @@ fn find_with_badges(
                 if anchor::label(&dest_url).is_none() &&
                     badge::label(&dest_url).is_none() &&
                     temporal::lexical(&dest_url).is_none() &&
+                    !measure::semantic(&dest_url) &&
                     content_blocks::table_reference(&dest_url).is_none()
                 {
                     push(ReferenceContext::Link, &dest_url);

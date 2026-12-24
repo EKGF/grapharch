@@ -9,15 +9,14 @@
     return element;
   };
   const text = (element) => element.textContent.replace(/\s+/g, ' ').trim();
-  /* What a cell says: its marked values, else its links, else its text. */
+  /* What a cell says, which is more than it shows when it names only the
+     first of its values. What says that there is no value is not one. */
   const values = (cell) => {
-    if (!cell) return ['Not stated'];
-    const marked = [...cell.querySelectorAll('[data-value]')].map((value) => value.dataset.value);
-    const linked = marked.length ? marked : [...cell.querySelectorAll('a')].map(text);
-    return [...new Set(linked.length ? linked : [text(cell)])];
+    const marked = cell?.querySelector('[data-values]')?.dataset ?? { values: '[]', none: 'Not stated' };
+    const found = JSON.parse(marked.values).map((name) => ({ name, key: `+${name}` }));
+    if (marked.none) found.push({ name: marked.none, key: `-${marked.none}`, none: true });
+    return found;
   };
-  /* A cell that names only the first of its values may have any other. */
-  const cut = (cell) => cell && /and \d+ more$/.test(text(cell));
 
   function initialize(listing, index) {
     const tables = [...listing.querySelectorAll('table')].map((table) => ({
@@ -27,15 +26,17 @@
     }));
     const rows = tables.flatMap(({ heads, rows }) => rows.map((row) => ({ row, heads })));
     const groups = JSON.parse(listing.dataset.filters).map((name) => {
-      const counts = new Map();
+      const options = new Map();
       for (const entry of rows) {
-        const cell = entry.row.cells[entry.heads.indexOf(name)];
-        entry[name] = { values: values(cell), cut: cut(cell) };
-        for (const value of entry[name].values) counts.set(value, (counts.get(value) || 0) + 1);
+        const found = values(entry.row.cells[entry.heads.indexOf(name)]);
+        entry[name] = new Set(found.map(({ key }) => key));
+        for (const key of entry[name]) {
+          if (!options.has(key)) options.set(key, { ...found.find((value) => value.key === key), count: 0 });
+          options.get(key).count += 1;
+        }
       }
-      const last = (value) => /^No(t| )/.test(value);
-      const options = [...counts].sort(([a, m], [b, n]) => last(a) - last(b) || n - m || a.localeCompare(b));
-      return { name, options, boxes: [] };
+      const ordered = [...options.values()].sort((a, b) => Boolean(a.none) - Boolean(b.none) || b.count - a.count || a.name.localeCompare(b.name));
+      return { name, options: ordered, boxes: [] };
     }).filter(({ options }) => options.length > 1);
     if (!groups.length) return;
 
@@ -47,19 +48,22 @@
     filter.setAttribute('aria-label', 'Choose rows');
     for (const group of groups) {
       const options = make('div', { className: 'ga-filter-options' });
-      for (const [value, count] of group.options) {
-        const box = make('input', { type: 'checkbox', value, id: `ga-filter-${index}-${groups.indexOf(group)}-${group.boxes.length}` });
+      for (const { name, key, count } of group.options) {
+        const box = make('input', { type: 'checkbox', value: key, id: `ga-filter-${index}-${groups.indexOf(group)}-${group.boxes.length}` });
         group.boxes.push(box);
-        options.append(make('label', { htmlFor: box.id }, box, make('span', { textContent: value }), make('span', { className: 'ga-filter-count', textContent: count })));
+        options.append(make('label', { htmlFor: box.id }, box, make('span', { textContent: name }), make('span', { className: 'ga-filter-count', textContent: count })));
       }
       /* Many values are behind a button, the first ones are not. */
       const more = [...options.children].slice(8);
       if (more.length > 2) {
         for (const option of more) option.hidden = true;
         const show = make('button', { type: 'button', textContent: `${more.length} more` });
-        show.addEventListener('click', () => {
+        group.open = () => {
           for (const option of more) option.hidden = false;
           show.remove();
+        };
+        show.addEventListener('click', () => {
+          group.open();
           more[0].querySelector('input').focus();
         });
         options.append(show);
@@ -72,7 +76,7 @@
       const chosen = groups.map(({ name, boxes }) => [name, new Set(boxes.filter((box) => box.checked).map((box) => box.value))]).filter(([, set]) => set.size);
       let shown = 0;
       for (const entry of rows) {
-        const fits = chosen.every(([name, set]) => entry[name].cut || entry[name].values.some((value) => set.has(value)));
+        const fits = chosen.every(([name, set]) => [...set].some((key) => entry[name].has(key)));
         entry.row.hidden = !fits;
         shown += fits;
       }
@@ -88,6 +92,11 @@
     });
     listing.prepend(filter);
     apply();
+    /* A browser that goes back ticks the boxes again, but after this. */
+    window.addEventListener('pageshow', () => {
+      for (const { boxes, open } of groups) if (open && boxes.some((box) => box.checked && box.parentElement.hidden)) open();
+      apply();
+    });
   }
   const start = () => document.querySelectorAll('.ga-listing[data-filters]').forEach(initialize);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

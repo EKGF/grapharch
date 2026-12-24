@@ -68,30 +68,75 @@ async (page) => {
       if (found.measures) done.add('bars');
       if (!found.filters) continue;
 
-      // The first choice, without a mouse.
       const state = () => tab.evaluate(() => {
         const rows = [...document.querySelectorAll('.ga-listing tbody tr')];
         return {
           rows: rows.length,
-          shown: rows.filter((row) => row.checkVisibility()).length,
+          shown: rows.flatMap((row, index) => row.checkVisibility() ? [index] : []),
           status: document.querySelector('.ga-filter [role=status]').textContent,
           ring: getComputedStyle(document.activeElement.closest('label') ?? document.activeElement).outlineStyle,
         };
       });
-      const before = await state();
-      check(before.shown === before.rows, `Rows are hidden at first at ${at}`);
-      const last = tab.locator('.ga-filter fieldset').first().locator('label:visible').last();
-      const count = Number(await last.locator('.ga-filter-count').textContent());
-      await last.locator('input').focus();
+      const all = await state();
+      check(all.shown.length === all.rows, `Rows are hidden at first at ${at}`);
+      // What the page states about each row, whatever its cells show.
+      const groups = await tab.evaluate(() => [...document.querySelectorAll('.ga-filter fieldset')].map((group) => {
+        const name = group.querySelector('legend').textContent;
+        const options = [...group.querySelectorAll('label')].map((label) => ({
+          id: label.htmlFor,
+          name: label.children[1].textContent,
+          count: Number(label.querySelector('.ga-filter-count').textContent),
+        }));
+        const rows = [...document.querySelectorAll('.ga-listing tbody tr')].map((row) => {
+          const heads = [...row.closest('table').querySelectorAll('thead th')].map((head) => head.textContent.trim());
+          const stated = row.cells[heads.indexOf(name)].querySelector('[data-values]').dataset;
+          return [...JSON.parse(stated.values), ...(stated.none ? [stated.none] : [])];
+        });
+        return { name, options, rows };
+      }));
+      const expect = async (chosen, what) => {
+        const fits = (row) => chosen.every(([group, names]) => names.some((name) => group.rows[row].includes(name)));
+        const wanted = [...Array(all.rows).keys()].filter(fits);
+        const found = await state();
+        check(`${found.shown}` === `${wanted}`, `${what} shows the rows ${found.shown}, not ${wanted}, at ${at}`);
+        check(found.status === `${wanted.length} of ${all.rows} rows shown`, `The status is ${found.status} at ${at}`);
+      };
+      const press = async (option) => { await tab.locator(`[id="${option.id}"]`).focus(); await tab.keyboard.press('Space'); };
+
+      // By keyboard only: every choice, two of one kind, and one of each kind.
+      const [first] = groups;
+      await tab.locator(`[id="${first.options[1].id}"]`).focus();
       await tab.keyboard.press('Shift+Tab');
-      await tab.keyboard.press('Tab');
       check((await state()).ring !== 'none', `A choice does not show its focus at ${at}`);
-      await tab.keyboard.press('Space');
-      const chosen = await state();
-      check(chosen.shown === count, `${chosen.shown} rows show, not ${count}, at ${at}`);
-      check(chosen.status === `${count} of ${before.rows} rows shown`, `The status is ${chosen.status} at ${at}`);
-      await tab.getByRole('button', { name: 'Show all' }).press('Enter');
-      check((await state()).shown === before.rows, `Not all rows are back at ${at}`);
+      for (const more of await tab.locator('.ga-filter-options > button').all()) await more.press('Enter');
+      for (const group of groups) {
+        for (const option of group.options) {
+          await press(option);
+          await expect([[group, [option.name]]], `${group.name}: ${option.name}`);
+          check((await state()).shown.length === option.count, `${option.name} does not have ${option.count} rows at ${at}`);
+          await press(option);
+        }
+        const [one, two] = group.options;
+        await press(one);
+        await press(two);
+        await expect([[group, [one.name, two.name]]], `${one.name} or ${two.name}`);
+        await press(one);
+        await press(two);
+      }
+      for (const group of groups) await press(group.options[0]);
+      const both = groups.map((group) => [group, [group.options[0].name]]);
+      await expect(both, 'One of each kind');
+
+      // A browser that goes back keeps the choice, and so must the rows.
+      await tab.goto(new URL('../../', url).href);
+      await tab.goBack({ waitUntil: 'load' });
+      const kept = await tab.evaluate(() => [...document.querySelectorAll('.ga-filter :checked')].map((box) => box.id));
+      await expect(groups.map((group) => [group, group.options.filter(({ id }) => kept.includes(id)).map(({ name }) => name)]).filter(([, names]) => names.length), 'After Back, what is ticked');
+      if (kept.length) {
+        done.add('choices after Back');
+        await tab.getByRole('button', { name: 'Show all' }).press('Enter');
+      }
+      check((await state()).shown.length === all.rows, `Not all rows are back at ${at}`);
       done.add('filters');
     }
   }

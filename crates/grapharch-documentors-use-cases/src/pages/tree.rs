@@ -244,6 +244,7 @@ mod tests {
                     .filter(|(_, parent)| *parent == Some(*name))
                     .map(|(child, _)| iri(child))
                     .collect(),
+                also_has: Vec::new(),
                 stories:  Vec::new(),
             });
         }

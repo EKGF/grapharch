@@ -1,9 +1,6 @@
 //! Static code presentation; authored fences retain their language and example
 //! role.
-use {
-    super::measure,
-    pulldown_cmark::{CodeBlockKind, Event, Tag, TagEnd},
-};
+use pulldown_cmark::{CodeBlockKind, Event, Tag, TagEnd};
 
 pub(super) fn events<'a>(
     input: Vec<Event<'a>>,
@@ -20,15 +17,12 @@ pub(super) fn events<'a>(
                 outline.event(event, &mut output);
                 continue;
             }
-            if containers.in_listing() &&
-                matches!(event, Event::Start(Tag::Emphasis))
-            {
-                output.push(measure::value(&mut input));
-                continue;
-            }
             output.push(match event {
-                Event::Code(text) if containers.in_measures() => {
-                    measure::code(text)
+                Event::Start(Tag::Emphasis) if containers.in_listing() => {
+                    Event::InlineHtml("<span class=\"ga-value\">".into())
+                },
+                Event::End(TagEnd::Emphasis) if containers.in_listing() => {
+                    Event::InlineHtml("</span>".into())
                 },
                 Event::Start(Tag::Strong) if containers.in_listing() => {
                     Event::InlineHtml("<span class=\"ga-note\">".into())

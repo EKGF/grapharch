@@ -19,6 +19,7 @@ pub fn events<'a>(
     super::table_captions::TableCaptions::take(&mut events)?
         .html(&mut events)?;
     figure::events(&mut events)?;
+    measure::events(&mut events)?;
     let subjects = super::rdf_tables::subjects(&mut events)?;
     for index in 0..events.len().saturating_sub(1) {
         if let Event::Start(Tag::Link { dest_url, .. }) = &events[index] &&

@@ -4,17 +4,22 @@ use {
     super::{
         beneath::{Found, Row},
         body::CaseBody,
-        contents::{Stated, elements, outcomes},
+        contents::{elements, outcomes},
+        issues::{Issues, Problem},
         kind::Kind,
-        site::MAX_NAMED,
-        table::{Column, Table, full, stated},
+        site::Site,
+        source::Source,
+        table::{Column, Table, stated},
         tables::status,
-        text::cell,
+        text::{cell, values},
         things::stereotype,
         vocabulary::{HAS_SCENARIO, STORY_INPUT, STORY_OUTPUT, STORY_PERSONA},
     },
     anyhow::Result,
-    grapharch_core::{content_blocks::Boundary, measure::NOT_STATED},
+    grapharch_core::{
+        content_blocks::Boundary,
+        measure::{NOT_STATED, Values},
+    },
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -25,48 +30,6 @@ use {
 /// Stories that a cell names before it counts the others.
 const FEW: usize = 3;
 
-/// Who says that a use case has a thing.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Source {
-    This,
-    Stories,
-    /// It owns a persona, which does not say that it involves it.
-    Owner,
-    Beneath,
-    StoriesBeneath,
-    OwnerBeneath,
-}
-
-impl Source {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::This => "This use case",
-            Self::Stories => "Its stories",
-            Self::Owner => "Owned by this use case",
-            Self::Beneath => "Use cases beneath",
-            Self::StoriesBeneath => "Stories beneath",
-            Self::OwnerBeneath => "Owned by use cases beneath",
-        }
-    }
-
-    /// Who says so in the use case that `stated` is of.
-    fn of(stated: &Stated, beneath: bool) -> impl Iterator<Item = Self> {
-        let [case, stories, owner] = if beneath {
-            [Self::Beneath, Self::StoriesBeneath, Self::OwnerBeneath]
-        } else {
-            [Self::This, Self::Stories, Self::Owner]
-        };
-        let by_story = !stated.stories.is_empty();
-        [
-            (stated.by_case, case),
-            (by_story, stories),
-            (!stated.by_case && !by_story, owner),
-        ]
-        .into_iter()
-        .filter_map(|(holds, source)| holds.then_some(source))
-    }
-}
-
 impl CaseBody<'_> {
     /// The things of `kind`, in one list that readers can filter.
     pub(super) fn listed(
@@ -74,6 +37,7 @@ impl CaseBody<'_> {
         body: &mut String,
         kind: Kind,
         route: &str,
+        issues: &mut Issues,
     ) -> Result<()> {
         let own = self.site.by_title(self.contents.things(self.case, kind));
         let found = self.found(kind);
@@ -99,7 +63,19 @@ impl CaseBody<'_> {
         if own.is_empty() {
             body.push_str("This use case has none itself.\n\n");
         } else {
-            self.rows(body, kind, kinds, &own, None, route)?;
+            let rows = self.rows(body, kind, kinds, &own, None, route)?;
+            if rows < own.len() {
+                writeln!(
+                    body,
+                    "{} more are not listed: this page has no room for them.\n",
+                    own.len() - rows
+                )?;
+                issues.add(
+                    Problem::PageTooLong,
+                    &self.case.object.iri,
+                    format!("{route} is longer than a page can be"),
+                );
+            }
         }
         self.beneath(body, kind, kinds, &found, route)?;
         body.push_str(&Boundary::End.markdown()?);
@@ -120,13 +96,6 @@ impl CaseBody<'_> {
         }
         body.push_str("### From the use cases beneath it\n\n");
         let all = found.rows.len() + found.more;
-        if found.rows.is_empty() || full(body) {
-            writeln!(
-                body,
-                "They have {all}. Each of them lists its own.\n"
-            )?;
-            return Ok(());
-        }
         let things: Vec<&NamedNode> =
             found.rows.iter().map(|row| row.thing).collect(); // bounded: MOST.
         let rows = Some(&found.rows[..]);
@@ -286,8 +255,8 @@ impl CaseBody<'_> {
             Ok([
                 site.name(story, route),
                 owner(story),
-                self.stereotype(Kind::Story, story),
-                stated(site.names(facts.nodes(story, STORY_PERSONA), route)),
+                self.chosen_stereotype(story),
+                self.chosen_personas(story, route),
                 if case.is_none() {
                     stated(site.names(outcomes(facts, story), route))
                 } else {
@@ -313,6 +282,36 @@ impl CaseBody<'_> {
             .map_or_else(|| NOT_STATED.to_owned(), |title| cell(&title))
     }
 
+    /// The stereotype of a story, by which readers can choose it.
+    fn chosen_stereotype(&self, story: &NamedNode) -> String {
+        let title = stereotype(self.site.facts, Kind::Story, story);
+        format!(
+            "{}{}",
+            self.stereotype(Kind::Story, story),
+            Self::choice(title.into_iter())
+        )
+    }
+
+    /// The personas of a story, all of which are values.
+    fn chosen_personas(&self, story: &NamedNode, route: &str) -> String {
+        let facts = self.site.facts;
+        let personas = || facts.nodes(story, STORY_PERSONA);
+        format!(
+            "{}{}",
+            stated(self.site.names(personas(), route)),
+            Self::choice(personas().map(|persona| facts.title(persona)))
+        )
+    }
+
+    /// The values of a cell, or that the repository does not say it.
+    fn choice(found: impl Iterator<Item = String>) -> String {
+        let found: Vec<String> = found.collect(); // bounded: one thing's facts.
+        values(&Values {
+            none:   found.is_empty().then(|| NOT_STATED.to_owned()),
+            values: found,
+        })
+    }
+
     /// Who says that the use case, or one beneath it, has a thing.
     fn sources(&self, kind: Kind, iri: &NamedNode, route: &str) -> String {
         let of = |case: &NamedNode| {
@@ -336,10 +335,10 @@ impl CaseBody<'_> {
                     .flat_map(|stated| Source::of(stated, true)),
             )
             .collect(); // bounded: the sources.
-        sources
-            .into_iter()
+        let names = sources
+            .iter()
             .map(|source| {
-                match own.filter(|_| source == Source::Stories) {
+                match own.filter(|_| *source == Source::Stories) {
                     Some(stated) => {
                         format!(
                             "*{}*: {}",
@@ -355,7 +354,12 @@ impl CaseBody<'_> {
                 }
             })
             .collect::<Vec<_>>() // bounded: the sources.
-            .join(" · ")
+            .join(" · ");
+        if kind != Kind::Outcome {
+            return names;
+        }
+        let sources = sources.iter().map(|source| source.name().to_owned());
+        format!("{names}{}", Self::choice(sources))
     }
 
     /// The rows from the use cases beneath this one.
@@ -365,12 +369,7 @@ impl CaseBody<'_> {
         self.site
             .beneath
             .of(&self.case.object.iri, kind, &own, |thing| {
-                if kind == Kind::Story {
-                    // bounded: MAX_NAMED.
-                    facts.nodes(thing, STORY_PERSONA).take(MAX_NAMED).collect()
-                } else {
-                    Vec::new()
-                }
+                Site::linked(facts, kind, thing)
             })
     }
 }

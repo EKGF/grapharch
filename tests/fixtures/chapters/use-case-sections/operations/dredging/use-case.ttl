@@ -23,21 +23,27 @@ h:order-dredger a story:Story ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deployed ] ;
   story:hasStereoType h:command ;
   story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
-  story:contributesTo h:safe-depth .
+  story:contributesTo h:safe-depth , h:steady-income .
 
 h:fax-dredger a story:Story ;
   annotation:slug "fax-dredger" ; rdfs:label "Fax a dredger" ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState ci:Deprecated ] ;
   story:hasStereoType h:command ;
   story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
-  story:contributesTo h:safe-depth .
+  story:contributesTo h:safe-depth , h:steady-income .
 
 h:sell-sand a story:Story ;
   annotation:slug "sell-sand" ; rdfs:label "Sell sand" ;
   lifecycle:inState [ a lifecycle:StateTransition ; lifecycle:currentState h:on-trial ] ;
   story:hasStereoType h:command ;
   story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
-  story:contributesTo h:clean-sand .
+  story:contributesTo h:clean-sand , h:steady-income .
+
+h:weigh-sand a story:Story ;
+  annotation:slug "weigh-sand" ; rdfs:label "Weigh sand" ;
+  story:hasStereoType h:question ;
+  story:partOfUseCase h:dredging ; story:playedBy h:dredge-master ;
+  story:contributesTo h:steady-income .
 
 h:sound-basin a story:Story ;
   annotation:slug "sound-basin" ; rdfs:label "Sound a basin" ;

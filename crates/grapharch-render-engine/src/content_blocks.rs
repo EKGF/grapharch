@@ -64,9 +64,6 @@ impl Containers {
     /// Whether the innermost open container is a table whose rows are a tree.
     pub fn in_outline(&self) -> bool { self.stack.in_outline() }
 
-    /// Whether code spans in the innermost open container are measures.
-    pub fn in_measures(&self) -> bool { self.stack.in_measures() }
-
     /// Whether the innermost open container is a list with values.
     pub fn in_listing(&self) -> bool { self.stack.in_listing() }
 

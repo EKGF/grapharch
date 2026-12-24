@@ -71,3 +71,6 @@ h:clean-sand a outcome:Outcome ; rdfs:label "Clean sand" ;
   rdfs:comment "Sand from the harbour is used again." .
 h:dredge-master a persona:Persona ; rdfs:label "Dredge master" ;
   rdfs:comment "Decides where to dredge, and when." .
+h:steady-income a outcome:Outcome ; rdfs:label "Steady income" ;
+  outcome:stereotype h:benefit ;
+  rdfs:comment "Dredging pays for itself." .

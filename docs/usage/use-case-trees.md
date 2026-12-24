@@ -221,9 +221,10 @@ them; what the use case has itself is not listed again. The number in the rail
 counts only its own.
 
 One page lists at most 500 things from beneath, and fewer when the page is
-full. All these lists of a website
-together have at most 32,768 links: short lists are complete, and only the
-longest are cut. The page says how many things it leaves out.
+full. All these lists of a website together have at most 65,536 links, or three
+rows each when that is more: short lists are complete, and only the longest are
+cut. Nothing that a use case has itself makes room for them. The page says how
+many things it leaves out.
 
 #### How outcomes, personas and stories stand
 
@@ -251,7 +252,8 @@ Above the stories, checkboxes choose the rows by persona and by stereotype, and
 above the outcomes by who states them and by how far they are. Two choices of
 one kind show the rows that have either; choices of two kinds show the rows that
 have both. They also choose among the rows from the use cases beneath. There are
-none when all rows have the same value. They need JavaScript; without it, the
+none when all rows have the same value. A row that names only some of its
+personas or states is found by the others too. They need JavaScript; without it, the
 whole table shows.
 
 #### Dependencies
@@ -261,7 +263,7 @@ what uses it, and on the right what it consists of, what it uses and its
 stories. Each group has its number and at most nine links; **and N more** leads
 to its table. The tables beneath have the same things with their descriptions,
 and take the place of the diagram on a phone. The number in the rail counts each
-thing once.
+thing once. A use case with several parents is in the diagram of each of them.
 
 #### The tree
 
@@ -296,7 +298,8 @@ mean of two shares, over the use case and everything beneath it in the tree:
 
 - A share with nothing to count is left out of the mean, and the page says so.
 - A story that several use cases have counts once. A use case with several
-  parents counts beneath the first one.
+  parents counts beneath the first one. The others show it as a part, with its
+  own score and where it counts.
 - An implementation, data elements and a scenario come after planning. They are
   asked only of a story whose state is in a later `lifecycle:phase` than the
   first one of its lifecycle, by `lifecycle:order`, and of a story that states
@@ -307,8 +310,9 @@ mean of two shares, over the use case and everything beneath it in the tree:
 - Only what is complete has 100%, and only what has nothing has 0%.
 
 The page then has the use cases directly beneath, the lowest score first, and
-each check with its question, its number and the first twelve things that miss
-it. The score counts what the RDF states. It is not a judgement of the content,
+each check with its question, its number and at most twelve things that miss
+it. It names fewer when the checks of a large website have more than 32,768
+links together, and always says how many others there are. The score counts what the RDF states. It is not a judgement of the content,
 and GraphArch does not run scenarios. The quality of a story is a list of checks
 of that story alone. A story is not asked for a description: its persona, label
 and outcome describe it.
