@@ -1,7 +1,11 @@
 use {
     super::*,
     anyhow::ensure,
-    grapharch_core::{CODE_MAX_PAGES as MAX_PAGES, namespace::term},
+    grapharch_core::{
+        CODE_MAX_PAGES as MAX_PAGES,
+        dataset::Dataset,
+        namespace::term,
+    },
     oxrdf::Term,
 };
 impl Index {
@@ -65,14 +69,16 @@ impl Index {
         let native = plan.source.pattern(
             &format!(
                 "?package {m} ?root . ?root ({m}|{d})* ?item . ?item {name} \
-                 ?name ; {kind} ?kind . OPTIONAL {{ ?item {docscope} \
-                 ?docScope }}",
+                 ?name ; {kind} ?kind",
                 m = term("rustModule"),
                 d = term("rustDeclaration"),
                 name = term("rustQualifiedName"),
                 kind = term("rustKind"),
-                docscope = term("rustDocScope")
             ),
+            0,
+        );
+        let scope = Dataset::logical_optional(
+            &format!("?item {} ?docScope", term("rustDocScope")),
             0,
         );
         let pages = plan.source.pattern(
@@ -83,7 +89,7 @@ impl Index {
             ),
             1,
         );
-        let pattern = format!("{native} {pages}");
+        let pattern = format!("{native} {pages} {scope}");
         let mut rows = plan
             .dataset
             .select(format!(

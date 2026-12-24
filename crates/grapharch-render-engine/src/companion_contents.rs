@@ -4,7 +4,7 @@ use {
     anyhow::{Result, bail, ensure},
     grapharch_core::{CODE_MAX_PAGES as MAX_PAGES, namespace::term},
     oxrdf::{NamedNode, Term},
-    std::collections::HashMap,
+    std::collections::{HashMap, HashSet},
 };
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -43,38 +43,45 @@ impl CompanionContents {
             ),
             3,
         );
+        // bounded: the crate roots and their direct modules, at most
+        // MAX_PAGES of the code documentor's items.
+        let mut placed = HashSet::new();
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?page ?shallow WHERE {{
-                VALUES ?class {{ {} {} }}
-                {pages} {rust}
-                BIND(EXISTS {{ {packages} {shallow} }} AS ?shallow)
-            }}",
+                "SELECT DISTINCT ?item WHERE {{ {packages} {shallow} }}"
+            ))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            placed.insert(row["item"].clone());
+        }
+        let mut rows = plan
+            .dataset
+            .select(format!(
+                "SELECT DISTINCT ?page ?item WHERE {{ VALUES ?class {{ {} {} \
+                 }} {pages} {rust} }}",
                 term("RustModule"),
                 term("RustDeclaration"),
             ))
             .await?;
         let mut rust_pages = HashMap::new();
         while let Some(row) = rows.next().await? {
-            let (Term::NamedNode(page), Term::Literal(shallow)) =
-                (&row["page"], &row["shallow"])
-            else {
+            let Term::NamedNode(page) = &row["page"] else {
                 bail!("invalid Rust reference page contents classification");
             };
-            let contents = match shallow.value() {
-                "true" => Contents::PlacementOnly,
-                "false" => Contents::None,
-                _ => {
-                    bail!("Rust reference page classification must be boolean")
-                },
+            let contents = if placed.contains(&row["item"]) {
+                Contents::PlacementOnly
+            } else {
+                Contents::None
             };
             ensure!(
                 rust_pages.len() < MAX_PAGES,
                 "Rust reference page index exceeds budget"
             );
             ensure!(
-                rust_pages.insert(page.clone(), contents).is_none(),
+                rust_pages
+                    .insert(page.clone(), contents)
+                    .is_none_or(|previous| previous == contents),
                 "ambiguous Rust reference page classification: {page}"
             );
         }

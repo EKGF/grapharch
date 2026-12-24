@@ -123,6 +123,21 @@ impl Dataset {
         )
     }
 
+    /// Further optional statements of the contribution that a
+    /// [`Self::logical_pattern`] with the same discriminator matched.
+    ///
+    /// Place these after every required pattern. The store orders the joins
+    /// of one flat group, of each side of an OPTIONAL and of each branch of
+    /// a UNION, but takes a nested group that is joined with something else,
+    /// or a join inside FILTER EXISTS, as written: a Cartesian product. An
+    /// OPTIONAL inside a joined GRAPH block is such a nested group. Nest one
+    /// FILTER EXISTS in another instead of joining inside it.
+    pub fn logical_optional(pattern: &str, discriminator: u16) -> String {
+        format!(
+            "OPTIONAL {{ GRAPH ?_physical{discriminator} {{ {pattern} }} }}"
+        )
+    }
+
     /// Control-graph triples binding `?_attempt{discriminator}` to the
     /// attempt that wrote the physical graph matched by the
     /// [`Self::logical_pattern`] with the same discriminator. Place them

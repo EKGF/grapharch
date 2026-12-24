@@ -108,7 +108,19 @@ impl Images {
             &format!("?fragment {}+ ?owner", term("derivedFrom")),
             201,
         );
-        let references = plan.source.pattern(&format!("?owner {} ?reference . ?reference <http://purl.org/dc/terms/identifier> ?original ; {} ?url", term("reference"), term("url")), 202);
+        let references = |owner: &str| {
+            plan.source.pattern(
+                &format!(
+                    "{owner} {} ?reference . ?reference \
+                     <http://purl.org/dc/terms/identifier> ?original ; {} ?url",
+                    term("reference"),
+                    term("url")
+                ),
+                202,
+            )
+        };
+        let own = references("?fragment");
+        let inherited = references("?owner");
         let asset = plan.source.pattern(
             &format!("?reference {} ?asset", term("asset")),
             203,
@@ -117,9 +129,8 @@ impl Images {
             .dataset
             .select(format!(
                 "SELECT DISTINCT ?fragment ?original ?url ?asset WHERE {{ {{ \
-                 {entries} BIND(?fragment AS ?owner) {references} OPTIONAL {{ \
-                 {asset} }} }} UNION {{ {entries} {owners} {references} \
-                 OPTIONAL {{ {asset} }} }} }}"
+                 {entries} {own} OPTIONAL {{ {asset} }} }} UNION {{ {entries} \
+                 {owners} {inherited} OPTIONAL {{ {asset} }} }} }}"
             ))
             .await?;
         let mut count = 0;
