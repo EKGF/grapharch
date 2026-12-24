@@ -1,5 +1,5 @@
 use {
-    super::{CONTROL, Dataset, original_graph},
+    super::{CONTROL, Dataset, Stage, original_graph},
     crate::namespace::term,
     anyhow::{Result, ensure},
     oxigraph::sparql::{QueryResults, QuerySolution},
@@ -86,6 +86,23 @@ impl Dataset {
             term("head"),
             term("data"),
             term("attempt"),
+        )
+    }
+
+    /// Keep a match of the [`Self::logical_pattern`] with the same
+    /// discriminator only when a contribution of `stage` asserts it.
+    ///
+    /// Like the membership of the pattern this is a nested filter, looked up
+    /// for each match. As a join, the planner enumerated every contribution
+    /// of the stage first.
+    pub fn logical_stage(stage: Stage, discriminator: u16) -> String {
+        format!(
+            "FILTER EXISTS {{ GRAPH <{CONTROL}> {{ ?_physical{discriminator} \
+             {} ?_staged{discriminator} }} FILTER EXISTS {{ GRAPH <{CONTROL}> \
+             {{ ?_staged{discriminator} {} \"{}\" }} }} }}",
+            term("attempt"),
+            term("stage"),
+            stage.name(),
         )
     }
 
