@@ -276,4 +276,10 @@ impl RevisionView {
     pub fn pattern(&self, pattern: &str, index: u16) -> String {
         Dataset::logical_pattern(&self.revision, pattern, index)
     }
+
+    /// Match `pattern` in a revision of only a few contributions, such as
+    /// one source file; see [`Dataset::contribution_pattern`].
+    pub fn contribution_pattern(&self, pattern: &str, index: u16) -> String {
+        Dataset::contribution_pattern(&self.revision, pattern, index)
+    }
 }

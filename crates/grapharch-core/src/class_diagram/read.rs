@@ -9,9 +9,9 @@ use {
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, HashSet},
 };
-const OWL: &str = "http://www.w3.org/2002/07/owl#";
-const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
-const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+pub(super) const OWL: &str = "http://www.w3.org/2002/07/owl#";
+pub(super) const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
+pub(super) const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 
 pub struct Views<'a> {
     pub assertions: &'a RevisionView,
@@ -63,20 +63,7 @@ BIND({subject} AS ?s) BIND(<{OWL}disjointWith> AS ?p) BIND(?o AS ?group)
         ),
         43,
     );
-    // The shared superclass of a disjoint class, so that disjoint siblings
-    // can form a generalization set.
-    let siblings = view.pattern(
-        &format!(
-            r#"
-{{ {subject} <{OWL}disjointWith> ?s }} UNION {{ ?s <{OWL}disjointWith> {subject} }} UNION
-{{ ?all a <{OWL}AllDisjointClasses> ; <{OWL}members> ?list .
-  ?list <{RDF}rest>*/<{RDF}first> {subject} . ?list <{RDF}rest>*/<{RDF}first> ?s . FILTER(?s != {subject}) }}
-?s <{RDFS}subClassOf> ?o . {subject} <{RDFS}subClassOf> ?o .
-BIND(<{RDFS}subClassOf> AS ?p) BIND(?s AS ?group)
-"#
-        ),
-        44,
-    );
+    let siblings = view.pattern(&super::siblings::pattern(subject), 44);
     let selection = format!(
         "{{ {direct} }} UNION {{ {property} }} UNION {{ {all_disjoint} }} \
          UNION {{ {siblings} }} FILTER(isIRI(?s) && (isIRI(?o) || \

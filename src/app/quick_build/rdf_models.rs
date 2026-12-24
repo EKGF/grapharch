@@ -160,7 +160,7 @@ async fn first(
             "SELECT ?s WHERE {{ VALUES ?class {{ {} }} {} FILTER(isIRI(?s)) \
              }} ORDER BY ?s LIMIT 1",
             values(classes),
-            source.pattern("?s a ?class", 0)
+            source.contribution_pattern("?s a ?class", 0)
         ))
         .await?;
     Ok(match rows.next().await? {
@@ -182,7 +182,7 @@ async fn count(source: &RevisionView, classes: &[&str]) -> Result<u64> {
             "SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE {{ VALUES ?class {{ {} \
              }} {} }}",
             values(classes),
-            source.pattern("?s a ?class", 0)
+            source.contribution_pattern("?s a ?class", 0)
         ))
         .await?;
     match rows.next().await?.as_ref().map(|row| &row["n"]) {

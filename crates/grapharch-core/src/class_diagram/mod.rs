@@ -27,6 +27,7 @@ mod property_declaration;
 mod read;
 mod restriction;
 mod shorthand;
+pub(crate) mod siblings;
 mod sources;
 pub mod svg;
 mod union_domain;
