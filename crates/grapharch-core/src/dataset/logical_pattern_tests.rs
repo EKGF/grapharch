@@ -271,3 +271,49 @@ async fn disjoint_siblings_are_found_without_reading_every_subclass()
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn the_origin_of_a_fact_is_found_without_reading_every_contribution()
+-> anyhow::Result<()> {
+    let node = |name: &str| {
+        NamedNode::new_unchecked(format!("urn:logical-pattern-test:{name}"))
+    };
+    let subclass = NamedNode::new_unchecked(
+        "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+    );
+    let mut work = Vec::new(); // bounded: two datasets.
+    for count in [32, 256] {
+        let (dataset, _) = pages(count).await?;
+        let attempt = dataset.begin(PROJECT, "urn:c", "classes", "r1").await?;
+        let fact = |s: &str, o: &str| {
+            Quad::new(
+                node(s),
+                subclass.clone(),
+                node(o),
+                GraphName::DefaultGraph,
+            )
+        };
+        attempt.push(vec![fact("a", "b"), fact("b", "c")]).await?;
+        attempt.complete().await?;
+        let snapshot = dataset.snapshot_for(PROJECT).await?;
+        let view = crate::view::RevisionView::new(dataset.clone(), snapshot);
+        let facts = [("a", "b"), ("b", "c"), ("a", "c")].map(|(s, o)| {
+            (
+                0,
+                node(s).into(),
+                subclass.clone().into(),
+                node(o).into(),
+            )
+        });
+        let query = crate::class_diagram::origin::query(&view, &facts);
+        // Only that a is a kind of c is inferred.
+        let (rows, cost) = evaluate(&dataset, &query)?;
+        assert_eq!(rows, 1);
+        work.push(cost);
+    }
+    assert!(
+        work[1] <= work[0] + 8,
+        "eight times the contributions cost {work:?} solutions"
+    );
+    Ok(())
+}

@@ -19,7 +19,7 @@ mod metaclass;
 mod model;
 mod multiplicity;
 mod ontology;
-mod origin;
+pub(crate) mod origin;
 mod plantuml_source;
 mod policy;
 mod projection;

@@ -1,14 +1,33 @@
 //! One bounded origin query for all selected diagram facts; assertions win.
 use {
     crate::{
-        dataset::{CONTROL, Dataset},
-        namespace::term,
+        dataset::{Dataset, Stage},
         view::RevisionView,
     },
     anyhow::{Result, ensure},
     oxrdf::Term,
     std::collections::HashSet,
 };
+
+/// The facts that reasoning derived and no source asserts.
+pub(crate) fn query(
+    view: &RevisionView,
+    facts: &[(usize, Term, Term, Term)],
+) -> String {
+    let values = facts
+        .iter()
+        .map(|(_, s, p, o)| format!("({s} {p} {o})"))
+        .collect::<Vec<_>>()
+        .join(" "); // bounded: ninety-six selected facts.
+    let derived = view.pattern("?s ?p ?o", 60);
+    let asserted = view.pattern("?s ?p ?o", 61);
+    format!(
+        "SELECT DISTINCT ?s ?p ?o WHERE {{ VALUES (?s ?p ?o) {{ {values} }} \
+         {derived} {} FILTER NOT EXISTS {{ {asserted} {} }} }} LIMIT 97",
+        Dataset::logical_stage(Stage::Reason, 60),
+        Dataset::logical_stage(Stage::Collect, 61),
+    )
+}
 
 pub(super) async fn inferred(
     view: &RevisionView,
@@ -21,26 +40,7 @@ pub(super) async fn inferred(
     if facts.is_empty() {
         return Ok(HashSet::new());
     }
-    let values = facts
-        .iter()
-        .map(|(_, s, p, o)| format!("({s} {p} {o})"))
-        .collect::<Vec<_>>()
-        .join(" "); // bounded: ninety-six selected facts.
-    let derived = view.pattern("?s ?p ?o", 60);
-    let asserted = view.pattern("?s ?p ?o", 61);
-    let mut rows = view
-        .dataset()
-        .select(format!(
-            "SELECT DISTINCT ?s ?p ?o WHERE {{ VALUES (?s ?p ?o) {{ {values} \
-             }} {derived} GRAPH <{CONTROL}> {{ {} ?_attempt60 {} \"reason\" \
-             }} FILTER NOT EXISTS {{ {asserted} GRAPH <{CONTROL}> {{ {} \
-             ?_attempt61 {} \"collect\" }} }} }} LIMIT 97",
-            Dataset::logical_attempt(60),
-            term("stage"),
-            Dataset::logical_attempt(61),
-            term("stage"),
-        ))
-        .await?;
+    let mut rows = view.dataset().select(query(view, facts)).await?;
     let mut result = HashSet::new(); // bounded: selected fact identities only.
     while let Some(row) = rows.next().await? {
         ensure!(
