@@ -232,7 +232,7 @@ impl CaseBody<'_> {
         if found.more > 0 {
             writeln!(
                 body,
-                "{} more are not listed here. Each use case lists its own.\n",
+                "Not listed here: {}. Each use case lists its own.\n",
                 found.more
             )?;
         }

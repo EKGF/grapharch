@@ -199,7 +199,7 @@ impl CaseBody<'_> {
         }
         let left_out = parts.len() - written;
         if left_out > 0 {
-            writeln!(body, "{left_out} more are not listed here.\n")?;
+            writeln!(body, "Not listed here: {left_out}.\n")?;
         }
         Ok(())
     }

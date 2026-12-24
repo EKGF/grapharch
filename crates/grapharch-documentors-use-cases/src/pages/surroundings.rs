@@ -226,7 +226,7 @@ impl CaseBody<'_> {
         if let Some(part) = group.listed.filter(|_| shown < things.len()) {
             writeln!(
                 body,
-                "{} more are in [{}]({}).\n",
+                "Not listed here: {}. All are in [{}]({}).\n",
                 things.len() - shown,
                 part.label(),
                 if site.apart(Kind::UseCase) {

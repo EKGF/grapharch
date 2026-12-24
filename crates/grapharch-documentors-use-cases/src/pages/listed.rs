@@ -135,8 +135,7 @@ impl CaseBody<'_> {
         if more > 0 {
             writeln!(
                 body,
-                "{more} more are not listed here. Each use case lists its \
-                 own.\n"
+                "Not listed here: {more}. Each use case lists its own.\n"
             )?;
         }
         Ok(())
