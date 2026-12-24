@@ -280,7 +280,8 @@ Publish websites and reference documents from collected content.
 
 Build it with `grapharch publication build-site --source content
 --definitions publication.ttl --project urn:example:project
---target urn:example:website --output-root output`. The generated directory can
+--target urn:example:website --output-root output`, or, with the definitions in
+`content/grapharch.ttl`, with `grapharch build content`. The generated directory can
 be served on GitHub Pages, Vercel, or any static web host. Internal Markdown links
 and retained assets use relative routes, including when the site is served under
 a project subpath.

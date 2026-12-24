@@ -2,14 +2,14 @@
 //! then build the zero-configuration website or the configured publication.
 use {
     super::{
-        configuration,
         definitions::DefinedPublication,
         discover,
         overlay,
         plain::{Repository, plain},
+        planned::PlannedPublication,
+        targets::TargetOptions,
     },
-    crate::registry::renderers::{Publication, PublishOutcome, Publisher},
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     clap::Args,
     grapharch_collector_scanner::source_checkout::SourceCheckout,
     grapharch_collectors_rdf::RdfFile,
@@ -31,7 +31,7 @@ use {
     std::{path::PathBuf, sync::Arc},
 };
 
-mod references;
+pub(super) mod references;
 
 /// Build ordinary source files without requiring publication definitions.
 #[derive(Args)]
@@ -49,6 +49,10 @@ pub struct BuildRequest {
 /// How a zero-configuration build treats its repository.
 #[derive(Args, Clone, Debug, Default)]
 pub struct BuildOptions {
+    /// Publish only this target of the declared ga:Project (default: every
+    /// declared target).
+    #[arg(long, value_name = "IRI")]
+    pub target:          Option<super::targets::TargetSelector>,
     /// Public URL of the deployed website, ending in a slash.
     #[arg(long, value_name = "URL")]
     pub site_url:        Option<PublicationUrl>,
@@ -99,24 +103,6 @@ impl BuildOptions {
     }
 }
 
-/// A complete site and the issues its build found.
-pub(crate) struct BuiltSite {
-    publication:          Box<Publication>,
-    // bounded: each specification publication's issue budget.
-    specification_issues: Vec<grapharch_core::diagnostics::Diagnostic>,
-}
-
-impl BuiltSite {
-    pub(crate) fn directory(&self) -> &std::path::Path {
-        &self.publication.directory
-    }
-
-    /// Report every issue; fail when the build's policy says so.
-    pub(crate) fn conclude(&self) -> Result<()> {
-        self.publication.conclude_with(&self.specification_issues)
-    }
-}
-
 impl BuildRequest {
     /// Collect, plan, and publish; invalid explicit configuration is never
     /// ignored. Content and source errors become quality issues; `policy`
@@ -125,105 +111,57 @@ impl BuildRequest {
         let site = Box::pin(self.publish(policy)).await?;
         println!(
             "Open {}",
-            async_fs_io::canonicalize(site.directory().join("index.html"))
+            async_fs_io::canonicalize(site.home().join("index.html"))
                 .await?
                 .display()
         );
         site.conclude()
     }
 
-    /// [`Self::build`] up to its report: the complete site with the issues
-    /// found, whatever the policy makes of them.
-    pub(crate) async fn publish(
-        &self,
-        policy: BuildPolicy,
-    ) -> Result<BuiltSite> {
-        // Sub-builds are boxed: their futures would otherwise nest inline,
-        // and a debug build overflows Windows' 1 MiB main-thread stack.
-        let (dataset, plan, specifications) =
-            Box::pin(self.collect_publication()).await?;
-        let publisher = Publisher::new(dataset.clone())
-            .with_edition(grapharch_core::pdf_name::Edition::Default)
-            .with_policy(policy)
-            .with_capacity(self.options.capacity)
-            .with_pdfs(self.options.pdfs);
-        let PublishOutcome::Published(publication) =
-            Box::pin(publisher.render(&plan, &self.output)).await?
-        else {
-            anyhow::bail!("publication was superseded")
-        };
-        // bounded: each specification publication's issue budget.
-        let mut extra_issues = Vec::new();
-        if let Some(specifications) = &specifications {
-            let skin =
-                Box::pin(Publisher::new(dataset.clone()).site_bar_skin(&plan))
-                    .await?;
-            let project = grapharch_core::view::RevisionView::new(
-                dataset.clone(),
-                plan.snapshot.clone(),
-            )
-            .node(&plan.id, "project")
-            .await?;
-            let view = grapharch_core::view::RevisionView::new(
-                dataset.clone(),
-                dataset.snapshot_for(project.as_str()).await?,
-            );
-            let title =
-                grapharch_render_engine::page_title(&view, &project).await?;
-            extra_issues = Box::pin(specifications.render(
-                &publication.directory,
-                &title,
-                &skin,
-                &project,
-                &publisher,
-            ))
-            .await?;
-        }
-        let graph = self.output.join("documentation.nq");
-        dataset.export(graph.clone()).await?;
-        // Reference decisions join the documentation graph in their own named
-        // graph, so links are queryable beside the content they connect.
-        let references = publication
-            .directory
-            .join(grapharch_core::reference::RECORD_FILE);
-        references::append(&graph, &references).await?;
-        Ok(BuiltSite { publication, specification_issues: extra_issues })
-    }
-
     /// Retain the complete plan so it can be rendered after source removal.
     /// Specifications built from publication definitions are listed in the
-    /// plan, but rendered only by [`Self::build`].
+    /// plan, but rendered only by [`Self::build`]. A project that declares
+    /// several targets needs a selected one.
     pub async fn collect(&self) -> Result<(Dataset, ResolvedPlan)> {
-        let (dataset, plan, _) = self.collect_publication().await?;
-        Ok((dataset, plan))
+        let source = async_fs_io::canonicalize(&self.source).await?;
+        let mut planned = self.planned(&source).await?.into_iter();
+        let first = planned.next().context("a build publishes something")?;
+        ensure!(
+            planned.next().is_none(),
+            "several targets are declared; choose one with --target"
+        );
+        match first {
+            PlannedPublication::Inferred(overlay) => {
+                let (dataset, plan, _) =
+                    self.collect_inferred(source, overlay).await?;
+                Ok((dataset, plan))
+            },
+            PlannedPublication::Declared { build, definitions, .. } => {
+                build
+                    .collect(&TargetOptions {
+                        root:        &source,
+                        definitions: &definitions,
+                        options:     &self.options,
+                        policy:      BuildPolicy::default(),
+                    })
+                    .await?
+                    .single()
+            },
+        }
     }
 
-    async fn collect_publication(
+    /// The website inferred from the sources, refined by the overlay.
+    pub(super) async fn collect_inferred(
         &self,
+        source: PathBuf,
+        overlay: Option<overlay::SiteOverlay>,
     ) -> Result<(Dataset, ResolvedPlan, Option<DefinedPublication>)> {
-        let source = async_fs_io::canonicalize(&self.source).await?;
         let budget = self
             .options
             .max_sources
             .map(grapharch_core::source_walk::SourceBudget::try_new)
             .transpose()?
             .unwrap_or_default();
-        let overlay = match discover::configuration(&source).await? {
-            None => None,
-            Some(file) => {
-                match file.inspect(&source).await? {
-                    configuration::Configuration::Publication => {
-                        let (dataset, plan) =
-                            Box::pin(self.configured(&source, file.path()))
-                                .await?;
-                        return Ok((dataset, plan, None));
-                    },
-                    configuration::Configuration::Overlay(overlay) => {
-                        Some(*overlay)
-                    },
-                }
-            },
-        };
         let mut inventory = discover::Inventory::read(
             &source,
             &self.output,
@@ -265,6 +203,7 @@ impl BuildRequest {
                         site_url:         self.options.site_url.as_ref(),
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
+                        omitted:          &[],
                     },
                 ))
                 .await?;
@@ -304,6 +243,7 @@ impl BuildRequest {
                         site_url:         self.options.site_url.as_ref(),
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
+                        omitted:          &[],
                     },
                 ))
                 .await?;

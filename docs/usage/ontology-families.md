@@ -44,6 +44,7 @@ repository. The source owns its title, authority, family membership, and
 publication settings. Multiple projects or targets require an explicit selection;
 GraphArch does not choose one arbitrarily. `build-family` publishes one target, so
 a project registering several needs the override options below.
+[`grapharch build`](publication-families.md#build-every-target) publishes them all.
 
 A gallery family showcase publishes every target the hinted project registers, in
 IRI order, each into its own `ga:destination`. A `targets` list in the showcase

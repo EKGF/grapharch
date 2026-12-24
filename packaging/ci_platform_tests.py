@@ -14,6 +14,7 @@ PLATFORM_TESTS = (
     'website_git_provenance',
     'source_links',
     'quick_build',
+    'declared_targets',
     'publication_cli',
     'cli_command_layout',
     'serve',

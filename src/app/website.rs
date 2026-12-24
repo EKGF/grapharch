@@ -93,6 +93,7 @@ pub async fn collect_from_forge(
             site_url:     None,
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
+            omitted:      &[],
         },
     )
     .await
@@ -121,6 +122,7 @@ pub async fn collect_with_asset_factory(
             site_url:     None,
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
+            omitted:      &[],
         },
     )
     .await
@@ -134,6 +136,8 @@ pub(crate) struct WebsiteBuildOptions<'a> {
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Whether the PDFs of its ontology specifications are compiled now.
     pub pdfs:         Pdfs,
+    /// Ontology specification targets left out of the website.
+    pub omitted:      &'a [NamedNode],
 }
 
 pub(crate) async fn collect_with_access(
@@ -166,6 +170,7 @@ pub(crate) async fn collect_with_access(
             site_url:         options.site_url,
             max_prefixes:     options.max_prefixes,
             pdfs:             options.pdfs,
+            omitted:          options.omitted,
         },
     )
     .await
@@ -189,6 +194,8 @@ pub(crate) struct SourceConfiguration<'a> {
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
     /// Whether the PDFs of its ontology specifications are compiled now.
     pub pdfs:             Pdfs,
+    /// Ontology specification targets left out of the website.
+    pub omitted:          &'a [NamedNode],
     pub collector:        Arc<dyn Collector>,
     pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
@@ -449,6 +456,7 @@ pub(crate) async fn collect_with_configuration(
                 .map(|ontologies| ontologies.member_paths())
                 .unwrap_or_default(),
             configuration.pdfs,
+            configuration.omitted,
         )
         .await?;
         // Only generated specifications name the site as their publisher.

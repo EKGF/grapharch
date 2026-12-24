@@ -30,8 +30,13 @@ and runs until you press Ctrl-C.
 
 The options of `grapharch build` that shape the website, such as `--offline`,
 `--site-url` and `--fail-fast`, work here too. The source must be one that
-`grapharch build` accepts; a project that declares several publication targets
-needs the [`publication` commands](publication-pipeline.md).
+`grapharch build` accepts.
+
+A project that declares several publication targets is previewed whole: every
+target has the address it has in the output of `grapharch build`, so links
+between a website and its specification work. With `--target` the preview shows
+one of them. See
+[Build every target](publication-families.md#build-every-target).
 
 ## When a rebuild happens
 
@@ -46,6 +51,10 @@ For a single source file, only that file is watched.
 While a rebuild runs, the previous website stays available. If a build fails,
 the open pages show the error and keep the last good version; the next change
 tries again. With `--no-watch`, a failed build ends the command with an error.
+
+When a change breaks one of several targets, the last version that had it stays
+too. A target that could not be built from the start is reported in the terminal,
+and the others are shown.
 
 ## PDFs
 

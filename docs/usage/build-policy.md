@@ -57,6 +57,11 @@ build are still available to inspect. `--strict` fails on errors;
 before issues existed. Informational review findings, such as competing source
 annotations, never stop a build.
 
+A project can declare [several targets](publication-families.md#build-every-target).
+One that cannot be built at all is more than an issue: the exit status is nonzero
+in every mode. A lenient build still publishes the other targets; a strict or
+fail-fast build stops at the target that failed.
+
 `--strict` and `--fail-fast` are global and exclusive. They apply to
 `grapharch build` and to the `publication` commands (`build-family`,
 `build-site` and `render`).

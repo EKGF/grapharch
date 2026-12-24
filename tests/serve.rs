@@ -20,6 +20,9 @@ fn write(root: &Path, path: &str, body: &str) {
     std::fs::write(path, body).unwrap();
 }
 
+#[path = "support/harbour.rs"]
+mod harbour;
+
 struct Serving {
     sources: tempfile::TempDir,
     /// The server's temporary directory, which holds only its builds.
@@ -65,6 +68,11 @@ impl Serving {
             "guide.md",
             "# Guide\n\nFirst edition.\n",
         );
+        Self::of(sources).await
+    }
+
+    /// Serve what is in `sources`.
+    async fn of(sources: tempfile::TempDir) -> Result<Self> {
         let scratch = tempfile::tempdir()?;
         let mut child =
             Self::command(sources.path(), scratch.path()).spawn()?;
@@ -194,6 +202,64 @@ async fn a_pdf_is_compiled_when_it_is_opened() -> Result<()> {
     let pdf = pdf.bytes().await?;
     assert!(pdf.starts_with(b"%PDF-"));
     assert!(pdf.len() > 1024, "a real PDF, not its stand-in");
+    Ok(())
+}
+
+/// Every declared target is previewed at its place in the build's output, and
+/// a change that breaks one keeps the last site that had it.
+#[tokio::test]
+async fn every_declared_target_is_served() -> Result<()> {
+    let sources = tempfile::tempdir()?;
+    harbour::write(sources.path(), &harbour::separate())?;
+    let serving = Serving::of(sources).await?;
+    let sources = serving.sources.path();
+    let overview = serving.page("").await?;
+    assert!(overview.contains("Harbour guide"), "{overview}");
+    assert!(
+        overview.contains("data-grapharch-version"),
+        "{overview}"
+    );
+    assert!(
+        serving
+            .page("website/guide/")
+            .await?
+            .contains("First edition.")
+    );
+    assert!(
+        serving
+            .page("specification/")
+            .await?
+            .contains("Harbour specification")
+    );
+    let pdf = serving
+        .client
+        .get(format!("{}pdf/example-spec-pdf.pdf", serving.url))
+        .send()
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await?;
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert!(pdf.len() > 1024, "a real PDF, not its stand-in");
+
+    write(
+        sources,
+        "guide.md",
+        "# Guide\n\nSecond edition.\n",
+    );
+    serving
+        .until_page_shows("website/guide/", "Second edition.")
+        .await?;
+
+    harbour::break_family(sources)?;
+    let failure = serving.event("\"state\":\"failed\"").await?;
+    assert!(failure.contains("urn:example:"), "{failure}");
+    assert!(
+        serving
+            .page("specification/")
+            .await?
+            .contains("Harbour specification")
+    );
     Ok(())
 }
 

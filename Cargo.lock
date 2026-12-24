@@ -2685,6 +2685,7 @@ dependencies = [
  "mermaid-rs-renderer",
  "oxigraph",
  "oxrdf",
+ "percent-encoding",
  "pulldown-cmark",
  "regex",
  "reqwest 0.12.28",
