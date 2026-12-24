@@ -87,7 +87,7 @@ The pages read the terms the EKGF ontologies have now:
 | the use case's own words on how it contributes to an outcome | `outcome:contributionDescription` on the `outcome:OutcomeRelationship` |
 | a broader persona, and what a persona is accountable for | `persona:isSubPersonaOf`, `persona:accountability` |
 | the data element set of a data element | `data-element:inDataElementSet` |
-| outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or `story:contributesTo` |
+| outcomes | `outcome:hasOutcome`, an `outcome:OutcomeRelationship`, or of a story `story:outcomeContribution` or `story:contributesTo` |
 | inputs and outputs of a story | `story:input` and `story:output`, each a usage that names its data element with `data-element:dataElement`; an input is optional unless it states `story:isMandatory true` |
 | a data element a use case uses | `data-element:usedInUseCase` |
 | who or what provides a story | `story:providedBy` on the story |
@@ -192,7 +192,7 @@ starts with the sentence that follows from them:
 | --- | --- |
 | As a … | `story:playedBy` |
 | I want … | the label of the story |
-| so that … | `story:contributesTo` |
+| so that … | `story:outcomeContribution` or `story:contributesTo` |
 
 You do not write this sentence, and no description takes its place. What you
 write in `rdfs:comment`, `annotation:markdownDescription` or another description
@@ -223,6 +223,34 @@ Every story with a label has a sentence. Its words depend on the labels:
 - **The label of an outcome** fits when it is a noun that can follow "achieve",
   when it starts with such a verb, or when it surely has a subject and a verb.
 - A label in another language than English never fits, and stays as it is.
+
+A story can say in its own words what it adds to an outcome:
+
+```turtle
+@prefix outcome: <https://ekgf.org/ontology/outcome#> .
+@prefix story: <https://ekgf.org/ontology/story#> .
+@prefix ex: <https://harbour.example/id/> .
+
+ex:find-a-berth story:outcomeContribution [
+    a outcome:OutcomeContribution ;
+    outcome:targetOutcome ex:quick-departure ;
+    outcome:soThat "a vessel does not wait at sea"@en
+] .
+```
+
+> As a **Harbour master**, I want to find a free berth, so that a vessel does not
+> wait at sea (**Quick departure**).
+
+- The phrase follows "so that", and the outcome comes after it with its label as
+  you wrote it. Leave out "so that" and the full stop: the sentence has both.
+  The sentence leaves them out when they are there, and an issue reports it.
+- The phrase is optional. Without it, the sentence names the outcome as above,
+  which is also what `story:contributesTo` does. An outcome that a story states
+  in both ways counts once.
+- Give at most one phrase for each language. The page shows the English one, else
+  one without a language, else any, in quotation marks.
+- The contribution can be a blank node or have an IRI. The row **Contributes to**
+  shows its phrase, or else its `outcome:contributionDescription`.
 
 A small first letter takes the place of a capital only when the word is a common
 one: "Basel III compliance" keeps its capital.
@@ -376,6 +404,7 @@ None of these stops the build.
 | `use-case-without-description` | it has no description, or one that only says to-do |
 | `story-without-persona`, `story-without-outcome` | the sentence of the story leaves out who wants it, or what it is for |
 | `story-unrelated-outcome` | the story contributes to an outcome that neither its use case nor a use case above it states; a use case states one with `outcome:hasOutcome` or an `outcome:OutcomeRelationship` |
+| `story-unclear-contribution` | a contribution of the story does not name one outcome, or its phrase is empty, starts with "so that", ends in a full stop, or is one of several in one language |
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
 | `use-case-unknown-stereotype` | no collected file describes the stereotype of a use case, an outcome or a story, so its name is made from its IRI |
 | `use-case-parts-on-one-page` | the website has no room for a page for each part of this kind of thing |

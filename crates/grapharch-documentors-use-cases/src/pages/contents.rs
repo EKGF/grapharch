@@ -26,6 +26,7 @@ use {
             PERSONA_PART_OF,
             SCENARIO_DATASET,
             STORY_CONTRIBUTES,
+            STORY_CONTRIBUTION,
             STORY_IMPLEMENTED_BY,
             STORY_INPUT,
             STORY_MANDATORY,
@@ -252,7 +253,8 @@ impl Contents {
     }
 }
 
-/// The outcomes a story contributes to.
+/// The outcomes a story contributes to: those it names, and those its
+/// contributions name.
 pub(super) fn outcomes<'a>(
     facts: &'a Facts,
     story: &NamedNode,
@@ -260,6 +262,11 @@ pub(super) fn outcomes<'a>(
     facts
         .nodes(story, HAS_OUTCOME)
         .chain(facts.nodes(story, STORY_CONTRIBUTES))
+        .chain(
+            facts
+                .nodes(story, STORY_CONTRIBUTION)
+                .flat_map(|link| facts.nodes(link, OUTCOME_TARGET)),
+        )
         .collect() // bounded: one story's facts.
 }
 

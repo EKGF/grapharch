@@ -1,14 +1,8 @@
 //! The parts of a story.
 use {
     super::{
-        contents::{
-            contribution,
-            element,
-            elements,
-            implementations,
-            outcomes,
-            requirement,
-        },
+        contents::{element, elements, implementations, outcomes, requirement},
+        contributions::Contributions,
         issues::Issues,
         kind::{Kind, Part},
         lifecycle::states,
@@ -206,7 +200,9 @@ impl StoryBody<'_> {
             |outcome| {
                 let home = self.story.object.home.as_ref();
                 Note::why(
-                    home.and_then(|case| contribution(facts, outcome, case))
+                    Contributions::to(facts, iri, outcome)
+                        .words(home)
+                        .as_deref()
                         .map(summary),
                 )
             },

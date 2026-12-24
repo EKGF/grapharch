@@ -476,6 +476,12 @@ ga:StoryUnknownUseCase a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "story-unknown-use-case" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:StoryUnclearContribution a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Story with an unclear contribution"@en ;
+    rdfs:comment "A contribution of a story does not name exactly one outcome, or its phrase is empty, repeats the words or the full stop of the sentence, or is one of several in the same language."@en ;
+    skos:notation "story-unclear-contribution" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:StoryUnrelatedOutcome a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Story with an outcome of another use case"@en ;
     rdfs:comment "A story contributes to an outcome that neither its use case nor a use case above it states. The page of the story shows the outcome."@en ;
@@ -781,7 +787,10 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     skos:member
         ga:StorySeveralUseCases ,
         ga:StoryUnknownUseCase ,
-        ga:StoryWithoutDescription ,
+        ga:StoryUnclearContribution ,
+        ga:StoryUnrelatedOutcome ,
+        ga:StoryWithoutOutcome ,
+        ga:StoryWithoutPersona ,
         ga:StoryWithoutUseCase ,
         ga:UseCaseAddressTaken ,
         ga:UseCaseDocumentAmbiguous ,

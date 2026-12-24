@@ -419,6 +419,7 @@ impl Output<'_> {
         let site = self.site;
         let iri = &story.object.iri;
         story.check_aims(site.facts, issues);
+        story.check_contributions(site.facts, issues);
         let mut queries = Vec::new(); // bounded: one story's implementations.
         for implementation in site.queries(iri) {
             let text = NamedNode::new_unchecked(QUERY_TEXT);

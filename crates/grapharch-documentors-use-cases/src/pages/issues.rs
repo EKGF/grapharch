@@ -32,6 +32,7 @@ pub(super) enum Problem {
     StoryNoPersona,
     StoryNoOutcome,
     StoryUnrelatedOutcome,
+    StoryUnclearContribution,
     StoryWithoutUseCase,
     StorySeveralUseCases,
     UnknownStoryUseCase,
@@ -59,6 +60,7 @@ impl Problem {
             Self::StoryNoPersona => "story-without-persona",
             Self::StoryNoOutcome => "story-without-outcome",
             Self::StoryUnrelatedOutcome => "story-unrelated-outcome",
+            Self::StoryUnclearContribution => "story-unclear-contribution",
             Self::StoryWithoutUseCase => "story-without-use-case",
             Self::StorySeveralUseCases => "story-several-use-cases",
             Self::UnknownStoryUseCase => "story-unknown-use-case",
@@ -119,11 +121,17 @@ impl Problem {
             },
             Self::StoryNoPersona => "Name who wants it with story:playedBy",
             Self::StoryNoOutcome => {
-                "Name what it helps achieve with story:contributesTo"
+                "Name what it helps achieve with story:outcomeContribution or \
+                 story:contributesTo"
             },
             Self::StoryUnrelatedOutcome => {
                 "Name an outcome of the use case of the story or of one above \
                  it, or state the outcome there with outcome:hasOutcome"
+            },
+            Self::StoryUnclearContribution => {
+                "Give the contribution one outcome:targetOutcome, and one \
+                 outcome:soThat for each language, without \"so that\" and a \
+                 full stop"
             },
             Self::StoryWithoutUseCase => {
                 "Name the use case it belongs to with story:partOfUseCase"

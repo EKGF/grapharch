@@ -3,7 +3,7 @@
 //! alone; what else describes the story plays no part in it.
 use {
     super::{
-        contents::outcomes,
+        contributions::Contributions,
         english::{Persona, is_action, listed, lowered, phrase},
         outcome_name::{OutcomeName, Wording},
         site::{Site, link},
@@ -120,11 +120,22 @@ impl<'a> Sentence<'a> {
     fn why(&self, names: Names<'_>) -> Option<String> {
         let facts = self.site.facts;
         // bounded: one story's facts.
+        let mut told = Vec::new();
         let mut done = Vec::new();
         let mut achieved = Vec::new();
         let mut clauses = Vec::new();
         let mut helped = Vec::new();
-        for aim in outcomes(facts, self.story) {
+        for contributions in Contributions::of(facts, self.story) {
+            let aim = contributions.outcome();
+            let phrases = contributions.phrases();
+            if !phrases.is_empty() {
+                told.push(format!(
+                    "{} ({})",
+                    listed(&phrases, "and"),
+                    self.name(aim, &facts.title(aim), names)
+                ));
+                continue;
+            }
             let title = facts.title(aim);
             let name = OutcomeName::new(&title, facts.english_label(aim));
             let (wording, text) = name.worded();
@@ -141,7 +152,7 @@ impl<'a> Sentence<'a> {
             done.push(format!("achieve {}", listed(&achieved, "and")));
         }
         // bounded: one story's facts.
-        let mut reasons = Vec::new();
+        let mut reasons = told;
         if !done.is_empty() {
             reasons.push(format!("I can {}", listed(&done, "and")));
         }

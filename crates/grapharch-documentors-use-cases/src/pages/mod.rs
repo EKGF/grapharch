@@ -9,6 +9,7 @@ mod body;
 mod budget;
 mod clause;
 mod contents;
+mod contributions;
 mod english;
 mod evidence;
 mod facts;
