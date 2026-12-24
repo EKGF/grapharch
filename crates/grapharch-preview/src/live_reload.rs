@@ -34,17 +34,6 @@ impl LiveReload {
         page.splice(at..at, self.element().into_bytes());
         page
     }
-
-    /// The page shown until the first build completes.
-    pub(crate) fn waiting(&self) -> Vec<u8> {
-        self.inject(
-            b"<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>\
-              GraphArch</title><body style=\"font:16px/1.5 system-ui;margin:\
-              3rem\"><h1>Building the website\xe2\x80\xa6</h1><p>This page \
-              opens the website when it is ready.</p></body></html>"
-                .to_vec(),
-        )
-    }
 }
 
 #[cfg(test)]

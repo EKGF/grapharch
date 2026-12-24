@@ -53,8 +53,14 @@ impl Serving {
         command
     }
 
-    async fn start() -> Result<Self> {
+    async fn start() -> Result<Self> { Self::start_beside(&[]).await }
+
+    /// Serve the two pages beside `files`.
+    async fn start_beside(files: &[(&str, &str)]) -> Result<Self> {
         let sources = tempfile::tempdir()?;
+        for (path, body) in files {
+            write(sources.path(), path, body);
+        }
         write(
             sources.path(),
             "README.md",
@@ -171,6 +177,44 @@ async fn an_edit_replaces_the_site_and_a_failed_build_keeps_it() -> Result<()> {
     std::fs::remove_file(sources.join("mkdocs.yaml"))?;
     write(sources, "guide.md", "# Guide\n\nThird edition.\n");
     serving.until_page_shows("guide/", "Third edition.").await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_failed_first_build_says_so_until_one_succeeds() -> Result<()> {
+    let serving = Serving::start_beside(&[
+        ("mkdocs.yml", "site_name: One\n"),
+        ("mkdocs.yaml", "site_name: Two\n"),
+    ])
+    .await?;
+    let response = serving.client.get(&serving.url).send().await?;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let page = response.text().await?;
+    assert!(
+        page.contains("<h1>The build failed</h1>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("both mkdocs.yml and mkdocs.yaml exist"),
+        "{page}"
+    );
+    assert!(
+        page.contains("when a source file changes"),
+        "{page}"
+    );
+    assert!(!page.contains("<h1>Building"), "{page}");
+    // An open page takes the same text from its events.
+    let event = serving.event("\"state\":\"failed\"").await?;
+    assert!(
+        event.contains("\"heading\":\"The build failed\""),
+        "{event}"
+    );
+
+    std::fs::remove_file(serving.sources.path().join("mkdocs.yml"))?;
+    std::fs::remove_file(serving.sources.path().join("mkdocs.yaml"))?;
+    let ready = serving.event("\"state\":\"ready\"").await?;
+    assert!(!ready.contains("waiting"), "{ready}");
+    assert!(serving.page("guide/").await?.contains("First edition."));
     Ok(())
 }
 

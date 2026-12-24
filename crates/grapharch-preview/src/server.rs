@@ -59,13 +59,19 @@ impl Server {
         }
     }
 
+    /// Serve until the builds end, then tell the open pages how they ended.
     pub(crate) async fn run(self, listener: TcpListener) -> Result<()> {
+        let mut status = self.status.clone();
         let router = Router::new()
             .route(LiveReload::EVENTS, get(Self::events))
             .fallback(Self::file)
             .layer(middleware::from_fn(Self::local_only))
             .with_state(self);
         axum::serve(listener, router)
+            .with_graceful_shutdown(async move {
+                // An error means the builds have ended.
+                while status.changed().await.is_ok() {}
+            })
             .await
             .context("serve the preview")
     }
@@ -141,13 +147,16 @@ impl Server {
         }
         let status = server.status.borrow().clone();
         let reload = LiveReload::new(status.version(&server.session));
-        let Some(site) = status.site else {
+        if let Some(waiting) = status.waiting() {
             return (
                 StatusCode::SERVICE_UNAVAILABLE,
                 [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-                reload.waiting(),
+                reload.inject(waiting.page(status.failure())),
             )
                 .into_response();
+        }
+        let Some(site) = status.site else {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
         };
         let result = if request.uri().path().ends_with(".pdf") {
             server.pdf(&site, request).await
