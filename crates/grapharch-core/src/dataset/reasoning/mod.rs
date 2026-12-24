@@ -43,6 +43,16 @@ fn encoded(value: &Term) -> Literal {
     Literal::new_simple_literal(value.to_string())
 }
 
+/// The identity of a tuple in the scratch graph, from its exact spelling.
+fn tuple_id(triple: &[Term; 3]) -> NamedNode {
+    let spelling = triple.each_ref().map(ToString::to_string);
+    identity("reason-tuple", &[
+        &spelling[0],
+        &spelling[1],
+        &spelling[2],
+    ])
+}
+
 pub(super) struct Adapter {
     dataset:      Dataset,
     graph:        NamedNode,
@@ -149,12 +159,7 @@ impl Adapter {
         if self.contains(&triple).await? {
             return Ok(false);
         }
-        let spelling = triple.each_ref().map(ToString::to_string);
-        let id = identity("reason-tuple", &[
-            &spelling[0],
-            &spelling[1],
-            &spelling[2],
-        ]);
+        let id = tuple_id(&triple);
         // bounded: four tuple fields and one fixed two-premise proof.
         let mut quads = Vec::with_capacity(11);
         for (name, value) in
@@ -195,12 +200,6 @@ impl Adapter {
                 self.graph.clone(),
             ));
             for (index, premise) in premises.iter().enumerate() {
-                let spelling = premise.each_ref().map(ToString::to_string);
-                let premise_id = identity("reason-tuple", &[
-                    &spelling[0],
-                    &spelling[1],
-                    &spelling[2],
-                ]);
                 quads.push(Quad::new(
                     id.clone(),
                     term(
@@ -210,7 +209,7 @@ impl Adapter {
                             "reasonPremiseTwo"
                         },
                     ),
-                    premise_id,
+                    tuple_id(premise),
                     self.graph.clone(),
                 ));
             }
@@ -298,6 +297,26 @@ impl TripleSource for Round {
         } else {
             String::new()
         };
+        // Filters alone read every tuple. A bound subject or object, given as
+        // a pattern of its own, selects its few tuples from the index first;
+        // most tuples share a predicate, so that one only filters.
+        let anchor = match &pattern {
+            [Some(subject), ..] => {
+                format!(
+                    "?tuple {} {} . ",
+                    term("reasonSubject"),
+                    encoded(subject)
+                )
+            },
+            [None, _, Some(object)] => {
+                format!(
+                    "?tuple {} {} . ",
+                    term("reasonObject"),
+                    encoded(object)
+                )
+            },
+            _ => String::new(),
+        };
         for (name, value) in ["s", "p", "o"].into_iter().zip(pattern) {
             if let Some(value) = value {
                 filters.push_str(&format!(
@@ -307,9 +326,9 @@ impl TripleSource for Round {
             }
         }
         let query = format!(
-            "SELECT ?s ?p ?o WHERE {{ GRAPH {} {{ ?tuple {} ?s ; {} ?p ; {} \
-             ?o ; {} ?ordinal . FILTER(?ordinal <= {}) {filters} }} }} ORDER \
-             BY ?s ?p ?o",
+            "SELECT ?s ?p ?o WHERE {{ GRAPH {} {{ {anchor}?tuple {} ?s ; {} \
+             ?p ; {} ?o ; {} ?ordinal . FILTER(?ordinal <= {}) {filters} }} \
+             }} ORDER BY ?s ?p ?o",
             self.graph,
             term("reasonSubject"),
             term("reasonPredicate"),
@@ -345,14 +364,10 @@ impl ReasoningStore for Adapter {
 
     async fn contains(&mut self, triple: &[Term; 3]) -> io::Result<bool> {
         let query = format!(
-            "ASK {{ GRAPH {} {{ ?tuple {} {} ; {} {} ; {} {} }} }}",
+            "ASK {{ GRAPH {} {{ {} {} ?ordinal }} }}",
             self.graph,
-            term("reasonSubject"),
-            encoded(&triple[0]),
-            term("reasonPredicate"),
-            encoded(&triple[1]),
-            term("reasonObject"),
-            encoded(&triple[2])
+            tuple_id(triple),
+            term("reasonOrdinal")
         );
         self.dataset
             .run(move |store| {

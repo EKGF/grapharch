@@ -627,6 +627,85 @@ async fn unrelated_project_collection_does_not_block_reasoning()
     Ok(())
 }
 
+async fn matches(
+    round: &Round,
+    pattern: [Option<Term>; 3],
+) -> anyhow::Result<Vec<[Term; 3]>> {
+    let mut rows = round.scan(pattern).await?;
+    let mut found = Vec::new(); // bounded: the test's tuples.
+    while let Some(row) = rows.next().await? {
+        found.push(row);
+    }
+    Ok(found)
+}
+
+#[tokio::test]
+async fn a_probe_with_any_bound_terms_finds_exactly_its_tuples()
+-> anyhow::Result<()> {
+    let (_, mut adapter) = fixture().await?;
+    let quoted: Term = oxrdf::Literal::new_simple_literal("a \"b\"\n").into();
+    adapter
+        .stage(
+            [iri("urn:A"), iri("urn:label"), quoted.clone()],
+            None,
+        )
+        .await?;
+    let round = adapter.snapshot().await?;
+    let all = matches(&round, [None, None, None]).await?;
+    assert_eq!(all.len(), 4);
+    for tuple in &all {
+        for bound in 0..8_usize {
+            let pattern = std::array::from_fn(|position| {
+                (bound & (1 << position) != 0).then(|| tuple[position].clone())
+            });
+            let expected: Vec<[Term; 3]> = all
+                .iter()
+                .filter(|other| {
+                    (0..3).all(|position| {
+                        pattern[position]
+                            .as_ref()
+                            .is_none_or(|term| *term == other[position])
+                    })
+                })
+                .cloned()
+                .collect();
+            assert_eq!(matches(&round, pattern).await?, expected);
+        }
+    }
+    assert!(adapter.contains(&all[0]).await?);
+    assert!(!adapter.contains(&triple("urn:A", SUB, "urn:C")).await?);
+    adapter.discard().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_probe_reads_only_the_tuples_of_its_bound_term() -> anyhow::Result<()>
+{
+    let (_, mut adapter) = fixture().await?;
+    for berth in 0..24000 {
+        let berth = format!("urn:berth:{berth}");
+        adapter.stage(triple(&berth, TYPE, "urn:A"), None).await?;
+    }
+    let round = adapter.snapshot().await?;
+    let started = std::time::Instant::now();
+    matches(&round, [None, Some(iri(TYPE)), None]).await?;
+    let everything = started.elapsed();
+    let started = std::time::Instant::now();
+    for berth in 0..100 {
+        let berth = iri(&format!("urn:berth:{berth}"));
+        let found =
+            matches(&round, [Some(berth), Some(iri(TYPE)), None]).await?;
+        assert_eq!(found.len(), 1);
+    }
+    let probe = started.elapsed() / 100;
+    assert!(
+        probe * 100 < everything,
+        "a probe took {probe:?}, reading everything {everything:?}"
+    );
+    adapter.discard().await?;
+    Ok(())
+}
+
 #[tokio::test]
 async fn indexed_probes_have_stable_lexical_order() -> anyhow::Result<()> {
     let (_, mut adapter) = fixture().await?;
