@@ -30,6 +30,19 @@ pub const REMOTE_IMAGE_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Stable diagnostic code of a remote image whose host could not deliver it.
 pub const REMOTE_IMAGE_UNAVAILABLE: &str = "remote-image-unavailable";
 
+/// What a fetch brought.
+enum Fetched {
+    Image {
+        bytes: Vec<u8>,
+        mime:  String,
+    },
+    /// Nothing but the recorded cause. That cause is the content of the
+    /// contribution, so a host failing differently is another revision.
+    Unavailable {
+        revision: String,
+    },
+}
+
 pub struct HttpImage {
     project:   String,
     url:       String,
@@ -79,17 +92,13 @@ impl HttpImage {
         }
     }
 
-    /// The image's bytes and type, or `None` once a fetch failure is
-    /// recorded: an unreachable or misbehaving image host is a source
-    /// problem, so the image is linked instead of embedded, like an uncached
-    /// image of an offline build.
-    async fn fetch(
-        &self,
-        stream: &mut ContributionStream,
-    ) -> Result<Option<(Vec<u8>, String)>> {
+    /// The image, or the revision of its recorded fetch failure: an unreachable
+    /// or misbehaving image host is a source problem, so the image is linked
+    /// instead of embedded, like an uncached image of an offline build.
+    async fn fetch(&self, stream: &mut ContributionStream) -> Result<Fetched> {
         let client = Self::client()?;
         match self.fetch_bytes(&client).await {
-            Ok(fetched) => Ok(Some(fetched)),
+            Ok((bytes, mime)) => Ok(Fetched::Image { bytes, mime }),
             Err(error) => {
                 self.asset()
                     .observer()
@@ -113,7 +122,12 @@ impl HttpImage {
                     )
                     .await?;
                 self.mark_unavailable(stream).await?;
-                Ok(None)
+                Ok(Fetched::Unavailable {
+                    revision: identity("remote-image-unavailable", &[
+                        &format!("{error:#}"),
+                    ])
+                    .into_string(),
+                })
             },
         }
     }
@@ -180,8 +194,9 @@ impl Collector for HttpImage {
                 }
             },
             Some((cache, CacheMode::Network)) => {
-                let Some((bytes, mime)) = self.fetch(stream).await? else {
-                    return Ok("remote-image-unavailable-v1".into());
+                let (bytes, mime) = match self.fetch(stream).await? {
+                    Fetched::Image { bytes, mime } => (bytes, mime),
+                    Fetched::Unavailable { revision } => return Ok(revision),
                 };
                 if image_assets::validate(&bytes, &mime).is_err() {
                     return self
@@ -192,8 +207,9 @@ impl Collector for HttpImage {
                 cache.store(&self.url, &bytes, &mime).await?
             },
             None => {
-                let Some((bytes, mime)) = self.fetch(stream).await? else {
-                    return Ok("remote-image-unavailable-v1".into());
+                let (bytes, mime) = match self.fetch(stream).await? {
+                    Fetched::Image { bytes, mime } => (bytes, mime),
+                    Fetched::Unavailable { revision } => return Ok(revision),
                 };
                 return self.asset().write_checked(&bytes, &mime, stream).await;
             },
