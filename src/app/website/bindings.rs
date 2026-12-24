@@ -5,7 +5,9 @@ use {
     anyhow::{Result, ensure},
     grapharch_collectors_markdown::GeneratedMarkdownFiles,
     grapharch_core::{
+        AUTHORED_MAX_PAGES,
         LICENCE_ROLE,
+        WEBSITE_MAX_PAGES,
         dataset::{Dataset, identity},
         documentor::Documentor,
         namespace::term,
@@ -243,9 +245,12 @@ pub(crate) async fn place(
                 .await?;
         }
         ensure!(
-            authored <= 256 &&
-                order <= grapharch_core::WEBSITE_MAX_PAGES as u32,
-            "website exceeds authored or generated chapter page budget"
+            authored as usize <= AUTHORED_MAX_PAGES,
+            "the website has more than {AUTHORED_MAX_PAGES} authored pages"
+        );
+        ensure!(
+            order as usize <= WEBSITE_MAX_PAGES,
+            "the website has more than {WEBSITE_MAX_PAGES} pages"
         );
         let component = identity("website-component", &[
             target.as_str(),

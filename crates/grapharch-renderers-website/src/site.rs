@@ -50,8 +50,9 @@ pub async fn write(
             .values()
             .filter(|p| !p.asset && !catalog.chapters.contains(p.id.as_str()))
             .count() <=
-            256,
-        "website exceeds 256 authored pages"
+            grapharch_core::AUTHORED_MAX_PAGES,
+        "the website has more than {} authored pages",
+        grapharch_core::AUTHORED_MAX_PAGES
     );
     let artifacts = budget::ArtifactBudget::new(
         catalog.pages.values().filter(|page| !page.asset).count(),

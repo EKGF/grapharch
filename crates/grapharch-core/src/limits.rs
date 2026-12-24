@@ -12,6 +12,10 @@ pub const FRAGMENT_BYTES: usize = 256 * 1024;
 pub const COLLECTOR_USES: usize = 64;
 /// Maximum size of one Fletcher diagram source.
 pub const FLETCHER_MAX_SOURCE: usize = 128 * 1024;
+/// Maximum authored pages of one website: as many as discovery selects by
+/// default, so that a repository it accepts has room for its pages.
+pub const AUTHORED_MAX_PAGES: usize =
+    crate::family_limits::PUBLICATION_ENTRIES as usize / 4;
 /// Maximum generated code-reference pages of one project.
 pub const CODE_MAX_PAGES: usize = 8192;
 /// Most generated pages of the use cases of one project and of their
@@ -23,4 +27,4 @@ pub const OBJECT_MAX_PAGES: usize = 8192;
 pub const OTHER_MAX_PAGES: usize = 2048;
 /// Maximum pages of one website: authored, code, use case and other pages.
 pub const WEBSITE_MAX_PAGES: usize =
-    256 + CODE_MAX_PAGES + OBJECT_MAX_PAGES + OTHER_MAX_PAGES;
+    AUTHORED_MAX_PAGES + CODE_MAX_PAGES + OBJECT_MAX_PAGES + OTHER_MAX_PAGES;

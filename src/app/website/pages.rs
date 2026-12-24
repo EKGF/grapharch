@@ -133,7 +133,7 @@ impl SitePages<'_> {
             .await?;
         let home = Self::home(view, &project_id).await?;
         let paths = discovery::discover(&content, view, &project_id).await?;
-        // bounded: discovery admits at most 256 sources, each with at most one
+        // bounded: the discovery source budget, each source with at most one
         // provenance record.
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
         if let Some(checkout) =

@@ -6,6 +6,8 @@ use {
     super::quads::quad,
     anyhow::{Result, ensure},
     grapharch_core::{
+        AUTHORED_MAX_PAGES,
+        OTHER_MAX_PAGES,
         dataset::{Dataset, Stage},
         namespace::term,
         view::RevisionView,
@@ -16,8 +18,9 @@ use {
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-folder-groups";
-/// Most pages grouped.
-const MAX_PAGES: usize = 1024;
+/// Most pages grouped: every authored page, and the generated pages that a
+/// source file has.
+const MAX_PAGES: usize = AUTHORED_MAX_PAGES + OTHER_MAX_PAGES;
 
 /// The folder of a source path, and whether the path is its index page.
 fn folder(path: &str) -> (&str, bool) {

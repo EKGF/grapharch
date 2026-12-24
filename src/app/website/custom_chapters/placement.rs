@@ -4,6 +4,7 @@ use {
     super::declaration::{ChapterDeclaration, SectionDeclaration},
     anyhow::{Result, ensure},
     grapharch_core::{
+        AUTHORED_MAX_PAGES,
         dataset::identity,
         namespace::{RDF_TYPE, term},
         site_issue::SiteIssue,
@@ -15,8 +16,6 @@ use {
 
 const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 const DCT_DESCRIPTION: &str = "http://purl.org/dc/terms/description";
-/// Most authored pages a website may place, as website binding allows.
-const MAX_PAGES: usize = 256;
 
 /// An authored page no documentor placed in a section.
 pub(super) struct AuthoredPage {
@@ -48,7 +47,7 @@ impl AuthoredPage {
                 view.pattern(&format!("?page {} ?up", term("parentTopic")), 4),
             ))
             .await?;
-        let mut pages: Vec<Self> = Vec::new(); // bounded: MAX_PAGES.
+        let mut pages: Vec<Self> = Vec::new(); // bounded: AUTHORED_MAX_PAGES.
         // bounded: one route per page of the website page budget.
         let mut routes = Vec::new();
         while let Some(row) = rows.next().await? {
@@ -67,8 +66,8 @@ impl AuthoredPage {
                 continue;
             }
             ensure!(
-                pages.len() < MAX_PAGES,
-                "website exceeds {MAX_PAGES} authored pages"
+                pages.len() < AUTHORED_MAX_PAGES,
+                "website exceeds {AUTHORED_MAX_PAGES} authored pages"
             );
             pages.push(Self {
                 id:     id.clone(),

@@ -306,7 +306,7 @@ pub(crate) async fn collect_with_configuration(
         if let Some(data) = &data {
             pages.extend(data.collectors(&dataset, &view, &project_id).await?);
         }
-        let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: 256 discovered sources and two repository records.
+        let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget and two repository records.
         ensure!(
             configuration.extra_collectors.len() <= 64,
             "website exceeds 64 explicit auxiliary collectors"
