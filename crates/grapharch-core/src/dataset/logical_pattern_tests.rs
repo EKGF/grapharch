@@ -271,3 +271,28 @@ async fn disjoint_siblings_are_found_without_reading_every_subclass()
     );
     Ok(())
 }
+
+/// Reasoning reads the instances of a class for every source it checks. Its
+/// query must not read the type of every resource of the project.
+#[tokio::test]
+async fn instances_are_found_without_reading_every_type() -> anyhow::Result<()>
+{
+    let mut effort = Vec::new();
+    for count in [20, 200] {
+        let (dataset, snapshot) = pages(count).await?;
+        let premises = super::reasoning::Premises {
+            snapshot,
+            selected: GraphName::DefaultGraph,
+        };
+        let class = NamedNode::new("urn:logical-pattern-test:Quay")?;
+        let (instances, work) =
+            evaluate(&dataset, &premises.instances(&class.into()))?;
+        assert_eq!(instances, 0);
+        effort.push(work);
+    }
+    assert!(
+        effort[1] <= effort[0] * 2 + 10,
+        "the work grows with the pages of the project: {effort:?}"
+    );
+    Ok(())
+}
