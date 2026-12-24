@@ -5,7 +5,7 @@ use {
         body::CaseBody,
         kind::{Kind, Part},
         routes::relative,
-        table::{Column, Table, stated},
+        table::{Column, Room, Table, stated},
         text::{cell, code},
         things::stereotype,
     },
@@ -208,8 +208,11 @@ impl CaseBody<'_> {
             ])
         };
         let things = &group.things;
-        let repeated = group.listed.is_some();
-        let shown = table.fill(body, things, repeated, cells)?;
+        let room = match group.listed {
+            Some(_) => Room::Repeated,
+            None => Room::Own,
+        };
+        let shown = table.fill(body, things, room, cells)?;
         if shown == things.len() {
             return Ok(());
         }

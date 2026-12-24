@@ -9,7 +9,7 @@ use {
         kind::Kind,
         site::Site,
         source::Source,
-        table::{Column, Table, stated},
+        table::{Column, Room, Table, stated},
         tables::status,
         text::{cell, values},
         things::stereotype,
@@ -170,7 +170,7 @@ impl CaseBody<'_> {
             Some(Column::Number("Personas")),
             Some(Column::Number("Data elements")),
         ])
-        .fill(body, things, case.is_some(), |iri| {
+        .fill(body, things, self.room(case), |iri| {
             let through = site.reach_outcomes.within(iri, &part);
             Ok([
                 format!(
@@ -210,7 +210,7 @@ impl CaseBody<'_> {
             Some(Column::Number("Stories in all")),
             Some(Column::Number("Outcomes")),
         ])
-        .fill(body, things, case.is_some(), |iri| {
+        .fill(body, things, self.room(case), |iri| {
             let through = site.reach_personas.within(iri, &part);
             let all = site.things.get(iri);
             Ok([
@@ -246,7 +246,7 @@ impl CaseBody<'_> {
             Some(Column::Number("Data elements")),
             Some(Column::Number("Scenarios")),
         ])
-        .fill(body, things, case.is_some(), |story| {
+        .fill(body, things, self.room(case), |story| {
             let elements: BTreeSet<NamedNode> = [STORY_INPUT, STORY_OUTPUT]
                 .into_iter()
                 .flat_map(|property| elements(facts, story, property))
@@ -275,6 +275,16 @@ impl CaseBody<'_> {
                 },
             ])
         })
+    }
+
+    /// The room for a table, which has the column `case` when its rows are
+    /// from beneath.
+    fn room(&self, case: Option<Column>) -> Room {
+        match case {
+            None => Room::Own,
+            Some(_) if self.site.apart(Kind::UseCase) => Room::Repeated,
+            Some(_) => Room::Shared,
+        }
     }
 
     fn stereotype(&self, kind: Kind, iri: &NamedNode) -> String {

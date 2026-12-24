@@ -6,7 +6,7 @@ use {
         model::UseCase,
         share::{Count, Early},
         standing::{Group, QUESTIONS, Tally},
-        table::{Column, Table},
+        table::{Column, Room, Table},
         text::measure,
     },
     anyhow::Result,
@@ -203,7 +203,7 @@ impl CaseBody<'_> {
             Some(Column::Text("Described")),
             Some(Column::Text("Tested")),
         ])
-        .fill(body, &parts, true, |(case, tally)| {
+        .fill(body, &parts, Room::Repeated, |(case, tally)| {
             Ok([
                 self.part(case, route),
                 tally.score().measure().map_or_else(

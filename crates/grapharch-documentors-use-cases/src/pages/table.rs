@@ -13,11 +13,27 @@ pub(super) enum Column {
     Number(&'static str),
 }
 
-/// How far a page fills up with rows that another page has as well. What
-/// follows needs the rest.
-const ROOM: usize = FRAGMENT_BYTES / 4 * 3;
-/// How far it fills up with what no other page lists.
-const OWN: usize = FRAGMENT_BYTES / 8 * 7;
+/// How far a page fills up with the rows of a table.
+#[derive(Clone, Copy)]
+pub(super) enum Room {
+    /// What no other page lists.
+    Own,
+    /// What another page has as well. What follows needs the rest.
+    Repeated,
+    /// What is beneath a use case, on one page with all that it has itself.
+    Shared,
+}
+
+impl Room {
+    const fn bytes(self) -> usize {
+        match self {
+            Self::Own => FRAGMENT_BYTES / 8 * 7,
+            Self::Repeated => FRAGMENT_BYTES / 4 * 3,
+            Self::Shared => FRAGMENT_BYTES / 2,
+        }
+    }
+}
+
 /// Rows that a table has on a page that is full.
 const LEAST: usize = 3;
 
@@ -33,14 +49,14 @@ impl Table {
         &self,
         body: &mut String,
         items: &[T],
-        repeated: bool,
+        room: Room,
         mut cells: impl FnMut(&T) -> Result<[String; CELLS]>,
     ) -> Result<usize> {
         if items.is_empty() {
             return Ok(0);
         }
         self.head(body)?;
-        let room = if repeated { ROOM } else { OWN };
+        let room = room.bytes();
         let mut taken = stored(body);
         let mut written = 0;
         for item in items {
@@ -107,17 +123,20 @@ mod tests {
         let items = vec!["x".repeat(1000); 400];
         let cells = |item: &String| Ok([item.clone()]);
         let mut body = String::new();
-        let written = table.fill(&mut body, &items, true, cells)?;
+        let written = table.fill(&mut body, &items, Room::Repeated, cells)?;
         assert!((150..200).contains(&written), "{written}");
-        assert!(body.len() <= ROOM + 1);
+        assert!(body.len() <= Room::Repeated.bytes() + 1);
         // What only this page has takes more room.
-        let written = table.fill(&mut body, &items, false, cells)?;
+        let written = table.fill(&mut body, &items, Room::Own, cells)?;
         assert!((20..40).contains(&written), "{written}");
-        assert!(body.len() <= OWN + 1);
+        assert!(body.len() <= Room::Own.bytes() + 1);
         // No table is empty, and none is without rows.
-        assert_eq!(table.fill(&mut body, &items, true, cells)?, LEAST);
+        assert_eq!(
+            table.fill(&mut body, &items, Room::Repeated, cells)?,
+            LEAST
+        );
         let before = body.clone();
-        assert_eq!(table.fill(&mut body, &[], false, cells)?, 0);
+        assert_eq!(table.fill(&mut body, &[], Room::Own, cells)?, 0);
         assert_eq!(body, before);
         Ok(())
     }
