@@ -24,7 +24,7 @@ use {
             things,
             use_cases,
         },
-        text::{cell, fenced, summary},
+        text::{cell, fenced},
         vocabulary::{
             COMPANION,
             DEFINED_IN,
@@ -147,12 +147,13 @@ impl StoryBody<'_> {
             .facts
             .nodes(iri, DEFINED_IN)
             .find_map(|file| site.facts.text(file, FILE_PATH));
-        if let Some(sentence) = Sentence::of(site, iri) {
+        if let Some(sentence) = Sentence::of(site.facts, iri) {
             body.push_str(&Boundary::Sentence.markdown()?);
-            body.push_str(&sentence.linked(route));
+            body.push_str(&sentence.linked(site, route));
             body.push('\n');
             body.push_str(&Boundary::End.markdown()?);
         }
+        body.push_str(&Contributions::of(site.facts, iri).in_full().markdown());
         // What people write about the story are notes beside the sentence.
         description(
             site,
@@ -193,6 +194,7 @@ impl StoryBody<'_> {
             None,
             plain,
         )?;
+        let contributions = Contributions::of(facts, iri);
         rows.row(
             ("Contributes to", "What it helps achieve."),
             outcomes(facts, iri),
@@ -200,10 +202,9 @@ impl StoryBody<'_> {
             |outcome| {
                 let home = self.story.object.home.as_ref();
                 Note::why(
-                    Contributions::to(facts, iri, outcome)
-                        .words(home)
-                        .as_deref()
-                        .map(summary),
+                    contributions
+                        .to(outcome)
+                        .and_then(|contribution| contribution.words(home)),
                 )
             },
         )?;

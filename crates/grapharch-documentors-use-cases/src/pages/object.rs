@@ -3,6 +3,7 @@ use {
     super::{
         issues::Issues,
         kind::{Kind, Part},
+        long::{InFull, Long},
         rail::Entry,
         sentence::Sentence,
         site::Site,
@@ -52,14 +53,22 @@ impl Object {
         let mut body = format!("# {}\n\n", cell(&self.title));
         // The overview shows the sentence of a story by itself.
         let sentence = (self.kind == Kind::Story && !overview)
-            .then(|| Sentence::of(site, &self.iri))
+            .then(|| Sentence::of(site.facts, &self.iri))
             .flatten();
         let lead = sentence
-            .map(|sentence| sentence.linked(route))
+            .map(|sentence| sentence.linked(site, route))
             .or_else(|| self.lead(site));
         if let Some(lead) = lead {
             body.push_str(&lead);
             body.push_str("\n\n");
+        }
+        if overview &&
+            let Some(name) = site.facts.named(&self.iri) &&
+            Long(&name).is_too_long()
+        {
+            let mut full = InFull::default();
+            full.add(&name);
+            body.push_str(&full.markdown());
         }
         body
     }

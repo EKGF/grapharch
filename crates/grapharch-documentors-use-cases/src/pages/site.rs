@@ -77,6 +77,9 @@ pub(super) struct Site<'a> {
     pub(super) order:          Order<'a>,
     /// How complete each use case and everything beneath it is.
     pub(super) standing:       Standing<'a>,
+    /// What each story is.
+    // bounded: the stories.
+    pub(super) sentences: BTreeMap<NamedNode, String>,
     /// The stories of the outcomes and of the personas.
     pub(super) reach_outcomes: Reach<'a>,
     pub(super) reach_personas: Reach<'a>,
@@ -147,6 +150,7 @@ impl<'a> Site<'a> {
             reach_personas: Reach::of(&order, contents, |contents| {
                 &contents.personas
             }),
+            sentences: Sentence::all(facts, model),
             standing,
             order,
             together: BTreeSet::new(),
@@ -378,27 +382,6 @@ impl<'a> Site<'a> {
             Some(href) => format!("[{}]({href})", cell(path)),
             None => super::text::code(path),
         })
-    }
-
-    /// The sentence of `iri`, when that is a story, in words alone.
-    pub(super) fn sentence(&self, iri: &NamedNode) -> Option<String> {
-        self.model
-            .stories
-            .contains_key(iri)
-            .then(|| Sentence::of(self, iri))?
-            .map(|sentence| sentence.words())
-    }
-
-    /// The plain description or the subtitle, for one table cell; of a story
-    /// its sentence.
-    pub(super) fn summary(&self, iri: &NamedNode) -> String {
-        if let Some(sentence) = self.sentence(iri) {
-            return sentence;
-        }
-        self.facts
-            .description(iri)
-            .or_else(|| self.facts.subtitle(iri))
-            .map_or_else(|| "—".to_owned(), super::text::summary)
     }
 }
 

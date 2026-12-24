@@ -130,8 +130,8 @@ impl Problem {
             },
             Self::StoryUnclearContribution => {
                 "Give the contribution one outcome:targetOutcome, and one \
-                 outcome:soThat for each language, without \"so that\" and a \
-                 full stop"
+                 short outcome:soThat for each language, without \"so that\", \
+                 a capital and a full stop"
             },
             Self::StoryWithoutUseCase => {
                 "Name the use case it belongs to with story:partOfUseCase"

@@ -14,50 +14,13 @@ use super::{
         lowered,
         phrase,
     },
+    ordinary::{Opening, RESULTS, without_stop},
 };
 
-/// Things to achieve that no ending in [`Outcome::ENDINGS`] tells.
-const RESULTS: &str =
-    "access accountability accuracy adoption alignment availability awareness \
-     business capacity care clarity collaboration completeness compliance \
-     consistency control cooperation cost costs coverage culture data \
-     decisions departure efficiency experience exposure flexibility freedom \
-     funding growth health improvement income insight insights \
-     interoperability knowledge learning loyalty margin margins occupancy \
-     onboarding outcome outcomes overview performance planning pricing \
-     privacy productivity profit profits progress quality reporting \
-     reputation resilience results retention revenue safety savings security \
-     service speed stability success sustainability throughput time \
-     traceability training transparency trust understanding use value view \
-     visibility advantage decision-making gains response trail";
 /// Other verbs that say what something does.
 const DOING: &str = "arrive become decrease depart fall go grow happen \
                      increase leave lose need remain rise run stay stop take \
                      wait work";
-/// Words that are never a name, with which the name of an outcome starts.
-const COMMON: &str =
-    "a an the accurate active actual additional adequate affordable automated \
-     automatic basic best better broad business central certain cheap clean \
-     clear clearer close coherent common competitive complete compliant \
-     consistent continuous correct cost customer data deep detailed digital \
-     direct early earlier easier easy economic effective efficient enhanced \
-     external fair fairer fast faster fewer financial flexible free full \
-     fuller good great greater happy healthy high higher holistic honest \
-     immediate improved increased informed integrated internal large larger \
-     lean less local long longer low lower market maximum measurable minimal \
-     modern more national new objective one open operational optimal \
-     optimised optimized organisational organizational overall personal \
-     positive predictable proactive product proper public quick quicker quiet \
-     rapid real real-time reduced regular regulatory reliable responsible \
-     rich risk robust safe safer secure shared short shorter simple simpler \
-     single smart smooth social stable staff steady strategic strong stronger \
-     sustainable team technical timely total transparent trusted unified \
-     uniform user valid well wide wider agile audit competitor cross crime \
-     document employee energy environmental finance fraud fuel growth \
-     identity information legal management money network payment people \
-     process project quality regulator reputational resource revenue sales \
-     service software supplier supply vendor vessel waste work";
-
 /// An English label of an outcome, without a full stop.
 struct Outcome<'a>(&'a str);
 
@@ -107,23 +70,23 @@ impl Outcome<'_> {
         let Some(first) = words.next() else {
             return false;
         };
-        // An acronym or a code, or a name whose words all have a capital.
-        let mut others = words.filter(|word| word.len() > 3).peekable();
+        // A name whose words all have a capital.
+        let mut others = words
+            .filter(|word| {
+                word.chars().filter(|c| c.is_alphabetic()).count() > 3
+            })
+            .peekable();
         let titled = others.peek().is_some() &&
             others.all(|word| word.starts_with(char::is_uppercase));
-        let coded = first
-            .chars()
-            .skip(1)
-            .any(|c| c.is_uppercase() || c.is_ascii_digit());
-        if titled || coded {
+        let opening = Opening(self.0);
+        if titled || opening.is_coded() {
             return false;
         }
         let word = bare(first.split('-').next().unwrap_or(first));
-        [COMMON, VERBS, DOUBTFUL, RESULTS]
-            .iter()
-            .any(|words| among(words, &word)) ||
-            word.ends_with("tion") ||
-            Clause(self.0).is_common()
+        among(VERBS, &word) ||
+            among(DOUBTFUL, &word) ||
+            Opening::is_known(&word) ||
+            opening.is_ordinary()
     }
 }
 
@@ -156,7 +119,7 @@ impl<'a> OutcomeName<'a> {
     /// it is spelled there.
     pub(super) fn worded(&self) -> (Wording, String) {
         let Some(label) = self.english.and_then(phrase) else {
-            return (Wording::Name, self.title.to_owned());
+            return (Wording::Name, without_stop(self.title).to_owned());
         };
         if is_action(label) {
             return (Wording::Do, lowered(label));
@@ -167,7 +130,7 @@ impl<'a> OutcomeName<'a> {
         } else if Clause(label).is_sure() {
             Wording::Clause
         } else {
-            return (Wording::Name, self.title.to_owned());
+            return (Wording::Name, without_stop(self.title).to_owned());
         };
         let text = if outcome.is_common() {
             lowered(label)

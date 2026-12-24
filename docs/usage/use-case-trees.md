@@ -196,8 +196,12 @@ starts with the sentence that follows from them:
 
 You do not write this sentence, and no description takes its place. What you
 write in `rdfs:comment`, `annotation:markdownDescription` or another description
-is a note: it follows the sentence, complete and as you wrote it. It is
-optional, and says what the sentence does not.
+is a note that follows the sentence. It is optional, and says what the sentence
+does not. Of several notes of one property, the page shows every one in the
+language it chooses, and every one without a language. That language is English,
+else none, else any. A plain text keeps its paragraphs, its lists and its other
+short lines with their indentation; long lines that you wrapped in the file flow
+as one paragraph.
 
 The sentence is on every page of the story, and in the lists that say what a
 story is. Its personas and outcomes are links on the pages of the story. A
@@ -217,11 +221,15 @@ Every story with a label has a sentence. Its words depend on the labels:
   person, and not an acronym with an unsure article, such as "NATO officer".
 - **The label of a story** fits when it starts with a verb and says more. A verb
   that is also a noun or an adjective, as in "Order history" or "Start date",
-  needs a word such as "a", "the" or "my" after it: "Start the engine". A label
+  needs a word such as "a", "the" or "my" after it: "Start the engine". A name
+  such as "Sell side analysis" or "Submit button" does not fit either. A label
   that addresses the system, such as "Show me the berths", or that starts with a
   word in capitals does not fit.
 - **The label of an outcome** fits when it is a noun that can follow "achieve",
   when it starts with such a verb, or when it surely has a subject and a verb.
+  "Products we are proud of" is a name, not a statement, and does not fit.
+- A label with more than 240 characters does not fit, and is shortened: see
+  [very long names and phrases](#very-long-names-and-phrases).
 - A label in another language than English never fits, and stays as it is.
 
 A story can say in its own words what it adds to an outcome:
@@ -243,21 +251,37 @@ ex:find-a-berth story:outcomeContribution [
 
 - The phrase follows "so that", and the outcome comes after it with its label as
   you wrote it. Leave out "so that" and the full stop: the sentence has both.
-  The sentence leaves them out when they are there, and an issue reports it.
+  The sentence leaves them out when they are there, and an issue reports it. The
+  full stop of "etc." or "the U.S." stays.
+- Start the phrase with a small letter, unless its first word is a name. The
+  sentence changes the capital of a word that certainly is no name, as in "We
+  wait less", and an issue reports it.
 - The phrase is optional. Without it, the sentence names the outcome as above,
   which is also what `story:contributesTo` does. An outcome that a story states
   in both ways counts once.
 - Give at most one phrase for each language. The page shows the English one, else
-  one without a language, else any, in quotation marks.
+  one without a language, else any, in quotation marks. When several
+  contributions name the same outcome, those in another language are left out if
+  one is in English.
 - The contribution can be a blank node or have an IRI. The row **Contributes to**
-  shows its phrase, or else its `outcome:contributionDescription`.
+  shows its phrase and then its `outcome:contributionDescription`. The same text
+  of several contributions is there once.
 
 A small first letter takes the place of a capital only when the word is a common
 one: "Basel III compliance" keeps its capital.
 
 An outcome of a story has to be one of its use case or of a use case above that
 one in the tree, whichever of its parents that is. An issue reports any other
-outcome, and the page still shows it.
+outcome, and the page still shows it. Nothing is reported when one of these use
+cases is not in the collected files, because its outcomes are not known then.
+
+##### Very long names and phrases
+
+A name or a phrase of more than 240 characters is cut in sentences, rows, lists
+and issues, and ends in "… (shortened)". The overview of the thing shows the whole
+text once, after **In full**, when it fits: at most 20,000 characters for one
+page. A sentence names at most 12 personas and 12 outcomes and counts the others.
+Of more than five phrases for one outcome it has the first four.
 
 #### Use cases beneath a use case
 
@@ -403,8 +427,8 @@ None of these stops the build.
 | --- | --- |
 | `use-case-without-description` | it has no description, or one that only says to-do |
 | `story-without-persona`, `story-without-outcome` | the sentence of the story leaves out who wants it, or what it is for |
-| `story-unrelated-outcome` | the story contributes to an outcome that neither its use case nor a use case above it states; a use case states one with `outcome:hasOutcome` or an `outcome:OutcomeRelationship` |
-| `story-unclear-contribution` | a contribution of the story does not name one outcome, or its phrase is empty, starts with "so that", ends in a full stop, or is one of several in one language |
+| `story-unrelated-outcome` | the story contributes to an outcome that neither its use case nor a use case above it states, and all of these are collected; a use case states one with `outcome:hasOutcome` or an `outcome:OutcomeRelationship` |
+| `story-unclear-contribution` | a contribution of the story does not name one outcome, or its phrase is empty, starts with "so that", starts an ordinary word with a capital, ends in a full stop, is very long, or is one of several in one language |
 | `use-case-without-stereotype` | its route starts with `/uc/use-case/` |
 | `use-case-unknown-stereotype` | no collected file describes the stereotype of a use case, an outcome or a story, so its name is made from its IRI |
 | `use-case-parts-on-one-page` | the website has no room for a page for each part of this kind of thing |

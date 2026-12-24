@@ -5,17 +5,25 @@ use {
     super::{
         contributions::Contributions,
         english::{Persona, is_action, listed, lowered, phrase},
+        facts::Facts,
+        long::Long,
+        model::Model,
+        ordinary::without_stop,
         outcome_name::{OutcomeName, Wording},
         site::{Site, link},
-        text::cell,
+        text::{cell, summary},
         vocabulary::STORY_PERSONA,
     },
     oxrdf::NamedNode,
+    std::collections::BTreeMap,
 };
+
+/// Personas, and outcomes, that one sentence names.
+const MOST_NAMED: usize = 12;
 
 /// The sentence of one story that has a label.
 pub(super) struct Sentence<'a> {
-    site:  &'a Site<'a>,
+    facts: &'a Facts,
     story: &'a NamedNode,
     label: &'a str,
 }
@@ -24,27 +32,50 @@ pub(super) struct Sentence<'a> {
 #[derive(Clone, Copy)]
 enum Names<'a> {
     /// To their pages, from the page at this route.
-    Linked(&'a str),
+    Linked(&'a Site<'a>, &'a str),
     /// Nowhere: they are words.
     Plain,
 }
 
 impl<'a> Sentence<'a> {
-    pub(super) fn of(site: &'a Site<'a>, story: &'a NamedNode) -> Option<Self> {
-        let label = site.facts.label(story)?;
-        Some(Self { site, story, label })
+    pub(super) fn of(facts: &'a Facts, story: &'a NamedNode) -> Option<Self> {
+        let label = facts.label(story)?;
+        Some(Self { facts, story, label })
     }
 
     /// The sentence as Markdown for the page at `route`, in which the
     /// personas and outcomes are links.
-    pub(super) fn linked(&self, route: &str) -> String {
-        self.written(Names::Linked(route))
+    pub(super) fn linked(&self, site: &Site<'_>, route: &str) -> String {
+        self.written(Names::Linked(site, route))
     }
 
-    /// The sentence in words alone, for a list.
-    pub(super) fn words(&self) -> String { self.written(Names::Plain) }
+    /// The sentences in words alone, for lists, which name a story in many
+    /// places.
+    // bounded: the stories, each with a sentence of limited length.
+    pub(super) fn all(
+        facts: &Facts,
+        model: &Model,
+    ) -> BTreeMap<NamedNode, String> {
+        model
+            .stories
+            .keys()
+            .filter_map(|story| {
+                let sentence = Sentence::of(facts, story)?;
+                Some((story.clone(), sentence.written(Names::Plain)))
+            })
+            .collect()
+    }
 
     fn written(&self, names: Names<'_>) -> String {
+        let mut sentence = self.unfinished(names);
+        // The last word may have a full stop of its own, inside its link.
+        if !self.unfinished(Names::Plain).ends_with('.') {
+            sentence.push('.');
+        }
+        sentence
+    }
+
+    fn unfinished(&self, names: Names<'_>) -> String {
         let mut sentence = self.wanted();
         if let Some(who) = self.who(names) {
             sentence = format!("{who}, {sentence}");
@@ -53,27 +84,32 @@ impl<'a> Sentence<'a> {
             sentence.push_str(", so that ");
             sentence.push_str(&why);
         }
-        sentence.push('.');
         sentence
     }
 
     /// `text`, by which the sentence calls `iri`.
     fn name(&self, iri: &NamedNode, text: &str, names: Names<'_>) -> String {
-        match (names, self.site.object(iri)) {
-            (Names::Linked(route), Some(object)) => {
-                format!("**{}**", link(text, route, &object.route))
+        let text = Long(text).short();
+        match names {
+            Names::Linked(site, route) => {
+                let name = site.object(iri).map_or_else(
+                    || cell(&text),
+                    |object| link(&text, route, &object.route),
+                );
+                format!("**{name}**")
             },
-            (Names::Linked(_), None) => format!("**{}**", cell(text)),
-            (Names::Plain, _) => cell(text),
+            Names::Plain => cell(&text),
         }
     }
 
     /// "As a Pilot", or "In the role of Police" when a label may not have an
     /// article.
     fn who(&self, names: Names<'_>) -> Option<String> {
-        let facts = self.site.facts;
-        let personas: Vec<&NamedNode> =
+        let facts = self.facts;
+        let mut personas: Vec<&NamedNode> =
             facts.nodes(self.story, STORY_PERSONA).collect(); // bounded: one story's facts.
+        let more = personas.len().saturating_sub(MOST_NAMED);
+        personas.truncate(MOST_NAMED);
         if personas.is_empty() {
             return None;
         }
@@ -88,51 +124,60 @@ impl<'a> Sentence<'a> {
                 ))
             })
             .collect(); // bounded: one story's facts.
+        let others = (more > 0).then(|| format!("one of {more} more"));
         Some(with_articles.map_or_else(
             || {
-                let titles: Vec<String> = personas
+                let mut titles: Vec<String> = personas
                     .iter()
                     .map(|persona| {
-                        self.name(persona, &facts.title(persona), names)
+                        let title = facts.title(persona);
+                        self.name(persona, without_stop(&title), names)
                     })
                     .collect(); // bounded: one story's facts.
+                titles.extend(others.clone());
                 format!("In the role of {}", listed(&titles, "or"))
             },
-            |personas| format!("As {}", listed(&personas, "or")),
+            |mut personas| {
+                personas.extend(others.clone());
+                format!("As {}", listed(&personas, "or"))
+            },
         ))
     }
 
     /// "I want to find a berth", or "I want “Access control”" when the label
     /// may not start with a verb.
     fn wanted(&self) -> String {
-        self.site
-            .facts
+        self.facts
             .english_label(self.story)
             .and_then(phrase)
             .filter(|label| is_action(label))
             .map_or_else(
-                || format!("I want “{}”", cell(self.label)),
+                || {
+                    let label = Long(without_stop(self.label)).short();
+                    format!("I want “{}”", cell(&label))
+                },
                 |label| format!("I want to {}", cell(&lowered(label))),
             )
     }
 
     /// What the outcomes make so.
     fn why(&self, names: Names<'_>) -> Option<String> {
-        let facts = self.site.facts;
+        let facts = self.facts;
         // bounded: one story's facts.
         let mut told = Vec::new();
         let mut done = Vec::new();
         let mut achieved = Vec::new();
         let mut clauses = Vec::new();
         let mut helped = Vec::new();
-        for contributions in Contributions::of(facts, self.story) {
-            let aim = contributions.outcome();
-            let phrases = contributions.phrases();
+        let contributions = Contributions::of(facts, self.story);
+        for contribution in contributions.iter().take(MOST_NAMED) {
+            let aim = contribution.outcome();
+            let phrases = contribution.phrases();
             if !phrases.is_empty() {
                 told.push(format!(
                     "{} ({})",
                     listed(&phrases, "and"),
-                    self.name(aim, &facts.title(aim), names)
+                    self.name(aim, without_stop(&facts.title(aim)), names)
                 ));
                 continue;
             }
@@ -157,6 +202,11 @@ impl<'a> Sentence<'a> {
             reasons.push(format!("I can {}", listed(&done, "and")));
         }
         reasons.append(&mut clauses);
+        match contributions.len().saturating_sub(MOST_NAMED) {
+            0 => {},
+            1 => helped.push("one more outcome".to_owned()),
+            more => helped.push(format!("{more} more outcomes")),
+        }
         if !helped.is_empty() {
             reasons.push(format!(
                 "it contributes to {}",
@@ -164,5 +214,19 @@ impl<'a> Sentence<'a> {
             ));
         }
         (!reasons.is_empty()).then(|| reasons.join(", and that "))
+    }
+}
+
+impl Site<'_> {
+    /// The plain description or the subtitle, for one table cell; of a story
+    /// its sentence.
+    pub(super) fn summary(&self, iri: &NamedNode) -> String {
+        if let Some(sentence) = self.sentences.get(iri) {
+            return sentence.clone();
+        }
+        self.facts
+            .description(iri)
+            .or_else(|| self.facts.subtitle(iri))
+            .map_or_else(|| "—".to_owned(), summary)
     }
 }

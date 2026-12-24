@@ -13,6 +13,7 @@ use {
             STORY_PART_OF,
             STORY_PERSONA,
             UC_PART_OF,
+            USE_CASE,
         },
     },
     oxrdf::NamedNode,
@@ -24,16 +25,24 @@ use {
 struct Reachable<'a>(BTreeSet<&'a NamedNode>); // bounded: the outcomes above one story.
 
 impl<'a> Reachable<'a> {
-    fn of(facts: &'a Facts, story: &NamedNode) -> Self {
+    /// `None` when no collected file describes one of these use cases, or
+    /// the story has none: what they state is not known then.
+    fn of(facts: &'a Facts, story: &NamedNode) -> Option<Self> {
         let mut stated = BTreeSet::new(); // bounded: the outcomes above one story.
         let mut seen: BTreeSet<&NamedNode> = BTreeSet::new(); // bounded: the use cases above one story.
         let mut open: Vec<&NamedNode> =
             facts.nodes(story, STORY_PART_OF).collect(); // bounded: the use cases above one story.
+        if open.is_empty() || facts.full {
+            return None;
+        }
         while let Some(case) = open.pop() {
             // A use case with several parents has all of them, and a cycle
             // ends where it began.
             if !seen.insert(case) {
                 continue;
+            }
+            if !facts.is_a(case, USE_CASE) {
+                return None;
             }
             stated.extend(facts.nodes(case, HAS_OUTCOME));
             stated.extend(
@@ -44,7 +53,7 @@ impl<'a> Reachable<'a> {
             );
             open.extend(facts.nodes(case, UC_PART_OF));
         }
-        Self(stated)
+        Some(Self(stated))
     }
 }
 
@@ -69,7 +78,9 @@ impl Story {
             );
             return;
         }
-        let reachable = Reachable::of(facts, iri);
+        let Some(reachable) = Reachable::of(facts, iri) else {
+            return;
+        };
         for aim in aims {
             if !reachable.0.contains(aim) {
                 issues.add(

@@ -4,6 +4,7 @@ use super::english::{
     ADDRESSES,
     DOUBTFUL,
     JOINTS,
+    OPENERS,
     VERBS,
     among,
     bare,
@@ -11,14 +12,14 @@ use super::english::{
 };
 
 /// Words that are a subject by themselves.
-const SUBJECTS: &str = "everybody everyone everything it nobody nothing \
-                        somebody someone something they we";
+pub(super) const SUBJECTS: &str = "everybody everyone everything it nobody \
+                                   nothing somebody someone something they we";
 /// Words that name several people without an ending that says so.
-const GROUPS: &str = "children crew men people police staff women";
+pub(super) const GROUPS: &str = "children crew men people police staff women";
 /// Words before a noun for several things.
-const ALL: &str = "all few many most some";
+pub(super) const ALL: &str = "all few many most some";
 /// Words after which the noun of a subject follows.
-const BEFORE_ONE: &str = "each every no";
+pub(super) const BEFORE_ONE: &str = "each every no";
 /// Words that make what follows them say more about a noun, or that open a
 /// question or a condition.
 const RELATIVE: &str = "although because how if so that unless until what \
@@ -90,7 +91,58 @@ impl Clause<'_> {
         // "Show customers are happy" starts with a verb of its own, and
         // "Control of berths improves" does not.
         !(among(DOUBTFUL, first) && at > 1 && !among(JOINTS, &words[1])) &&
-            !words[..at].iter().any(|word| among(RELATIVE, word))
+            !words[..at].iter().any(|word| among(RELATIVE, word)) &&
+            Self::is_whole(&words, at)
+    }
+
+    /// Whether all before the verb at `at` surely is its subject, and nothing
+    /// is missing after it. "Products we are proud of" and "Services
+    /// customers choose" are names: "that" is left out.
+    fn is_whole(words: &[String], at: usize) -> bool {
+        if words.last().is_some_and(|last| among(JOINTS, last)) {
+            return false;
+        }
+        let mut plain = true;
+        for part in words[..at]
+            .split(|word| among(JOINTS, word) || among("and or", word))
+        {
+            let part = match part {
+                [first, rest @ ..]
+                    if !rest.is_empty() &&
+                        [OPENERS, ALL, BEFORE_ONE]
+                            .iter()
+                            .any(|words| among(words, first)) =>
+                {
+                    rest
+                },
+                part => part,
+            };
+            if part.len() < 2 {
+                continue;
+            }
+            plain = false;
+            // Two nouns, or a noun and "we", may be a thing and who does
+            // something with it.
+            if part.iter().any(|word| {
+                [SUBJECTS, GROUPS, OPENERS, "he i she you"]
+                    .iter()
+                    .any(|words| among(words, word)) ||
+                    ends_in_s(word) && !among(MODIFIERS, word)
+            }) {
+                return false;
+            }
+        }
+        let verb = words[at].as_str();
+        let after = &words[at + 1..];
+        plain ||
+            match verb {
+                "is" | "was" => {
+                    after.len() > 1 || !after.iter().any(|w| w.ends_with("ing"))
+                },
+                _ if among(LINKING, verb) => false,
+                "improves" | "becomes" | "grows" => true,
+                _ => !after.is_empty(),
+            }
     }
 
     /// Whether the word at `at` surely is the verb of what is before it.
@@ -130,17 +182,6 @@ impl Clause<'_> {
             (!ends_in_s(before) ||
                 words[..at].iter().any(|word| among(JOINTS, word)))
     }
-
-    /// Whether the first word surely is no name, because only a noun for
-    /// several things or a word for nobody in particular can be there.
-    pub(super) fn is_common(&self) -> bool {
-        let words: Vec<String> = self.0.split_whitespace().map(bare).collect(); // bounded: one label.
-        matches!(words.as_slice(), [first, second, ..]
-            if among(SUBJECTS, first) ||
-                among(GROUPS, first) ||
-                among(BEFORE_ONE, first) ||
-                ends_in_s(first) && Verb::of(second).is_some())
-    }
 }
 
 #[cfg(test)]
@@ -166,6 +207,8 @@ mod tests {
             "Control of berths improves",
             "Control of cargo improves",
             "All customers receive an answer",
+            "Costs and risks are lower",
+            "Data quality is high",
         ] {
             assert!(Clause(label).is_sure(), "{label}");
         }
@@ -190,6 +233,21 @@ mod tests {
             "Your berth is free",
             "Vessels, crews and cargo leave safely",
             "Schnelle Abfahrt",
+            "Products we are proud of",
+            "Terms we have agreed",
+            "Services customers choose",
+            "Services all customers choose",
+            "Questions regulators ask",
+            "Questions regulators are asking",
+            "Questions boards ask are answered",
+            "Information people can use",
+            "Data everyone can access",
+            "Data management can use",
+            "Data management understands",
+            "Data regulators need today",
+            "Reports management understands",
+            "Costs and risks customers accept",
+            "Vessels we rely on",
             "",
         ] {
             assert!(!Clause(label).is_sure(), "{label}");

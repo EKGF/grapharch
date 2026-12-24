@@ -1,11 +1,14 @@
-//! What a story adds to an outcome, in the words that follow "so that".
+//! What a story adds to its outcomes, in its own words.
 use {
     super::{
         contents::{contribution, outcomes},
         facts::Facts,
         issues::{Issues, Problem},
+        long::InFull,
         model::Story,
-        text::cell,
+        phrase::Phrase,
+        text::{cell, summary},
+        texts::is_english,
         vocabulary::{
             OUTCOME_CONTRIBUTION,
             OUTCOME_TARGET,
@@ -13,165 +16,151 @@ use {
             STORY_CONTRIBUTION,
         },
     },
-    oxrdf::{Literal, NamedNode},
-    std::collections::BTreeSet,
+    oxrdf::NamedNode,
+    std::collections::{BTreeMap, BTreeSet},
 };
 
-const SO_THAT_WORDS: &str = "so that";
+/// Texts of one story about one outcome that a sentence or a row shows.
+const SHOWN: usize = 4;
 
-/// The contributions of one story to one of its outcomes. A story that names
-/// the outcome directly has none, and nothing to add.
+/// The outcomes of one story, each with the contributions to it.
 pub(super) struct Contributions<'a> {
     facts:   &'a Facts,
-    outcome: &'a NamedNode,
     // bounded: one story's facts.
-    links:   Vec<&'a NamedNode>,
+    targets: BTreeMap<&'a NamedNode, Vec<&'a NamedNode>>,
 }
 
 impl<'a> Contributions<'a> {
-    /// For each outcome of `story`, once.
-    pub(super) fn of(facts: &'a Facts, story: &NamedNode) -> Vec<Self> {
-        outcomes(facts, story)
-            .into_iter()
-            .map(|outcome| Self::to(facts, story, outcome))
-            .collect() // bounded: one story's facts.
-    }
-
-    pub(super) fn to(
-        facts: &'a Facts,
-        story: &NamedNode,
-        outcome: &'a NamedNode,
-    ) -> Self {
-        let links = facts
-            .nodes(story, STORY_CONTRIBUTION)
-            .filter(|link| {
-                facts.nodes(link, OUTCOME_TARGET).any(|to| to == outcome)
-            })
-            .collect(); // bounded: one story's facts.
-        Self { facts, outcome, links }
-    }
-
-    pub(super) fn outcome(&self) -> &'a NamedNode { self.outcome }
-
-    /// The phrases for the sentence, each once. One in another language is
-    /// quoted, as a label is.
-    pub(super) fn phrases(&self) -> Vec<String> {
-        let mut found = Vec::new(); // bounded: one story's facts.
-        for link in &self.links {
-            let Some(phrase) = Phrase::best(self.facts, link) else {
-                continue
-            };
-            let words = if phrase.is_english() {
-                cell(&phrase.words)
-            } else {
-                format!("“{}”", cell(&phrase.words))
-            };
-            if !found.contains(&words) {
-                found.push(words);
+    pub(super) fn of(facts: &'a Facts, story: &NamedNode) -> Self {
+        let mut targets: BTreeMap<&NamedNode, Vec<&NamedNode>> =
+            outcomes(facts, story)
+                .into_iter()
+                .map(|outcome| (outcome, Vec::new()))
+                .collect(); // bounded: one story's facts.
+        for link in facts.nodes(story, STORY_CONTRIBUTION) {
+            for outcome in facts.nodes(link, OUTCOME_TARGET) {
+                let links = targets.entry(outcome).or_default();
+                if links.last() != Some(&link) {
+                    links.push(link);
+                }
             }
         }
-        found
+        Self { facts, targets }
+    }
+
+    /// In the order of the IRIs of the outcomes.
+    pub(super) fn iter(&self) -> impl Iterator<Item = Contribution<'_>> {
+        self.targets.iter().map(|(outcome, links)| {
+            Contribution { facts: self.facts, outcome, links }
+        })
+    }
+
+    pub(super) fn len(&self) -> usize { self.targets.len() }
+
+    pub(super) fn to(&self, outcome: &NamedNode) -> Option<Contribution<'_>> {
+        self.targets.get_key_value(outcome).map(|(outcome, links)| {
+            Contribution { facts: self.facts, outcome, links }
+        })
+    }
+
+    /// The texts that the pages of the story shorten.
+    pub(super) fn in_full(&self) -> InFull {
+        let mut full = InFull::default();
+        for contribution in self.iter() {
+            for phrase in contribution.all_phrases() {
+                if let Some(text) = phrase.in_full() {
+                    full.add(&text);
+                }
+            }
+            for text in contribution.descriptions() {
+                if summary(text) != cell(text) {
+                    full.add(text);
+                }
+            }
+        }
+        full
+    }
+}
+
+/// What one story adds to one outcome. A story that names the outcome
+/// directly has nothing to add.
+pub(super) struct Contribution<'a> {
+    facts:   &'a Facts,
+    outcome: &'a NamedNode,
+    links:   &'a [&'a NamedNode],
+}
+
+impl<'a> Contribution<'a> {
+    pub(super) fn outcome(&self) -> &'a NamedNode { self.outcome }
+
+    /// The phrases for the sentence, each once.
+    pub(super) fn phrases(&self) -> Vec<String> {
+        Self::first(
+            self.all_phrases().iter().map(Phrase::in_sentence).collect(), /* bounded: one story's facts. */
+        )
     }
 
     /// What the story says of its contribution, or else what its use case
-    /// `home` says.
+    /// `home` says, as Markdown.
     pub(super) fn words(&self, home: Option<&NamedNode>) -> Option<String> {
-        // bounded: one story's facts.
-        let own: Vec<String> = self
-            .links
+        let phrases = self
+            .all_phrases()
             .iter()
-            .filter_map(|link| {
-                Phrase::best(self.facts, link)
-                    .map(|phrase| phrase.by_itself())
-                    .or_else(|| {
-                        self.facts
-                            .text(link, OUTCOME_CONTRIBUTION)
-                            .map(str::to_owned)
-                    })
-            })
-            .collect();
+            .map(|phrase| cell(&phrase.by_itself()))
+            .collect(); // bounded: one story's facts.
+        let descriptions =
+            self.descriptions().into_iter().map(summary).collect(); // bounded: one story's facts.
+        let mut own = Self::first(phrases);
+        own.extend(Self::first(descriptions));
         if own.is_empty() {
             home.and_then(|case| contribution(self.facts, self.outcome, case))
-                .map(str::to_owned)
+                .map(summary)
         } else {
             Some(own.join(" "))
         }
     }
-}
 
-/// The words after "so that", without these two and without a full stop:
-/// the sentence has both.
-struct Phrase {
-    words:    String,
-    language: Option<String>,
-}
-
-impl Phrase {
-    /// `None` when there are no words.
-    fn new(literal: &Literal) -> Option<Self> {
-        let mut words = literal
-            .value()
-            .split_whitespace()
-            .collect::<Vec<_>>() // bounded: one phrase.
-            .join(" ");
-        if Self::ends_in_full_stop(&words) {
-            words.pop();
+    /// Each contribution's phrase; only the English ones when there are any.
+    fn all_phrases(&self) -> Vec<Phrase> {
+        let mut phrases: Vec<Phrase> = self
+            .links
+            .iter()
+            .filter_map(|link| Phrase::best(self.facts, link))
+            .collect(); // bounded: one story's facts.
+        if phrases.iter().any(Phrase::is_english) {
+            phrases.retain(Phrase::is_english);
         }
-        if let Some(rest) = Self::after_so_that(&words) {
-            words = rest.to_owned();
+        phrases
+    }
+
+    /// Each contribution's description; only the English ones when there are
+    /// any.
+    fn descriptions(&self) -> Vec<&'a str> {
+        let mut found: Vec<_> = self
+            .links
+            .iter()
+            .filter_map(|link| self.facts.best(link, OUTCOME_CONTRIBUTION))
+            .collect(); // bounded: one story's facts.
+        if found.iter().any(|text| is_english(text)) {
+            found.retain(|text| is_english(text));
         }
-        let words = words.trim().to_owned();
-        (!words.is_empty()).then(|| {
-            Self {
-                words,
-                language: literal.language().map(str::to_owned),
-            }
-        })
+        found.into_iter().map(|text| text.value()).collect() // bounded: one story's facts.
     }
 
-    /// The one to show: English, else without a language, else any.
-    fn best(facts: &Facts, link: &NamedNode) -> Option<Self> {
-        facts
-            .literals(link, SO_THAT)
-            .filter_map(Self::new)
-            .min_by_key(|phrase| {
-                match &phrase.language {
-                    Some(_) if phrase.is_english() => 0,
-                    None => 1,
-                    Some(_) => 2,
-                }
-            })
-    }
-
-    /// The phrase where no sentence is around it: "So that we wait less."
-    fn by_itself(&self) -> String {
-        let words = &self.words;
-        if !self.is_english() {
-            return format!("“{words}”");
+    /// The first of `texts`, each once, and how many more there are.
+    fn first(texts: Vec<String>) -> Vec<String> {
+        let mut known = BTreeSet::new(); // bounded: one story's facts.
+        let mut texts: Vec<String> = texts
+            .into_iter()
+            .filter(|text| known.insert(text.clone()))
+            .collect(); // bounded: one story's facts.
+        // One more is not worth counting.
+        if texts.len() > SHOWN + 1 {
+            let more = texts.len() - SHOWN;
+            texts.truncate(SHOWN);
+            texts.push(format!("{more} more"));
         }
-        let stop = if words.ends_with('.') { "" } else { "." };
-        format!("So that {words}{stop}")
-    }
-
-    fn is_english(&self) -> bool {
-        self.language
-            .as_deref()
-            .is_none_or(|language| language.starts_with("en"))
-    }
-
-    fn after_so_that(words: &str) -> Option<&str> {
-        let start = words.get(..SO_THAT_WORDS.len())?;
-        let rest = &words[SO_THAT_WORDS.len()..];
-        (start.eq_ignore_ascii_case(SO_THAT_WORDS) &&
-            (rest.is_empty() || rest.starts_with([' ', ','])))
-        .then(|| rest.trim_start_matches([' ', ',']))
-    }
-
-    /// Not the end of "and so on..." or of "in the U.S.".
-    fn ends_in_full_stop(words: &str) -> bool {
-        let last = words.rsplit(' ').next().unwrap_or(words);
-        last.strip_suffix('.')
-            .is_some_and(|word| !word.contains('.'))
+        texts
     }
 }
 
@@ -196,21 +185,16 @@ impl Story {
             }
             let mut languages = BTreeSet::new(); // bounded: one contribution.
             for literal in facts.literals(link, SO_THAT) {
-                let words = literal.value().trim();
-                if Phrase::new(literal).is_none() {
-                    self.unclear(issues, "has a phrase without words");
-                } else if Phrase::after_so_that(words).is_some() {
-                    self.unclear(
-                        issues,
-                        &format!(
-                            "starts its phrase {words:?} with \"so that\""
-                        ),
-                    );
-                } else if Phrase::ends_in_full_stop(words) {
-                    self.unclear(
-                        issues,
-                        &format!("ends its phrase {words:?} with a full stop"),
-                    );
+                match Phrase::new(literal) {
+                    None => self.unclear(issues, "has a phrase without words"),
+                    Some(phrase) => {
+                        for slip in phrase.slips() {
+                            self.unclear(
+                                issues,
+                                &slip.message(literal.value().trim()),
+                            );
+                        }
+                    },
                 }
                 if !languages.insert(literal.language()) {
                     self.unclear(
@@ -237,56 +221,5 @@ impl Story {
                 self.object.title
             ),
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use {super::Phrase, oxrdf::Literal};
-
-    #[test]
-    fn a_phrase_is_the_words_between_so_that_and_the_full_stop() {
-        for (written, expected) in [
-            ("we spend less time", Some("we spend less time")),
-            (
-                "  we spend\n  less time ",
-                Some("we spend less time"),
-            ),
-            (
-                "so that we spend less time",
-                Some("we spend less time"),
-            ),
-            (
-                "So that, we spend less time.",
-                Some("we spend less time"),
-            ),
-            ("we spend less time.", Some("we spend less time")),
-            (
-                "we trade in the U.S.",
-                Some("we trade in the U.S."),
-            ),
-            (
-                "we save time, money...",
-                Some("we save time, money..."),
-            ),
-            (
-                "so thatched roofs last",
-                Some("so thatched roofs last"),
-            ),
-            ("één blik is genoeg", Some("één blik is genoeg")),
-            ("so tháát", Some("so tháát")),
-            ("", None),
-            (" \n ", None),
-            (".", None),
-            ("so that", None),
-            ("So that.", None),
-        ] {
-            let phrase = Phrase::new(&Literal::new_simple_literal(written));
-            assert_eq!(
-                phrase.as_ref().map(|phrase| phrase.words.as_str()),
-                expected,
-                "{written:?}"
-            );
-        }
     }
 }

@@ -246,3 +246,83 @@ h:every persona:involvedInUseCase h:c{case} .
     assert_eq!(beneath[1][1], "Case 599");
     Ok(())
 }
+
+#[tokio::test]
+async fn every_comment_is_shown_as_it_was_written() -> Result<()> {
+    let label = "rdfs:label \"Find a berth\"@en";
+    let stories = [
+        format!(
+            "{label} ; rdfs:comment \"First note.\"@en , \"Second note.\"@en \
+             , \"Derde noot.\"@nl , \"Fourth note.\""
+        ),
+        format!(
+            "{label} ; rdfs:comment \"\"\"Before:
+              - one berth
+                - with a crane
+              - two berths
+
+              Name: quay
+              Depth: 12\"\"\"@en"
+        ),
+        format!(
+            "{label} ; rdfs:comment \"\"\"A text that somebody wrapped in the \
+             file, because its lines
+              would be too long to read there, is one paragraph on the page of \
+             the story.\"\"\"@en"
+        ),
+        format!(
+            "{label} ; rdfs:comment \"Find\"@en , \"Finding a berth takes \
+             time.\"@en"
+        ),
+    ];
+    let turtle: String = stories
+        .iter()
+        .enumerate()
+        .map(|(index, states)| {
+            format!(
+                "h:s{index} a story:Story ; annotation:slug \"s{index}\" ; \
+                 story:partOfUseCase h:operations ; {states} .\n"
+            )
+        })
+        .collect();
+    let built = harbour(&[("operations/more/use-case.ttl", &turtle)]).await?;
+    let main = |route| texts(&page(&built.site(), route), "main").join(" ");
+    let notes = main("story/operations/s0");
+    for note in ["First note.", "Second note.", "Fourth note."] {
+        assert_eq!(notes.matches(note).count(), 1, "{note}: {notes}");
+    }
+    assert!(!notes.contains("Derde noot."), "{notes}");
+    let html = page(&built.site(), "story/operations/s1");
+    let lines: Vec<String> = texts(&html, "main p")
+        .iter()
+        .flat_map(|paragraph| paragraph.lines())
+        .map(|line| line.trim_end().to_owned())
+        .collect();
+    for line in [
+        "Before:",
+        "- one berth",
+        "\u{a0}\u{a0}- with a crane",
+        "- two berths",
+        "Name: quay",
+        "Depth: 12",
+    ] {
+        assert!(
+            lines.iter().any(|found| found == line),
+            "{line:?}: {lines:?}"
+        );
+    }
+    let wrapped = main("story/operations/s2");
+    assert!(
+        wrapped.contains("because its lines would be too long"),
+        "{wrapped}"
+    );
+    let paragraphs = texts(
+        &page(&built.site(), "story/operations/s3"),
+        "main p",
+    );
+    assert!(
+        paragraphs.iter().any(|found| found == "Find"),
+        "{paragraphs:?}"
+    );
+    Ok(())
+}

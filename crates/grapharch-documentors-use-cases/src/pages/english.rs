@@ -2,6 +2,8 @@
 //! rule answers "no" when it is not sure: the sentence then has a form that
 //! is right for any label.
 
+use super::{long::Long, ordinary::without_stop};
+
 /// Verbs that are nothing else at the start of a label.
 pub(super) const VERBS: &str =
     "accept achieve acquire adapt add adjust admit adopt allocate allow amend \
@@ -52,7 +54,7 @@ pub(super) const JOINTS: &str = "of for in at with who on from to by across \
                                  within between over during under through";
 
 /// Names of roles that no ending in [`Persona::ENDINGS`] tells.
-const ROLES: &str =
+pub(super) const ROLES: &str =
     "actuary agent apprentice architect associate attorney authority bank \
      board boss captain chair chef chief child citizen clerk client coach \
      colleague committee company cook department executive expert guard guest \
@@ -66,7 +68,7 @@ const NO_ROLES: &str = "computer exterior former gender inner interior junior \
                         labor list lower major minor number other outer paper \
                         power prior senior upper water weather";
 /// Names of people that a role never starts with.
-const PEOPLE: &str =
+pub(super) const PEOPLE: &str =
     "adam alan alex alexander alice amy andrew ann anna anne anthony barbara \
      ben brian carol charles chris christopher claire daniel david deborah \
      diana donald dorothy edward elizabeth emily emma eric fatima frank \
@@ -84,6 +86,10 @@ pub(super) const STATEMENTS: &str =
      had has have is many may might must nobody none nothing no not shall \
      should somebody someone they was we were will would every each all \
      people staff children men women crew police that which who when";
+
+/// Words that make a name of the verb before them, as in "Submit button".
+const NAMING: &str = "base button dialog field form icon link menu page rate \
+                      screen side trade well";
 
 pub(super) fn among(words: &str, word: &str) -> bool {
     words.split_ascii_whitespace().any(|known| known == word)
@@ -111,10 +117,12 @@ pub(super) fn ends_in_s(word: &str) -> bool {
 }
 
 /// The words of a label, without the full stop some have. A question,
-/// several sentences or markup fit in no sentence.
+/// several sentences, markup or a very long text fit in no sentence.
 pub(super) fn phrase(label: &str) -> Option<&str> {
-    let label = label.trim().trim_end_matches('.').trim_end();
+    let label = without_stop(label.trim());
     (!label.is_empty() &&
+        !label.ends_with("..") &&
+        !Long(label).is_too_long() &&
         !label.contains([
             '?', '!', '\n', ';', '<', '>', '[', ']', '{', '}', '*', '`', '|',
         ]) &&
@@ -151,6 +159,14 @@ pub(super) fn is_action(label: &str) -> bool {
     if label.split_whitespace().next().is_some_and(is_capitals) ||
         words.iter().any(|word| among(ADDRESSES, word)) ||
         label.contains("so that")
+    {
+        return false;
+    }
+    // "Know how to dock", but not "Know how transfer".
+    if among(NAMING, next) ||
+        verb == "know" &&
+            next == "how" &&
+            words.get(2).is_none_or(|third| third != "to")
     {
         return false;
     }
@@ -270,6 +286,7 @@ mod tests {
             "Clear the quay",
             "Start the engine",
             "Show all berths",
+            "Know how to dock",
         ] {
             assert!(is_action(label), "{label}");
         }
@@ -289,6 +306,11 @@ mod tests {
             "Find your berth",
             "FIND FREE BERTHS",
             "Start een schip",
+            "Sell side analysis",
+            "Know how transfer",
+            "Submit button",
+            "Install base overview",
+            "Carry trade overview",
         ] {
             assert!(!is_action(label), "{label}");
         }
