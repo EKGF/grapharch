@@ -721,7 +721,7 @@ kv:ekgf-lifecycle-main-ttl a ga:VocabularyDistribution ;
 kv:ekgf-maturity-model a ga:KnownVocabulary ;
     dct:description "EKGF Maturity Model ontology, a vocabulary published by Enterprise Knowledge Graph Forum (EKGF), an OMG department, recognised when a repository contains a copy of it."@en ;
     rdfs:label "EKGF Maturity Model ontology" ;
-    ga:knownOntology <https://ekgf.org/ontology/ekgf-maturity-model> ;
+    ga:knownOntology <https://ekgf.org/ontology/ekgf-maturity-model#> ;
     vann:preferredNamespaceUri "https://ekgf.org/ontology/ekgf-maturity-model#" ;
     vann:preferredNamespacePrefix "ekg-maturity-model" ;
     ga:specificationDocument <https://ekgf.github.io/ekg-ontologies/> ;
