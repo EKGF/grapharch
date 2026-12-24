@@ -96,7 +96,12 @@ impl CaseBody<'_> {
             },
         }
         for (name, says, count) in groups {
-            writeln!(body, "- **{name}** {} {says}", measured(count))?;
+            let stop = if count.of == 0 { "." } else { "" };
+            writeln!(
+                body,
+                "- **{name}** {}{stop} {says}",
+                measured(count)
+            )?;
         }
         body.push_str(&Boundary::End.markdown()?);
         body.push_str(
@@ -118,23 +123,30 @@ impl CaseBody<'_> {
              first phase of their lifecycle, and stories that state no \
              lifecycle.",
         );
-        if left_out > 0 {
-            let mut why = Vec::new(); // bounded: two reasons.
-            if tally.planning > 0 {
-                why.push(format!("{} in the first phase", tally.planning));
-            }
-            if tally.unknown > 0 {
-                why.push(format!(
-                    "{} without a stated place among the phases",
-                    tally.unknown
-                ));
-            }
-            write!(
-                body,
-                " {} not asked: {}.",
-                counted(left_out, "story is", "stories are"),
-                why.join(", ")
-            )?;
+        let asked = counted(left_out, "story is", "stories are");
+        let they = if left_out == 1 { "it is" } else { "they are" };
+        match (tally.planning, tally.unknown) {
+            (0, 0) => {},
+            (_, 0) => {
+                write!(
+                    body,
+                    " {asked} not asked, because {they} in the first phase."
+                )?
+            },
+            (0, _) => {
+                write!(
+                    body,
+                    " {asked} not asked, because {they} without a stated \
+                     place among the phases."
+                )?
+            },
+            (planning, unknown) => {
+                write!(
+                    body,
+                    " {asked} not asked: {planning} in the first phase and \
+                     {unknown} without a stated place among the phases."
+                )?
+            },
         }
         body.push_str("\n\n");
         Ok(())
