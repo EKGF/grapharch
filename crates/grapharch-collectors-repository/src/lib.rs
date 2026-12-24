@@ -18,6 +18,7 @@ mod profile;
 mod readme_summary;
 mod record;
 mod release_tags;
+mod repository_state;
 
 mod rust_source;
 
@@ -28,6 +29,7 @@ pub use {
     discoverer::RepositoryDiscoverer,
     forge_api::ForgeAccess,
     record::RepositoryRecord,
+    repository_state::RepositoryState,
     rust_source::RustSource,
 };
 

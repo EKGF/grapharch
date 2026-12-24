@@ -1,5 +1,6 @@
 //! Build declared showcase fixtures and collect their published artifacts into
 //! the documentation KG. Expected-error fixtures are explicit catalog entries.
+pub(crate) use kept::GalleryMemory;
 use {
     super::{showcase_configuration::ShowcaseConfiguration, showcases},
     crate::registry::renderers::Publisher,
@@ -49,7 +50,7 @@ pub struct GalleryReport {
     pub cases:           Vec<ShowcaseReport>,
     pub dataset_archive: Option<std::path::PathBuf>,
 }
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ShowcaseReport {
     pub id:              String,
     pub source:          String,
@@ -58,6 +59,15 @@ pub struct ShowcaseReport {
     pub dataset_archive: Option<std::path::PathBuf>,
 }
 impl GalleryReport {
+    fn of(cases: &[ShowcaseReport]) -> Self {
+        Self {
+            schema_version:  1,
+            succeeded:       cases.iter().all(|case| case.succeeded),
+            cases:           cases.to_vec(),
+            dataset_archive: None,
+        }
+    }
+
     pub fn ensure_success(&self) -> Result<()> {
         let failures = self
             .cases
@@ -82,11 +92,15 @@ pub(crate) async fn collect(
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
+    memory: &GalleryMemory,
 ) -> Result<()> {
-    let stage = tempfile::tempdir()?;
-    let report =
-        collect_at(root, dataset, writer, project, stage.path()).await?;
-    report.ensure_success()
+    let build = memory.begin(root, project).await?;
+    let gallery = Gallery::read(root, dataset, writer, project).await?;
+    let showcases = build.showcases(gallery.cases).await?;
+    showcases
+        .contribute(dataset, writer, project, &gallery.observed)
+        .await?;
+    GalleryReport::of(&showcases.reports).ensure_success()
 }
 
 /// Retain per-case evidence even when one or more live showcases fail.
@@ -109,7 +123,16 @@ pub async fn verify(
     async_fs_io::create_dir(&stage).await?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
-    let result = collect_at(&root, &dataset, &writer, project, &stage).await;
+    let result = async {
+        let gallery = Gallery::read(&root, &dataset, &writer, project).await?;
+        let showcases =
+            Showcases::build(gallery.cases, &root, &stage, project).await;
+        showcases
+            .contribute(&dataset, &writer, project, &gallery.observed)
+            .await?;
+        anyhow::Ok(GalleryReport::of(&showcases.reports))
+    }
+    .await;
     drop(writer);
     worker.await??;
     let mut report = result?;
@@ -124,136 +147,186 @@ pub async fn verify(
     Ok(report)
 }
 
-async fn collect_at(
-    root: &Path,
-    dataset: &Dataset,
-    writer: &GraphWriter,
-    project: &str,
-    stage_root: &Path,
-) -> Result<GalleryReport> {
-    let registry = root.join("showcases.ttl");
-    let mut file = async_fs_io::AsyncFile::open(&registry)
-        .await?
-        .take(256 * 1024 + 1);
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).await?;
-    ensure!(
-        bytes.len() <= 256 * 1024,
-        "showcase registry exceeds byte budget"
-    );
-    let project_id = NamedNode::new(project)?;
-    let cases = read(&bytes, &project_id).await?;
-    RdfFile::new(
-        project,
-        "urn:grapharch:showcase-registry",
-        registry,
-    )?
-    .collect(writer)
-    .await?;
-    let mut work: Vec<Arc<dyn Collector>> = Vec::new();
-    let mut metadata = Vec::new();
-    let mut total_bytes = 0u64;
-    let build_started = std::time::Instant::now();
-    let observed = dataset.snapshot_for(project).await?;
-    let mut reports = Vec::new();
-    use futures::StreamExt;
-    let mut pending = futures::stream::iter(cases)
-        .map(|case| {
-            async move {
-                let id = case.id.as_str().to_owned();
-                let source = case.source.clone();
-                let key = case.key.clone();
-                (
-                    id,
-                    source,
-                    key,
-                    build_case(case, root, stage_root, project).await,
-                )
-            }
+/// The declared showcases, and the snapshot that declares them.
+struct Gallery {
+    cases:    Vec<Case>,
+    observed: NamedNode,
+}
+
+impl Gallery {
+    async fn read(
+        root: &Path,
+        dataset: &Dataset,
+        writer: &GraphWriter,
+        project: &str,
+    ) -> Result<Self> {
+        let registry = root.join("showcases.ttl");
+        let mut file = async_fs_io::AsyncFile::open(&registry)
+            .await?
+            .take(256 * 1024 + 1);
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).await?;
+        ensure!(
+            bytes.len() <= 256 * 1024,
+            "showcase registry exceeds byte budget"
+        );
+        let cases = read(&bytes, &NamedNode::new(project)?).await?;
+        RdfFile::new(
+            project,
+            "urn:grapharch:showcase-registry",
+            registry,
+        )?
+        .collect(writer)
+        .await?;
+        Ok(Self {
+            cases,
+            observed: dataset.snapshot_for(project).await?,
         })
-        .buffer_unordered(2);
-    while let Some((id, source, key, result)) = pending.next().await {
-        let archive = stage_root.join(&key).join("documentation.nq");
-        let mut report = ShowcaseReport {
-            id,
-            source,
-            succeeded: false,
-            error: None,
-            dataset_archive: archive.is_file().then_some(archive),
-        };
-        match result {
-            Ok(built) => {
-                if total_bytes + built.bytes >
-                    grapharch_core::family_limits::RETAINED_ASSET_BYTES
-                {
-                    report.error = Some(
-                        "showcase artifacts exceed 512 MiB gallery budget"
-                            .into(),
-                    );
-                } else {
-                    total_bytes += built.bytes;
-                    work.extend(built.work);
-                    metadata.extend(built.metadata);
-                    report.succeeded = true;
-                }
-            },
-            Err(error) => report.error = Some(format!("{error:#}")),
-        }
-        reports.push(report);
     }
-    // Every case has completed before errors can propagate from reporting or
-    // aggregation.
-    reports.sort_by(|left, right| left.id.cmp(&right.id));
-    for report in &reports {
-        if let Some(error) = &report.error {
-            grapharch_core::diagnostics::record(
-                dataset,
-                &grapharch_core::diagnostics::SourceContext {
-                    project,
-                    processor: &report.id,
-                    source: &report.source,
-                    stage: "showcase-verification",
-                    input_revision: Some(&observed),
+}
+
+/// The built showcases, ready to join the documentation graph.
+struct Showcases {
+    reports:  Vec<ShowcaseReport>,
+    work:     Vec<Arc<dyn Collector>>,
+    metadata: Vec<Quad>,
+    /// The artifacts of `work`, when they are this gallery's own.
+    _stage:   Option<tempfile::TempDir>,
+}
+
+impl Showcases {
+    /// Build every showcase in a directory that goes when they do.
+    async fn staged(
+        cases: Vec<Case>,
+        root: &Path,
+        project: &str,
+    ) -> Result<Self> {
+        let stage = tempfile::tempdir()?;
+        let built = Self::build(cases, root, stage.path(), project).await;
+        Ok(Self { _stage: Some(stage), ..built })
+    }
+
+    /// Build every showcase beneath `stage_root`. One that fails is
+    /// reported, and the others are still built.
+    async fn build(
+        cases: Vec<Case>,
+        root: &Path,
+        stage_root: &Path,
+        project: &str,
+    ) -> Self {
+        let mut work: Vec<Arc<dyn Collector>> = Vec::new();
+        let mut metadata = Vec::new();
+        let mut total_bytes = 0u64;
+        let build_started = std::time::Instant::now();
+        let mut reports = Vec::new();
+        use futures::StreamExt;
+        let mut pending = futures::stream::iter(cases)
+            .map(|case| {
+                async move {
+                    let id = case.id.as_str().to_owned();
+                    let source = case.source.clone();
+                    let key = case.key.clone();
+                    (
+                        id,
+                        source,
+                        key,
+                        build_case(case, root, stage_root, project).await,
+                    )
+                }
+            })
+            .buffer_unordered(2);
+        while let Some((id, source, key, result)) = pending.next().await {
+            let archive = stage_root.join(&key).join("documentation.nq");
+            let mut report = ShowcaseReport {
+                id,
+                source,
+                succeeded: false,
+                error: None,
+                dataset_archive: archive.is_file().then_some(archive),
+            };
+            match result {
+                Ok(built) => {
+                    if total_bytes + built.bytes >
+                        grapharch_core::family_limits::RETAINED_ASSET_BYTES
+                    {
+                        report.error = Some(
+                            "showcase artifacts exceed 512 MiB gallery budget"
+                                .into(),
+                        );
+                    } else {
+                        total_bytes += built.bytes;
+                        work.extend(built.work);
+                        metadata.extend(built.metadata);
+                        report.succeeded = true;
+                    }
                 },
-                grapharch_core::diagnostics::Diagnostic::new(
-                    grapharch_core::diagnostics::Severity::Error,
-                    "showcase-build-failed",
-                    error.clone(),
-                    report.id.clone(),
-                ),
+                Err(error) => report.error = Some(format!("{error:#}")),
+            }
+            reports.push(report);
+        }
+        reports.sort_by(|left, right| left.id.cmp(&right.id));
+        tracing::debug!(
+            elapsed_ms = build_started.elapsed().as_millis(),
+            "all showcase artifacts built"
+        );
+        Self { reports, work, metadata, _stage: None }
+    }
+
+    fn succeeded(&self) -> bool {
+        self.reports.iter().all(|report| report.succeeded)
+    }
+
+    /// Record the failures, and collect the artifacts of the showcases that
+    /// were built.
+    async fn contribute(
+        &self,
+        dataset: &Dataset,
+        writer: &GraphWriter,
+        project: &str,
+        observed: &NamedNode,
+    ) -> Result<()> {
+        let started = std::time::Instant::now();
+        for report in &self.reports {
+            if let Some(error) = &report.error {
+                grapharch_core::diagnostics::record(
+                    dataset,
+                    &grapharch_core::diagnostics::SourceContext {
+                        project,
+                        processor: &report.id,
+                        source: &report.source,
+                        stage: "showcase-verification",
+                        input_revision: Some(observed),
+                    },
+                    grapharch_core::diagnostics::Diagnostic::new(
+                        grapharch_core::diagnostics::Severity::Error,
+                        "showcase-build-failed",
+                        error.clone(),
+                        report.id.clone(),
+                    ),
+                )
+                .await?;
+            }
+        }
+        validate_artifact_count(self.work.len())?;
+        collect_all(self.work.iter().cloned(), writer, 4).await?;
+        tracing::debug!(
+            elapsed_ms = started.elapsed().as_millis(),
+            "showcase artifacts collected"
+        );
+        let snapshot = dataset.snapshot_for(project).await?;
+        let mut stream = writer
+            .begin(
+                project,
+                "urn:grapharch:gallery-bindings",
+                "urn:grapharch:gallery-bindings",
+                &format!("gallery-bindings-v2:{snapshot}"),
             )
             .await?;
+        for quad in &self.metadata {
+            stream.write(quad.clone()).await?;
         }
+        stream.complete().await
     }
-    validate_artifact_count(work.len())?;
-    tracing::debug!(
-        elapsed_ms = build_started.elapsed().as_millis(),
-        "all showcase artifacts built"
-    );
-    collect_all(work, writer, 4).await?;
-    tracing::debug!(
-        elapsed_ms = build_started.elapsed().as_millis(),
-        "showcase artifacts collected"
-    );
-    let snapshot = dataset.snapshot_for(project).await?;
-    let mut stream = writer
-        .begin(
-            project,
-            "urn:grapharch:gallery-bindings",
-            "urn:grapharch:gallery-bindings",
-            &format!("gallery-bindings-v2:{snapshot}"),
-        )
-        .await?;
-    for quad in metadata {
-        stream.write(quad).await?;
-    }
-    stream.complete().await?;
-    Ok(GalleryReport {
-        schema_version:  1,
-        succeeded:       reports.iter().all(|case| case.succeeded),
-        cases:           reports,
-        dataset_archive: None,
-    })
 }
 
 struct BuiltCase {
@@ -724,6 +797,8 @@ fn runner(store: &Store, id: &NamedNode) -> Result<ShowcaseRunner> {
     ShowcaseRunner::from_node(&runner)
 }
 
+#[path = "gallery_kept.rs"]
+mod kept;
 #[path = "gallery_links.rs"]
 mod links;
 #[path = "gallery_runner.rs"]

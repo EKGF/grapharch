@@ -278,6 +278,7 @@ impl TargetBuild {
                     max_prefixes: build.options.max_prefixes,
                     pdfs:         build.options.pdfs,
                     omitted:      &omitted,
+                    gallery:      build.options.gallery.clone(),
                 },
             ))
             .await;

@@ -78,6 +78,9 @@ pub struct BuildOptions {
     #[arg(skip)]
     pub(crate) capacity:
         grapharch_core::publication_capacity::PublicationCapacity,
+    /// The showcases a preview keeps between its builds.
+    #[arg(skip)]
+    pub(crate) gallery:  crate::app::gallery::GalleryMemory,
 }
 
 impl BuildOptions {
@@ -204,6 +207,7 @@ impl BuildRequest {
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
                         omitted:          &[],
+                        gallery:          self.options.gallery.clone(),
                     },
                 ))
                 .await?;
@@ -244,6 +248,7 @@ impl BuildRequest {
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
                         omitted:          &[],
+                        gallery:          self.options.gallery.clone(),
                     },
                 ))
                 .await?;

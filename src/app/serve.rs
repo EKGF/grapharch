@@ -1,7 +1,10 @@
 //! `grapharch serve`: the build behind a local preview
 //! server.
 use {
-    super::quick_build::{BuildOptions, BuildRequest},
+    super::{
+        gallery::GalleryMemory,
+        quick_build::{BuildOptions, BuildRequest},
+    },
     anyhow::{Context, Result, bail},
     clap::Args,
     grapharch_core::build_policy::BuildPolicy,
@@ -44,7 +47,10 @@ impl ServeRequest {
             .with_context(|| self.source.display().to_string())?;
         let builder = SourceSite {
             source: source.clone(),
-            options: self.options.clone(),
+            options: BuildOptions {
+                gallery: GalleryMemory::preview(),
+                ..self.options.clone()
+            },
             policy,
             shown: Mutex::default(),
         };
