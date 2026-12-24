@@ -2,12 +2,16 @@
 //! the dates and author behind "Last update" and "Created"
 //! (git-revision-date-localized parity).
 //!
-//! One bounded walk over first-parent history from HEAD compares each path's
-//! blob with the parent's; the newest change is the first seen and the
-//! creation the last. Memory is a map bounded by the number of collected
+//! One bounded walk over first-parent history from HEAD finds the sources that
+//! each commit changed; the newest change is the first seen and the creation
+//! the last. Memory is a map bounded by the number of collected
 //! sources. Sources outside a Git work tree get no record.
+mod history;
+#[cfg(test)]
+mod tests;
+
 use {
-    anyhow::{Context, Result, ensure},
+    anyhow::{Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
         Collector,
@@ -27,8 +31,6 @@ use {
     },
 };
 
-/// Most commits examined for one repository.
-const MAX_COMMITS: usize = 1_000_000;
 /// Most page sources dated per build.
 const MAX_SOURCES: usize =
     grapharch_core::family_limits::PUBLICATION_ENTRIES as usize;
@@ -36,75 +38,11 @@ const PROCESSOR: &str = "urn:grapharch:page-revisions";
 
 /// The newest change of one source.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct PageRevision {
-    pub(crate) date:    Timestamp,
-    pub(crate) author:  String,
+struct PageRevision {
+    date:    Timestamp,
+    author:  String,
     /// The date of the oldest commit that changed the source.
-    pub(crate) created: Timestamp,
-}
-
-/// Newest change per repository-relative path at HEAD of `root`.
-pub(crate) fn changes(
-    root: &Path,
-    paths: &[String],
-) -> Result<BTreeMap<String, PageRevision>> {
-    let repo = gix::open(root).context("open Git repository")?;
-    let mut found: BTreeMap<String, PageRevision> = BTreeMap::new(); // bounded: paths.
-    let mut current = Some(repo.head_commit()?.id);
-    let mut walked = 0;
-    while let Some(id) = current.take() {
-        walked += 1;
-        ensure!(
-            walked <= MAX_COMMITS,
-            "Git history exceeds {MAX_COMMITS} commits"
-        );
-        let commit = repo.find_commit(id)?;
-        let tree = commit.tree()?;
-        let parent = commit.parent_ids().next().map(|id| id.detach());
-        let parent_tree = match parent {
-            Some(parent) => {
-                match repo.find_commit(parent) {
-                    Ok(parent) => Some(parent.tree()?),
-                    // A shallow boundary: the oldest observed commit owns the
-                    // rest.
-                    Err(_) => None,
-                }
-            },
-            None => None,
-        };
-        let unchanged = parent_tree
-            .as_ref()
-            .is_some_and(|parent| parent.id == tree.id);
-        let signature = commit.author()?;
-        let date = Timestamp::from_second(signature.time()?.seconds)
-            .context("invalid Git timestamp")?;
-        for path in paths.iter().filter(|_| !unchanged) {
-            let here = tree
-                .lookup_entry_by_path(path)?
-                .map(|entry| entry.object_id());
-            let before = match &parent_tree {
-                Some(parent) => {
-                    parent.lookup_entry_by_path(path)?.map(|e| e.object_id())
-                },
-                None => None,
-            };
-            if here.is_none() || here == before {
-                continue;
-            }
-            found
-                .entry(path.clone())
-                .and_modify(|revision| revision.created = date)
-                .or_insert_with(|| {
-                    PageRevision {
-                        date,
-                        author: signature.name.to_string(),
-                        created: date,
-                    }
-                });
-        }
-        current = parent_tree.and(parent);
-    }
-    Ok(found)
+    created: Timestamp,
 }
 
 /// Dates for the collected page sources of `project`, as one collector.
@@ -176,7 +114,7 @@ pub async fn collectors(
             for (root, sources) in by_repository {
                 let paths: Vec<String> =
                     sources.iter().map(|(_, repo)| repo.clone()).collect();
-                let found = changes(&root, &paths)?;
+                let found = history::changes(&root, &paths)?;
                 for (page, repo) in sources {
                     if let Some(revision) = found.get(&repo) {
                         dated.push((page, revision.clone()));
