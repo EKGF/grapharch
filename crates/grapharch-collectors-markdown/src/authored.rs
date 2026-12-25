@@ -263,11 +263,9 @@ impl Collector for MarkdownFile {
         let plain_license = matches!(
             self.9,
             Some(RepositoryInput::Document(Document::License))
-        ) && !self
-            .0
-            .path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("md"));
+        ) && !self.0.path.extension().is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("mdx")
+        });
         let normalized = if plain_license {
             let name = self
                 .0

@@ -39,6 +39,8 @@ It is {depth} metres deep. Read the [rules](rules.mdx) and see <Order id="B-7" /
 ```
 
 A Vec<Ship> is a list.
+
+Again {depth} metres.
 "#,
     ),
     (

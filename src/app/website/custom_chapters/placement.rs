@@ -94,9 +94,9 @@ impl AuthoredPage {
 
     /// Whether the page heads the folder `path`.
     fn heads(&self, path: &str) -> bool {
-        ["README.md", "readme.md", "index.md"]
-            .iter()
-            .any(|name| self.path == format!("{path}/{name}"))
+        grapharch_core::page::PageFormat::stem(&self.path)
+            .and_then(|stem| stem.strip_prefix(path)?.strip_prefix('/'))
+            .is_some_and(|name| matches!(name, "README" | "readme" | "index"))
     }
 }
 

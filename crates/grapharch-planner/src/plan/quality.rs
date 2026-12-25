@@ -509,6 +509,12 @@ impl QualityReview<'_> {
                 &reference,
                 &issue.code,
                 &issue.message,
+                // One source may have the same issue in several places.
+                &issue
+                    .location
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .unwrap_or_default(),
             ])
             .into_string();
             shortlist.offer(issue.severity, Finding::Known {

@@ -138,7 +138,7 @@ pub(super) async fn plain(
                         repository_document
                             .map(RepositoryInput::Document)
                             .or_else(|| {
-                                (relative == "README.md")
+                                (relative == "README.md" || relative == "README.mdx")
                                     .then_some(RepositoryInput::Readme)
                             }),
                     ),
