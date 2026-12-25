@@ -236,6 +236,18 @@ impl RevisionView {
     /// of a foreign predicate is content and passes.
     pub async fn require_declared_terms(&self) -> Result<()> {
         let vocabulary = Vocabulary::shipped().await?;
+        // The queries say where an undeclared term is used. One pass over the
+        // statements tells whether there is one to look for.
+        if self
+            .dataset()
+            .shows_any(self.revision(), |quad| {
+                vocabulary.unknown_in(quad).is_some()
+            })
+            .await? ==
+            Some(false)
+        {
+            return Ok(());
+        }
         for role in TermRole::ALL {
             let pattern = self.pattern(&role.pattern(), 0);
             let mut rows = self

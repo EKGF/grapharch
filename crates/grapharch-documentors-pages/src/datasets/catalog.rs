@@ -151,9 +151,12 @@ impl Catalog {
 
     async fn read_previews(&mut self, view: &RevisionView) -> Result<()> {
         let p = |pattern: &str, index| view.pattern(pattern, index);
+        // Each branch names the distribution itself: a pattern joined to the
+        // union from outside is compared with every row of every branch.
+        let distribution = p(&format!("?d a <{DCAT}Distribution>"), 10);
         let usage = |property: &str, kind: &str, base: u16| {
             format!(
-                "{{ {} {} {} BIND(\"{kind}\" AS ?kind) }}",
+                "{{ {distribution} {} {} {} BIND(\"{kind}\" AS ?kind) }}",
                 p(&format!("?d {} ?node", term(property)), base),
                 p(
                     &format!("?node {} ?term", term("usedTerm")),
@@ -168,10 +171,9 @@ impl Catalog {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT ?d ?kind ?name ?type ?order ?term ?count WHERE {{ {} \
-                 {{ {} {} {} OPTIONAL {{ {} }} BIND(\"field\" AS ?kind) }} \
-                 UNION {} UNION {} }} ORDER BY ?d",
-                p(&format!("?d a <{DCAT}Distribution>"), 10),
+                "SELECT ?d ?kind ?name ?type ?order ?term ?count WHERE {{ {{ \
+                 {distribution} {} {} {} OPTIONAL {{ {} }} BIND(\"field\" AS \
+                 ?kind) }} UNION {} UNION {} }} ORDER BY ?d",
                 p(&format!("?d {} ?node", term("schemaField")), 0),
                 p(&format!("?node {} ?name", term("fieldName")), 1),
                 p(&format!("?node {} ?order", term("fieldOrder")), 2),

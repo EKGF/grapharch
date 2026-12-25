@@ -21,6 +21,9 @@ pub struct RevisionView {
 impl RevisionView {
     pub fn dataset(&self) -> &Dataset { &self.dataset }
 
+    /// The snapshot every read is bound to.
+    pub(crate) fn revision(&self) -> &NamedNode { &self.revision }
+
     /// Bind all reads to one snapshot.
     pub fn new(dataset: Dataset, revision: NamedNode) -> Self {
         Self { dataset, revision }
