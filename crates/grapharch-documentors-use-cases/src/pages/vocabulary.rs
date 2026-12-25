@@ -20,6 +20,7 @@ terms! {
     OUTCOME_TARGET = "https://ekgf.org/ontology/outcome#" "targetOutcome";
     OUTCOME_CONTRIBUTION =
         "https://ekgf.org/ontology/outcome#" "contributionDescription";
+    SO_THAT = "https://ekgf.org/ontology/outcome#" "soThat";
     OUTCOME_STEREOTYPE = "https://ekgf.org/ontology/outcome#" "stereotype";
     OUTCOME_PRIORITY = "https://ekgf.org/ontology/outcome#" "priority";
     ACCOUNTABILITY = "https://ekgf.org/ontology/persona#" "accountability";
@@ -35,6 +36,8 @@ terms! {
     STORY_STEREOTYPE = "https://ekgf.org/ontology/story#" "hasStereoType";
     STORY_PERSONA = "https://ekgf.org/ontology/story#" "playedBy";
     STORY_CONTRIBUTES = "https://ekgf.org/ontology/story#" "contributesTo";
+    STORY_CONTRIBUTION =
+        "https://ekgf.org/ontology/story#" "outcomeContribution";
     STORY_INPUT = "https://ekgf.org/ontology/story#" "input";
     STORY_OUTPUT = "https://ekgf.org/ontology/story#" "output";
     STORY_MANDATORY = "https://ekgf.org/ontology/story#" "isMandatory";

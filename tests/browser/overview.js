@@ -47,7 +47,7 @@ async (page) => {
           bar: parseFloat(getComputedStyle(told).borderLeftWidth) >= 3,
           fill: getComputedStyle(told).backgroundColor,
           marks: ['::before', '::after'].map((mark) => getComputedStyle(paragraph, mark).content).join(' '),
-          written: /[\u201c\u201d]/.test(told.textContent),
+          written: /^\s*\u201c|\u201d\s*$/.test(told.textContent),
           first: told.getBoundingClientRect().bottom <= document.querySelector('.ga-relations').getBoundingClientRect().top,
         };
         const read = [...document.querySelectorAll('.title-badge, .ga-relations em, .ga-relations a, .ga-sentence a')].map((element) => [element.textContent.trim(), contrast(element)]);

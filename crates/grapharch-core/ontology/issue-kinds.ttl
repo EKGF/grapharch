@@ -518,10 +518,28 @@ ga:StoryUnknownUseCase a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "story-unknown-use-case" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
-ga:StoryWithoutDescription a owl:NamedIndividual , ekg-data-quality:IssueKind ;
-    rdfs:label "Story without a description"@en ;
-    rdfs:comment "A story is not described."@en ;
-    skos:notation "story-without-description" ;
+ga:StoryUnclearContribution a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Story with an unclear contribution"@en ;
+    rdfs:comment "A contribution of a story does not name exactly one outcome, or its phrase is empty, repeats the words or the full stop of the sentence, starts an ordinary word with a capital, is very long, or is one of several in the same language."@en ;
+    skos:notation "story-unclear-contribution" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:StoryUnrelatedOutcome a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Story with an outcome of another use case"@en ;
+    rdfs:comment "A story contributes to an outcome that neither its use case nor a use case above it states. The page of the story shows the outcome. Nothing is reported when one of these use cases is not described in the sources."@en ;
+    skos:notation "story-unrelated-outcome" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:StoryWithoutOutcome a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Story without an outcome"@en ;
+    rdfs:comment "A story does not say which outcome it contributes to."@en ;
+    skos:notation "story-without-outcome" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:StoryWithoutPersona a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Story without a persona"@en ;
+    rdfs:comment "A story does not say which persona wants it."@en ;
+    skos:notation "story-without-persona" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:StoryWithoutUseCase a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -823,7 +841,10 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     skos:member
         ga:StorySeveralUseCases ,
         ga:StoryUnknownUseCase ,
-        ga:StoryWithoutDescription ,
+        ga:StoryUnclearContribution ,
+        ga:StoryUnrelatedOutcome ,
+        ga:StoryWithoutOutcome ,
+        ga:StoryWithoutPersona ,
         ga:StoryWithoutUseCase ,
         ga:UseCaseAddressTaken ,
         ga:UseCaseDocumentAmbiguous ,

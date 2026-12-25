@@ -14,7 +14,7 @@ use {
     anyhow::Result,
     grapharch_core::plain_text::PlainText,
     oxrdf::NamedNode,
-    std::fmt::Write,
+    std::{collections::BTreeSet, fmt::Write},
 };
 
 /// Rows of the longest table; it counts the others.
@@ -279,8 +279,7 @@ pub(super) fn quality(body: &mut String, quality: &Quality) -> Result<()> {
 
 /// The description of a thing whose page already opens with its start: each
 /// plain text that the page does not show in full elsewhere, and the
-/// authored Markdown. The sentence that tells a story is shown before it, and
-/// is not repeated. `source` is the file it is from, if that is not known
+/// authored Markdown. `source` is the file it is from, if that is not known
 /// better.
 pub(super) fn description(
     site: &Site<'_>,
@@ -291,42 +290,32 @@ pub(super) fn description(
     issues: &mut Issues,
 ) -> Result<()> {
     let (facts, iri) = (site.facts, &object.iri);
-    let told = object.told(site);
-    let untold = |text: &str| {
-        told.as_ref()
-            .map_or_else(|| text.to_owned(), |told| told.without(text))
-    };
-    let markdown = facts
-        .markdown(iri)
-        .map(|text| {
-            told.as_ref().map_or_else(
-                || text.to_owned(),
-                |told| told.without_in_markdown(text),
-            )
-        })
-        .filter(|text| !text.trim().is_empty());
-    let markdown = markdown.as_deref();
+    let markdown = facts.markdown(iri).filter(|text| !text.trim().is_empty());
     let lead = object.lead(site);
-    // bounded: one text for each property.
-    let mut shown: Vec<String> = markdown.map(words).into_iter().collect();
+    // bounded: the paragraphs of the texts of one thing.
+    let mut shown: BTreeSet<String> =
+        markdown.into_iter().flat_map(paragraphs).collect();
     for text in facts.descriptions(iri) {
-        let text = untold(text);
-        let said = words(&text);
+        let said = words(text);
         if said.is_empty() {
             continue;
         }
-        let text = PlainText::new(&text);
+        let parts = paragraphs(text);
+        let text = PlainText::new(text);
+        let laid_out = text.laid_out();
         // A short text beside the Markdown of a use case sums it up, and is
         // in full in the lists that name the use case.
         let brief = object.kind == Kind::UseCase &&
             markdown.is_some() &&
             summary(said.as_str()) == text.cell();
         if !brief &&
-            lead.as_deref() != Some(text.cell().as_str()) &&
-            !shown.iter().any(|shown| shown.contains(&said))
+            // The lead has no lines.
+            (lead.as_deref() != Some(text.cell().as_str()) ||
+                laid_out.contains('\n')) &&
+            !parts.iter().all(|part| shown.contains(part))
         {
-            writeln!(body, "{}\n", text.prose())?;
-            shown.push(said);
+            writeln!(body, "{laid_out}\n")?;
+            shown.extend(parts);
         }
     }
     if let Some(text) = markdown {
@@ -356,6 +345,14 @@ pub(super) fn undescribed(
         )?;
     }
     Ok(())
+}
+
+/// The words of each paragraph of `text`.
+fn paragraphs(text: &str) -> Vec<String> {
+    PlainText::new(text)
+        .paragraphs()
+        .map(|lines| words(&lines.join(" ")))
+        .collect() // bounded: one text.
 }
 
 /// The words of `text`, whatever its layout.

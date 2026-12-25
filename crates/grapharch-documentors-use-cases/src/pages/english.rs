@@ -1,9 +1,11 @@
 //! Which English labels surely fit in the sentence made for a story. Each
-//! rule answers "no" when it is not sure: no sentence is better than a wrong
-//! one.
+//! rule answers "no" when it is not sure: the sentence then has a form that
+//! is right for any label.
+
+use super::{long::Long, ordinary::without_stop};
 
 /// Verbs that are nothing else at the start of a label.
-const VERBS: &str =
+pub(super) const VERBS: &str =
     "accept achieve acquire adapt add adjust admit adopt allocate allow amend \
      analyse analyze apply appoint approve arrange ask assess assign attach \
      authorise authorize avoid become begin bring calculate carry categorise \
@@ -24,7 +26,7 @@ const VERBS: &str =
      validate verify visualise visualize weigh withdraw write";
 /// Verbs that are also a noun or an adjective, as in "Order history" or
 /// "Start date", so that only one of [`OPENERS`] makes them certain.
-const DOUBTFUL: &str =
+pub(super) const DOUBTFUL: &str =
     "access answer back balance block book browse build buy call cancel \
      change charge check clean clear close code comment complete contact \
      control copy correct count cover date debate delegate design direct \
@@ -42,17 +44,17 @@ const DOUBTFUL: &str =
      track trade train transfer transport trigger turn update upload use \
      value view visit watch win work";
 /// Words that open what a verb is about, and do not follow a noun.
-const OPENERS: &str = "a all an another any both each every everything her \
-                       his how its my our several the their them these this \
-                       those what whether";
+pub(super) const OPENERS: &str = "a all an another any both each every \
+                                  everything her his how its my our several \
+                                  the their them these this those what whether";
 /// Words by which a label addresses the system, not the persona.
-const ADDRESSES: &str = "me us you your yours yourself";
+pub(super) const ADDRESSES: &str = "me us you your yours yourself";
 /// Words that open the part of a name that says more about its first part.
-const JOINTS: &str = "of for in at with who on from to by across within \
-                      between over during under through";
+pub(super) const JOINTS: &str = "of for in at with who on from to by across \
+                                 within between over during under through";
 
 /// Names of roles that no ending in [`Persona::ENDINGS`] tells.
-const ROLES: &str =
+pub(super) const ROLES: &str =
     "actuary agent apprentice architect associate attorney authority bank \
      board boss captain chair chef chief child citizen clerk client coach \
      colleague committee company cook department executive expert guard guest \
@@ -66,7 +68,7 @@ const NO_ROLES: &str = "computer exterior former gender inner interior junior \
                         labor list lower major minor number other outer paper \
                         power prior senior upper water weather";
 /// Names of people that a role never starts with.
-const PEOPLE: &str =
+pub(super) const PEOPLE: &str =
     "adam alan alex alexander alice amy andrew ann anna anne anthony barbara \
      ben brian carol charles chris christopher claire daniel david deborah \
      diana donald dorothy edward elizabeth emily emma eric fatima frank \
@@ -78,62 +80,30 @@ const PEOPLE: &str =
      sarah simon sofia sophie stephen steven susan thomas tim tom victoria \
      walter william";
 
-/// Things to achieve that no ending in [`Outcome::ENDINGS`] tells.
-const RESULTS: &str =
-    "access accountability accuracy adoption alignment availability awareness \
-     business capacity care clarity collaboration completeness compliance \
-     consistency control cooperation cost costs coverage culture data \
-     decisions departure efficiency experience exposure flexibility freedom \
-     funding growth health improvement income insight insights \
-     interoperability knowledge learning loyalty margin margins occupancy \
-     onboarding outcome outcomes overview performance planning pricing \
-     privacy productivity profit profits progress quality reporting \
-     reputation resilience results retention revenue safety savings security \
-     service speed stability success sustainability throughput time \
-     traceability training transparency trust understanding use value view \
-     visibility";
 /// Words that make a label a statement, which nobody can achieve.
-const STATEMENTS: &str =
+pub(super) const STATEMENTS: &str =
     "am are be been can cannot could did do does everybody everyone few gets \
      had has have is many may might must nobody none nothing no not shall \
      should somebody someone they was we were will would every each all \
      people staff children men women crew police that which who when";
-/// Other verbs that say what something does.
-const DOING: &str = "arrive become decrease depart fall go grow happen \
-                     increase leave lose need remain rise run stay stop take \
-                     wait work";
-/// Words that are never a name, with which the name of an outcome starts.
-const COMMON: &str =
-    "a an the accurate active actual additional adequate affordable automated \
-     automatic basic best better broad business central certain cheap clean \
-     clear clearer close coherent common competitive complete compliant \
-     consistent continuous correct cost customer data deep detailed digital \
-     direct early earlier easier easy economic effective efficient enhanced \
-     external fair fairer fast faster fewer financial flexible free full \
-     fuller good great greater happy healthy high higher holistic honest \
-     immediate improved increased informed integrated internal large larger \
-     lean less local long longer low lower market maximum measurable minimal \
-     modern more national new objective one open operational optimal \
-     optimised optimized organisational organizational overall personal \
-     positive predictable proactive product proper public quick quicker quiet \
-     rapid real real-time reduced regular regulatory reliable responsible \
-     rich risk robust safe safer secure shared short shorter simple simpler \
-     single smart smooth social stable staff steady strategic strong stronger \
-     sustainable team technical timely total transparent trusted unified \
-     uniform user valid well wide wider";
 
-fn among(words: &str, word: &str) -> bool {
+/// Words that make a name of the verb before them, as in "Submit button".
+const NAMING: &str = "button dialog icon menu";
+/// Names that start with a verb, by their first two words.
+const NAMES: &str = "attach-rate carry-trade get-well install-base sell-side";
+
+pub(super) fn among(words: &str, word: &str) -> bool {
     words.split_ascii_whitespace().any(|known| known == word)
 }
 
 /// A word in lower case, without the punctuation around it.
-fn bare(word: &str) -> String {
+pub(super) fn bare(word: &str) -> String {
     word.trim_matches(|c: char| !c.is_alphanumeric())
         .to_lowercase()
 }
 
 /// Whether all letters of `word` are capitals, and it has several.
-fn is_capitals(word: &str) -> bool {
+pub(super) fn is_capitals(word: &str) -> bool {
     let mut letters = word.chars().filter(|c| c.is_alphabetic()).peekable();
     letters.peek().is_some() &&
         word.chars().filter(|c| c.is_alphabetic()).count() > 1 &&
@@ -141,17 +111,19 @@ fn is_capitals(word: &str) -> bool {
 }
 
 /// Whether `word` ends as the plural of a noun does, or a verb after "it".
-fn ends_in_s(word: &str) -> bool {
+pub(super) fn ends_in_s(word: &str) -> bool {
     word.len() > 3 &&
         word.ends_with('s') &&
         !["ss", "us", "is"].iter().any(|end| word.ends_with(end))
 }
 
 /// The words of a label, without the full stop some have. A question,
-/// several sentences or markup fit in no sentence.
+/// several sentences, markup or a very long text fit in no sentence.
 pub(super) fn phrase(label: &str) -> Option<&str> {
-    let label = label.trim().trim_end_matches('.').trim_end();
+    let label = without_stop(label.trim());
     (!label.is_empty() &&
+        !label.ends_with("..") &&
+        !Long(label).is_too_long() &&
         !label.contains([
             '?', '!', '\n', ';', '<', '>', '[', ']', '{', '}', '*', '`', '|',
         ]) &&
@@ -188,6 +160,15 @@ pub(super) fn is_action(label: &str) -> bool {
     if label.split_whitespace().next().is_some_and(is_capitals) ||
         words.iter().any(|word| among(ADDRESSES, word)) ||
         label.contains("so that")
+    {
+        return false;
+    }
+    // "Know how to dock", but not "Know how transfer".
+    if among(NAMING, next) ||
+        among(NAMES, &format!("{verb}-{next}")) ||
+        verb == "know" &&
+            next == "how" &&
+            words.get(2).is_none_or(|third| third != "to")
     {
         return false;
     }
@@ -292,82 +273,6 @@ impl Persona<'_> {
     }
 }
 
-/// The name of an outcome.
-pub(super) struct Outcome<'a>(pub(super) &'a str);
-
-impl Outcome<'_> {
-    /// Endings of nouns that name a state or a process.
-    const ENDINGS: [&'static str; 10] = [
-        "tion", "sion", "ment", "ance", "ence", "ancy", "ency", "ity", "ness",
-        "ship",
-    ];
-
-    /// Whether the name can follow "achieve": it is surely a noun, with what
-    /// says more about it, and no statement.
-    pub(super) fn is_result(&self) -> bool {
-        if self.0.contains([',', '/', '&', '(']) {
-            return false;
-        }
-        let words: Vec<String> = self.0.split_whitespace().map(bare).collect(); // bounded: one label.
-        let ends =
-            |word: &str| among(JOINTS, word) || matches!(word, "and" | "or");
-        let statement = words.iter().enumerate().any(|(index, word)| {
-            let stem = word
-                .strip_suffix("es")
-                .filter(|stem| among(VERBS, stem) || among(DOING, stem))
-                .or_else(|| word.strip_suffix('s'))
-                .unwrap_or(word);
-            among(STATEMENTS, word) ||
-                among(VERBS, stem) ||
-                among(DOING, stem) ||
-                // "Vessels need …", "Supervision improves …".
-                ends_in_s(word) &&
-                    words.get(index + 1).is_some_and(|next| !ends(next))
-        });
-        let head = words.iter().take_while(|word| !ends(word)).last();
-        !statement &&
-            head.is_some_and(|head| {
-                among(RESULTS, head) ||
-                    Self::ENDINGS.iter().any(|end| {
-                        head.len() > end.len() + 2 && head.ends_with(end)
-                    })
-            })
-    }
-
-    /// Whether the first word is surely no name, so that it has a small
-    /// first letter in a sentence. `texts` are what else is said there.
-    pub(super) fn is_common<'t>(
-        &self,
-        texts: impl IntoIterator<Item = &'t str>,
-    ) -> bool {
-        let mut words = self.0.split_whitespace();
-        let Some(first) = words.next() else {
-            return false;
-        };
-        // An acronym or a code, or a name whose words all have a capital.
-        let mut others = words.filter(|word| word.len() > 3).peekable();
-        let titled = others.peek().is_some() &&
-            others.all(|word| word.starts_with(char::is_uppercase));
-        let coded = first
-            .chars()
-            .skip(1)
-            .any(|c| c.is_uppercase() || c.is_ascii_digit());
-        if titled || coded {
-            return false;
-        }
-        let word = bare(first);
-        [COMMON, VERBS, DOUBTFUL, RESULTS]
-            .iter()
-            .any(|words| among(words, &word)) ||
-            word.ends_with("tion") ||
-            texts.into_iter().any(|text| {
-                text.split_whitespace().any(|other| {
-                    other.trim_matches(|c: char| !c.is_alphanumeric()) == word
-                })
-            })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -383,6 +288,9 @@ mod tests {
             "Clear the quay",
             "Start the engine",
             "Show all berths",
+            "Know how to dock",
+            "Find trade between related parties",
+            "Calculate rate changes",
         ] {
             assert!(is_action(label), "{label}");
         }
@@ -402,6 +310,11 @@ mod tests {
             "Find your berth",
             "FIND FREE BERTHS",
             "Start een schip",
+            "Sell side analysis",
+            "Know how transfer",
+            "Submit button",
+            "Install base overview",
+            "Carry trade overview",
         ] {
             assert!(!is_action(label), "{label}");
         }
@@ -471,59 +384,6 @@ mod tests {
         ] {
             assert_eq!(Persona(persona).article(), expected, "{persona}");
         }
-    }
-
-    #[test]
-    fn only_a_noun_is_something_to_achieve() {
-        for outcome in [
-            "Quick departure",
-            "Basel III compliance",
-            "Rotterdam throughput growth",
-            "Access control",
-            "100% occupancy",
-            "Reduced costs",
-            "Reduction of costs in port",
-            "Safety and compliance",
-            "A better overview",
-        ] {
-            assert!(Outcome(outcome).is_result(), "{outcome}");
-        }
-        for outcome in [
-            "Vessels leave on time",
-            "Every vessel gets a berth",
-            "No vessel waits for a berth",
-            "Nobody waits",
-            "Customers happy",
-            "Better",
-            "Vessels need supervision",
-            "Vessel supervision improves safety",
-            "Control of berths improves",
-            "Control of cargo improves",
-            "Vessels, crews and cargo leave safely",
-            "Compliance is guaranteed",
-            "Crew reduce exposure",
-        ] {
-            assert!(!Outcome(outcome).is_result(), "{outcome}");
-        }
-    }
-
-    #[test]
-    fn a_first_word_that_may_be_a_name_keeps_its_capital() {
-        for outcome in
-            ["Quick departure", "Access control", "Reduction of cost"]
-        {
-            assert!(Outcome(outcome).is_common([]), "{outcome}");
-        }
-        for outcome in [
-            "Basel III compliance",
-            "Rotterdam throughput growth",
-            "KYC compliance",
-            "Quick Berth Departure",
-        ] {
-            assert!(!Outcome(outcome).is_common([]), "{outcome}");
-        }
-        assert!(Outcome("Quay safety").is_common(["Every quay, is safe."]));
-        assert!(!Outcome("Basel compliance").is_common(["As Basel asks."]));
     }
 
     #[test]

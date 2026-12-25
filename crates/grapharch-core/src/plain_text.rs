@@ -1,6 +1,6 @@
 //! Source annotation literals are plain text, not Markdown. Their indentation
 //! and line wrapping are source formatting; blank lines separate paragraphs.
-use super::markdown_escape::escape;
+use super::{line_layout::laid_out, markdown_escape::escape};
 
 /// One plain-text source literal, rendered as inert Markdown.
 #[derive(Clone, Copy)]
@@ -39,6 +39,10 @@ impl<'a> PlainText<'a> {
             .collect::<Vec<_>>()
             .join("\n\n")
     }
+
+    /// A note as its author laid it out: lists and other short lines keep
+    /// their lines and indentation, and text that was wrapped flows.
+    pub fn laid_out(self) -> String { laid_out(self.0) }
 
     /// Line-structured text, such as a list of copyright statements followed
     /// by a licence: every source line keeps its own line, without its

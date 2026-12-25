@@ -317,7 +317,6 @@ async fn the_overview_shows_the_tree_around_the_use_case() -> Result<()> {
         "use-case-query-unbound",
         "use-case-query-missing",
         "use-case-without-stereotype",
-        "story-without-description",
     ] {
         assert!(issues.contains(code), "{code}");
     }

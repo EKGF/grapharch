@@ -8,7 +8,7 @@ use {
         text::{cell, code, shortened},
     },
     anyhow::Result,
-    grapharch_core::content_blocks::Boundary,
+    grapharch_core::{content_blocks::Boundary, markdown_escape::line},
     oxrdf::NamedNode,
     std::fmt::Write,
 };
@@ -136,10 +136,13 @@ impl<'a> Relations<'a> {
             write!(self.rows, " {}", code(badge))?;
         }
         let facts = self.site.facts;
-        let description = facts
-            .description(iri)
-            .or_else(|| facts.subtitle(iri))
-            .map(|text| line(&shortened(text, DESCRIPTION)));
+        // A sentence is whole: it ends with what the story is for.
+        let description = self.site.sentences.get(iri).cloned().or_else(|| {
+            facts
+                .description(iri)
+                .or_else(|| facts.subtitle(iri))
+                .map(|text| line(&shortened(text, DESCRIPTION)))
+        });
         // Two spaces break the line, and are nothing where a page is cut.
         let why = note.why.map(|why| line(&why));
         for text in description.into_iter().chain(why) {
@@ -176,30 +179,5 @@ impl<'a> Relations<'a> {
             body.push_str(&Boundary::End.markdown()?);
         }
         Ok(())
-    }
-}
-
-/// Escaped text that starts a line, where a dash or a number is a list.
-fn line(text: &str) -> String {
-    let digits = text.len() - text.trim_start_matches(char::is_numeric).len();
-    if text.starts_with(['-', '+', '#', '=', '~']) {
-        format!("\\{text}")
-    } else if digits > 0 && text[digits..].starts_with(['.', ')']) {
-        format!("{}\\{}", &text[..digits], &text[digits..])
-    } else {
-        text.to_owned()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::line;
-
-    #[test]
-    fn a_text_that_starts_a_line_is_no_list() {
-        assert_eq!(line("- not a list"), "\\- not a list");
-        assert_eq!(line("1. not a list"), "1\\. not a list");
-        assert_eq!(line("2 vessels"), "2 vessels");
-        assert_eq!(line("Vessels"), "Vessels");
     }
 }

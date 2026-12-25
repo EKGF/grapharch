@@ -41,6 +41,7 @@ pub mod issue_kind;
 pub mod issue_severity;
 pub mod language_range;
 pub mod limits;
+mod line_layout;
 pub mod markdown;
 pub mod markdown_escape;
 pub mod markdown_outline;

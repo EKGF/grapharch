@@ -1,14 +1,8 @@
 //! The parts of a story.
 use {
     super::{
-        contents::{
-            contribution,
-            element,
-            elements,
-            implementations,
-            outcomes,
-            requirement,
-        },
+        contents::{element, elements, implementations, outcomes, requirement},
+        contributions::Contributions,
         issues::Issues,
         kind::{Kind, Part},
         lifecycle::states,
@@ -18,7 +12,7 @@ use {
         rail::Entry,
         relations::{Note, Relations},
         scenario::Scenarios,
-        sentence,
+        sentence::Sentence,
         site::Site,
         tables::{
             description,
@@ -28,11 +22,9 @@ use {
             quality,
             stories,
             things,
-            undescribed,
             use_cases,
         },
-        text::{cell, fenced, summary},
-        told::{self, Told},
+        text::{cell, fenced},
         vocabulary::{
             COMPANION,
             DEFINED_IN,
@@ -155,42 +147,22 @@ impl StoryBody<'_> {
             .facts
             .nodes(iri, DEFINED_IN)
             .find_map(|file| site.facts.text(file, FILE_PATH));
-        let object = &self.story.object;
-        let sentence = match object.told(site) {
-            Some(Told { markdown: Some(paragraph), .. }) => {
-                let mut quoted = String::new();
-                embed(
-                    site,
-                    &mut quoted,
-                    iri,
-                    &paragraph,
-                    site.origins.get(iri).map(String::as_str).or(source),
-                    route,
-                    issues,
-                )?;
-                Some(told::linked(site, iri, quoted.trim(), route))
-            },
-            Some(wrote) => {
-                Some(told::linked(
-                    site,
-                    iri,
-                    &cell(&wrote.words),
-                    route,
-                ))
-            },
-            None => sentence::built(site, iri, route),
-        };
-        if let Some(sentence) = &sentence {
+        if let Some(sentence) = Sentence::of(site.facts, iri) {
             body.push_str(&Boundary::Sentence.markdown()?);
-            body.push_str(sentence.trim());
+            body.push_str(&sentence.linked(site, route));
             body.push('\n');
             body.push_str(&Boundary::End.markdown()?);
         }
-        description(site, object, body, source, route, issues)?;
-        // A sentence says what the story is.
-        if sentence.is_none() {
-            undescribed(site, object, body)?;
-        }
+        body.push_str(&Contributions::of(site.facts, iri).in_full().markdown());
+        // What people write about the story are notes beside the sentence.
+        description(
+            site,
+            &self.story.object,
+            body,
+            source,
+            route,
+            issues,
+        )?;
         self.relations()?.write(body)?;
         for (path, text) in &self.notes {
             embed(site, body, iri, text, Some(path), route, issues)?;
@@ -222,6 +194,7 @@ impl StoryBody<'_> {
             None,
             plain,
         )?;
+        let contributions = Contributions::of(facts, iri);
         rows.row(
             ("Contributes to", "What it helps achieve."),
             outcomes(facts, iri),
@@ -229,8 +202,9 @@ impl StoryBody<'_> {
             |outcome| {
                 let home = self.story.object.home.as_ref();
                 Note::why(
-                    home.and_then(|case| contribution(facts, outcome, case))
-                        .map(summary),
+                    contributions
+                        .to(outcome)
+                        .and_then(|contribution| contribution.words(home)),
                 )
             },
         )?;

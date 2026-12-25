@@ -1,18 +1,9 @@
 //! Authored Markdown among generated content: nothing it opens reaches what
-//! follows it, and its paragraphs are found as a reader sees them.
+//! follows it.
 use {
     super::text::fenced,
     grapharch_core::{content_blocks::LANGUAGE, markdown::options},
-    pulldown_cmark::{
-        CodeBlockKind,
-        Event,
-        LinkType,
-        OffsetIter,
-        Parser,
-        Tag,
-        TagEnd,
-    },
-    std::ops::Range,
+    pulldown_cmark::{CodeBlockKind, Event, OffsetIter, Parser, Tag},
 };
 
 /// A paragraph that shows whether what is before it has ended.
@@ -21,15 +12,6 @@ const AFTER: &str = "grapharch-after-this";
 /// Authored Markdown, without the indentation of its source.
 #[derive(Clone, Copy)]
 pub(super) struct Prose<'a>(&'a str);
-
-/// One paragraph that is in no list, quotation or other block.
-pub(super) struct Paragraph {
-    pub(super) range:    Range<usize>,
-    /// What a reader sees, without markup.
-    pub(super) words:    String,
-    /// Its source, in which each link states its own destination.
-    pub(super) markdown: String,
-}
 
 impl<'a> Prose<'a> {
     pub(super) fn new(text: &'a str) -> Self { Self(text) }
@@ -124,121 +106,6 @@ impl<'a> Prose<'a> {
         .find(|(open, _)| start.starts_with(open))
         .map(|(_, end)| (*end).to_owned())
     }
-
-    /// The paragraphs that are in no other block.
-    pub(super) fn paragraphs(self) -> Vec<Paragraph> {
-        let mut paragraphs = Vec::new(); // bounded: one text.
-        let mut depth = 0_usize;
-        let mut reading: Option<Reading> = None;
-        for (event, range) in Self::events(self.0) {
-            match &event {
-                Event::Start(tag) => {
-                    if depth == 0 && matches!(tag, Tag::Paragraph) {
-                        reading = Some(Reading::default());
-                    }
-                    depth += 1;
-                },
-                Event::End(_) => depth = depth.saturating_sub(1),
-                _ => {},
-            }
-            let Some(paragraph) = &mut reading else {
-                continue
-            };
-            if matches!(event, Event::End(TagEnd::Paragraph)) {
-                paragraphs.extend(
-                    reading
-                        .take()
-                        .map(|reading| reading.paragraph(self.0, range)),
-                );
-            } else {
-                paragraph.event(self.0, event, range);
-            }
-        }
-        paragraphs
-    }
-}
-
-/// A paragraph while its events are read.
-#[derive(Default)]
-struct Reading {
-    words: String,
-    // bounded: the links of one paragraph.
-    links: Vec<(Range<usize>, String)>,
-}
-
-impl Reading {
-    fn event(&mut self, text: &str, event: Event<'_>, range: Range<usize>) {
-        match event {
-            Event::Text(part) | Event::Code(part) => self.words.push_str(&part),
-            Event::SoftBreak | Event::HardBreak => self.words.push(' '),
-            // The definition of a link is elsewhere in the text.
-            Event::Start(Tag::Link {
-                link_type:
-                    LinkType::Reference | LinkType::Collapsed | LinkType::Shortcut,
-                dest_url,
-                title,
-                ..
-            }) => {
-                let label = Self::label(&text[range.clone()]);
-                let mut link = format!(
-                    "[{label}](<{}>",
-                    dest_url.replace('<', "%3C").replace('>', "%3E")
-                );
-                if !title.is_empty() {
-                    link.push_str(&format!(
-                        " \"{}\"",
-                        title.replace('\\', "\\\\").replace('"', "\\\"")
-                    ));
-                }
-                link.push(')');
-                self.links.push((range, link));
-            },
-            _ => {},
-        }
-    }
-
-    /// What is in the first brackets of a link.
-    fn label(link: &str) -> &str {
-        let mut depth = 0_usize;
-        let mut escaped = false;
-        for (at, c) in link.char_indices() {
-            match c {
-                _ if escaped => {
-                    escaped = false;
-                    continue;
-                },
-                '\\' => escaped = true,
-                '[' => depth += 1,
-                ']' => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        return &link[1..at];
-                    }
-                },
-                _ => {},
-            }
-        }
-        link
-    }
-
-    fn paragraph(self, text: &str, range: Range<usize>) -> Paragraph {
-        let mut markdown = text[range.clone()].to_owned();
-        for (link, inline) in self.links.into_iter().rev() {
-            markdown.replace_range(
-                link.start - range.start..link.end - range.start,
-                &inline,
-            );
-        }
-        Paragraph {
-            range,
-            words: self
-                .words
-                .split_whitespace()
-                .collect::<Vec<_>>() // bounded: one paragraph.
-                .join(" "),
-            markdown: markdown.trim().to_owned(),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -279,38 +146,6 @@ mod tests {
         assert_eq!(
             Prose::new("```grapharch-content\n{}\n```").closed(),
             "```json\n{}\n```"
-        );
-    }
-
-    #[test]
-    fn a_paragraph_ends_where_a_reader_sees_it_end() {
-        let words = |text: &str| -> Vec<String> {
-            Prose::new(text)
-                .paragraphs()
-                .into_iter()
-                .map(|paragraph| paragraph.words)
-                .collect()
-        };
-        assert_eq!(
-            words("One *a* `b_c` \\_d\ne.\n```sh\nx\n\ny\n```\nTwo."),
-            ["One a b_c _d e.", "Two."]
-        );
-        assert_eq!(words("One.\n<!-- a\n\nb -->\n\nTwo."), [
-            "One.", "Two."
-        ]);
-        assert!(words("One\n---\n\n- a\n\n  b\n\n> c").is_empty());
-    }
-
-    #[test]
-    fn a_link_keeps_the_destination_that_is_defined_elsewhere() {
-        let text = "See [the *tides*][t], [t] and [a](b.md).\n\n[t]: \
-                    <https://tides.example/a b> \"High \\\"water\\\"\"";
-        let paragraph = Prose::new(text).paragraphs().remove(0);
-        assert_eq!(
-            paragraph.markdown,
-            "See [the *tides*](<https://tides.example/a b> \"High \
-             \\\"water\\\"\"), [t](<https://tides.example/a b> \"High \
-             \\\"water\\\"\") and [a](b.md)."
         );
     }
 }
