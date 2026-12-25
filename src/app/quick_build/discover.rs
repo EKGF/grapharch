@@ -1,20 +1,31 @@
 use {
-    super::{configuration::ConfigurationFile, overlay::SiteOverlay},
+    super::{
+        configuration::ConfigurationFile,
+        definitions::PublicationDefinitions,
+        overlay::SiteOverlay,
+    },
     anyhow::{Result, ensure},
     grapharch_core::{
         repository::resources::Document,
-        source_walk::{SourceBudget, SourceWalk},
+        source_walk::{
+            LeftOutSources,
+            SourceBudget,
+            SourceSelection,
+            SourceWalk,
+        },
     },
     std::path::{Path, PathBuf},
 };
 
 pub(super) struct Inventory {
-    pub root:   PathBuf,
-    pub files:  Vec<PathBuf>,
-    pub mkdocs: Option<PathBuf>,
-    pub mdbook: Option<PathBuf>,
+    pub root:     PathBuf,
+    pub files:    Vec<PathBuf>,
+    pub mkdocs:   Option<PathBuf>,
+    pub mdbook:   Option<PathBuf>,
     /// Python sources are collected as code: the root has a pyproject.toml.
-    pub python: bool,
+    pub python:   bool,
+    /// The files that discovery had no room for.
+    pub left_out: Option<LeftOutSources>,
 }
 impl Inventory {
     pub async fn read(
@@ -32,11 +43,12 @@ impl Inventory {
                 source.display()
             );
             return Ok(Self {
-                root:   source.parent().unwrap().to_owned(),
-                files:  vec![source.to_owned()],
-                mkdocs: None,
-                mdbook: None,
-                python: false,
+                root:     source.parent().unwrap().to_owned(),
+                files:    vec![source.to_owned()],
+                mkdocs:   None,
+                mdbook:   None,
+                python:   false,
+                left_out: None,
             });
         }
         ensure!(
@@ -72,6 +84,7 @@ impl Inventory {
                 mkdocs,
                 mdbook: None,
                 python: false,
+                left_out: None,
             });
         }
         let book = source.join("book.toml");
@@ -89,11 +102,12 @@ impl Inventory {
                     "book.toml must be a regular file"
                 );
                 return Ok(Self {
-                    root:   source.to_owned(),
-                    files:  Vec::new(),
-                    mkdocs: None,
-                    mdbook: Some(book),
-                    python: false,
+                    root:     source.to_owned(),
+                    files:    Vec::new(),
+                    mkdocs:   None,
+                    mdbook:   Some(book),
+                    python:   false,
+                    left_out: None,
                 });
             },
             Err(error)
@@ -111,17 +125,18 @@ impl Inventory {
                 "a Docusaurus project cannot use ga:SiteOverlay; configure a \
                  ga:Project"
             );
-            let files = SourceWalk::new(&docs, |path| {
-                path.extension()
-                    .is_some_and(|ext| ext == "md" || ext == "mdx") ||
-                    grapharch_collectors_image::LocalImageFile::supported(
-                        path,
-                    )
-            })
-            .skipping(excluded)
-            .with_budget(budget)
-            .files()
-            .await?;
+            let SourceSelection { files, left_out } =
+                SourceWalk::new(&docs, |path| {
+                    path.extension()
+                        .is_some_and(|ext| ext == "md" || ext == "mdx") ||
+                        grapharch_collectors_image::LocalImageFile::supported(
+                            path,
+                        )
+                })
+                .skipping(excluded)
+                .with_budget(budget)
+                .select()
+                .await?;
             if let Some(path) = files
                 .iter()
                 .find(|path| path.extension().is_some_and(|ext| ext == "mdx"))
@@ -137,6 +152,7 @@ impl Inventory {
                 mkdocs: None,
                 mdbook: None,
                 python: false,
+                left_out,
             });
         }
         let collect_python =
@@ -154,7 +170,7 @@ impl Inventory {
         let root = source.to_owned();
         // The overlay configures the website; it is never a page or data.
         let configuration = overlay.map(|overlay| overlay.file().to_owned());
-        let files = SourceWalk::new(source, move |path| {
+        let SourceSelection { files, left_out } = SourceWalk::new(source, move |path| {
             if configuration.as_deref() == Some(path) {
                 return false;
             }
@@ -180,7 +196,8 @@ impl Inventory {
             overlay.map(SiteOverlay::exclusions).unwrap_or_default(),
         )
         .with_budget(budget)
-        .files()
+        .with_definitions(PublicationDefinitions)
+        .select()
         .await?;
         Ok(Self {
             root: source.to_owned(),
@@ -188,6 +205,7 @@ impl Inventory {
             mkdocs: None,
             mdbook: None,
             python: collect_python,
+            left_out,
         })
     }
 }

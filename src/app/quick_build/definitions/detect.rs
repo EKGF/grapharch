@@ -2,10 +2,12 @@
 //! a resource with a GraphArch publication class, wherever it lives.
 use {
     anyhow::{Context, Result, ensure},
+    async_trait::async_trait,
     grapharch_core::{
         MAX_RDF_BYTES,
         namespace::{RDF_TYPE, term},
         rdf_codec::{Head, QuadReader, ReadBounds, SourceSyntax},
+        source_walk::SiteDefinitions,
     },
     oxrdf::{NamedNode, Term},
     std::{
@@ -58,23 +60,13 @@ impl DefinitionFiles {
             .iter()
             .filter(|path| super::super::discover::rdf(path))
         {
-            // Too large to configure anything; as content it is reported
-            // with an rdf-file-too-large issue.
-            if async_fs_io::metadata(path).await?.len() > MAX_RDF_BYTES {
-                continue;
-            }
-            let bytes = async_fs_io::read_bounded(path, MAX_RDF_BYTES as usize)
-                .await
-                .with_context(|| format!("read {}", path.display()))?;
-            ensure!(
-                bytes.len() as u64 <= MAX_RDF_BYTES,
-                "RDF file exceeds the byte budget: {}",
-                path.display()
-            );
-            let path = path.clone();
-            if let Some(projects) = scan(&path, &bytes).await? {
-                let relative = grapharch_core::page::source_path(root, &path)?;
-                found.push(DefinitionFile { path, relative, projects });
+            if let Some(projects) = declared(path).await? {
+                let relative = grapharch_core::page::source_path(root, path)?;
+                found.push(DefinitionFile {
+                    path: path.clone(),
+                    relative,
+                    projects,
+                });
             }
         }
         Ok(Self(found))
@@ -91,6 +83,38 @@ impl DefinitionFiles {
     pub(in crate::app::quick_build) fn contains(&self, path: &Path) -> bool {
         self.0.iter().any(|file| file.path == path)
     }
+}
+
+/// The definitions files of a source tree, for its discovery.
+pub(in crate::app::quick_build) struct PublicationDefinitions;
+
+#[async_trait]
+impl SiteDefinitions for PublicationDefinitions {
+    async fn contains(&self, path: &Path) -> Result<bool> {
+        Ok(
+            super::super::discover::rdf(path) &&
+                declared(path).await?.is_some(),
+        )
+    }
+}
+
+/// The projects the RDF file at `path` declares, or `None` when it
+/// configures nothing.
+async fn declared(path: &Path) -> Result<Option<BTreeSet<NamedNode>>> {
+    // Too large to configure anything; as content it is reported with an
+    // rdf-file-too-large issue.
+    if async_fs_io::metadata(path).await?.len() > MAX_RDF_BYTES {
+        return Ok(None);
+    }
+    let bytes = async_fs_io::read_bounded(path, MAX_RDF_BYTES as usize)
+        .await
+        .with_context(|| format!("read {}", path.display()))?;
+    ensure!(
+        bytes.len() as u64 <= MAX_RDF_BYTES,
+        "RDF file exceeds the byte budget: {}",
+        path.display()
+    );
+    scan(path, &bytes).await
 }
 
 /// The projects a definitions file declares, or `None` for a file that

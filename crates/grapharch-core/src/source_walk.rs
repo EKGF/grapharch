@@ -2,16 +2,20 @@
 //!
 //! Discovery honours the ignore files a repository already maintains, with or
 //! without a `.git` directory, skips agent instructions, planning notes and
-//! test fixtures by default, and stops at a typed, configurable source budget
-//! instead of a fixed cap.
+//! test fixtures by default, and selects a typed, configurable number of
+//! sources. It reports those beyond that number instead of failing.
 mod budget;
 mod defaults;
 mod fingerprint;
+mod left_out;
+mod selection;
 mod walker;
 
 pub use {
     budget::SourceBudget,
     fingerprint::SourceFingerprint,
+    left_out::{LeftOutReport, LeftOutSources},
+    selection::{EverySource, SiteDefinitions, SourceSelection},
     walker::SourceWalk,
 };
 

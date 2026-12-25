@@ -209,7 +209,9 @@ No publishing authority, approval status, release date, or license is assumed.
 
 Discovery is deterministic and selects at most 16,384 source files by default;
 `--max-sources` (or `ga:maxDiscoveredSources` on a configured project) changes
-that bound, and exceeding it fails the build with an error that names it.
+that bound. The files beyond it are left out and reported as one quality issue:
+the files that define the website and those of its root folder are kept first,
+then the others in path order.
 Hidden directories, underscore-prefixed entries, `node_modules`, `target`,
 `dist`, `build`, `output`, `vendor`, `venv`, and the selected output directory
 are excluded. Symlinks are rejected. Large repositories should select

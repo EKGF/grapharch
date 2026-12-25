@@ -186,6 +186,9 @@ pub(super) async fn plain(
                 }));
             }
         }
+        if let Some(left_out) = &inventory.left_out {
+            inputs.push(Arc::new(left_out.clone().report(&project)));
+        }
         inputs.extend(use_cases.collectors(&inventory.root, &project).await?);
         inputs.extend(extra);
         collect_all(inputs, &writer, 4).await?;

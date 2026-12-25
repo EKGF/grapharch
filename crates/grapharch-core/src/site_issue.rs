@@ -248,9 +248,9 @@ impl SiteIssue {
                  ga:excludeSourcePath or ga:excludeSourcePattern"
             },
             Self::OmittedPages { .. } => {
-                "Leave pages out with ga:excludeSourcePath or \
-                 ga:excludeSourcePattern, or publish parts of the repository \
-                 as websites of their own"
+                "Leave pages out with a .grapharchignore file, \
+                 ga:excludeSourcePath or ga:excludeSourcePattern, or publish \
+                 parts of the repository as websites of their own"
             },
             Self::GroupedPdfFailed { .. } => {
                 "Group fewer ontologies with ga:pdfGranularity or \

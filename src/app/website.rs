@@ -273,8 +273,9 @@ pub(crate) async fn collect_with_configuration(
             }),
         );
         let shows_data = omitted.shows(&ChapterIri::data());
+        let mut left_out = Vec::new(); // bounded: one per discovery.
         let data = if shows_data || omitted.shows(&ChapterIri::use_cases()) {
-            let sources = pages::SitePages {
+            let (sources, reports) = pages::SitePages {
                 source:          &source,
                 repository:      configuration.repository.as_deref(),
                 mkdocs_metadata: configuration.mkdocs_metadata,
@@ -284,6 +285,7 @@ pub(crate) async fn collect_with_configuration(
             }
             .data_sources(&view, project, configuration.data_root)
             .await?;
+            left_out = reports;
             Some(
                 if shows_data {
                     sources
@@ -343,15 +345,20 @@ pub(crate) async fn collect_with_configuration(
                 work.push(scan.provenance);
             }
         }
-        for path in grapharch_core::source_walk::SourceWalk::new(
+        let apis = grapharch_core::source_walk::SourceWalk::new(
             &source,
             grapharch_collectors_data::api::supported,
         )
         .configured(&view, &project_id)
         .await?
-        .files()
-        .await?
-        {
+        .select()
+        .await?;
+        left_out
+            .extend(apis.left_out.map(|sources| sources.report(&project_id)));
+        for report in left_out {
+            work.push(Arc::new(report));
+        }
+        for path in apis.files {
             work.push(Arc::new(
                 grapharch_collectors_data::api::ApiFile::new(
                     &project_id,

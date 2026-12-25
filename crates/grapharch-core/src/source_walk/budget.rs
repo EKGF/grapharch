@@ -8,8 +8,8 @@ use {
 /// Project property that raises or lowers the discovery budget.
 pub(crate) const SETTING: &str = "maxDiscoveredSources";
 
-/// The most sources one discovery selects before failing with an error that
-/// names [`SETTING`]. Paths are retained sorted, so the budget bounds memory.
+/// The most sources one discovery selects; it reports the others. Paths are
+/// retained sorted, so the budget bounds memory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SourceBudget(usize);
 
@@ -44,16 +44,17 @@ impl SourceBudget {
         }
     }
 
-    /// Reject one more source beyond the budget, naming the setting.
-    pub(crate) fn admit(self, selected: usize, root: &str) -> Result<()> {
-        ensure!(
-            selected < self.0,
-            "source discovery in {root} exceeds {} sources; raise \
-             ga:{SETTING} on the project (or --max-sources for grapharch \
-             build), or exclude paths with ga:excludeSourcePattern",
+    /// The number of sources.
+    pub(crate) fn sources(self) -> usize { self.0 }
+
+    /// More sources beneath `root` define the website than may be selected.
+    pub(super) fn exceeded(self, root: &str) -> anyhow::Error {
+        anyhow::anyhow!(
+            "more than {} sources in {root} define the website, and none of \
+             them can be left out; raise ga:{SETTING} on the project (or \
+             --max-sources for grapharch build)",
             self.0
-        );
-        Ok(())
+        )
     }
 }
 

@@ -441,8 +441,9 @@ directory such as `docs/process/build/` is never treated as build output. Bring 
 An inclusion overrides only the defaults; ignore files and authored exclusions
 still apply. A page that explicit navigation names (MkDocs `nav`, `SUMMARY.md`,
 `.pages`) is always collected, even where a default exclusion would skip it. Discovery selects at most 16,384 sources. Raise or lower that with
-`ga:maxDiscoveredSources` (`--max-sources` for `grapharch build`); exceeding it
-fails with an error that names the setting.
+`ga:maxDiscoveredSources` (`--max-sources` for `grapharch build`); the
+files beyond it are left out and reported as one `too-many-source-files`
+[quality issue](build-policy.md).
 
 ### Repository metadata
 
