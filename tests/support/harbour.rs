@@ -140,6 +140,7 @@ fn project(places: [&str; 4]) -> String {
 }
 
 /// Four targets beside each other.
+#[allow(dead_code, reason = "not every test that uses this project")]
 pub fn separate() -> String {
     project(["website", "specification", "pdf", "rdf"])
 }

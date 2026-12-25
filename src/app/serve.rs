@@ -1,7 +1,10 @@
 //! `grapharch serve`: the build behind a local preview
 //! server.
 use {
-    super::quick_build::{BuildOptions, BuildRequest},
+    super::{
+        gallery::GalleryMemory,
+        quick_build::{BuildOptions, BuildRequest},
+    },
     anyhow::{Context, Result, bail},
     clap::Args,
     grapharch_core::build_policy::BuildPolicy,
@@ -42,12 +45,8 @@ impl ServeRequest {
         let source = async_fs_io::canonicalize(&self.source)
             .await
             .with_context(|| self.source.display().to_string())?;
-        let builder = SourceSite {
-            source: source.clone(),
-            options: self.options.clone(),
-            policy,
-            shown: Mutex::default(),
-        };
+        let builder =
+            SourceSite::new(source.clone(), self.options.clone(), policy);
         Preview::new(builder, source, PreviewOptions {
             port:  self.port,
             watch: !self.no_watch,
@@ -66,6 +65,25 @@ struct SourceSite {
     /// The declared targets of the site being served.
     // bounded: the declared targets.
     shown: Mutex<BTreeSet<NamedNode>>,
+}
+
+impl SourceSite {
+    /// The site of `source`, which keeps what one build can use of the last.
+    fn new(
+        source: PathBuf,
+        options: BuildOptions,
+        policy: BuildPolicy,
+    ) -> Self {
+        Self {
+            source,
+            options: BuildOptions {
+                gallery: GalleryMemory::preview(),
+                ..options
+            },
+            policy,
+            shown: Mutex::default(),
+        }
+    }
 }
 
 impl SiteBuilder for SourceSite {
@@ -91,3 +109,7 @@ impl SiteBuilder for SourceSite {
         Ok(site.home().to_owned())
     }
 }
+
+#[cfg(test)]
+#[path = "serve_tests.rs"]
+mod tests;

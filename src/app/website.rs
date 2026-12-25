@@ -11,6 +11,7 @@ mod navigation;
 mod page_room;
 pub(crate) use bindings::{bind, document, place};
 use {
+    super::gallery::GalleryMemory,
     anyhow::{Result, ensure},
     custom_chapters::CustomChapters,
     data_chapter::DataChapter,
@@ -95,6 +96,7 @@ pub async fn collect_from_forge(
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
             omitted:      &[],
+            gallery:      GalleryMemory::default(),
         },
     )
     .await
@@ -124,6 +126,7 @@ pub async fn collect_with_asset_factory(
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
             omitted:      &[],
+            gallery:      GalleryMemory::default(),
         },
     )
     .await
@@ -139,6 +142,8 @@ pub(crate) struct WebsiteBuildOptions<'a> {
     pub pdfs:         Pdfs,
     /// Ontology specification targets left out of the website.
     pub omitted:      &'a [NamedNode],
+    /// The showcases that a preview kept from its last build.
+    pub gallery:      GalleryMemory,
 }
 
 pub(crate) async fn collect_with_access(
@@ -172,6 +177,7 @@ pub(crate) async fn collect_with_access(
             max_prefixes:     options.max_prefixes,
             pdfs:             options.pdfs,
             omitted:          options.omitted,
+            gallery:          options.gallery,
         },
     )
     .await
@@ -197,6 +203,8 @@ pub(crate) struct SourceConfiguration<'a> {
     pub pdfs:             Pdfs,
     /// Ontology specification targets left out of the website.
     pub omitted:          &'a [NamedNode],
+    /// The showcases that a preview kept from its last build.
+    pub gallery:          GalleryMemory,
     pub collector:        Arc<dyn Collector>,
     pub data_root:        DataRoot,
     pub mkdocs_metadata:  bool,
@@ -541,7 +549,14 @@ pub(crate) async fn collect_with_configuration(
             };
             let root =
                 async_fs_io::canonicalize(source.join(path.value())).await?;
-            super::gallery::collect(&root, &dataset, &writer, project).await?;
+            super::gallery::collect(
+                &root,
+                &dataset,
+                &writer,
+                project,
+                &configuration.gallery,
+            )
+            .await?;
         }
         document(&dataset, &writer, project, target).await?;
         if let Some(pages) = &mut rdf_pages {
