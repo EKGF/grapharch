@@ -627,15 +627,31 @@ async fn unrelated_project_collection_does_not_block_reasoning()
     Ok(())
 }
 
+/// The tuples a scan finds, after checking that the query finds the same in
+/// the same order.
 async fn matches(
     round: &Round,
     pattern: [Option<Term>; 3],
 ) -> anyhow::Result<Vec<[Term; 3]>> {
-    let mut rows = round.scan(pattern).await?;
-    let mut found = Vec::new(); // bounded: the test's tuples.
-    while let Some(row) = rows.next().await? {
-        found.push(row);
+    let queried = Round::new(
+        round.dataset.answering_by_query(),
+        round.graph.clone(),
+        round.watermark,
+        round.inferred_only,
+        round.cancellation.clone(),
+    );
+    // The second scan of a round is answered from its memory.
+    let mut found = [const { Vec::new() }; 3]; // bounded: the test's tuples.
+    let rounds = [round, round, &queried];
+    for (round, found) in rounds.into_iter().zip(&mut found) {
+        let mut rows = round.scan(pattern.clone()).await?;
+        while let Some(row) = rows.next().await? {
+            found.push(row);
+        }
     }
+    let [found, again, by_query] = found;
+    assert_eq!(found, by_query);
+    assert_eq!(found, again);
     Ok(found)
 }
 
