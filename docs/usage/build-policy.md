@@ -115,6 +115,7 @@ or subject and the limit; the rest of the file and of the site is published.
 | `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 16 MiB of Typst source, because compiling more takes too much memory | The pages, without a PDF and without links to one |
 | `references-not-recorded` (a `warning`) | `references.nq` records at most 131,072 references of a website | Every page and every link; the other links have no record, and a broken one is still reported |
 | `search-pages-over-budget` | The search index holds at most 10,000 pages | Every page; search leaves out the pages of parts first, such as the stories of a use case, and still finds what they are parts of |
+| `too-many-source-files` | Discovery selects at most 16,384 source files, or the number `--max-sources` or `ga:maxDiscoveredSources` gives | The files that define the website, the files of the root folder, and the others that come first in path order; the issue counts the files left out and names the directories with most of them |
 | `website-too-many-pages` | A website has at most 16,384 authored pages and 34,816 pages in all | The pages of the root folder, and the others that come first in path order; the issue names the first page left out and counts them all |
 | `search-text-over-budget` | The search index holds at most 32 MiB | Every page; search finds the pages whose text does not fit by their title only |
 

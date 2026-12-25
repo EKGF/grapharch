@@ -1,6 +1,16 @@
 //! A streaming walk over one source root with every exclusion layer applied.
 use {
-    super::{budget::SourceBudget, defaults::DefaultExclusions},
+    super::{
+        budget::SourceBudget,
+        defaults::DefaultExclusions,
+        selection::{
+            Candidate,
+            Elsewhere,
+            Selecting,
+            SiteDefinitions,
+            SourceSelection,
+        },
+    },
     crate::{
         source_discovery::exclusions::{
             EntryKind,
@@ -11,13 +21,19 @@ use {
     },
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
-    std::path::{Component, Path, PathBuf},
+    std::{
+        path::{Component, Path, PathBuf},
+        sync::Arc,
+    },
+    tokio::sync::mpsc,
 };
 
 /// Project property whose globs bring default-excluded paths back.
 pub(crate) const INCLUDE_SETTING: &str = "includeSourcePattern";
 /// Most inclusion patterns a project may declare.
 const MAX_INCLUSIONS: usize = 64;
+/// Most files found but not yet selected or left out.
+const WAITING: usize = 1024;
 /// Most navigation entries honoured as explicit inclusions.
 const MAX_NAVIGATED: usize = 4096;
 /// An ignore file in Git syntax that applies only to GraphArch discovery.
@@ -35,14 +51,15 @@ type Accept = dyn Fn(&Path) -> bool + Send + Sync;
 /// [`DefaultExclusions`] unless an inclusion pattern matches. Symbolic links
 /// are never followed.
 pub struct SourceWalk {
-    root:       PathBuf,
-    accept:     Box<Accept>,
-    skip:       Option<PathBuf>,
-    authored:   SourceExclusions,
-    inclusions: Vec<SourcePattern>, // bounded: MAX_INCLUSIONS.
+    root:        PathBuf,
+    accept:      Box<Accept>,
+    skip:        Option<PathBuf>,
+    authored:    SourceExclusions,
+    inclusions:  Vec<SourcePattern>, // bounded: MAX_INCLUSIONS.
     /// Paths an explicit navigation entry names; they win over defaults.
-    navigated:  std::collections::BTreeSet<String>, // bounded: MAX_NAVIGATED.
-    budget:     SourceBudget,
+    navigated:   std::collections::BTreeSet<String>, // bounded: MAX_NAVIGATED.
+    budget:      SourceBudget,
+    definitions: Arc<dyn SiteDefinitions>,
 }
 
 impl SourceWalk {
@@ -51,13 +68,14 @@ impl SourceWalk {
         accept: impl Fn(&Path) -> bool + Send + Sync + 'static,
     ) -> Self {
         Self {
-            root:       root.to_owned(),
-            accept:     Box::new(accept),
-            skip:       None,
-            authored:   SourceExclusions::default(),
-            inclusions: Vec::new(),
-            navigated:  std::collections::BTreeSet::new(),
-            budget:     SourceBudget::DEFAULT,
+            root:        root.to_owned(),
+            accept:      Box::new(accept),
+            skip:        None,
+            authored:    SourceExclusions::default(),
+            inclusions:  Vec::new(),
+            navigated:   std::collections::BTreeSet::new(),
+            budget:      SourceBudget::DEFAULT,
+            definitions: Arc::new(Elsewhere),
         }
     }
 
@@ -69,6 +87,15 @@ impl SourceWalk {
 
     pub fn with_budget(mut self, budget: SourceBudget) -> Self {
         self.budget = budget;
+        self
+    }
+
+    /// The sources that are never left out.
+    pub fn with_definitions(
+        mut self,
+        definitions: impl SiteDefinitions + 'static,
+    ) -> Self {
+        self.definitions = Arc::new(definitions);
         self
     }
 
@@ -127,12 +154,23 @@ impl SourceWalk {
         self
     }
 
-    /// The selected files, sorted.
-    pub async fn files(self) -> Result<Vec<PathBuf>> {
-        tokio::task::spawn_blocking(move || self.walk()).await?
+    /// The files to collect, and how many the budget leaves out.
+    pub async fn select(self) -> Result<SourceSelection> {
+        let (found, mut candidates) = mpsc::channel(WAITING);
+        let definitions = self.definitions.clone();
+        let root = self.root.display().to_string();
+        let mut selecting =
+            Selecting::new(self.budget, &root, definitions.as_ref());
+        let walk = tokio::task::spawn_blocking(move || self.walk(&found));
+        while let Some(candidate) = candidates.recv().await {
+            selecting.offer(candidate).await?;
+        }
+        walk.await??;
+        Ok(selecting.finish())
     }
 
-    fn walk(self) -> Result<Vec<PathBuf>> {
+    /// Send every accepted file to `found`, in path order.
+    fn walk(self, found: &mpsc::Sender<Candidate>) -> Result<()> {
         let defaults = DefaultExclusions::new()?;
         let mut builder = ignore::WalkBuilder::new(&self.root);
         builder
@@ -171,8 +209,6 @@ impl SourceWalk {
                     directory_defaults.excludes(&relative, EntryKind::Directory)
                 }))
         });
-        let label = self.root.display().to_string();
-        let mut files = Vec::new(); // bounded: the source budget.
         for entry in builder.build() {
             let entry = entry?;
             let Some(kind) = entry.file_type() else {
@@ -187,18 +223,25 @@ impl SourceWalk {
                     entry.path().display()
                 )
             };
+            let named = self.navigated.contains(&relative);
             if defaults.excludes(&relative, EntryKind::File) &&
-                !self.navigated.contains(&relative) &&
+                !named &&
                 !self.inclusions.iter().any(|pattern| {
                     pattern.matches(&relative, EntryKind::File)
                 })
             {
                 continue;
             }
-            self.budget.admit(files.len(), &label)?;
-            files.push(entry.into_path());
+            let path = entry.into_path();
+            if found
+                .blocking_send(Candidate { path, relative, named })
+                .is_err()
+            {
+                // The selection failed and says why.
+                break;
+            }
         }
-        Ok(files)
+        Ok(())
     }
 }
 

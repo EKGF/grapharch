@@ -400,8 +400,11 @@ async fn discover(root: &Path) -> Result<Vec<PathBuf>> {
         grapharch_collectors_git::git::rdf_source,
     )
     .with_budget(grapharch_core::source_walk::SourceBudget::try_new(4096)?)
-    .files()
-    .await?;
+    // The ontologies of a family are resolved as one whole.
+    .with_definitions(grapharch_core::source_walk::EverySource)
+    .select()
+    .await?
+    .files;
     ensure!(
         !files.is_empty(),
         "family source contains no supported RDF files"

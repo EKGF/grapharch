@@ -36,6 +36,7 @@ impl UseCaseFiles {
             mkdocs: inventory.mkdocs.clone(),
             mdbook: inventory.mdbook.clone(),
             python: inventory.python,
+            left_out: inventory.left_out.clone(),
         };
         Ok((Self(sources), rest))
     }

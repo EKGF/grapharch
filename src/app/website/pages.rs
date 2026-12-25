@@ -22,7 +22,7 @@ use {
             RepositoryPath,
             {self},
         },
-        source_walk::SourceWalk,
+        source_walk::{LeftOutReport, SourceWalk},
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
@@ -79,23 +79,28 @@ impl SitePages<'_> {
         view: &RevisionView,
         project: &str,
         root: super::DataRoot,
-    ) -> Result<DataSources> {
+    ) -> Result<(DataSources, Vec<LeftOutReport>)> {
         let project = NamedNode::new(project)?;
         let content =
             discovery::content_root(self.source, view, &project).await?;
-        let mut paths =
+        let discovered =
             discovery::discover(self.source, view, &project).await?;
         // Query files are no pages; a use case takes the ones it names.
-        paths.extend(
-            SourceWalk::new(
-                self.source,
-                grapharch_collectors_use_cases::companion,
-            )
-            .configured(view, &project)
-            .await?
-            .files()
-            .await?,
-        );
+        let queries = SourceWalk::new(
+            self.source,
+            grapharch_collectors_use_cases::companion,
+        )
+        .configured(view, &project)
+        .await?
+        .select()
+        .await?;
+        let left_out = [discovered.left_out, queries.left_out]
+            .into_iter()
+            .flatten()
+            .map(|sources| sources.report(&project))
+            .collect(); // bounded: two.
+        let mut paths = discovered.files;
+        paths.extend(queries.files);
         paths.retain(|path| {
             root == super::DataRoot::SourceTree || path.starts_with(&content)
         });
@@ -103,8 +108,10 @@ impl SitePages<'_> {
         let configured =
             ConfiguredSpecifications::from_view(view.dataset(), view, &project)
                 .await?;
-        DataSources::configured(self.source, paths, self.skip, &configured)
-            .await
+        let sources =
+            DataSources::configured(self.source, paths, self.skip, &configured)
+                .await?;
+        Ok((sources, left_out))
     }
 
     /// One collector per discovered page or asset, plus the blob provenance of
@@ -132,7 +139,8 @@ impl SitePages<'_> {
             )
             .await?;
         let home = Self::home(view, &project_id).await?;
-        let paths = discovery::discover(&content, view, &project_id).await?;
+        let discovered =
+            discovery::discover(&content, view, &project_id).await?;
         // bounded: the discovery source budget, each source with at most one
         // provenance record.
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
@@ -141,7 +149,13 @@ impl SitePages<'_> {
         {
             work.push(Arc::new(checkout));
         }
-        for path in paths {
+        // The Data chapter reads the same files, and reports those left out.
+        if self.data.is_none() &&
+            let Some(sources) = discovered.left_out
+        {
+            work.push(Arc::new(sources.report(&project_id)));
+        }
+        for path in discovered.files {
             if self.skip == Some(path.as_path()) ||
                 self.data.is_some_and(|data| data.contains(&path))
             {

@@ -113,14 +113,86 @@ async fn archive_copies_build_with_manifest_identity_and_no_meta_files()
 }
 
 #[tokio::test]
-async fn the_source_budget_is_configurable_and_named_in_its_error() -> Result<()>
+async fn sources_beyond_the_budget_are_left_out_and_reported() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    for path in ["README.md", "docs/one.md", "docs/two.md", "late/three.md"] {
+        let path = source.join(path);
+        std::fs::create_dir_all(path.parent().expect("a folder"))?;
+        std::fs::write(path, "# Quay\n\nMoor here.\n")?;
+    }
+    let build = async |arguments: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_grapharch"))
+            .args(["build", "--offline", "--max-sources", "2"])
+            .args(arguments)
+            .arg(&source)
+            .arg("--output")
+            .arg(root.path().join(format!("output-{}", arguments.len())))
+            .output()
+            .await
+    };
+    let result = build(&[]).await?;
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{stderr}");
+    for part in [
+        "too-many-source-files",
+        "2 more are left out",
+        "docs/two.md",
+        "docs/ (1), late/ (1)",
+        ".grapharchignore",
+        "--max-sources",
+    ] {
+        assert!(stderr.contains(part), "{part}: {stderr}");
+    }
+    let site = root.path().join("output-0/site");
+    assert!(site.join("index.html").exists());
+    assert!(site.join("docs/one/index.html").exists());
+    assert!(!site.join("docs/two/index.html").exists());
+    let report = std::fs::read_to_string(site.join("quality-issues.html"))?;
+    assert!(report.contains("docs/two.md"));
+    let strict = build(&["--strict"]).await?;
+    assert!(!strict.status.success());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_configured_website_reports_the_sources_it_leaves_out() -> Result<()>
 {
     let root = tempfile::tempdir()?;
-    archive_copy(root.path());
-    let result = build(root.path(), &["--max-sources", "1"]).await?;
-    assert!(!result.status.success());
+    let source = root.path().join("source");
+    write(
+        &source,
+        "grapharch.ttl",
+        "@prefix ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: \
+         <http://purl.org/dc/terms/> . <urn:project> a ga:Project ; dct:title \
+         \"Harbour\" ; ga:maxDiscoveredSources 3 ; ga:scope <urn:scope> ; \
+         ga:target <urn:site> . <urn:scope> a ga:Scope . <urn:profile> a \
+         ga:Profile . <urn:site> a ga:Target ; dct:title \"Harbour\" ; \
+         ga:scope <urn:scope> ; ga:profile <urn:profile> ; ga:renderer \
+         ga:WebsiteRenderer ; ga:destination \"site\" .",
+    );
+    for path in ["index.md", "docs/one.md", "docs/two.md", "late/three.md"] {
+        write(&source, path, "# Quay\n\nMoor here.\n");
+    }
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline"])
+        .arg(&source)
+        .arg("--output")
+        .arg(root.path().join("output"))
+        .output()
+        .await?;
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(stderr.contains("--max-sources"), "{stderr}");
+    assert!(result.status.success(), "{stderr}");
+    assert_eq!(
+        stderr.matches("too-many-source-files").count(),
+        1,
+        "{stderr}"
+    );
+    assert!(stderr.contains("2 more are left out"), "{stderr}");
+    let site = root.path().join("output/site");
+    assert!(site.join("index.html").exists());
+    assert!(site.join("docs/one/index.html").exists());
+    assert!(!site.join("docs/two/index.html").exists());
     Ok(())
 }
 

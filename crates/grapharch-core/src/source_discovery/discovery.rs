@@ -1,7 +1,11 @@
 //! Bounded filesystem discovery with source-owned project exclusions.
 use {
     super::exclusions::SourceExclusions,
-    crate::{source_format, source_walk::SourceWalk, view::RevisionView},
+    crate::{
+        source_format,
+        source_walk::{SourceSelection, SourceWalk},
+        view::RevisionView,
+    },
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
     std::path::{Component, Path, PathBuf},
@@ -76,11 +80,11 @@ pub async fn discover(
     root: &Path,
     view: &RevisionView,
     project: &NamedNode,
-) -> Result<Vec<PathBuf>> {
+) -> Result<SourceSelection> {
     SourceWalk::new(root, website_source)
         .configured(view, project)
         .await?
-        .files()
+        .select()
         .await
 }
 

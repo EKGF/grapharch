@@ -56,7 +56,8 @@ pub struct BuildOptions {
     /// Public URL of the deployed website, ending in a slash.
     #[arg(long, value_name = "URL")]
     pub site_url:        Option<PublicationUrl>,
-    /// Most sources discovery selects before failing (default 16384).
+    /// Most sources discovery selects; the others are left out and reported
+    /// (default 16384).
     #[arg(long, value_name = "COUNT")]
     pub max_sources:     Option<u64>,
     /// Most named typed subjects the RDF reference documents; the rest are

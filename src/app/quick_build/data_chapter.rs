@@ -78,6 +78,7 @@ impl DataSources {
             mkdocs: None,
             mdbook: None,
             python: false,
+            left_out: None,
         })
         .await?;
         inventory.files.extend(collected);

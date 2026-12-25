@@ -244,8 +244,8 @@ ga:includeSourcePattern a owl:DatatypeProperty ;
 ga:maxDiscoveredSources a owl:DatatypeProperty ;
     rdfs:label "Maximum discovered sources"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The most source files automatic discovery selects for a project before the build fails with an error naming this setting."@en ;
-    dct:description "The most source files automatic discovery selects for a project before the build fails with an error naming this setting."@en ;
+    skos:definition "The most source files automatic discovery selects for a project. The others are left out and reported as one quality issue."@en ;
+    dct:description "The most source files automatic discovery selects for a project. The others are left out and reported as one quality issue."@en ;
     rdfs:domain ga:Project ;
     rdfs:range xsd:positiveInteger ;
     skos:scopeNote "The default is 16384; the accepted range is 1 to 65536. A zero-configuration build takes the same bound from --max-sources."@en .

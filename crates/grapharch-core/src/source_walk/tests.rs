@@ -1,5 +1,11 @@
 use {
-    super::{SourceBudget, SourceWalk},
+    super::{
+        EverySource,
+        SiteDefinitions,
+        SourceBudget,
+        SourceSelection,
+        SourceWalk,
+    },
     crate::source_discovery::exclusions::SourcePattern,
     std::path::Path,
 };
@@ -60,9 +66,10 @@ fn archive() -> tempfile::TempDir {
 async fn archive_copies_honour_ignore_files_and_default_exclusions() {
     let root = archive();
     let files = SourceWalk::new(root.path(), markdown)
-        .files()
+        .select()
         .await
-        .unwrap();
+        .unwrap()
+        .files;
     assert_eq!(names(root.path(), files), [
         "README.md",
         "docs/guide.md"
@@ -78,9 +85,10 @@ async fn inclusions_bring_default_exclusions_back() {
             SourcePattern::parse("tests/**").unwrap(),
         ])
         .unwrap()
-        .files()
+        .select()
         .await
-        .unwrap();
+        .unwrap()
+        .files;
     let names = names(root.path(), files);
     assert!(
         names.contains(&"crates/a/AGENTS.md".to_owned()),
@@ -92,21 +100,98 @@ async fn inclusions_bring_default_exclusions_back() {
     assert!(!names.contains(&"generated/api.md".to_owned()));
 }
 
-#[tokio::test]
-async fn the_budget_is_typed_and_names_its_setting() {
-    let root = archive();
-    let error = SourceWalk::new(root.path(), markdown)
-        .with_budget(SourceBudget::try_new(1).unwrap())
-        .files()
+/// The files whose name starts with `site` define the website.
+struct NamedSite;
+
+#[async_trait::async_trait]
+impl SiteDefinitions for NamedSite {
+    async fn contains(&self, path: &Path) -> anyhow::Result<bool> {
+        Ok(path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with("site")))
+    }
+}
+
+/// Six files, of which `zone/site.ttl` defines the website.
+fn quays() -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    for path in [
+        "a/one.md",
+        "a/two.md",
+        "b/three.md",
+        "b/four.md",
+        "zone/site.ttl",
+        "readme.md",
+    ] {
+        write(root.path(), path, "# Quay");
+    }
+    root
+}
+
+async fn selected(root: &Path, budget: u64) -> anyhow::Result<SourceSelection> {
+    SourceWalk::new(root, markdown)
+        .with_budget(SourceBudget::try_new(budget)?)
+        .with_definitions(NamedSite)
+        .select()
         .await
-        .unwrap_err()
-        .to_string();
+}
+
+#[tokio::test]
+async fn definitions_and_root_files_are_kept_before_the_others() {
+    let root = quays();
+    let selection = selected(root.path(), 4).await.unwrap();
+    assert_eq!(names(root.path(), selection.files), [
+        "a/one.md",
+        "a/two.md",
+        "readme.md",
+        "zone/site.ttl"
+    ]);
+    let left_out = selection.left_out.unwrap();
+    assert_eq!(left_out.count(), 2);
+    let text = left_out.to_string();
+    assert!(text.contains("b/four.md"), "{text}");
+    assert!(text.contains("b/ (2)"), "{text}");
+    let selection = selected(root.path(), 1).await.unwrap();
+    assert_eq!(names(root.path(), selection.files), [
+        "zone/site.ttl"
+    ]);
+    let selection = selected(root.path(), 6).await.unwrap();
+    assert_eq!(selection.files.len(), 6);
+    assert!(selection.left_out.is_none());
+}
+
+#[tokio::test]
+async fn files_that_navigation_names_are_kept() {
+    let root = quays();
+    let selection = SourceWalk::new(root.path(), markdown)
+        .with_budget(SourceBudget::try_new(1).unwrap())
+        .with_navigated(["b/three.md".to_owned()].into())
+        .select()
+        .await
+        .unwrap();
+    assert_eq!(names(root.path(), selection.files), [
+        "b/three.md"
+    ]);
+}
+
+#[tokio::test]
+async fn more_definitions_than_the_budget_are_an_error() {
+    let root = quays();
+    write(root.path(), "zone/site-two.ttl", "# Quay");
+    let error = selected(root.path(), 1).await.unwrap_err().to_string();
     assert!(
         error.contains("ga:maxDiscoveredSources"),
         "{error}"
     );
     assert!(error.contains("--max-sources"), "{error}");
     assert!(SourceBudget::try_new(0).is_err());
+    let error = SourceWalk::new(root.path(), markdown)
+        .with_budget(SourceBudget::try_new(6).unwrap())
+        .with_definitions(EverySource)
+        .select()
+        .await;
+    assert!(error.is_err());
 }
 
 #[tokio::test]
@@ -120,9 +205,10 @@ async fn large_trees_are_not_capped_at_256_sources() {
         );
     }
     let files = SourceWalk::new(root.path(), markdown)
-        .files()
+        .select()
         .await
-        .unwrap();
+        .unwrap()
+        .files;
     assert_eq!(files.len(), 600);
 }
 
@@ -137,9 +223,10 @@ async fn symbolic_links_are_not_followed() {
     )
     .unwrap();
     let files = SourceWalk::new(root.path(), markdown)
-        .files()
+        .select()
         .await
-        .unwrap();
+        .unwrap()
+        .files;
     assert_eq!(names(root.path(), files), ["README.md"]);
 }
 
@@ -159,9 +246,10 @@ async fn build_output_is_anchored_at_the_root_and_docs_named_build_stay() {
         "# Targets",
     );
     let files = SourceWalk::new(root.path(), markdown)
-        .files()
+        .select()
         .await
-        .unwrap();
+        .unwrap()
+        .files;
     assert_eq!(names(root.path(), files), [
         "docs/process/build/index.md",
         "docs/release/target/index.md"
@@ -175,9 +263,10 @@ async fn explicit_navigation_wins_over_default_exclusions() {
         .with_navigated(
             ["tests/README.md".to_owned(), "PLAN.md".to_owned()].into(),
         )
-        .files()
+        .select()
         .await
-        .unwrap();
+        .unwrap()
+        .files;
     let names = names(root.path(), files);
     assert!(
         names.contains(&"tests/README.md".to_owned()),

@@ -464,6 +464,12 @@ ga:RouteAliasInvalid a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "route-alias-invalid" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:TooManySourceFiles a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Source files left out"@en ;
+    rdfs:comment "Discovery found more source files than it selects. The files beyond that are not documented; all others are."@en ;
+    skos:notation "too-many-source-files" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:WebsiteTooManyPages a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Pages left out of the website"@en ;
     rdfs:comment "The website has more pages than it has room for. The pages beyond that are not published; all others are."@en ;
@@ -882,6 +888,7 @@ ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:ReferenceSubjectsOmitted ,
         ga:ReferencesNotRecorded ,
         ga:SearchPagesOverBudget ,
+        ga:TooManySourceFiles ,
         ga:WebsiteTooManyPages ,
         ga:SearchTextOverBudget ,
         ga:UseCasePageTooLong ,
