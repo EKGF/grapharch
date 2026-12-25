@@ -2,7 +2,7 @@
 //! as resolved chapter and section facts the chapter catalogue reads.
 use {
     super::declaration::{ChapterDeclaration, SectionDeclaration},
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_core::{
         AUTHORED_MAX_PAGES,
         dataset::identity,
