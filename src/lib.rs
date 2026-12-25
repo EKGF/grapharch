@@ -4,6 +4,4 @@
 
 pub mod app;
 pub mod cli;
-pub mod rdf_const;
 pub mod registry;
-pub mod util;

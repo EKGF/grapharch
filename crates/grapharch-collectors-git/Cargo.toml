@@ -1,6 +1,6 @@
 [package]
-name = "grapharch-collector-scanner"
-description = "GraphArch repository scanner: Git discovery and provenance, configured Git dependencies, umbrella sources and source checkouts"
+name = "grapharch-collectors-git"
+description = "GraphArch Git Collector Suite: Git discovery and provenance, configured Git dependencies, umbrella sources and source checkouts"
 readme = "README.md"
 include = ["/src/**", "/README.md"]
 version.workspace = true

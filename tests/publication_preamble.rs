@@ -10,7 +10,7 @@ use {
 async fn preamble_collector_extracts_only_legal_content_and_rejects_executable_markup()
 -> anyhow::Result<()> {
     use {
-        grapharch_collector_scanner::HtmlPreambleFile,
+        grapharch_collectors_git::HtmlPreambleFile,
         grapharch_core::{Collector, view::RevisionView, writer::GraphWriter},
     };
     let temp = tempfile::tempdir()?;

@@ -1,4 +1,8 @@
+//! The command line: the global arguments, the commands, logging and the
+//! `publication` operations.
+mod arguments;
 mod commands;
-mod this;
+mod logging;
+pub mod publication;
 
-pub use {commands::Commands, this::Cli};
+pub use {arguments::Cli, commands::Commands};

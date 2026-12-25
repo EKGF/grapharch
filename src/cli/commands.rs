@@ -16,6 +16,6 @@ pub enum Commands {
     /// Operate on the shared RDF documentation dataset.
     Publication {
         #[command(subcommand)]
-        command: Box<crate::app::cli::PublicationCommand>,
+        command: Box<super::publication::PublicationCommand>,
     },
 }

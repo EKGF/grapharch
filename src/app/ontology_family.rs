@@ -3,7 +3,7 @@
 use {
     anyhow::{Result, ensure},
     futures::{StreamExt, TryStreamExt},
-    grapharch_collector_scanner::git::{FamilyTargets, TargetSelection},
+    grapharch_collectors_git::git::{FamilyTargets, TargetSelection},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
@@ -67,7 +67,7 @@ struct Member {
 /// Source discovery is separate from the specialized per-document collectors.
 pub enum FamilySource<'a> {
     Directory(&'a Path),
-    PreparedRepository(grapharch_collector_scanner::git::RepositoryScan),
+    PreparedRepository(grapharch_collectors_git::git::RepositoryScan),
     LocalRepository(&'a Path),
     RemoteRepository {
         url:       &'a str,
@@ -172,7 +172,7 @@ pub async fn collect_from(
 /// sources.
 pub async fn collect_prepared(
     dataset: Dataset,
-    repository: grapharch_collector_scanner::git::DiscoveredRepository,
+    repository: grapharch_collectors_git::git::DiscoveredRepository,
     concurrency: usize,
 ) -> Result<CollectedFamily> {
     let commit = repository.scan.commit.clone();
@@ -204,21 +204,19 @@ pub async fn collect_discovered_from(
 ) -> Result<CollectedFamily> {
     match source {
         FamilySource::RemoteRepository { url, reference, cache } => {
-            let repository =
-                grapharch_collector_scanner::git::remote_publication(
-                    url, reference, cache, hints_path, selection,
-                )
-                .await?;
+            let repository = grapharch_collectors_git::git::remote_publication(
+                url, reference, cache, hints_path, selection,
+            )
+            .await?;
             collect_prepared(dataset, repository, concurrency).await
         },
         FamilySource::Directory(path) | FamilySource::LocalRepository(path) => {
             let root = async_fs_io::canonicalize(path).await?;
             let paths = discover(&root).await?;
-            let hints =
-                grapharch_collector_scanner::git::hints::discover_files(
-                    &root, &paths, hints_path,
-                )
-                .await?;
+            let hints = grapharch_collectors_git::git::hints::discover_files(
+                &root, &paths, hints_path,
+            )
+            .await?;
             let targets = hints.select(selection)?;
             collect_from_optional(
                 dataset,
@@ -276,7 +274,7 @@ async fn collect_from_optional(
                 inputs
             },
             FamilySource::LocalRepository(path) => {
-                let scan = grapharch_collector_scanner::git::local_repository(
+                let scan = grapharch_collectors_git::git::local_repository(
                     path, project,
                 )
                 .await?;
@@ -288,7 +286,7 @@ async fn collect_from_optional(
                 inputs
             },
             FamilySource::RemoteRepository { url, reference, cache } => {
-                let scan = grapharch_collector_scanner::git::remote_repository(
+                let scan = grapharch_collectors_git::git::remote_repository(
                     url, reference, cache, project,
                 )
                 .await?;
@@ -399,7 +397,7 @@ async fn file_collectors(
 async fn discover(root: &Path) -> Result<Vec<PathBuf>> {
     let files = grapharch_core::source_walk::SourceWalk::new(
         root,
-        grapharch_collector_scanner::git::rdf_source,
+        grapharch_collectors_git::git::rdf_source,
     )
     .with_budget(grapharch_core::source_walk::SourceBudget::try_new(4096)?)
     .files()

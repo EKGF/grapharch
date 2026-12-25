@@ -11,7 +11,7 @@ use {
         showcase_configuration::ShowcaseConfiguration,
     },
     anyhow::{Result, bail, ensure},
-    grapharch_collector_scanner::git::{
+    grapharch_collectors_git::git::{
         CommittedDefinitions,
         {self},
     },

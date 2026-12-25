@@ -2642,11 +2642,11 @@ dependencies = [
  "core-foundation",
  "futures",
  "gix",
- "grapharch-collector-scanner",
  "grapharch-collector-support",
  "grapharch-collectors-asset",
  "grapharch-collectors-data",
  "grapharch-collectors-diagram",
+ "grapharch-collectors-git",
  "grapharch-collectors-image",
  "grapharch-collectors-markdown",
  "grapharch-collectors-owl",
@@ -2677,11 +2677,9 @@ dependencies = [
  "hayro-syntax 0.10.0",
  "hex",
  "html5ever",
- "ignore",
  "image",
  "inference-engine",
  "jiff",
- "lazy_static",
  "mermaid-rs-renderer",
  "oxigraph",
  "oxrdf",
@@ -2702,33 +2700,6 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "uuid",
-]
-
-[[package]]
-name = "grapharch-collector-scanner"
-version = "0.3.29"
-dependencies = [
- "anyhow",
- "async-fs-io",
- "async-trait",
- "futures",
- "gix",
- "grapharch-collector-support",
- "grapharch-collectors-image",
- "grapharch-collectors-markdown",
- "grapharch-collectors-rdf",
- "grapharch-core",
- "hex",
- "jiff",
- "oxrdf",
- "percent-encoding",
- "pulldown-cmark",
- "scraper",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "tracing",
- "url",
 ]
 
 [[package]]
@@ -2809,6 +2780,33 @@ dependencies = [
  "tempfile",
  "tokio",
  "typst",
+]
+
+[[package]]
+name = "grapharch-collectors-git"
+version = "0.3.29"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "async-trait",
+ "futures",
+ "gix",
+ "grapharch-collector-support",
+ "grapharch-collectors-image",
+ "grapharch-collectors-markdown",
+ "grapharch-collectors-rdf",
+ "grapharch-core",
+ "hex",
+ "jiff",
+ "oxrdf",
+ "percent-encoding",
+ "pulldown-cmark",
+ "scraper",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]
@@ -2949,6 +2947,7 @@ dependencies = [
  "grapharch-core",
  "hex",
  "oxrdf",
+ "serde",
  "sha2 0.11.3",
  "tempfile",
  "tokio",

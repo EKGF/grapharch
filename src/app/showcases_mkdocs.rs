@@ -3,8 +3,8 @@
 use {
     super::{showcase_configuration::ShowcaseConfiguration, website},
     anyhow::{Result, ensure},
-    grapharch_collector_scanner::git,
     grapharch_collectors_asset::TextAssetFile,
+    grapharch_collectors_git::git,
     grapharch_collectors_markdown::mkdocs::MkDocs,
     grapharch_core::{
         Collector,

@@ -4,7 +4,7 @@
 use {
     super::site::SiteSource,
     anyhow::{Context, Result, bail},
-    grapharch_collector_scanner::git::RepositoryScan,
+    grapharch_collectors_git::git::RepositoryScan,
     std::path::{Path, PathBuf},
 };
 

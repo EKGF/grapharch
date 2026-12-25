@@ -1,6 +1,6 @@
 [package]
 name = "grapharch-collectors-use-cases"
-description = "GraphArch Use Case Collector Suite: use cases, stories and their queries and notes as one dataset"
+description = "GraphArch Use Case Collector Suite: use cases, stories and their queries and notes as one dataset, and authored use-case pages"
 readme = "README.md"
 include = ["/src/**", "/README.md"]
 version.workspace = true
@@ -16,6 +16,7 @@ grapharch-collector-support.workspace = true
 grapharch-core.workspace = true
 async-fs-io.workspace = true
 oxrdf.workspace = true
+serde.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 url.workspace = true

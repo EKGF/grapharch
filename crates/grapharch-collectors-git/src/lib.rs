@@ -1,4 +1,4 @@
-//! Repository scanner: Git repository discovery and provenance, configured
+//! Git Collector Suite: Git repository discovery and provenance, configured
 //! Git dependencies, umbrella sources, source checkouts and the HTML legal
 //! preamble read from a pinned blob.
 

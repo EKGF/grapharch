@@ -138,8 +138,8 @@ impl LocalDefinitions {
 /// publishes: its ordered ga:showcaseTargets, or every registered target.
 fn hinted_selection(
     configuration: &ShowcaseConfiguration,
-) -> Result<grapharch_collector_scanner::git::TargetSelection> {
-    use grapharch_collector_scanner::git::TargetSelection;
+) -> Result<grapharch_collectors_git::git::TargetSelection> {
+    use grapharch_collectors_git::git::TargetSelection;
     match configuration.node_list("showcaseTargets")? {
         None => Ok(TargetSelection::All),
         Some(targets) => TargetSelection::targets(targets),
@@ -217,15 +217,14 @@ pub async fn family_configured(
     let (built, additional) = match local {
         None => {
             let selection = hinted_selection(configuration)?;
-            let repository =
-                grapharch_collector_scanner::git::remote_publication(
-                    &url,
-                    &reference,
-                    cache,
-                    hints.as_deref(),
-                    &selection,
-                )
-                .await?;
+            let repository = grapharch_collectors_git::git::remote_publication(
+                &url,
+                &reference,
+                cache,
+                hints.as_deref(),
+                &selection,
+            )
+            .await?;
             (
                 super::ontology_family::collect_prepared(
                     Dataset::memory()?,

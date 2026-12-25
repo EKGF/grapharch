@@ -83,7 +83,7 @@ ex:logo-chunk ga:order 0 ; ga:base64 "{}" .
 async fn explicit_git_image_collection_retains_pinned_jpeg_bytes_and_provenance()
 -> Result<()> {
     use {
-        grapharch_collector_scanner::git::remote_repository,
+        grapharch_collectors_git::git::remote_repository,
         grapharch_core::writer::GraphWriter,
     };
     let source = tempfile::tempdir()?;

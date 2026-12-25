@@ -67,7 +67,7 @@ fn repository() -> anyhow::Result<tempfile::TempDir> {
 async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
 -> anyhow::Result<()> {
     use {
-        grapharch_collector_scanner::git::remote_repository,
+        grapharch_collectors_git::git::remote_repository,
         grapharch_core::{dataset::Dataset, writer::GraphWriter},
     };
     let origin = repository()?;
@@ -162,7 +162,7 @@ async fn local_clone_scan_observes_head_without_mutating_uncommitted_files()
         origin.path().join("ontology.ttl"),
         "uncommitted edit",
     )?;
-    let scan = grapharch_collector_scanner::git::local_repository(
+    let scan = grapharch_collectors_git::git::local_repository(
         origin.path(),
         "urn:test:project",
     )
@@ -255,10 +255,7 @@ async fn local_working_tree_and_cached_remote_feed_the_same_family_pipeline()
 async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
 -> anyhow::Result<()> {
     use {
-        grapharch_collector_scanner::git::{
-            GitMarkdownFile,
-            remote_repository,
-        },
+        grapharch_collectors_git::git::{GitMarkdownFile, remote_repository},
         grapharch_core::{
             Collector,
             dataset::Dataset,
@@ -451,7 +448,7 @@ async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
 async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
 -> anyhow::Result<()> {
     use {
-        grapharch_collector_scanner::git::remote_repository,
+        grapharch_collectors_git::git::remote_repository,
         grapharch_core::{collect_all, dataset::Dataset, writer::GraphWriter},
     };
     let repo = repository()?;
@@ -491,10 +488,7 @@ async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
 async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
 -> anyhow::Result<()> {
     use {
-        grapharch_collector_scanner::git::{
-            local_repository,
-            remote_repository,
-        },
+        grapharch_collectors_git::git::{local_repository, remote_repository},
         grapharch_core::{dataset::Dataset, writer::GraphWriter},
     };
     let origin = repository()?;
@@ -593,7 +587,7 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
 async fn shallow_local_provenance_stops_at_the_recorded_shallow_boundary()
 -> anyhow::Result<()> {
     use {
-        grapharch_collector_scanner::git::local_repository,
+        grapharch_collectors_git::git::local_repository,
         grapharch_core::{dataset::Dataset, writer::GraphWriter},
     };
     let origin = repository()?;
@@ -641,7 +635,7 @@ async fn local_origin_paths_are_resolved_from_the_checkout_not_the_process_direc
     git(checkout.path(), &[
         "remote", "add", "origin", &relative,
     ])?;
-    let scan = grapharch_collector_scanner::git::local_repository(
+    let scan = grapharch_collectors_git::git::local_repository(
         checkout.path(),
         "urn:test:project",
     )

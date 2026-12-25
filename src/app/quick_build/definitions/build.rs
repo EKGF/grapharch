@@ -13,7 +13,7 @@ use {
         },
     },
     anyhow::{Context, Result, ensure},
-    grapharch_collector_scanner::git::{
+    grapharch_collectors_git::git::{
         CommittedDefinitions,
         {self},
     },

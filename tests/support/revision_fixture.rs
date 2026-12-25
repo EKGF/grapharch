@@ -11,7 +11,7 @@ use {
         TargetSelection,
         {self},
     },
-    grapharch_collector_scanner::git::{
+    grapharch_collectors_git::git::{
         CommittedDefinitions,
         {self},
     },

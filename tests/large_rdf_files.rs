@@ -646,7 +646,7 @@ async fn an_ontology_larger_than_a_page_is_published_in_part() -> Result<()> {
 #[tokio::test]
 async fn an_oversized_git_blob_is_reported_and_never_a_hint() -> Result<()> {
     use {
-        grapharch_collector_scanner::git,
+        grapharch_collectors_git::git,
         grapharch_core::{dataset::Dataset, writer::GraphWriter},
     };
     let directory = tempfile::tempdir()?;

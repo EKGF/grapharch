@@ -7,7 +7,7 @@ mod family_repository;
 use {
     anyhow::Result,
     grapharch::app::ontology_family::{self, FamilySource},
-    grapharch_collector_scanner::git::{TargetSelection, remote_publication},
+    grapharch_collectors_git::git::{TargetSelection, remote_publication},
     grapharch_core::dataset::Dataset,
     std::path::Path,
 };

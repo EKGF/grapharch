@@ -4,14 +4,14 @@ use {
     super::discovery,
     crate::app::quick_build::{ConfiguredSpecifications, DataSources},
     anyhow::{Result, bail, ensure},
-    grapharch_collector_scanner::{
+    grapharch_collectors_asset::TextAssetFile,
+    grapharch_collectors_git::{
         git::{
             RepositoryScan,
             {self},
         },
         source_checkout::SourceCheckout,
     },
-    grapharch_collectors_asset::TextAssetFile,
     grapharch_collectors_image::LocalImageFile,
     grapharch_collectors_markdown::MarkdownFile,
     grapharch_core::{

@@ -66,7 +66,7 @@ the kind, because themes recur across kinds:
 
 | Suite | Crate | Components |
 | --- | --- | --- |
-| Markdown Collector Suite | `grapharch-collectors-markdown` | Authored Markdown and SPARQL pages, MkDocs and mdBook imports, page navigation, ADRs, abbreviations, authored use cases |
+| Markdown Collector Suite | `grapharch-collectors-markdown` | Authored Markdown and SPARQL pages, MkDocs and mdBook imports, page navigation, ADRs, abbreviations |
 | Image Collector Suite | `grapharch-collectors-image` | HTTP and local images, and the image references, variants and fragments of authored Markdown |
 | OWL Collector Suite | `grapharch-collectors-owl` | OWL file collector: OWL 2 Functional, Manchester, OWL/XML and OWL/JSON documents mapped to RDF |
 | RDF Collector Suite | `grapharch-collectors-rdf` | RDF file, RDF URL and SPARQL endpoint collectors |
@@ -74,8 +74,9 @@ the kind, because themes recur across kinds:
 | Data Collector Suite | `grapharch-collectors-data` | Data files, data schemas, tabular sources, APIs, Python declarations |
 | Asset Collector Suite | `grapharch-collectors-asset` | Text downloads and generated publication artifacts |
 | Repository Collector Suite | `grapharch-collectors-repository` | Repository awareness from Git, the forge and package manifests; repository publications |
+| Git Collector Suite | `grapharch-collectors-git` | Git discovery and provenance, configured Git dependencies, umbrella sources, source checkouts, and the HTML preamble read from a pinned blob |
 | People Collector Suite | `grapharch-collectors-people` | ORCID and GitHub contributors |
-| Use Case Collector Suite | `grapharch-collectors-use-cases` | Use case, story, query and note files of a use case tree as one DCAT dataset |
+| Use Case Collector Suite | `grapharch-collectors-use-cases` | Use case, story, query and note files of a use case tree as one DCAT dataset; use cases authored as Markdown pages |
 | W3C Specification Collector Suite | `grapharch-collectors-w3c` | Published W3C specifications |
 | Vocabulary Documentor Suite | `grapharch-documentors-vocabulary` | Annotated terms, term tables, vocabulary references, SKOS, SHACL queries, OWL and SHACL resource documentors |
 | Pages Documentor Suite | `grapharch-documentors-pages` | Code, Data, dataset, schema, specification and chapter pages |
@@ -94,10 +95,8 @@ the kind, because themes recur across kinds:
 | Bookshelf Renderer Suite | `grapharch-renderers-bookshelf` | Module books and the native book workers that compile them |
 
 Crates shared by the suites of one kind are not suites and have singular
-names: `grapharch-collector-support`, `grapharch-collector-scanner` (Git
-discovery and provenance, configured Git dependencies, umbrella sources,
-source checkouts and the HTML preamble read from a pinned blob),
-`grapharch-documentor-support` and `grapharch-render-engine`.
+names: `grapharch-collector-support`, `grapharch-documentor-support` and
+`grapharch-render-engine`.
 
 The render engine holds what several renderer suites share and no writer of
 its own: the plan model and publication manifest, content entries, Markdown
@@ -126,12 +125,14 @@ depends only on core; the preview server depends only on core, and only the
 app depends on it; a suite depends only on core, its kind's support crate
 and these declared suites:
 
-- the collector scanner depends on the Markdown, Image and RDF collector
-  suites, and the Markdown suite on the Image suite;
+- the Git suite depends on the Markdown, Image and RDF collector suites, and
+  the Markdown suite on the Image suite;
 - the OWL Class Diagram Renderer Suite sits below the render engine: it
   depends only on core, and the engine's Markdown pipeline, the Website and
   PDF suites and the Bookshelf suite depend on it to resolve class-diagram
   blocks;
+- the Website suite depends on the Ontology Formats suite, which publishes
+  each ontology page's file and its other serializations;
 - the Bookshelf suite depends on the Specification and PDF suites, because
   each module book is a set of specification pages and a PDF.
 
