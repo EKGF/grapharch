@@ -8,8 +8,9 @@ mod page_summary;
 mod references;
 mod repository_sections;
 pub(super) mod revisions;
-mod sidebar_groups;
+mod sidebar;
 mod source_aliases;
+pub(super) use sidebar::TOP_PAGES;
 use {
     anyhow::{Result, ensure},
     grapharch_core::markdown::heading_ids::{HeadingIds, HeadingRule},
@@ -587,74 +588,6 @@ impl Catalog {
         }
         result.reverse();
         Ok(result)
-    }
-
-    pub fn navigation(
-        &self,
-        active: &NamedNode,
-        prefix: &str,
-    ) -> Result<String> {
-        if let Some(sidebar) = self.chapters.sidebar(active.as_str(), prefix)? {
-            return Ok(sidebar);
-        }
-        let ancestors: HashSet<_> = self
-            .ancestors(active)?
-            .iter()
-            .map(|p| p.id.clone())
-            .collect();
-        Ok(self.nav_level(None, active, prefix, &ancestors))
-    }
-
-    pub fn report_navigation(
-        &self,
-        active: &NamedNode,
-        prefix: &str,
-    ) -> String {
-        self.nav_level(None, active, prefix, &HashSet::new())
-    }
-
-    fn nav_level(
-        &self,
-        parent: Option<&NamedNode>,
-        active: &NamedNode,
-        prefix: &str,
-        ancestors: &HashSet<NamedNode>,
-    ) -> String {
-        super::sidebar_tree::list(
-            &self.nav_items(parent, active, prefix, ancestors),
-        )
-    }
-
-    fn nav_items(
-        &self,
-        parent: Option<&NamedNode>,
-        active: &NamedNode,
-        prefix: &str,
-        ancestors: &HashSet<NamedNode>,
-    ) -> String {
-        let mut items = String::new();
-        for page in self.ordered(parent) {
-            let link = super::sidebar_tree::SidebarLink {
-                id:      page.id.as_str(),
-                route:   &page.route,
-                label:   &page.navigation_label,
-                current: (&page.id == active).into(),
-                hint:    None,
-                note:    None,
-            };
-            if self.ordered(Some(&page.id)).is_empty() {
-                items.push_str(&link.leaf(prefix));
-            } else {
-                let children =
-                    self.nav_items(Some(&page.id), active, prefix, ancestors);
-                items.push_str(&link.branch(
-                    prefix,
-                    ancestors.contains(&page.id) || &page.id == active,
-                    &children,
-                ));
-            }
-        }
-        items
     }
 
     pub fn previous_next(
