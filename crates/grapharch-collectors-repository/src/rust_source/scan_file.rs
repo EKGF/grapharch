@@ -69,6 +69,7 @@ impl Scan<'_> {
                 .await?;
         }
         if !syntax.doc.is_empty() {
+            self.link(&syntax.doc);
             self.put(&file, "rustDocComment", text(syntax.doc)).await?;
         }
 

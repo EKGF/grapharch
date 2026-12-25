@@ -108,7 +108,8 @@ broken-reference diagnostic in `references.nq` and show the label as text.
 Some links name an item that exists but has no page: one that is not public, a
 macro, a member of a trait implementation, or an item of the standard library or
 another dependency. Their label is shown as text too, with an
-`undocumented-item-reference` finding of severity `info`, which fails no build.
+`undocumented-item-reference` finding of severity `info`, which fails no build. The names of private items are
+not published otherwise: only those that a source comment links to are recorded.
 In Markdown pages, brackets around one plain word are a link only if the word
 names an item; otherwise they stay ordinary text.
 

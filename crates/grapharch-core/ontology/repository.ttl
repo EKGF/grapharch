@@ -1015,8 +1015,8 @@ ga:rustDependency a owl:DatatypeProperty ;
 ga:rustUndocumentedName a owl:DatatypeProperty ;
     rdfs:label "Rust undocumented name"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The qualified name of an item in a Rust crate that exists but has no documentation of its own: it is not public, or it is a macro or a member of a trait implementation. Links to it are told from links to nothing."@en ;
-    dct:description "The qualified name of an item in a Rust crate that exists but has no documentation of its own: it is not public, or it is a macro or a member of a trait implementation. Links to it are told from links to nothing."@en ;
+    skos:definition "The qualified name of an item in a Rust crate that exists but has no documentation of its own: it is not public, or it is a macro or a member of a trait implementation. Only names that a source comment of the repository links to are stated, so that such a link is told from a link to nothing."@en ;
+    dct:description "The qualified name of an item in a Rust crate that exists but has no documentation of its own: it is not public, or it is a macro or a member of a trait implementation. Only names that a source comment of the repository links to are stated, so that such a link is told from a link to nothing."@en ;
     rdfs:domain ga:RustModule ; rdfs:range xsd:string .
 
 # Static HTTP API evidence, independent of generated Code pages or deployment.

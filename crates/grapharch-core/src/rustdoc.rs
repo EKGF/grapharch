@@ -107,6 +107,30 @@ pub fn events(
     .collect() // bounded: one caller-capped Markdown fragment.
 }
 
+/// The last name of every item path that the source comment `text` links to.
+pub fn linked_names(text: &str) -> Vec<String> {
+    if !text.contains('[') {
+        return Vec::new()
+    }
+    let mut callback = |link: BrokenLink<'_>| {
+        Path::parse(&link.reference)
+            .map(|_| (link.reference.into_string().into(), "".into()))
+    };
+    Parser::new_with_broken_link_callback(
+        text,
+        super::markdown::options(),
+        Some(&mut callback),
+    )
+    .filter_map(|event| {
+        let Event::Start(Tag::Link { dest_url, .. }) = event else {
+            return None
+        };
+        let path = Path::parse(&dest_url)?;
+        path.name.rsplit("::").next().map(str::to_owned)
+    })
+    .collect() // bounded: one capped source comment.
+}
+
 /// Keep source comments inert except for their native item links.
 pub fn annotation(text: &str, scope: &str) -> String {
     let mut callback = |link: BrokenLink<'_>| {

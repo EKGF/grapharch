@@ -1,5 +1,6 @@
 //! State the names of a crate that have no documentation of their own, once
-//! every type that has any is known.
+//! every type that has any is known. Only names that a source comment links to
+//! are stated: what else a crate keeps private is not published.
 use {
     super::{syntax::Undocumented, *},
     grapharch_core::rustdoc::scope::{Context, Resolution},
@@ -36,6 +37,15 @@ impl Scan<'_> {
         }
     }
 
+    /// Note the names that the comment `doc` links to.
+    pub(super) fn link(&mut self, doc: &str) {
+        for name in grapharch_core::rustdoc::linked_names(doc) {
+            if self.linked.len() < Symbols::UNDOCUMENTED {
+                self.linked.insert(name);
+            }
+        }
+    }
+
     pub(super) async fn undocumented(&mut self) -> Result<()> {
         let mut pending = std::mem::take(&mut self.undocumented);
         // The types of a module precede what is implemented for them.
@@ -64,8 +74,12 @@ impl Scan<'_> {
             let module = NamedNode::new(root.trim_matches(['<', '>']))?;
             let public = names.public.into_iter().filter(|_| !documented);
             for name in names.names.into_iter().chain(public) {
+                let linked = name
+                    .rsplit("::")
+                    .next()
+                    .is_some_and(|last| self.linked.contains(last));
                 let name = format!("{owner}::{name}");
-                if self.names.undocumented(&root, &name) {
+                if self.names.undocumented(&root, &name) && linked {
                     self.put(&module, "rustUndocumentedName", text(name))
                         .await?;
                 }

@@ -25,7 +25,10 @@ use {
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
-    std::path::{Path, PathBuf},
+    std::{
+        collections::BTreeSet,
+        path::{Path, PathBuf},
+    },
     syntax::{ItemFact, ModuleContent},
 };
 
@@ -99,6 +102,7 @@ impl Collector for RustSource {
             implementations: Vec::new(),
             undocumented: Vec::new(),
             unlisted: 0,
+            linked: BTreeSet::new(),
             active_root: None,
         };
         let software = RepositoryRecord::software(&self.project);
@@ -147,6 +151,8 @@ struct Scan<'a> {
     undocumented:    Vec<undocumented::Pending>, /* bounded by the names
                                                   * admitted. */
     unlisted:        usize,
+    /// The names that source comments link to.
+    linked:          BTreeSet<String>, // bounded: Symbols::UNDOCUMENTED.
     active_root:     Option<String>,
 }
 
@@ -175,7 +181,7 @@ impl Scan<'_> {
         package: &NamedNode,
         directory: &Path,
         target: &RustTarget,
-        dependencies: &std::collections::BTreeSet<String>,
+        dependencies: &BTreeSet<String>,
     ) -> Result<()> {
         if self.full {
             return Ok(())
@@ -283,6 +289,7 @@ impl Scan<'_> {
         self.put(declared, "rustSignature", text(&item.signature))
             .await?;
         if !item.doc.is_empty() {
+            self.link(&item.doc);
             self.put(declared, "rustDocComment", text(&item.doc))
                 .await?;
         }
