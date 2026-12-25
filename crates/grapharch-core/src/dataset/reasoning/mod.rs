@@ -1,15 +1,8 @@
 //! Store adapter for the exact two-rule RDFS executor.
 use {
-    super::{CONTROL, Dataset, Rows, identity, original_graph},
+    super::{CONTROL, Dataset, identity, original_graph},
     crate::namespace::term,
-    inference_engine::reasoning::{
-        Evidence,
-        Inference,
-        ReasoningStore,
-        TripleCursor,
-        TripleSource,
-    },
-    oxigraph::sparql::QueryResults,
+    inference_engine::reasoning::{Evidence, Inference, ReasoningStore},
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     std::io,
     tokio_util::sync::CancellationToken,
@@ -22,10 +15,12 @@ const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 mod budget;
 mod evidence;
 mod issue;
+mod round;
 mod run;
 mod stage;
 #[cfg(test)]
 use issue::ReasoningIssue;
+use round::Round;
 pub(crate) use stage::ReasonStage;
 pub use {budget::ReasoningBudget, run::ReasoningConfig};
 #[cfg(test)]
@@ -254,96 +249,6 @@ impl Adapter {
     }
 }
 
-pub(super) struct Round {
-    dataset:       Dataset,
-    graph:         NamedNode,
-    watermark:     u64,
-    inferred_only: bool,
-    cancellation:  CancellationToken,
-}
-
-pub(super) struct Cursor(Rows, CancellationToken);
-
-impl TripleCursor for Cursor {
-    type Error = io::Error;
-    type Term = Term;
-
-    async fn next(&mut self) -> io::Result<Option<[Term; 3]>> {
-        let row = tokio::select! {
-            biased;
-            _ = self.1.cancelled() => return Err(error("reasoning cancelled")),
-            row = self.0.next() => row.map_err(error)?,
-        };
-        let Some(row) = row else {
-            return Ok(None);
-        };
-        let parse = |name: &str| -> io::Result<Term> {
-            let Some(Term::Literal(value)) = row.get(name) else {
-                return Err(error("invalid reasoning scratch term"));
-            };
-            value.value().parse().map_err(error)
-        };
-        Ok(Some([parse("s")?, parse("p")?, parse("o")?]))
-    }
-}
-
-impl TripleSource for Round {
-    type Cursor = Cursor;
-    type Error = io::Error;
-    type Term = Term;
-
-    async fn scan(&self, pattern: [Option<Term>; 3]) -> io::Result<Cursor> {
-        let mut filters = if self.inferred_only {
-            " FILTER(?ordinal > 0)".to_owned()
-        } else {
-            String::new()
-        };
-        // Filters alone read every tuple. A bound subject or object, given as
-        // a pattern of its own, selects its few tuples from the index first;
-        // most tuples share a predicate, so that one only filters.
-        let anchor = match &pattern {
-            [Some(subject), ..] => {
-                format!(
-                    "?tuple {} {} . ",
-                    term("reasonSubject"),
-                    encoded(subject)
-                )
-            },
-            [None, _, Some(object)] => {
-                format!(
-                    "?tuple {} {} . ",
-                    term("reasonObject"),
-                    encoded(object)
-                )
-            },
-            _ => String::new(),
-        };
-        for (name, value) in ["s", "p", "o"].into_iter().zip(pattern) {
-            if let Some(value) = value {
-                filters.push_str(&format!(
-                    " FILTER(sameTerm(?{name}, {}))",
-                    encoded(&value)
-                ));
-            }
-        }
-        let query = format!(
-            "SELECT ?s ?p ?o WHERE {{ GRAPH {} {{ {anchor}?tuple {} ?s ; {} \
-             ?p ; {} ?o ; {} ?ordinal . FILTER(?ordinal <= {}) {filters} }} \
-             }} ORDER BY ?s ?p ?o",
-            self.graph,
-            term("reasonSubject"),
-            term("reasonPredicate"),
-            term("reasonObject"),
-            term("reasonOrdinal"),
-            self.watermark
-        );
-        Ok(Cursor(
-            self.dataset.select(query).await.map_err(error)?,
-            self.cancellation.clone(),
-        ))
-    }
-}
-
 impl ReasoningStore for Adapter {
     type Error = io::Error;
     type Snapshot = Round;
@@ -364,19 +269,12 @@ impl ReasoningStore for Adapter {
     }
 
     async fn contains(&mut self, triple: &[Term; 3]) -> io::Result<bool> {
-        let query = format!(
-            "ASK {{ GRAPH {} {{ {} {} ?ordinal }} }}",
-            self.graph,
-            tuple_id(triple),
-            term("reasonOrdinal")
-        );
         self.dataset
-            .run(move |store| {
-                match store.query(&query)? {
-                    QueryResults::Boolean(found) => Ok(found),
-                    _ => anyhow::bail!("expected inference membership result"),
-                }
-            })
+            .states_any(
+                &self.graph,
+                &tuple_id(triple),
+                &term("reasonOrdinal"),
+            )
             .await
             .map_err(error)
     }

@@ -284,9 +284,51 @@ impl Dataset {
         Ok(rows.next().await?.is_some())
     }
 
+    /// This dataset, with every point read answered as at a remote store.
+    #[cfg(test)]
+    pub(super) fn answering_by_query(&self) -> Self {
+        Self { point_reads: PointReads::Query, ..self.clone() }
+    }
+
+    /// Whether `subject` has a value of `predicate` in the physical `graph`.
+    pub(super) async fn states_any(
+        &self,
+        graph: &NamedNode,
+        subject: &NamedNode,
+        predicate: &NamedNode,
+    ) -> Result<bool> {
+        let read = {
+            let (graph, subject, predicate) =
+                (graph.clone(), subject.clone(), predicate.clone());
+            self.point_read(move |store, _| {
+                Ok(store
+                    .quads_for_pattern(
+                        Some(subject.as_ref().into()),
+                        Some(predicate.as_ref()),
+                        None,
+                        Some(graph.as_ref().into()),
+                    )
+                    .next()
+                    .transpose()?
+                    .is_some())
+            })
+            .await?
+        };
+        if let Some(found) = read {
+            return Ok(found);
+        }
+        let mut rows = self
+            .select(format!(
+                "SELECT ?value WHERE {{ GRAPH {graph} {{ {subject} \
+                 {predicate} ?value }} }} LIMIT 1"
+            ))
+            .await?;
+        Ok(rows.next().await?.is_some())
+    }
+
     /// Run `read` on the embedded indexes; `None` when only SPARQL reaches
     /// the store.
-    async fn point_read<T: Send + 'static>(
+    pub(super) async fn point_read<T: Send + 'static>(
         &self,
         read: impl FnOnce(&BackendStore, &Visibility) -> io::Result<T>
         + Send
