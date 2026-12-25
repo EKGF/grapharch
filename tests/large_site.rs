@@ -3,7 +3,11 @@
 //! later stage accepts fewer.
 use {
     anyhow::Result,
-    std::{fmt::Write as _, path::Path},
+    std::{
+        collections::{BTreeSet, VecDeque},
+        fmt::Write as _,
+        path::Path,
+    },
     tokio::process::Command,
 };
 
@@ -45,6 +49,58 @@ impl Harbour {
     }
 }
 
+/// A route of a website after following the relative link `href` on it.
+fn followed(route: &str, href: &str) -> Option<String> {
+    let path = href.split('#').next()?;
+    if path.is_empty() || path.starts_with('/') || path.contains(':') {
+        return None;
+    }
+    let mut parts: Vec<&str> = route.split('/').collect();
+    parts.pop();
+    for part in path.split('/') {
+        match part {
+            "." => {},
+            ".." => {
+                parts.pop()?;
+            },
+            part => parts.push(part),
+        }
+    }
+    let route = parts.join("/");
+    Some(
+        if route.is_empty() || route.ends_with('/') {
+            format!("{route}index.html")
+        } else {
+            route
+        },
+    )
+}
+
+/// The pages that following links from the home page leads to.
+fn reached(site: &Path) -> Result<BTreeSet<String>> {
+    let mut reached = BTreeSet::from(["index.html".to_owned()]);
+    let mut open = VecDeque::from(["index.html".to_owned()]);
+    while let Some(route) = open.pop_front() {
+        let page = std::fs::read_to_string(site.join(&route))?;
+        for href in page
+            .split("<a ")
+            .skip(1)
+            .filter_map(|tag| tag.split('>').next())
+            .filter_map(|tag| tag.split("href=\"").nth(1))
+            .filter_map(|rest| rest.split('"').next())
+        {
+            if let Some(next) = followed(&route, href) &&
+                next.ends_with(".html") &&
+                site.join(&next).exists() &&
+                reached.insert(next.clone())
+            {
+                open.push_back(next);
+            }
+        }
+    }
+    Ok(reached)
+}
+
 #[tokio::test]
 async fn many_authored_pages_are_all_published() -> Result<()> {
     let harbour = Harbour::new()?;
@@ -55,12 +111,11 @@ async fn many_authored_pages_are_all_published() -> Result<()> {
         )?;
     }
     let site = harbour.build().await?;
+    let reached = reached(&site)?;
     for quay in 0..FILES {
-        let page = site.join(format!(
-            "docs/area-{}/quay-{quay}/index.html",
-            quay % 10
-        ));
-        assert!(page.exists(), "{} is missing", page.display());
+        let page = format!("docs/area-{}/quay-{quay}/index.html", quay % 10);
+        assert!(site.join(&page).exists(), "{page} is missing");
+        assert!(reached.contains(&page), "no links lead to {page}");
     }
     Ok(())
 }
