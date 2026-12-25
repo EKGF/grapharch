@@ -2,13 +2,18 @@
 //! Keep resources, fragments, links and output content in the same size class:
 //! increasing one stage must not merely move the failure to the next stage.
 pub const FAMILY_RESOURCES: usize = 32_768;
-pub const PUBLICATION_ENTRIES: u64 = 65_536;
+/// Most source files one discovery may select.
+pub const DISCOVERED_SOURCES: u64 = 65_536;
+/// Most fragments of one publication. Each subject of an RDF file and each
+/// page is at least one, so a repository has many more of them than files.
+/// Memory and time follow the fragments there are, not this number.
+pub const PUBLICATION_ENTRIES: u64 = 131_072;
 pub const PUBLICATION_CONTENT_BYTES: u64 = 128 * 1024 * 1024;
-pub const LINK_INDEX_ENTRIES: usize = 131_072;
+pub const LINK_INDEX_ENTRIES: usize = 262_144;
 pub const SPECIFICATION_PAGES: usize = 8192;
 pub const PUBLICATION_FILES: usize = SPECIFICATION_PAGES * 5 + 260;
-pub const SPECIFICATION_ANCHORS: usize = 262_144;
-pub const SPECIFICATION_LINKS: usize = 1_048_576;
+pub const SPECIFICATION_ANCHORS: usize = 524_288;
+pub const SPECIFICATION_LINKS: usize = 2_097_152;
 pub const TYPST_SOURCE_BYTES: u64 = 256 * 1024 * 1024;
 /// The Typst source of one PDF that is compiled. Compiling takes 0.5 GB of
 /// memory per megabyte of prose and 1.1 GB per megabyte of link tables, so
@@ -29,6 +34,7 @@ pub const SOURCE_TYPE_ASSERTIONS: usize = 262_144;
 const _: () = {
     assert!(FAMILY_RESOURCES >= 16_283 + 296);
     assert!(PUBLICATION_ENTRIES as usize >= FAMILY_RESOURCES * 2);
+    assert!(PUBLICATION_ENTRIES >= DISCOVERED_SOURCES * 2);
     assert!(LINK_INDEX_ENTRIES >= PUBLICATION_ENTRIES as usize * 2);
     assert!(SPECIFICATION_ANCHORS >= PUBLICATION_ENTRIES as usize * 4);
     assert!(SPECIFICATION_LINKS >= SPECIFICATION_ANCHORS * 4);

@@ -17,13 +17,13 @@ impl SourceBudget {
     /// Large enough for real repositories, small enough to stay in one
     /// publication's entry budget.
     pub const DEFAULT: Self =
-        Self(crate::family_limits::PUBLICATION_ENTRIES as usize / 4);
+        Self(crate::family_limits::DISCOVERED_SOURCES as usize / 4);
 
     pub fn try_new(value: u64) -> Result<Self> {
         ensure!(
-            (1..=crate::family_limits::PUBLICATION_ENTRIES).contains(&value),
+            (1..=crate::family_limits::DISCOVERED_SOURCES).contains(&value),
             "ga:{SETTING} must be between 1 and {}",
-            crate::family_limits::PUBLICATION_ENTRIES
+            crate::family_limits::DISCOVERED_SOURCES
         );
         Ok(Self(value as usize))
     }

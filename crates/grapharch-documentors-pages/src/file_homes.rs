@@ -17,7 +17,7 @@ use {
 const PROCESSOR: &str = "urn:grapharch:file-homes";
 /// Most files one website places.
 const MAX_FILES: usize =
-    grapharch_core::family_limits::PUBLICATION_ENTRIES as usize;
+    grapharch_core::family_limits::DISCOVERED_SOURCES as usize;
 
 /// Where a file lives, in precedence order: the decision is made once per
 /// file from what its content declares.

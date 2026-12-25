@@ -28,7 +28,8 @@ pub(crate) use grapharch_core::CODE_MAX_PAGES as MAX_PAGES;
 /// Pages left to the deliverables and HTTP APIs of a large repository.
 const OTHER_PAGES: usize = MAX_PAGES / 4;
 /// Most modules, declarations, deliverables and operations documented.
-const OBSERVATIONS: usize = grapharch_core::family_limits::LINK_INDEX_ENTRIES;
+const OBSERVATIONS: usize =
+    grapharch_core::family_limits::PUBLICATION_ENTRIES as usize;
 /// Most names, signatures and comments held while the pages are written.
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 /// Most issues of the reference itself listed one by one.

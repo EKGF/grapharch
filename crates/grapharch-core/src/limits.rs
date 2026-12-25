@@ -15,7 +15,7 @@ pub const FLETCHER_MAX_SOURCE: usize = 128 * 1024;
 /// Maximum authored pages of one website: as many as discovery selects by
 /// default, so that a repository it accepts has room for its pages.
 pub const AUTHORED_MAX_PAGES: usize =
-    crate::family_limits::PUBLICATION_ENTRIES as usize / 4;
+    crate::family_limits::DISCOVERED_SOURCES as usize / 4;
 /// Maximum generated code-reference pages of one project.
 pub const CODE_MAX_PAGES: usize = 8192;
 /// Most generated pages of the use cases of one project and of their
