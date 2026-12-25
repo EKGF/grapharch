@@ -4,7 +4,11 @@ use {
     anyhow::{Result, anyhow, ensure},
     resvg::{tiny_skia, usvg},
     sha2::{Digest, Sha256},
-    std::path::Path,
+    std::{
+        num::NonZeroUsize,
+        path::{Path, PathBuf},
+    },
+    tokio::{sync::Mutex, task::JoinSet},
 };
 
 const DIRECTORY: &str = "social-cards";
@@ -15,35 +19,82 @@ const MAX_BYTES: usize = 300_000;
 /// Whether the path belongs to the generated social-card directory.
 pub fn owns(path: &str) -> bool { path.split('/').next() == Some(DIRECTORY) }
 
-/// Write a bounded social preview and return its Open Graph metadata.
-pub async fn write(
-    stage: &Path,
-    base: &url::Url,
-    project: &str,
-    title: &str,
-    files: &mut Vec<String>,
-) -> Result<String> {
-    let svg = artwork(project, title);
-    let path = format!(
-        "{DIRECTORY}/{}.png",
-        hex::encode(Sha256::digest(svg.as_bytes()))
-    );
-    if !files.contains(&path) {
-        let png =
-            tokio::task::spawn_blocking(move || rasterize(&svg)).await??;
-        async_fs_io::ensure_dir(stage.join(DIRECTORY)).await?;
-        async_fs_io::write_bytes(stage.join(&path), &png).await?;
-        files.push(path.clone());
+/// The social previews of one site. They are drawn on all processors while
+/// its pages are written, which takes a page no more time than its metadata.
+pub struct SocialCards {
+    // bounded: `at_once` drawings.
+    drawing: Mutex<JoinSet<Result<()>>>,
+    at_once: usize,
+}
+
+impl Default for SocialCards {
+    fn default() -> Self {
+        Self {
+            drawing: Mutex::default(),
+            at_once: std::thread::available_parallelism()
+                .map_or(1, NonZeroUsize::get),
+        }
     }
-    let url = esc(base.join(&path)?.as_str());
-    let alt = esc(title);
-    Ok(format!(
-        "<meta property=\"og:image\" content=\"{url}\"><meta \
-         property=\"og:image:type\" content=\"image/png\"><meta \
-         property=\"og:image:width\" content=\"{WIDTH}\"><meta \
-         property=\"og:image:height\" content=\"{HEIGHT}\"><meta \
-         property=\"og:image:alt\" content=\"{alt}\">"
-    ))
+}
+
+impl SocialCards {
+    /// Begin a bounded social preview and return its Open Graph metadata.
+    /// [`Self::finish`] waits for the file.
+    pub async fn write(
+        &self,
+        stage: &Path,
+        base: &url::Url,
+        project: &str,
+        title: &str,
+        files: &mut Vec<String>,
+    ) -> Result<String> {
+        let svg = artwork(project, title);
+        let path = format!(
+            "{DIRECTORY}/{}.png",
+            hex::encode(Sha256::digest(svg.as_bytes()))
+        );
+        if !files.contains(&path) {
+            async_fs_io::ensure_dir(stage.join(DIRECTORY)).await?;
+            self.draw(svg, stage.join(&path)).await?;
+            files.push(path.clone());
+        }
+        let url = esc(base.join(&path)?.as_str());
+        let alt = esc(title);
+        Ok(format!(
+            "<meta property=\"og:image\" content=\"{url}\"><meta \
+             property=\"og:image:type\" content=\"image/png\"><meta \
+             property=\"og:image:width\" content=\"{WIDTH}\"><meta \
+             property=\"og:image:height\" content=\"{HEIGHT}\"><meta \
+             property=\"og:image:alt\" content=\"{alt}\">"
+        ))
+    }
+
+    /// Wait until every preview is written, or fail as the first one did
+    /// that could not be.
+    pub async fn finish(&self) -> Result<()> {
+        let mut drawing = self.drawing.lock().await;
+        while let Some(written) = drawing.join_next().await {
+            written??;
+        }
+        Ok(())
+    }
+
+    /// Draw `svg` into `output`, after waiting for a processor.
+    async fn draw(&self, svg: String, output: PathBuf) -> Result<()> {
+        let mut drawing = self.drawing.lock().await;
+        while drawing.len() >= self.at_once {
+            if let Some(written) = drawing.join_next().await {
+                written??;
+            }
+        }
+        drawing.spawn(async move {
+            let png =
+                tokio::task::spawn_blocking(move || rasterize(&svg)).await??;
+            async_fs_io::write_bytes(output, &png).await?;
+            Ok(())
+        });
+        Ok(())
+    }
 }
 
 fn rasterize(svg: &str) -> Result<Vec<u8>> {
@@ -132,4 +183,34 @@ fn clipped(value: &str, limit: usize) -> String {
     }
     text.truncate(text.trim_end().len());
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn every_page_has_the_card_of_its_title_when_the_site_is_finished()
+    -> Result<()> {
+        let stage = tempfile::tempdir()?;
+        let base = url::Url::parse("https://example.org/")?;
+        let cards = SocialCards::default();
+        let mut files = Vec::new();
+        for title in (0..40).map(|page| format!("Page {}", page % 30)) {
+            let head = cards
+                .write(stage.path(), &base, "Site", &title, &mut files)
+                .await?;
+            let name = hex::encode(Sha256::digest(artwork("Site", &title)));
+            assert!(head.contains(&format!("social-cards/{name}.png")));
+        }
+        cards.finish().await?;
+        assert_eq!(files.len(), 30);
+        for title in (0..30).map(|page| format!("Page {page}")) {
+            let svg = artwork("Site", &title);
+            let name = hex::encode(Sha256::digest(&svg));
+            let file = stage.path().join(DIRECTORY).join(name + ".png");
+            assert_eq!(std::fs::read(file)?, rasterize(&svg)?);
+        }
+        Ok(())
+    }
 }

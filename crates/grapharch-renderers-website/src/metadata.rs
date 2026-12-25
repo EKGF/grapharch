@@ -3,7 +3,7 @@ use {
     super::{
         catalog::{Catalog, Page},
         repository_area::Area,
-        social_card,
+        social_card::SocialCards,
     },
     anyhow::{Result, ensure},
     grapharch_render_engine::{markup::html_escape as esc, model::Plan},
@@ -14,6 +14,7 @@ use {
 pub(super) struct Metadata {
     base:        Option<url::Url>,
     description: Option<Term>,
+    cards:       SocialCards,
 }
 impl Metadata {
     pub async fn read(plan: &Plan) -> Result<Self> {
@@ -46,8 +47,11 @@ impl Metadata {
                 ),
             )
             .await?;
-        Ok(Self { base, description })
+        Ok(Self { base, description, cards: SocialCards::default() })
     }
+
+    /// Wait until the social card of every page is written.
+    pub async fn finish(&self) -> Result<()> { self.cards.finish().await }
 
     pub async fn head(
         &self,
@@ -116,7 +120,7 @@ impl Metadata {
                  property=\"og:url\" content=\"{canonical}\">"
             ));
             head.push_str(
-                &social_card::write(stage, base, project, title, files).await?,
+                &self.cards.write(stage, base, project, title, files).await?,
             );
         }
         if let Some(description) = description {
