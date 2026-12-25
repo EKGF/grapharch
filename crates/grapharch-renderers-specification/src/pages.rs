@@ -759,7 +759,7 @@ pub async fn write_catalog(
         .await?;
     }
     if let Some(metadata) = search_metadata {
-        metadata.write_sitemap(stage, &mut files).await?;
+        metadata.finish(stage, &mut files).await?;
     }
     Ok((files, diagnostics))
 }

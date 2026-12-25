@@ -386,6 +386,7 @@ pub async fn write(
     )
     .await?;
     files.push(grapharch_core::reference::RECORD_FILE.into());
+    header.metadata.finish().await?;
     let before_aliases = files.len();
     redirects::write(plan, stage, &catalog, &mut files).await?;
     external_redirects::write(plan, stage, &catalog, &mut files).await?;

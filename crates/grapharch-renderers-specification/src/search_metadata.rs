@@ -6,7 +6,7 @@ use {
         markup::html_escape as esc,
         model::Plan,
         page_route::PageRoute,
-        social_card,
+        social_card::SocialCards,
     },
     oxrdf::{NamedNode, Term},
     std::path::Path,
@@ -16,6 +16,7 @@ pub(super) struct SearchMetadata {
     base:        url::Url,
     description: Option<String>,
     urls:        String,
+    cards:       SocialCards,
 }
 
 impl SearchMetadata {
@@ -53,6 +54,7 @@ impl SearchMetadata {
             base: url::Url::parse(base.as_str())?,
             description,
             urls: String::new(),
+            cards: SocialCards::default(),
         }))
     }
 
@@ -88,17 +90,22 @@ impl SearchMetadata {
             ));
         }
         head.push_str(
-            &social_card::write(stage, &self.base, specification, title, files)
+            &self
+                .cards
+                .write(stage, &self.base, specification, title, files)
                 .await?,
         );
         Ok(head)
     }
 
-    pub(super) async fn write_sitemap(
+    /// Write the sitemap, and wait until the social card of every page is
+    /// written.
+    pub(super) async fn finish(
         self,
         stage: &Path,
         files: &mut Vec<String>,
     ) -> Result<()> {
+        self.cards.finish().await?;
         if self.urls.is_empty() {
             return Ok(());
         }

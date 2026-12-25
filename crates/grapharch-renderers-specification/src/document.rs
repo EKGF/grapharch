@@ -53,7 +53,7 @@ pub async fn write(
                     &PageRoute::Home,
                 )
                 .await?;
-            metadata.write_sitemap(stage, &mut files).await?;
+            metadata.finish(stage, &mut files).await?;
             head
         },
         None => String::new(),
