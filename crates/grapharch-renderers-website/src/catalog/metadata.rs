@@ -14,20 +14,16 @@ pub(super) struct Fragment {
 }
 impl Fragment {
     pub async fn read(plan: &Plan, fragment: &NamedNode) -> Result<Self> {
-        let pattern = plan
-            .source
-            .pattern(&format!("{fragment} ?predicate ?value"), 0);
         let mut rows = plan
-            .dataset
-            .select(format!(
-                "SELECT DISTINCT ?predicate ?value WHERE {{ VALUES ?predicate \
-                 {{ <{RDF_TYPE}> {} {} {} {} {} }} {pattern} }}",
+            .source
+            .properties(fragment, vec![
+                NamedNode::new_unchecked(RDF_TYPE),
                 term("partOf"),
                 term("body"),
                 term("subject"),
                 term("omittedSubject"),
-                term("sourcePath")
-            ))
+                term("sourcePath"),
+            ])
             .await?;
         let mut text_asset = false;
         let mut owner = None;

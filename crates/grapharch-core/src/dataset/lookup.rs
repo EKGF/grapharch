@@ -177,6 +177,66 @@ impl Dataset {
         .await
     }
 
+    /// The distinct values of each of `predicates` on `subject` in
+    /// `snapshot`, as rows binding `?predicate` and `?value`.
+    pub(crate) async fn properties(
+        &self,
+        snapshot: &NamedNode,
+        subject: &NamedNode,
+        predicates: Vec<NamedNode>, // bounded: named by the caller.
+    ) -> Result<Rows> {
+        let read = {
+            let (snapshot, subject, predicates) = (
+                snapshot.clone(),
+                subject.clone(),
+                predicates.clone(),
+            );
+            self.point_read(move |store, visibility| {
+                let mut rows = Vec::new(); // bounded: MAX_VALUES for each predicate.
+                for predicate in predicates {
+                    let Some(values) = values(
+                        store, visibility, &snapshot, &subject, &predicate,
+                    )?
+                    else {
+                        return Ok(None);
+                    };
+                    rows.extend(values.into_iter().map(|value| {
+                        vec![Some(predicate.clone().into()), Some(value)]
+                    }));
+                }
+                Ok(Some(rows))
+            })
+            .await?
+        };
+        if let Some(Some(rows)) = read {
+            self.count_read();
+            let variables: Arc<[Variable]> = Arc::from([
+                Variable::new_unchecked("predicate"),
+                Variable::new_unchecked("value"),
+            ]);
+            return Ok(Rows::ready(
+                rows.into_iter()
+                    .map(|row| QuerySolution::from((variables.clone(), row)))
+                    .collect(), // bounded: as read above.
+            ));
+        }
+        let pattern = Self::logical_pattern(
+            snapshot,
+            &format!("{subject} ?predicate ?value"),
+            0,
+        );
+        let predicates = predicates
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(" ");
+        self.select(format!(
+            "SELECT DISTINCT ?predicate ?value WHERE {{ VALUES ?predicate {{ \
+             {predicates} }} {pattern} }}"
+        ))
+        .await
+    }
+
     /// Whether `snapshot` states `predicate` with `object`, about `subject`
     /// when one is given.
     pub(crate) async fn states(
