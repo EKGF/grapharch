@@ -1,9 +1,9 @@
 //! Asset directories do not create empty documentation navigation sections.
 use {
     anyhow::{Result, ensure},
-    grapharch_core::source_discovery::exclusions::{
-        EntryKind,
-        SourceExclusions,
+    grapharch_core::{
+        page::PageFormat,
+        source_discovery::exclusions::{EntryKind, SourceExclusions},
     },
     std::path::Path,
 };
@@ -42,11 +42,7 @@ pub(super) async fn has_markdown(
                 "navigation rejects symlinks"
             );
             if matches!(kind, async_fs_io::DirectoryEntryKind::File) &&
-                entry
-                    .path()
-                    .to_owned()
-                    .extension()
-                    .is_some_and(|ext| ext == "md")
+                PageFormat::of(entry.path()).is_some()
             {
                 return Ok(true);
             }

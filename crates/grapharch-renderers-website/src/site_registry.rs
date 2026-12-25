@@ -330,7 +330,7 @@ impl RegisteredSite {
                     path.strip_prefix(self.content.as_str())?
                         .strip_prefix('/')?
                 };
-                source.strip_suffix(".md")?;
+                grapharch_core::page::PageFormat::stem(source)?;
                 source
             },
             RepositoryPath::Other => return None,

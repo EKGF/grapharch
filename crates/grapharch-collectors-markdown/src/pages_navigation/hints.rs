@@ -1,9 +1,9 @@
 //! Bounded reading of .pages.yaml and its directory membership.
 use {
     anyhow::{Context, Result, ensure},
-    grapharch_core::source_discovery::exclusions::{
-        EntryKind,
-        SourceExclusions,
+    grapharch_core::{
+        page::PageFormat,
+        source_discovery::exclusions::{EntryKind, SourceExclusions},
     },
     serde::Deserialize,
     sha2::{Digest, Sha256},
@@ -145,10 +145,7 @@ impl Directory {
                 continue;
             }
             if matches!(kind, async_fs_io::DirectoryEntryKind::Directory) ||
-                entry
-                    .path()
-                    .extension()
-                    .is_some_and(|extension| extension == "md")
+                PageFormat::of(entry.path()).is_some()
             {
                 ensure!(
                     !matches!(kind, async_fs_io::DirectoryEntryKind::Symlink),
@@ -161,6 +158,17 @@ impl Directory {
                 available.insert(name);
             }
         }
+        // The Markdown page of the same name has the address.
+        let claimed: BTreeSet<String> = available
+            .iter()
+            .filter(|name| {
+                name.strip_suffix(".mdx").is_some_and(|stem| {
+                    available.contains(&format!("{stem}.md"))
+                })
+            })
+            .cloned()
+            .collect(); // bounded: 512 directory entries.
+        available.retain(|name| !claimed.contains(name));
         if !explicit {
             source = format!(
                 "{}/",
@@ -178,8 +186,8 @@ impl Directory {
             let mut names: Vec<_> = available.iter().cloned().collect(); // bounded: at most512directory entries.
             names.sort_by_key(|name| {
                 (
-                    name != "index.md",
-                    !name.ends_with(".md"),
+                    name != "index.md" && name != "index.mdx",
+                    PageFormat::stem(name).is_none(),
                     name.clone(),
                 )
             });
@@ -211,6 +219,9 @@ impl Directory {
         }
         let mut items = Vec::new(); // bounded: 512 paths.
         for (path, label) in authored {
+            if claimed.contains(&path) {
+                continue;
+            }
             if path == "..." {
                 for name in &available {
                     if !explicit_paths.contains(name) {
@@ -244,7 +255,8 @@ impl Directory {
                 Err(error) => return Err(error.into()),
             };
             if exclusions.excludes(&directory.join(&path), kind) {
-                if kind == EntryKind::File && path.ends_with(".md") {
+                if kind == EntryKind::File && PageFormat::stem(&path).is_some()
+                {
                     items.push(Entry {
                         path:     directory.join(path),
                         label:    None,

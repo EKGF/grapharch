@@ -270,7 +270,8 @@ For a Docusaurus repository, `grapharch build` recognizes a root
 conventional `docs/` directory and derives navigation from the files.
 The import does not evaluate JavaScript or TypeScript configuration, so it
 does not apply custom docs paths, sidebar scripts, plugins or slug overrides.
-MDX documents are reported as unsupported.
+[MDX pages](../collectors/markdown-files.md#mdx-pages) are published without
+running their components.
 
 Repository Markdown and Docusaurus use GitHub-style heading anchors.
 For example, `Gap 3 — Café` becomes `#gap-3--café`. Each space contributes

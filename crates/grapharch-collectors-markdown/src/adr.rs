@@ -55,7 +55,7 @@ fn numbered(stem: &str) -> bool {
 pub fn recognizes(path: &str) -> bool {
     let path = path.to_ascii_lowercase();
     let (directory, file) = path.rsplit_once('/').unwrap_or(("", &path));
-    let Some(stem) = file.strip_suffix(".md") else {
+    let Some(stem) = grapharch_core::page::PageFormat::stem(file) else {
         return false;
     };
     stem.strip_prefix("adr-")
@@ -102,7 +102,11 @@ pub async fn collect(
             reserved_route = Some(path.to_owned());
             let lower = path.to_ascii_lowercase();
             if lower.rsplit_once('/').is_some_and(|(dir, file)| {
-                folder(dir) && matches!(file, "readme.md" | "index.md")
+                folder(dir) &&
+                    matches!(
+                        grapharch_core::page::PageFormat::stem(file),
+                        Some("readme" | "index")
+                    )
             }) {
                 authored_index = Some(id.clone());
             }

@@ -117,8 +117,7 @@ pub(super) async fn plain(
                 identity("quick-source", &[project.as_str(), &relative]);
             let repository_document = Document::at(Path::new(&relative));
             if repository_document.is_some() ||
-                path.extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+                grapharch_core::page::PageFormat::of(path).is_some()
             {
                 inputs.push(Arc::new(
                     MarkdownFile::in_site(
@@ -186,6 +185,9 @@ pub(super) async fn plain(
                     ))
                 }));
             }
+        }
+        for claim in &inventory.claimed {
+            inputs.push(Arc::new(claim.clone().report(&project)));
         }
         if let Some(left_out) = &inventory.left_out {
             inputs.push(Arc::new(left_out.clone().report(&project)));
@@ -258,7 +260,9 @@ pub(super) async fn plain(
                 inventory
                     .files
                     .iter()
-                    .any(|path| path.extension().is_some_and(|ext| ext == "md")),
+                    .any(|path| {
+                        grapharch_core::page::PageFormat::of(path).is_some()
+                    }),
             "no named typed RDF resources, Markdown pages or Rust source \
              found; select supported documentation sources"
         );

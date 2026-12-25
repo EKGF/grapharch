@@ -161,9 +161,40 @@ For repository selection and caching, see the
 [Repository Publication Collector](repository-publications.md). All modes retain
 content in the KG; renderers do not reopen Markdown files to reconstruct it.
 
+## MDX pages
+
+A page may have the extension `.mdx` wherever it may have `.md`. GraphArch reads
+its Markdown and never runs its JavaScript:
+
+| In the source | On the page |
+| --- | --- |
+| `import`, `export`, `{/* comment */}` | nothing |
+| `{"text"}`, `{12}` | the text or number |
+| any other `{expression}` | the expression as code, with an `mdx-shown-as-written` issue |
+| `Note`, `Tip`, `Info`, `Warning`, `Caution`, `Danger` | a callout |
+| `details` with a `summary` | a callout that opens and closes |
+| any other component with content | its content, after the text its attributes give readers |
+| any other component without content | the text its attributes give readers |
+
+The attributes for readers are `title`, `name`, `label`, `summary`, `description`,
+`caption` and `alt`. An `href` or `to` becomes a link and a `src` an image. A
+component within a sentence that has none of these shows its `id` or `number`, so
+that the sentence still names what it refers to.
+
+One `mdx-component-unknown` issue for each other component gives the number of
+its uses and pages, and the attributes that are not shown. A tag without its
+partner is shown as text, and costs the page nothing else. Code, whether in a
+fence or within a line, is never read as MDX.
+
+If `quay.md` and `quay.mdx` have the same address, the Markdown page is published
+and a `page-address-claimed` issue names the other.
+
+The content of an imported `.mdx` page is not shown where it is imported.
+
 ## Validation and boundaries
 
-- MDX components and embedded JavaScript are not executed.
+- MDX components and embedded JavaScript are never executed. See
+  [MDX pages](#mdx-pages) for what is shown instead.
 - Arbitrary raw HTML is rejected. Only explicitly supported authoring forms,
   such as those documented for figures, anchors, and SVG images, are converted
   into semantic content.

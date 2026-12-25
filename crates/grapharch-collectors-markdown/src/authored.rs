@@ -6,7 +6,9 @@ use {
         Collector,
         GeneratedMarkdown,
         GeneratedPage,
+        mdx::MdxPage,
         namespace::term,
+        page::PageFormat,
         repository::resources::Document,
         writer::ContributionStream,
     },
@@ -304,6 +306,15 @@ impl Collector for MarkdownFile {
             } else {
                 (Frontmatter::default(), normalized.as_str())
             };
+        let jsx = if PageFormat::of(&self.0.path) == Some(PageFormat::Mdx) {
+            let skipped = normalized[..normalized.len() - body.len()]
+                .matches('\n')
+                .count();
+            Some(MdxPage::read(body, skipped)?)
+        } else {
+            None
+        };
+        let body = jsx.as_ref().map_or(body, |page| page.markdown.as_str());
         let containers = super::material_blocks::normalize(body)?;
         let qualified =
             grapharch_core::footnotes::qualify(self.0.source()?, &containers)?;
@@ -404,6 +415,16 @@ impl Collector for MarkdownFile {
             .map(NamedNode::new)
             .transpose()?;
         let mut metadata = expansion.metadata;
+        if let Some(page) = &jsx {
+            revision = format!("mdx-v1:{revision}");
+            let file = match &self.1 {
+                Some(root) => {
+                    grapharch_core::page::source_path(root, &input.path)?
+                },
+                None => input.source()?.to_owned(),
+            };
+            metadata.extend(super::mdx_issues::quads(page, &input, &file)?);
+        }
         for warning in &icons.warnings {
             eprintln!("{}: {}", self.0.path.display(), warning.message);
             metadata.extend(warning.quads(&input.fragment_id())?);

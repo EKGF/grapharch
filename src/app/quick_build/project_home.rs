@@ -48,7 +48,7 @@ impl ProjectHome {
         let mut homes = Vec::new();
         for path in files
             .iter()
-            .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+            .filter(|path| grapharch_core::page::PageFormat::of(path).is_some())
         {
             let relative = grapharch_core::page::source_path(root, path)?;
             if !relative.contains('/') {

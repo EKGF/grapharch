@@ -91,7 +91,7 @@ pub async fn discover(
 fn website_source(path: &Path) -> bool {
     path.file_name().is_some_and(|name| name == "CNAME") ||
         path.extension().is_some_and(|ext| {
-            matches!(ext.to_str(), Some("md" | "ttl" | "txt"))
+            matches!(ext.to_str(), Some("md" | "mdx" | "ttl" | "txt"))
         }) ||
         source_format::image_mime(path).is_ok() ||
         source_format::is_pdf(path)

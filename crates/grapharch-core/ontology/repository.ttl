@@ -1234,3 +1234,41 @@ ga:observedSettingValue a owl:DatatypeProperty ;
     dct:description "Records the boolean value returned by GitHub, when available."@en ;
     rdfs:domain ga:RepositorySettingObservation ;
     rdfs:range xsd:boolean .
+
+ga:MdxComponentUse a owl:Class ;
+    rdfs:label "Use of an MDX component"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "How one MDX page uses one component that GraphArch does not know."@en ;
+    dct:description "How one MDX page uses one component that GraphArch does not know."@en .
+
+ga:mdxComponentUse a owl:ObjectProperty ;
+    rdfs:label "uses MDX component"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Relates a page to its use of a component that GraphArch does not know."@en ;
+    dct:description "Relates a page to its use of a component that GraphArch does not know."@en ;
+    rdfs:domain ga:Fragment ;
+    rdfs:range ga:MdxComponentUse .
+
+ga:mdxComponentName a owl:DatatypeProperty ;
+    rdfs:label "MDX component name"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The name of the component, as the page writes it."@en ;
+    dct:description "The name of the component, as the page writes it."@en ;
+    rdfs:domain ga:MdxComponentUse ;
+    rdfs:range xsd:string .
+
+ga:mdxComponentCount a owl:DatatypeProperty ;
+    rdfs:label "MDX component count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "How many times the page uses the component."@en ;
+    dct:description "How many times the page uses the component."@en ;
+    rdfs:domain ga:MdxComponentUse ;
+    rdfs:range xsd:integer .
+
+ga:mdxHiddenAttribute a owl:DatatypeProperty ;
+    rdfs:label "hidden MDX attribute"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The name of an attribute whose value readers are not shown."@en ;
+    dct:description "The name of an attribute whose value readers are not shown."@en ;
+    rdfs:domain ga:MdxComponentUse ;
+    rdfs:range xsd:string .

@@ -139,8 +139,12 @@ impl SitePages<'_> {
             )
             .await?;
         let home = Self::home(view, &project_id).await?;
-        let discovered =
+        let mut discovered =
             discovery::discover(&content, view, &project_id).await?;
+        let claimed = grapharch_core::page::ClaimedAddress::take(
+            &content,
+            &mut discovered.files,
+        )?;
         // bounded: the discovery source budget, each source with at most one
         // provenance record.
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
@@ -154,6 +158,9 @@ impl SitePages<'_> {
             let Some(sources) = discovered.left_out
         {
             work.push(Arc::new(sources.report(&project_id)));
+        }
+        for claim in claimed {
+            work.push(Arc::new(claim.report(&project_id)));
         }
         for path in discovered.files {
             if self.skip == Some(path.as_path()) ||
@@ -172,7 +179,7 @@ impl SitePages<'_> {
             if let Some(blob) = &blob {
                 work.push(blob.provenance_collector());
             }
-            if path.extension().is_some_and(|extension| extension == "md") {
+            if grapharch_core::page::PageFormat::of(&path).is_some() {
                 let mut markdown = MarkdownFile::in_site(
                     project,
                     collector.as_str(),

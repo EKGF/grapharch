@@ -12,6 +12,7 @@ pub(crate) mod inline_icons;
 pub(crate) mod markdown_structure;
 pub(crate) mod material_blocks;
 pub mod mdbook;
+mod mdx_issues;
 pub mod mkdocs;
 pub(crate) mod page_presentation;
 pub(crate) mod page_regions;

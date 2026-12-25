@@ -198,7 +198,8 @@ Authored documentation.
 ```
 
 Other frontmatter fields are left uninterpreted. Unsupported keys inside the
-`grapharch` mapping fail explicitly. MDX component execution is not implemented.
+`grapharch` mapping fail explicitly. MDX components are
+[never executed](../collectors/markdown-files.md#mdx-pages).
 
 SPARQL files support `# grapharch:subject urn:domain:subject`. Statements are
 stored as documentable content and are never executed by the collector.
