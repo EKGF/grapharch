@@ -4,8 +4,10 @@
 //! parent keep it, and a repository-root page is never a parent.
 use {
     super::quads::quad,
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_core::{
+        AUTHORED_MAX_PAGES,
+        OTHER_MAX_PAGES,
         dataset::{Dataset, Stage},
         namespace::term,
         view::RevisionView,
@@ -16,8 +18,9 @@ use {
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-folder-groups";
-/// Most pages grouped.
-const MAX_PAGES: usize = 1024;
+/// Most pages grouped: every authored page, and the generated pages that a
+/// source file has.
+const MAX_PAGES: usize = AUTHORED_MAX_PAGES + OTHER_MAX_PAGES;
 
 /// The folder of a source path, and whether the path is its index page.
 fn folder(path: &str) -> (&str, bool) {
@@ -67,10 +70,11 @@ pub(super) async fn bind(
         else {
             continue;
         };
-        ensure!(
-            pages.len() < MAX_PAGES,
-            "more than {MAX_PAGES} pages to group by folder"
-        );
+        // The website has no room for the others, which are reported when
+        // its pages are placed.
+        if pages.len() >= MAX_PAGES {
+            break;
+        }
         let (folder, index) = folder(path.value());
         if index && !folder.is_empty() {
             indexes.insert(folder.to_owned(), page.clone());

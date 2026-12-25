@@ -235,7 +235,7 @@ impl Metadata {
             .values()
             .filter(|page| !page.asset && !page.noindex);
         let mut entries = String::new();
-        // bounded: the catalog admits at most 256 pages, plus five repository
+        // bounded: the catalog admits WEBSITE_MAX_PAGES, plus five repository
         // routes.
         for page in pages {
             Self::sitemap_entry(base, &page.route, &mut entries)?;

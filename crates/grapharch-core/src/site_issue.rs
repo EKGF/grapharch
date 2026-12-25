@@ -27,6 +27,8 @@ pub enum IssueRecorder {
     Website,
     /// The published specifications.
     Specifications,
+    /// The pages a website has no room for.
+    WebsitePages,
     /// The grouped ontology PDFs.
     GroupedPdfs,
 }
@@ -38,6 +40,7 @@ impl IssueRecorder {
             Self::RdfPageLimits => "urn:grapharch:site-issues:rdf-page-limits",
             Self::Website => "urn:grapharch:site-issues:website",
             Self::Specifications => "urn:grapharch:site-issues:specifications",
+            Self::WebsitePages => "urn:grapharch:site-issues:website-pages",
             Self::GroupedPdfs => "urn:grapharch:site-issues:grouped-pdfs",
         }
     }
@@ -102,6 +105,12 @@ pub enum SiteIssue {
     /// Links do not lead to some subjects of the RDF files: `linked` is as
     /// many as a website's link index holds.
     UnlinkedSubjects { linked: usize, unlinked: usize },
+    /// A website has no room for some pages, `first` and those after it.
+    OmittedPages {
+        published: usize,
+        omitted:   usize,
+        first:     String,
+    },
     /// A grouped PDF was not rendered; its ontologies have their own.
     GroupedPdfFailed { group: String, reason: String },
 }
@@ -135,6 +144,7 @@ impl SiteIssue {
             },
             Self::OmittedSubjects { limit, .. } => limit.code(),
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
+            Self::OmittedPages { .. } => "website-too-many-pages",
             Self::GroupedPdfFailed { .. } => "pdf-group-failed",
         }
     }
@@ -148,6 +158,7 @@ impl SiteIssue {
             Self::DuplicateSpecificationRoute { .. } |
             Self::EmptyChapter { .. } |
             Self::OmittedSubjects { .. } |
+            Self::OmittedPages { .. } |
             Self::UnlinkedSubjects { .. } => Severity::Error,
             _ => Severity::Warning,
         }
@@ -169,6 +180,7 @@ impl SiteIssue {
             Self::EmptyChapter { .. } |
             Self::MissingSiteTitle { .. } |
             Self::UnlinkedSubjects { .. } |
+            Self::OmittedPages { .. } |
             Self::GroupedPdfFailed { .. } => None,
         }
     }
@@ -234,6 +246,11 @@ impl SiteIssue {
             Self::UnlinkedSubjects { .. } => {
                 "Leave files whose subjects need no pages out with \
                  ga:excludeSourcePath or ga:excludeSourcePattern"
+            },
+            Self::OmittedPages { .. } => {
+                "Leave pages out with ga:excludeSourcePath or \
+                 ga:excludeSourcePattern, or publish parts of the repository \
+                 as websites of their own"
             },
             Self::GroupedPdfFailed { .. } => {
                 "Group fewer ontologies with ga:pdfGranularity or \
@@ -334,6 +351,13 @@ impl fmt::Display for SiteIssue {
                      of them and not to the other {unlinked}, because one \
                      website links at most {linked}",
                     linked + unlinked
+                )
+            },
+            Self::OmittedPages { published, omitted, first } => {
+                write!(
+                    formatter,
+                    "the website has room for {published} pages; {omitted} \
+                     pages are not published, the first of them {first}"
                 )
             },
             Self::GroupedPdfFailed { group, reason } => {

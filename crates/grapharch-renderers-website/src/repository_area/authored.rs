@@ -18,16 +18,15 @@ pub(super) async fn read(
     let mut rows = plan
         .dataset
         .select(format!(
-            "SELECT DISTINCT ?page ?topic WHERE {{ {roles} }} ORDER BY ?page \
-             LIMIT 257"
+            "SELECT DISTINCT ?page ?topic WHERE {{ {roles} }} ORDER BY ?page"
         ))
         .await?;
-    let mut overviews = Vec::new(); // bounded: at most 256 recognized routes.
+    let mut overviews = Vec::new(); // bounded: AUTHORED_MAX_PAGES.
     let mut found = 0;
     while let Some(row) = rows.next().await? {
         found += 1;
         ensure!(
-            found <= 256,
+            found <= grapharch_core::AUTHORED_MAX_PAGES,
             "authored repository roles exceed budget"
         );
         let (Term::NamedNode(id), Term::NamedNode(role)) =

@@ -206,7 +206,7 @@ pub(super) async fn home(
             )
         ))
         .await?;
-    let mut body = format!("# {title}\n\n"); // bounded: discovery limits pages to 256.
+    let mut body = format!("# {title}\n\n"); // bounded: AUTHORED_MAX_PAGES pages.
     while let Some(row) = rows.next().await? {
         if let (Term::Literal(path), Term::Literal(title)) =
             (&row["path"], &row["title"])

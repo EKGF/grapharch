@@ -110,6 +110,7 @@ pub use {
     generated_markdown::{GeneratedMarkdown, GeneratedPage},
     image_asset::ImageAsset,
     limits::{
+        AUTHORED_MAX_PAGES,
         CODE_MAX_PAGES,
         COLLECTOR_USES,
         FLETCHER_MAX_SOURCE,

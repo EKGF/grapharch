@@ -2,7 +2,7 @@
 //! each such file's page joins its Data section, under one index page.
 use {
     super::quads::quad,
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_collectors_markdown::MarkdownFile,
     grapharch_core::{
         Collector,
@@ -20,8 +20,9 @@ use {
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-rdf-model-indexes";
-/// Most model pages listed by one index.
-const MAX_ENTRIES: usize = 256;
+/// Most Markdown of one index: a page holds more, and its title and the
+/// note on the files left out need little.
+const LISTED_BYTES: usize = grapharch_core::limits::PAGE_CONTENT_BYTES * 3 / 4;
 
 /// The kind of model an RDF file declares, in precedence order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -205,7 +206,7 @@ struct Entry {
 /// The model pages of one build, by kind.
 #[derive(Default)]
 pub(super) struct ModelIndexes {
-    // bounded: MAX_ENTRIES per kind.
+    // bounded: the discovery source budget.
     entries: BTreeMap<ModelKind, Vec<Entry>>,
 }
 
@@ -220,11 +221,6 @@ impl ModelIndexes {
         terms: usize,
     ) -> Result<[oxrdf::Quad; 2]> {
         let entries = self.entries.entry(kind).or_default();
-        ensure!(
-            entries.len() < MAX_ENTRIES,
-            "more than {MAX_ENTRIES} {} files",
-            kind.title()
-        );
         entries.push(Entry {
             title: title.into(),
             source: source.into(),
@@ -285,7 +281,11 @@ impl ModelIndexes {
                 "| Source file | Page | Documented terms |\n| --- | --- | \
                  ---: |\n",
             );
-            for entry in entries {
+            for (listed, entry) in entries.iter().enumerate() {
+                if body.len() > LISTED_BYTES {
+                    unlisted(&mut body, entries.len() - listed)?;
+                    break;
+                }
                 writeln!(
                     body,
                     "| `{}` | [{}]({}{}) | {} |",
@@ -350,6 +350,15 @@ impl ModelIndexes {
     }
 }
 
+/// Say how many files an index has no room for.
+fn unlisted(body: &mut String, files: usize) -> Result<()> {
+    Ok(writeln!(
+        body,
+        "\n{files} more files are not in this table. Each has a page in the \
+         navigation."
+    )?)
+}
+
 /// The Vendored ontologies index: each copy with its publisher, version and
 /// licence, linking its official specification.
 fn vendored_index(entries: &[Entry]) -> Result<String> {
@@ -368,7 +377,11 @@ fn vendored_index(entries: &[Entry]) -> Result<String> {
          Source file |\n| --- | --- | --- | --- | --- | --- |\n",
     );
     let route = ModelKind::VendoredOntology.route();
-    for entry in entries {
+    for (listed, entry) in entries.iter().enumerate() {
+        if body.len() > LISTED_BYTES {
+            unlisted(&mut body, entries.len() - listed)?;
+            break;
+        }
         let external = entry.external.clone().unwrap_or(VendoredListing {
             publisher:     None,
             version:       None,
