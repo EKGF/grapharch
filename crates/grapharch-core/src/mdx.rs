@@ -7,8 +7,14 @@
 //! start to end, and what does not parse as JSX is ordinary text.
 mod attributes;
 mod convert;
+mod names;
+mod report;
 mod scan;
 mod tags;
 #[cfg(test)]
 mod tests;
-pub use convert::{ComponentUse, MdxPage, Problem};
+pub use {
+    convert::{ComponentUse, MdxPage, Problem},
+    names::{NamesOn, PageNames, SiteNames},
+    report::UnresolvedNames,
+};

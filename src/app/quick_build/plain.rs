@@ -16,6 +16,7 @@ use {
         UnreadableSource,
         collect_all,
         dataset::{Dataset, identity},
+        mdx::SiteNames,
         repository::resources::Document,
         resolved_plan::ResolvedPlan,
         view::RevisionView,
@@ -79,6 +80,9 @@ pub(super) async fn plain(
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let writer = writer.within(&inventory.root);
     let result = async {
+        let names = Arc::new(
+            SiteNames::read(&inventory.root, &inventory.files).await?,
+        );
         let mut inputs: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: the discovery source budget.
         for path in &inventory.files {
             let mut data_only = false;
@@ -127,6 +131,7 @@ pub(super) async fn plain(
                         path.clone(),
                     )?
                     .with_default_title()
+                    .with_mdx_names(names.clone())
                     .with_route_if(
                         home.is_some() &&
                             super::project_home::ProjectHome::moves_readme(
@@ -185,6 +190,9 @@ pub(super) async fn plain(
                     ))
                 }));
             }
+        }
+        if let Some(report) = names.report(&project) {
+            inputs.push(Arc::new(report));
         }
         for claim in &inventory.claimed {
             inputs.push(Arc::new(claim.clone().report(&project)));

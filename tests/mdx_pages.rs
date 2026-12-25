@@ -22,9 +22,9 @@ export const depth = 12
 
 ## North side
 
-<Berth title="Berth 7" state="open">
+<Berth title="Berth 7" id="B-7" state="open">
 
-It is {depth} metres deep. Read the [rules](rules.mdx) and see <Order id="B-7" />.
+It is {depth} metres deep. Read the [rules](rules.mdx), [this](#b-7--berth-7) and see <Order id="B-7" />.
 
 <Warning title="Low tide">
 
@@ -40,12 +40,14 @@ It is {depth} metres deep. Read the [rules](rules.mdx) and see <Order id="B-7" /
 
 A Vec<Ship> is a list.
 
+<Pier id="north-side">Same name as a heading.</Pier>
+
 Again {depth} metres.
 "#,
     ),
     (
         "docs/rules.mdx",
-        "# Rules\n\n<Order id=\"B-7\" /> <Order id=\"B-8\" />\n",
+        "# Rules\n\nOf <Order id=\"B-7\" /> and <Order id=\"B-8\" />.\n",
     ),
     ("docs/tides.md", "# Tides\n\nThe Markdown page.\n"),
     ("docs/tides.mdx", "# Tides\n\nThe other page.\n"),
@@ -97,17 +99,22 @@ async fn mdx_pages_are_published_and_what_they_lose_is_reported() -> Result<()>
         "<strong>Berth 7</strong>",
         "id=\"north-side\"",
         "<code>depth</code>",
-        "see B-7.",
+        "id=\"B-7\"",
+        "<strong>B-7</strong> — <strong>Berth 7</strong>",
+        "see <a href=\"#B-7\">B-7</a>.",
         "Low tide",
         "&lt;gap&gt;",
         "Vec&lt;Ship&gt;",
         "href=\"../../docs/rules/\"",
+        "href=\"#b-7--berth-7\"",
     ] {
         assert!(quay.contains(shown), "the page has no {shown}");
     }
     for hidden in ["Never shown", "../berth", "export const"] {
         assert!(!quay.contains(hidden), "the page has {hidden}");
     }
+    let rules = read("docs/rules").await?;
+    assert!(rules.contains("docs/quay/#B-7\">B-7</a> and B-8."));
     assert!(read("").await?.contains("docs/quay/#north-side"));
     let tides = read("docs/tides").await?;
     assert!(tides.contains("The Markdown page."));
@@ -121,6 +128,7 @@ async fn mdx_pages_are_published_and_what_they_lose_is_reported() -> Result<()>
         "4 uses on 3 pages",
         "MDX component <Berth>",
         "1 use on 1 page. Attributes that are not shown: state.",
+        "plain text: 1 to 1 that no block has",
         "<Ship> has no end tag",
         "an expression is not evaluated",
         "docs/tides.mdx is not published, because docs/tides.md has the same \

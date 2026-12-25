@@ -1,9 +1,10 @@
 //! Normalize exact empty source anchors into retained semantic destinations.
 use {
     anyhow::Result,
-    pulldown_cmark::{Event, Parser},
+    grapharch_core::markdown::heading_ids::{HeadingIds, HeadingRule},
+    pulldown_cmark::{Event, Parser, Tag, TagEnd},
     regex::Regex,
-    std::sync::LazyLock,
+    std::{collections::HashSet, sync::LazyLock},
 };
 
 /// The opening tag of an empty source anchor.
@@ -37,9 +38,75 @@ pub fn normalize(body: &str) -> Result<String> {
     Ok(result)
 }
 
+/// `body` without the explicit anchors that a heading or an earlier explicit
+/// anchor already has. Links to them lead to the first one.
+pub fn distinct(body: &str) -> String {
+    let events: Vec<_> =
+        Parser::new_ext(body, grapharch_core::markdown::options())
+            .into_offset_iter()
+            .collect(); // bounded: caller's 1 MiB source.
+    let mut taken = HashSet::new(); // bounded: the headings and anchors.
+    for rule in [HeadingRule::Github, HeadingRule::Collapsed] {
+        let mut ids = HeadingIds::default();
+        let mut title: Option<String> = None;
+        for (event, _) in &events {
+            match event {
+                Event::Start(Tag::Heading { .. }) => {
+                    title = Some(String::new());
+                },
+                Event::End(TagEnd::Heading(_)) => {
+                    if let Some(title) = title.take() {
+                        taken.insert(ids.next(&title, rule));
+                    }
+                },
+                Event::Text(text) | Event::Code(text) => {
+                    if let Some(title) = &mut title {
+                        title.push_str(text);
+                    }
+                },
+                _ => {},
+            }
+        }
+    }
+    let mut result = String::with_capacity(body.len());
+    let mut copied = 0;
+    for (event, range) in &events {
+        if let Event::Start(Tag::Link { dest_url, .. }) = event &&
+            let Some(label) = grapharch_core::anchor::label(dest_url) &&
+            !taken.insert(label.to_owned())
+        {
+            result.push_str(&body[copied..range.start]);
+            copied = range.end;
+        }
+    }
+    result.push_str(&body[copied..]);
+    result
+}
+
 #[cfg(test)]
 mod tests {
-    use super::normalize;
+    use super::{distinct, normalize};
+
+    #[test]
+    fn a_heading_and_the_first_anchor_keep_their_name() {
+        let anchor = |label: &str| format!("[](urn:grapharch:anchor:{label})");
+        let body = format!(
+            "{}Quay\n\n## North `side`\n\n{}{}é\n\n```\n{}\n```\n",
+            anchor("north-side"),
+            anchor("B-7"),
+            anchor("B-7"),
+            anchor("B-7"),
+        );
+        assert_eq!(
+            distinct(&body),
+            format!(
+                "Quay\n\n## North `side`\n\n{}é\n\n```\n{}\n```\n",
+                anchor("B-7"),
+                anchor("B-7")
+            )
+        );
+    }
+
     #[test]
     fn anchors_preserve_literal_examples_and_reject_active_html() {
         let fenced = "```html\n<span id=\"example\"></span>\n```\n";
