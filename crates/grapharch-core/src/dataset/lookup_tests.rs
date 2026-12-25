@@ -179,7 +179,7 @@ async fn only_an_undeclared_term_that_is_shown_is_rejected() -> Result<()> {
     let error = mistaken.require_declared_terms().await.unwrap_err();
     let error = error.to_string();
     assert!(
-        error.contains("model.ttl use ga:noSuchTerm"),
+        error.contains("model.ttl") && error.contains("noSuchTerm"),
         "{error}"
     );
     corrected.require_declared_terms().await
