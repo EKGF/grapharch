@@ -181,6 +181,12 @@ The attributes for readers are `title`, `name`, `label`, `summary`, `description
 component within a sentence that has none of these shows its `id` or `number`, so
 that the sentence still names what it refers to.
 
+If one other component with content has that `id`, anywhere on the website, the
+reference leads to it, and the `id` is also shown before its title. A link can name
+the component with its `id`, or as it would name the heading `id — title`. References
+to an `id` that no component with content has, or that several have, are plain
+text; one `mdx-reference-unresolved` issue counts them.
+
 One `mdx-component-unknown` issue for each other component gives the number of
 its uses and pages, and the attributes that are not shown. A tag without its
 partner is shown as text, and costs the page nothing else. Code, whether in a

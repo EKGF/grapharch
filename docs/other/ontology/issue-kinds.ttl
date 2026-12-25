@@ -326,6 +326,12 @@ ga:MdxComponentUnknown a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "mdx-component-unknown" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:MdxReferenceUnresolved a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "MDX reference unresolved"@en ;
+    rdfs:comment "MDX pages refer to the id of a component that no block of the website has, or that several have. The references are plain text."@en ;
+    skos:notation "mdx-reference-unresolved" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:MdxShownAsWritten a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "MDX shown as written"@en ;
     rdfs:comment "An MDX page has an expression, an unbalanced tag or an imported page. GraphArch does not run MDX, so it shows the source text of an expression or tag, and leaves an imported page out."@en ;
@@ -812,6 +818,7 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:IconUnknown ,
         ga:MarkdownHeadingLevelSkipped ,
         ga:MdxComponentUnknown ,
+        ga:MdxReferenceUnresolved ,
         ga:MdxShownAsWritten ,
         ga:PageAddressClaimed ,
         ga:RawHtmlDropped ,

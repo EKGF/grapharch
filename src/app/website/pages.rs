@@ -17,6 +17,7 @@ use {
     grapharch_core::{
         Collector,
         dataset::identity,
+        mdx::SiteNames,
         source_link::{
             CommitId,
             RepositoryPath,
@@ -159,6 +160,11 @@ impl SitePages<'_> {
         {
             work.push(Arc::new(sources.report(&project_id)));
         }
+        let names =
+            Arc::new(SiteNames::read(&content, &discovered.files).await?);
+        if let Some(report) = names.report(&project_id) {
+            work.push(Arc::new(report));
+        }
         for claim in claimed {
             work.push(Arc::new(claim.report(&project_id)));
         }
@@ -187,6 +193,7 @@ impl SitePages<'_> {
                     path,
                 )?
                 .with_default_title()
+                .with_mdx_names(names.clone())
                 .with_mkdocs_metadata(self.mkdocs_metadata)
                 .with_image_bindings(image_bindings.clone())
                 .with_include_roots(include_roots.clone())?;

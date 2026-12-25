@@ -6,7 +6,7 @@ use {
         Collector,
         GeneratedMarkdown,
         GeneratedPage,
-        mdx::MdxPage,
+        mdx::{MdxPage, NamesOn, SiteNames},
         namespace::term,
         page::PageFormat,
         repository::resources::Document,
@@ -14,6 +14,7 @@ use {
     },
     oxrdf::NamedNode,
     serde::Deserialize,
+    sha2::{Digest, Sha256},
     std::{collections::BTreeMap, path::PathBuf, sync::Arc},
 };
 
@@ -37,6 +38,8 @@ pub struct MarkdownFile(
     Option<String>,
     /// Whether the page is one topic, whatever its headings.
     bool,
+    /// The names that the components of the site's MDX pages have.
+    Option<Arc<SiteNames>>,
 );
 /// A conventional input selected by the zero-configuration repository build.
 #[derive(Clone, Copy)]
@@ -133,6 +136,7 @@ impl MarkdownFile {
             None,
             None,
             false,
+            None,
         )
     }
 
@@ -151,6 +155,7 @@ impl MarkdownFile {
             None,
             None,
             false,
+            None,
         ))
     }
 
@@ -176,6 +181,7 @@ impl MarkdownFile {
             None,
             None,
             false,
+            None,
         ))
     }
 
@@ -216,6 +222,12 @@ impl MarkdownFile {
         if condition {
             self.10 = Some(route.to_owned());
         }
+        self
+    }
+
+    /// Let references between the site's MDX pages lead to each other.
+    pub fn with_mdx_names(mut self, names: Arc<SiteNames>) -> Self {
+        self.12 = Some(names);
         self
     }
 
@@ -308,7 +320,17 @@ impl Collector for MarkdownFile {
             let skipped = normalized[..normalized.len() - body.len()]
                 .matches('\n')
                 .count();
-            Some(MdxPage::read(body, skipped)?)
+            let source = match &self.1 {
+                Some(root) => {
+                    grapharch_core::page::source_path(root, &self.0.path)?
+                },
+                None => String::new(),
+            };
+            let names = match &self.12 {
+                Some(names) => names.on(&source),
+                None => NamesOn::default(),
+            };
+            Some(MdxPage::read(body, skipped, names)?)
         } else {
             None
         };
@@ -350,7 +372,12 @@ impl Collector for MarkdownFile {
             &figures,
             frontmatter.letter_prefix.as_deref(),
         )?;
-        let normalized_anchors = super::anchors::normalize(&normalized_blocks)?;
+        let mut normalized_anchors =
+            super::anchors::normalize(&normalized_blocks)?;
+        if jsx.is_some() {
+            // A component may have the id of a heading.
+            normalized_anchors = super::anchors::distinct(&normalized_anchors);
+        }
         let body = normalized_anchors.as_str();
         revision = format!(
             "semantic-includes-v1:{}:{revision}",
@@ -414,7 +441,9 @@ impl Collector for MarkdownFile {
             .transpose()?;
         let mut metadata = expansion.metadata;
         if let Some(page) = &jsx {
-            revision = format!("mdx-v1:{revision}");
+            // The names on other pages decide where references lead.
+            let digest = Sha256::digest(page.markdown.as_bytes());
+            revision = format!("mdx-v1:{}:{revision}", hex::encode(digest));
             let file = match &self.1 {
                 Some(root) => {
                     grapharch_core::page::source_path(root, &input.path)?

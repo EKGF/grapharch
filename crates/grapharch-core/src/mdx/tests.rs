@@ -1,7 +1,9 @@
 //! MDX pages of a harbour, and pages made to break the reader.
-use super::{ComponentUse, MdxPage, Problem};
+use super::{ComponentUse, MdxPage, NamesOn, Problem, SiteNames};
 
-fn read(body: &str) -> MdxPage { MdxPage::read(body, 0).unwrap() }
+fn read(body: &str) -> MdxPage {
+    MdxPage::read(body, 0, NamesOn::default()).unwrap()
+}
 
 /// The Markdown of `body` without its blank lines.
 fn lines(body: &str) -> Vec<String> {
@@ -154,6 +156,52 @@ fn links_images_and_identities_are_shown() {
     assert!(page.components[0].hidden.contains("id"));
 }
 
+#[tokio::test]
+async fn references_lead_to_the_block_with_their_id() {
+    let quay = "<Berth id=\"B-7\" \
+                title=\"North\">\n\nDeep.\n\n</Berth>\n\n<Berth \
+                id=\"B-8\">\n\nShallow.\n\n</Berth>\n\n<Berth \
+                id=\"B-9\">\n\nUnseen.\n\n</Berth>\n";
+    let rules = "On <Berth id=\"B-7\" />, <Berth id=\"B-8\" /> and <Berth \
+                 id=\"B-0\" />.\n\n[Not <Berth id=\"B-7\" /> twice](a.md) but \
+                 \\[<Berth id=\"B-7\" />.\n";
+    let root = tempfile::tempdir().unwrap();
+    let files = [("a/quay.mdx", quay), ("rules.mdx", rules)];
+    async_fs_io::ensure_dir(root.path().join("a"))
+        .await
+        .unwrap();
+    for (path, text) in files {
+        async_fs_io::write_bytes(root.path().join(path), text.as_bytes())
+            .await
+            .unwrap();
+    }
+    let paths = files.map(|(path, _)| root.path().join(path));
+    let names = SiteNames::read(root.path(), &paths).await.unwrap();
+    let page = MdxPage::read(rules, 0, names.on("rules.mdx")).unwrap();
+    assert_eq!(
+        page.markdown,
+        "On [B-7](<a/quay.mdx#B-7>), [B-8](<a/quay.mdx#B-8>) and B-0.\n\n[Not \
+         B-7 twice](a.md) but \\[[B-7](<a/quay.mdx#B-7>).\n"
+    );
+    let page = MdxPage::read(quay, 0, names.on("a/quay.mdx")).unwrap();
+    let shown: Vec<_> = page
+        .markdown
+        .lines()
+        .filter(|line| !line.is_empty())
+        .collect();
+    assert_eq!(shown, [
+        "[](urn:grapharch:anchor:B-7)[](urn:grapharch:anchor:b-7--north)**B-7*\
+         * — **North**",
+        "Deep.",
+        "[](urn:grapharch:anchor:B-8)**B-8**",
+        "Shallow.",
+        // No reader sees this id, but a link to it works.
+        "[](urn:grapharch:anchor:B-9)",
+        "Unseen.",
+    ]);
+    assert!(page.components[0].hidden.is_empty());
+}
+
 #[test]
 fn callouts_and_details_become_native_ones() {
     let body = "<Warning title=\"Low tide\">\n  Mind the `<gap>`.\n\n  \
@@ -183,6 +231,7 @@ fn what_is_no_jsx_stays_as_text_with_its_line() {
     let page = MdxPage::read(
         "# A\r\n\r\nHolds a Vec<Ship> here.\r\n\r\n</Quay> and <Moor a=>.\r\n",
         4,
+        NamesOn::default(),
     )
     .unwrap();
     assert_eq!(

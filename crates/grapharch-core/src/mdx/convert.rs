@@ -2,10 +2,16 @@
 use {
     super::{
         attributes::{Value, prose},
+        names::{NamesOn, PageNames},
         scan::{Kind, Piece, Scanner},
         tags::Tag,
     },
-    crate::content_blocks::Boundary,
+    crate::{
+        anchor,
+        content_blocks::Boundary,
+        limits::PAGE_ANCHORS,
+        markdown::heading_ids::{HeadingIds, HeadingRule},
+    },
     anyhow::Result,
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -19,6 +25,9 @@ const DEPTH: usize = 64;
 /// ordinary text.
 const CALLOUTS: usize = 128;
 const CALLOUT_DEPTH: usize = 8;
+/// Anchors one page has when its next block gets none; the others are for the
+/// page's own.
+const ANCHORS: usize = PAGE_ANCHORS / 2;
 /// Most components and problems of one page that are told apart.
 const REPORTED: usize = 128;
 
@@ -30,6 +39,7 @@ pub struct MdxPage {
     pub components: Vec<ComponentUse>, // bounded: REPORTED.
     /// What is shown as it is written, since it is no JSX or is not run.
     pub problems:   Vec<Problem>, // bounded: REPORTED.
+    pub names:      PageNames,
 }
 
 /// How a page uses one unknown component.
@@ -50,8 +60,12 @@ pub struct Problem {
 
 impl MdxPage {
     /// Read `body`, a page without its front matter, which starts after
-    /// `skipped` lines of its file.
-    pub fn read(body: &str, skipped: usize) -> Result<Self> {
+    /// `skipped` lines of its file and refers to `names`.
+    pub fn read(
+        body: &str,
+        skipped: usize,
+        names: NamesOn<'_>,
+    ) -> Result<Self> {
         let pieces = Scanner::new(body).pieces();
         let mut writer = Writer {
             body,
@@ -59,6 +73,8 @@ impl MdxPage {
             pieces: &pieces,
             lines: Line::all(body),
             skipped,
+            names,
+            anchors: BTreeSet::new(),
             page: Self::default(),
             components: BTreeMap::new(),
             pages: BTreeSet::new(),
@@ -80,6 +96,9 @@ struct Writer<'a> {
     partners:      Vec<Option<usize>>, // bounded: the pieces.
     lines:         Vec<Line<'a>>, // bounded: the page.
     skipped:       usize,
+    names:         NamesOn<'a>,
+    /// The names that already lead somewhere on this page.
+    anchors:       BTreeSet<String>, // bounded: ANCHORS.
     page:          MdxPage,
     components:    BTreeMap<String, ComponentUse>, // bounded: REPORTED.
     /// Names that stand for other pages.
@@ -295,19 +314,15 @@ impl<'a> Writer<'a> {
                 self.callouts < CALLOUTS &&
                 self.callout_depth < CALLOUT_DEPTH
         });
-        if matches!(role, Role::Unknown) {
-            if self.pages.contains(&tag.name) {
-                self.problem(
-                    first,
-                    &format!(
-                        "<{}> stands for another page, whose content is not \
-                         shown here",
-                        tag.name
-                    ),
-                );
-            } else {
-                self.unknown(tag, block);
-            }
+        if matches!(role, Role::Unknown) && self.pages.contains(&tag.name) {
+            self.problem(
+                first,
+                &format!(
+                    "<{}> stands for another page, whose content is not shown \
+                     here",
+                    tag.name
+                ),
+            );
         }
         let mut content = at + 1..end.unwrap_or(at + 1);
         let mut title = tag.attributes.title().map(str::to_owned);
@@ -356,11 +371,12 @@ impl<'a> Writer<'a> {
                         .unwrap_or_default()
                 },
                 _ => {
-                    let mut text = tag.attributes.paragraphs().join("\n\n");
+                    let mut text = self.heading(tag, end.is_some());
                     text.push_str("\n\n");
                     text
                 },
             };
+            self.unknown(tag, block);
             let body = self.write(content)?;
             let body = Dedented::new(&body, indent);
             text.push_str(&body.text);
@@ -371,8 +387,9 @@ impl<'a> Writer<'a> {
             Role::Transparent => None,
             Role::Details => title.map(|title| prose(&title)),
             _ if end.is_some() && tag.attributes.shows_identity() => None,
-            _ => tag.attributes.inline(),
+            _ => self.inline(tag, out),
         };
+        self.unknown(tag, block);
         out.push_str(head.as_deref().unwrap_or(""));
         let content = self.write(content)?;
         if head.is_some() && !content.trim().is_empty() {
@@ -380,6 +397,68 @@ impl<'a> Writer<'a> {
         }
         out.push_str(&content);
         Ok(())
+    }
+
+    /// What a component that is a block tells readers before its content.
+    fn heading(&mut self, tag: &Tag, content: bool) -> String {
+        let mut paragraphs = tag.attributes.paragraphs();
+        let Some(id) = tag.attributes.text("id").filter(|_| content) else {
+            return paragraphs.join("\n\n");
+        };
+        self.page.names.blocks.push(id.to_owned());
+        let title = tag.attributes.title();
+        // The text of a reference is also beside what it refers to.
+        if self.names.referenced(id) {
+            let id = prose(id);
+            match paragraphs.first_mut() {
+                Some(first) if title.is_some() => {
+                    *first = format!("**{id}** — {first}");
+                },
+                _ => paragraphs.insert(0, format!("**{id}**")),
+            }
+        }
+        let mut text = String::new();
+        if self.names.known() &&
+            anchor::valid(id) &&
+            self.anchors.len() < ANCHORS &&
+            self.anchors.insert(id.to_owned())
+        {
+            text = format!("[]({}{id})", anchor::PREFIX);
+            // Links may also name the block as they would a heading that has
+            // its id and title.
+            let heading = title.map(|title| {
+                HeadingIds::default()
+                    .next(&format!("{id} — {title}"), HeadingRule::Github)
+            });
+            if let Some(heading) = heading
+                .as_deref()
+                .map(|heading| heading.trim_end_matches('-'))
+                .filter(|heading| anchor::valid(heading))
+                .filter(|heading| self.anchors.insert((*heading).to_owned()))
+            {
+                text.push_str(&format!("[]({}{heading})", anchor::PREFIX));
+            }
+        }
+        text.push_str(&paragraphs.join("\n\n"));
+        text
+    }
+
+    /// What a component within a line shows, after the text `before`.
+    fn inline(&mut self, tag: &Tag, before: &str) -> Option<String> {
+        let text = tag.attributes.inline()?;
+        let Some(id) = tag
+            .attributes
+            .text("id")
+            .filter(|_| tag.empty && tag.attributes.shows_identity())
+        else {
+            return Some(text);
+        };
+        self.page.names.references.push(id.to_owned());
+        Some(match self.names.destination(id) {
+            // One link cannot hold another.
+            Some(to) if !within_brackets(before) => format!("[{text}](<{to}>)"),
+            _ => text,
+        })
     }
 
     /// The `summary` that the element with this content starts with.
@@ -398,8 +477,13 @@ impl<'a> Writer<'a> {
         None
     }
 
-    /// Note the use of a component that GraphArch does not know.
+    /// Note the use of a component, if it is one GraphArch does not know.
     fn unknown(&mut self, tag: &Tag, block: bool) {
+        if !matches!(Role::of(&tag.name), Role::Unknown) ||
+            self.pages.contains(&tag.name)
+        {
+            return
+        }
         if !self.components.contains_key(&tag.name) &&
             self.components.len() >= REPORTED
         {
@@ -410,7 +494,11 @@ impl<'a> Writer<'a> {
         used.uses += 1;
         let identity = !block && tag.empty && tag.attributes.shows_identity();
         for name in tag.attributes.hidden() {
-            let shown = identity && matches!(name, "id" | "number");
+            let shown = identity && matches!(name, "id" | "number") ||
+                name == "id" &&
+                    tag.attributes
+                        .text("id")
+                        .is_some_and(|id| self.anchors.contains(id));
             if !shown && used.hidden.len() < REPORTED {
                 used.hidden.insert(name.to_owned());
             }
@@ -475,6 +563,29 @@ impl<'a> Dedented<'a> {
                 .unwrap_or(indent),
         }
     }
+}
+
+/// Whether `text` ends within square brackets, which may be those of a link.
+/// Only the end of its last paragraph counts.
+fn within_brackets(text: &str) -> bool {
+    let mut from = text.len().saturating_sub(512);
+    while !text.is_char_boundary(from) {
+        from += 1;
+    }
+    let text = &text[from..];
+    let text = &text[text.rfind("\n\n").unwrap_or(0)..];
+    let mut depth = 0usize;
+    let mut escaped = false;
+    for byte in text.bytes() {
+        match byte {
+            _ if escaped => {},
+            b'[' => depth += 1,
+            b']' => depth = depth.saturating_sub(1),
+            _ => {},
+        }
+        escaped = byte == b'\\' && !escaped;
+    }
+    depth > 0
 }
 
 /// `source` as code within a line.
