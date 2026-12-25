@@ -4,7 +4,7 @@ use {crate::writer::GraphWriter, anyhow::Result, async_trait::async_trait};
 
 /// A generator of semantic documentation fragments from collected RDF only.
 #[async_trait]
-pub trait Documentor {
+pub trait Documentor: Send + Sync {
     /// Generate source-linked fragments without deciding publication placement.
     async fn document(&self, writer: &GraphWriter) -> Result<()>;
 }

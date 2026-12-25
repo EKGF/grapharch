@@ -4,4 +4,8 @@ pub mod fletcher;
 pub(crate) mod mermaid;
 pub mod plantuml;
 
-pub use mermaid::MermaidDocumentor;
+pub use {
+    fletcher::FletcherDocumentor,
+    mermaid::MermaidDocumentor,
+    plantuml::PlantUmlDocumentor,
+};

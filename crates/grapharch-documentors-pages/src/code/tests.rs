@@ -122,21 +122,13 @@ async fn unchanged_pages_are_reused_and_removed_items_retire_without_losing_hist
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let project = NamedNode::new("urn:code-test:project")?;
     source(&writer, "first", true).await?;
-    document(
-        &dataset,
-        &writer,
-        &GeneratedMarkdownFiles,
-        &project,
-    )
-    .await?;
+    CodePagesDocumentor::new(&dataset, &GeneratedMarkdownFiles, &project)
+        .document(&writer)
+        .await?;
     let before = dataset.snapshot_for(project.as_str()).await?;
-    document(
-        &dataset,
-        &writer,
-        &GeneratedMarkdownFiles,
-        &project,
-    )
-    .await?;
+    CodePagesDocumentor::new(&dataset, &GeneratedMarkdownFiles, &project)
+        .document(&writer)
+        .await?;
     assert_eq!(
         before,
         dataset.snapshot_for(project.as_str()).await?
@@ -146,13 +138,9 @@ async fn unchanged_pages_are_reused_and_removed_items_retire_without_losing_hist
         "code/rust/catalog/library/struct/catalog/Token/",
     ]);
     source(&writer, "second", false).await?;
-    document(
-        &dataset,
-        &writer,
-        &GeneratedMarkdownFiles,
-        &project,
-    )
-    .await?;
+    CodePagesDocumentor::new(&dataset, &GeneratedMarkdownFiles, &project)
+        .document(&writer)
+        .await?;
     let current = RevisionView::new(
         dataset.clone(),
         dataset.snapshot_for(project.as_str()).await?,

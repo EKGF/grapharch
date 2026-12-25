@@ -8,3 +8,11 @@ pub mod file_homes;
 pub mod file_labels;
 pub mod schemas;
 pub mod specs;
+
+pub use {
+    chapters::ChapterLandingDocumentor,
+    code::CodePagesDocumentor,
+    datasets::DatasetPagesDocumentor,
+    schemas::SchemaPagesDocumentor,
+    specs::SpecificationListDocumentor,
+};

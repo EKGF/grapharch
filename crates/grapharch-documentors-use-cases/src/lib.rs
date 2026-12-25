@@ -3,4 +3,7 @@
 pub mod pages;
 pub mod use_case;
 
-pub use use_case::UseCaseDocumentor;
+pub use {
+    pages::UseCasePagesDocumentor,
+    use_case::{UseCaseDocumentor, authored::AuthoredUseCaseDocumentor},
+};

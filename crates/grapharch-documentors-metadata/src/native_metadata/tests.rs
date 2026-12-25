@@ -46,12 +46,12 @@ async fn run(
             .snapshot_for_processor(PROJECT, "urn:test:definitions")
             .await?,
     );
-    let result = derive(
+    let result = NativeMetadataDocumentor::new(
         &dataset,
         &definitions,
         &NamedNode::new(PROJECT)?,
-        &writer,
     )
+    .document(&writer)
     .await;
     drop(writer);
     worker.await??;

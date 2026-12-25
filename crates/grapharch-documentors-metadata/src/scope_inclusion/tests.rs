@@ -29,12 +29,12 @@ async fn run(definitions: &str) -> Result<(Dataset, Result<()>)> {
             .snapshot_for_processor(PROJECT, "urn:test:definitions")
             .await?,
     );
-    let result = bind(
+    let result = ScopeInclusionDocumentor::new(
         &dataset,
         &definitions,
         &NamedNode::new(PROJECT)?,
-        &writer,
     )
+    .document(&writer)
     .await;
     drop(writer);
     worker.await??;

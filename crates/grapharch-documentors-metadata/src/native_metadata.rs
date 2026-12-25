@@ -3,8 +3,10 @@
 //! for a derived predicate is a conflict, never an override.
 use {
     anyhow::{Context, Result, bail, ensure},
+    async_trait::async_trait,
     grapharch_core::{
         dataset::{Dataset, Stage},
+        documentor::Documentor,
         namespace::term,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -47,29 +49,45 @@ impl Mapping {
 
 /// Write derived header values for every definition subject that names a
 /// `ga:metadataSource`.
-pub async fn derive(
-    dataset: &Dataset,
-    definitions: &RevisionView,
-    project: &NamedNode,
-    writer: &GraphWriter,
-) -> Result<()> {
-    let view = RevisionView::new(
-        dataset.clone(),
-        dataset.snapshot_for(project.as_str()).await?,
-    );
-    for subject in subjects(dataset, definitions).await? {
-        Header {
-            dataset,
-            definitions,
-            view: &view,
-            project,
-            subject: &subject,
-        }
-        .write(writer)
-        .await
-        .with_context(|| format!("derived native metadata of {subject}"))?;
+pub struct NativeMetadataDocumentor<'a> {
+    dataset:     &'a Dataset,
+    definitions: &'a RevisionView,
+    project:     &'a NamedNode,
+}
+
+impl<'a> NativeMetadataDocumentor<'a> {
+    /// Derive the header metadata that `definitions` ask for.
+    pub fn new(
+        dataset: &'a Dataset,
+        definitions: &'a RevisionView,
+        project: &'a NamedNode,
+    ) -> Self {
+        Self { dataset, definitions, project }
     }
-    Ok(())
+}
+
+#[async_trait]
+impl Documentor for NativeMetadataDocumentor<'_> {
+    async fn document(&self, writer: &GraphWriter) -> Result<()> {
+        let Self { dataset, definitions, project } = *self;
+        let view = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for(project.as_str()).await?,
+        );
+        for subject in subjects(dataset, definitions).await? {
+            Header {
+                dataset,
+                definitions,
+                view: &view,
+                project,
+                subject: &subject,
+            }
+            .write(writer)
+            .await
+            .with_context(|| format!("derived native metadata of {subject}"))?;
+        }
+        Ok(())
+    }
 }
 
 async fn subjects(

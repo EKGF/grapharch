@@ -4,4 +4,4 @@
 mod landing;
 mod overview;
 
-pub use landing::document;
+pub use landing::ChapterLandingDocumentor;

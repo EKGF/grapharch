@@ -2,7 +2,8 @@
 //! controlling revision; only content comes from the designated commit, so a
 //! designated branch never needs, and cannot supply, GraphArch configuration.
 use {
-    anyhow::{Context, Result, bail, ensure},
+    crate::registry::documentors::DocumentorUse,
+    anyhow::{Context, Result, ensure},
     grapharch_collectors_git::{
         configured_git,
         git::{CommittedDefinitions, RepositoryScan},
@@ -15,10 +16,13 @@ use {
         view::RevisionView,
         writer::GraphWriter,
     },
-    grapharch_documentors_metadata::{native_metadata, scope_inclusion},
+    grapharch_documentors_metadata::{
+        NativeMetadataDocumentor,
+        ScopeInclusionDocumentor,
+    },
     grapharch_documentors_vocabulary::VocabularyReferenceDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
-    oxrdf::{NamedNode, Term},
+    oxrdf::NamedNode,
 };
 
 mod location;
@@ -34,7 +38,6 @@ pub use {
 /// Processor of the controlling definitions contribution.
 pub const DEFINITIONS_PROCESSOR: &str = "urn:grapharch:publication-definitions";
 const COLLECTOR_CONCURRENCY: usize = 4;
-const DOCUMENTOR_USES: usize = 8;
 
 /// Everything one revision build reads: one exact content tree and one
 /// verified definitions file, both bound to the same project.
@@ -132,16 +135,13 @@ impl Build<'_> {
             &collected,
         )
         .await?;
-        scope_inclusion::bind(self.dataset, &definitions, project, self.writer)
+        ScopeInclusionDocumentor::new(self.dataset, &definitions, project)
+            .document(self.writer)
             .await?;
         self.document(&definitions).await?;
-        native_metadata::derive(
-            self.dataset,
-            &definitions,
-            project,
-            self.writer,
-        )
-        .await?;
+        NativeMetadataDocumentor::new(self.dataset, &definitions, project)
+            .document(self.writer)
+            .await?;
         location::derive(
             &definitions,
             project,
@@ -183,27 +183,9 @@ impl Build<'_> {
     /// definitions only.
     async fn document(&self, definitions: &RevisionView) -> Result<()> {
         let project = &self.inputs.project;
-        let mut rows = definitions.objects(project, "documentor").await?;
-        let mut uses = Vec::new(); // bounded: DOCUMENTOR_USES.
-        while let Some(row) = rows.next().await? {
-            ensure!(
-                uses.len() < DOCUMENTOR_USES,
-                "{project} exceeds the {DOCUMENTOR_USES}-documentor budget"
-            );
-            let Term::NamedNode(processor) = &row["value"] else {
-                bail!("{project} ga:documentor must identify an IRI")
-            };
-            uses.push(processor.clone());
-        }
-        uses.sort();
-        for processor in uses {
-            ensure!(
-                definitions.has_type(&processor, "DocumentorUse").await?,
-                "documentor {processor} must be typed ga:DocumentorUse"
-            );
-            let kind = DocumentorKind::from_node(
-                &definitions.node(&processor, "documentorType").await?,
-            )?;
+        for DocumentorUse { processor, kind } in
+            DocumentorUse::configured(definitions, project).await?
+        {
             ensure!(
                 kind == DocumentorKind::VocabularyReference,
                 "documentor {processor} uses {kind:?}, which a revision build \

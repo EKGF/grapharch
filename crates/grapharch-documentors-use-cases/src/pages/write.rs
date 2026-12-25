@@ -26,6 +26,7 @@ use {
         vocabulary::{COMPANION, FILE_PATH, QUERY_TEXT},
     },
     anyhow::Result,
+    async_trait::async_trait,
     grapharch_core::{
         GeneratedMarkdown,
         GeneratedPage,
@@ -33,6 +34,7 @@ use {
         OTHER_MAX_PAGES,
         WEBSITE_MAX_PAGES,
         dataset::{CONTROL, Dataset, Stage, identity},
+        documentor::Documentor,
         limits::{FRAGMENT_BYTES, PAGE_CONTENT_BYTES},
         namespace::{RDF_TYPE, term},
         use_cases::dataset_iri,
@@ -66,108 +68,128 @@ const SHORT: usize = 6 * 1024;
 
 /// Document the declared data elements and, when the website has a chapter
 /// for them, the use cases of the use case dataset.
-pub async fn document(
-    dataset: &Dataset,
-    writer: &GraphWriter,
-    pages: &dyn GeneratedMarkdown,
-    project: &str,
+pub struct UseCasePagesDocumentor<'a> {
+    dataset:   &'a Dataset,
+    pages:     &'a dyn GeneratedMarkdown,
+    project:   &'a str,
     use_cases: bool,
-) -> Result<()> {
-    let snapshot = dataset.snapshot_collected_for(project).await?;
-    let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let use_cases = use_cases &&
-        view.has_type(&dataset_iri(project), "UseCaseDataset")
+}
+
+impl<'a> UseCasePagesDocumentor<'a> {
+    /// Document the data elements of `project`, and its use cases when the
+    /// website shows `use_cases`.
+    pub fn new(
+        dataset: &'a Dataset,
+        pages: &'a dyn GeneratedMarkdown,
+        project: &'a str,
+        use_cases: bool,
+    ) -> Self {
+        Self { dataset, pages, project, use_cases }
+    }
+}
+
+#[async_trait]
+impl Documentor for UseCasePagesDocumentor<'_> {
+    async fn document(&self, writer: &GraphWriter) -> Result<()> {
+        let Self { dataset, pages, project, use_cases } = *self;
+        let snapshot = dataset.snapshot_collected_for(project).await?;
+        let view = RevisionView::new(dataset.clone(), snapshot.clone());
+        let use_cases = use_cases &&
+            view.has_type(&dataset_iri(project), "UseCaseDataset")
+                .await?;
+        let evidence = evidence::Graph::read(dataset, &view).await?;
+        if !use_cases && evidence.is_empty() {
+            return Ok(());
+        }
+        let project = NamedNode::new(project)?;
+        let mut issues = Issues::default();
+        for left_out in evidence.left_out() {
+            issues.add(
+                Problem::ElementsLeftOut,
+                &project,
+                left_out.to_owned(),
+            );
+        }
+        let facts = Facts::read(&view).await?;
+        if facts.full {
+            issues.add(
+                Problem::ThingsLeftOut,
+                &project,
+                format!(
+                    "the use cases and what they share state more than the \
+                     {MAX_FACTS} facts one website documents; what the others \
+                     say is not shown"
+                ),
+            );
+        }
+        let authored = Authored::read(&view).await?;
+        let model = if use_cases {
+            retired::report(&view, &project, &mut issues).await?;
+            Model::new(&facts, &authored, &project, &mut issues)
+        } else {
+            Model::default()
+        };
+        let contents: BTreeMap<NamedNode, Contents> = model
+            .cases
+            .iter()
+            .map(|(iri, case)| {
+                (iri.clone(), Contents::of(&facts, &model, case))
+            })
+            .collect(); // bounded: the facts of the use cases.
+        let things = Things::new(
+            &facts,
+            &model,
+            &contents,
+            &authored,
+            evidence.elements(),
+            &mut issues,
+        );
+        let placed = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for(project.as_str()).await?,
+        );
+        let origins = Sources::read(&view).await?.of_markdown(&view).await?;
+        let subject = Subject {
+            facts:    &facts,
+            model:    &model,
+            contents: &contents,
+            things:   &things,
+            evidence: &evidence,
+        };
+        let mut site =
+            Site::read(&placed, &project, &authored, origins, subject).await?;
+        let layout = Layout::new(&sizes(&site), room(&placed).await?);
+        site.place(&layout);
+        let revision = format!("use-case-pages-v5:{snapshot}:{}", layout.room);
+        let mut stream = writer
+            .begin_stage(
+                project.as_str(),
+                PROCESSOR,
+                project.as_str(),
+                &revision,
+                Stage::Document,
+            )
             .await?;
-    let evidence = evidence::Graph::read(dataset, &view).await?;
-    if !use_cases && evidence.is_empty() {
-        return Ok(());
+        let output = Output {
+            view: &view,
+            pages,
+            project: &project,
+            revision: &revision,
+            layout,
+            site: &site,
+            bytes: AtomicUsize::new(0),
+        };
+        let written = async {
+            output.write(&mut stream, &mut issues).await?;
+            issues.write(&mut stream, &project, PROCESSOR).await
+        }
+        .await;
+        if let Err(error) = written {
+            stream.abort().await?;
+            return Err(error);
+        }
+        stream.complete().await
     }
-    let project = NamedNode::new(project)?;
-    let mut issues = Issues::default();
-    for left_out in evidence.left_out() {
-        issues.add(
-            Problem::ElementsLeftOut,
-            &project,
-            left_out.to_owned(),
-        );
-    }
-    let facts = Facts::read(&view).await?;
-    if facts.full {
-        issues.add(
-            Problem::ThingsLeftOut,
-            &project,
-            format!(
-                "the use cases and what they share state more than the \
-                 {MAX_FACTS} facts one website documents; what the others say \
-                 is not shown"
-            ),
-        );
-    }
-    let authored = Authored::read(&view).await?;
-    let model = if use_cases {
-        retired::report(&view, &project, &mut issues).await?;
-        Model::new(&facts, &authored, &project, &mut issues)
-    } else {
-        Model::default()
-    };
-    let contents: BTreeMap<NamedNode, Contents> = model
-        .cases
-        .iter()
-        .map(|(iri, case)| (iri.clone(), Contents::of(&facts, &model, case)))
-        .collect(); // bounded: the facts of the use cases.
-    let things = Things::new(
-        &facts,
-        &model,
-        &contents,
-        &authored,
-        evidence.elements(),
-        &mut issues,
-    );
-    let placed = RevisionView::new(
-        dataset.clone(),
-        dataset.snapshot_for(project.as_str()).await?,
-    );
-    let origins = Sources::read(&view).await?.of_markdown(&view).await?;
-    let subject = Subject {
-        facts:    &facts,
-        model:    &model,
-        contents: &contents,
-        things:   &things,
-        evidence: &evidence,
-    };
-    let mut site =
-        Site::read(&placed, &project, &authored, origins, subject).await?;
-    let layout = Layout::new(&sizes(&site), room(&placed).await?);
-    site.place(&layout);
-    let revision = format!("use-case-pages-v5:{snapshot}:{}", layout.room);
-    let mut stream = writer
-        .begin_stage(
-            project.as_str(),
-            PROCESSOR,
-            project.as_str(),
-            &revision,
-            Stage::Document,
-        )
-        .await?;
-    let output = Output {
-        view: &view,
-        pages,
-        project: &project,
-        revision: &revision,
-        layout,
-        site: &site,
-        bytes: AtomicUsize::new(0),
-    };
-    let written = async {
-        output.write(&mut stream, &mut issues).await?;
-        issues.write(&mut stream, &project, PROCESSOR).await
-    }
-    .await;
-    if let Err(error) = written {
-        stream.abort().await?;
-        return Err(error);
-    }
-    stream.complete().await
 }
 
 /// The pages a website has room for beside the authored ones and those of

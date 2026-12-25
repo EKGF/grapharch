@@ -3,18 +3,16 @@
 //! appendices, and each page's topics included in the target scope.
 use {
     super::page_room::PageRoom,
+    crate::registry::documentors::ProjectDocumentors,
     anyhow::{Result, ensure},
-    grapharch_collectors_markdown::GeneratedMarkdownFiles,
     grapharch_core::{
         LICENCE_ROLE,
         dataset::{Dataset, identity},
-        documentor::Documentor,
         namespace::term,
         site_issue::{IssueRecorder, SiteIssue},
         view::RevisionView,
         writer::GraphWriter,
     },
-    grapharch_documentors_diagram::MermaidDocumentor,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
 };
 
@@ -38,84 +36,9 @@ pub(crate) async fn document(
 ) -> Result<()> {
     grapharch_collectors_markdown::adr::collect(dataset, writer, project)
         .await?;
-    // A profile that omits Code keeps the repository facts for Repository,
-    // but no Code pages are written from them.
-    let (omitted, _) = grapharch_core::chapter::OmittedChapters::of_target(
-        &RevisionView::new(
-            dataset.clone(),
-            dataset.snapshot_collected_for(project).await?,
-        ),
-        &NamedNode::new(target)?,
-    )
-    .await?;
-    if omitted.shows(&grapharch_core::chapter::ChapterIri::code()) {
-        grapharch_documentors_pages::code::document(
-            dataset,
-            writer,
-            &GeneratedMarkdownFiles,
-            &NamedNode::new(project)?,
-        )
+    ProjectDocumentors::new(dataset, &NamedNode::new(project)?)
+        .document_website(&NamedNode::new(target)?, writer)
         .await?;
-    }
-    grapharch_documentors_inventory::publication_inventory::document(
-        dataset,
-        project,
-        writer,
-        &GeneratedMarkdownFiles,
-    )
-    .await?;
-    MermaidDocumentor::new(
-        dataset.clone(),
-        dataset.snapshot_collected_for(project).await?,
-        project,
-    )?
-    .document(writer)
-    .await?;
-    // Data elements have pages whether or not the website shows use cases.
-    grapharch_documentors_use_cases::pages::document(
-        dataset,
-        writer,
-        &GeneratedMarkdownFiles,
-        project,
-        omitted.shows(&grapharch_core::chapter::ChapterIri::use_cases()),
-    )
-    .await?;
-    // Schema pages exist before Datasets links a schema file's home.
-    grapharch_documentors_pages::schemas::document(
-        dataset,
-        writer,
-        &GeneratedMarkdownFiles,
-        project,
-    )
-    .await?;
-    grapharch_documentors_pages::datasets::document(
-        dataset,
-        writer,
-        &GeneratedMarkdownFiles,
-        project,
-    )
-    .await?;
-    grapharch_documentors_pages::file_homes::FileHomes::verify(
-        &RevisionView::new(
-            dataset.clone(),
-            dataset.snapshot_for(project).await?,
-        ),
-    )
-    .await?;
-    grapharch_documentors_pages::specs::document(
-        dataset,
-        writer,
-        &GeneratedMarkdownFiles,
-        project,
-    )
-    .await?;
-    grapharch_documentors_pages::chapters::document(
-        dataset,
-        writer,
-        &GeneratedMarkdownFiles,
-        project,
-    )
-    .await?;
     super::navigation::bind(dataset, writer, project).await
 }
 

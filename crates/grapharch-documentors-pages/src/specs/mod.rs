@@ -8,4 +8,7 @@ mod layout;
 mod page;
 
 use grapharch_core::specs as model;
-pub use {data_links::retain as retain_link, document::document};
+pub use {
+    data_links::retain as retain_link,
+    document::SpecificationListDocumentor,
+};

@@ -2,4 +2,4 @@
 mod pages;
 mod read;
 
-pub use pages::document;
+pub use pages::SchemaPagesDocumentor;

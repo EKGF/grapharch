@@ -114,7 +114,9 @@ depending on the Website suite.
 
 Each stage has one registration point in the app that maps a component kind
 to its suite crate: `registry::collectors` builds every configured collector
-from its `CollectorKind`, and `registry::renderers` (the `Publisher`) maps
+from its `CollectorKind`, `registry::documentors` runs the documentors every
+project gets (`ProjectDocumentor`) in their order and reads the ones it
+configures (`DocumentorUse`), and `registry::renderers` (the `Publisher`) maps
 each `Renderer` to a `RendererSuite` and hands it the plan. The kind enums
 (`CollectorKind`, `DocumentorKind`, `Renderer`) live in `grapharch-core`.
 

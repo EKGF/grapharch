@@ -12,6 +12,7 @@ mod page_room;
 pub(crate) use bindings::{bind, document, place};
 use {
     super::gallery::GalleryMemory,
+    crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
     anyhow::{Result, ensure},
     custom_chapters::CustomChapters,
     data_chapter::DataChapter,
@@ -395,10 +396,10 @@ pub(crate) async fn collect_with_configuration(
         )
         .await?;
 
-        grapharch_documentors_diagram::plantuml::document(
-            &dataset, project, &writer,
-        )
-        .await?;
+        let documentors = ProjectDocumentors::new(&dataset, &project_id);
+        documentors
+            .document(ProjectDocumentor::PlantUml, &writer)
+            .await?;
         let content = discovery::content_root(
             &source,
             &grapharch_core::view::RevisionView::new(
@@ -412,14 +413,12 @@ pub(crate) async fn collect_with_configuration(
             &dataset, &writer, project, &content,
         )
         .await?;
-        grapharch_documentors_diagram::fletcher::document(
-            &dataset, project, &writer,
-        )
-        .await?;
-        grapharch_documentors_use_cases::use_case::authored::document(
-            &dataset, project, &writer,
-        )
-        .await?;
+        documentors
+            .document(ProjectDocumentor::Fletcher, &writer)
+            .await?;
+        documentors
+            .document(ProjectDocumentor::AuthoredUseCases, &writer)
+            .await?;
         native_models::collect(
             &source,
             &dataset,

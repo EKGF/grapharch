@@ -6,4 +6,4 @@ mod pages;
 pub mod route;
 mod use_cases;
 
-pub use pages::document;
+pub use pages::DatasetPagesDocumentor;

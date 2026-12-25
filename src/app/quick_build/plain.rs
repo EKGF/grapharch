@@ -7,6 +7,7 @@ use {
         overlay,
         use_case_files::UseCaseFiles,
     },
+    crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
     anyhow::{Result, ensure},
     grapharch_collectors_image::LocalImageFile,
     grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
@@ -278,7 +279,9 @@ pub(super) async fn plain(
         .await?;
         collect_all(images, &writer, 4).await?;
         grapharch_collectors_diagram::fletcher::collect_requested(&dataset, &writer, project.as_str(), &inventory.root).await?;
-        grapharch_documentors_diagram::fletcher::document(&dataset, project.as_str(), &writer).await?;
+        ProjectDocumentors::new(&dataset, &project)
+            .document(ProjectDocumentor::Fletcher, &writer)
+            .await?;
         clock.lap("collect-images");
         // Each ontology specification is a nested build; see `request.rs`.
         Box::pin(
