@@ -3,7 +3,10 @@
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
     super::{Chapters, placement::Placed},
-    crate::sidebar_tree::{Current, GroupPlace, Note, SidebarLink, group},
+    crate::{
+        sidebar_limits::{Level, MAX_WHOLE_TREE},
+        sidebar_tree::{Current, GroupPlace, Note, SidebarLink, group},
+    },
     anyhow::{Result, ensure},
     grapharch_core::chapter::ChapterSectionIri,
     grapharch_render_engine::markup::html_escape as esc,
@@ -12,16 +15,6 @@ use {
 
 /// Deepest page tree a section may nest.
 const MAX_DEPTH: usize = 64;
-
-/// Most pages of one section whose whole tree every page shows. Every page
-/// repeats its sidebar, so a larger tree opens only around the current page;
-/// its other branches are links to their own pages.
-const MAX_WHOLE_TREE: usize = 512;
-
-/// Most items beneath one another whose whole list every page shows. Of a
-/// longer one a page shows [`WINDOW`], and a link to the page that has all.
-const MAX_LEVEL: usize = 256;
-const WINDOW: usize = 100;
 
 /// How the pages of one section are listed.
 #[derive(Clone, Copy)]
@@ -185,29 +178,22 @@ impl Chapters {
     ) -> Result<String> {
         let all = self.children.get(parent).map_or(&[][..], Vec::as_slice);
         let mut items = String::new();
-        let shown = if all.len() > MAX_LEVEL {
+        let level =
+            Level::around(all, |id| position.ancestors.contains(id.as_str()));
+        if let Some(count) = level.cut {
             items.push_str(
                 &SidebarLink {
                     id:      &format!("{parent}#all"),
                     route:   &self.pages[parent].route,
-                    label:   &format!("All {}", all.len()),
+                    label:   &format!("All {count}"),
                     current: Current::Not,
                     hint:    None,
                     note:    None,
                 }
                 .leaf(prefix),
             );
-            let current = all
-                .iter()
-                .position(|id| position.ancestors.contains(id.as_str()))
-                .unwrap_or(0);
-            let start =
-                current.saturating_sub(WINDOW / 2).min(all.len() - WINDOW);
-            &all[start..start + WINDOW]
-        } else {
-            all
-        };
-        for child in shown {
+        }
+        for child in level.shown {
             if tree.whole && !position.ancestors.contains(child.as_str()) {
                 items.push_str(&*self.closed.get(prefix, child, || {
                     self.item(child, position, prefix, tree, depth)
