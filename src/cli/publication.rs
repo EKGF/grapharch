@@ -16,6 +16,7 @@ use {
         pdf_name::Edition,
         rdf_codec::{RdfDocument, RdfSyntax},
         resolved_plan::ResolvedPlan,
+        source_file::SourceFile,
         validation::validate,
         view::RevisionView,
         writer::GraphWriter,
@@ -711,12 +712,13 @@ pub async fn run(
             let dataset = store.open().await?;
             let (writer, task) =
                 GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+            let file = SourceFile::in_repository(source).await?;
             let result = match kind {
                 SourceKind::W3cSpecification => {
                     W3cSpecificationFile::new(
                         project,
                         collector,
-                        source.clone(),
+                        file.clone(),
                         source_url.as_deref().ok_or_else(|| {
                             anyhow::anyhow!("missing --source-url")
                         })?,
@@ -726,7 +728,7 @@ pub async fn run(
                 },
                 SourceKind::Markdown => {
                     async {
-                        MarkdownFile::new(project, collector, source.clone())?
+                        MarkdownFile::new(project, collector, file.clone())?
                             .collect(&writer)
                             .await?;
                         let images =
@@ -739,7 +741,7 @@ pub async fn run(
                     .await
                 },
                 SourceKind::Sparql => {
-                    SparqlFile::new(project, collector, source.clone())?
+                    SparqlFile::new(project, collector, file.clone())?
                         .collect(&writer)
                         .await
                 },
@@ -754,7 +756,7 @@ pub async fn run(
                     .await
                 },
                 SourceKind::Rdf => {
-                    RdfFile::new(project, collector, source.clone())?
+                    RdfFile::new(project, collector, file.clone())?
                         .collect(&writer)
                         .await
                 },
@@ -762,7 +764,7 @@ pub async fn run(
                     grapharch_collectors_owl::OwlFile::new(
                         project,
                         collector,
-                        source.clone(),
+                        file.clone(),
                     )?
                     .collect(&writer)
                     .await
@@ -771,7 +773,7 @@ pub async fn run(
                     TabularFile::new(
                         project,
                         collector,
-                        source.clone(),
+                        file.clone(),
                         source_url.as_deref(),
                     )?
                     .collect(&writer)

@@ -10,6 +10,7 @@ use {
         documentor::Documentor,
         namespace::term,
         resolved_plan::ResolvedPlan,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -35,12 +36,13 @@ pub async fn use_cases(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let result = async {
+        let names = SourceRoot::enclosing(source).await?;
         let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: exactly two authored fixture inputs.
         for file in ["project.ttl", "use-cases.ttl"] {
             work.push(Arc::new(RdfFile::new(
                 project,
                 identity("use-case-showcase-collector", &[file]).as_str(),
-                source.join(file),
+                names.file(source.join(file)),
             )?));
         }
         collect_all(work, &writer, 2).await?;

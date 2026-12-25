@@ -103,7 +103,7 @@ struct DefinitionsRecord {
 impl DefinitionsRecord {
     fn of(definitions: &CommittedDefinitions) -> Self {
         Self {
-            repository: definitions.repository().to_owned(),
+            repository: definitions.repository().to_string(),
             path:       definitions.path().to_owned(),
             commit:     definitions.commit().to_owned(),
             blob:       definitions.blob_id(),
@@ -216,7 +216,7 @@ impl BuildRequest {
             "fetched revision differs from requested content commit"
         );
         let content_record = ContentRecord {
-            repository: content.origin().to_owned(),
+            repository: content.origin().to_string(),
             commit:     content.commit.clone(),
         };
         let definitions_record = DefinitionsRecord::of(&definitions);

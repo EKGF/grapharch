@@ -11,7 +11,10 @@ use {
     },
     anyhow::{Context, Result, ensure},
     clap::Args,
-    grapharch_collectors_git::source_checkout::SourceCheckout,
+    grapharch_collectors_git::{
+        git::RepositoryOrigin,
+        source_checkout::SourceCheckout,
+    },
     grapharch_collectors_rdf::RdfFile,
     grapharch_collectors_repository::{
         ForgeAccess,
@@ -173,11 +176,13 @@ impl BuildRequest {
             overlay.as_ref(),
         )
         .await?;
+        let origin = RepositoryOrigin::enclosing(&inventory.root).await?;
         if let Some(path) = &inventory.mkdocs {
             let configuration =
                 grapharch_collectors_markdown::mkdocs::MkDocs::new(
                     &inventory.root,
                     path,
+                    origin.file(inventory.names.file(path).name()),
                 )
                 .await?;
             let project = configuration.project.clone();
@@ -219,6 +224,7 @@ impl BuildRequest {
                 grapharch_collectors_markdown::mdbook::MdBook::new(
                     &inventory.root,
                     path,
+                    origin.file(inventory.names.file(path).name()),
                 )
                 .await?;
             let project = configuration.project.clone();
@@ -255,8 +261,9 @@ impl BuildRequest {
                 .await?;
             return Ok((built.dataset, built.plan, None));
         }
-        let origin = url::Url::from_file_path(&source)
-            .map_err(|_| anyhow::anyhow!("invalid source path"))?;
+        // Named by the repository, not by where it is checked out, so a
+        // build in another directory is the same publication.
+        let origin = origin.file(inventory.names.file(source.as_path()).name());
         let project = identity("quick-project", &[origin.as_str()]);
         let facts = RepositoryDiscoverer::new(self.options.forge_access())
             .discover(&inventory.root)
@@ -306,7 +313,7 @@ impl BuildRequest {
             let Some(rust) = RustSource::new(
                 project.clone(),
                 &inventory.root,
-                origin.to_string(),
+                origin.as_str().to_owned(),
                 &facts,
             )
         {
@@ -314,14 +321,14 @@ impl BuildRequest {
         }
         extra.push(Arc::new(RepositoryRecord::new(
             project.clone(),
-            origin.to_string(),
+            origin.as_str().to_owned(),
             facts,
         )));
         if let Some(overlay) = &overlay {
             extra.push(Arc::new(RdfFile::new(
                 project.as_str(),
                 "urn:grapharch:site-overlay",
-                overlay.file().to_owned(),
+                inventory.names.file(overlay.file()),
             )?));
         }
         if let Some((_, file)) = &defined.profile {
@@ -334,7 +341,7 @@ impl BuildRequest {
             extra.push(Arc::new(RdfFile::new(
                 project.as_str(),
                 "urn:grapharch:site-definitions",
-                file.clone(),
+                inventory.names.file(file),
             )?));
         }
         let subjects = overlay

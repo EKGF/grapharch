@@ -8,10 +8,11 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::term,
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::{Literal, NamedNode},
-    std::path::{Path, PathBuf},
+    std::path::Path,
     tree_sitter::Node,
 };
 
@@ -30,11 +31,11 @@ impl PythonFile {
     pub fn new(
         project: &NamedNode,
         collector: &NamedNode,
-        path: PathBuf,
+        file: SourceFile,
         relative: String,
     ) -> Result<Self> {
         Ok(Self {
-            input: FileInput::new(project.as_str(), collector.as_str(), path)?,
+            input: FileInput::new(project.as_str(), collector.as_str(), file)?,
             relative,
         })
     }
@@ -176,7 +177,7 @@ impl Collector for PythonFile {
         let (source, revision) = self.input.authored().await?;
         let path = &self.relative;
         let declarations = declarations(&source, path)?;
-        let mut root = self.input.path.clone();
+        let mut root = self.input.path().to_owned();
         for _ in Path::new(path).components() {
             root.pop();
         }

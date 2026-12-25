@@ -89,8 +89,8 @@ impl CommittedDefinitions {
     /// Project owning the definitions contributions.
     pub fn project(&self) -> &str { self.blob.project() }
 
-    /// Public origin of the controlling repository.
-    pub fn repository(&self) -> &str { self.blob.origin() }
+    /// What a publication calls the controlling repository.
+    pub fn repository(&self) -> &RepositoryOrigin { self.blob.origin() }
 
     /// Repository-relative definitions path.
     pub fn path(&self) -> &str { self.blob.path() }
@@ -164,7 +164,7 @@ fn verify(
     );
     let mut revision = Revision::read(
         project,
-        origin_url(&repo, &root)?,
+        RepositoryOrigin::of_checkout(&repo, &root)?,
         &repo,
         &head,
         false,

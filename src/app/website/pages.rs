@@ -18,6 +18,7 @@ use {
         Collector,
         dataset::identity,
         mdx::SiteNames,
+        source_file::SourceRoot,
         source_link::{
             CommitId,
             RepositoryPath,
@@ -148,6 +149,7 @@ impl SitePages<'_> {
         )?;
         // bounded: the discovery source budget, each source with at most one
         // provenance record.
+        let files = SourceRoot::enclosing(self.source).await?;
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
         if let Some(checkout) =
             self.source_checkout(view, &project_id, &content).await?
@@ -190,7 +192,7 @@ impl SitePages<'_> {
                     project,
                     collector.as_str(),
                     content.clone(),
-                    path,
+                    files.file(path),
                 )?
                 .with_default_title()
                 .with_mdx_names(names.clone())
@@ -231,7 +233,7 @@ impl SitePages<'_> {
                     project,
                     collector.as_str(),
                     content.clone(),
-                    path,
+                    files.file(path),
                 )?;
                 if let Some(blob) = blob {
                     asset = asset.with_source_identity(blob.source())?;

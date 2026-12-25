@@ -12,6 +12,7 @@ use {
         SourceIdentity,
         namespace::term,
         rdf_codec::RdfSyntax,
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
@@ -33,13 +34,13 @@ impl UseCaseFile {
     pub(crate) fn new(
         project: &NamedNode,
         root: &Path,
-        path: &Path,
+        file: SourceFile,
         scan: &FileScan,
         missing: Vec<String>,
         unnamed: Vec<String>,
     ) -> Result<Self> {
         Ok(Self {
-            file: ClaimedFile::new(project, root, path)?,
+            file: ClaimedFile::new(project, root, file)?,
             syntax: scan.syntax,
             statements: scan.statements,
             owners: scan
@@ -61,12 +62,12 @@ impl Collector for UseCaseFile {
         Ok(SourceIdentity {
             project:   self.file.project.as_str(),
             processor: PROCESSOR,
-            source:    self.file.source()?,
+            source:    self.file.file.name(),
         })
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let bytes = async_fs_io::metadata(&self.file.path).await?.len();
+        let bytes = async_fs_io::metadata(self.file.file.path()).await?.len();
         self.file
             .describe(stream, Format {
                 media_type: self.syntax.media_type().to_owned(),

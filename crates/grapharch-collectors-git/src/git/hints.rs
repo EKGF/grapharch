@@ -8,7 +8,10 @@ use {
         selection::{FamilyTargets, TARGETS, TargetSelection},
     },
     anyhow::{Context, Result, bail, ensure},
-    grapharch_core::rdf_codec::{Head, RdfDocument, SourceSyntax},
+    grapharch_core::{
+        rdf_codec::{Head, RdfDocument, SourceSyntax},
+        source_file::SourceRoot,
+    },
     oxrdf::{NamedNode, Quad, Term},
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -404,6 +407,7 @@ pub async fn discover_files(
     } else {
         None
     };
+    let files = SourceRoot::enclosing(root).await?;
     let mut index = Index::default();
     for path in paths {
         if selected.as_ref().is_some_and(|selected| selected != path) {
@@ -423,9 +427,7 @@ pub async fn discover_files(
                     path.display()
                 )
             })?;
-        let base = url::Url::from_file_path(path).map_err(|_| {
-            anyhow::anyhow!("invalid publication hints file URI")
-        })?;
+        let base = files.file(path).base()?;
         let path = path.strip_prefix(root)?.to_owned();
         parse(&mut index, &bytes, &path, base.as_str()).await?;
     }

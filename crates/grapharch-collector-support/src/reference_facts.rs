@@ -285,7 +285,7 @@ pub fn describe(
             quads.push(input.quad(&node, "linkedRegistryListing", listing));
         }
         if let Some(path) =
-            local_path(files.boundary(root), &input.path, &value)
+            local_path(files.boundary(root), input.path(), &value)
         {
             quads.push(input.quad(
                 &node,

@@ -7,7 +7,11 @@ use {
         scan::{FileScan, mentions_use_cases},
     },
     anyhow::Result,
-    grapharch_core::{Collector, rdf_codec::RdfSyntax},
+    grapharch_core::{
+        Collector,
+        rdf_codec::RdfSyntax,
+        source_file::SourceRoot,
+    },
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -31,6 +35,8 @@ pub fn companion(path: &Path) -> bool {
 #[derive(Debug, Default)]
 pub struct UseCaseSources {
     root:       PathBuf,
+    /// What the files are named relative to; none without files.
+    names:      Option<SourceRoot>,
     // bounded: the discovery source budget, in every field below.
     files:      BTreeMap<PathBuf, FileScan>,
     companions: BTreeMap<PathBuf, (CompanionKind, Binding)>,
@@ -43,12 +49,13 @@ pub struct UseCaseSources {
 impl UseCaseSources {
     /// Find the use cases among the `discovered` files beneath `root`.
     pub async fn find(root: &Path, discovered: &[PathBuf]) -> Result<Self> {
+        let names = SourceRoot::enclosing(root).await?;
         let mut defining = BTreeMap::new(); // bounded: the source budget.
         for path in discovered.iter().filter(|path| rdf(path)) {
             if !mentions_use_cases(path).await? {
                 continue;
             }
-            if let Some(scan) = FileScan::read(path).await? &&
+            if let Some(scan) = FileScan::read(&names.file(path)).await? &&
                 !scan.ontology &&
                 (scan.defines_use_case() || scan.stereotypes)
             {
@@ -62,7 +69,7 @@ impl UseCaseSources {
             if tree_of(path).is_some() &&
                 rdf(path) &&
                 !files.contains_key(path) &&
-                let Some(scan) = FileScan::read(path).await? &&
+                let Some(scan) = FileScan::read(&names.file(path)).await? &&
                 !scan.ontology
             {
                 files.insert(path.clone(), scan);
@@ -80,7 +87,11 @@ impl UseCaseSources {
             })
             .cloned()
             .collect();
-        let mut sources = Self { root: root.to_owned(), ..Self::default() };
+        let mut sources = Self {
+            root: root.to_owned(),
+            names: Some(names),
+            ..Self::default()
+        };
         let mut bound: BTreeMap<PathBuf, BTreeSet<NamedNode>> = BTreeMap::new(); // bounded: the claimed files' statements.
         for (path, scan) in &files {
             let tree = tree_of(path).unwrap_or(&own);
@@ -169,11 +180,14 @@ impl UseCaseSources {
         project: &NamedNode,
     ) -> Result<Vec<Arc<dyn Collector>>> {
         let mut collectors: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: one per claimed file.
+        let Some(names) = &self.names else {
+            return Ok(collectors)
+        };
         for (path, scan) in &self.files {
             collectors.push(Arc::new(UseCaseFile::new(
                 project,
                 &self.root,
-                path,
+                names.file(path),
                 scan,
                 self.missing.get(path).cloned().unwrap_or_default(),
                 self.unnamed.get(path).cloned().unwrap_or_default(),
@@ -183,7 +197,7 @@ impl UseCaseSources {
             collectors.push(Arc::new(CompanionFile::new(
                 project,
                 &self.root,
-                path,
+                names.file(path),
                 *kind,
                 binding.clone(),
             )?));

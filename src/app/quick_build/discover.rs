@@ -8,6 +8,7 @@ use {
     grapharch_core::{
         page::{ClaimedAddress, PageFormat},
         repository::resources::Document,
+        source_file::SourceRoot,
         source_walk::{
             LeftOutSources,
             SourceBudget,
@@ -20,6 +21,8 @@ use {
 
 pub(super) struct Inventory {
     pub root:     PathBuf,
+    /// What the files are named relative to.
+    pub names:    SourceRoot,
     pub files:    Vec<PathBuf>,
     pub mkdocs:   Option<PathBuf>,
     pub mdbook:   Option<PathBuf>,
@@ -48,6 +51,8 @@ impl Inventory {
             );
             return Ok(Self {
                 root:     source.parent().unwrap().to_owned(),
+                names:    SourceRoot::enclosing(source.parent().unwrap())
+                    .await?,
                 files:    vec![source.to_owned()],
                 mkdocs:   None,
                 mdbook:   None,
@@ -60,6 +65,7 @@ impl Inventory {
             kind.is_dir(),
             "source must be a file or directory"
         );
+        let names = SourceRoot::enclosing(source).await?;
         let mut mkdocs = None;
         for name in ["mkdocs.yml", "mkdocs.yaml"] {
             let path = source.join(name);
@@ -85,6 +91,7 @@ impl Inventory {
         if mkdocs.is_some() {
             return Ok(Self {
                 root: source.to_owned(),
+                names: names.clone(),
                 files: Vec::new(),
                 mkdocs,
                 mdbook: None,
@@ -109,6 +116,7 @@ impl Inventory {
                 );
                 return Ok(Self {
                     root:     source.to_owned(),
+                    names:    names.clone(),
                     files:    Vec::new(),
                     mkdocs:   None,
                     mdbook:   Some(book),
@@ -146,6 +154,7 @@ impl Inventory {
             let claimed = ClaimedAddress::take(source, &mut files)?;
             return Ok(Self {
                 root: source.to_owned(),
+                names: names.clone(),
                 files,
                 claimed,
                 mkdocs: None,
@@ -201,6 +210,7 @@ impl Inventory {
         let claimed = ClaimedAddress::take(source, &mut files)?;
         Ok(Self {
             root: source.to_owned(),
+            names: names.clone(),
             files,
             claimed,
             mkdocs: None,

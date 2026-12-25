@@ -74,7 +74,7 @@ impl DefinedProject {
         let collected = RdfFile::new(
             "urn:grapharch:definitions-inspection",
             "urn:grapharch:definitions-inspection",
-            file.path.clone(),
+            file.file.clone(),
         )?
         .collect(&writer)
         .await;
@@ -179,7 +179,7 @@ impl DefinedProject {
         Ok(Self {
             sources,
             iri: iri.clone(),
-            definitions: file.path.clone(),
+            definitions: file.file.path().to_owned(),
             relative: file.relative.clone(),
             title,
             slug,

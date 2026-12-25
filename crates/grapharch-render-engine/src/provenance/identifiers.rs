@@ -33,10 +33,7 @@ impl RepositoryUrl {
     pub(super) fn try_new(value: &str) -> Result<Self> {
         let url = url::Url::parse(value)?;
         ensure!(
-            matches!(
-                url.scheme(),
-                "https" | "http" | "file" | "ssh" | "git"
-            ),
+            matches!(url.scheme(), "https" | "http" | "ssh" | "git"),
             "unsupported provenance repository URL"
         );
         Ok(Self(url))

@@ -3,9 +3,9 @@
 use {
     super::{
         GitRdfFile,
+        RepositoryOrigin,
         RepositoryScan,
         Revision,
-        blob_url,
         observed_repository_url,
         supported,
     },
@@ -28,11 +28,10 @@ const MAX_TAGS: usize = 64;
 
 /// A repository revision whose objects are in the cache.
 pub(super) struct Fetched {
-    url:        String,
     path:       PathBuf,
     repository: gix::ThreadSafeRepository,
-    /// The public, credential-free origin.
-    origin:     String,
+    /// What a publication calls the repository.
+    origin:     RepositoryOrigin,
     commit:     gix::hash::ObjectId,
     /// The RDF blobs of the revision's tree.
     // bounded: MAX_SOURCES.
@@ -167,10 +166,9 @@ impl Fetched {
         tags.sort();
         let commit = commit.id;
         Ok(Self {
-            url: url.to_owned(),
             path: path.to_owned(),
             repository: repo.clone().into_sync(),
-            origin: observed.to_string(),
+            origin: RepositoryOrigin::of(observed.as_str())?,
             commit,
             entries,
             tags,
@@ -178,7 +176,7 @@ impl Fetched {
         })
     }
 
-    pub(super) fn origin(&self) -> &str { &self.origin }
+    pub(super) fn origin(&self) -> &RepositoryOrigin { &self.origin }
 
     pub(super) fn commit(&self) -> gix::hash::ObjectId { self.commit }
 
@@ -189,7 +187,7 @@ impl Fetched {
 
     /// The public URL of the RDF blob at `relative`.
     pub(super) fn blob_url(&self, relative: &str) -> Result<String> {
-        blob_url(&self.url, &self.commit.to_string(), relative)
+        self.origin.blob_url(&self.commit.to_string(), relative)
     }
 
     /// The bytes of one RDF blob, unless it exceeds the RDF byte limit.
@@ -233,8 +231,7 @@ impl Fetched {
                 project:    project.into(),
                 processor:  identity("family-source", &[project, relative])
                     .into_string(),
-                source:     identity("git-file", &[&self.url, relative])
-                    .into_string(),
+                source:     self.origin.file(relative).into_string(),
                 base:       self.blob_url(relative)?,
                 relative:   relative.clone(),
                 repository: self.path.clone(),

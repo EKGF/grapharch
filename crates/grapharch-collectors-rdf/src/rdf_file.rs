@@ -14,10 +14,10 @@ use {
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
         rdf_codec::{Head, QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     sha2::{Digest, Sha256},
-    std::path::PathBuf,
     tokio::io::{AsyncReadExt, BufReader},
 };
 
@@ -30,9 +30,13 @@ pub(crate) const INVALID_RDF: &str = "invalid-rdf-file-skipped";
 impl RdfFile {
     /// Configure one RDF source. Unsupported formats are rejected during
     /// collection.
-    pub fn new(project: &str, collector: &str, path: PathBuf) -> Result<Self> {
+    pub fn new(
+        project: &str,
+        collector: &str,
+        file: impl Into<SourceFile>,
+    ) -> Result<Self> {
         Ok(Self(
-            FileInput::new(project, collector, path)?,
+            FileInput::new(project, collector, file)?,
             false,
             false,
         ))
@@ -56,19 +60,19 @@ impl RdfFile {
     /// The syntax of the file, from its extension confirmed by its first
     /// bytes.
     async fn syntax(&self) -> Result<RdfSyntax> {
-        let head = Head::of_file(&self.0.path).await?;
-        match SourceSyntax::detect(&self.0.path, &head) {
+        let head = Head::of_file(self.0.path()).await?;
+        match SourceSyntax::detect(self.0.path(), &head) {
             Some(SourceSyntax::Rdf(syntax)) => Ok(syntax),
             Some(SourceSyntax::Owl(syntax)) => {
                 anyhow::bail!(
                     "{} is {syntax}, which the OWL Collector Suite reads",
-                    self.0.path.display()
+                    self.0.path().display()
                 )
             },
             None => {
                 anyhow::bail!(
                     "unsupported RDF format: {}",
-                    self.0.path.display()
+                    self.0.path().display()
                 )
             },
         }
@@ -80,7 +84,7 @@ impl RdfFile {
         syntax: RdfSyntax,
         base: &str,
     ) -> Result<Option<String>> {
-        let file = File::open(&self.0.path).await?;
+        let file = File::open(self.0.path()).await?;
         let mut reader =
             QuadReader::new(BufReader::new(file), syntax, base, bounds())?;
         loop {
@@ -96,7 +100,7 @@ impl RdfFile {
     }
 
     async fn digest(&self) -> Result<String> {
-        let mut file = File::open(&self.0.path).await?;
+        let mut file = File::open(self.0.path()).await?;
         let mut buffer = [0; 16384];
         let mut hash = Sha256::new();
         loop {
@@ -126,12 +130,12 @@ impl Collector for RdfFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let format = self.syntax().await?;
-        let oversized = Oversized::of_file(&self.0.path).await?;
+        let oversized = Oversized::of_file(self.0.path()).await?;
         ensure!(
             self.2 || oversized.is_none(),
             "{} has more than {MAX_RDF_BYTES} bytes, the limit of one RDF \
              source",
-            self.0.path.display()
+            self.0.path().display()
         );
         let raw_revision = self.digest().await?;
         if let Some(oversized) = oversized {
@@ -140,16 +144,13 @@ impl Collector for RdfFile {
                 .await?;
             return Ok(format!("{raw_revision}:skipped"))
         }
-        let base = url::Url::from_file_path(
-            async_fs_io::canonicalize(&self.0.path).await?,
-        )
-        .map_err(|_| anyhow::anyhow!("invalid source file URL"))?;
+        let base = self.0.file.base()?;
         let revision = format!("{raw_revision}:base:{base}");
         if self.2 &&
             let Some(error) =
                 self.syntax_error(format, base.as_str()).await?
         {
-            let source = self.0.source()?;
+            let source = self.0.source();
             let location = SourceLocation::file(source);
             Observer {
                 project: self.0.project.as_str(),
@@ -171,7 +172,7 @@ impl Collector for RdfFile {
             .await?;
             return Ok(format!("{raw_revision}:skipped"))
         }
-        let file = File::open(&self.0.path).await?;
+        let file = File::open(self.0.path()).await?;
         let mut observed =
             HashingReader::new(BufReader::new(file), MAX_RDF_BYTES);
         let mut contribution =

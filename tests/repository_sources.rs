@@ -640,11 +640,9 @@ async fn local_origin_paths_are_resolved_from_the_checkout_not_the_process_direc
         "urn:test:project",
     )
     .await?;
-    let expected = url::Url::from_file_path(
-        async_fs_io::canonicalize(upstream.path()).await?,
-    )
-    .unwrap()
-    .to_string();
+    // A repository on this machine is published by its name only.
+    let expected = upstream.path().file_name().unwrap().to_str().unwrap();
+    assert_eq!(scan.origin().as_str(), expected);
     let dataset = grapharch_core::dataset::Dataset::memory()?;
     let (writer, worker) = grapharch_core::writer::GraphWriter::spawn(
         dataset.clone(),
@@ -654,10 +652,10 @@ async fn local_origin_paths_are_resolved_from_the_checkout_not_the_process_direc
     scan.provenance.collect(&writer).await?;
     drop(writer);
     worker.await??;
-    let mut rows = dataset.select("SELECT ?url WHERE {GRAPH ?g {?repo <https://schema.org/codeRepository> ?url}}".into()).await?;
+    let mut rows = dataset.select("SELECT ?name WHERE {GRAPH ?g {?repo a <https://schema.org/SoftwareSourceCode> ; <http://purl.org/dc/terms/identifier> ?name FILTER NOT EXISTS {?repo <https://schema.org/codeRepository> ?url}}}".into()).await?;
     assert_eq!(
-        rows.next().await?.unwrap()["url"].to_string(),
-        format!("<{expected}>")
+        rows.next().await?.unwrap()["name"].to_string(),
+        format!("\"{expected}\"")
     );
     Ok(())
 }

@@ -277,13 +277,7 @@ impl Publisher {
             project: plan.project.as_str().to_owned(),
             target: plan.target.as_str().to_owned(),
         };
-        record::begin(
-            &plan.job_subject(),
-            &destination,
-            &job,
-            self.policy,
-        )
-        .await?;
+        record::begin(&plan.job_subject(), &job, self.policy).await?;
         let result = async {
             // Collection, documentation and planning recorded their issues in
             // the plan; a fail-fast build stops at the first before rendering,
@@ -297,7 +291,7 @@ impl Publisher {
             }
         }
         .await;
-        record::conclude(&plan.job_subject(), &job, result).await
+        record::conclude(&plan.job_subject(), &root, &job, result).await
     }
 }
 

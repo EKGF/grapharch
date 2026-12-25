@@ -12,6 +12,7 @@ use {
         dataset::{Dataset, identity},
         documentor::Documentor,
         documentor_kind::DocumentorKind,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -107,6 +108,7 @@ pub(super) async fn collect(
             &NamedNode::new(project)?,
         )
         .await?;
+        let names = SourceRoot::enclosing(root).await?;
         let mut composed = Vec::new(); // bounded: native website limit is 256 pages, each with seven companions.
         for page in pages {
             let mut companions = Vec::new();
@@ -134,9 +136,12 @@ pub(super) async fn collect(
                         page.subject.as_str(),
                         name,
                     ]);
-                    let collector =
-                        MarkdownFile::new(project, owner.as_str(), canonical)?
-                            .with_include_roots(include_roots.clone())?;
+                    let collector = MarkdownFile::new(
+                        project,
+                        owner.as_str(),
+                        names.file(canonical),
+                    )?
+                    .with_include_roots(include_roots.clone())?;
                     companions.push(Companion {
                         title,
                         source_path: format!("{directory}{name}.md"),

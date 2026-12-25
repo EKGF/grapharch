@@ -134,8 +134,7 @@ mod tests {
     use super::*;
     #[test]
     fn readme_roles_preserve_code_images_and_unrecognized_sections() {
-        let input =
-            FileInput::new("urn:p", "urn:readme", "README.md".into()).unwrap();
+        let input = FileInput::new("urn:p", "urn:readme", "README.md").unwrap();
         let original = "# Project\n\n![Diagram](diagram.svg)\n\n```markdown\n#\
                         # License\n```\n\n## License\n\nOriginal legal \
                         text.\n\n### Third-party\n\nAn attribution.\n\n## \

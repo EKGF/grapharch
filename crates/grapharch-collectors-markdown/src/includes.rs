@@ -2,6 +2,7 @@
 use {
     anyhow::{Result, bail, ensure},
     grapharch_collector_support::source::FileInput,
+    grapharch_core::source_file::SourceFile,
     oxrdf::{GraphName, Literal, NamedNode, Quad},
     sha2::{Digest, Sha256},
     std::{
@@ -22,6 +23,8 @@ struct State {
     active:   Vec<PathBuf>,
     metadata: Vec<Quad>,
     fragment: NamedNode,
+    /// The page that includes them, which their names go with.
+    file:     SourceFile,
     bytes:    usize,
     count:    usize,
     digests:  String,
@@ -51,7 +54,7 @@ impl Expansion {
         let mut roots = Vec::new(); // bounded: at most nine explicitly authorized roots.
         for root in
             std::iter::once(root.unwrap_or_else(|| {
-                input.path.parent().unwrap_or(Path::new("."))
+                input.path().parent().unwrap_or(Path::new("."))
             }))
             .chain(extra.iter().map(PathBuf::as_path))
         {
@@ -60,12 +63,13 @@ impl Expansion {
                 roots.push(canonical);
             }
         }
-        let source = async_fs_io::canonicalize(&input.path).await?;
+        let source = async_fs_io::canonicalize(input.path()).await?;
         let mut state = State {
             roots,
             active: vec![source.clone()],
             metadata: Vec::new(),
             fragment: input.fragment_id(),
+            file: input.file.clone(),
             bytes: 0,
             count: 0,
             digests: String::new(),
@@ -194,7 +198,7 @@ impl State {
                 self.active.push(path.clone());
                 let containers = super::material_blocks::normalize(&raw)?;
                 let qualified = grapharch_core::footnotes::qualify(
-                    &path.to_string_lossy(),
+                    self.file.referring_to(&path).name(),
                     &containers,
                 )?;
                 let begin = marker(&qualified, start.as_deref(), true)?;
@@ -225,11 +229,12 @@ impl State {
     }
 
     fn retain(&mut self, path: &Path, raw: &str, begin: usize, end: usize) {
-        let path = path.to_string_lossy();
+        let file = self.file.referring_to(path);
+        let path = file.name();
         let digest = hex::encode(Sha256::digest(raw.as_bytes()));
         self.digests.push_str(&digest);
         let entity = grapharch_core::dataset::identity("included-source", &[
-            &path, &digest,
+            path, &digest,
         ]);
         let selection =
             grapharch_core::dataset::identity("included-selection", &[
@@ -261,7 +266,7 @@ impl State {
             (
                 entity.clone(),
                 "http://purl.org/dc/terms/source",
-                Literal::new_simple_literal(path.as_ref()).into(),
+                Literal::new_simple_literal(path).into(),
             ),
             (
                 entity.clone(),

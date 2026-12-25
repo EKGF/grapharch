@@ -1,16 +1,17 @@
 //! The distribution record every claimed file has.
 use {
     crate::vocabulary::{dcat, dct, xsd},
-    anyhow::{Context, Result},
+    anyhow::Result,
     grapharch_core::{
         dataset::identity,
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity, SourceLocation},
         namespace::{RDF_TYPE, term},
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    std::path::{Path, PathBuf},
+    std::path::Path,
 };
 
 pub(crate) const PROCESSOR: &str = "urn:grapharch:use-case-files";
@@ -18,7 +19,7 @@ pub(crate) const PROCESSOR: &str = "urn:grapharch:use-case-files";
 /// One claimed file of the use case dataset.
 pub(crate) struct ClaimedFile {
     pub(crate) project:  NamedNode,
-    pub(crate) path:     PathBuf,
+    pub(crate) file:     SourceFile,
     pub(crate) relative: String,
 }
 
@@ -33,21 +34,12 @@ impl ClaimedFile {
     pub(crate) fn new(
         project: &NamedNode,
         root: &Path,
-        path: &Path,
+        file: SourceFile,
     ) -> Result<Self> {
         Ok(Self {
-            project:  project.clone(),
-            path:     path.to_owned(),
-            relative: grapharch_core::page::source_path(root, path)?,
-        })
-    }
-
-    pub(crate) fn source(&self) -> Result<&str> {
-        self.path.to_str().with_context(|| {
-            format!(
-                "use case file path is not UTF-8: {}",
-                self.path.display()
-            )
+            project: project.clone(),
+            relative: grapharch_core::page::source_path(root, file.path())?,
+            file,
         })
     }
 
@@ -71,7 +63,7 @@ impl ClaimedFile {
         let contribution = identity("contribution", &[
             self.project.as_str(),
             PROCESSOR,
-            self.source()?,
+            self.file.name(),
         ]);
         let name = self.relative.rsplit('/').next().unwrap_or(&self.relative);
         let rdf_type = NamedNode::new_unchecked(RDF_TYPE);
@@ -125,7 +117,7 @@ impl ClaimedFile {
             (
                 &contribution,
                 term("source"),
-                text(self.source()?),
+                text(self.file.name()),
             ),
         ];
         for (subject, predicate, object) in facts {
@@ -142,7 +134,7 @@ impl ClaimedFile {
         message: String,
         suggestion: &str,
     ) -> Result<()> {
-        let source = self.source()?;
+        let source = self.file.name();
         Observer {
             project: self.project.as_str(),
             processor: PROCESSOR,

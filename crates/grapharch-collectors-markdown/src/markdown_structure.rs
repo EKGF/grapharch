@@ -162,7 +162,7 @@ pub fn describe(
                 identity("contribution", &[
                     input.project.as_str(),
                     input.collector.as_str(),
-                    input.source()?,
+                    input.source(),
                 ]),
             ),
         ]);
@@ -247,7 +247,7 @@ pub fn describe(
                                 identity("contribution", &[
                                     input.project.as_str(),
                                     input.collector.as_str(),
-                                    input.source()?,
+                                    input.source(),
                                 ]),
                             ),
                             input.quad(
@@ -277,7 +277,7 @@ mod tests {
     #[test]
     fn repeated_note_bodies_cannot_amplify_section_storage_without_bound()
     -> Result<()> {
-        let input = FileInput::new("urn:p", "urn:c", "notes.md".into())?;
+        let input = FileInput::new("urn:p", "urn:c", "notes.md")?;
         let page = NamedNode::new("urn:page")?;
         let mut body = String::new();
         for number in 0..80 {

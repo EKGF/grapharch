@@ -10,8 +10,7 @@ async fn collection_error(name: &str, body: &str) -> anyhow::Result<String> {
     async_fs_io::write_bytes(&path, (body).as_ref()).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset, 2, 1024 * 1024)?;
-    let collector =
-        MarkdownFile::new("urn:project", "urn:collector", path.clone())?;
+    let collector = MarkdownFile::new("urn:project", "urn:collector", path)?;
     let error = collector
         .collect(&writer)
         .await
@@ -20,9 +19,8 @@ async fn collection_error(name: &str, body: &str) -> anyhow::Result<String> {
     worker.await??;
     let message = format!("{error:#}");
     assert!(
-        message.contains(path.to_str().unwrap()),
-        "error does not name {}: {message}",
-        path.display()
+        message.contains(name),
+        "error does not name {name}: {message}"
     );
     Ok(message)
 }

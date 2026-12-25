@@ -14,11 +14,10 @@ use {
 };
 
 pub struct RdfPlan {
-    pub subject:     JobSubject,
+    pub subject: JobSubject,
     /// The validated revision the plan pins.
-    pub source:      RevisionView,
-    pub destination: String,
-    pub targets:     TargetLinks,
+    pub source:  RevisionView,
+    pub targets: TargetLinks,
 }
 
 impl RdfPlan {
@@ -64,9 +63,9 @@ impl RdfPlan {
                 target,
                 revision,
                 renderer,
+                destination,
             },
             source,
-            destination,
             targets,
         })
     }

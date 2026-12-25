@@ -21,6 +21,8 @@ pub struct PagesNavigation {
     pub project:    String,
     pub processor:  NamedNode,
     pub profile:    NamedNode,
+    /// The declared directory, relative to the root of the project.
+    pub source:     String,
     pub root:       PathBuf,
     pub exclusions:
         grapharch_core::source_discovery::exclusions::SourceExclusions,
@@ -31,9 +33,7 @@ impl Collector for PagesNavigation {
         Ok(SourceIdentity {
             project:   &self.project,
             processor: self.processor.as_str(),
-            source:    self.root.to_str().ok_or_else(|| {
-                anyhow::anyhow!("navigation source path must be UTF-8")
-            })?,
+            source:    &self.source,
         })
     }
 

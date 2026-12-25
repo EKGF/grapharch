@@ -132,7 +132,7 @@ impl SourceFailure {
         identity: &SourceIdentity<'_>,
     ) -> Result<()> {
         let issue = Self::diagnostic(
-            &writer.relative(identity.source),
+            identity.source,
             format!(
                 "This source is left out: {}",
                 writer.relative(&format!("{:#}", self.0))
@@ -179,7 +179,10 @@ impl SourceFailure {
                 identity.processor,
                 identity.source,
                 "collect",
-                Self::diagnostic(identity.source, format!("{error:#}")),
+                Self::diagnostic(
+                    identity.source,
+                    writer.relative(&format!("{error:#}")),
+                ),
             )
             .await;
         Err(match recorded {

@@ -12,6 +12,7 @@ use {
         Collector,
         SourceIdentity,
         namespace::term,
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::{Literal, NamedNode},
@@ -70,12 +71,12 @@ impl CompanionFile {
     pub(crate) fn new(
         project: &NamedNode,
         root: &Path,
-        path: &Path,
+        file: SourceFile,
         kind: CompanionKind,
         binding: Binding,
     ) -> Result<Self> {
         Ok(Self {
-            file: ClaimedFile::new(project, root, path)?,
+            file: ClaimedFile::new(project, root, file)?,
             kind,
             binding,
         })
@@ -84,7 +85,7 @@ impl CompanionFile {
     /// The document's text, or why it cannot be embedded.
     async fn text(&self) -> Result<Result<String, &'static str>> {
         let mut bytes = Vec::new(); // bounded: MAX_TEXT and one byte.
-        File::open(&self.file.path)
+        File::open(self.file.file.path())
             .await?
             .take(MAX_TEXT + 1)
             .read_to_end(&mut bytes)
@@ -185,12 +186,12 @@ impl Collector for CompanionFile {
         Ok(SourceIdentity {
             project:   self.file.project.as_str(),
             processor: PROCESSOR,
-            source:    self.file.source()?,
+            source:    self.file.file.name(),
         })
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let bytes = async_fs_io::metadata(&self.file.path).await?.len();
+        let bytes = async_fs_io::metadata(self.file.file.path()).await?.len();
         self.file
             .describe(stream, Format {
                 media_type: self.kind.media_type().to_owned(),

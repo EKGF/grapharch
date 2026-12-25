@@ -3,7 +3,12 @@ use {
     anyhow::Result,
     async_trait::async_trait,
     grapharch_collector_support::source::FileInput,
-    grapharch_core::{Collector, namespace::term, writer::ContributionStream},
+    grapharch_core::{
+        Collector,
+        namespace::term,
+        source_file::SourceFile,
+        writer::ContributionStream,
+    },
     oxrdf::{Literal, NamedNode},
     std::path::PathBuf,
 };
@@ -20,11 +25,12 @@ impl TextAssetFile {
         project: &str,
         collector: &str,
         root: PathBuf,
-        path: PathBuf,
+        file: impl Into<SourceFile>,
     ) -> Result<Self> {
-        grapharch_core::page::source_path(&root, &path)?;
+        let file = file.into();
+        grapharch_core::page::source_path(&root, file.path())?;
         Ok(Self {
-            input: FileInput::new(project, collector, path)?,
+            input: FileInput::new(project, collector, file)?,
             root,
             repository_license: false,
         })
@@ -52,7 +58,7 @@ impl Collector for TextAssetFile {
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (body, revision) = self.input.authored().await?;
         let path =
-            grapharch_core::page::source_path(&self.root, &self.input.path)?;
+            grapharch_core::page::source_path(&self.root, self.input.path())?;
         let kind = if self.repository_license {
             "repository-license-asset-v1"
         } else {

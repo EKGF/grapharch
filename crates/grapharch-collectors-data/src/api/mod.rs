@@ -17,11 +17,12 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::term,
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::{Literal, NamedNode},
     source::ApiSource,
-    std::path::{Path, PathBuf},
+    std::path::Path,
 };
 pub fn supported(path: &Path) -> bool {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -38,15 +39,16 @@ pub struct ApiFile {
     relative: String,
 }
 impl ApiFile {
-    pub fn new(project: &NamedNode, root: &Path, path: &Path) -> Result<Self> {
-        let relative = grapharch_core::page::source_path(root, path)?;
+    /// Read `file`, which `root` holds.
+    pub fn new(
+        project: &NamedNode,
+        root: &Path,
+        file: SourceFile,
+    ) -> Result<Self> {
+        let relative = grapharch_core::page::source_path(root, file.path())?;
         let collector = identity("api-collector", &[project.as_str()]);
         Ok(Self {
-            input: FileInput::new(
-                project.as_str(),
-                collector.as_str(),
-                PathBuf::from(path),
-            )?,
+            input: FileInput::new(project.as_str(), collector.as_str(), file)?,
             relative,
         })
     }
@@ -57,7 +59,7 @@ impl Collector for ApiFile {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (revision, source) =
-            ApiSource::read(&self.input.path, &self.relative).await?;
+            ApiSource::read(self.input.path(), &self.relative).await?;
         let Some(source) = source else {
             return Ok(revision)
         };
@@ -134,7 +136,7 @@ impl Collector for ApiFile {
                 grapharch_core::diagnostic_graph::Observer {
                     project:   input.project.as_str(),
                     processor: input.collector.as_str(),
-                    source:    input.source()?,
+                    source:    input.source(),
                 }
                 .contribute(stream, &id, finding.issue(&id, &self.relative))
                 .await?;

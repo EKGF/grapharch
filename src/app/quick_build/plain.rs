@@ -78,7 +78,7 @@ pub(super) async fn plain(
     let mut clock = grapharch_core::stage_clock::StageClock::start();
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
-    let writer = writer.within(&inventory.root);
+    let writer = writer.within(inventory.names.clone());
     let result = async {
         let names = Arc::new(
             SiteNames::read(&inventory.root, &inventory.files).await?,
@@ -87,13 +87,13 @@ pub(super) async fn plain(
         for path in &inventory.files {
             let mut data_only = false;
             if grapharch_collectors_data::api::supported(path) {
-                inputs.push(Arc::new(grapharch_collectors_data::api::ApiFile::new(&project, &inventory.root, path)?));
+                inputs.push(Arc::new(grapharch_collectors_data::api::ApiFile::new(&project, &inventory.root, inventory.names.file(path))?));
                 data_only = true;
             }
             if let Some(data) = grapharch_collectors_data::data_file::DataFile::new(
                 &project,
                 &inventory.root,
-                path,
+                inventory.names.file(path),
             )? {
                 inputs.push(Arc::new(data));
                 data_only = true;
@@ -104,7 +104,7 @@ pub(super) async fn plain(
             if !python_code && let Some(schema) = grapharch_collectors_data::data_schema::SchemaFile::new(
                 &project,
                 &inventory.root,
-                path,
+                inventory.names.file(path),
             )? {
                 inputs.push(Arc::new(schema));
                 data_only = true;
@@ -128,7 +128,7 @@ pub(super) async fn plain(
                         project.as_str(),
                         collector.as_str(),
                         inventory.root.clone(),
-                        path.clone(),
+                        inventory.names.file(path),
                     )?
                     .with_default_title()
                     .with_mdx_names(names.clone())
@@ -152,7 +152,7 @@ pub(super) async fn plain(
                 inputs.push(Arc::new(grapharch_collectors_data::python::PythonFile::new(
                     &project,
                     &collector,
-                    path.clone(),
+                    inventory.names.file(path),
                     relative,
                 )?));
             } else if grapharch_collectors_asset::published_artifact::PublishedArtifactFile::is_pdf(path) {
@@ -174,7 +174,7 @@ pub(super) async fn plain(
                         GraphSource::new(
                             project.as_str(),
                             collector.as_str(),
-                            path.clone(),
+                            inventory.names.file(path),
                         )
                         .await
                         .map(|graph| {
@@ -185,7 +185,7 @@ pub(super) async fn plain(
                     Arc::new(UnreadableSource::new(
                         project.as_str(),
                         collector.as_str(),
-                        &path.display().to_string(),
+                        inventory.names.file(path).name(),
                         &error,
                     ))
                 }));
@@ -200,7 +200,7 @@ pub(super) async fn plain(
         if let Some(left_out) = &inventory.left_out {
             inputs.push(Arc::new(left_out.clone().report(&project)));
         }
-        inputs.extend(use_cases.collectors(&inventory.root, &project).await?);
+        inputs.extend(use_cases.collectors(inventory, &project).await?);
         inputs.extend(extra);
         collect_all(inputs, &writer, 4).await?;
         clock.lap("collect");
@@ -243,6 +243,7 @@ pub(super) async fn plain(
         let revisions = grapharch_collectors_repository::page_revisions::collectors(
             &dataset,
             project.as_str(),
+            &inventory.names,
         )
         .await?;
         collect_all(revisions, &writer, 4).await?;

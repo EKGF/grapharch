@@ -7,6 +7,7 @@ use {
     grapharch_core::{
         namespace::RDF_TYPE,
         rdf_codec::{Head, QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
+        source_file::SourceFile,
     },
     oxrdf::{NamedNode, NamedOrBlankNode, Term},
     std::{
@@ -58,17 +59,14 @@ pub(crate) struct FileScan {
 
 impl FileScan {
     /// Read `path`, or nothing when it is no RDF serialization.
-    pub(crate) async fn read(path: &Path) -> Result<Option<Self>> {
+    pub(crate) async fn read(file: &SourceFile) -> Result<Option<Self>> {
+        let path = file.path();
         let head = Head::of_file(path).await?;
         let Some(SourceSyntax::Rdf(syntax)) = SourceSyntax::detect(path, &head)
         else {
             return Ok(None)
         };
-        let base =
-            url::Url::from_file_path(async_fs_io::canonicalize(path).await?)
-                .map_err(|()| {
-                    anyhow::anyhow!("invalid source URL: {}", path.display())
-                })?;
+        let base = file.base()?;
         let bytes = async_fs_io::metadata(path).await?.len();
         let limit = std::num::NonZeroUsize::new(MAX_RDF_BYTES as usize)
             .context("the RDF byte limit is positive")?;

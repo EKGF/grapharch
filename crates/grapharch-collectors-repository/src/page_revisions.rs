@@ -19,16 +19,13 @@ use {
         dataset::{Dataset, identity},
         namespace::{RDF_TYPE, term},
         rfc3339::Rfc3339,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::ContributionStream,
     },
     jiff::Timestamp,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
-    std::{
-        collections::BTreeMap,
-        path::{Path, PathBuf},
-        sync::Arc,
-    },
+    std::{collections::BTreeMap, path::PathBuf, sync::Arc},
 };
 
 /// Most page sources dated per build.
@@ -45,10 +42,12 @@ struct PageRevision {
     created: Timestamp,
 }
 
-/// Dates for the collected page sources of `project`, as one collector.
+/// Dates for the page sources of `project` that `root` holds, as one
+/// collector.
 pub async fn collectors(
     dataset: &Dataset,
     project: &str,
+    root: &SourceRoot,
 ) -> Result<Vec<Arc<dyn Collector>>> {
     let view = RevisionView::new(
         dataset.clone(),
@@ -83,10 +82,11 @@ pub async fn collectors(
         else {
             continue;
         };
-        let file = Path::new(file.value());
-        if !file.is_absolute() {
+        // A source of a pinned commit has an identity, not a file.
+        if file.value().starts_with("urn:") {
             continue;
         }
+        let file = root.directory().join(file.value());
         let Some(root) = file.ancestors().find(|dir| dir.join(".git").exists())
         else {
             continue;

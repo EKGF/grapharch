@@ -30,7 +30,7 @@ async fn json_ld_with_a_remote_context_is_previewed_without_fetching_it() {
     )
     .unwrap();
     let project = oxrdf::NamedNode::new("urn:project").unwrap();
-    let file = super::DataFile::new(&project, root.path(), &path)
+    let file = super::DataFile::new(&project, root.path(), path.into())
         .unwrap()
         .unwrap();
     let preview = file.preview(0).await.unwrap();

@@ -3,10 +3,13 @@
 mod stream;
 
 use {
-    super::dataset::{Attempt, Dataset, MAX_CHUNK_BYTES, Stage},
+    super::{
+        dataset::{Attempt, Dataset, MAX_CHUNK_BYTES, Stage},
+        source_file::SourceRoot,
+    },
     anyhow::{Result, ensure},
     oxrdf::{NamedNode, Quad},
-    std::{path::Path, sync::Arc},
+    std::sync::Arc,
     tokio::{
         sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot},
         task::JoinHandle,
@@ -19,7 +22,7 @@ pub struct GraphWriter {
     sender:     mpsc::Sender<Command>,
     bytes:      Arc<Semaphore>,
     byte_limit: usize,
-    root:       Option<Arc<Path>>,
+    root:       Option<SourceRoot>,
 }
 
 enum Command {
@@ -84,23 +87,17 @@ pub struct ContributionStream {
 }
 
 impl GraphWriter {
-    /// Name the sources beneath `root` relative to it in the quality issues
+    /// Name the files beneath `root` relative to it in the quality issues
     /// of this writer, so that no publication tells where it was built.
-    pub fn within(mut self, root: &Path) -> Self {
-        self.root = Some(root.into());
+    pub fn within(mut self, root: SourceRoot) -> Self {
+        self.root = Some(root);
         self
     }
 
     /// `text` with every path beneath the root of this writer relative to it.
     pub(crate) fn relative(&self, text: &str) -> String {
         match &self.root {
-            Some(root) => {
-                let mut root = root.display().to_string();
-                if !root.ends_with(std::path::MAIN_SEPARATOR) {
-                    root.push(std::path::MAIN_SEPARATOR);
-                }
-                text.replace(&root, "")
-            },
+            Some(root) => root.relative(text),
             None => text.to_owned(),
         }
     }

@@ -13,10 +13,10 @@ use {
         SourceIdentity,
         dataset::identity,
         rdf_codec::TermBridge,
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     rdf_structural_model::Term,
-    std::path::PathBuf,
     triplify::{
         emit::QuadBatch,
         metadata::{DelimitedFormat, DelimitedSource},
@@ -39,11 +39,11 @@ impl TabularFile {
     pub fn new(
         project: &str,
         collector: &str,
-        path: PathBuf,
+        file: impl Into<SourceFile>,
         location: Option<&str>,
     ) -> Result<Self> {
         Ok(Self {
-            input:    FileInput::new(project, collector, path)?,
+            input:    FileInput::new(project, collector, file)?,
             location: location.map(Node::parse).transpose()?,
         })
     }
@@ -54,7 +54,7 @@ impl Collector for TabularFile {
     fn identity(&self) -> Result<SourceIdentity<'_>> { self.input.identity() }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let path = &self.input.path;
+        let path = self.input.path();
         let format = match SourceKind::from_path(path) {
             Some(SourceKind::Csv) => DelimitedFormat::Csv,
             Some(SourceKind::Tsv) => DelimitedFormat::Tsv,
@@ -68,13 +68,7 @@ impl Collector for TabularFile {
         let size = file.metadata().await?.len();
         let location = match &self.location {
             Some(location) => location.clone(),
-            None => {
-                let path = fs::canonicalize(path).await?;
-                let url = url::Url::from_file_path(path).map_err(|()| {
-                    anyhow::anyhow!("invalid tabular source file URL")
-                })?;
-                Node::parse(url.as_str())?
-            },
+            None => Node::parse(self.input.file.base()?.as_str())?,
         };
         let name = path
             .file_name()

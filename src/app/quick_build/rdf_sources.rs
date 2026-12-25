@@ -10,13 +10,11 @@ use {
     anyhow::Result,
     grapharch_core::{
         dataset::{Dataset, identity},
+        source_file::SourceFile,
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
-    std::{
-        collections::{BTreeMap, BTreeSet},
-        path::PathBuf,
-    },
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 /// Namespaces whose classes make a subject a vocabulary term, not an
@@ -32,7 +30,7 @@ const NAMED_INDIVIDUAL: &str = "http://www.w3.org/2002/07/owl#NamedIndividual";
 
 /// One collected RDF file.
 pub(super) struct RdfSource {
-    pub(super) path:      PathBuf,
+    pub(super) file:      SourceFile,
     pub(super) relative:  String,
     pub(super) view:      RevisionView,
     /// Classes, properties, concepts, shapes and other vocabulary terms
@@ -90,7 +88,7 @@ impl RdfSource {
                     .await?,
             );
             let mut source = Self {
-                path: path.clone(),
+                file: inventory.names.file(path),
                 relative: relative.clone(),
                 view,
                 terms: Vec::new(),

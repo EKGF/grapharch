@@ -176,7 +176,11 @@ async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
         "healthy later case must finish despite earlier failure: {:?}",
         report.cases[1].error
     );
-    assert!(report.cases[1].dataset_archive.as_ref().unwrap().is_file());
+    let archive = report.cases[1].dataset_archive.as_ref().unwrap();
+    assert!(
+        archive.is_relative() && output.path().join(archive).is_file(),
+        "the report names its archives relative to itself"
+    );
     assert!(
         output
             .path()
@@ -209,7 +213,9 @@ async fn verification_keeps_healthy_case_and_error_kg_when_another_case_fails()
         "unexpected case failures must be recorded in the caller's KG"
     );
     let restored = Dataset::memory()?;
-    restored.import(report.dataset_archive.unwrap()).await?;
+    restored
+        .import(output.path().join(report.dataset_archive.unwrap()))
+        .await?;
     let mut failures = restored
         .select(
             "PREFIX ga:<https://ekgf.org/ontology/grapharch#> SELECT ?error \
@@ -269,9 +275,11 @@ async fn collected_case_kg_survives_a_later_verification_failure() -> Result<()>
     );
     let observed = Dataset::memory()?;
     observed
-        .import(report.cases[0].dataset_archive.clone().expect(
-            "collected evidence must survive subsequent case verification \
-             failure",
+        .import(output.path().join(
+            report.cases[0].dataset_archive.as_ref().expect(
+                "collected evidence must survive subsequent case verification \
+                 failure",
+            ),
         ))
         .await?;
     let mut fragments = observed

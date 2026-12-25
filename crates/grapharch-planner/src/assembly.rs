@@ -243,8 +243,7 @@ mod tests {
             concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../tests/fixtures/publication/projects.ttl"
-            )
-            .into(),
+            ),
         )?
         .collect(&writer)
         .await?;

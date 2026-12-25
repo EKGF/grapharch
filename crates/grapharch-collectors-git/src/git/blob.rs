@@ -69,9 +69,8 @@ impl PinnedGitBlob {
         .await??;
         Ok(PinnedGitBlob {
             repository: root.clone(),
-            source: identity("git-file", &[&revision.origin, &relative])
-                .into_string(),
-            location: blob_url(&revision.origin, &revision.commit, &relative)?,
+            source: revision.origin.file(&relative).into_string(),
+            location: revision.origin.blob_url(&revision.commit, &relative)?,
             relative,
             blob,
             revision: revision.clone(),
@@ -94,8 +93,8 @@ impl PinnedGitBlob {
     /// Project owning this blob's contributions.
     pub fn project(&self) -> &str { &self.revision.project }
 
-    /// Public origin of the pinned repository.
-    pub fn origin(&self) -> &str { &self.revision.origin }
+    /// What a publication calls the pinned repository.
+    pub fn origin(&self) -> &RepositoryOrigin { &self.revision.origin }
 
     pub fn source(&self) -> &str { &self.source }
 
@@ -267,6 +266,7 @@ impl PinnedGitBlob {
         let origin = self
             .revision
             .origin
+            .as_str()
             .trim_end_matches(".git")
             .trim_end_matches('/');
         // Only a GitHub HTTPS origin has a known public browse URL. Other
@@ -749,7 +749,8 @@ mod reference_tests {
         .await?;
         let mut blob = scan.blob(Path::new("README.md")).await?;
         let mut revision = blob.revision.as_ref().clone();
-        revision.origin = "https://github.com/example/ontology.git".into();
+        revision.origin =
+            RepositoryOrigin::of("https://github.com/example/ontology.git")?;
         blob.revision = Arc::new(revision);
         let (path, url) = blob.reference("guide.md#example").await?.unwrap();
         assert_eq!(path, "guide.md");

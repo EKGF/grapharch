@@ -9,7 +9,10 @@ use {
         manifest::Manifests,
         readme_summary::ReadmeSummary,
     },
-    grapharch_core::repository::forge::ForgeRepository,
+    grapharch_core::{
+        repository::forge::ForgeRepository,
+        source_file::SourceRoot,
+    },
     std::path::Path,
 };
 
@@ -62,6 +65,7 @@ impl RepositoryDiscoverer {
             .map_or(source, |git| git.root.as_path())
             .to_owned();
         let root = root.as_path();
+        let names = SourceRoot::at(root);
         match Manifests::read(root).await {
             Ok(manifests) => facts.manifests = manifests,
             Err(error) => {
@@ -124,6 +128,7 @@ impl RepositoryDiscoverer {
             &*self.environment,
         )
         .await;
+        facts.name_within(&names);
         facts
     }
 

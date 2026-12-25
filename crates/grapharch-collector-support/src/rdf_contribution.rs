@@ -49,7 +49,7 @@ impl<'a> RdfContribution<'a> {
             blanks: BlankNodes::new(
                 input.project.as_str(),
                 input.collector.as_str(),
-                input.source()?,
+                input.source(),
                 revision,
             ),
             input,
@@ -106,7 +106,7 @@ impl<'a> RdfContribution<'a> {
         term: &str,
         role: TermRole,
     ) -> Result<()> {
-        let source = self.input.source()?;
+        let source = self.input.source();
         Observer {
             project: self.input.project.as_str(),
             processor: self.input.collector.as_str(),

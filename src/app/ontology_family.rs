@@ -14,6 +14,7 @@ use {
         documentor::Documentor,
         namespace::term,
         resolved_plan::ResolvedPlan,
+        source_file::{SourceFile, SourceRoot},
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -253,6 +254,16 @@ async fn collect_from_optional(
     let target = targets.primary().as_str();
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
+    let writer = match &source {
+        FamilySource::Directory(path) | FamilySource::LocalRepository(path) => {
+            // Reading the source reports a missing one.
+            match SourceRoot::enclosing(path).await {
+                Ok(names) => writer.within(names),
+                Err(_) => writer,
+            }
+        },
+        _ => writer,
+    };
     let mut managed =
         ManagedFamily::begin(&dataset, &writer, project, target).await?;
     let result = async {
@@ -378,6 +389,7 @@ async fn file_collectors(
     definitions: Option<&Path>,
     project: &str,
 ) -> Result<Vec<Arc<dyn Collector>>> {
+    let names = SourceRoot::enclosing(root).await?;
     let mut inputs: Vec<Arc<dyn Collector>> = Vec::new();
     for path in discover(root).await? {
         if definitions.is_some_and(|definitions| path == definitions) {
@@ -389,7 +401,8 @@ async fn file_collectors(
             .ok_or_else(|| anyhow::anyhow!("family path must be UTF-8"))?;
         let processor = identity("family-source", &[project, relative]);
         inputs.push(Arc::new(
-            RdfFile::new(project, processor.as_str(), path)?.as_content(),
+            RdfFile::new(project, processor.as_str(), names.file(path))?
+                .as_content(),
         ));
     }
     Ok(inputs)
@@ -430,7 +443,7 @@ async fn build(
         work.push(Arc::new(RdfFile::new(
             project,
             "urn:grapharch:family-definitions",
-            definitions.to_owned(),
+            SourceFile::in_repository(definitions).await?,
         )?));
     }
     let mut sources = Vec::new();

@@ -9,6 +9,7 @@ use {
         Collector,
         SourceIdentity,
         native_html,
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
@@ -32,17 +33,17 @@ impl HtmlPreambleFile {
     pub fn new(
         project: &str,
         processor: &str,
-        path: PathBuf,
+        file: impl Into<SourceFile>,
         base: &str,
         fragment: NamedNode,
     ) -> Result<Self> {
         let base = Url::parse(base)?;
         ensure!(
-            matches!(base.scheme(), "http" | "https" | "file"),
-            "preamble base must be an HTTP(S) or file source URL"
+            !base.cannot_be_a_base(),
+            "preamble base must be a hierarchical source URL"
         );
         Ok(Self {
-            input: FileInput::new(project, processor, path)?
+            input: FileInput::new(project, processor, file)?
                 .select_fragment(fragment)?,
             base,
             blob: None,
@@ -79,7 +80,7 @@ impl Collector for HtmlPreambleFile {
             processor: self.input.collector.as_str(),
             source:    match &self.blob {
                 Some(blob) => blob.source(),
-                None => self.input.source()?,
+                None => self.input.source(),
             },
         })
     }
@@ -90,7 +91,7 @@ impl Collector for HtmlPreambleFile {
                 FileInput::supplied(
                     self.input.project.as_str(),
                     self.input.collector.as_str(),
-                    self.input.path.clone(),
+                    self.input.file.clone(),
                     blob.source().into(),
                     self.fragment_id(),
                     String::from_utf8(blob.bytes(MAX_AUTHORED_BYTES).await?)?,

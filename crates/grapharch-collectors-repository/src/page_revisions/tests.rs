@@ -1,4 +1,7 @@
-use {super::*, std::process::Command};
+use {
+    super::*,
+    std::{path::Path, process::Command},
+};
 
 struct Repository(tempfile::TempDir);
 

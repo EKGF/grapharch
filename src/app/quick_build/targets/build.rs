@@ -24,6 +24,7 @@ use {
         build_policy::BuildPolicy,
         dataset::Dataset,
         resolved_plan::ResolvedPlan,
+        source_file::SourceRoot,
         writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -215,11 +216,13 @@ impl TargetBuild {
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let names = SourceRoot::enclosing(build.root).await?;
+        let writer = writer.within(names.clone());
         let result = async {
             RdfFile::new(
                 project,
                 "urn:grapharch:rdf-target-definitions",
-                build.definitions.to_owned(),
+                names.file(build.definitions),
             )?
             .collect(&writer)
             .await?;

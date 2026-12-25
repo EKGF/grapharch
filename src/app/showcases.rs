@@ -14,6 +14,7 @@ use {
         documentor::Documentor,
         namespace::term,
         resolved_plan::ResolvedPlan,
+        source_file::{SourceFile, SourceRoot},
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -308,7 +309,7 @@ pub async fn authored(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     RdfFile::new(
         project,
         "urn:showcase:collector",
-        source.to_owned(),
+        SourceFile::in_repository(source).await?,
     )?
     .collect(&writer)
     .await?;
@@ -333,7 +334,7 @@ pub async fn specification(
     RdfFile::new(
         project,
         "urn:specification:collector",
-        source.to_owned(),
+        SourceFile::in_repository(source).await?,
     )?
     .collect(&writer)
     .await?;
@@ -353,6 +354,7 @@ pub async fn w3c(sources: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let configuration =
         ShowcaseConfiguration::read(&sources.join("showcase.ttl")).await?;
     configuration.accept_only("W3C specification", &[])?;
+    let names = SourceRoot::enclosing(sources).await?;
     let document =
         async_fs_io::canonicalize(sources.join("source.html")).await?;
     let copied = configuration.copied_sources()?;
@@ -371,14 +373,14 @@ pub async fn w3c(sources: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let collector = W3cSpecificationFile::new(
         project,
         "urn:w3c-example:collector",
-        document,
+        names.file(document),
         source.as_str(),
     )?;
     collector.collect(&writer).await?;
     RdfFile::new(
         project,
         "urn:w3c-example:authority-assets",
-        sources.join("authority.ttl"),
+        names.file(sources.join("authority.ttl")),
     )?
     .collect(&writer)
     .await?;
@@ -396,15 +398,16 @@ pub async fn mixed(sources: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+    let names = SourceRoot::enclosing(sources).await?;
     let markdown = Arc::new(MarkdownFile::new(
         project,
         "urn:mixed:markdown",
-        sources.join("introduction.md"),
+        names.file(sources.join("introduction.md")),
     )?);
     let sparql = Arc::new(SparqlFile::new(
         project,
         "urn:mixed:sparql",
-        sources.join("query.rq"),
+        names.file(sources.join("query.rq")),
     )?);
     let work: Vec<Arc<dyn Collector>> = vec![
         markdown.clone(),
@@ -412,12 +415,12 @@ pub async fn mixed(sources: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
         Arc::new(RdfFile::new(
             project,
             "urn:mixed:ontology",
-            sources.join("ontology.ttl"),
+            names.file(sources.join("ontology.ttl")),
         )?),
         Arc::new(RdfFile::new(
             project,
             "urn:mixed:definitions",
-            sources.join("project.ttl"),
+            names.file(sources.join("project.ttl")),
         )?),
     ];
     collect_all(work, &writer, 4).await?;

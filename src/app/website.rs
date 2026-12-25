@@ -30,6 +30,7 @@ use {
         dataset::Dataset,
         resolved_plan::ResolvedPlan,
         site_issue::SiteIssue,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -156,6 +157,9 @@ pub(crate) async fn collect_with_access(
     asset_factory: &grapharch_collectors_image::AssetCollectorFactory<'_>,
     options: WebsiteBuildOptions<'_>,
 ) -> Result<CollectedWebsite> {
+    let file = SourceRoot::enclosing(source)
+        .await?
+        .file(async_fs_io::canonicalize(definitions).await?);
     collect_with_configuration(
         source,
         definitions,
@@ -167,7 +171,7 @@ pub(crate) async fn collect_with_access(
             collector:        Arc::new(RdfFile::new(
                 project,
                 "urn:grapharch:website-definitions",
-                definitions.to_owned(),
+                file,
             )?),
             data_root:        DataRoot::SourceTree,
             mkdocs_metadata:  false,
@@ -229,7 +233,8 @@ pub(crate) async fn collect_with_configuration(
     let dataset = Dataset::memory()?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
-    let writer = writer.within(&source);
+    let names = SourceRoot::enclosing(&source).await?;
+    let writer = writer.within(names.clone());
     let mut clock = grapharch_core::stage_clock::StageClock::start();
     let result = async {
         configuration.collector.collect(&writer).await?;
@@ -335,6 +340,7 @@ pub(crate) async fn collect_with_configuration(
         if let Some(repository) = &configuration.repository {
             work.push(repository.provenance.clone());
         }
+        let mut origins = Vec::new(); // bounded: as `repositories`.
         let mut repositories = Vec::new(); // bounded: source tree and definitions can name at most two enclosing clones.
         for directory in [
             source.as_path(),
@@ -349,8 +355,17 @@ pub(crate) async fn collect_with_configuration(
                 .await? &&
                 !repositories.contains(&scan.root)
             {
+                // Another clone of the same repository is another observation
+                // of it.
+                work.push(
+                    if origins.contains(scan.origin()) {
+                        scan.definitions_provenance()
+                    } else {
+                        origins.push(scan.origin().clone());
+                        scan.provenance.clone()
+                    },
+                );
                 repositories.push(scan.root);
-                work.push(scan.provenance);
             }
         }
         let apis = grapharch_core::source_walk::SourceWalk::new(
@@ -371,7 +386,7 @@ pub(crate) async fn collect_with_configuration(
                 grapharch_collectors_data::api::ApiFile::new(
                     &project_id,
                     &source,
-                    &path,
+                    names.file(path),
                 )?,
             ));
         }
@@ -429,7 +444,7 @@ pub(crate) async fn collect_with_configuration(
         .await?;
         let revisions =
             grapharch_collectors_repository::page_revisions::collectors(
-                &dataset, project,
+                &dataset, project, &names,
             )
             .await?;
         collect_all(revisions, &writer, concurrency).await?;

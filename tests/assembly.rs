@@ -17,7 +17,7 @@ async fn validated_revision_is_repeatable_and_other_projects_are_isolated()
     RdfFile::new(
         project,
         "urn:collector:definitions",
-        "tests/fixtures/publication/projects.ttl".into(),
+        "tests/fixtures/publication/projects.ttl",
     )?
     .collect(&writer)
     .await?;

@@ -22,6 +22,7 @@ use {
         dataset::Dataset,
         namespace::{NAMESPACE, RDF_TYPE, term},
         rdf_codec::{RdfDocument, RdfSyntax},
+        source_file::{SourceFile, SourceRoot},
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
@@ -30,7 +31,7 @@ use {
     std::{
         collections::HashSet,
         fmt,
-        path::{Component, Path, PathBuf},
+        path::{Component, Path},
         sync::Arc,
     },
 };
@@ -79,7 +80,7 @@ enum Location {
     /// A credential-free HTTP(S) URL, fetched at build time.
     Remote(url::Url),
     /// A Turtle file inside the project root, for offline builds and tests.
-    Local { declared: String, path: PathBuf },
+    Local { declared: String, file: SourceFile },
 }
 
 impl Location {
@@ -105,7 +106,8 @@ impl Location {
             path.starts_with(root),
             "umbrella source {source} escapes the project root"
         );
-        Ok(Self::Local { declared: source.to_owned(), path })
+        let file = SourceRoot::enclosing(root).await?.file(path);
+        Ok(Self::Local { declared: source.to_owned(), file })
     }
 
     /// The source identity recorded in provenance.
@@ -134,15 +136,13 @@ impl Location {
                 }
                 Ok((base.into(), bytes))
             },
-            Self::Local { path, .. } => {
-                let bytes =
-                    async_fs_io::read_bounded(path, MAX_BYTES).await.context(
+            Self::Local { file, .. } => {
+                let bytes = async_fs_io::read_bounded(file.path(), MAX_BYTES)
+                    .await
+                    .context(
                         "umbrella source missing or over the byte limit",
                     )?;
-                let base = url::Url::from_file_path(path).map_err(|()| {
-                    anyhow::anyhow!("umbrella source path is not absolute")
-                })?;
-                Ok((base.into(), bytes))
+                Ok((file.base()?.into(), bytes))
             },
         }
     }
