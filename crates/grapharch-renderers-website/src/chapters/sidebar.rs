@@ -195,7 +195,7 @@ impl Chapters {
         }
         for child in level.shown {
             if tree.whole && !position.ancestors.contains(child.as_str()) {
-                items.push_str(&*self.closed.get(prefix, child, || {
+                items.push_str(&self.closed.get(prefix, child, || {
                     self.item(child, position, prefix, tree, depth)
                 })?);
             } else {
