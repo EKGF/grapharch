@@ -3,11 +3,13 @@
 use {
     super::{layout::Layout, model::Specifications, page::CardPage},
     anyhow::{Context, Result},
+    async_trait::async_trait,
     grapharch_core::{
         GeneratedMarkdown,
         GeneratedPage,
         chapter::{ChapterCatalogue, ChapterIri},
         dataset::{Dataset, Stage, identity},
+        documentor::Documentor,
         namespace::{RDF_TYPE, term},
         site_issue::SiteIssue,
         view::RevisionView,
@@ -20,79 +22,96 @@ use {
 const PROCESSOR: &str = "urn:grapharch:specs-section";
 
 /// Write the Specs chapter of `project` from its published specifications.
-pub async fn document(
-    dataset: &Dataset,
-    writer: &GraphWriter,
-    pages: &dyn GeneratedMarkdown,
-    project: &str,
-) -> Result<()> {
-    let snapshot = dataset.snapshot_for(project).await?;
-    let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let specifications = Specifications::read(&view).await?;
-    let issues = specifications
-        .issues()
-        .iter()
-        .map(|issue| (issue.clone(), NamedNode::new_unchecked(project)))
-        .collect::<Vec<_>>(); // bounded: MAX_SPECIFICATIONS.
-    SiteIssue::record(
-        grapharch_core::site_issue::IssueRecorder::Specifications,
-        &issues,
-        dataset,
-        writer,
-        project,
-    )
-    .await?;
-    if specifications.is_empty() {
-        return Ok(());
+pub struct SpecificationListDocumentor<'a> {
+    dataset: &'a Dataset,
+    pages:   &'a dyn GeneratedMarkdown,
+    project: &'a str,
+}
+
+impl<'a> SpecificationListDocumentor<'a> {
+    /// Document `project` from what `dataset` holds, writing pages with
+    /// `pages`.
+    pub fn new(
+        dataset: &'a Dataset,
+        pages: &'a dyn GeneratedMarkdown,
+        project: &'a str,
+    ) -> Self {
+        Self { dataset, pages, project }
     }
-    let catalogue = ChapterCatalogue::read(&view).await?;
-    let label = catalogue
-        .chapter(&ChapterIri::specs())
-        .context("the chapter catalogue lacks ga:SpecsChapter")?
-        .label
-        .clone();
-    let layout = Layout::of(&specifications, &label)?;
-    let mut hash = Sha256::new();
-    match &layout {
-        Layout::Absent => return Ok(()),
-        Layout::Direct(route) => hash.update(route.as_str().as_bytes()),
-        Layout::Pages { landing, editions } => {
-            for page in std::iter::once(landing).chain(editions) {
-                hash.update(page.route.as_bytes());
-                hash.update((page.body.len() as u64).to_le_bytes());
-                hash.update(page.body.as_bytes());
-            }
-        },
-    }
-    let revision = format!(
-        "specs-section-v1:{}",
-        hex::encode(hash.finalize())
-    );
-    let mut stream = writer
-        .begin_stage(
+}
+
+#[async_trait]
+impl Documentor for SpecificationListDocumentor<'_> {
+    async fn document(&self, writer: &GraphWriter) -> Result<()> {
+        let Self { dataset, pages, project } = *self;
+        let snapshot = dataset.snapshot_for(project).await?;
+        let view = RevisionView::new(dataset.clone(), snapshot.clone());
+        let specifications = Specifications::read(&view).await?;
+        let issues = specifications
+            .issues()
+            .iter()
+            .map(|issue| (issue.clone(), NamedNode::new_unchecked(project)))
+            .collect::<Vec<_>>(); // bounded: MAX_SPECIFICATIONS.
+        SiteIssue::record(
+            grapharch_core::site_issue::IssueRecorder::Specifications,
+            &issues,
+            dataset,
+            writer,
             project,
-            PROCESSOR,
-            project,
-            &revision,
-            Stage::Document,
         )
         .await?;
-    let result = async {
-        write(&mut stream, pages, project, &revision, &layout).await?;
-        super::data_links::write(
-            &mut stream,
-            project,
-            (&view, &snapshot),
-            &specifications,
-        )
-        .await
+        if specifications.is_empty() {
+            return Ok(());
+        }
+        let catalogue = ChapterCatalogue::read(&view).await?;
+        let label = catalogue
+            .chapter(&ChapterIri::specs())
+            .context("the chapter catalogue lacks ga:SpecsChapter")?
+            .label
+            .clone();
+        let layout = Layout::of(&specifications, &label)?;
+        let mut hash = Sha256::new();
+        match &layout {
+            Layout::Absent => return Ok(()),
+            Layout::Direct(route) => hash.update(route.as_str().as_bytes()),
+            Layout::Pages { landing, editions } => {
+                for page in std::iter::once(landing).chain(editions) {
+                    hash.update(page.route.as_bytes());
+                    hash.update((page.body.len() as u64).to_le_bytes());
+                    hash.update(page.body.as_bytes());
+                }
+            },
+        }
+        let revision = format!(
+            "specs-section-v1:{}",
+            hex::encode(hash.finalize())
+        );
+        let mut stream = writer
+            .begin_stage(
+                project,
+                PROCESSOR,
+                project,
+                &revision,
+                Stage::Document,
+            )
+            .await?;
+        let result = async {
+            write(&mut stream, pages, project, &revision, &layout).await?;
+            super::data_links::write(
+                &mut stream,
+                project,
+                (&view, &snapshot),
+                &specifications,
+            )
+            .await
+        }
+        .await;
+        if let Err(error) = result {
+            stream.abort().await?;
+            return Err(error);
+        }
+        stream.complete().await
     }
-    .await;
-    if let Err(error) = result {
-        stream.abort().await?;
-        return Err(error);
-    }
-    stream.complete().await
 }
 
 async fn write(

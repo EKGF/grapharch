@@ -4,7 +4,8 @@ mod acceptance;
 mod bindings;
 mod navigation;
 use {
-    anyhow::{Result, bail, ensure},
+    crate::registry::documentors::DocumentorUse,
+    anyhow::{Result, ensure},
     grapharch_collectors_markdown::MarkdownFile,
     grapharch_core::{
         Collector,
@@ -18,7 +19,7 @@ use {
         MaturityModelDocumentor,
         maturity_model::pages::Page,
     },
-    oxrdf::{NamedNode, Term},
+    oxrdf::NamedNode,
     std::path::{Component, Path},
 };
 const SECTIONS: [(&str, &str); 7] = [
@@ -50,26 +51,10 @@ pub(super) async fn collect(
 ) -> Result<()> {
     let snapshot = dataset.snapshot_document_input_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let mut definitions = view
-        .objects(&NamedNode::new(project)?, "documentor")
-        .await?;
-    let mut count = 0;
-    while let Some(row) = definitions.next().await? {
-        count += 1;
-        ensure!(
-            count <= 8,
-            "configured documentors exceed eight instances"
-        );
-        let Term::NamedNode(processor) = &row["value"] else {
-            bail!("documentor must be an IRI")
-        };
-        ensure!(
-            view.has_type(processor, "DocumentorUse").await?,
-            "configured documentor must be typed DocumentorUse"
-        );
-        let kind = DocumentorKind::from_node(
-            &view.node(processor, "documentorType").await?,
-        )?;
+    for DocumentorUse { processor, kind } in
+        DocumentorUse::configured(&view, &NamedNode::new(project)?).await?
+    {
+        let processor = &processor;
         if kind == DocumentorKind::MaturityOverview {
             let doc = MaturityModelDocumentor::new(
                 dataset.clone(),

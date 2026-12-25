@@ -3068,6 +3068,7 @@ name = "grapharch-documentors-inventory"
 version = "0.3.29"
 dependencies = [
  "anyhow",
+ "async-trait",
  "grapharch-core",
  "oxrdf",
  "serde",
@@ -3091,6 +3092,7 @@ name = "grapharch-documentors-metadata"
 version = "0.3.29"
 dependencies = [
  "anyhow",
+ "async-trait",
  "grapharch-collectors-rdf",
  "grapharch-core",
  "oxrdf",
@@ -3103,6 +3105,7 @@ name = "grapharch-documentors-pages"
 version = "0.3.29"
 dependencies = [
  "anyhow",
+ "async-trait",
  "grapharch-collectors-markdown",
  "grapharch-core",
  "grapharch-documentor-support",

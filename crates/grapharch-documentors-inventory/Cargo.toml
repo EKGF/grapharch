@@ -15,4 +15,5 @@ homepage.workspace = true
 grapharch-core.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
+async-trait.workspace = true
 serde.workspace = true

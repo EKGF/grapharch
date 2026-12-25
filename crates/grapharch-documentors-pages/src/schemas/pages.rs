@@ -3,10 +3,12 @@ use {
     super::read::{DataSchema, Schemas},
     crate::datasets::route,
     anyhow::Result,
+    async_trait::async_trait,
     grapharch_core::{
         GeneratedMarkdown,
         GeneratedPage,
         dataset::{Dataset, Stage, identity},
+        documentor::Documentor,
         namespace::{RDF_TYPE, term},
         plain_text::PlainText,
         view::RevisionView,
@@ -75,57 +77,74 @@ fn detail(schema: &DataSchema) -> Result<String> {
 }
 
 /// Document every collected schema, or nothing when there is none.
-pub async fn document(
-    dataset: &Dataset,
-    writer: &GraphWriter,
-    pages: &dyn GeneratedMarkdown,
-    project: &str,
-) -> Result<()> {
-    let view = RevisionView::new(
-        dataset.clone(),
-        dataset.snapshot_collected_for(project).await?,
-    );
-    let schemas = Schemas::read(&view).await?;
-    let labels = crate::file_labels::FileLabels::read(
-        &view,
-        schemas.schemas.keys().map(String::as_str),
-    )
-    .await?;
-    let mut bodies = Vec::new(); // bounded: one body per schema and the index.
-    if !schemas.schemas.is_empty() {
-        bodies.push(index(&schemas)?);
-        for schema in schemas.schemas.values() {
-            bodies.push(detail(schema)?);
-        }
+pub struct SchemaPagesDocumentor<'a> {
+    dataset: &'a Dataset,
+    pages:   &'a dyn GeneratedMarkdown,
+    project: &'a str,
+}
+
+impl<'a> SchemaPagesDocumentor<'a> {
+    /// Document `project` from what `dataset` holds, writing pages with
+    /// `pages`.
+    pub fn new(
+        dataset: &'a Dataset,
+        pages: &'a dyn GeneratedMarkdown,
+        project: &'a str,
+    ) -> Self {
+        Self { dataset, pages, project }
     }
-    let mut hash = Sha256::new();
-    for body in &bodies {
-        hash.update((body.len() as u64).to_le_bytes());
-        hash.update(body.as_bytes());
-    }
-    let revision = format!("schemas-v1:{}", hex::encode(hash.finalize()));
-    let mut stream = writer
-        .begin_stage(
-            project,
-            PROCESSOR,
-            project,
-            &revision,
-            Stage::Document,
+}
+
+#[async_trait]
+impl Documentor for SchemaPagesDocumentor<'_> {
+    async fn document(&self, writer: &GraphWriter) -> Result<()> {
+        let Self { dataset, pages, project } = *self;
+        let view = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_collected_for(project).await?,
+        );
+        let schemas = Schemas::read(&view).await?;
+        let labels = crate::file_labels::FileLabels::read(
+            &view,
+            schemas.schemas.keys().map(String::as_str),
         )
         .await?;
-    if let Err(error) = write(
-        &mut stream,
-        &SectionPages { markdown: pages, project, revision: &revision },
-        &schemas,
-        &labels,
-        bodies,
-    )
-    .await
-    {
-        stream.abort().await?;
-        return Err(error);
+        let mut bodies = Vec::new(); // bounded: one body per schema and the index.
+        if !schemas.schemas.is_empty() {
+            bodies.push(index(&schemas)?);
+            for schema in schemas.schemas.values() {
+                bodies.push(detail(schema)?);
+            }
+        }
+        let mut hash = Sha256::new();
+        for body in &bodies {
+            hash.update((body.len() as u64).to_le_bytes());
+            hash.update(body.as_bytes());
+        }
+        let revision = format!("schemas-v1:{}", hex::encode(hash.finalize()));
+        let mut stream = writer
+            .begin_stage(
+                project,
+                PROCESSOR,
+                project,
+                &revision,
+                Stage::Document,
+            )
+            .await?;
+        if let Err(error) = write(
+            &mut stream,
+            &SectionPages { markdown: pages, project, revision: &revision },
+            &schemas,
+            &labels,
+            bodies,
+        )
+        .await
+        {
+            stream.abort().await?;
+            return Err(error);
+        }
+        stream.complete().await
     }
-    stream.complete().await
 }
 
 async fn write(

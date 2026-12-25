@@ -50,4 +50,4 @@ mod tree;
 mod vocabulary;
 mod write;
 
-pub use write::document;
+pub use write::UseCasePagesDocumentor;

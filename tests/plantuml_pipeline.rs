@@ -9,10 +9,11 @@ use {
     grapharch_core::{
         Collector,
         dataset::{Dataset, identity},
+        documentor::Documentor,
         view::RevisionView,
         writer::GraphWriter,
     },
-    grapharch_documentors_diagram::plantuml,
+    grapharch_documentors_diagram::PlantUmlDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
 };
@@ -91,13 +92,10 @@ ex:uml-reference a ga:ExternalReference; dct:identifier "diagrams/out/diagram.sv
     .collect(&writer)
     .await?;
     async_fs_io::remove_dir_all(source.path()).await?;
-    plantuml::document_with(
-        &dataset,
-        "urn:specification:project",
-        &writer,
-        executable.as_os_str(),
-    )
-    .await?;
+    PlantUmlDocumentor::new(&dataset, "urn:specification:project")
+        .with_program(executable.as_os_str())
+        .document(&writer)
+        .await?;
     let revision = Assembler::new(dataset.clone())
         .assemble("urn:specification:project")
         .await?;

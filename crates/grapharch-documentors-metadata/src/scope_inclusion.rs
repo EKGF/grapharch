@@ -2,8 +2,10 @@
 //! the fragments they actually contributed. Collectors never choose scopes.
 use {
     anyhow::{Result, bail, ensure},
+    async_trait::async_trait,
     grapharch_core::{
         dataset::{Dataset, Stage},
+        documentor::Documentor,
         fragment_scopes,
         namespace::term,
         view::RevisionView,
@@ -19,29 +21,45 @@ const SUBJECTS_PER_FRAGMENT: usize = 64;
 /// Write `scope ga:include subject` for every collector use with
 /// `ga:includedIn`, reading the uses from a definitions-only view and the
 /// fragment subjects from the collected KG.
-pub async fn bind(
-    dataset: &Dataset,
-    definitions: &RevisionView,
-    project: &NamedNode,
-    writer: &GraphWriter,
-) -> Result<()> {
-    let collected = dataset.snapshot_for(project.as_str()).await?;
-    let view = RevisionView::new(dataset.clone(), collected.clone());
-    let mut stream = writer
-        .begin_stage(
-            project.as_str(),
-            PROCESSOR,
-            project.as_str(),
-            &format!("scope-inclusion-v1:{collected}"),
-            Stage::Document,
-        )
-        .await?;
-    match write(definitions, &view, project, &mut stream).await {
-        Ok(()) => stream.complete().await,
-        Err(error) => {
-            stream.abort().await?;
-            Err(error)
-        },
+pub struct ScopeInclusionDocumentor<'a> {
+    dataset:     &'a Dataset,
+    definitions: &'a RevisionView,
+    project:     &'a NamedNode,
+}
+
+impl<'a> ScopeInclusionDocumentor<'a> {
+    /// Bind the collector uses of `definitions` to their scopes.
+    pub fn new(
+        dataset: &'a Dataset,
+        definitions: &'a RevisionView,
+        project: &'a NamedNode,
+    ) -> Self {
+        Self { dataset, definitions, project }
+    }
+}
+
+#[async_trait]
+impl Documentor for ScopeInclusionDocumentor<'_> {
+    async fn document(&self, writer: &GraphWriter) -> Result<()> {
+        let Self { dataset, definitions, project } = *self;
+        let collected = dataset.snapshot_for(project.as_str()).await?;
+        let view = RevisionView::new(dataset.clone(), collected.clone());
+        let mut stream = writer
+            .begin_stage(
+                project.as_str(),
+                PROCESSOR,
+                project.as_str(),
+                &format!("scope-inclusion-v1:{collected}"),
+                Stage::Document,
+            )
+            .await?;
+        match write(definitions, &view, project, &mut stream).await {
+            Ok(()) => stream.complete().await,
+            Err(error) => {
+                stream.abort().await?;
+                Err(error)
+            },
+        }
     }
 }
 

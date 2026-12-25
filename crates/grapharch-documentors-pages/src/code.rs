@@ -9,11 +9,13 @@ mod rust;
 mod tests;
 use {
     anyhow::{Result, ensure},
+    async_trait::async_trait,
     grapharch_core::{
         GeneratedMarkdown,
         GeneratedPage,
         dataset::{Dataset, Stage, identity},
         diagnostics::{Diagnostic, Severity, SourceLocation},
+        documentor::Documentor,
         namespace::{RDF_TYPE, term},
         view::RevisionView,
         writer::GraphWriter,
@@ -295,173 +297,191 @@ pub async fn available(view: &RevisionView) -> Result<bool> {
     Ok(rows.next().await?.is_some())
 }
 
-pub async fn document(
-    dataset: &Dataset,
-    writer: &GraphWriter,
-    pages: &dyn GeneratedMarkdown,
-    project: &NamedNode,
-) -> Result<bool> {
-    let snapshot = dataset
-        .snapshot_document_input_for(project.as_str())
-        .await?;
-    let view = RevisionView::new(dataset.clone(), snapshot.clone());
-    let mut index = Index::default();
-    let links = grapharch_core::source_link::SourceLinks::read_from_root(
-        &view, project,
-    )
-    .await?;
-    rust::read(&view, &mut index).await?;
-    read::python(&view, project, &mut index).await?;
-    index.label_roots();
-    if !index.nodes.is_empty() {
-        // One page is the overview; the deliverables and APIs follow.
-        index.fold(MAX_PAGES - OTHER_PAGES - 1);
-        let overview = index.overview();
-        index.insert(Node {
-            route: MODULES.into(),
-            name: "Modules".into(),
-            kind: "overview".into(),
-            doc: overview,
-            module: true,
-            index: true,
-            section: CodeSection::Modules,
-            ..Node::default()
-        })?;
+/// Writes the Code pages of a project: one per module, package and API.
+pub struct CodePagesDocumentor<'a> {
+    dataset: &'a Dataset,
+    pages:   &'a dyn GeneratedMarkdown,
+    project: &'a NamedNode,
+}
+
+impl<'a> CodePagesDocumentor<'a> {
+    /// Document `project` from what `dataset` holds, writing pages with
+    /// `pages`.
+    pub fn new(
+        dataset: &'a Dataset,
+        pages: &'a dyn GeneratedMarkdown,
+        project: &'a NamedNode,
+    ) -> Self {
+        Self { dataset, pages, project }
     }
-    index.full = false;
-    index.paged = true;
-    deliverables::read(&view, project, &mut index).await?;
-    api::read(&view, &mut index).await?;
-    index.settle_issues();
-    let has_code = !index.nodes.is_empty();
-    for node in index.nodes.values() {
-        if let Some(parent) = &node.parent {
-            ensure!(
-                index.nodes.contains_key(parent),
-                "code module parent is missing: {parent}"
-            );
-        }
-    }
-    for node in index.nodes.values() {
-        let id = node.id(project);
-        let path = format!("{}index.md", node.route);
-        let (body, cut) = index.body(node, links.as_ref())?;
-        let revision = page_revision(node, &body);
-        let page = pages.page(project.as_str(), PROCESSOR, GeneratedPage {
-            source: id.as_str(),
-            id: &id,
-            path: &path,
-            title: &node.name,
-            route: &node.route,
-            body,
-            revision: revision.clone(),
-        })?;
-        let mut stream = writer
-            .begin_stage(
-                project.as_str(),
-                PROCESSOR,
-                id.as_str(),
-                &revision,
-                Stage::Document,
-            )
+}
+
+#[async_trait]
+impl Documentor for CodePagesDocumentor<'_> {
+    async fn document(&self, writer: &GraphWriter) -> Result<()> {
+        let Self { dataset, pages, project } = *self;
+        let snapshot = dataset
+            .snapshot_document_input_for(project.as_str())
             .await?;
-        let result: Result<()> = async {
-            page.produce(&mut stream).await?;
-            for item in node
-                .folded
-                .iter()
-                .filter_map(|item| item.observation.as_ref())
-            {
-                stream
-                    .write(Quad::new(
-                        id.clone(),
-                        term("documentsItem"),
-                        item.clone(),
-                        GraphName::DefaultGraph,
-                    ))
-                    .await?;
-            }
-            for issue in node.issues.iter().chain(&cut) {
-                grapharch_core::diagnostic_graph::Observer {
-                    project:   project.as_str(),
-                    processor: PROCESSOR,
-                    source:    issue
-                        .location
-                        .as_ref()
-                        .map_or(node.route.as_str(), |location| {
-                            location.file.as_str()
-                        }),
-                }
-                .contribute(&mut stream, &id, issue.clone())
-                .await?;
-            }
-            if let Some(subject) = &node.observation {
-                stream
-                    .write(Quad::new(
-                        id.clone(),
-                        term("subject"),
-                        subject.clone(),
-                        GraphName::DefaultGraph,
-                    ))
-                    .await?;
-            }
-            stream
-                .write(Quad::new(
-                    id.clone(),
-                    NamedNode::new_unchecked(RDF_TYPE),
-                    term("CodeReferencePage"),
-                    GraphName::DefaultGraph,
-                ))
-                .await?;
-            stream
-                .write(Quad::new(
-                    id.clone(),
-                    term("section"),
-                    term(node.section.term()),
-                    GraphName::DefaultGraph,
-                ))
-                .await?;
-            if node.index {
-                stream
-                    .write(Quad::new(
-                        id.clone(),
-                        NamedNode::new_unchecked(RDF_TYPE),
-                        term("SectionIndexPage"),
-                        GraphName::DefaultGraph,
-                    ))
-                    .await?;
-            }
-            if node.module {
-                stream
-                    .write(Quad::new(
-                        id.clone(),
-                        NamedNode::new_unchecked(RDF_TYPE),
-                        term("CodeModulePage"),
-                        GraphName::DefaultGraph,
-                    ))
-                    .await?;
-            }
+        let view = RevisionView::new(dataset.clone(), snapshot.clone());
+        let mut index = Index::default();
+        let links = grapharch_core::source_link::SourceLinks::read_from_root(
+            &view, project,
+        )
+        .await?;
+        rust::read(&view, &mut index).await?;
+        read::python(&view, project, &mut index).await?;
+        index.label_roots();
+        if !index.nodes.is_empty() {
+            // One page is the overview; the deliverables and APIs follow.
+            index.fold(MAX_PAGES - OTHER_PAGES - 1);
+            let overview = index.overview();
+            index.insert(Node {
+                route: MODULES.into(),
+                name: "Modules".into(),
+                kind: "overview".into(),
+                doc: overview,
+                module: true,
+                index: true,
+                section: CodeSection::Modules,
+                ..Node::default()
+            })?;
+        }
+        index.full = false;
+        index.paged = true;
+        deliverables::read(&view, project, &mut index).await?;
+        api::read(&view, &mut index).await?;
+        index.settle_issues();
+        for node in index.nodes.values() {
             if let Some(parent) = &node.parent {
+                ensure!(
+                    index.nodes.contains_key(parent),
+                    "code module parent is missing: {parent}"
+                );
+            }
+        }
+        for node in index.nodes.values() {
+            let id = node.id(project);
+            let path = format!("{}index.md", node.route);
+            let (body, cut) = index.body(node, links.as_ref())?;
+            let revision = page_revision(node, &body);
+            let page =
+                pages.page(project.as_str(), PROCESSOR, GeneratedPage {
+                    source: id.as_str(),
+                    id: &id,
+                    path: &path,
+                    title: &node.name,
+                    route: &node.route,
+                    body,
+                    revision: revision.clone(),
+                })?;
+            let mut stream = writer
+                .begin_stage(
+                    project.as_str(),
+                    PROCESSOR,
+                    id.as_str(),
+                    &revision,
+                    Stage::Document,
+                )
+                .await?;
+            let result: Result<()> = async {
+                page.produce(&mut stream).await?;
+                for item in node
+                    .folded
+                    .iter()
+                    .filter_map(|item| item.observation.as_ref())
+                {
+                    stream
+                        .write(Quad::new(
+                            id.clone(),
+                            term("documentsItem"),
+                            item.clone(),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
+                }
+                for issue in node.issues.iter().chain(&cut) {
+                    grapharch_core::diagnostic_graph::Observer {
+                        project:   project.as_str(),
+                        processor: PROCESSOR,
+                        source:    issue
+                            .location
+                            .as_ref()
+                            .map_or(node.route.as_str(), |location| {
+                                location.file.as_str()
+                            }),
+                    }
+                    .contribute(&mut stream, &id, issue.clone())
+                    .await?;
+                }
+                if let Some(subject) = &node.observation {
+                    stream
+                        .write(Quad::new(
+                            id.clone(),
+                            term("subject"),
+                            subject.clone(),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
+                }
                 stream
                     .write(Quad::new(
                         id.clone(),
-                        term("parentTopic"),
-                        index.nodes[parent].id(project),
+                        NamedNode::new_unchecked(RDF_TYPE),
+                        term("CodeReferencePage"),
                         GraphName::DefaultGraph,
                     ))
                     .await?;
+                stream
+                    .write(Quad::new(
+                        id.clone(),
+                        term("section"),
+                        term(node.section.term()),
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+                if node.index {
+                    stream
+                        .write(Quad::new(
+                            id.clone(),
+                            NamedNode::new_unchecked(RDF_TYPE),
+                            term("SectionIndexPage"),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
+                }
+                if node.module {
+                    stream
+                        .write(Quad::new(
+                            id.clone(),
+                            NamedNode::new_unchecked(RDF_TYPE),
+                            term("CodeModulePage"),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
+                }
+                if let Some(parent) = &node.parent {
+                    stream
+                        .write(Quad::new(
+                            id.clone(),
+                            term("parentTopic"),
+                            index.nodes[parent].id(project),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
+                }
+                Ok(())
             }
-            Ok(())
+            .await;
+            if let Err(error) = result {
+                stream.abort().await?;
+                return Err(error);
+            }
+            stream.complete().await?;
         }
-        .await;
-        if let Err(error) = result {
-            stream.abort().await?;
-            return Err(error);
-        }
-        stream.complete().await?;
+        reconcile(dataset, writer, project, &index).await?;
+        Ok(())
     }
-    reconcile(dataset, writer, project, &index).await?;
-    Ok(has_code)
 }
 
 fn page_revision(node: &Node, body: &str) -> String {

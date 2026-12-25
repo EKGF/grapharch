@@ -3,3 +3,8 @@
 
 pub mod native_metadata;
 pub mod scope_inclusion;
+
+pub use {
+    native_metadata::NativeMetadataDocumentor,
+    scope_inclusion::ScopeInclusionDocumentor,
+};

@@ -17,6 +17,7 @@ grapharch-documentor-support.workspace = true
 oxigraph.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
+async-trait.workspace = true
 percent-encoding.workspace = true
 serde.workspace = true
 sha2.workspace = true

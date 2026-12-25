@@ -11,10 +11,11 @@ use {
     grapharch_core::{
         Collector,
         dataset::{Dataset, identity},
+        documentor::Documentor,
         view::RevisionView,
         writer::GraphWriter,
     },
-    grapharch_documentors_diagram::fletcher,
+    grapharch_documentors_diagram::FletcherDocumentor,
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
     std::path::Path,
@@ -120,7 +121,10 @@ ex:fletcher-reference a ga:ExternalReference; dct:identifier "{route}"; ga:url "
         "diagram.typ",
     ]);
     assert_eq!(view.text(&diagram, "body").await?, code);
-    fletcher::document_with(&dataset, project, &writer, Some(packages)).await?;
+    FletcherDocumentor::new(&dataset, project)
+        .with_packages(packages)
+        .document(&writer)
+        .await?;
     let revision = Assembler::new(dataset.clone()).assemble(project).await?;
     let plan = TargetPlanner::new(dataset.clone(), revision)
         .resolve(
