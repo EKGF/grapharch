@@ -33,7 +33,7 @@ use {
 
 /// Most page sources dated per build.
 const MAX_SOURCES: usize =
-    grapharch_core::family_limits::PUBLICATION_ENTRIES as usize;
+    grapharch_core::family_limits::DISCOVERED_SOURCES as usize;
 const PROCESSOR: &str = "urn:grapharch:page-revisions";
 
 /// The newest change of one source.

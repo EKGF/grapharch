@@ -444,11 +444,11 @@ Large-family budgets are finite and coordinated across the pipeline:
 | Item | Limit |
 | --- | ---: |
 | Family resources, including ontology identities | 32,768 |
-| Publication entries | 65,536 |
+| Publication entries | 131,072 |
 | Combined fragment content | 128 MiB |
-| Link/reference index entries | 131,072 |
-| Specification anchors | 262,144 |
-| Specification links | 1,048,576 |
+| Link/reference index entries | 262,144 |
+| Specification anchors | 524,288 |
+| Specification links | 2,097,152 |
 | Generated Typst source | 256 MiB |
 | Individual retained artifact | 128 MiB |
 | Retained showcase/website assets combined | 512 MiB |

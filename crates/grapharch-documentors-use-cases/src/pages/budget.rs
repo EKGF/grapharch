@@ -8,9 +8,9 @@
 use grapharch_core::family_limits::LINK_INDEX_ENTRIES;
 
 /// Links of the lists of what is beneath each use case.
-pub(super) const BENEATH: usize = LINK_INDEX_ENTRIES / 2;
+pub(super) const BENEATH: usize = LINK_INDEX_ENTRIES / 4;
 /// Links to what does not meet the checks of each use case.
-pub(super) const MISSING: usize = LINK_INDEX_ENTRIES / 4;
+pub(super) const MISSING: usize = LINK_INDEX_ENTRIES / 8;
 
 /// The most links one list may have, so that lists with these `needs` have
 /// `links` together: short ones are complete before a long one gets more.
