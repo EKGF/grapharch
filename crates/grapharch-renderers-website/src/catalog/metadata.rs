@@ -2,10 +2,7 @@
 //! bodies.
 use {
     anyhow::{Result, ensure},
-    grapharch_core::family_limits::{
-        LINK_INDEX_ENTRIES,
-        REFERENCE_INDEX_BYTES,
-    },
+    grapharch_core::namespace::{RDF_TYPE, term},
     grapharch_render_engine::model::Plan,
     oxrdf::{NamedNode, Term},
 };
@@ -17,7 +14,18 @@ pub(super) struct Fragment {
 }
 impl Fragment {
     pub async fn read(plan: &Plan, fragment: &NamedNode) -> Result<Self> {
-        let text_asset = plan.source.has_type(fragment, "TextAsset").await?;
+        let mut rows = plan
+            .source
+            .properties(fragment, vec![
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("partOf"),
+                term("body"),
+                term("subject"),
+                term("omittedSubject"),
+                term("sourcePath"),
+            ])
+            .await?;
+        let mut text_asset = false;
         let mut owner = None;
         let mut ambiguous_owner = false;
         let mut body = None;
@@ -25,44 +33,45 @@ impl Fragment {
         let mut paths = Vec::new(); // bounded by the same shared per-fragment metadata budget.
         let mut count = 0;
         let mut bytes = 0;
-        for property in
-            ["partOf", "body", "subject", "omittedSubject", "sourcePath"]
-        {
-            let mut rows = plan.source.objects(fragment, property).await?;
-            while let Some(row) = rows.next().await? {
-                count += 1;
-                let value = &row["value"];
-                bytes += match value {
-                    Term::Literal(value) => value.value().len(),
-                    Term::NamedNode(value) => value.as_str().len(),
-                    value => value.to_string().len(),
+        while let Some(row) = rows.next().await? {
+            count += 1;
+            let value = &row["value"];
+            bytes += match value {
+                Term::Literal(value) => value.value().len(),
+                Term::NamedNode(value) => value.as_str().len(),
+                value => value.to_string().len(),
+            };
+            ensure!(
+                count <= grapharch_core::family_limits::LINK_INDEX_ENTRIES &&
+                    bytes <=
+                        grapharch_core::family_limits::REFERENCE_INDEX_BYTES +
+                            1024 * 1024,
+                "fragment metadata exceeds its bounded index: {fragment}"
+            );
+            let Term::NamedNode(predicate) = &row["predicate"] else {
+                anyhow::bail!("fragment metadata predicate must be named")
+            };
+            if predicate.as_str() == RDF_TYPE {
+                text_asset |= value == &Term::NamedNode(term("TextAsset"));
+            } else if predicate == &term("body") {
+                ensure!(body.is_none(), "{fragment} conflicting body");
+                let Term::Literal(value) = value else {
+                    anyhow::bail!("{fragment} missing or invalid body literal")
                 };
                 ensure!(
-                    count <= LINK_INDEX_ENTRIES &&
-                        bytes <= REFERENCE_INDEX_BYTES + 1024 * 1024,
-                    "fragment metadata exceeds its bounded index: {fragment}"
+                    value.value().len() <= 1024 * 1024,
+                    "website fragment exceeds 1 MiB page budget"
                 );
-                match property {
-                    "body" => {
-                        ensure!(body.is_none(), "{fragment} conflicting body");
-                        let Term::Literal(value) = value else {
-                            anyhow::bail!(
-                                "{fragment} missing or invalid body literal"
-                            )
-                        };
-                        ensure!(
-                            value.value().len() <= 1024 * 1024,
-                            "website fragment exceeds 1 MiB page budget"
-                        );
-                        body = Some(value.value().to_owned());
-                    },
-                    "partOf" => {
-                        ambiguous_owner |= owner.is_some();
-                        owner = Some(value.clone());
-                    },
-                    "sourcePath" => paths.push(value.clone()),
-                    _ => subjects.push(value.clone()),
-                }
+                body = Some(value.value().to_owned());
+            } else if predicate == &term("partOf") {
+                ambiguous_owner |= owner.is_some();
+                owner = Some(value.clone());
+            } else if predicate == &term("subject") ||
+                predicate == &term("omittedSubject")
+            {
+                subjects.push(value.clone());
+            } else if predicate == &term("sourcePath") {
+                paths.push(value.clone());
             }
         }
         let owner = if text_asset {

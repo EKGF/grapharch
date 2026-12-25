@@ -58,6 +58,18 @@ impl RevisionView {
             .await
     }
 
+    /// Stream the distinct values of several fully qualified RDF predicates
+    /// at once, as `?predicate` and `?value`.
+    pub async fn properties(
+        &self,
+        subject: &NamedNode,
+        predicates: Vec<NamedNode>, // bounded: named by the caller.
+    ) -> Result<Rows> {
+        self.dataset
+            .properties(&self.revision, subject, predicates)
+            .await
+    }
+
     /// Whether any subject states `property` with this object.
     pub async fn is_object_of(
         &self,

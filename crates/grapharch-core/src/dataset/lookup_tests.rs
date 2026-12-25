@@ -53,6 +53,20 @@ async fn read(dataset: &Dataset, snapshot: &NamedNode) -> Result<Vec<Term>> {
     let query =
         all(queried.values(snapshot, &subject, &property).await?).await?;
     assert_eq!(point, query);
+    let properties = async |dataset: &Dataset| -> Result<Vec<Term>> {
+        let absent = node("absent");
+        let predicates = vec![absent, property.clone()];
+        let mut rows =
+            dataset.properties(snapshot, &subject, predicates).await?;
+        let mut values = Vec::new();
+        while let Some(row) = rows.next().await? {
+            assert_eq!(row["predicate"], property.clone().into());
+            values.push(row["value"].clone());
+        }
+        Ok(values)
+    };
+    assert_eq!(properties(dataset).await?, query);
+    assert_eq!(properties(&queried).await?, query);
     for name in ["a", "b", "c", "d"] {
         for subject in [Some(&subject), None] {
             let object = node(name);
