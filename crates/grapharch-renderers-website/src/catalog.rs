@@ -3,6 +3,7 @@ mod decisions;
 mod footer;
 mod metadata;
 mod navigation_labels;
+mod order;
 mod page_summary;
 mod references;
 mod repository_sections;
@@ -47,6 +48,8 @@ pub struct Catalog {
     pub(super) chapters:           std::sync::Arc<super::chapters::Chapters>,
     /// The rails that pages show.
     pub(super) rails:              super::page_rail::Rails,
+    /// The reading order of `pages`, once they are complete.
+    order:                         std::sync::OnceLock<order::Order>,
     /// How many of `pages` are assets.
     assets:                        usize,
     pub(super) abbreviations:
@@ -138,6 +141,7 @@ impl Catalog {
             rustdoc:            Default::default(),
             chapters:           Default::default(),
             rails:              Default::default(),
+            order:              std::sync::OnceLock::new(),
             assets:             0,
             abbreviations:      plan.abbreviations.clone(),
             conformance:        plan.conformance,
@@ -585,22 +589,6 @@ impl Catalog {
         Ok(result)
     }
 
-    fn ordered(&self, parent: Option<&NamedNode>) -> Vec<&Page> {
-        let mut pages: Vec<_> = self
-            .pages
-            .values()
-            .filter(|page| {
-                page.listed() &&
-                    !self.chapters.contains(page.id.as_str()) &&
-                    page.parent.as_ref() == parent
-            })
-            .collect();
-        pages.sort_by(|a, b| {
-            (a.order, &a.title, &a.id).cmp(&(b.order, &b.title, &b.id))
-        });
-        pages
-    }
-
     pub fn navigation(
         &self,
         active: &NamedNode,
@@ -678,19 +666,10 @@ impl Catalog {
         if self.chapters.contains(id.as_str()) {
             return Ok(String::new());
         }
-        let mut ordered = Vec::new();
-        self.flatten(None, &mut ordered);
-        let Some(index) = ordered.iter().position(|page| &page.id == id) else {
-            return Ok(String::new())
-        };
         let mut out = String::new();
-        for (page, label) in [
-            (
-                index.checked_sub(1).and_then(|i| ordered.get(i)),
-                "Previous",
-            ),
-            (ordered.get(index + 1), "Next"),
-        ] {
+        for (page, label) in
+            self.neighbours(id).into_iter().zip(["Previous", "Next"])
+        {
             if let Some(page) = page {
                 out.push_str(&format!(
                     "<a href=\"{prefix}{}\"><small>{label}</small>{}</a>",
@@ -700,17 +679,6 @@ impl Catalog {
             }
         }
         Ok(out)
-    }
-
-    fn flatten<'a>(
-        &'a self,
-        parent: Option<&NamedNode>,
-        out: &mut Vec<&'a Page>,
-    ) {
-        for page in self.ordered(parent) {
-            out.push(page);
-            self.flatten(Some(&page.id), out);
-        }
     }
 }
 
