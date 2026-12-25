@@ -11,7 +11,7 @@ use {
     anyhow::{Result, bail, ensure},
     constraints::{destination, destination_path, integer},
     grapharch_core::{
-        dataset::{Dataset, Stage, identity},
+        dataset::{Dataset, Rows, Stage, identity},
         namespace::{RDF_TYPE, term},
         resolved_plan::ResolvedPlan,
         view::RevisionView,
@@ -36,6 +36,46 @@ struct Selection<'a> {
     orders:         HashMap<NamedNode, u32>,
     documented:     HashSet<NamedNode>,
     external:       HashSet<NamedNode>,
+}
+
+impl Selection<'_> {
+    /// Whether the scope selects a subject of `fragment`.
+    async fn scoped(&self, fragment: &NamedNode) -> Result<bool> {
+        let scope = RevisionView::new(
+            self.view.dataset().clone(),
+            self.scope_snapshot.clone(),
+        );
+        let mut subjects = self.view.objects(fragment, "subject").await?;
+        while let Some(row) = subjects.next().await? {
+            if let Term::NamedNode(subject) = &row["value"] &&
+                scope.relates(self.scope_plan, "member", subject).await?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Require that everything `fragment` refers to is published or declared
+    /// external.
+    async fn check_references(
+        &self,
+        fragment: &NamedNode,
+        mut references: Rows,
+    ) -> Result<()> {
+        while let Some(row) = references.next().await? {
+            let Term::NamedNode(reference) = &row["value"] else {
+                bail!("fragment reference must be an IRI")
+            };
+            ensure!(
+                self.external.contains(reference) ||
+                    self.documented.contains(reference),
+                "{fragment} references missing content {reference}; declare \
+                 external references explicitly"
+            );
+        }
+        Ok(())
+    }
 }
 
 impl TargetPlanner {
@@ -526,37 +566,17 @@ impl TargetPlanner {
         requirements: &mut requirements::Requirements,
     ) -> Result<Option<NamedNode>> {
         let view = selection.view;
-        let scope_snapshot = selection.scope_snapshot;
-        let scope_plan = selection.scope_plan;
         let plan = selection.plan;
-        let fragments = view.pattern(
-            &format!("{component} {} ?fragment", term("fragment")),
-            0,
-        );
-        let subjects = view.pattern(
-            &format!("?fragment {} ?subject", term("subject")),
-            1,
-        );
-        let members = Dataset::logical_pattern(
-            scope_snapshot,
-            &format!("{scope_plan} {} ?subject", term("member")),
-            2,
-        );
-        // The OPTIONAL order join used to re-evaluate the logical contribution
-        // union for every fragment. Resolve this small metadata index once and
-        // sort only this component's bounded fragment IDs, never its bodies.
-        let mut rows = self
-            .dataset
-            .select(format!(
-                "SELECT DISTINCT ?fragment WHERE {{ {fragments} {subjects} \
-                 {members} }}"
-            ))
-            .await?;
+        // Sort only this component's bounded fragment IDs, never its bodies.
+        let mut rows = view.objects(component, "fragment").await?;
         let mut selected = Vec::new();
         while let Some(row) = rows.next().await? {
-            let Term::NamedNode(fragment) = &row["fragment"] else {
+            let Term::NamedNode(fragment) = &row["value"] else {
                 bail!("fragment must have a stable IRI")
             };
+            if !selection.scoped(fragment).await? {
+                continue;
+            }
             ensure!(
                 selected.len() <
                     grapharch_core::family_limits::PUBLICATION_ENTRIES
@@ -635,35 +655,22 @@ impl TargetPlanner {
         fragment: &NamedNode,
     ) -> Result<()> {
         let view = selection.view;
-        let direct = view.pattern(
-            &format!("{fragment} {} ?value", term("reference")),
-            0,
-        );
-        let source = view.pattern(
-            &format!("{fragment} {} ?subject", term("subject")),
-            1,
-        );
-        let indirect = view.pattern(
-            &format!("?subject {} ?value", term("reference")),
-            2,
-        );
-        let mut references = self
-            .dataset
-            .select(format!(
-                "SELECT DISTINCT ?value WHERE {{ {{ {direct} }} UNION {{ \
-                 {source} {indirect} }} }}"
-            ))
+        selection
+            .check_references(
+                fragment,
+                view.objects(fragment, "reference").await?,
+            )
             .await?;
-        while let Some(row) = references.next().await? {
-            let Term::NamedNode(reference) = &row["value"] else {
-                bail!("fragment reference must be an IRI")
-            };
-            ensure!(
-                selection.external.contains(reference) ||
-                    selection.documented.contains(reference),
-                "{fragment} references missing content {reference}; declare \
-                 external references explicitly"
-            );
+        let mut subjects = view.objects(fragment, "subject").await?;
+        while let Some(row) = subjects.next().await? {
+            if let Term::NamedNode(subject) = &row["value"] {
+                selection
+                    .check_references(
+                        fragment,
+                        view.objects(subject, "reference").await?,
+                    )
+                    .await?;
+            }
         }
         Ok(())
     }

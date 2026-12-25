@@ -74,6 +74,23 @@ impl RevisionView {
             .await
     }
 
+    /// Whether `subject` states `property` with this object.
+    pub async fn relates(
+        &self,
+        subject: &NamedNode,
+        property: &str,
+        object: &NamedNode,
+    ) -> Result<bool> {
+        self.dataset
+            .states(
+                &self.revision,
+                Some(subject),
+                term(property).as_ref(),
+                object,
+            )
+            .await
+    }
+
     /// Stream at most `limit` distinct subjects stating `property` with
     /// `object`, in lexical order.
     pub async fn subjects(
