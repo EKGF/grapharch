@@ -39,10 +39,7 @@ impl Owners {
 }
 
 pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
-    let parents = parents(plan, catalog).await?;
-    let owners = references(plan, catalog, &parents).await?;
-    // Parent relations are no longer needed; never retain source bodies here.
-    drop(parents);
+    let owners = owners(plan, catalog).await?;
     let fields = plan.source.pattern(
         &format!(
             "?ref <http://purl.org/dc/terms/identifier> ?original ; {} ?url . \
@@ -119,61 +116,114 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
     Ok(())
 }
 
-async fn parents(plan: &Plan, catalog: &Catalog) -> Result<Owners> {
-    let pattern = plan.source.pattern(
-        &format!(
-            "?source {} ?page",
-            grapharch_core::namespace::term("partOf")
-        ),
-        0,
-    );
-    let mut rows = plan
-        .dataset
-        .select(format!(
-            "SELECT DISTINCT ?source ?page WHERE {{ {pattern} }}"
-        ))
-        .await?;
-    let mut owners = Owners::default();
+/// The pages that show each reference: its source, or what that is part of.
+async fn owners(plan: &Plan, catalog: &Catalog) -> Result<Owners> {
+    let relation = async |name: &str| {
+        let pattern = plan.source.pattern(
+            &format!(
+                "?source {} ?object",
+                grapharch_core::namespace::term(name)
+            ),
+            0,
+        );
+        plan.dataset
+            .select(format!(
+                "SELECT DISTINCT ?source ?object WHERE {{ {pattern} }}"
+            ))
+            .await
+    };
+    let mut sources = Sources::default();
+    let mut rows = relation("reference").await?;
     while let Some(row) = rows.next().await? {
-        let Term::NamedNode(page) = &row["page"] else {
-            continue
-        };
-        if catalog.pages.contains_key(page.as_str()) {
-            owners.insert(row["source"].clone(), page.clone())?;
-        }
+        let page = matches!(
+            &row["source"],
+            Term::NamedNode(source)
+                if catalog.pages.contains_key(source.as_str())
+        );
+        sources.add(row["source"].clone(), row["object"].clone(), page)?;
     }
-    Ok(owners)
-}
-async fn references(
-    plan: &Plan,
-    catalog: &Catalog,
-    parents: &Owners,
-) -> Result<Owners> {
-    let pattern = plan.source.pattern(
-        &format!(
-            "?source {} ?ref",
-            grapharch_core::namespace::term("reference")
-        ),
-        0,
-    );
-    let mut rows = plan
-        .dataset
-        .select(format!(
-            "SELECT DISTINCT ?source ?ref WHERE {{ {pattern} }}"
-        ))
-        .await?;
-    let mut owners = Owners::default();
+    let mut rows = relation("partOf").await?;
     while let Some(row) = rows.next().await? {
-        if let Term::NamedNode(source) = &row["source"] &&
-            catalog.pages.contains_key(source.as_str())
+        if let Term::NamedNode(page) = &row["object"] &&
+            catalog.pages.contains_key(page.as_str())
         {
-            owners.insert(row["ref"].clone(), source.clone())?;
-        }
-        if let Some(pages) = parents.entries.get(&row["source"]) {
-            for page in pages {
-                owners.insert(row["ref"].clone(), page.clone())?;
-            }
+            sources.part_of(&row["source"], page)?;
         }
     }
-    Ok(owners)
+    Ok(sources.owners)
+}
+
+/// The references by the source that has them. A site has many more parts
+/// than parts with references, so only those of the latter are kept.
+#[derive(Default)]
+struct Sources {
+    // bounded: at most LINK_INDEX_ENTRIES references and
+    // REFERENCE_INDEX_BYTES.
+    references: HashMap<Term, Vec<Term>>,
+    count:      usize,
+    bytes:      usize,
+    owners:     Owners,
+}
+
+impl Sources {
+    /// Add a reference of `source`, which may be a `page` itself.
+    fn add(&mut self, source: Term, reference: Term, page: bool) -> Result<()> {
+        if let (true, Term::NamedNode(page)) = (page, &source) {
+            self.owners.insert(reference.clone(), page.clone())?;
+        }
+        self.count += 1;
+        self.bytes += source.to_string().len() + reference.to_string().len();
+        ensure!(
+            self.count <= grapharch_core::family_limits::LINK_INDEX_ENTRIES &&
+                self.bytes <=
+                    grapharch_core::family_limits::REFERENCE_INDEX_BYTES,
+            "website references exceed budget"
+        );
+        self.references.entry(source).or_default().push(reference);
+        Ok(())
+    }
+
+    /// Let `page` show the references of `source`, if it has any.
+    fn part_of(&mut self, source: &Term, page: &NamedNode) -> Result<()> {
+        for reference in self.references.get(source).into_iter().flatten() {
+            self.owners.insert(reference.clone(), page.clone())?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::Sources,
+        oxrdf::{NamedNode, Term},
+    };
+
+    fn node(name: &str) -> NamedNode {
+        NamedNode::new_unchecked(format!("urn:harbour:{name}"))
+    }
+
+    #[test]
+    fn parts_without_references_take_no_room() {
+        let mut sources = Sources::default();
+        let reference = Term::from(node("reference"));
+        sources
+            .add(node("quay").into(), reference.clone(), true)
+            .unwrap();
+        sources
+            .add(node("part").into(), reference.clone(), false)
+            .unwrap();
+        let page = node("page");
+        sources.part_of(&node("part").into(), &page).unwrap();
+        for part in 0..=grapharch_core::family_limits::LINK_INDEX_ENTRIES {
+            sources
+                .part_of(&node(&format!("part-{part}")).into(), &page)
+                .unwrap();
+        }
+        assert_eq!(
+            sources.owners.entries[&reference],
+            [node("quay"), page].into()
+        );
+        assert_eq!(sources.owners.entries.len(), 1);
+    }
 }

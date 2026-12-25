@@ -82,7 +82,11 @@ impl Topic {
     /// Conventional credit documents in repository roots and documentation
     /// trees.
     pub fn authored(source: &str) -> Option<Self> {
-        let source = source.to_ascii_lowercase();
+        let mut source = source.to_ascii_lowercase();
+        // The names of MDX pages are those of Markdown pages.
+        if source.ends_with(".mdx") {
+            source.pop();
+        }
         let source = source.strip_prefix("docs/").unwrap_or(&source);
         let path = source.strip_prefix("about/").unwrap_or(source);
         match path {

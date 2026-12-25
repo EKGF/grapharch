@@ -48,7 +48,7 @@ impl ProjectHome {
         let mut homes = Vec::new();
         for path in files
             .iter()
-            .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+            .filter(|path| grapharch_core::page::PageFormat::of(path).is_some())
         {
             let relative = grapharch_core::page::source_path(root, path)?;
             if !relative.contains('/') {
@@ -76,7 +76,7 @@ impl ProjectHome {
         let mut pages = Vec::new();
         for path in files {
             let relative = grapharch_core::page::source_path(root, path)?;
-            if relative.ends_with(".md") &&
+            if grapharch_core::page::PageFormat::stem(&relative).is_some() &&
                 relative.rsplit_once('/').map_or("", |(parent, _)| parent) ==
                     folder
             {
@@ -290,7 +290,8 @@ impl ProjectHome {
     /// Whether `relative` is the root README, which moves to
     /// [`README_ROUTE`].
     pub(super) fn moves_readme(relative: &str) -> bool {
-        relative.eq_ignore_ascii_case("README.md")
+        relative.eq_ignore_ascii_case("README.md") ||
+            relative.eq_ignore_ascii_case("README.mdx")
     }
 }
 

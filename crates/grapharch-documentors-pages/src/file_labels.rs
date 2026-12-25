@@ -62,7 +62,7 @@ impl FileLabels {
             .dataset()
             .select(format!(
                 "SELECT ?path ?title WHERE {{ {} {} FILTER(REGEX(?path, \
-                 \"(^|/)readme\\\\.md$\", \"i\")) }}",
+                 \"(^|/)readme\\\\.mdx?$\", \"i\")) }}",
                 view.pattern(&format!("?page {} ?path", term("sourcePath")), 0),
                 view.pattern(&format!("?page <{DCT_TITLE}> ?title"), 1),
             ))

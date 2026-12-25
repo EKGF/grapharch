@@ -45,6 +45,7 @@ mod line_layout;
 pub mod markdown;
 pub mod markdown_escape;
 pub mod markdown_outline;
+pub mod mdx;
 pub mod measure;
 pub mod mermaid;
 pub mod namespace;

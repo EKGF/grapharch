@@ -60,26 +60,32 @@ async fn docusaurus_project_publishes_docs_without_evaluating_config()
 }
 
 #[tokio::test]
-async fn docusaurus_reports_unsupported_mdx() -> Result<()> {
+async fn docusaurus_publishes_mdx() -> Result<()> {
     let root = tempfile::tempdir()?;
     async_fs_io::ensure_dir(root.path().join("docs")).await?;
-    async_fs_io::write_bytes(
-        root.path().join("docusaurus.config.js"),
-        b"export default {};",
-    )
-    .await?;
-    async_fs_io::write_bytes(
-        root.path().join("docs/guide.mdx"),
-        b"import Widget from './Widget';\n\n<Widget />",
-    )
-    .await?;
+    for (path, text) in [
+        ("docusaurus.config.js", "export default {};"),
+        (
+            "docs/guide.mdx",
+            "import Widget from './Widget';\n\n# Guide\n\n<Widget \
+             title=\"Tides\">Twice a day.</Widget>\n",
+        ),
+    ] {
+        async_fs_io::write_bytes(root.path().join(path), text.as_bytes())
+            .await?;
+    }
     let result = build(root.path()).await?;
-    assert!(!result.status.success());
-    let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
-        stderr.contains("Docusaurus MDX is unsupported"),
-        "{stderr}"
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
     );
-    assert!(stderr.contains("docs/guide.mdx"), "{stderr}");
+    let page = tokio::fs::read_to_string(
+        root.path().join("output/site/docs/guide/index.html"),
+    )
+    .await?;
+    assert!(page.contains("<strong>Tides</strong>"));
+    assert!(page.contains("Twice a day."));
+    assert!(!page.contains("./Widget"));
     Ok(())
 }

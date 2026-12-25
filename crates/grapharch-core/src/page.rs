@@ -1,8 +1,14 @@
 //! Normalized page hints for one Markdown source, independent of rendering.
+mod claimed;
+mod format;
 use {
     anyhow::{Result, ensure},
     serde::Deserialize,
     std::path::{Component, Path},
+};
+pub use {
+    claimed::{ClaimedAddress, ClaimedAddressReport},
+    format::PageFormat,
 };
 
 #[derive(Default, Deserialize)]
@@ -35,18 +41,15 @@ pub fn source_path(root: &Path, path: &Path) -> Result<String> {
 pub fn route(source: &str, permalink: Option<&str>) -> Result<String> {
     let value = if let Some(permalink) = permalink {
         permalink.trim_matches('/').to_owned()
-    } else if source == "index.md" || source == "README.md" {
-        String::new()
-    } else if let Some(directory) = source
-        .strip_suffix("/README.md")
-        .or_else(|| source.strip_suffix("/index.md"))
-    {
-        directory.to_owned()
     } else {
-        source
-            .strip_suffix(".md")
-            .ok_or_else(|| anyhow::anyhow!("page must be Markdown"))?
-            .to_owned()
+        let stem = PageFormat::stem(source)
+            .ok_or_else(|| anyhow::anyhow!("page must be Markdown"))?;
+        match stem.rsplit_once('/') {
+            Some((directory, "index" | "README")) => directory,
+            None if matches!(stem, "index" | "README") => "",
+            _ => stem,
+        }
+        .to_owned()
     };
     ensure!(
         value.is_empty() ||

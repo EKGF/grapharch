@@ -128,7 +128,8 @@ pub(super) async fn write(
             ensure!(
                 canonical.starts_with(root) &&
                     canonical.is_file() &&
-                    canonical.extension().is_some_and(|v| v == "md"),
+                    grapharch_core::page::PageFormat::of(&canonical)
+                        .is_some(),
                 "nav destination must be a contained Markdown file: {path}"
             );
             stream.write(q(&entry, "sourcePath", lit(path))).await?;

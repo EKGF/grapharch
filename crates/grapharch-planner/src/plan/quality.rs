@@ -1,6 +1,7 @@
 //! Review competing source annotations without imposing RDF cardinalities,
 //! and choose the quality issues the plan lists: the most severe of all
 //! producers, by the severity the project declares for their code.
+mod mdx;
 use {
     anyhow::Result,
     grapharch_core::{
@@ -82,6 +83,7 @@ impl QualityReview<'_> {
         self.offer_source_issues(&mut shortlist).await?;
         self.offer_competing(&mut shortlist).await?;
         self.offer_markdown_issues(&mut shortlist).await?;
+        self.offer_mdx_components(&mut shortlist).await?;
         let (findings, summary) = shortlist.finish(self.project.as_str());
         let mut evidence = EVIDENCE_BYTES;
         for finding in findings {
@@ -507,6 +509,12 @@ impl QualityReview<'_> {
                 &reference,
                 &issue.code,
                 &issue.message,
+                // One source may have the same issue in several places.
+                &issue
+                    .location
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .unwrap_or_default(),
             ])
             .into_string();
             shortlist.offer(issue.severity, Finding::Known {

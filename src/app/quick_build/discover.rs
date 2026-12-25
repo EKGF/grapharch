@@ -6,6 +6,7 @@ use {
     },
     anyhow::{Result, ensure},
     grapharch_core::{
+        page::{ClaimedAddress, PageFormat},
         repository::resources::Document,
         source_walk::{
             LeftOutSources,
@@ -24,6 +25,9 @@ pub(super) struct Inventory {
     pub mdbook:   Option<PathBuf>,
     /// Python sources are collected as code: the root has a pyproject.toml.
     pub python:   bool,
+    /// The pages that are not among the files, because of their address.
+    // bounded: the files.
+    pub claimed: Vec<ClaimedAddress>,
     /// The files that discovery had no room for.
     pub left_out: Option<LeftOutSources>,
 }
@@ -49,6 +53,7 @@ impl Inventory {
                 mdbook:   None,
                 python:   false,
                 left_out: None,
+                claimed:  Vec::new(),
             });
         }
         ensure!(
@@ -85,6 +90,7 @@ impl Inventory {
                 mdbook: None,
                 python: false,
                 left_out: None,
+                claimed: Vec::new(),
             });
         }
         let book = source.join("book.toml");
@@ -108,6 +114,7 @@ impl Inventory {
                     mdbook:   Some(book),
                     python:   false,
                     left_out: None,
+                    claimed:  Vec::new(),
                 });
             },
             Err(error)
@@ -125,10 +132,9 @@ impl Inventory {
                 "a Docusaurus project cannot use ga:SiteOverlay; configure a \
                  ga:Project"
             );
-            let SourceSelection { files, left_out } =
+            let SourceSelection { mut files, left_out } =
                 SourceWalk::new(&docs, |path| {
-                    path.extension()
-                        .is_some_and(|ext| ext == "md" || ext == "mdx") ||
+                    PageFormat::of(path).is_some() ||
                         grapharch_collectors_image::LocalImageFile::supported(
                             path,
                         )
@@ -137,18 +143,11 @@ impl Inventory {
                 .with_budget(budget)
                 .select()
                 .await?;
-            if let Some(path) = files
-                .iter()
-                .find(|path| path.extension().is_some_and(|ext| ext == "mdx"))
-            {
-                anyhow::bail!(
-                    "Docusaurus MDX is unsupported: {}",
-                    path.display()
-                );
-            }
+            let claimed = ClaimedAddress::take(source, &mut files)?;
             return Ok(Self {
                 root: source.to_owned(),
                 files,
+                claimed,
                 mkdocs: None,
                 mdbook: None,
                 python: false,
@@ -170,7 +169,7 @@ impl Inventory {
         let root = source.to_owned();
         // The overlay configures the website; it is never a page or data.
         let configuration = overlay.map(|overlay| overlay.file().to_owned());
-        let SourceSelection { files, left_out } = SourceWalk::new(source, move |path| {
+        let SourceSelection { mut files, left_out } = SourceWalk::new(source, move |path| {
             if configuration.as_deref() == Some(path) {
                 return false;
             }
@@ -199,9 +198,11 @@ impl Inventory {
         .with_definitions(PublicationDefinitions)
         .select()
         .await?;
+        let claimed = ClaimedAddress::take(source, &mut files)?;
         Ok(Self {
             root: source.to_owned(),
             files,
+            claimed,
             mkdocs: None,
             mdbook: None,
             python: collect_python,
@@ -288,7 +289,7 @@ pub(super) fn rdf(path: &Path) -> bool {
         grapharch_core::rdf_codec::OwlSyntax::discovered(path)
 }
 fn supported(path: &Path) -> bool {
-    rdf(path) || path.extension().is_some_and(|value| value == "md")
+    rdf(path) || PageFormat::of(path).is_some()
 }
 fn quick_source(path: &Path) -> bool {
     supported(path) || grapharch_collectors_image::LocalImageFile::supported(path) ||

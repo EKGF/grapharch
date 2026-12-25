@@ -9,6 +9,7 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::term,
+        page::PageFormat,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -112,9 +113,9 @@ impl Collector for PagesNavigation {
                 .await?;
             for (order, item) in document.items.into_iter().enumerate() {
                 if parent.is_some() &&
-                    item.path
-                        .file_name()
-                        .is_some_and(|name| name == "index.md")
+                    item.path.file_name().is_some_and(|name| {
+                        name == "index.md" || name == "index.mdx"
+                    })
                 {
                     continue;
                 }
@@ -158,16 +159,17 @@ impl Collector for PagesNavigation {
                         continue;
                     }
                     digest.update(child.revision.as_bytes());
-                    let destination = item.path.join("index.md");
-                    let destination =
-                        if async_fs_io::try_exists(&destination).await? {
-                            Some(grapharch_core::page::source_path(
-                                &self.root,
-                                &destination,
-                            )?)
-                        } else {
-                            None
-                        };
+                    let mut destination = None;
+                    for name in ["index.md", "index.mdx"] {
+                        let index = item.path.join(name);
+                        if async_fs_io::try_exists(&index).await? {
+                            destination =
+                                Some(grapharch_core::page::source_path(
+                                    &self.root, &index,
+                                )?);
+                            break;
+                        }
+                    }
                     let label = item.label.or(child.title).or_else(|| {
                         destination.is_none().then(|| {
                             item.path
@@ -181,9 +183,7 @@ impl Collector for PagesNavigation {
                     (label, destination)
                 } else {
                     ensure!(
-                        item.path
-                            .extension()
-                            .is_some_and(|extension| extension == "md"),
+                        PageFormat::of(&item.path).is_some(),
                         "navigation destination must be Markdown or a \
                          directory: {relative}"
                     );

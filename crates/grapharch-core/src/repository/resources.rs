@@ -17,11 +17,15 @@ impl Document {
             return None;
         }
         let name = path.file_name()?.to_str()?.to_ascii_uppercase();
-        if name == "CONTRIBUTING.MD" {
+        if matches!(
+            name.as_str(),
+            "CONTRIBUTING.MD" | "CONTRIBUTING.MDX"
+        ) {
             return Some(Self::Contributing);
         }
         let stem = name
             .strip_suffix(".MD")
+            .or_else(|| name.strip_suffix(".MDX"))
             .or_else(|| name.strip_suffix(".TXT"))
             .unwrap_or(&name);
         ["LICENSE", "LICENCE", "COPYING"]

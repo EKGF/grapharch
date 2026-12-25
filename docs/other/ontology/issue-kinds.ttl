@@ -320,6 +320,24 @@ ga:QualityIssuesNotListed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "quality-issues-not-listed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:MdxComponentUnknown a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "MDX component unknown"@en ;
+    rdfs:comment "MDX pages use a component that GraphArch does not know. The content of the component and the text it gives readers are shown, the component itself is not."@en ;
+    skos:notation "mdx-component-unknown" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:MdxShownAsWritten a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "MDX shown as written"@en ;
+    rdfs:comment "An MDX page has an expression, an unbalanced tag or an imported page. GraphArch does not run MDX, so it shows the source text of an expression or tag, and leaves an imported page out."@en ;
+    skos:notation "mdx-shown-as-written" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:PageAddressClaimed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Page address claimed"@en ;
+    rdfs:comment "An MDX page has the same address as another page. The other page is published, the MDX page is not."@en ;
+    skos:notation "page-address-claimed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RawHtmlDropped a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Raw HTML dropped"@en ;
     rdfs:comment "Markdown contains raw HTML that the published Markdown and the PDF cannot represent. The HTML is dropped and its Markdown content remains."@en ;
@@ -793,6 +811,9 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:IconAttributeIgnored ,
         ga:IconUnknown ,
         ga:MarkdownHeadingLevelSkipped ,
+        ga:MdxComponentUnknown ,
+        ga:MdxShownAsWritten ,
+        ga:PageAddressClaimed ,
         ga:RawHtmlDropped ,
         ga:UnresolvedNativeReference ,
         ga:UndocumentedItemReference ,
