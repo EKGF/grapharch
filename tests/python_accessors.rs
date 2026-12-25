@@ -89,7 +89,8 @@ async fn property_roles_survive_source_moves_and_source_free_rendering()
 }
 
 #[tokio::test]
-async fn duplicate_python_methods_remain_ambiguous() -> Result<()> {
+async fn duplicate_python_methods_document_the_first_and_say_so() -> Result<()>
+{
     let source = tempfile::tempdir()?;
     fs::write(source.path().join("README.md"), "# Catalog\n").await?;
     fs::write(
@@ -103,16 +104,27 @@ async fn duplicate_python_methods_remain_ambiguous() -> Result<()> {
     )
     .await?;
     let output = tempfile::tempdir()?;
-    let error = BuildRequest {
-        source:  source.path().into(),
-        output:  output.path().join("build"),
-        options: BuildOptions::offline(),
-    }
-    .collect()
-    .await;
-    let Err(error) = error else {
-        panic!("duplicate methods must fail")
-    };
-    assert!(format!("{error:#}").contains("ambiguous code reference URL"));
+    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path().join("build"))
+        .output()
+        .await?;
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{stderr}");
+    let site = output.path().join("build/site");
+    let method = fs::read_to_string(
+        site.join("code/python/modules/catalog/method/Catalog/read/index.html"),
+    )
+    .await?;
+    assert!(method.contains("catalog.py:2"));
+    assert!(!method.contains("catalog.py:3"));
+    let report = fs::read_to_string(site.join("quality-issues.html")).await?;
+    assert!(
+        report.contains("code-reference-ambiguous") &&
+            report.contains("Catalog.read"),
+        "{report}"
+    );
     Ok(())
 }

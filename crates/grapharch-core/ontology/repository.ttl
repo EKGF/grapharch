@@ -750,6 +750,14 @@ ga:rustModule a owl:ObjectProperty ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CodePackage ga:RustModule ) ] ;
     rdfs:range ga:RustModule .
 
+ga:documentsItem a owl:ObjectProperty ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    rdfs:label "documents item"@en ;
+    skos:definition "An item of source code that a code reference page documents in addition to its own subject, because the reference has more items than pages."@en ;
+    dct:description "An item of source code that a code reference page documents in addition to its own subject, because the reference has more items than pages."@en ;
+    rdfs:domain ga:CodeReferencePage ;
+    rdfs:range rdfs:Resource .
+
 ga:rustModuleBody a owl:ObjectProperty ;
     rdfs:label "Rust module body file"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

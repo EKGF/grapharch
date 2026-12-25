@@ -4,14 +4,18 @@ use {
     super::{CodeSection, Index, Node, render::code, segment},
     anyhow::Result,
     grapharch_core::{
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         namespace::term,
         plain_text::PlainText,
         view::RevisionView,
     },
     oxigraph::sparql::QuerySolution,
     oxrdf::Term,
-    std::fmt::Write,
+    std::{collections::BTreeMap, fmt::Write},
 };
+/// The route of the page that lists every API.
+const INDEX: &str = "code/api/";
+
 fn value<'a>(row: &'a QuerySolution, name: &str) -> Result<&'a str> {
     match row.get(name) {
         Some(Term::Literal(v)) => Ok(v.value()),
@@ -81,6 +85,45 @@ impl Unresolved {
     }
 }
 
+/// The documented items by source location, among which are the handlers of
+/// API operations.
+struct Handlers {
+    /// The name of each item at a location and the page that documents it.
+    // bounded: OBSERVATIONS items.
+    items: BTreeMap<String, Vec<(String, String)>>,
+}
+
+impl Handlers {
+    fn of(index: &Index) -> Self {
+        let mut items = BTreeMap::<String, Vec<(String, String)>>::new();
+        for page in index.nodes.values() {
+            for item in std::iter::once(page).chain(&page.folded) {
+                if !item.module && !item.source.is_empty() {
+                    items
+                        .entry(item.source.clone())
+                        .or_default()
+                        .push((item.name.clone(), page.route.clone()));
+                }
+            }
+        }
+        Self { items }
+    }
+
+    /// The page of the only item at `location` named `handler`.
+    fn page(&self, location: &str, handler: &str) -> Option<&str> {
+        let mut pages = self
+            .items
+            .get(location)?
+            .iter()
+            .filter(|(name, _)| {
+                name.rsplit("::").next().and_then(|n| n.rsplit('.').next()) ==
+                    Some(handler)
+            })
+            .map(|(_, page)| page.as_str());
+        pages.next().filter(|_| pages.next().is_none())
+    }
+}
+
 pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
     let pattern = view.pattern(
         &format!(
@@ -103,8 +146,9 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
             super::MAX_PAGES + 1
         ))
         .await?;
+    let handlers = Handlers::of(index);
     let mut found = false;
-    let mut overview = String::new();
+    let mut overview = String::new(); // bounded: MAX_PAGES lines.
     while let Some(row) = apis.next().await? {
         let Some(Term::NamedNode(id)) = row.get("api") else {
             anyhow::bail!("API requires an IRI")
@@ -126,6 +170,31 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
             writeln!(listing, "## API contract\n\n{}", inert(details))?;
         }
         listing.push_str(&unresolved.details);
+        // A page is added before those beneath it, so that none is left
+        // without its parent when there is no room for more.
+        if !found {
+            found = index.insert(Node {
+                route: INDEX.into(),
+                name: "API".into(),
+                kind: "API index".into(),
+                index: true,
+                section: CodeSection::Api,
+                ..Node::default()
+            })?;
+        }
+        let added = index.insert(Node {
+            observation: Some(id.clone()),
+            route: route.clone(),
+            name: title.into(),
+            kind: "API".into(),
+            parent: Some(INDEX.into()),
+            section: CodeSection::Api,
+            listing,
+            ..Node::default()
+        })?;
+        if !added {
+            continue
+        }
         let pattern = view.pattern(
             &format!(
                 "{id} {} ?operation . ?operation {} ?method ; {} ?path ; {} \
@@ -162,12 +231,11 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
                 segment(path)?
             );
             let name = format!("{method} {path}");
-            writeln!(
-                overview,
-                "- [{}](<../../{op_route}>) — {} ({framework}{partial})",
+            let entry = format!(
+                "- [{}](<../../{op_route}>) — {} ({framework}{partial})\n",
                 PlainText::new(&name).prose(),
                 PlainText::new(title).prose()
-            )?;
+            );
             let mut body = format!(
                 "{}\n\n",
                 PlainText::new(value(&op, "summary")?).prose()
@@ -180,23 +248,12 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
                 } else {
                     format!("{source}:{line}")
                 };
-                let matches: Vec<_> = index
-                    .nodes
-                    .values()
-                    .filter(|node| {
-                        node.source == location &&
-                            node.name.rsplit("::").next().is_some_and(|n| {
-                                n.rsplit('.').next() == Some(handler)
-                            })
-                    })
-                    .collect(); // bounded: MAX_PAGES.
-                if matches.len() == 1 {
+                if let Some(page) = handlers.page(&location, handler) {
                     let prefix = "../".repeat(op_route.matches('/').count());
                     writeln!(
                         body,
-                        "Handler [{}](<{prefix}{}>) at {}\n",
+                        "Handler [{}](<{prefix}{page}>) at {}\n",
                         code(handler),
-                        matches[0].route,
                         code(&location)
                     )?;
                 } else {
@@ -216,7 +273,7 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
             let Some(Term::NamedNode(operation)) = op.get("operation") else {
                 anyhow::bail!("API operation requires IRI")
             };
-            index.insert(Node {
+            let added = index.insert(Node {
                 observation: Some(operation.clone()),
                 route: op_route,
                 name,
@@ -226,44 +283,22 @@ pub(super) async fn read(view: &RevisionView, index: &mut Index) -> Result<()> {
                 listing: body,
                 ..Node::default()
             })?;
+            if added {
+                overview.push_str(&entry);
+            }
         }
-        index.insert(Node {
-            observation: Some(id.clone()),
-            route,
-            name: title.into(),
-            kind: "API".into(),
-            parent: Some("code/api/".into()),
-            section: CodeSection::Api,
-            listing,
-            ..Node::default()
-        })?;
-        found = true;
-        anyhow::ensure!(
-            overview.len() <= 200 * 1024,
-            "API overview exceeds 200 KiB"
-        );
     }
     mounts::apply(view, index, &mut overview).await?;
-    if found {
-        index.insert(Node {
-            route: "code/api/".into(),
-            name: "API".into(),
-            kind: "API index".into(),
-            index: true,
-            section: CodeSection::Api,
-            listing: overview,
-            ..Node::default()
-        })?;
+    if let Some(page) = index.nodes.get_mut(INDEX) {
+        page.listing = overview;
     }
     Ok(())
 }
 
 impl Index {
-    fn issue(
-        &mut self,
-        route: &str,
-        issue: grapharch_core::diagnostics::Diagnostic,
-    ) -> Result<()> {
+    /// Report `issue` on the page of `route`, or on the first page of the
+    /// reference when that page has been left out.
+    fn issue(&mut self, route: &str, issue: Diagnostic) {
         self.bytes += issue.message.len() +
             issue.code.len() +
             issue.reference.len() +
@@ -272,15 +307,11 @@ impl Index {
                 .as_ref()
                 .map_or(0, |location| location.file.len()) +
             issue.suggestion.as_ref().map_or(0, String::len);
-        anyhow::ensure!(
-            self.bytes <= super::MAX_BYTES,
-            "API issue metadata exceeds Code budget"
-        );
-        self.nodes
-            .get_mut(route)
-            .ok_or_else(|| anyhow::anyhow!("API issue has no page"))?
-            .issues
-            .push(issue);
-        Ok(())
+        match self.nodes.get_mut(route) {
+            Some(page) if self.bytes <= super::MAX_BYTES => {
+                page.issues.push(issue)
+            },
+            _ => self.report(issue),
+        }
     }
 }

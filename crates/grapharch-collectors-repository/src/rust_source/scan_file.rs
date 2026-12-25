@@ -6,27 +6,43 @@ impl Scan<'_> {
         mut input: ModuleFile,
         pending: &mut Vec<ModuleFile>,
     ) -> Result<()> {
-        ensure!(
-            self.files < MAX_FILES,
-            "Rust source exceeds {MAX_FILES} file observations"
-        );
+        let relative = source_path(&self.root, &input.file)?;
+        if self.files == MAX_FILES {
+            return self.stop(&relative, format!("{MAX_FILES} files")).await
+        }
         self.files += 1;
-        ensure!(
-            input.lineage.len() < MAX_DEPTH,
-            "Rust source exceeds module depth {MAX_DEPTH}"
-        );
-        ensure!(
-            !input.lineage.contains(&input.file),
-            "Rust module source cycle through {}",
-            input.file.display()
-        );
+        let nesting = if input.lineage.len() >= MAX_DEPTH {
+            Err(anyhow::anyhow!(
+                "its module is nested more than {MAX_DEPTH} files deep"
+            ))
+        } else if input.lineage.contains(&input.file) {
+            Err(anyhow::anyhow!("its modules include one another"))
+        } else {
+            Ok(())
+        };
         input.lineage.push(input.file.clone());
 
         let paths =
             ModulePaths::file(&input.file, input.root || input.path_override)?;
-        let relative = source_path(&self.root, &input.file)?;
-        let observed =
-            files::observe(&input.file, &relative, self.git.clone()).await?;
+        let observed = match nesting {
+            Ok(()) => {
+                files::observe(&input.file, &relative, self.git.clone()).await
+            },
+            Err(error) => Err(error),
+        };
+        let observed = match observed {
+            Ok(observed) => observed,
+            Err(error) => {
+                self.left_out(&input.module, &relative, &error).await?;
+                return self
+                    .put(
+                        &input.module,
+                        "rustModuleStatus",
+                        text("source unavailable"),
+                    )
+                    .await;
+            },
+        };
         self.hash.update(relative.as_bytes());
         self.hash.update(observed.digest.as_bytes());
         self.hash.update(input.module.as_str().as_bytes());
@@ -67,13 +83,16 @@ impl Scan<'_> {
                 frames.pop();
                 continue;
             };
-            ensure!(
-                self.items < MAX_ITEMS,
-                "Rust source exceeds {MAX_ITEMS} item observations"
-            );
-            self.items += 1;
+            if !self.admits(&relative, &item).await? {
+                return Ok(())
+            }
             if item.kind == "implementation" {
-                self.defer_implementation(&file, &frame.namespace, item)?;
+                self.defer_implementation(
+                    &file,
+                    &relative,
+                    &frame.namespace,
+                    item,
+                )?;
                 continue;
             }
             let namespace = format!("{}::{}", frame.namespace, item.name);
@@ -146,31 +165,41 @@ impl Scan<'_> {
                     });
                 },
                 Some(ModuleContent::External(path)) => {
-                    if let Some(file) = frame
+                    let found = frame
                         .paths
                         .external(&self.root, &item.name, path.as_deref())
-                        .await?
-                    {
-                        ensure!(
-                            self.files + pending.len() < MAX_FILES,
-                            "Rust source exceeds {MAX_FILES} file observations"
-                        );
-                        pending.push(ModuleFile {
-                            file,
-                            module: declared,
-                            namespace,
-                            root: false,
-                            path_override: path.is_some(),
-                            lineage: input.lineage.clone(),
-                        });
-                    } else {
-                        self.put(
-                            &declared,
-                            "rustModuleStatus",
-                            text("source unavailable"),
-                        )
-                        .await?;
+                        .await;
+                    match found {
+                        Ok(Some(file)) => {
+                            pending.push(ModuleFile {
+                                file,
+                                module: declared,
+                                namespace,
+                                root: false,
+                                path_override: path.is_some(),
+                                lineage: input.lineage.clone(),
+                            });
+                            continue
+                        },
+                        Ok(None) => {},
+                        Err(error) => {
+                            self.left_out(
+                                &declared,
+                                &format!(
+                                    "{relative}: the source of module {}",
+                                    item.name
+                                ),
+                                &error,
+                            )
+                            .await?;
+                        },
                     }
+                    self.put(
+                        &declared,
+                        "rustModuleStatus",
+                        text("source unavailable"),
+                    )
+                    .await?;
                 },
             }
         }

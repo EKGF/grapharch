@@ -5,9 +5,28 @@ use {
         CODE_MAX_PAGES as MAX_PAGES,
         dataset::Dataset,
         namespace::term,
+        rustdoc::{scope::Symbols, tree::ModuleTree},
     },
-    oxrdf::Term,
+    oxrdf::{NamedNode, Term},
+    std::collections::{HashMap, HashSet},
 };
+/// One module or declaration.
+struct Item {
+    name:      String,
+    kind:      String,
+    doc_scope: Option<String>,
+}
+/// A page that documents an item.
+struct Page {
+    id:     NamedNode,
+    /// Whether the page is that of the module around the item.
+    shared: bool,
+}
+/// A name one module sees under another.
+struct Import {
+    alias: String,
+    path:  String,
+}
 impl Index {
     pub(crate) async fn read(plan: &Plan, catalog: &Catalog) -> Result<Self> {
         let mut index = Self::default();
@@ -39,7 +58,7 @@ impl Index {
             );
             let manifest = literal(&row, "manifest")?;
             let root = Root {
-                id:        row["root"].to_string(),
+                id:        node(&row, "root")?,
                 name:      literal(&row, "rootName")?,
                 kind:      literal(&row, "rootKind")?,
                 directory: manifest
@@ -48,32 +67,136 @@ impl Index {
                     .unwrap_or_default(),
             };
             index.account(
-                root.id.len() +
+                root.id.as_str().len() +
                     root.name.len() +
                     root.directory.len() +
                     root.kind.len(),
             )?;
             index.names.root(
-                root.id.clone(),
+                root.id.to_string(),
                 root.name.clone(),
                 root.kind.clone(),
             )?;
             index.roots.push(root);
         }
-        let roots = index
-            .roots
-            .iter()
-            .map(|root| root.id.as_str())
-            .collect::<Vec<_>>()
-            .join(" "); // bounded: collected crate roots.
-        let native = plan.source.pattern(
+        if index.roots.is_empty() {
+            return Ok(index)
+        }
+        let items = Self::items(plan).await?;
+        let pages = Self::documented(plan, catalog).await?;
+        let imports = Self::imports(plan).await?;
+        let tree = ModuleTree::read(&plan.source).await?;
+        let roots: Vec<NamedNode> =
+            index.roots.iter().map(|root| root.id.clone()).collect(); // bounded: collected crate roots.
+        for root in &roots {
+            // bounded: the memberships of the tree.
+            let mut seen = HashSet::new();
+            for member in tree.walk(root) {
+                if !seen.insert(member.item) {
+                    continue
+                }
+                let Some(item) = items.get(member.item) else {
+                    continue
+                };
+                for page in pages.get(member.item).into_iter().flatten() {
+                    index.item(&root.to_string(), item, page)?;
+                }
+                for import in imports.get(member.item).into_iter().flatten() {
+                    index.import(&root.to_string(), &item.name, import)?;
+                }
+            }
+        }
+        Ok(index)
+    }
+
+    /// Record that `page` documents `item`.
+    fn item(&mut self, root: &str, item: &Item, page: &Page) -> Result<()> {
+        self.count += 1;
+        ensure!(
+            self.count <= Symbols::ENTRIES,
+            "Rustdoc symbol index exceeds budget"
+        );
+        let (root, name, kind) = (
+            root.to_owned(),
+            item.name.clone(),
+            item.kind.clone(),
+        );
+        self.account(
+            root.len() +
+                name.len() * 3 +
+                kind.len() +
+                page.id.as_str().len() * 2,
+        )?;
+        // An item that shares the page of its module is found there; the
+        // names on that page are those its module sees.
+        if page.shared {
+            return self.names.symbol(root, name, kind, page.id.as_str().into())
+        }
+        let module = matches!(
+            kind.as_str(),
+            "module" | "library" | "binary" | "example" | "test" | "benchmark"
+        );
+        let owner = name
+            .rsplit_once("::")
+            .map(|(p, _)| p.to_owned())
+            .unwrap_or_else(|| name.clone());
+        let (scope, self_type) = if module {
+            (name.clone(), None)
+        } else if matches!(
+            kind.as_str(),
+            "method" |
+                "associated constant" |
+                "associated type" |
+                "field" |
+                "variant"
+        ) {
+            (
+                owner
+                    .rsplit_once("::")
+                    .map(|(p, _)| p.to_owned())
+                    .unwrap_or_else(|| owner.clone()),
+                Some(owner),
+            )
+        } else {
+            (owner, Some(name.clone()))
+        };
+        self.pages.insert(page.id.as_str().into(), Context {
+            root: root.clone(),
+            scope: item.doc_scope.clone().unwrap_or(scope),
+            self_type,
+        });
+        self.names.symbol(root, name, kind, page.id.as_str().into())
+    }
+
+    fn import(
+        &mut self,
+        root: &str,
+        scope: &str,
+        import: &Import,
+    ) -> Result<()> {
+        self.imports += 1;
+        ensure!(
+            self.imports <= Symbols::ENTRIES,
+            "Rustdoc import index exceeds budget"
+        );
+        self.account(
+            root.len() + scope.len() + import.alias.len() + import.path.len(),
+        )?;
+        self.names.import(
+            root.to_owned(),
+            scope.to_owned(),
+            import.alias.clone(),
+            import.path.clone(),
+        )
+    }
+
+    /// The names of every collected module and declaration.
+    async fn items(plan: &Plan) -> Result<HashMap<NamedNode, Item>> {
+        let pattern = plan.source.pattern(
             &format!(
-                "?package {m} ?root . ?root ({m}|{d})* ?item . ?item {name} \
-                 ?name ; {kind} ?kind",
-                m = term("rustModule"),
-                d = term("rustDeclaration"),
-                name = term("rustQualifiedName"),
-                kind = term("rustKind"),
+                "?item {} ?name ; {} ?kind",
+                term("rustQualifiedName"),
+                term("rustKind")
             ),
             0,
         );
@@ -81,136 +204,114 @@ impl Index {
             &format!("?item {} ?docScope", term("rustDocScope")),
             0,
         );
-        let pages = plan.source.pattern(
-            &format!(
-                "?page a {}; {} ?item",
-                term("CodeReferencePage"),
-                term("subject")
-            ),
-            1,
-        );
-        let pattern = format!("{native} {pages} {scope}");
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?root ?name ?kind ?page ?docScope WHERE {{ \
-                 VALUES ?root {{ {roots} }} {pattern} }}"
+                "SELECT ?item ?name ?kind ?docScope WHERE {{ {pattern} \
+                 {scope} }}"
             ))
             .await?;
+        let mut items = HashMap::new(); // bounded: the items the collector admits.
         while let Some(row) = rows.next().await? {
-            let Term::NamedNode(page) = &row["page"] else {
-                anyhow::bail!("Rustdoc page must be an IRI")
-            };
-            if !catalog.pages.contains_key(page.as_str()) {
-                continue
-            }
-            index.count += 1;
-            ensure!(
-                index.count <= MAX_PAGES,
-                "Rustdoc symbol index exceeds budget"
-            );
-            let root = row["root"].to_string();
-            let name = literal(&row, "name")?;
-            let kind = literal(&row, "kind")?;
-            index.account(
-                root.len() +
-                    name.len() * 3 +
-                    kind.len() +
-                    page.as_str().len() * 2,
-            )?;
-            let module = matches!(
-                kind.as_str(),
-                "module" |
-                    "library" |
-                    "binary" |
-                    "example" |
-                    "test" |
-                    "benchmark"
-            );
-            let owner = name
-                .rsplit_once("::")
-                .map(|(p, _)| p.to_owned())
-                .unwrap_or_else(|| name.clone());
-            let (scope, self_type) = if module {
-                (name.clone(), None)
-            } else if matches!(
-                kind.as_str(),
-                "method" |
-                    "associated constant" |
-                    "associated type" |
-                    "field" |
-                    "variant"
-            ) {
-                (
-                    owner
-                        .rsplit_once("::")
-                        .map(|(p, _)| p.to_owned())
-                        .unwrap_or_else(|| owner.clone()),
-                    Some(owner),
-                )
-            } else {
-                (owner, Some(name.clone()))
-            };
-            index.pages.insert(page.as_str().into(), Context {
-                root: root.clone(),
-                scope: match row.get("docScope") {
-                    Some(Term::Literal(value)) => value.value().into(),
-                    None => scope,
-                    _ => {
-                        anyhow::bail!(
-                            "Rust documentation scope must be literal"
-                        )
-                    },
+            items.insert(node(&row, "item")?, Item {
+                name:      literal(&row, "name")?,
+                kind:      literal(&row, "kind")?,
+                doc_scope: match row.get("docScope") {
+                    Some(_) => Some(literal(&row, "docScope")?),
+                    None => None,
                 },
-                self_type,
             });
-            index.names.symbol(root, name, kind, page.as_str().into())?;
         }
+        Ok(items)
+    }
+
+    /// The published Code pages of each item.
+    async fn documented(
+        plan: &Plan,
+        catalog: &Catalog,
+    ) -> Result<HashMap<NamedNode, Vec<Page>>> {
+        let mut pages = HashMap::<_, Vec<Page>>::new(); // bounded: Symbols::ENTRIES.
+        for (relation, shared) in [("subject", false), ("documentsItem", true)]
+        {
+            let pattern = plan.source.pattern(
+                &format!(
+                    "?page a {} ; {} ?item",
+                    term("CodeReferencePage"),
+                    term(relation)
+                ),
+                0,
+            );
+            let mut rows = plan
+                .dataset
+                .select(format!(
+                    "SELECT ?page ?item WHERE {{ {pattern} }}"
+                ))
+                .await?;
+            while let Some(row) = rows.next().await? {
+                let id = node(&row, "page")?;
+                if catalog.pages.contains_key(id.as_str()) {
+                    pages
+                        .entry(node(&row, "item")?)
+                        .or_default()
+                        .push(Page { id, shared });
+                }
+            }
+        }
+        Ok(pages)
+    }
+
+    /// The names each module imports.
+    async fn imports(plan: &Plan) -> Result<HashMap<NamedNode, Vec<Import>>> {
         let pattern = plan.source.pattern(
             &format!(
-                "?package {m} ?root . ?root {m}* ?module . ?module {name} \
-                 ?scope ; {imports} ?import . ?import {alias} ?alias ; {path} \
-                 ?path .",
-                m = term("rustModule"),
-                name = term("rustQualifiedName"),
-                imports = term("rustImport"),
-                alias = term("rustImportName"),
-                path = term("rustImportPath")
+                "?module {} ?import . ?import {} ?alias ; {} ?path",
+                term("rustImport"),
+                term("rustImportName"),
+                term("rustImportPath")
             ),
             0,
         );
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT DISTINCT ?root ?scope ?alias ?path WHERE {{ VALUES \
-                 ?root {{ {roots} }} {pattern} }}"
+                "SELECT DISTINCT ?module ?alias ?path WHERE {{ {pattern} }}"
             ))
             .await?;
+        let mut imports = HashMap::<_, Vec<Import>>::new(); // bounded: Symbols::ENTRIES.
         let mut count = 0;
         while let Some(row) = rows.next().await? {
             count += 1;
             ensure!(
-                count <= grapharch_core::family_limits::LINK_INDEX_ENTRIES,
+                count <= Symbols::ENTRIES,
                 "Rustdoc import index exceeds budget"
             );
-            let root = row["root"].to_string();
-            let scope = literal(&row, "scope")?;
-            let alias = literal(&row, "alias")?;
-            let path = literal(&row, "path")?;
-            index
-                .account(root.len() + scope.len() + alias.len() + path.len())?;
-            index.names.import(root, scope, alias, path)?;
+            imports
+                .entry(node(&row, "module")?)
+                .or_default()
+                .push(Import {
+                    alias: literal(&row, "alias")?,
+                    path:  literal(&row, "path")?,
+                });
         }
-        Ok(index)
+        Ok(imports)
     }
 
     fn account(&mut self, bytes: usize) -> Result<()> {
         self.bytes += bytes;
         ensure!(
-            self.bytes <= grapharch_core::family_limits::REFERENCE_INDEX_BYTES,
+            self.bytes <= 2 * Symbols::BYTES,
             "Rustdoc metadata exceeds byte budget"
         );
         Ok(())
+    }
+}
+fn node(
+    row: &oxigraph::sparql::QuerySolution,
+    name: &str,
+) -> Result<NamedNode> {
+    match &row[name] {
+        Term::NamedNode(value) => Ok(value.clone()),
+        _ => anyhow::bail!("Rustdoc metadata requires IRI {name}"),
     }
 }
 fn literal(

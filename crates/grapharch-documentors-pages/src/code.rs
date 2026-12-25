@@ -1,8 +1,10 @@
 //! Stable code-reference pages materialized from collected observations.
 mod api;
 mod deliverables;
+mod fold;
 mod read;
 mod render;
+mod rust;
 #[cfg(test)]
 mod tests;
 use {
@@ -11,6 +13,7 @@ use {
         GeneratedMarkdown,
         GeneratedPage,
         dataset::{Dataset, Stage, identity},
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         namespace::{RDF_TYPE, term},
         view::RevisionView,
         writer::GraphWriter,
@@ -20,7 +23,16 @@ use {
 };
 const PROCESSOR: &str = "urn:grapharch:code-reference";
 pub(crate) use grapharch_core::CODE_MAX_PAGES as MAX_PAGES;
-const MAX_BYTES: usize = 32 * 1024 * 1024;
+/// Pages left to the deliverables and HTTP APIs of a large repository.
+const OTHER_PAGES: usize = MAX_PAGES / 4;
+/// Most modules, declarations, deliverables and operations documented.
+const OBSERVATIONS: usize = grapharch_core::family_limits::LINK_INDEX_ENTRIES;
+/// Most names, signatures and comments held while the pages are written.
+const MAX_BYTES: usize = 256 * 1024 * 1024;
+/// Most issues of the reference itself listed one by one.
+const LISTED_ISSUES: usize = 256;
+/// The route of the page above every package.
+const MODULES: &str = "code/modules/";
 
 /// The Code sections this documentor contributes, declared in
 /// `chapters.ttl`.
@@ -61,7 +73,9 @@ struct Node {
     section:     CodeSection,
     /// Pre-rendered Markdown placed after the documentation comment.
     listing:     String,
-    issues:      Vec<grapharch_core::diagnostics::Diagnostic>, /* bounded: Code metadata budget. */
+    issues:      Vec<Diagnostic>, // bounded: Code metadata budget.
+    /// Items documented on this page for want of a page of their own.
+    folded:      Vec<Node>, // bounded: OBSERVATIONS.
 }
 impl Node {
     fn id(&self, project: &NamedNode) -> NamedNode {
@@ -70,20 +84,54 @@ impl Node {
             &self.route,
         ])
     }
+
+    fn bytes(&self) -> usize {
+        self.observation.as_ref().map_or(0, |id| id.as_str().len()) +
+            self.commit.len() +
+            self.route.len() +
+            self.name.len() +
+            self.kind.len() +
+            self.language.len() +
+            self.parent.as_ref().map_or(0, String::len) +
+            self.source.len() +
+            self.signature.len() +
+            self.doc.len() +
+            self.listing.len()
+    }
+
+    /// Where the item is declared, or its route when it has no source.
+    fn location(&self) -> SourceLocation {
+        match self.source.rsplit_once(':') {
+            Some((file, line)) => {
+                SourceLocation { file: file.into(), line: line.parse().ok() }
+            },
+            None if self.source.is_empty() => {
+                SourceLocation::file(self.route.as_str())
+            },
+            None => SourceLocation::file(self.source.as_str()),
+        }
+    }
 }
 #[derive(Default)]
 struct Index {
-    // bounded: MAX_PAGES nodes and MAX_BYTES of retained presentation
-    // metadata.
+    // bounded: OBSERVATIONS nodes and MAX_BYTES of retained presentation
+    // metadata; MAX_PAGES nodes once folded.
     nodes:        BTreeMap<String, Node>,
     bytes:        usize,
     multilingual: bool,
-    children:     BTreeMap<String, Vec<String>>, // bounded by MAX_PAGES edges.
+    children:     BTreeMap<String, Vec<String>>, /* bounded: OBSERVATIONS
+                                                  * edges. */
+    /// What concerns the reference rather than one page of it.
+    issues:       Vec<Diagnostic>, // bounded: LISTED_ISSUES.
+    unlisted:     usize,
+    full:         bool,
+    /// Whether every node has a page, which [`Self::fold`] settles.
+    paged:        bool,
 }
 impl Index {
     fn multilingual(&self) -> bool { self.multilingual }
 
-    fn label_roots(&mut self) -> Result<()> {
+    fn label_roots(&mut self) {
         let mut languages = self
             .nodes
             .values()
@@ -92,21 +140,16 @@ impl Index {
         let first = languages.next();
         self.multilingual = languages.any(|language| Some(language) != first);
         if !self.multilingual {
-            return Ok(())
+            return
         }
         for node in self
             .nodes
             .values_mut()
-            .filter(|node| node.parent.as_deref() == Some("code/modules/"))
+            .filter(|node| node.parent.as_deref() == Some(MODULES))
         {
             self.bytes += node.language.len() + " · ".len();
-            ensure!(
-                self.bytes <= MAX_BYTES,
-                "code reference exceeds {MAX_BYTES} bytes"
-            );
             node.name = format!("{} · {}", node.language, node.name);
         }
-        Ok(())
     }
 
     fn overview(&self) -> String {
@@ -146,28 +189,52 @@ impl Index {
         text
     }
 
-    fn insert(&mut self, node: Node) -> Result<()> {
-        self.bytes +=
-            node.observation.as_ref().map_or(0, |id| id.as_str().len()) +
-                node.commit.len() +
-                node.route.len() +
-                node.name.len() +
-                node.kind.len() +
-                node.language.len() +
-                node.parent.as_ref().map_or(0, String::len) +
-                node.source.len() +
-                node.signature.len() +
-                node.doc.len() +
-                node.listing.len();
-        ensure!(
-            self.nodes.len() < MAX_PAGES && self.bytes <= MAX_BYTES,
-            "code reference exceeds {MAX_PAGES} pages or {MAX_BYTES} bytes"
-        );
-        ensure!(
-            !self.nodes.contains_key(&node.route),
-            "ambiguous code reference URL: {}",
-            node.route
-        );
+    /// Add `node`. One that cannot be added is reported, and `false` is
+    /// returned.
+    fn insert(&mut self, node: Node) -> Result<bool> {
+        if self.full {
+            return Ok(false)
+        }
+        if self.nodes.contains_key(&node.route) {
+            self.report(
+                Diagnostic::new(
+                    Severity::Warning,
+                    "code-reference-ambiguous",
+                    format!(
+                        "{} {} is declared more than once with the same name \
+                         and kind; the first declaration is documented",
+                        node.kind, node.name
+                    ),
+                    node.route.as_str(),
+                )
+                .at(node.location()),
+            );
+            return Ok(false)
+        }
+        let bytes = self.bytes + node.bytes();
+        let items = if self.paged { MAX_PAGES } else { OBSERVATIONS };
+        if self.nodes.len() >= items || bytes > MAX_BYTES {
+            self.full = true;
+            self.report(
+                Diagnostic::new(
+                    Severity::Error,
+                    "code-reference-incomplete",
+                    format!(
+                        "The code reference is incomplete: it holds at most \
+                         {items} items and {} MiB of names, signatures and \
+                         comments. {} {} and what follows it are not \
+                         documented.",
+                        MAX_BYTES / (1024 * 1024),
+                        node.kind,
+                        node.name
+                    ),
+                    node.route.as_str(),
+                )
+                .at(node.location()),
+            );
+            return Ok(false)
+        }
+        self.bytes = bytes;
         if let Some(parent) = &node.parent {
             self.children
                 .entry(parent.clone())
@@ -175,7 +242,40 @@ impl Index {
                 .push(node.route.clone());
         }
         self.nodes.insert(node.route.clone(), node);
-        Ok(())
+        Ok(true)
+    }
+
+    /// Report `issue` of the reference on the first of its pages.
+    fn report(&mut self, issue: Diagnostic) {
+        if self.issues.len() < LISTED_ISSUES {
+            self.issues.push(issue);
+        } else {
+            self.unlisted += 1;
+        }
+    }
+
+    /// Give the issues of the reference to its first page.
+    fn settle_issues(&mut self) {
+        let mut issues = std::mem::take(&mut self.issues);
+        if self.unlisted > 0 {
+            issues.push(Diagnostic::new(
+                Severity::Warning,
+                "code-reference-ambiguous",
+                format!(
+                    "{} further issues of the code reference are not listed",
+                    self.unlisted
+                ),
+                MODULES,
+            ));
+        }
+        let first = if self.nodes.contains_key(MODULES) {
+            self.nodes.get_mut(MODULES)
+        } else {
+            self.nodes.values_mut().next()
+        };
+        if let Some(page) = first {
+            page.issues.append(&mut issues);
+        }
     }
 }
 
@@ -210,30 +310,29 @@ pub async fn document(
         &view, project,
     )
     .await?;
-    read::rust(&view, &mut index).await?;
+    rust::read(&view, &mut index).await?;
     read::python(&view, project, &mut index).await?;
-    index.label_roots()?;
+    index.label_roots();
     if !index.nodes.is_empty() {
+        // One page is the overview; the deliverables and APIs follow.
+        index.fold(MAX_PAGES - OTHER_PAGES - 1);
+        let overview = index.overview();
         index.insert(Node {
-            observation: None,
-            route:       "code/modules/".into(),
-            name:        "Modules".into(),
-            kind:        "overview".into(),
-            language:    String::new(),
-            parent:      None,
-            source:      String::new(),
-            commit:      String::new(),
-            signature:   String::new(),
-            doc:         index.overview(),
-            module:      true,
-            index:       true,
-            section:     CodeSection::Modules,
-            listing:     String::new(),
-            issues:      Vec::new(),
+            route: MODULES.into(),
+            name: "Modules".into(),
+            kind: "overview".into(),
+            doc: overview,
+            module: true,
+            index: true,
+            section: CodeSection::Modules,
+            ..Node::default()
         })?;
     }
+    index.full = false;
+    index.paged = true;
     deliverables::read(&view, project, &mut index).await?;
     api::read(&view, &mut index).await?;
+    index.settle_issues();
     let has_code = !index.nodes.is_empty();
     for node in index.nodes.values() {
         if let Some(parent) = &node.parent {
@@ -246,7 +345,7 @@ pub async fn document(
     for node in index.nodes.values() {
         let id = node.id(project);
         let path = format!("{}index.md", node.route);
-        let body = index.body(node, links.as_ref())?;
+        let (body, cut) = index.body(node, links.as_ref())?;
         let revision = page_revision(node, &body);
         let page = pages.page(project.as_str(), PROCESSOR, GeneratedPage {
             source: id.as_str(),
@@ -268,7 +367,21 @@ pub async fn document(
             .await?;
         let result: Result<()> = async {
             page.produce(&mut stream).await?;
-            for issue in &node.issues {
+            for item in node
+                .folded
+                .iter()
+                .filter_map(|item| item.observation.as_ref())
+            {
+                stream
+                    .write(Quad::new(
+                        id.clone(),
+                        term("documentsItem"),
+                        item.clone(),
+                        GraphName::DefaultGraph,
+                    ))
+                    .await?;
+            }
+            for issue in node.issues.iter().chain(&cut) {
                 grapharch_core::diagnostic_graph::Observer {
                     project:   project.as_str(),
                     processor: PROCESSOR,

@@ -1,8 +1,5 @@
 //! Compose imported routers using collected module identities, not source I/O.
-use {
-    super::*,
-    std::collections::{BTreeMap, BTreeSet},
-};
+use {super::*, std::collections::BTreeSet};
 type Mounts = BTreeMap<String, Vec<(String, String)>>; // bounded: MAX_PAGES mount edges.
 struct Expansion<'a> {
     index:   &'a Index,
@@ -84,8 +81,8 @@ pub(super) async fn apply(
     let mut rows = view
         .dataset()
         .select(format!(
-            "SELECT ?symbol ?source ?key ?target ?prefix WHERE {{ {pattern} \
-             }} LIMIT {}",
+            "SELECT DISTINCT ?symbol ?source ?key ?target ?prefix WHERE {{ \
+             {pattern} }} ORDER BY ?source ?key ?target ?prefix LIMIT {}",
             super::super::MAX_PAGES + 1
         ))
         .await?;
@@ -96,10 +93,6 @@ pub(super) async fn apply(
     let mut index_bytes = 0usize;
     while let Some(row) = rows.next().await? {
         count += 1;
-        anyhow::ensure!(
-            count <= super::super::MAX_PAGES,
-            "API mount index exceeds Code budget"
-        );
         let route = format!(
             "code/api/{}/{}/",
             segment(value(&row, "source")?)?,
@@ -112,33 +105,61 @@ pub(super) async fn apply(
             index_bytes +=
                 value(&row, "target")?.len() + value(&row, "prefix")?.len();
         }
-        anyhow::ensure!(
-            index_bytes <= super::super::MAX_BYTES,
-            "API mount index exceeds metadata budget"
-        );
+        if count > super::super::MAX_PAGES ||
+            index_bytes > super::super::MAX_BYTES
+        {
+            index.report(
+                Diagnostic::new(
+                    Severity::Error,
+                    "code-reference-incomplete",
+                    format!(
+                        "The code reference is incomplete: it combines at \
+                         most {} imported routers. {route} and what follows \
+                         it are not combined.",
+                        super::super::MAX_PAGES
+                    ),
+                    route.as_str(),
+                )
+                .at(SourceLocation::file(value(&row, "source")?)),
+            );
+            break
+        }
         sources.insert(route.clone(), value(&row, "source")?.to_owned());
         let symbol = value(&row, "symbol")?.to_owned();
-        if let Some(previous) = symbols.insert(symbol.clone(), route.clone()) {
-            anyhow::ensure!(
-                previous == route,
-                "ambiguous Python API module identity {symbol}"
-            );
-        }
         if row.get("target").is_some() {
-            mounts.entry(route).or_default().push((
+            mounts.entry(route.clone()).or_default().push((
                 value(&row, "target")?.into(),
                 value(&row, "prefix")?.into(),
             ));
         }
+        if let Some(previous) = symbols.insert(symbol.clone(), route.clone()) &&
+            previous != route
+        {
+            index.issue(
+                &route,
+                Diagnostic::new(
+                    Severity::Warning,
+                    "api-unresolved-router",
+                    format!(
+                        "{} and {} both declare {symbol}; a router that \
+                         imports it gets the operations of the first",
+                        sources[&previous], sources[&route]
+                    ),
+                    symbol.as_str(),
+                )
+                .at(SourceLocation::file(sources[&route].as_str())),
+            );
+            symbols.insert(symbol, previous);
+        }
     }
     let mut additions = Vec::new(); // bounded: MAX_PAGES; metadata charged below and on insertion.
     let mut bytes = 0;
-    for (owner, edges) in &mounts {
+    'owners: for (owner, edges) in &mounts {
         for (symbol, prefix) in edges {
             let Some(target) = symbols.get(symbol) else {
-                let node = index.nodes.get_mut(owner).ok_or_else(|| {
-                    anyhow::anyhow!("API mount owner has no page")
-                })?;
+                let Some(node) = index.nodes.get_mut(owner) else {
+                    continue // The page is left out, which is reported.
+                };
                 writeln!(
                     node.listing,
                     "## Unresolved imported router\n\n{}",
@@ -149,8 +170,8 @@ pub(super) async fn apply(
                 )?;
                 index.issue(
                     owner,
-                    grapharch_core::diagnostics::Diagnostic::new(
-                        grapharch_core::diagnostics::Severity::Warning,
+                    Diagnostic::new(
+                        Severity::Warning,
                         "api-unresolved-router",
                         format!(
                             "No collected API declaration matches {symbol}. \
@@ -159,20 +180,34 @@ pub(super) async fn apply(
                         ),
                         symbol,
                     )
-                    .at(grapharch_core::diagnostics::SourceLocation::file(
-                        &sources[owner],
-                    ))
+                    .at(SourceLocation::file(&sources[owner]))
                     .suggest(
                         "Collect the referenced router module or provide an \
                          OpenAPI specification",
                     ),
-                )?;
+                );
                 continue
             };
             let mut state = ExpansionState::default();
             state.active.insert(owner.clone());
-            Expansion { index, mounts: &mounts, symbols: &symbols }
-                .run(target, prefix, &mut state)?;
+            let expanded =
+                Expansion { index, mounts: &mounts, symbols: &symbols }
+                    .run(target, prefix, &mut state);
+            if let Err(error) = expanded {
+                index.issue(
+                    owner,
+                    Diagnostic::new(
+                        Severity::Error,
+                        "api-unresolved-router",
+                        format!(
+                            "Operations of {symbol}, mounted at {prefix}, are \
+                             missing: {error:#}"
+                        ),
+                        symbol,
+                    )
+                    .at(SourceLocation::file(sources[owner].as_str())),
+                );
+            }
             for mut node in state.nodes {
                 let (method, path) =
                     node.name.split_once(' ').ok_or_else(|| {
@@ -186,23 +221,40 @@ pub(super) async fn apply(
                 node.parent = Some(owner.clone());
                 bytes +=
                     node.listing.len() + node.name.len() + node.route.len();
-                anyhow::ensure!(
-                    bytes <= super::super::MAX_BYTES &&
-                        additions.len() < super::super::MAX_PAGES,
-                    "mounted API metadata exceeds Code budget"
-                );
-                writeln!(
-                    overview,
-                    "- [{}](<../../{}>) — imported router",
-                    PlainText::new(&node.name).prose(),
-                    node.route
-                )?;
+                if bytes > super::super::MAX_BYTES ||
+                    additions.len() == super::super::MAX_PAGES
+                {
+                    index.issue(
+                        owner,
+                        Diagnostic::new(
+                            Severity::Error,
+                            "code-reference-incomplete",
+                            format!(
+                                "The code reference is incomplete: imported \
+                                 routers add more operations than it has \
+                                 pages. {} and what follows it are not \
+                                 documented.",
+                                node.name
+                            ),
+                            symbol,
+                        )
+                        .at(SourceLocation::file(sources[owner].as_str())),
+                    );
+                    break 'owners
+                }
                 additions.push(node);
             }
         }
     }
     for node in additions {
-        index.insert(node)?;
+        let entry = format!(
+            "- [{}](<../../{}>) — imported router\n",
+            PlainText::new(&node.name).prose(),
+            node.route
+        );
+        if index.insert(node)? {
+            overview.push_str(&entry);
+        }
     }
     Ok(())
 }

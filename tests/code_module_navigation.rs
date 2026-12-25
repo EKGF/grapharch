@@ -247,7 +247,7 @@ async fn source_moves_preserve_urls_and_source_free_rendering() -> Result<()> {
 }
 
 #[tokio::test]
-async fn ambiguous_semantic_urls_fail_instead_of_getting_numeric_suffixes()
+async fn ambiguous_semantic_urls_are_reported_and_get_no_numeric_suffixes()
 -> Result<()> {
     let source = tempfile::tempdir()?;
     write(
@@ -265,16 +265,24 @@ async fn ambiguous_semantic_urls_fail_instead_of_getting_numeric_suffixes()
     .await?;
     let output = tempfile::tempdir()?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["build", "--offline", "--strict"])
+        .args(["build", "--offline"])
         .arg(source.path())
         .arg("--output")
         .arg(output.path())
         .output()
         .await?;
-    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{stderr}");
+    let site = output.path().join("site");
+    let token = site.join("code/rust/catalog/library/struct/catalog/Token");
+    let page = tokio::fs::read_to_string(token.join("index.html")).await?;
+    assert!(page.contains("src/lib.rs:1"));
+    let report =
+        tokio::fs::read_to_string(site.join("quality-issues.html")).await?;
     assert!(
-        String::from_utf8_lossy(&result.stderr)
-            .contains("ambiguous code reference URL")
+        report.contains("code-reference-ambiguous") &&
+            report.contains("catalog::Token"),
+        "{report}"
     );
     Ok(())
 }

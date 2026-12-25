@@ -25,11 +25,9 @@ impl Scan<'_> {
         scope: &str,
     ) -> Result<()> {
         for member in &item.members {
-            ensure!(
-                self.items < MAX_ITEMS,
-                "Rust source exceeds {MAX_ITEMS} item observations"
-            );
-            self.items += 1;
+            if !self.admits(namespace, member).await? {
+                return Ok(())
+            }
             let name = format!("{namespace}::{}", member.name);
             let id = identity("rust-associated-declaration", &[
                 owner.as_str(),
