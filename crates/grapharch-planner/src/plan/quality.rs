@@ -10,7 +10,7 @@ use {
             {self},
         },
         diagnostics::{Diagnostic, Severity, SourceLocation},
-        issue_budget::{FURTHER_VALUES, IssueShortlist},
+        issue_budget::{FURTHER_VALUES, IssueShortlist, Kinded},
         issue_severity::SeverityOverrides,
         namespace::{shacl, term},
         quality_result::QualityResult,
@@ -48,6 +48,15 @@ enum Finding {
         source: String,
         job:    String,
     },
+}
+
+impl Kinded for Finding {
+    fn kind(&self) -> &str {
+        match self {
+            Self::Competing(_) => COMPETING,
+            Self::Known { issue, .. } => &issue.code,
+        }
+    }
 }
 
 /// Everything that determines the quality issues of one plan.

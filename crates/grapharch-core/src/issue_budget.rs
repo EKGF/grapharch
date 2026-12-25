@@ -1,14 +1,30 @@
 //! How many quality issues a publication lists individually. The most severe
 //! are listed, whatever order they are found in; the others are counted by
-//! severity and reported as one summary issue as severe as the most severe
-//! of them, so a strict build still fails on an issue it does not list.
-use crate::diagnostics::{Diagnostic, Severity};
+//! severity and kind and reported as one summary issue as severe as the most
+//! severe of them, so a strict build still fails on an issue it does not list.
+use {
+    crate::diagnostics::{Diagnostic, Severity},
+    std::collections::BTreeMap,
+};
 
 /// The quality issues a publication lists individually: with the summary,
 /// the 1024 a publication's report reads.
 const LISTED: usize = 1023;
 /// The code of the summary of the issues that are not listed.
 const NOT_LISTED: &str = "quality-issues-not-listed";
+
+/// Most kinds the summary counts one by one. Shapes may state any number.
+const KINDS: usize = 256;
+
+/// Something that a shortlist counts by its kind of issue.
+pub trait Kinded {
+    /// The code of the issue's kind.
+    fn kind(&self) -> &str;
+}
+
+impl Kinded for Diagnostic {
+    fn kind(&self) -> &str { &self.code }
+}
 
 /// How the message of an issue ends that has more values than it lists.
 pub const FURTHER_VALUES: &str = "Further values are not listed here.";
@@ -31,18 +47,21 @@ pub struct IssueShortlist<T> {
     listed: [Vec<T>; 3],
     /// Issues that are only counted, by severity.
     omitted:  [usize; 3],
+    /// The same issues by kind.
+    kinds:    BTreeMap<String, usize>, // bounded: KINDS.
     capacity: usize,
 }
 
-impl<T> Default for IssueShortlist<T> {
+impl<T: Kinded> Default for IssueShortlist<T> {
     fn default() -> Self { Self::with_capacity(LISTED) }
 }
 
-impl<T> IssueShortlist<T> {
+impl<T: Kinded> IssueShortlist<T> {
     fn with_capacity(capacity: usize) -> Self {
         Self {
             listed: [Vec::new(), Vec::new(), Vec::new()],
             omitted: [0; 3],
+            kinds: BTreeMap::new(),
             capacity,
         }
     }
@@ -55,14 +74,43 @@ impl<T> IssueShortlist<T> {
             let Some(least) =
                 (0..severity).find(|rank| !self.listed[*rank].is_empty())
             else {
-                self.omitted[severity] += 1;
+                self.omit(severity, &issue);
                 return Admission::Counted;
             };
-            self.listed[least].pop();
-            self.omitted[least] += 1;
+            if let Some(last) = self.listed[least].pop() {
+                self.omit(least, &last);
+            }
         }
         self.listed[severity].push(issue);
         Admission::Listed
+    }
+
+    fn omit(&mut self, severity: usize, issue: &T) {
+        self.omitted[severity] += 1;
+        if let Some(count) = self.kinds.get_mut(issue.kind()) {
+            *count += 1;
+        } else if self.kinds.len() < KINDS {
+            self.kinds.insert(issue.kind().to_owned(), 1);
+        }
+    }
+
+    /// The kinds that are only counted, the most frequent first.
+    fn kinds(&self) -> String {
+        let mut kinds: Vec<_> = self.kinds.iter().collect(); // bounded: KINDS.
+        kinds.sort_by_key(|(kind, count)| {
+            (std::cmp::Reverse(**count), kind.as_str())
+        });
+        let counted: usize = kinds.iter().map(|(_, count)| **count).sum();
+        let rest = self.omitted.iter().sum::<usize>() - counted;
+        let mut text = kinds
+            .iter()
+            .map(|(kind, count)| format!("{count} {kind}"))
+            .collect::<Vec<_>>()
+            .join(", "); // bounded: KINDS.
+        if rest > 0 {
+            text.push_str(&format!(" and {rest} of other kinds"));
+        }
+        text
     }
 
     /// The listed issues, most severe first.
@@ -95,8 +143,9 @@ impl<T> IssueShortlist<T> {
                 format!(
                     "{omitted} further quality issues are not listed: {error} \
                      errors, {warning} warnings and {info} informational \
-                     findings. The report lists {} issues, the most severe \
-                     first.",
+                     findings. By kind: {}. The report lists {} issues, the \
+                     most severe first.",
+                    self.kinds(),
                     self.capacity
                 ),
                 reference,
@@ -135,6 +184,17 @@ mod tests {
         super::{Admission, IssueShortlist, LISTED},
         crate::diagnostics::{Diagnostic, Severity},
     };
+
+    /// A numbered issue whose kind is whether its number is even.
+    impl super::Kinded for usize {
+        fn kind(&self) -> &str {
+            if self.is_multiple_of(2) {
+                "even"
+            } else {
+                "odd"
+            }
+        }
+    }
 
     fn issues(count: usize, severity: Severity) -> Vec<Diagnostic> {
         vec![Diagnostic::new(severity, "example", "An issue.", ""); count]
@@ -193,6 +253,12 @@ mod tests {
             "{}",
             summary.message
         );
+        // The two that made room and the one that found none.
+        assert!(
+            summary.message.contains("By kind: 2 even, 1 odd."),
+            "{}",
+            summary.message
+        );
         let (listed, _) = shortlist.finish("");
         assert_eq!(listed.len(), LISTED);
         assert_eq!(listed[..3], [9001, 9002, 0]);
@@ -203,15 +269,33 @@ mod tests {
     fn the_summary_is_as_severe_as_the_worst_issue_it_counts() {
         let mut shortlist = IssueShortlist::default();
         for _ in 0..LISTED {
-            shortlist.offer(Severity::Error, ());
+            shortlist.offer(Severity::Error, 0);
         }
         assert!(shortlist.summary("urn:example:project").is_none());
         for severity in [Severity::Info, Severity::Warning, Severity::Error] {
-            shortlist.offer(severity, ());
+            shortlist.offer(severity, 0);
             assert_eq!(
                 shortlist.summary("urn:example:project").unwrap().severity,
                 severity
             );
         }
+    }
+
+    #[test]
+    fn the_summary_counts_a_limited_number_of_kinds() {
+        let mut shortlist = IssueShortlist::with_capacity(0);
+        for number in 0..super::KINDS + 3 {
+            let code = format!("kind-{number:04}");
+            shortlist.offer(
+                Severity::Info,
+                Diagnostic::new(Severity::Info, code, "An issue.", ""),
+            );
+        }
+        let message = shortlist.summary("").unwrap().message;
+        assert!(message.contains("By kind: 1 kind-0000, 1 kind-0001"));
+        assert!(
+            message.contains("and 3 of other kinds."),
+            "{message}"
+        );
     }
 }
