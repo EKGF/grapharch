@@ -633,22 +633,25 @@ async fn matches(
     round: &Round,
     pattern: [Option<Term>; 3],
 ) -> anyhow::Result<Vec<[Term; 3]>> {
-    let queried = Round {
-        dataset:       round.dataset.answering_by_query(),
-        graph:         round.graph.clone(),
-        watermark:     round.watermark,
-        inferred_only: round.inferred_only,
-        cancellation:  round.cancellation.clone(),
-    };
-    let mut found = [Vec::new(), Vec::new()]; // bounded: the test's tuples.
-    for (round, found) in [round, &queried].into_iter().zip(&mut found) {
+    let queried = Round::new(
+        round.dataset.answering_by_query(),
+        round.graph.clone(),
+        round.watermark,
+        round.inferred_only,
+        round.cancellation.clone(),
+    );
+    // The second scan of a round is answered from its memory.
+    let mut found = [const { Vec::new() }; 3]; // bounded: the test's tuples.
+    let rounds = [round, round, &queried];
+    for (round, found) in rounds.into_iter().zip(&mut found) {
         let mut rows = round.scan(pattern.clone()).await?;
         while let Some(row) = rows.next().await? {
             found.push(row);
         }
     }
-    let [found, by_query] = found;
+    let [found, again, by_query] = found;
     assert_eq!(found, by_query);
+    assert_eq!(found, again);
     Ok(found)
 }
 

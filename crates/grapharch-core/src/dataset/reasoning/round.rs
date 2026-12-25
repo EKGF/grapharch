@@ -9,23 +9,79 @@ use {
     inference_engine::reasoning::{TripleCursor, TripleSource},
     oxigraph::sparql::{QuerySolution, Variable},
     oxrdf::{NamedNode, NamedOrBlankNode, Term},
-    std::{io, sync::Arc},
+    std::{
+        collections::HashMap,
+        io,
+        sync::{Arc, Mutex, MutexGuard, PoisonError},
+    },
     tokio_util::sync::CancellationToken,
 };
 
 /// Most tuples that share a subject or object a lookup reads; more are
 /// streamed by a query.
 const MAX_TUPLES: usize = 4096;
+/// Most answers a round remembers, and most tuples in one of them.
+const MAX_ANSWERS: usize = 4096;
+const MAX_ANSWER: usize = 64;
+
+/// The statements a rule asks for: those with every given term.
+type Probe = [Option<Term>; 3];
+type Triple = [Term; 3];
+
+/// What one round answered before. Its tuples never change, and a rule asks
+/// for the superclasses of a class again for each of its instances.
+// bounded: MAX_ANSWERS answers of MAX_ANSWER tuples.
+#[derive(Default)]
+struct Answers(Mutex<HashMap<Probe, Vec<Triple>>>);
+
+impl Answers {
+    fn known(&self, pattern: &Probe) -> Option<Vec<Triple>> {
+        self.answers().get(pattern).cloned()
+    }
+
+    fn remember(&self, pattern: &Probe, tuples: &[Triple]) {
+        let mut answers = self.answers();
+        if tuples.len() <= MAX_ANSWER && answers.len() < MAX_ANSWERS {
+            answers.insert(pattern.clone(), tuples.to_vec());
+        }
+    }
+
+    fn answers(&self) -> MutexGuard<'_, HashMap<Probe, Vec<Triple>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 pub(in crate::dataset) struct Round {
-    pub dataset:       Dataset,
-    pub graph:         NamedNode,
-    pub watermark:     u64,
-    pub inferred_only: bool,
-    pub cancellation:  CancellationToken,
+    pub(super) dataset:       Dataset,
+    pub(super) graph:         NamedNode,
+    pub(super) watermark:     u64,
+    pub(super) inferred_only: bool,
+    pub(super) cancellation:  CancellationToken,
+    answers:                  Answers,
 }
 
 pub(in crate::dataset) struct Cursor(Rows, CancellationToken);
+
+impl Cursor {
+    /// A cursor over tuples already read, as the query would return them.
+    fn ready(
+        tuples: Vec<Triple>, // bounded: MAX_TUPLES.
+        cancellation: CancellationToken,
+    ) -> Self {
+        let variables: Arc<[Variable]> =
+            Arc::from(["s", "p", "o"].map(Variable::new_unchecked));
+        let rows = tuples
+            .into_iter()
+            .map(|triple| {
+                QuerySolution::from((
+                    variables.clone(),
+                    triple.map(Some).to_vec(),
+                ))
+            })
+            .collect(); // bounded: MAX_TUPLES.
+        Self(Rows::ready(rows), cancellation)
+    }
+}
 
 impl TripleCursor for Cursor {
     type Error = io::Error;
@@ -56,8 +112,12 @@ impl TripleSource for Round {
     type Term = Term;
 
     async fn scan(&self, pattern: [Option<Term>; 3]) -> io::Result<Cursor> {
-        if let Some(rows) = self.lookup(&pattern).await? {
-            return Ok(Cursor(rows, self.cancellation.clone()));
+        let known = match self.answers.known(&pattern) {
+            Some(tuples) => Some(tuples),
+            None => self.lookup(&pattern).await?,
+        };
+        if let Some(tuples) = known {
+            return Ok(Cursor::ready(tuples, self.cancellation.clone()));
         }
         let mut filters = if self.inferred_only {
             " FILTER(?ordinal > 0)".to_owned()
@@ -111,13 +171,29 @@ impl TripleSource for Round {
 }
 
 impl Round {
+    /// The tuples of the scratch `graph` with an ordinal up to `watermark`,
+    /// or only the inferred ones of them.
+    pub(super) fn new(
+        dataset: Dataset,
+        graph: NamedNode,
+        watermark: u64,
+        inferred_only: bool,
+        cancellation: CancellationToken,
+    ) -> Self {
+        Self {
+            dataset,
+            graph,
+            watermark,
+            inferred_only,
+            cancellation,
+            answers: Answers::default(),
+        }
+    }
+
     /// The tuples matching a `pattern` with a bound subject or object, read
     /// from the indexes of an embedded store in the order of the query.
     /// `None` leaves the scan to the query.
-    async fn lookup(
-        &self,
-        pattern: &[Option<Term>; 3],
-    ) -> io::Result<Option<Rows>> {
+    async fn lookup(&self, pattern: &Probe) -> io::Result<Option<Vec<Triple>>> {
         let (property, anchor) = match pattern {
             [Some(subject), ..] => ("reasonSubject", encoded(subject)),
             [None, _, Some(object)] => ("reasonObject", encoded(object)),
@@ -139,7 +215,7 @@ impl Round {
         let read = self
             .dataset
             .point_read(move |store, _| {
-                let mut tuples: Vec<[Term; 3]> = Vec::new(); // bounded: MAX_TUPLES.
+                let mut tuples: Vec<Triple> = Vec::new(); // bounded: MAX_TUPLES.
                 for tuple in store.quads_for_pattern(
                     None,
                     Some(term(property).as_ref()),
@@ -197,19 +273,8 @@ impl Round {
         let Some(Some(tuples)) = read else {
             return Ok(None);
         };
-        let variables: Arc<[Variable]> =
-            Arc::from(["s", "p", "o"].map(Variable::new_unchecked));
-        Ok(Some(Rows::ready(
-            tuples
-                .into_iter()
-                .map(|triple| {
-                    QuerySolution::from((
-                        variables.clone(),
-                        triple.map(Some).to_vec(),
-                    ))
-                })
-                .collect(), // bounded: MAX_TUPLES.
-        )))
+        self.answers.remember(pattern, &tuples);
+        Ok(Some(tuples))
     }
 }
 

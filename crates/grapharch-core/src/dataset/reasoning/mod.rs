@@ -259,13 +259,13 @@ impl ReasoningStore for Adapter {
     }
 
     async fn snapshot(&mut self) -> io::Result<Round> {
-        Ok(Round {
-            dataset:       self.dataset.clone(),
-            graph:         self.graph.clone(),
-            watermark:     self.ordinal,
-            inferred_only: false,
-            cancellation:  self.cancellation.clone(),
-        })
+        Ok(Round::new(
+            self.dataset.clone(),
+            self.graph.clone(),
+            self.ordinal,
+            false,
+            self.cancellation.clone(),
+        ))
     }
 
     async fn contains(&mut self, triple: &[Term; 3]) -> io::Result<bool> {

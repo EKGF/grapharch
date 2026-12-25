@@ -95,13 +95,13 @@ impl Dataset {
         };
         let result: Result<RunReport> = async {
             let report = reasoner.run(&mut adapter).await?;
-            let round = super::Round {
-                dataset:       self.clone(),
-                graph:         adapter.graph.clone(),
-                watermark:     adapter.ordinal,
-                inferred_only: true,
-                cancellation:  cancellation.clone(),
-            };
+            let round = super::Round::new(
+                self.clone(),
+                adapter.graph.clone(),
+                adapter.ordinal,
+                true,
+                cancellation.clone(),
+            );
             let mut rows = round.scan([None, None, None]).await?;
             while let Some([subject, predicate, object]) = rows.next().await? {
                 let subject: NamedOrBlankNode = match subject {
