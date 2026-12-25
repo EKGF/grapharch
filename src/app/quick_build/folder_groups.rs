@@ -4,7 +4,7 @@
 //! parent keep it, and a repository-root page is never a parent.
 use {
     super::quads::quad,
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_core::{
         AUTHORED_MAX_PAGES,
         OTHER_MAX_PAGES,
@@ -70,10 +70,11 @@ pub(super) async fn bind(
         else {
             continue;
         };
-        ensure!(
-            pages.len() < MAX_PAGES,
-            "more than {MAX_PAGES} pages to group by folder"
-        );
+        // The website has no room for the others, which are reported when
+        // its pages are placed.
+        if pages.len() >= MAX_PAGES {
+            break;
+        }
         let (folder, index) = folder(path.value());
         if index && !folder.is_empty() {
             indexes.insert(folder.to_owned(), page.clone());

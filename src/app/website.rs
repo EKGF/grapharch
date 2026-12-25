@@ -8,6 +8,7 @@ mod bindings;
 mod custom_chapters;
 mod data_chapter;
 mod navigation;
+mod page_room;
 pub(crate) use bindings::{bind, document, place};
 use {
     anyhow::{Result, ensure},

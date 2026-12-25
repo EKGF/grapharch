@@ -65,10 +65,11 @@ impl AuthoredPage {
             {
                 continue;
             }
-            ensure!(
-                pages.len() < AUTHORED_MAX_PAGES,
-                "website exceeds {AUTHORED_MAX_PAGES} authored pages"
-            );
+            // The website has no room for the others, which are reported
+            // when its pages are placed.
+            if pages.len() >= AUTHORED_MAX_PAGES {
+                continue;
+            }
             pages.push(Self {
                 id:     id.clone(),
                 path:   path.value().to_owned(),

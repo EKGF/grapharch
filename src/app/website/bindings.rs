@@ -2,15 +2,15 @@
 //! and component per page, in path order with repository licences last as
 //! appendices, and each page's topics included in the target scope.
 use {
+    super::page_room::PageRoom,
     anyhow::{Result, ensure},
     grapharch_collectors_markdown::GeneratedMarkdownFiles,
     grapharch_core::{
-        AUTHORED_MAX_PAGES,
         LICENCE_ROLE,
-        WEBSITE_MAX_PAGES,
         dataset::{Dataset, identity},
         documentor::Documentor,
         namespace::term,
+        site_issue::{IssueRecorder, SiteIssue},
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -126,6 +126,17 @@ pub(crate) async fn place(
     project: &str,
     target: &str,
 ) -> Result<()> {
+    place_within(PageRoom::new(), dataset, writer, project, target).await
+}
+
+/// Bind the pages there is room for, and report the others.
+async fn place_within(
+    mut room: PageRoom,
+    dataset: &Dataset,
+    writer: &GraphWriter,
+    project: &str,
+    target: &str,
+) -> Result<()> {
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let target = NamedNode::new(target)?;
@@ -205,8 +216,6 @@ pub(crate) async fn place(
             &format!("website-bindings-v5:{snapshot}"),
         )
         .await?;
-    let mut order = 0u32;
-    let mut authored = 0u32;
     let mut chapter_placement = None;
     while let Some(row) = rows.next().await? {
         let oxrdf::Term::NamedNode(fragment) = &row["fragment"] else {
@@ -223,10 +232,14 @@ pub(crate) async fn place(
                 .await?;
             continue;
         }
-        order += 1;
-        if row.get("generated").is_none() {
-            authored += 1;
-        }
+        let Term::Literal(path) = &row["path"] else {
+            anyhow::bail!("website source path must be a literal")
+        };
+        let Some(order) =
+            room.admit(path.value(), row.get("generated").is_none())
+        else {
+            continue;
+        };
         // A page no documentor placed in a section, other than a section
         // landing page, is documentation.
         if row.get("generated").is_none() &&
@@ -244,14 +257,6 @@ pub(crate) async fn place(
                 ))
                 .await?;
         }
-        ensure!(
-            authored as usize <= AUTHORED_MAX_PAGES,
-            "the website has more than {AUTHORED_MAX_PAGES} authored pages"
-        );
-        ensure!(
-            order as usize <= WEBSITE_MAX_PAGES,
-            "the website has more than {WEBSITE_MAX_PAGES} pages"
-        );
         let component = identity("website-component", &[
             target.as_str(),
             fragment.as_str(),
@@ -410,7 +415,20 @@ pub(crate) async fn place(
         chapter.is_none() || chapter_placement.is_some(),
         "pdfChapterPath must identify a collected page"
     );
-    stream.complete().await
+    stream.complete().await?;
+    let issues: Vec<_> = room
+        .issue()
+        .into_iter()
+        .map(|issue| (issue, target.clone()))
+        .collect();
+    SiteIssue::record(
+        IssueRecorder::WebsitePages,
+        &issues,
+        dataset,
+        writer,
+        project,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -475,6 +493,79 @@ mod tests {
                  target"
             );
         }
+        drop(writer);
+        worker.await??;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn pages_without_room_are_left_out_and_reported() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let root = async_fs_io::canonicalize(directory.path()).await?;
+        let dataset = Dataset::memory()?;
+        let (writer, worker) =
+            GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let definitions = root.join("project.ttl");
+        async_fs_io::write_bytes(
+            &definitions,
+            b"@prefix ga: <https://ekgf.org/ontology/grapharch#> . \
+              <urn:project> a ga:Project ; ga:target <urn:site> . <urn:site> \
+              a ga:Target ; ga:renderer ga:WebsiteRenderer ; ga:scope \
+              <urn:scope> ; ga:profile <urn:profile> ; ga:destination \
+              \"site\" . <urn:scope> a ga:Scope . <urn:profile> a \
+              ga:Profile .",
+        )
+        .await?;
+        RdfFile::new("urn:project", "urn:definitions", definitions)?
+            .collect(&writer)
+            .await?;
+        for page in ["index", "quay-1", "quay-2", "quay-3"] {
+            let path = root.join(format!("{page}.md"));
+            async_fs_io::write_bytes(&path, b"---\ntitle: Page\n---\nText.\n")
+                .await?;
+            MarkdownFile::in_site(
+                "urn:project",
+                &format!("urn:page:{page}"),
+                root.clone(),
+                path,
+            )?
+            .collect(&writer)
+            .await?;
+        }
+        place_within(
+            PageRoom::of(2, 10, 0),
+            &dataset,
+            &writer,
+            "urn:project",
+            "urn:site",
+        )
+        .await?;
+        let view = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for("urn:project").await?,
+        );
+        let mut placements = view
+            .objects(&NamedNode::new("urn:profile")?, "placement")
+            .await?;
+        let mut placed = 0;
+        while placements.next().await?.is_some() {
+            placed += 1;
+        }
+        assert_eq!(placed, 2);
+        let mut rows = dataset
+            .select(format!(
+                "SELECT ?text WHERE {{ {} }}",
+                view.pattern(
+                    "?issue <http://www.w3.org/ns/shacl#resultMessage> ?text",
+                    0
+                )
+            ))
+            .await?;
+        let Some(row) = rows.next().await? else {
+            anyhow::bail!("the pages left out are not reported")
+        };
+        let text = row["text"].to_string();
+        assert!(text.contains("quay-2.md"), "{text}");
         drop(writer);
         worker.await??;
         Ok(())
