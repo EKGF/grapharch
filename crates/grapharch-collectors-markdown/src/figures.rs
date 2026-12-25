@@ -4,7 +4,23 @@ use {
     grapharch_core::content_blocks::Boundary,
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     regex::Regex,
+    std::sync::LazyLock,
 };
+
+/// A figure and its content.
+static FIGURE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is)<figure\b([^>]*)>(.*?)</figure\s*>")
+        .expect("valid pattern")
+});
+/// The content of a figure before its trailing caption, and the caption.
+static CAPTION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is)^(.*?)<figcaption\s*>(.*?)</figcaption\s*>\s*$")
+        .expect("valid pattern")
+});
+/// A trailing width attribute.
+static WIDTH: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\s*\{\s*width="([0-9]+)"\s*\}\s*$"#).expect("valid pattern")
+});
 pub fn normalize(body: &str) -> Result<String> {
     ensure!(
         body.len() <= 1024 * 1024,
@@ -27,14 +43,10 @@ pub fn normalize(body: &str) -> Result<String> {
             _ => {},
         }
     }
-    let figures = Regex::new(r"(?is)<figure\b([^>]*)>(.*?)</figure\s*>")?;
-    let caption =
-        Regex::new(r"(?is)^(.*?)<figcaption\s*>(.*?)</figcaption\s*>\s*$")?;
-    let width = Regex::new(r#"\s*\{\s*width="([0-9]+)"\s*\}\s*$"#)?;
     let mut output = String::new();
     let mut offset = 0;
     let mut count = 0;
-    for capture in figures.captures_iter(body) {
+    for capture in FIGURE.captures_iter(body) {
         let matched = capture.get(0).unwrap();
         if protected
             .iter()
@@ -48,12 +60,12 @@ pub fn normalize(body: &str) -> Result<String> {
             matches!(capture[1].trim(), "" | "markdown"),
             "figure supports only its Markdown content hint"
         );
-        let parts = caption.captures(&capture[2]).ok_or_else(|| {
+        let parts = CAPTION.captures(&capture[2]).ok_or_else(|| {
             anyhow::anyhow!("figure requires one trailing figcaption")
         })?;
         let mut image = parts[1].trim().to_string();
         let mut max_width_px = None;
-        if let Some(capture) = width.captures(&image) {
+        if let Some(capture) = WIDTH.captures(&image) {
             let pixels: u16 = capture[1].parse()?;
             ensure!(
                 (1..=2048).contains(&pixels),

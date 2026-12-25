@@ -10,7 +10,16 @@ use {
     oxrdf::{NamedNode, Quad},
     pulldown_cmark::{Event, Parser, Tag, TagEnd},
     regex::Regex,
+    std::sync::LazyLock,
 };
+
+/// An icon shortcode with its optional attribute list.
+static SHORTCODE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r":((?:material|octicons|simple|fontawesome-(?:brands|regular|solid))-[a-z0-9_-]+):(?:[ \t]*\{:?[ \t]*([^}\n]*?)[ \t]*\})?",
+    )
+    .expect("valid pattern")
+});
 
 /// Why an icon shortcode was not reproduced exactly.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,9 +72,6 @@ pub fn normalize(body: &str) -> Result<Normalized> {
         body.len() <= 1024 * 1024,
         "inline icon source exceeds 1 MiB"
     );
-    let pattern = Regex::new(
-        r":((?:material|octicons|simple|fontawesome-(?:brands|regular|solid))-[a-z0-9_-]+):(?:[ \t]*\{:?[ \t]*([^}\n]*?)[ \t]*\})?",
-    )?;
     let mut output = String::new();
     let mut warnings = Vec::new();
     let mut offset = 0;
@@ -87,7 +93,7 @@ pub fn normalize(body: &str) -> Result<Normalized> {
             Event::Text(_) if !code => {},
             _ => continue,
         }
-        for capture in pattern.captures_iter(&body[range.clone()]) {
+        for capture in SHORTCODE.captures_iter(&body[range.clone()]) {
             count += 1;
             ensure!(count <= 128, "inline icons exceed 128 per source");
             let matched = capture.get(0).unwrap();

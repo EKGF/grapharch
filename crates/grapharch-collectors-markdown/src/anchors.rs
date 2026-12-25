@@ -2,10 +2,16 @@
 use {
     anyhow::Result,
     pulldown_cmark::{Event, Parser},
+    regex::Regex,
+    std::sync::LazyLock,
 };
+
+/// The opening tag of an empty source anchor.
+static ANCHOR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"^<(span|a) id="([A-Za-z0-9_.:-]{1,128})">$"#)
+        .expect("valid pattern")
+});
 pub fn normalize(body: &str) -> Result<String> {
-    let pattern =
-        regex::Regex::new(r#"^<(span|a) id="([A-Za-z0-9_.:-]{1,128})">$"#)?;
     let events: Vec<_> =
         Parser::new_ext(body, grapharch_core::markdown::options())
             .into_offset_iter()
@@ -14,7 +20,7 @@ pub fn normalize(body: &str) -> Result<String> {
     for pair in events.windows(2).rev() {
         if let (Event::InlineHtml(open), Event::InlineHtml(close)) =
             (&pair[0].0, &pair[1].0) &&
-            let Some(capture) = pattern.captures(open) &&
+            let Some(capture) = ANCHOR.captures(open) &&
             close.as_ref() == format!("</{}>", &capture[1])
         {
             result.replace_range(

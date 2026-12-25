@@ -1,6 +1,10 @@
 //! Which chapter and section each selected page belongs to.
 use {
-    super::{super::catalog::Page, sidebar::SectionTree},
+    super::{
+        super::catalog::Page,
+        closed_items::ClosedItems,
+        sidebar::SectionTree,
+    },
     anyhow::{Result, ensure},
     grapharch_core::chapter::{
         ChapterCatalogue,
@@ -42,6 +46,8 @@ pub(crate) struct Chapters {
     /// How the pages of each section are listed.
     // bounded: declared sections.
     pub(super) sections: Vec<(ChapterSectionIri, SectionTree)>,
+    /// The sidebar items that pages at the same depth share.
+    pub(super) closed:    ClosedItems,
     // bounded: declared chapters.
     pub(super) present:   BTreeSet<ChapterIri>,
     pub(super) shortcuts: super::shortcut::Shortcuts,
@@ -125,6 +131,7 @@ impl Chapters {
             sections: SectionTree::all(&placed),
             pages: placed,
             children,
+            closed: ClosedItems::default(),
             present,
             shortcuts,
             project,

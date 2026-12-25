@@ -2,11 +2,18 @@
 use {
     anyhow::{Result, ensure},
     pulldown_cmark::{Event, Parser, Tag},
+    regex::Regex,
+    std::sync::LazyLock,
 };
-pub fn normalize(body: &str, prefix: Option<&str>) -> Result<String> {
-    let span = regex::Regex::new(
+
+/// The opening tag of an authored objective badge.
+static BADGE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
         r#"^<span class="objective-badge(?: objective-badge-sm)?" data-letter="([A-Za-z0-9]{1,16})">$"#,
-    )?;
+    )
+    .expect("valid pattern")
+});
+pub fn normalize(body: &str, prefix: Option<&str>) -> Result<String> {
     let mut changes = Vec::new(); // bounded: caller's Markdown source budget.
     let events: Vec<_> =
         Parser::new_ext(body, grapharch_core::markdown::options())
@@ -15,7 +22,7 @@ pub fn normalize(body: &str, prefix: Option<&str>) -> Result<String> {
     for pair in events.windows(2) {
         if let (Event::InlineHtml(open), Event::InlineHtml(close)) =
             (&pair[0].0, &pair[1].0) &&
-            let Some(capture) = span.captures(open)
+            let Some(capture) = BADGE.captures(open)
         {
             ensure!(
                 close.as_ref() == "</span>",

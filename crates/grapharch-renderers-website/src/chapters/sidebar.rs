@@ -3,7 +3,10 @@
 //! through the shared sidebar tree, as the Documentation sidebar does.
 use {
     super::{Chapters, placement::Placed},
-    crate::sidebar_tree::{Current, GroupPlace, Note, SidebarLink, group},
+    crate::{
+        sidebar_limits::{Level, MAX_WHOLE_TREE},
+        sidebar_tree::{Current, GroupPlace, Note, SidebarLink, group},
+    },
     anyhow::{Result, ensure},
     grapharch_core::chapter::ChapterSectionIri,
     grapharch_render_engine::markup::html_escape as esc,
@@ -12,16 +15,6 @@ use {
 
 /// Deepest page tree a section may nest.
 const MAX_DEPTH: usize = 64;
-
-/// Most pages of one section whose whole tree every page shows. Every page
-/// repeats its sidebar, so a larger tree opens only around the current page;
-/// its other branches are links to their own pages.
-const MAX_WHOLE_TREE: usize = 512;
-
-/// Most items beneath one another whose whole list every page shows. Of a
-/// longer one a page shows [`WINDOW`], and a link to the page that has all.
-const MAX_LEVEL: usize = 256;
-const WINDOW: usize = 100;
 
 /// How the pages of one section are listed.
 #[derive(Clone, Copy)]
@@ -185,30 +178,31 @@ impl Chapters {
     ) -> Result<String> {
         let all = self.children.get(parent).map_or(&[][..], Vec::as_slice);
         let mut items = String::new();
-        let shown = if all.len() > MAX_LEVEL {
+        let level =
+            Level::around(all, |id| position.ancestors.contains(id.as_str()));
+        if let Some(count) = level.cut {
             items.push_str(
                 &SidebarLink {
                     id:      &format!("{parent}#all"),
                     route:   &self.pages[parent].route,
-                    label:   &format!("All {}", all.len()),
+                    label:   &format!("All {count}"),
                     current: Current::Not,
                     hint:    None,
                     note:    None,
                 }
                 .leaf(prefix),
             );
-            let current = all
-                .iter()
-                .position(|id| position.ancestors.contains(id.as_str()))
-                .unwrap_or(0);
-            let start =
-                current.saturating_sub(WINDOW / 2).min(all.len() - WINDOW);
-            &all[start..start + WINDOW]
-        } else {
-            all
-        };
-        for child in shown {
-            items.push_str(&self.item(child, position, prefix, tree, depth)?);
+        }
+        for child in level.shown {
+            if tree.whole && !position.ancestors.contains(child.as_str()) {
+                items.push_str(&self.closed.get(prefix, child, || {
+                    self.item(child, position, prefix, tree, depth)
+                })?);
+            } else {
+                items.push_str(
+                    &self.item(child, position, prefix, tree, depth)?,
+                );
+            }
         }
         Ok(items)
     }
@@ -245,5 +239,80 @@ impl Chapters {
         }
         let nested = self.beneath(id, position, prefix, tree, depth + 1)?;
         Ok(link.branch(prefix, open, &nested))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::{super::placement::Placed, *},
+        grapharch_core::chapter::{ChapterIri, Membership},
+    };
+
+    /// Three levels of three pages each beneath one page.
+    fn chapters() -> Chapters {
+        let mut chapters = Chapters::default();
+        let mut add = |id: &str, parent: Option<&str>| {
+            chapters.pages.insert(id.to_owned(), Placed {
+                membership: Membership {
+                    chapter: ChapterIri::specs(),
+                    section: None,
+                    index:   parent.is_none(),
+                    landing: false,
+                    listed:  true,
+                },
+                title:      format!("Page {id}"),
+                route:      format!("{id}/index.html"),
+                order:      0,
+                parent:     parent.map(str::to_owned),
+                hint:       None,
+                badge:      None,
+                railed:     false,
+            });
+            if let Some(parent) = parent {
+                chapters
+                    .children
+                    .entry(parent.to_owned())
+                    .or_default()
+                    .push(id.to_owned());
+            }
+        };
+        add("r", None);
+        for a in 0..3 {
+            add(&format!("r{a}"), Some("r"));
+            for b in 0..3 {
+                add(&format!("r{a}{b}"), Some(&format!("r{a}")));
+                for c in 0..3 {
+                    let parent = format!("r{a}{b}");
+                    add(&format!("{parent}{c}"), Some(&parent));
+                }
+            }
+        }
+        chapters
+    }
+
+    fn items(chapters: &Chapters, active: &str, prefix: &str) -> String {
+        let position = Position {
+            active,
+            shown: active,
+            // An identifier extends that of the page above it.
+            ancestors: (1..=active.len()).map(|n| &active[..n]).collect(),
+        };
+        let tree = Tree { whole: true, kinds: false };
+        chapters.beneath("r", &position, prefix, tree, 0).unwrap()
+    }
+
+    #[test]
+    fn shared_items_never_carry_the_state_of_another_page() {
+        let shared = chapters();
+        for prefix in ["../", "../../"] {
+            for active in shared.pages.keys() {
+                let alone = items(&chapters(), active, prefix);
+                assert_eq!(items(&shared, active, prefix), alone);
+                let current = usize::from(active != "r");
+                assert_eq!(alone.matches("aria-current").count(), current);
+                assert_eq!(alone.matches("<li").count(), 39);
+            }
+        }
     }
 }
