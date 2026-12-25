@@ -86,7 +86,15 @@ the manifest's diagnostic codes and severities in their own CI policy.
 A report lists the first 1,023 findings of a target. The most severe
 come first, whether they are issues of the sources or review findings, and by the
 severity the project [declares](build-policy.md#declare-the-severity-of-an-issue-code)
-for their code. Any further findings are counted, by severity, in one `quality-issues-not-listed` finding as severe as the worst
-of them, so a strict build still fails on an error it does not list.
+for their code. Any further findings are counted, by severity and by kind, in one
+`quality-issues-not-listed` finding as severe as the worst of them, so a strict
+build still fails on an error it does not list. The summary names the most
+frequent kinds first.
+
+A link to a private Rust item is an `undocumented-item-reference` finding when a
+source comment has the link. GraphArch does not publish the names of other
+private items, so when only a Markdown page links to one, the link is an
+`unresolved-reference` error, like a link to an item that does not exist.
+
 A competing-annotation finding lists at most 128 values with their sources, and
 at most 255 KiB of text, and says so when there are more.
