@@ -155,6 +155,47 @@ async fn sources_beyond_the_budget_are_left_out_and_reported() -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+async fn a_configured_website_reports_the_sources_it_leaves_out() -> Result<()>
+{
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    write(
+        &source,
+        "grapharch.ttl",
+        "@prefix ga: <https://ekgf.org/ontology/grapharch#> . @prefix dct: \
+         <http://purl.org/dc/terms/> . <urn:project> a ga:Project ; dct:title \
+         \"Harbour\" ; ga:maxDiscoveredSources 3 ; ga:scope <urn:scope> ; \
+         ga:target <urn:site> . <urn:scope> a ga:Scope . <urn:profile> a \
+         ga:Profile . <urn:site> a ga:Target ; dct:title \"Harbour\" ; \
+         ga:scope <urn:scope> ; ga:profile <urn:profile> ; ga:renderer \
+         ga:WebsiteRenderer ; ga:destination \"site\" .",
+    );
+    for path in ["index.md", "docs/one.md", "docs/two.md", "late/three.md"] {
+        write(&source, path, "# Quay\n\nMoor here.\n");
+    }
+    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline"])
+        .arg(&source)
+        .arg("--output")
+        .arg(root.path().join("output"))
+        .output()
+        .await?;
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{stderr}");
+    assert_eq!(
+        stderr.matches("too-many-source-files").count(),
+        1,
+        "{stderr}"
+    );
+    assert!(stderr.contains("2 more are left out"), "{stderr}");
+    let site = root.path().join("output/site");
+    assert!(site.join("index.html").exists());
+    assert!(site.join("docs/one/index.html").exists());
+    assert!(!site.join("docs/two/index.html").exists());
+    Ok(())
+}
+
 fn git(root: &Path, args: &[&str]) -> String {
     let output = std::process::Command::new("git")
         .arg("-C")
