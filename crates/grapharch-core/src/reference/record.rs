@@ -113,7 +113,10 @@ impl ReferenceRecorder {
             kind:     classification.kind.term(),
             target:   classification.href.clone(),
             reason:   match &classification.kind {
-                super::ReferenceKind::Broken(reason) => Some(reason.clone()),
+                super::ReferenceKind::Broken(reason) |
+                super::ReferenceKind::Undocumented(reason) => {
+                    Some(reason.clone())
+                },
                 _ => None,
             },
         });

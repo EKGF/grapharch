@@ -72,7 +72,11 @@ impl Scan<'_> {
             self.put(&file, "rustDocComment", text(syntax.doc)).await?;
         }
 
+        if !input.test {
+            self.defer_undocumented(&input.namespace, syntax.undocumented);
+        }
         let mut frames = vec![Frame {
+            test: input.test,
             module: input.module,
             namespace: input.namespace,
             paths,
@@ -135,6 +139,7 @@ impl Scan<'_> {
                 declared.as_str().into(),
             )?;
             let module = item.module.take();
+            let test = frame.test || item.is_test();
             self.item(
                 &frame.module,
                 &declared,
@@ -155,9 +160,13 @@ impl Scan<'_> {
 
             match module {
                 None => {},
-                Some(ModuleContent::Inline { path, items }) => {
+                Some(ModuleContent::Inline { path, items, undocumented }) => {
                     let paths = frame.paths.inline(&item.name, path.as_deref());
+                    if !test {
+                        self.defer_undocumented(&namespace, undocumented);
+                    }
                     frames.push(Frame {
+                        test,
                         module: declared,
                         namespace,
                         paths,
@@ -176,6 +185,7 @@ impl Scan<'_> {
                                 module: declared,
                                 namespace,
                                 root: false,
+                                test,
                                 path_override: path.is_some(),
                                 lineage: input.lineage.clone(),
                             });

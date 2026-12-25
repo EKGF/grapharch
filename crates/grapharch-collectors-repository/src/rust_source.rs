@@ -6,6 +6,7 @@ mod left_out;
 mod members;
 mod scan_file;
 mod syntax;
+mod undocumented;
 
 use {
     super::{RepositoryFacts, RepositoryRecord, git_facts::CommitSha},
@@ -96,6 +97,8 @@ impl Collector for RustSource {
             full: false,
             names: Default::default(),
             implementations: Vec::new(),
+            undocumented: Vec::new(),
+            unlisted: 0,
             active_root: None,
         };
         let software = RepositoryRecord::software(&self.project);
@@ -107,10 +110,17 @@ impl Collector for RustSource {
                     .unwrap_or(Path::new("")),
             );
             for target in &package.rust_targets {
-                scan.target(&id, &directory, target).await?;
+                scan.target(
+                    &id,
+                    &directory,
+                    target,
+                    &package.rust_dependencies,
+                )
+                .await?;
             }
         }
         scan.implementations().await?;
+        scan.undocumented().await?;
         Ok(format!(
             "rust-source-v1:{}",
             hex::encode(scan.hash.finalize())
@@ -133,6 +143,10 @@ struct Scan<'a> {
     implementations: Vec<implementations::Pending>, /* bounded by MAX_ITEMS
                                                      * and the shared
                                                      * metadata budget. */
+    /// Names without documentation, until every type is known.
+    undocumented:    Vec<undocumented::Pending>, /* bounded by the names
+                                                  * admitted. */
+    unlisted:        usize,
     active_root:     Option<String>,
 }
 
@@ -141,11 +155,14 @@ struct ModuleFile {
     module:        NamedNode,
     namespace:     String,
     root:          bool,
+    /// Whether only the tests of the crate have the module.
+    test:          bool,
     path_override: bool,
     lineage:       Vec<PathBuf>, // bounded by MAX_DEPTH.
 }
 
 struct Frame {
+    test:      bool,
     module:    NamedNode,
     namespace: String,
     paths:     ModulePaths,
@@ -158,6 +175,7 @@ impl Scan<'_> {
         package: &NamedNode,
         directory: &Path,
         target: &RustTarget,
+        dependencies: &std::collections::BTreeSet<String>,
     ) -> Result<()> {
         if self.full {
             return Ok(())
@@ -210,12 +228,16 @@ impl Scan<'_> {
         self.put(&module, "rustQualifiedName", text(&target.name))
             .await?;
         self.put(&module, "rustKind", text(target.kind)).await?;
+        for name in dependencies {
+            self.put(&module, "rustDependency", text(name)).await?;
+        }
         self.put(&module, "sourceLine", Literal::from(1u32)).await?;
         let mut pending = vec![ModuleFile {
             file,
             module,
             namespace: target.name.clone(),
             root: true,
+            test: false,
             path_override: false,
             lineage: Vec::new(),
         }]; // bounded by MAX_ITEMS and the module depth limit.

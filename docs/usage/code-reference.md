@@ -99,8 +99,19 @@ Shortcut, reference-label and inline forms retain their labels. `crate`, `self`,
 Public inherent methods/constants of observed types and trait members have
 canonical pages. An inherent implementation may live in another source module;
 its URL follows the owning type, while its comments retain the implementation's
-lexical scope. Ambiguous or missing names fail strict builds; lenient builds retain a
+lexical scope. Declarations that share the page of their module keep their own
+scope too, and links to them lead to their section of that page. Declarations of
+one name and kind, written for different configurations, count as one item.
+Ambiguous or missing names fail strict builds; lenient builds retain a
 broken-reference diagnostic in `references.nq` and show the label as text.
+
+Some links name an item that exists but has no page: one that is not public, a
+macro, a member of a trait implementation, or an item of the standard library or
+another dependency. Their label is shown as text too, with an
+`undocumented-item-reference` finding of severity `info`, which fails no build.
+In Markdown pages, brackets around one plain word are a link only if the word
+names an item; otherwise they stay ordinary text.
+
 Other source-comment content remains inert. This is lexical resolution, without
 compiler expansion, dependency API downloads, trait implementation selection or
 executable doctests. Verified source links

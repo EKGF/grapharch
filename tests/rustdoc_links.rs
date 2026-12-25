@@ -323,3 +323,55 @@ pub mod nesting {
     assert!(page.contains("/variant/catalog/errors/Failure/Opaque/"));
     Ok(())
 }
+
+#[tokio::test]
+async fn links_to_items_without_a_page_do_not_fail_a_strict_build() -> Result<()>
+{
+    let source = tempfile::tempdir()?;
+    fs::create_dir(source.path().join("src")).await?;
+    fs::write(
+        source.path().join("Cargo.toml"),
+        "[package]\nname='catalog'\nversion='0.1.0'\n[dependencies]\\
+         ntide-tables='1'\n[target.'cfg(unix)'.dependencies]\nmoorings='1'\n",
+    )
+    .await?;
+    fs::write(
+        source.path().join("README.md"),
+        "# Catalog\n\nSee [`Shelf`], [`tide_tables::Tide`], [`moorings`] and \
+         [`String`]. Put it in [brackets].\n",
+    )
+    .await?;
+    fs::write(
+        source.path().join("src/lib.rs"),
+        "struct Shelf;\n/// Kept on a [`Shelf`] until [`Self::sort`].\n\
+         #[derive(Default)]\npub struct Book;\nimpl Book {\n    fn sort() \
+         {}\n}\n/// Starts as [`Book::default`].\npub fn open() {}\n",
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let strict = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path().join("build"))
+        .output()
+        .await?;
+    let stderr = String::from_utf8_lossy(&strict.stderr);
+    assert!(strict.status.success(), "{stderr}");
+    let site = output.path().join("build/site");
+    let references = fs::read_to_string(site.join("references.nq")).await?;
+    assert_eq!(
+        references.matches("#UndocumentedItemLink>").count(),
+        7
+    );
+    assert!(!references.contains("#BrokenLink>"));
+    let home = fs::read_to_string(site.join("index.html")).await?;
+    assert!(home.contains("Put it in [brackets]."), "{home}");
+    assert!(home.contains("<code>tide_tables::Tide</code>"));
+    let report = fs::read_to_string(site.join("quality-issues.html")).await?;
+    for reason in ["the crate tide_tables", "the crate moorings", "not public"]
+    {
+        assert!(report.contains(reason), "{reason}: {report}");
+    }
+    Ok(())
+}

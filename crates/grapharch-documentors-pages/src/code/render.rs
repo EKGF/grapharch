@@ -7,6 +7,7 @@ use {
         plain_text::PlainText,
         source_link::SourceLinks,
     },
+    oxrdf::NamedNode,
     std::fmt::Write,
 };
 pub(super) fn code(text: &str) -> String {
@@ -97,6 +98,9 @@ impl Node {
         page: &str,
         links: Option<&SourceLinks>,
     ) -> Result<String> {
+        // Its comment is written among the names around the item, not those
+        // of the page.
+        let scope = self.observation.as_ref().map_or(page, NamedNode::as_str);
         let mut text = format!(
             "### {}\n\n{}\n\n",
             PlainText::new(&self.name).prose(),
@@ -106,7 +110,7 @@ impl Node {
             writeln!(text, "{}\n", code(&self.signature))?;
         }
         if !self.doc.is_empty() {
-            writeln!(text, "{}\n", annotation(&self.doc, page))?;
+            writeln!(text, "{}\n", annotation(&self.doc, scope))?;
         }
         if !self.source.is_empty() {
             text.push_str(&self.source_line(links)?);

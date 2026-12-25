@@ -4,6 +4,7 @@ use {
     grapharch_core::{
         CODE_MAX_PAGES as MAX_PAGES,
         dataset::Dataset,
+        markdown::heading_ids::HeadingIds,
         namespace::term,
         rustdoc::{scope::Symbols, tree::ModuleTree},
     },
@@ -99,18 +100,58 @@ impl Index {
                     continue
                 };
                 for page in pages.get(member.item).into_iter().flatten() {
-                    index.item(&root.to_string(), item, page)?;
+                    index.item(
+                        &root.to_string(),
+                        member.item,
+                        item,
+                        page,
+                        catalog,
+                    )?;
                 }
                 for import in imports.get(member.item).into_iter().flatten() {
                     index.import(&root.to_string(), &item.name, import)?;
                 }
             }
         }
+        index.undocumented(plan).await?;
         Ok(index)
     }
 
+    /// Read the names that exist without documentation, and those of other
+    /// crates.
+    async fn undocumented(&mut self, plan: &Plan) -> Result<()> {
+        for property in ["rustUndocumentedName", "rustDependency"] {
+            let pattern = plan
+                .source
+                .pattern(&format!("?root {} ?name", term(property)), 0);
+            let mut rows = plan
+                .dataset
+                .select(format!(
+                    "SELECT ?root ?name WHERE {{ {pattern} }}"
+                ))
+                .await?;
+            while let Some(row) = rows.next().await? {
+                let root = node(&row, "root")?.to_string();
+                let name = literal(&row, "name")?;
+                if property == "rustDependency" {
+                    self.names.dependency(&root, &name)?;
+                } else {
+                    self.names.undocumented(&root, &name);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Record that `page` documents `item`.
-    fn item(&mut self, root: &str, item: &Item, page: &Page) -> Result<()> {
+    fn item(
+        &mut self,
+        root: &str,
+        id: &NamedNode,
+        item: &Item,
+        page: &Page,
+        catalog: &Catalog,
+    ) -> Result<()> {
         self.count += 1;
         ensure!(
             self.count <= Symbols::ENTRIES,
@@ -123,15 +164,11 @@ impl Index {
         );
         self.account(
             root.len() +
-                name.len() * 3 +
+                name.len() * 4 +
                 kind.len() +
-                page.id.as_str().len() * 2,
+                page.id.as_str().len() * 2 +
+                id.as_str().len() * 3,
         )?;
-        // An item that shares the page of its module is found there; the
-        // names on that page are those its module sees.
-        if page.shared {
-            return self.names.symbol(root, name, kind, page.id.as_str().into())
-        }
         let module = matches!(
             kind.as_str(),
             "module" | "library" | "binary" | "example" | "test" | "benchmark"
@@ -160,12 +197,31 @@ impl Index {
         } else {
             (owner, Some(name.clone()))
         };
-        self.pages.insert(page.id.as_str().into(), Context {
+        let context = Context {
             root: root.clone(),
             scope: item.doc_scope.clone().unwrap_or(scope),
             self_type,
-        });
-        self.names.symbol(root, name, kind, page.id.as_str().into())
+        };
+        // An item that shares the page of its module has a section there, and
+        // its comment still sees the names around the item.
+        let place = if page.shared {
+            self.sections.insert(id.as_str().into(), context);
+            let anchor =
+                HeadingIds::default().next(&name, catalog.heading_rule);
+            let known = catalog
+                .pages
+                .get(page.id.as_str())
+                .is_some_and(|page| page.headings.contains(&anchor));
+            Place {
+                page:   page.id.as_str().into(),
+                anchor: known.then_some(anchor),
+            }
+        } else {
+            self.pages.insert(page.id.as_str().into(), context);
+            Place { page: page.id.as_str().into(), anchor: None }
+        };
+        self.places.insert(id.as_str().into(), place);
+        self.names.symbol(root, name, kind, id.as_str().into())
     }
 
     fn import(

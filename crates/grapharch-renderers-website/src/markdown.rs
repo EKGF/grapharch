@@ -46,7 +46,10 @@ fn render_content(
         grapharch_core::markdown::semantic_events(
             grapharch_core::rustdoc::events(
                 &body,
-                catalog.rustdoc.enabled(page),
+                catalog
+                    .rustdoc
+                    .enabled(page)
+                    .then_some(&|name: &str| catalog.rustdoc.names(name, page)),
             ),
         ),
         &|asset| catalog.pages.contains_key(asset),

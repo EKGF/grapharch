@@ -548,6 +548,12 @@ ga:UnknownGrapharchTerm a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "unknown-grapharch-term" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UndocumentedItemReference a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Link to an undocumented item"@en ;
+    rdfs:comment "A link in a source comment or a page names an item of source code that exists but has no page here: it is not public, a macro makes it, or it belongs to another crate. It is shown as text."@en ;
+    skos:notation "undocumented-item-reference" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UnresolvedNativeReference a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Unresolved reference in a specification"@en ;
     rdfs:comment "A link in a specification points at an anchor that none of its selected content defines. The link is shown as text."@en ;
@@ -765,6 +771,7 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:MarkdownHeadingLevelSkipped ,
         ga:RawHtmlDropped ,
         ga:UnresolvedNativeReference ,
+        ga:UndocumentedItemReference ,
         ga:UnresolvedReference ,
         ga:UnsupportedMermaidDiagram ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .

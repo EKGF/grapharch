@@ -14,6 +14,45 @@ use {
 const DECLARATIONS: usize = 9000;
 const MODULES: usize = 30;
 
+/// Comments with links to every sort of item, of which [`Self::sink`] is the
+/// one that does not exist.
+const PIER: &str = r#"//! Piers.
+use crate::sheds::Shed;
+use std::{collections::BTreeMap, sync::Arc};
+
+/// Built by [`Self::extend`] to [`Self::length`], of [`Material::Stone`].
+/// Its [`Shed`] has a door, [`Shed::open`], and [`Self::repair`] mends it.
+/// It converts with [`Self::from`] and is held in an [`Arc`]. See also
+/// [`super::arrive`], [`plank`], [`BTreeMap::new`] and [`Self::sink`].
+pub struct Pier {
+    /// In metres.
+    pub length: u32,
+}
+
+/// What piers are made of; [`Self::Wood`] rots.
+pub enum Material {
+    /// Lasts.
+    Stone,
+    /// Rots.
+    Wood,
+}
+
+macro_rules! plank {
+    () => {};
+}
+
+impl Pier {
+    /// Extend it.
+    pub fn extend(&mut self) {}
+
+    fn repair(&self) {}
+}
+
+impl From<u32> for Pier {
+    fn from(length: u32) -> Self { Self { length } }
+}
+"#;
+
 struct Harbour {
     directory: tempfile::TempDir,
 }
@@ -104,7 +143,17 @@ async fn more_declarations_than_pages_share_the_page_of_their_module()
     for module in 0..MODULES {
         writeln!(root, "pub mod dock_{module};")?;
     }
+    root.push_str(
+        "pub mod pier;\nmod sheds;\n/// Moor at a [`pier::Pier`].\npub fn \
+         arrive() {}\n",
+    );
     let harbour = Harbour::new(&root)?;
+    harbour.write("src/pier.rs", PIER);
+    harbour.write(
+        "src/sheds.rs",
+        "/// Not open to the public.\npub(crate) struct Shed;\nimpl Shed { \
+         pub fn open() {} }\n",
+    );
     for module in 0..MODULES {
         let mut text = String::new();
         for berth in 0..DECLARATIONS / MODULES {
@@ -129,14 +178,40 @@ async fn more_declarations_than_pages_share_the_page_of_their_module()
         }
     }
     assert!(!site.join("code/rust/harbour/library/function").exists());
-    // A link to a declaration leads to the page that documents it.
+    // A link to a declaration leads to its section of the page that documents
+    // it.
     let page = std::fs::read_to_string(modules.join("index.html"))?;
-    assert!(page.contains("dock_29/\""), "{page}");
+    assert!(
+        page.contains("dock_29/#harbourdock_29berth_29_299\""),
+        "{page}"
+    );
+    // A comment sees the names around its item, not those around the page.
+    let pier = std::fs::read_to_string(modules.join("pier/index.html"))?;
+    for link in [
+        "#harbourpierpierextend\"><code>Self::extend</code>",
+        "#harbourpierpierlength\"><code>Self::length</code>",
+        "#harbourpiermaterialstone\"><code>Material::Stone</code>",
+        "#harbourpiermaterialwood\"><code>Self::Wood</code>",
+        "modules/harbour/#harbourarrive\"><code>super::arrive</code>",
+    ] {
+        assert!(pier.contains(link), "{link} is missing: {pier}");
+    }
+    let references = std::fs::read_to_string(site.join("references.nq"))?;
+    let kinds = |kind: &str| references.matches(kind).count();
+    // A shed, its door, a private method, a conversion, a macro and two
+    // types from elsewhere exist but have no page.
+    assert_eq!(kinds("#UndocumentedItemLink>"), 7);
+    assert_eq!(kinds("#BrokenLink>"), 1);
     let report = std::fs::read_to_string(site.join("quality-issues.html"))?;
     assert!(
         report.contains("code-reference-condensed"),
         "{report}"
     );
+    assert!(
+        report.contains("undocumented-item-reference"),
+        "{report}"
+    );
+    assert!(report.contains("Self::sink"), "{report}");
     Ok(())
 }
 

@@ -65,11 +65,22 @@ impl Path {
         Some(Self { name, kind })
     }
 }
-pub fn events(body: &str, enabled: bool) -> Vec<Event<'static>> {
+/// The events of `body`, a page whose Rust paths `names` tells apart, or none
+/// for a page outside every crate.
+///
+/// Brackets around a plain word are ordinary text unless the word names an
+/// item: only a path or code is certainly meant as a link.
+pub fn events(
+    body: &str,
+    names: Option<&dyn Fn(&str) -> bool>,
+) -> Vec<Event<'static>> {
+    let enabled = names.is_some();
     let mut callback = |link: BrokenLink<'_>| {
-        (enabled &&
-            !body[link.span.clone()].starts_with("![") &&
-            Path::parse(&link.reference).is_some())
+        let reference = link.reference.as_ref();
+        (names.is_some_and(|names| {
+            reference.contains(['`', ':', '@', '(', '!']) || names(reference)
+        }) && !body[link.span.clone()].starts_with("![") &&
+            Path::parse(reference).is_some())
         .then(|| {
             (
                 format!("rustdoc:{}", link.reference.trim_matches('`')).into(),
