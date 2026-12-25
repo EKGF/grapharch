@@ -15,6 +15,7 @@ use {
         NamedNode,
         NamedNodeRef,
         NamedOrBlankNode,
+        Quad,
         Term,
         TermRef,
     },
@@ -324,6 +325,33 @@ impl Dataset {
             ))
             .await?;
         Ok(rows.next().await?.is_some())
+    }
+
+    /// Whether `snapshot` shows a statement that `matches`, found in one pass
+    /// over the store; `None` when only SPARQL reaches the store.
+    pub(crate) async fn shows_any(
+        &self,
+        snapshot: &NamedNode,
+        matches: impl Fn(&Quad) -> bool + Send + 'static,
+    ) -> Result<Option<bool>> {
+        if self.point_reads == PointReads::Query {
+            return Ok(None);
+        }
+        let (snapshot, visibility) =
+            (snapshot.clone(), self.visibility.clone());
+        self.observe(move |store| {
+            for quad in store.quads_for_pattern(None, None, None, None) {
+                let quad = quad?;
+                if let GraphName::NamedNode(physical) = &quad.graph_name &&
+                    matches(&quad) &&
+                    visibility.shows(store, &snapshot, physical)?
+                {
+                    return Ok(Some(true));
+                }
+            }
+            Ok(Some(false))
+        })
+        .await
     }
 
     /// Run `read` on the embedded indexes; `None` when only SPARQL reaches

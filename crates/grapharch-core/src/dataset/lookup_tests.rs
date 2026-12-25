@@ -146,3 +146,41 @@ async fn a_snapshot_is_pinned_again_only_after_a_write() -> Result<()> {
     assert_eq!(dataset.snapshot().await?, first);
     Ok(())
 }
+
+#[tokio::test]
+async fn only_an_undeclared_term_that_is_shown_is_rejected() -> Result<()> {
+    let dataset = Dataset::memory()?;
+    let state = async |revision: &str, predicate: &str| -> Result<_> {
+        let attempt = dataset
+            .begin_stage(
+                PROJECT,
+                "urn:test:collector",
+                "model.ttl",
+                revision,
+                Stage::Collect,
+            )
+            .await?;
+        attempt
+            .push(vec![Quad::new(
+                node("subject"),
+                term(predicate),
+                node("value"),
+                node("graph"),
+            )])
+            .await?;
+        attempt.complete().await?;
+        Ok(crate::view::RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for(PROJECT).await?,
+        ))
+    };
+    let mistaken = state("one", "noSuchTerm").await?;
+    let corrected = state("two", "subject").await?;
+    let error = mistaken.require_declared_terms().await.unwrap_err();
+    let error = error.to_string();
+    assert!(
+        error.contains("model.ttl use ga:noSuchTerm"),
+        "{error}"
+    );
+    corrected.require_declared_terms().await
+}
