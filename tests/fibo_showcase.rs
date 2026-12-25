@@ -62,6 +62,10 @@ async fn fibo_be_inventory_is_complete_pinned_and_does_not_collect_other_domains
         copied.iter().collect::<std::collections::BTreeSet<_>>(),
         urls
     );
+    // Not every document carries the notice the MIT license requires.
+    let license = tokio::fs::read_to_string(root.join("LICENSE")).await?;
+    assert!(license.contains("Enterprise Data Management Council"));
+    assert!(license.contains("Permission is hereby granted"));
     let definitions =
         tokio::fs::read_to_string("examples/fibo-be/project.ttl").await?;
     assert_eq!(

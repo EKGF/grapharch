@@ -31,7 +31,9 @@ Every `ga:rdfDocument` IRI in `showcase.ttl` names the immutable Git commit. The
 retains each original source URL and content digest alongside its assertions.
 The original MIT notices, copyright holders and years
 embedded in the ontologies remain in the documentation graph and publication.
-See the pinned [upstream license](https://github.com/edmcouncil/fibo/blob/33a92cd34285d532c158da97bb42add089f135d3/LICENSE).
+Eight of the module metadata files carry no notice of their own, so
+[`sources/LICENSE`](sources/LICENSE) is upstream's MIT license from the
+[pinned commit](https://github.com/edmcouncil/fibo/blob/33a92cd34285d532c158da97bb42add089f135d3/LICENSE).
 
 This is an unofficial GraphArch documentation preview, not an EDM Council or OMG
 approved replacement specification.
