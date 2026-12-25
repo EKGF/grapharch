@@ -291,6 +291,9 @@ impl PageWriter<'_> {
         } else {
             heading
         };
+        if let Some(pages) = catalog.section_pages(id, &prefix) {
+            content.html.push_str(&pages);
+        }
         let panels = project::panels(plan, id).await?;
         let presentation = project::Presentation::read(plan, id).await?;
         for anchor in

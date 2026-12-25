@@ -376,6 +376,23 @@ pub async fn write(
     .write(plan, stage, &catalog, &header)
     .await?;
     files.push("provenance.html".into());
+    if let Some(body) = catalog.top_pages("./") {
+        let route = super::catalog::TOP_PAGES.route();
+        ensure!(
+            !files.contains(&route),
+            "authored page conflicts with the route {route}"
+        );
+        Report {
+            slug:             super::catalog::TOP_PAGES.slug,
+            title:            super::catalog::TOP_PAGES.title,
+            body:             body.as_bytes(),
+            navigation_owner: None,
+            breadcrumb_root:  None,
+        }
+        .write(plan, stage, &catalog, &header)
+        .await?;
+        files.push(route);
+    }
     pages.write_assets(&mut files).await?;
     async_fs_io::write_bytes(
         stage.join(grapharch_core::reference::RECORD_FILE),

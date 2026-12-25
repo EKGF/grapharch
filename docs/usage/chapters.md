@@ -33,6 +33,15 @@ section under its name, with that section's pages as a tree. The
 Documentation sidebar lists only Documentation pages. The Repository landing
 page lists its four topics with a short summary of each.
 
+Up to 512 Documentation pages, the sidebar of every Documentation page shows
+the whole tree. A larger website opens only the way to the current page: its
+siblings and the pages beneath it. Other folders are links that say how many
+pages are directly beneath them. Of more than 256 pages at one level the
+sidebar shows the 100 around the current page, after a link **All N** to the
+list of all of them: at the end of the folder's own page, or on
+`documentation-pages.html` for the top level. Search, **Previous** and **Next**
+cover every page.
+
 ## Sidebar headings
 
 Every sidebar renders through one shared component. A heading names a real

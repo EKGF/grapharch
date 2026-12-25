@@ -18,13 +18,19 @@ pub(super) struct Order {
 
 impl Order {
     fn of(catalog: &Catalog) -> Self {
-        let mut pages: Vec<_> = catalog
-            .pages
-            .values()
-            .filter(|page| {
-                page.listed() && !catalog.chapters.contains(page.id.as_str())
-            })
-            .collect();
+        Self::sorted(
+            catalog
+                .pages
+                .values()
+                .filter(|page| {
+                    page.listed() &&
+                        !catalog.chapters.contains(page.id.as_str())
+                })
+                .collect(),
+        )
+    }
+
+    pub(super) fn sorted(mut pages: Vec<&Page>) -> Self {
         pages.sort_by(|a, b| {
             (a.order, &a.title, &a.id).cmp(&(b.order, &b.title, &b.id))
         });
@@ -49,24 +55,22 @@ impl Order {
         }
         order
     }
+
+    /// The pages directly below `parent`, or those at the top.
+    pub(super) fn beneath(&self, parent: Option<&str>) -> &[String] {
+        parent.map_or(self.top.as_slice(), |id| {
+            self.children.get(id).map_or(&[][..], Vec::as_slice)
+        })
+    }
+
+    pub(super) fn len(&self) -> usize { self.reading.len() }
 }
 
 impl Catalog {
     /// The order of a catalog that is complete: pages are only written when
     /// nothing changes their places any more.
-    fn order(&self) -> &Order { self.order.get_or_init(|| Order::of(self)) }
-
-    /// The listed pages directly below `parent`, or those at the top.
-    pub(super) fn ordered(&self, parent: Option<&NamedNode>) -> Vec<&Page> {
-        let order = self.order();
-        parent
-            .map_or(Some(&order.top), |id| {
-                order.children.get(id.as_str())
-            })
-            .into_iter()
-            .flatten()
-            .map(|id| &self.pages[id])
-            .collect()
+    pub(super) fn order(&self) -> &Order {
+        self.order.get_or_init(|| Order::of(self))
     }
 
     /// The pages read before and after `id`.
