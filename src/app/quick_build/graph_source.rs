@@ -6,8 +6,12 @@ use {
     async_trait::async_trait,
     grapharch_collectors_owl::OwlFile,
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, SourceIdentity, writer::ContributionStream},
-    std::path::PathBuf,
+    grapharch_core::{
+        Collector,
+        SourceIdentity,
+        source_file::SourceFile,
+        writer::ContributionStream,
+    },
 };
 
 /// One discovered graph source.
@@ -22,12 +26,12 @@ impl GraphSource {
     pub(super) async fn new(
         project: &str,
         collector: &str,
-        path: PathBuf,
+        file: SourceFile,
     ) -> Result<Self> {
-        Ok(if OwlFile::reads(&path).await? {
-            Self::Owl(OwlFile::new(project, collector, path)?)
+        Ok(if OwlFile::reads(file.path()).await? {
+            Self::Owl(OwlFile::new(project, collector, file)?)
         } else {
-            Self::Rdf(RdfFile::new(project, collector, path)?)
+            Self::Rdf(RdfFile::new(project, collector, file)?)
         })
     }
 

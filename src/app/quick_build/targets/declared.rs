@@ -8,6 +8,7 @@ use {
         dataset::Dataset,
         definitions::Renderer,
         namespace::term,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -113,8 +114,9 @@ pub(in crate::app::quick_build) struct DeclaredTargets {
 }
 
 impl DeclaredTargets {
-    /// Read `definitions` in isolation.
+    /// Read `definitions`, of the source tree `root`, in isolation.
     pub(in crate::app::quick_build) async fn read(
+        root: &Path,
         definitions: &Path,
     ) -> Result<Self> {
         let dataset = Dataset::memory()?;
@@ -123,7 +125,7 @@ impl DeclaredTargets {
         let result = RdfFile::new(
             "urn:grapharch:configuration-inspection",
             "urn:grapharch:configuration-inspection",
-            definitions.to_owned(),
+            SourceRoot::enclosing(root).await?.file(definitions),
         )?
         .collect(&writer)
         .await;

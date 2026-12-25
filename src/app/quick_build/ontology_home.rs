@@ -5,11 +5,11 @@ use {
     super::ontology_summary::{declared_date, licenses, version_iri},
     anyhow::Result,
     grapharch_core::{
+        source_file::SourceFile,
         stable_route::{OntologySlug, PdfRoute, SPECIFICATIONS},
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
-    std::path::PathBuf,
 };
 
 /// The status every generated specification of a discovered ontology shows:
@@ -18,8 +18,7 @@ pub(super) const PUBLICATION_STATUS: &str = "Generated preview";
 
 /// One discovered ontology and its page.
 pub(super) struct OntologyHome {
-    /// The source file, absolute.
-    pub(super) path:        PathBuf,
+    pub(super) file:        SourceFile,
     /// The source file, relative to the repository root.
     pub(super) relative:    String,
     /// The file's collector, whose snapshot `view` reads.
@@ -63,8 +62,7 @@ impl Republished {
 /// One file page of Data, as written.
 #[derive(Clone)]
 pub(super) struct WrittenPage {
-    /// The source file, absolute.
-    pub(super) path:     PathBuf,
+    pub(super) file:     SourceFile,
     /// The source file, relative to the repository root.
     pub(super) relative: String,
     /// The file's collector, whose snapshot `view` reads.

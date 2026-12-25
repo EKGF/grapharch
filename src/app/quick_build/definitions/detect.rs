@@ -7,6 +7,7 @@ use {
         MAX_RDF_BYTES,
         namespace::{RDF_TYPE, term},
         rdf_codec::{Head, QuadReader, ReadBounds, SourceSyntax},
+        source_file::{SourceFile, SourceRoot},
         source_walk::SiteDefinitions,
     },
     oxrdf::{NamedNode, Term},
@@ -33,7 +34,7 @@ const DEFINITION_CLASSES: [&str; 9] = [
 /// One RDF file that configures a publication.
 #[derive(Clone, Debug)]
 pub(in crate::app::quick_build) struct DefinitionFile {
-    pub(in crate::app::quick_build) path:     PathBuf,
+    pub(in crate::app::quick_build) file:     SourceFile,
     /// The path relative to the source root, with `/` separators.
     pub(in crate::app::quick_build) relative: String,
     /// The `ga:Project` resources the file declares.
@@ -55,18 +56,16 @@ impl DefinitionFiles {
         root: &Path,
         files: &[PathBuf],
     ) -> Result<Self> {
+        let names = SourceRoot::enclosing(root).await?;
         let mut found = Vec::new();
         for path in files
             .iter()
             .filter(|path| super::super::discover::rdf(path))
         {
-            if let Some(projects) = declared(path).await? {
+            let file = names.file(path);
+            if let Some(projects) = declared(&file).await? {
                 let relative = grapharch_core::page::source_path(root, path)?;
-                found.push(DefinitionFile {
-                    path: path.clone(),
-                    relative,
-                    projects,
-                });
+                found.push(DefinitionFile { file, relative, projects });
             }
         }
         Ok(Self(found))
@@ -81,7 +80,7 @@ impl DefinitionFiles {
     /// Whether `path` is a definitions file, which is configuration, never
     /// a data artefact or page.
     pub(in crate::app::quick_build) fn contains(&self, path: &Path) -> bool {
-        self.0.iter().any(|file| file.path == path)
+        self.0.iter().any(|file| file.file.path() == path)
     }
 }
 
@@ -91,16 +90,15 @@ pub(in crate::app::quick_build) struct PublicationDefinitions;
 #[async_trait]
 impl SiteDefinitions for PublicationDefinitions {
     async fn contains(&self, path: &Path) -> Result<bool> {
-        Ok(
-            super::super::discover::rdf(path) &&
-                declared(path).await?.is_some(),
-        )
+        Ok(super::super::discover::rdf(path) &&
+            declared(&path.to_owned().into()).await?.is_some())
     }
 }
 
-/// The projects the RDF file at `path` declares, or `None` when it
-/// configures nothing.
-async fn declared(path: &Path) -> Result<Option<BTreeSet<NamedNode>>> {
+/// The projects the RDF file `file` declares, or `None` when it configures
+/// nothing.
+async fn declared(file: &SourceFile) -> Result<Option<BTreeSet<NamedNode>>> {
+    let path = file.path();
     // Too large to configure anything; as content it is reported with an
     // rdf-file-too-large issue.
     if async_fs_io::metadata(path).await?.len() > MAX_RDF_BYTES {
@@ -114,15 +112,16 @@ async fn declared(path: &Path) -> Result<Option<BTreeSet<NamedNode>>> {
         "RDF file exceeds the byte budget: {}",
         path.display()
     );
-    scan(path, &bytes).await
+    scan(file, &bytes).await
 }
 
 /// The projects a definitions file declares, or `None` for a file that
 /// configures nothing.
 async fn scan(
-    path: &Path,
+    file: &SourceFile,
     bytes: &[u8],
 ) -> Result<Option<BTreeSet<NamedNode>>> {
+    let path = file.path();
     let format = match SourceSyntax::detect(path, &Head::from_bytes(bytes)) {
         Some(SourceSyntax::Rdf(format)) => format,
         // Publication definitions are RDF; an OWL document configures
@@ -130,9 +129,7 @@ async fn scan(
         Some(SourceSyntax::Owl(_)) => return Ok(None),
         None => anyhow::bail!("unsupported RDF format: {}", path.display()),
     };
-    let base = url::Url::from_file_path(path).map_err(|_| {
-        anyhow::anyhow!("invalid RDF file path {}", path.display())
-    })?;
+    let base = file.base()?;
     let classes: Vec<Term> = DEFINITION_CLASSES
         .iter()
         .map(|class| term(class).into())

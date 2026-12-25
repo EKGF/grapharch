@@ -18,7 +18,7 @@ const EVIDENCE: &str = r#"
 @prefix schema: <https://schema.org/> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix foaf: <http://xmlns.com/foaf/0.1/> .
-<urn:repo> a schema:SoftwareSourceCode ; schema:codeRepository <https://github.com/example/ontology> ; prov:hadMember <urn:commit:tip> ; schema:version "v1.1-preview" .
+<urn:repo> a schema:SoftwareSourceCode ; dct:identifier "https://github.com/example/ontology" ; schema:codeRepository <https://github.com/example/ontology> ; prov:hadMember <urn:commit:tip> ; schema:version "v1.1-preview" .
 <urn:commit:tip> a prov:Entity ; dct:identifier "0123456789abcdef0123456789abcdef01234567" ; prov:wasDerivedFrom <urn:repo> ; prov:wasRevisionOf <urn:commit:previous> ; prov:generatedAtTime "2026-10-30T10:20:30Z" ; dct:created "2026-10-30T09:15:00Z" ; prov:qualifiedAttribution <urn:attribution:tip>, <urn:attribution:tip-author> .
 <urn:attribution:tip> prov:agent <urn:person:forge> ; prov:hadRole <urn:grapharch:git-role:committer> .
 <urn:attribution:tip-author> prov:agent <urn:person:tip> ; prov:hadRole <urn:grapharch:git-role:author> .
@@ -248,7 +248,7 @@ async fn retain_provenance_review_document() -> Result<()> {
 #[tokio::test]
 async fn provenance_follows_quality_and_preserves_explicit_operator_and_local_state()
 -> Result<()> {
-    let evidence = format!("{EVIDENCE}\n<urn:repo> <http://www.w3.org/ns/prov#atLocation> <file:///example/local-clone/> .\n{OPERATOR}\n<urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"First\"@en, \"Second\"@en .");
+    let evidence = format!("{EVIDENCE}\n<urn:working-tree> <http://www.w3.org/ns/prov#specializationOf> <urn:repo> .\n{OPERATOR}\n<urn:specification:subject> <http://www.w3.org/2000/01/rdf-schema#label> \"First\"@en, \"Second\"@en .");
     let (_, html) = render("SpecificationRenderer", &evidence).await?;
     let document = scraper::Html::parse_document(&html);
     let provenance = document
@@ -283,7 +283,7 @@ async fn provenance_follows_quality_and_preserves_explicit_operator_and_local_st
 #[tokio::test]
 async fn tag_names_are_specific_to_the_repository_even_for_the_same_commit()
 -> Result<()> {
-    let evidence = format!("{}\n<urn:repo> <https://schema.org/version> \"source-one\" .\n<urn:second-repo> a <https://schema.org/SoftwareSourceCode> ; <https://schema.org/codeRepository> <https://github.com/example/second-source> ; <http://www.w3.org/ns/prov#hadMember> <urn:commit:tip> ; <https://schema.org/version> \"source-two\" .", EVIDENCE.replace(" ; schema:version \"v1.1-preview\"", ""));
+    let evidence = format!("{}\n<urn:repo> <https://schema.org/version> \"source-one\" .\n<urn:second-repo> a <https://schema.org/SoftwareSourceCode> ; <http://purl.org/dc/terms/identifier> \"https://github.com/example/second-source\" ; <https://schema.org/codeRepository> <https://github.com/example/second-source> ; <http://www.w3.org/ns/prov#hadMember> <urn:commit:tip> ; <https://schema.org/version> \"source-two\" .", EVIDENCE.replace(" ; schema:version \"v1.1-preview\"", ""));
     let (_, html) = render("SpecificationRenderer", &evidence).await?;
     let document = scraper::Html::parse_document(&html);
     let sources = document

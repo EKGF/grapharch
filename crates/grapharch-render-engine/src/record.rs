@@ -5,6 +5,7 @@ use {
     grapharch_core::{
         diagnostics::{Diagnostic, Severity},
         namespace::{RDF_TYPE, term},
+        source_file::SourceRoot,
     },
     oxrdf::{Literal, NamedNode, Quad, Term},
     std::path::Path,
@@ -14,14 +15,10 @@ const GRAPH: &str = "urn:grapharch:publications";
 
 pub async fn begin(
     plan: &JobSubject,
-    directory: &Path,
     job: &str,
     policy: grapharch_core::build_policy::BuildPolicy,
 ) -> Result<()> {
     let id = NamedNode::new(format!("urn:grapharch:publication:{job}"))?;
-    let directory = url::Url::from_directory_path(directory).map_err(|_| {
-        anyhow::anyhow!("publication directory is not an absolute file URL")
-    })?;
     // bounded: fixed publication provenance, without copying source assertions.
     let fields: [(NamedNode, Term); 10] = [
         (
@@ -45,7 +42,7 @@ pub async fn begin(
         ),
         (
             term("artifactDirectory"),
-            NamedNode::new(directory.as_str())?.into(),
+            Literal::new_simple_literal(plan.directory()).into(),
         ),
         (term("renderer"), plan.renderer.iri().into()),
         (
@@ -74,14 +71,15 @@ pub async fn begin(
         .await
 }
 
-/// Record a job's outcome and return it, keeping the render error when
-/// recording fails too.
+/// Record the outcome of a job that publishes beneath `root` and return it,
+/// keeping the render error when recording fails too.
 pub async fn conclude(
     plan: &JobSubject,
+    root: &Path,
     job: &str,
     result: Result<PublishOutcome>,
 ) -> Result<PublishOutcome> {
-    if let Err(error) = finish(plan, job, &result).await {
+    if let Err(error) = finish(plan, root, job, &result).await {
         let context = match &result {
             Ok(PublishOutcome::Published(_)) => {
                 "artifacts were promoted, but publication recording failed"
@@ -104,6 +102,7 @@ pub async fn conclude(
 
 async fn finish(
     plan: &JobSubject,
+    root: &Path,
     job: &str,
     result: &Result<PublishOutcome>,
 ) -> Result<()> {
@@ -139,7 +138,12 @@ async fn finish(
             vec![Diagnostic::new(
                 Severity::Error,
                 "publication-failed",
-                format!("{error:#}"),
+                SourceRoot::at(
+                    &async_fs_io::canonicalize(root)
+                        .await
+                        .unwrap_or_else(|_| root.to_owned()),
+                )
+                .relative(&format!("{error:#}")),
                 "",
             )]
         },
@@ -216,35 +220,32 @@ async fn finish(
                         grapharch_core::dataset::identity("book-artifact", &[
                             job, &book.plan, route,
                         ]);
-                    let location = url::Url::from_file_path(
-                        publication.directory.join(route),
-                    )
-                    .map_err(|_| {
-                        anyhow::anyhow!("invalid book artifact location")
-                    })?;
-                    for (s, p, o) in [
+                    let artifact_facts: [(NamedNode, NamedNode, Term); 3] = [
                         (
                             operation.clone(),
                             NamedNode::new_unchecked(
                                 "http://www.w3.org/ns/prov#generated",
                             ),
-                            artifact.clone(),
+                            artifact.clone().into(),
                         ),
                         (
                             artifact.clone(),
                             NamedNode::new_unchecked(RDF_TYPE),
                             NamedNode::new_unchecked(
                                 "http://www.w3.org/ns/prov#Entity",
-                            ),
+                            )
+                            .into(),
                         ),
                         (
                             artifact.clone(),
                             NamedNode::new_unchecked(
                                 "http://www.w3.org/ns/prov#atLocation",
                             ),
-                            NamedNode::new(location.as_str())?,
+                            Literal::new_simple_literal(plan.located(route))
+                                .into(),
                         ),
-                    ] {
+                    ];
+                    for (s, p, o) in artifact_facts {
                         quads.push(Quad::new(
                             s,
                             p,

@@ -11,6 +11,7 @@ use {
         dataset::{Dataset, identity},
         resolved_plan::ResolvedPlan,
     },
+    oxrdf::NamedNode,
     std::{
         path::{Path, PathBuf},
         sync::Arc,
@@ -80,10 +81,11 @@ pub async fn configured(
         gix::hash::ObjectId::from_hex(source.commit.as_bytes()).is_ok(),
         "MkDocs showcase requires an immutable Git commit"
     );
-    let source_id =
+    let source_id = NamedNode::new(
         git::documentation_source(&source.repository, &source.configuration)
-            .await?;
-    let project = MkDocs::project_for_source(&source_id)?;
+            .await?,
+    )?;
+    let project = MkDocs::project_for_source(&source_id);
     let repository = Arc::new(
         git::remote_documentation(
             &source.repository,
@@ -103,9 +105,7 @@ pub async fn configured(
         .await?;
     let root = async_fs_io::canonicalize(tree.path()).await?;
     let config_path = root.join(&source.configuration);
-    let importer = MkDocs::new(&root, &config_path)
-        .await?
-        .with_source_identity(&source_id)?;
+    let importer = MkDocs::new(&root, &config_path, source_id).await?;
     let target = importer.target.clone();
     let license_blob = repository.blob(&source.license).await?;
     let configuration_blob = repository.blob(&source.configuration).await?;

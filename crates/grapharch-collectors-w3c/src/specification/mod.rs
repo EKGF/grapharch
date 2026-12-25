@@ -11,11 +11,11 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
-    std::path::PathBuf,
     tokio::io::AsyncReadExt,
     url::Url,
 };
@@ -30,7 +30,7 @@ impl W3cSpecificationFile {
     pub fn new(
         project: &str,
         collector: &str,
-        path: PathBuf,
+        file: impl Into<SourceFile>,
         url: &str,
     ) -> Result<Self> {
         let url = Url::parse(url)?;
@@ -42,7 +42,7 @@ impl W3cSpecificationFile {
              without a fragment"
         );
         Ok(Self {
-            input: FileInput::new(project, collector, path)?,
+            input: FileInput::new(project, collector, file)?,
             url,
         })
     }
@@ -65,7 +65,7 @@ impl Collector for W3cSpecificationFile {
     fn identity(&self) -> Result<SourceIdentity<'_>> { self.input.identity() }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let mut file = async_fs_io::AsyncFile::open(&self.input.path)
+        let mut file = async_fs_io::AsyncFile::open(self.input.path())
             .await?
             .take(2 * 1024 * 1024 + 1);
         let mut bytes = Vec::new();
@@ -90,7 +90,7 @@ impl Collector for W3cSpecificationFile {
         let contribution = identity("contribution", &[
             project.as_str(),
             collector.as_str(),
-            self.input.source()?,
+            self.input.source(),
         ]);
         let target = self.target_id();
         let profile = self.id("profile", "publication");
@@ -142,7 +142,7 @@ impl Collector for W3cSpecificationFile {
             (
                 collector.clone(),
                 "source",
-                lit(self.input.source()?),
+                lit(self.input.source()),
             ),
             (
                 contribution.clone(),
@@ -162,7 +162,7 @@ impl Collector for W3cSpecificationFile {
             (
                 contribution.clone(),
                 "source",
-                lit(self.input.source()?),
+                lit(self.input.source()),
             ),
             (contribution.clone(), "revision", lit(&revision)),
             (scope.clone(), "type", term("Scope").into()),

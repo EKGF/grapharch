@@ -31,23 +31,25 @@ pub struct MdBook {
     pub target:  NamedNode,
     root:        PathBuf,
     path:        PathBuf,
-    source:      String,
+    source:      NamedNode,
 }
 
 impl MdBook {
-    pub async fn new(root: &Path, path: &Path) -> Result<Self> {
+    /// Import the book at `path`, whose identity is `source` wherever it is
+    /// read.
+    pub async fn new(
+        root: &Path,
+        path: &Path,
+        source: NamedNode,
+    ) -> Result<Self> {
         ensure!(
             async_fs_io::symlink_metadata(path).await?.is_file(),
             "book.toml must be a regular file"
         );
-        let source = url::Url::from_file_path(path)
-            .map_err(|_| anyhow::anyhow!("invalid book.toml path"))?
-            .to_string();
-        let project = identity("mdbook-project", &[&source]);
-        let target = identity("mdbook-target", &[project.as_str()]);
+        let project = identity("mdbook-project", &[source.as_str()]);
         Ok(Self {
+            target: identity("mdbook-target", &[project.as_str()]),
             project,
-            target,
             root: root.to_owned(),
             path: path.to_owned(),
             source,
@@ -83,7 +85,7 @@ impl MdBook {
         let message = warning.to_string();
         eprintln!("mdBook import: {message}");
         let diagnostic = identity("mdbook-import-diagnostic", &[
-            &self.source,
+            self.source.as_str(),
             &message,
         ]);
         let issue = Diagnostic::new(
@@ -105,7 +107,7 @@ impl Collector for MdBook {
         Ok(SourceIdentity {
             project:   self.project.as_str(),
             processor: "urn:grapharch:mdbook-configuration",
-            source:    &self.source,
+            source:    self.source.as_str(),
         })
     }
 
@@ -130,7 +132,7 @@ impl Collector for MdBook {
         let summary = Summary::parse(&outline)?;
         let profile = identity("mdbook-profile", &[self.project.as_str()]);
         let scope = identity("mdbook-scope", &[self.project.as_str()]);
-        let source = NamedNode::new(&self.source)?;
+        let source = self.source.clone();
         let renderer = grapharch_core::definitions::Renderer::Website.iri();
         for quad in [
             q(&self.project, "type", term("Project")),

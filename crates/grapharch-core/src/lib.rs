@@ -74,6 +74,7 @@ pub mod scope_inclusion;
 pub(crate) mod shacl_class_view;
 pub mod site_issue;
 pub mod source_discovery;
+pub mod source_file;
 pub mod source_format;
 pub mod source_link;
 pub mod source_walk;

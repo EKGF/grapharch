@@ -1,7 +1,12 @@
 use {
     grapharch_collectors_markdown::{MarkdownFile, SparqlFile},
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        source_file::SourceRoot,
+        writer::GraphWriter,
+    },
     oxigraph::model::{GraphName, Literal, NamedNode, Quad},
 };
 
@@ -258,33 +263,42 @@ async fn blank_node_identity_is_isolated_by_project() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[cfg(unix)]
 #[tokio::test]
-async fn rdf_base_iri_is_part_of_the_source_revision() -> anyhow::Result<()> {
+async fn rdf_resolves_relative_references_the_same_in_every_checkout()
+-> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
-    let first = dir.path().join("first.ttl");
-    let second = dir.path().join("second.ttl");
-    let link = dir.path().join("source.ttl");
-    for path in [&first, &second] {
-        async_fs_io::write_bytes(
-            path,
-            ("<#subject> <urn:predicate> <#object> .").as_ref(),
-        )
-        .await?;
-    }
-    tokio::fs::symlink(&first, &link).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
-    let collector = RdfFile::new("urn:project", "urn:collector", link.clone())?;
-    collector.collect(&writer).await?;
-    let before = dataset.snapshot().await?;
-    async_fs_io::remove_file(&link).await?;
-    tokio::fs::symlink(&second, &link).await?;
-    collector.collect(&writer).await?;
-    assert_ne!(before, dataset.snapshot().await?);
+    let mut snapshots = Vec::new();
+    for checkout in ["first", "second"] {
+        let root = dir.path().join(checkout);
+        let path = root.join("vocabulary").join("source.ttl");
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::write(&path, "<#subject> <urn:predicate> <#object> .")?;
+        RdfFile::new(
+            "urn:project",
+            "urn:collector",
+            SourceRoot::enclosing(&root).await?.file(path),
+        )?
+        .collect(&writer)
+        .await?;
+        snapshots.push(dataset.snapshot().await?);
+    }
+    assert_eq!(snapshots[0], snapshots[1]);
     assert_eq!(dataset.active_count().await?, 1);
     drop(writer);
     worker.await??;
+    let mut rows = dataset
+        .select(
+            "SELECT ?subject WHERE {GRAPH ?g {?subject <urn:predicate> \
+             ?object}}"
+                .into(),
+        )
+        .await?;
+    assert_eq!(
+        rows.next().await?.unwrap()["subject"].to_string(),
+        "<grapharch-source:/vocabulary/source.ttl#subject>"
+    );
     Ok(())
 }
 

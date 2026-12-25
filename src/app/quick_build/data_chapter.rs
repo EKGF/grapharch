@@ -22,6 +22,7 @@ use {
         dataset::{Dataset, identity},
         namespace::term,
         site_issue::SiteIssue,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -74,6 +75,7 @@ impl DataSources {
         }
         let (use_cases, mut inventory) = UseCaseFiles::split(&Inventory {
             root: root.to_owned(),
+            names: SourceRoot::enclosing(root).await?,
             files,
             mkdocs: None,
             mdbook: None,
@@ -112,16 +114,14 @@ impl DataSources {
         let configured =
             ConfiguredSpecifications::from_view(dataset, view, project).await?;
         // bounded: the discovery source budget, two collectors per file.
-        let mut work = self
-            .use_cases
-            .collectors(&self.inventory.root, project)
-            .await?;
+        let mut work =
+            self.use_cases.collectors(&self.inventory, project).await?;
         for path in &self.inventory.files {
             if let Some(data) =
                 grapharch_collectors_data::data_file::DataFile::new(
                     project,
                     &self.inventory.root,
-                    path,
+                    self.inventory.names.file(path),
                 )?
             {
                 work.push(Arc::new(data));
@@ -137,7 +137,7 @@ impl DataSources {
                 GraphSource::new(
                     project.as_str(),
                     collector.as_str(),
-                    path.clone(),
+                    self.inventory.names.file(path),
                 )
                 .await?
                 .retaining_text(),
@@ -201,7 +201,7 @@ impl Ontologies {
                     home.members
                         .iter()
                         .filter(|member| !member.declares)
-                        .map(|member| member.path.clone())
+                        .map(|member| member.file.path().to_owned())
                         .collect(),
                 )
             })

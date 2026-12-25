@@ -30,14 +30,16 @@ impl<'a> RetainedText<'a> {
         base: &str,
         content: bool,
     ) -> Result<()> {
-        let bytes =
-            async_fs_io::read_bounded(&self.input.path, MAX_RDF_BYTES as usize)
-                .await?;
+        let bytes = async_fs_io::read_bounded(
+            self.input.path(),
+            MAX_RDF_BYTES as usize,
+        )
+        .await?;
         ensure!(
             bytes.len() as u64 <= MAX_RDF_BYTES &&
                 hex::encode(Sha256::digest(&bytes)) == self.digest,
             "{} changed during collection",
-            self.input.path.display()
+            self.input.source()
         );
         let text = match String::from_utf8(bytes) {
             Ok(text) => text,

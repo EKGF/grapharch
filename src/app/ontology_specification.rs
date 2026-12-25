@@ -10,6 +10,7 @@ use {
         dataset::{Dataset, identity},
         documentor::Documentor,
         namespace::term,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -129,8 +130,9 @@ async fn build(
         "ontologySource escapes documentation root"
     );
     let collector = identity("ontology-source", &[project, target.as_str()]);
+    let names = SourceRoot::enclosing(root).await?;
     for path in std::iter::once(&path).chain(members) {
-        RdfFile::new(project, collector.as_str(), path.clone())?
+        RdfFile::new(project, collector.as_str(), names.file(path))?
             .collect(writer)
             .await?;
     }

@@ -10,6 +10,7 @@ use {
         Collector,
         dataset::Dataset,
         namespace::term,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -42,7 +43,7 @@ impl ConfigurationFile {
         let result = RdfFile::new(
             "urn:grapharch:configuration-inspection",
             "urn:grapharch:configuration-inspection",
-            self.0.clone(),
+            SourceRoot::enclosing(root).await?.file(&self.0),
         )?
         .collect(&writer)
         .await;

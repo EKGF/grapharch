@@ -2640,6 +2640,7 @@ dependencies = [
  "clap-verbosity-flag",
  "const_format",
  "core-foundation",
+ "flate2",
  "futures",
  "gix",
  "grapharch-collector-support",

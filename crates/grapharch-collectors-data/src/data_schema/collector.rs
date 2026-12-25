@@ -8,11 +8,12 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
-    std::path::{Path, PathBuf},
+    std::path::Path,
     tokio::io::AsyncReadExt,
 };
 
@@ -24,7 +25,7 @@ const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 /// Collects one schema file; nothing is recorded when it declares no entity.
 pub struct SchemaFile {
     project:  NamedNode,
-    path:     PathBuf,
+    file:     SourceFile,
     relative: String,
     language: SchemaLanguage,
 }
@@ -34,14 +35,14 @@ impl SchemaFile {
     pub fn new(
         project: &NamedNode,
         root: &Path,
-        path: &Path,
+        file: SourceFile,
     ) -> Result<Option<Self>> {
-        let relative = grapharch_core::page::source_path(root, path)?;
+        let relative = grapharch_core::page::source_path(root, file.path())?;
         Ok(
             SchemaLanguage::of(Path::new(&relative)).map(|language| {
                 Self {
                     project: project.clone(),
-                    path: path.to_owned(),
+                    file: file.clone(),
                     relative,
                     language,
                 }
@@ -53,18 +54,9 @@ impl SchemaFile {
         identity("data-schema", &[project.as_str(), relative])
     }
 
-    fn source(&self) -> Result<&str> {
-        self.path.to_str().with_context(|| {
-            format!(
-                "schema path is not UTF-8: {}",
-                self.path.display()
-            )
-        })
-    }
-
     /// The file's text, at most `MAX_SCHEMA_BYTES`, and whether it is cut.
     async fn text(&self) -> Result<(String, bool)> {
-        let file = async_fs_io::AsyncFile::open(&self.path).await?;
+        let file = async_fs_io::AsyncFile::open(self.file.path()).await?;
         let mut bytes = Vec::new(); // bounded: MAX_SCHEMA_BYTES + 1.
         file.take(MAX_SCHEMA_BYTES + 1)
             .read_to_end(&mut bytes)
@@ -119,7 +111,7 @@ impl Collector for SchemaFile {
         Ok(SourceIdentity {
             project:   self.project.as_str(),
             processor: PROCESSOR,
-            source:    self.source()?,
+            source:    self.file.name(),
         })
     }
 

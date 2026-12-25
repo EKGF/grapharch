@@ -9,12 +9,9 @@ pub async fn documentation_source(
     relative: &Path,
 ) -> Result<String> {
     validate_path(relative)?;
-    let origin = public_repository_url(repository)?.to_string();
-    Ok(identity("git-file", &[
-        &origin,
-        relative.to_str().context("Git path must be UTF-8")?,
-    ])
-    .into_string())
+    Ok(RepositoryOrigin::of(repository)?
+        .file(relative.to_str().context("Git path must be UTF-8")?)
+        .into_string())
 }
 
 /// Pin a documentation repository without pretending it is an RDF repository.

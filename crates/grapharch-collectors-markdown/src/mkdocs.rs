@@ -35,41 +35,33 @@ pub struct MkDocs {
     pub target:  NamedNode,
     root:        PathBuf,
     path:        PathBuf,
-    source:      String,
+    source:      NamedNode,
 }
 impl MkDocs {
-    /// Bind an immutable transport's logical source instead of its temporary
-    /// path.
-    pub fn with_source_identity(mut self, source: &str) -> Result<Self> {
-        self.project = Self::project_for_source(source)?;
-        self.source = source.to_owned();
-        self.target = identity("mkdocs-target", &[self.project.as_str()]);
-        Ok(self)
+    /// The project of the configuration that `source` identifies.
+    pub fn project_for_source(source: &NamedNode) -> NamedNode {
+        identity("mkdocs-project", &[source.as_str()])
     }
 
-    pub fn project_for_source(source: &str) -> Result<NamedNode> {
-        NamedNode::new(source)?;
-        Ok(identity("mkdocs-project", &[source]))
-    }
-
-    pub async fn new(root: &Path, path: &Path) -> Result<Self> {
+    /// Import the configuration at `path`, whose identity is `source`
+    /// wherever it is read.
+    pub async fn new(
+        root: &Path,
+        path: &Path,
+        source: NamedNode,
+    ) -> Result<Self> {
         ensure!(
             async_fs_io::symlink_metadata(path).await?.is_file(),
             "MkDocs configuration must be a regular file"
         );
-        let source = url::Url::from_file_path(path)
-            .map_err(|_| anyhow::anyhow!("invalid MkDocs source path"))?
-            .to_string();
-        let project = identity("mkdocs-project", &[&source]);
-        let target = identity("mkdocs-target", &[project.as_str()]);
-        Self {
+        let project = Self::project_for_source(&source);
+        Ok(Self {
+            target: identity("mkdocs-target", &[project.as_str()]),
             project,
-            target,
             root: root.to_owned(),
             path: path.to_owned(),
-            source: source.clone(),
-        }
-        .with_source_identity(&source)
+            source,
+        })
     }
 }
 #[async_trait]
@@ -78,7 +70,7 @@ impl Collector for MkDocs {
         Ok(SourceIdentity {
             project:   self.project.as_str(),
             processor: "urn:grapharch:mkdocs-configuration",
-            source:    &self.source,
+            source:    self.source.as_str(),
         })
     }
 
@@ -109,7 +101,7 @@ impl Collector for MkDocs {
         );
         let profile = identity("mkdocs-profile", &[self.project.as_str()]);
         let scope = identity("mkdocs-scope", &[self.project.as_str()]);
-        let source = NamedNode::new(&self.source)?;
+        let source = self.source.clone();
         for quad in [
             q(&self.project, "type", term("Project")),
             title(&self.project, &config.title),
@@ -314,7 +306,7 @@ impl Collector for MkDocs {
             let code = warning.code.as_str();
             let warning = warning.message;
             let diagnostic = identity("mkdocs-import-diagnostic", &[
-                &self.source,
+                self.source.as_str(),
                 &warning,
                 &body,
             ]);

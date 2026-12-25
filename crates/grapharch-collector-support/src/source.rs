@@ -1,10 +1,14 @@
 use {
     anyhow::{Context, Result, ensure},
     async_fs_io::AsyncFile as File,
-    grapharch_core::{dataset::identity, namespace::term},
+    grapharch_core::{
+        dataset::identity,
+        namespace::term,
+        source_file::SourceFile,
+    },
     oxrdf::{GraphName, Literal, NamedNode, Quad},
     sha2::{Digest, Sha256},
-    std::path::PathBuf,
+    std::path::Path,
     tokio::io::AsyncReadExt,
 };
 
@@ -17,21 +21,25 @@ pub use grapharch_core::MAX_RDF_BYTES;
 pub struct FileInput {
     pub project:   NamedNode,
     pub collector: NamedNode,
-    pub path:      PathBuf,
+    pub file:      SourceFile,
     supplied:      Option<(String, String)>,
     source_uri:    Option<String>,
     fragment:      Option<NamedNode>,
 }
 
 impl FileInput {
-    pub fn new(project: &str, collector: &str, path: PathBuf) -> Result<Self> {
+    pub fn new(
+        project: &str,
+        collector: &str,
+        file: impl Into<SourceFile>,
+    ) -> Result<Self> {
         Ok(Self {
-            project: NamedNode::new(project)?,
-            collector: NamedNode::new(collector)?,
-            path,
-            supplied: None,
+            project:    NamedNode::new(project)?,
+            collector:  NamedNode::new(collector)?,
+            file:       file.into().checked()?,
+            supplied:   None,
             source_uri: None,
-            fragment: None,
+            fragment:   None,
         })
     }
 
@@ -39,7 +47,7 @@ impl FileInput {
     pub fn generated(
         project: &str,
         collector: &str,
-        path: PathBuf,
+        file: impl Into<SourceFile>,
         source: String,
         fragment: NamedNode,
         body: String,
@@ -49,7 +57,7 @@ impl FileInput {
             body.len() <= grapharch_core::limits::PAGE_CONTENT_BYTES,
             "generated page exceeds byte budget"
         );
-        let mut input = Self::new(project, collector, path)?;
+        let mut input = Self::new(project, collector, file)?;
         input.supplied = Some((body, revision));
         input.source_uri = Some(source);
         input.fragment = Some(fragment);
@@ -59,7 +67,7 @@ impl FileInput {
     pub fn supplied(
         project: &str,
         collector: &str,
-        path: PathBuf,
+        file: impl Into<SourceFile>,
         source: String,
         fragment: NamedNode,
         body: String,
@@ -70,26 +78,25 @@ impl FileInput {
             "authored Git blob exceeds byte budget"
         );
         Self::generated(
-            project, collector, path, source, fragment, body, revision,
+            project, collector, file, source, fragment, body, revision,
         )
     }
 
-    pub fn source(&self) -> Result<&str> {
-        if let Some(source) = &self.source_uri {
-            return Ok(source);
-        }
-        self.path.to_str().ok_or_else(|| {
-            anyhow::anyhow!(
-                "source path is not UTF-8: {}",
-                self.path.display()
-            )
-        })
+    /// The identity of the source: its own IRI when it has one, else the
+    /// path of the file in its repository.
+    pub fn source(&self) -> &str {
+        self.source_uri
+            .as_deref()
+            .unwrap_or_else(|| self.file.name())
     }
+
+    /// Where the file is read. This path is never published.
+    pub fn path(&self) -> &Path { self.file.path() }
 
     /// The name of the file, as a reader recognizes it in a message.
     pub fn file_name(&self) -> String {
-        self.path.file_name().map_or_else(
-            || self.path.display().to_string(),
+        self.path().file_name().map_or_else(
+            || self.file.name().to_owned(),
             |name| name.to_string_lossy().into_owned(),
         )
     }
@@ -104,7 +111,7 @@ impl FileInput {
         Ok(grapharch_core::SourceIdentity {
             project:   self.project.as_str(),
             processor: self.collector.as_str(),
-            source:    self.source()?,
+            source:    self.source(),
         })
     }
 
@@ -124,11 +131,10 @@ impl FileInput {
         if let Some(fragment) = &self.fragment {
             return fragment.clone();
         }
-        let path = self.path.to_string_lossy();
         identity("fragment", &[
             self.project.as_str(),
             self.collector.as_str(),
-            self.source_uri.as_deref().unwrap_or(&path),
+            self.source(),
         ])
     }
 
@@ -137,7 +143,7 @@ impl FileInput {
             return Ok(supplied.clone());
         }
         let mut file =
-            File::open(&self.path).await?.take(MAX_AUTHORED_BYTES + 1);
+            File::open(self.path()).await?.take(MAX_AUTHORED_BYTES + 1);
         // bounded: a single authored fragment file, at most MAX_AUTHORED_BYTES
         // + 1.
         let mut bytes = Vec::new();
@@ -145,7 +151,7 @@ impl FileInput {
         ensure!(
             bytes.len() as u64 <= MAX_AUTHORED_BYTES,
             "{} exceeds authored file limit",
-            self.path.display()
+            self.file.name()
         );
         let revision = format!(
             "authored-v2:{}",
@@ -170,7 +176,7 @@ impl FileInput {
         let contribution = identity("contribution", &[
             self.project.as_str(),
             self.collector.as_str(),
-            self.source()?,
+            self.source(),
         ]);
         // bounded: fixed metadata plus one capped authored body literal.
         let mut quads = vec![
@@ -192,7 +198,7 @@ impl FileInput {
             self.quad(
                 &contribution,
                 "source",
-                Literal::new_simple_literal(self.source()?),
+                Literal::new_simple_literal(self.source()),
             ),
             self.quad(&contribution, "processor", self.collector.clone()),
             self.quad(
@@ -205,7 +211,7 @@ impl FileInput {
             identity("source-artifact", &[
                 self.project.as_str(),
                 self.collector.as_str(),
-                &self.path.to_string_lossy(),
+                self.file.name(),
             ])
         });
         quads.push(self.quad(&fragment, "subject", subject));

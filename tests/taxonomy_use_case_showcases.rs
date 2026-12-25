@@ -50,7 +50,8 @@ async fn dedicated_skos_and_use_case_gallery_examples_are_executable()
     report.ensure_success()?;
     assert_eq!(report.cases.len(), 2);
     for case in &report.cases {
-        assert!(case.dataset_archive.as_ref().unwrap().is_file());
+        let archive = case.dataset_archive.as_ref().unwrap();
+        assert!(output.path().join(archive).is_file());
     }
     let skos = tokio::fs::read_to_string(
         output

@@ -29,9 +29,11 @@ mod code;
 mod definitions;
 mod documentation;
 mod fetched;
+mod origin;
 pub use {
     definitions::{CommittedDefinitions, DEFINITIONS_PROVENANCE},
     documentation::{documentation_source, remote_documentation},
+    origin::RepositoryOrigin,
 };
 pub mod hints;
 mod provenance;
@@ -67,28 +69,39 @@ pub const CONTENT_PROVENANCE: &str = "urn:grapharch:git-provenance";
 struct Revision {
     /// Provenance processor; content and controlling definitions differ, so
     /// one origin observed at two commits keeps two contributions.
-    processor:      &'static str,
-    project:        String,
-    origin:         String,
-    commit:         String,
-    history:        Vec<provenance::Commit>,
-    tags:           Vec<String>,
-    local_location: Option<String>,
-    working_tree:   bool,
-    build_run:      Option<build_run::BuildRun>,
+    processor:    &'static str,
+    project:      String,
+    origin:       RepositoryOrigin,
+    /// Contribution source: a checkout and a fetched commit of one
+    /// repository are two observations.
+    source:       String,
+    commit:       String,
+    history:      Vec<provenance::Commit>,
+    tags:         Vec<String>,
+    working_tree: bool,
+    build_run:    Option<build_run::BuildRun>,
 }
 impl RepositoryScan {
     /// Project owning this scan's contributions.
     pub fn project(&self) -> &str { &self.revision.project }
 
-    /// Public, credential-free origin of the scanned repository.
-    pub fn origin(&self) -> &str { &self.revision.origin }
+    /// What a publication calls the scanned repository.
+    pub fn origin(&self) -> &RepositoryOrigin { &self.revision.origin }
+
+    /// Provenance of a clone that holds only the definitions of a
+    /// publication, beside a clone of the same repository that holds its
+    /// content.
+    pub fn definitions_provenance(&self) -> Arc<dyn Collector> {
+        let mut revision = self.revision.as_ref().clone();
+        revision.processor = DEFINITIONS_PROVENANCE;
+        Arc::new(revision)
+    }
 }
 
 impl Revision {
     fn read(
         project: &str,
-        origin: String,
+        origin: RepositoryOrigin,
         repository: &gix::Repository,
         commit: &gix::Commit<'_>,
         working_tree: bool,
@@ -96,6 +109,11 @@ impl Revision {
         Ok(Self {
             processor: CONTENT_PROVENANCE,
             project: project.into(),
+            source: if working_tree {
+                format!("{origin}#checkout")
+            } else {
+                origin.to_string()
+            },
             origin,
             commit: commit.id.to_string(),
             history: provenance::history(repository, commit)?,
@@ -104,7 +122,6 @@ impl Revision {
             } else {
                 Vec::new()
             },
-            local_location: None,
             working_tree,
             build_run: build_run::BuildRun::from_environment()?,
         })
@@ -127,17 +144,14 @@ pub async fn local_repository(
             repo.workdir() == Some(input.as_path()),
             "local repository must name the checkout root"
         );
-        let location = checkout_location(&input)?;
-        let origin = origin_url(&repo, &input)?;
-        let mut revision = Revision::read(
+        let origin = RepositoryOrigin::of_checkout(&repo, &input)?;
+        Revision::read(
             &project,
             origin,
             &repo,
             &repo.head_commit()?,
             true,
-        )?;
-        revision.local_location = Some(location);
-        Ok(revision)
+        )
     })
     .await??;
     Ok(RepositoryScan {
@@ -167,7 +181,7 @@ pub async fn local_commit(
             repo.workdir() == Some(input.as_path()),
             "local repository must name the checkout root"
         );
-        let origin = origin_url(&repo, &input)?;
+        let origin = RepositoryOrigin::of_checkout(&repo, &input)?;
         let commit = match &reference {
             None => repo.head_commit()?,
             Some(reference) => {
@@ -198,56 +212,6 @@ pub async fn local_commit(
         provenance: Arc::new(revision.clone()),
         revision: Arc::new(revision),
     })
-}
-
-fn checkout_location(root: &Path) -> Result<String> {
-    Ok(url::Url::from_directory_path(root)
-        .map_err(|_| anyhow::anyhow!("invalid checkout URL"))?
-        .to_string())
-}
-
-/// Public identity of a checkout: its sanitized `origin` fetch URL, else the
-/// checkout location itself.
-fn origin_url(repo: &gix::Repository, root: &Path) -> Result<String> {
-    let Some(remote) = repo.try_find_remote("origin") else {
-        return checkout_location(root);
-    };
-    let remote = remote?;
-    let url = remote
-        .url(gix::remote::Direction::Fetch)
-        .context("origin remote has no fetch URL")?;
-    let configured = url.to_string();
-    let public = if url.scheme == gix::url::Scheme::File &&
-        !configured.starts_with("file:")
-    {
-        let path =
-            lexically_normal(&root.join(std::str::from_utf8(&url.path)?));
-        public_repository_url(
-            path.to_str().context("local Git origin is not UTF-8")?,
-        )?
-    } else {
-        public_repository_url(&configured)?
-    };
-    Ok(public.to_string())
-}
-
-/// `path` with `.` and `..` resolved by its components alone, without
-/// reading the filesystem: a relative origin names its repository from the
-/// checkout, not through it.
-fn lexically_normal(path: &Path) -> PathBuf {
-    let mut normal = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {},
-            std::path::Component::ParentDir => {
-                if !normal.pop() {
-                    normal.push(component);
-                }
-            },
-            other => normal.push(other),
-        }
-    }
-    normal
 }
 
 /// Discover the enclosing clone while preserving non-Git directory sources.
@@ -429,30 +393,6 @@ fn observed_repository_url(
         .map_err(|_| anyhow::anyhow!("invalid observed repository URL"))
 }
 
-fn blob_url(repository: &str, commit: &str, path: &str) -> Result<String> {
-    let mut base = public_repository_url(repository)?;
-    if base.host_str() == Some("github.com") {
-        let path = base.path().to_owned();
-        base = url::Url::parse("https://raw.githubusercontent.com")?;
-        base.set_path(&path);
-    }
-    let root = base
-        .path()
-        .trim_end_matches('/')
-        .trim_end_matches(".git")
-        .to_owned();
-    base.set_path(&root);
-    {
-        let mut segments = base.path_segments_mut().map_err(|_| {
-            anyhow::anyhow!("repository must have a hierarchical URL")
-        })?;
-        segments.push(commit);
-        for part in path.split('/') {
-            segments.push(part);
-        }
-    }
-    Ok(base.into())
-}
 struct GitRdfFile {
     pub project:    String,
     pub processor:  String,
@@ -612,19 +552,6 @@ mod tests {
             public.to_file_path().unwrap().canonicalize()?,
             native
         );
-        Ok(())
-    }
-
-    #[test]
-    fn git_source_urls_support_scp_syntax_without_exposing_credentials()
-    -> anyhow::Result<()> {
-        assert_eq!(super::blob_url("git@github.com:EKGF/ekg-ontologies.git", "abc123", "folder/a b.ttl")?, "https://raw.githubusercontent.com/EKGF/ekg-ontologies/abc123/folder/a%20b.ttl");
-        let url = super::blob_url(
-            "https://secret:token@github.com/EKGF/ekg-ontologies.git",
-            "abc123",
-            "ontology.ttl",
-        )?;
-        assert!(!url.contains("secret") && !url.contains("token"));
         Ok(())
     }
 }

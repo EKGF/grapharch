@@ -9,9 +9,12 @@ use {
         profile::ProfileAudit,
         readme_summary::ReadmeSummary,
     },
-    grapharch_core::repository::{
-        forge::{ForgeRepository, GitRef},
-        package::{CodePackage, PackageVersion, SpdxExpression},
+    grapharch_core::{
+        repository::{
+            forge::{ForgeRepository, GitRef},
+            package::{CodePackage, PackageVersion, SpdxExpression},
+        },
+        source_file::SourceRoot,
     },
     url::Url,
 };
@@ -191,6 +194,13 @@ impl RepositoryFacts {
             return Some((tag, notes));
         }
         None
+    }
+
+    /// Name the files in the diagnostics relative to `root`.
+    pub(crate) fn name_within(&mut self, root: &SourceRoot) {
+        for diagnostic in &mut self.diagnostics {
+            diagnostic.message = root.relative(&diagnostic.message);
+        }
     }
 
     pub(crate) fn record(&mut self, code: DiagnosticCode, message: String) {

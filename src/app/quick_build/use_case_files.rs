@@ -32,6 +32,7 @@ impl UseCaseFiles {
             .collect();
         let rest = Inventory {
             root: inventory.root.clone(),
+            names: inventory.names.clone(),
             files,
             mkdocs: inventory.mkdocs.clone(),
             mdbook: inventory.mdbook.clone(),
@@ -50,19 +51,20 @@ impl UseCaseFiles {
     /// files' statements, each still credited to its own file.
     pub(super) async fn collectors(
         &self,
-        root: &Path,
+        inventory: &Inventory,
         project: &NamedNode,
     ) -> Result<Vec<Arc<dyn Collector>>> {
         let mut work = self.0.collectors(project)?;
         for path in self.0.rdf_files() {
-            let relative = grapharch_core::page::source_path(root, path)?;
+            let relative =
+                grapharch_core::page::source_path(&inventory.root, path)?;
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             work.push(Arc::new(
                 GraphSource::new(
                     project.as_str(),
                     collector.as_str(),
-                    path.to_owned(),
+                    inventory.names.file(path),
                 )
                 .await?
                 .content(),

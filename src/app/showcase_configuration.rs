@@ -8,6 +8,7 @@ use {
     grapharch_core::{
         namespace::{NAMESPACE, RDF_TYPE, term},
         rdf_codec::{RdfDocument, RdfSyntax},
+        source_file::SourceFile,
     },
     oxigraph::store::Store,
     oxrdf::{
@@ -67,9 +68,7 @@ impl ShowcaseConfiguration {
             "showcase configuration {} exceeds 64 KiB",
             path.display()
         );
-        let base = url::Url::from_file_path(&path).map_err(|()| {
-            anyhow::anyhow!("invalid showcase configuration path")
-        })?;
+        let base = SourceFile::in_repository(&path).await?.base()?;
         let store = Store::new()?;
         RdfDocument::new(&bytes, RdfSyntax::Turtle, base.as_str())
             .load(&store)

@@ -18,7 +18,7 @@ async fn generic_scopes_have_expected_members_and_exclusions()
     RdfFile::new(
         "urn:project:fixtures",
         "urn:collector:definitions",
-        "tests/fixtures/publication/projects.ttl".into(),
+        "tests/fixtures/publication/projects.ttl",
     )?
     .collect(&writer)
     .await?;

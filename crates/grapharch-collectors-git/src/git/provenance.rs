@@ -102,15 +102,12 @@ impl Collector for Revision {
         Ok(SourceIdentity {
             project:   &self.project,
             processor: self.processor,
-            source:    self.local_location.as_deref().unwrap_or(&self.origin),
+            source:    &self.source,
         })
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let repository = identity("git-repository", &[
-            &self.origin,
-            self.local_location.as_deref().unwrap_or(""),
-        ]);
+        let repository = identity("git-repository", &[&self.source]);
         for assertion in [
             quad(
                 repository.clone(),
@@ -120,12 +117,7 @@ impl Collector for Revision {
             quad(
                 repository.clone(),
                 &format!("{DCT}identifier"),
-                Literal::new_simple_literal(&self.origin),
-            )?,
-            quad(
-                repository.clone(),
-                "https://schema.org/codeRepository",
-                NamedNode::new(&self.origin)?,
+                Literal::new_simple_literal(self.origin.as_str()),
             )?,
             quad(
                 repository.clone(),
@@ -135,12 +127,12 @@ impl Collector for Revision {
         ] {
             stream.write(assertion).await?;
         }
-        if let Some(location) = &self.local_location {
+        if let Some(url) = self.origin.url() {
             stream
                 .write(quad(
                     repository.clone(),
-                    &format!("{PROV}atLocation"),
-                    NamedNode::new(location)?,
+                    "https://schema.org/codeRepository",
+                    NamedNode::new(url.as_str())?,
                 )?)
                 .await?;
         }
@@ -266,7 +258,14 @@ impl Collector for Revision {
             }
         }
         if self.working_tree {
-            let working = identity("git-working-tree", &[&self.origin]);
+            let working = identity("git-working-tree", &[self.origin.as_str()]);
+            stream
+                .write(quad(
+                    working.clone(),
+                    &format!("{PROV}specializationOf"),
+                    repository,
+                )?)
+                .await?;
             stream
                 .write(quad(
                     working.clone(),
@@ -289,13 +288,12 @@ impl Collector for Revision {
         // metadata in the source revision so an unchanged commit cannot
         // reuse stale tags.
         let metadata = format!(
-            "{}:{}:{:?}:{:?}:{:?}",
+            "{}:{}:{:?}:{:?}",
             self.commit,
             self.working_tree,
             self.tags,
-            self.local_location,
             self.build_run.as_ref().map(build_run::BuildRun::url)
         );
-        Ok(identity("git-provenance-v3", &[&metadata]).into_string())
+        Ok(identity("git-provenance-v4", &[&metadata]).into_string())
     }
 }

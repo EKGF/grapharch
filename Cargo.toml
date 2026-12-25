@@ -229,6 +229,7 @@ scraper.workspace = true
 mermaid-rs-renderer.workspace = true
 hayro-syntax.workspace = true
 hayro.workspace = true
+flate2.workspace = true
 
 # Unoptimized dependencies (Typst 0.15, Oxigraph and friends) push the debug
 # test binaries' DWARF unwind data (__eh_frame) past the 16 MiB that Apple's

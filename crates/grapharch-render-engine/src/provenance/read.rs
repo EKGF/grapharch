@@ -20,16 +20,16 @@ pub(super) async fn read(plan: &Plan) -> Result<Provenance> {
     let mut result = Provenance::default();
     let pattern = plan.source.pattern(
         &format!(
-            "?repo a <{SCHEMA}SoftwareSourceCode> ; <{SCHEMA}codeRepository> \
-             ?url ; <{PROV}hadMember> ?commit"
+            "?repo a <{SCHEMA}SoftwareSourceCode> ; <{DCT}identifier> ?name ; \
+             <{PROV}hadMember> ?commit"
         ),
         0,
     );
     let mut rows = plan
         .dataset
         .select(format!(
-            "SELECT DISTINCT ?repo ?url ?commit WHERE {{ {pattern} {CONTROL} \
-             }} ORDER BY ?url ?commit"
+            "SELECT DISTINCT ?repo ?name ?commit WHERE {{ {pattern} {CONTROL} \
+             }} ORDER BY ?name ?commit"
         ))
         .await?;
     while let Some(row) = rows.next().await? {
@@ -39,17 +39,26 @@ pub(super) async fn read(plan: &Plan) -> Result<Provenance> {
         );
         let node = super::super::model::node(&row["commit"])?;
         let repo = super::super::model::node(&row["repo"])?;
-        let url = RepositoryUrl::try_new(
-            super::super::model::node(&row["url"])?.as_str(),
-        )?;
+        let Term::Literal(name) = &row["name"] else {
+            anyhow::bail!("Git repository name must be a literal")
+        };
+        // A repository on the machine that built this has only a name.
+        let mut urls =
+            objects(plan, repo, &format!("{SCHEMA}codeRepository")).await?;
+        let url = match urls.next().await? {
+            Some(row) => {
+                Some(RepositoryUrl::try_new(
+                    super::super::model::node(&row["value"])?.as_str(),
+                )?)
+            },
+            None => None,
+        };
         let commit = CommitSha::try_new(
             &literal(plan, node, &format!("{DCT}identifier")).await?,
         )?;
         let tags =
             literals(plan, repo, &format!("{SCHEMA}version"), 64).await?;
-        let mut state =
-            objects(plan, repo, &format!("{PROV}atLocation")).await?;
-        let working_tree = state.next().await?.is_some();
+        let working_tree = checked_out(plan, repo).await?;
         let mut commits = Vec::new(); // bounded: five first-parent commits.
         let mut current = Some(node.clone());
         while let Some(id) = current.take() {
@@ -130,6 +139,7 @@ pub(super) async fn read(plan: &Plan) -> Result<Provenance> {
             release_links.push((title.value().into(), url.as_str().into()));
         }
         result.repositories.push(Repository {
+            name: name.value().into(),
             url,
             commit,
             working_tree,
@@ -140,6 +150,21 @@ pub(super) async fn read(plan: &Plan) -> Result<Provenance> {
     }
     result.operators = super::operator::read(plan).await?;
     Ok(result)
+}
+/// Whether the sources were read from a working tree of `repository`, which
+/// may differ from its commit.
+async fn checked_out(plan: &Plan, repository: &NamedNode) -> Result<bool> {
+    let pattern = plan.source.pattern(
+        &format!("?tree <{PROV}specializationOf> {repository}"),
+        0,
+    );
+    let mut rows = plan
+        .dataset
+        .select(format!(
+            "SELECT ?tree WHERE {{ {pattern} {CONTROL} }} LIMIT 1"
+        ))
+        .await?;
+    Ok(rows.next().await?.is_some())
 }
 pub(super) async fn literal(
     plan: &Plan,

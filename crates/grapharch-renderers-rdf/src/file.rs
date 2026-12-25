@@ -44,10 +44,11 @@ impl RdfRenderer {
     ) -> Result<PublishOutcome> {
         let plan = RdfPlan::read(self.dataset.clone(), handle).await?;
         let destination =
-            files::prepare(&root, &plan.destination, &plan.targets).await?;
-        record::begin(&plan.subject, &destination, &job, self.policy).await?;
+            files::prepare(&root, &plan.subject.destination, &plan.targets)
+                .await?;
+        record::begin(&plan.subject, &job, self.policy).await?;
         let result = self.publish(&plan, &root, destination, &job).await;
-        record::conclude(&plan.subject, &job, result).await
+        record::conclude(&plan.subject, &root, &job, result).await
     }
 
     async fn publish(
@@ -95,7 +96,7 @@ impl RdfRenderer {
                 diagnostics:    Vec::new(),
                 pdf:            None,
                 rdf:            Some(RdfPublication {
-                    destination: plan.destination.clone(),
+                    destination: plan.subject.destination.clone(),
                     files:       published,
                     negotiation: target.negotiation.clone().map(
                         |negotiation| {

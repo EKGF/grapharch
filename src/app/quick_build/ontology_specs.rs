@@ -462,14 +462,14 @@ impl DiscoveredSpecification<'_> {
             stream.complete().await?;
             // The specification covers the terms of every file of the
             // ontology, not only those of the file that declares it.
-            for path in std::iter::once(&self.home.path).chain(
+            for file in std::iter::once(&self.home.file).chain(
                 self.home
                     .members
                     .iter()
                     .filter(|member| !member.declares)
-                    .map(|member| &member.path),
+                    .map(|member| &member.file),
             ) {
-                GraphSource::new(project.as_str(), SOURCE, path.clone())
+                GraphSource::new(project.as_str(), SOURCE, file.clone())
                     .await?
                     .collect(&writer)
                     .await?;

@@ -114,7 +114,7 @@ pub(super) async fn rdf_pages(
         .with_source_prefixes(
             &SourcePrefixes::read(
                 sources.iter().map(|source| {
-                    (source.path.as_path(), source.relative.as_str())
+                    (source.file.path(), source.relative.as_str())
                 }),
                 limits.prefixes,
             )
@@ -355,7 +355,8 @@ impl Context<'_> {
         // untitled datasets and vocabularies are.
         .unwrap_or_else(|| {
             source
-                .path
+                .file
+                .path()
                 .file_name()
                 .unwrap()
                 .to_string_lossy()
@@ -630,7 +631,7 @@ impl Context<'_> {
         }
         stream.complete().await?;
         let written = WrittenPage {
-            path:     source.path.clone(),
+            file:     source.file.clone(),
             relative: relative.to_owned(),
             view:     source.view.clone(),
             page:     page.clone(),
@@ -642,7 +643,7 @@ impl Context<'_> {
                 Some((ModelKind::Ontology, Some(ontology))),
             ) if source.has_subjects() && !self.linked_vendored(relative) => {
                 Some(OntologyHome {
-                    path: source.path.clone(),
+                    file: source.file.clone(),
                     relative: relative.to_owned(),
                     view: source.view.clone(),
                     ontology: ontology.clone(),

@@ -455,10 +455,6 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
         &grapharch_collectors_git::git::TargetSelection::All,
     )
     .await?;
-    let expected_origin =
-        url::Url::from_file_path(remote.join("remote.git").canonicalize()?)
-            .unwrap()
-            .to_string();
     // Make HEAD unavailable without deleting Git's object files: the local
     // upload-pack subprocess can still be releasing those files on Windows.
     // A fresh probe proves this origin can no longer supply the requested ref.
@@ -494,7 +490,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
         "failure must identify observed commit: {message}"
     );
     assert!(
-        message.contains(expected_origin.trim_end_matches('/')),
+        message.contains("publication from remote at"),
         "failure must identify observed upstream repository: {message}"
     );
     Ok(())

@@ -23,6 +23,7 @@ use {
         diagnostics::Diagnostic,
         pdf_name::Edition,
         resolved_plan::ResolvedPlan,
+        source_file::SourceRoot,
         stage_clock::StageClock,
         view::RevisionView,
     },
@@ -58,7 +59,7 @@ impl BuildRequest {
             Some(file) => {
                 match file.inspect(source).await? {
                     Configuration::Publication => {
-                        return self.declared(file.path()).await;
+                        return self.declared(source, file.path()).await;
                     },
                     Configuration::Overlay(overlay) => Some(*overlay),
                 }
@@ -76,9 +77,10 @@ impl BuildRequest {
 
     async fn declared(
         &self,
+        source: &Path,
         definitions: &Path,
     ) -> Result<Vec<PlannedPublication>> {
-        let declared = DeclaredTargets::read(definitions).await?;
+        let declared = DeclaredTargets::read(source, definitions).await?;
         let builds = declared.builds(self.options.target.as_ref())?;
         TargetBuild::check_options(&builds, &self.options)?;
         let alone = builds.len() == 1;
@@ -195,6 +197,13 @@ impl BuildRequest {
                 .collect::<Vec<_>>()
                 .join("\n")
         );
+        // The overview of the output lists them, wherever that is built.
+        let output =
+            SourceRoot::at(&async_fs_io::canonicalize(&self.output).await?);
+        let names = SourceRoot::enclosing(&source).await?;
+        for target in &mut failed {
+            target.error = names.relative(&output.relative(&target.error));
+        }
         BuiltSite::complete(&self.output, published, failed).await
     }
 

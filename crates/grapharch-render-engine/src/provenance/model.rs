@@ -16,7 +16,9 @@ pub struct Provenance {
 }
 
 pub(super) struct Repository {
-    pub(super) url:          RepositoryUrl,
+    /// Its URL, or its name when it has no public one.
+    pub(super) name:         String,
+    pub(super) url:          Option<RepositoryUrl>,
     pub(super) commit:       CommitSha,
     pub(super) working_tree: bool,
     pub(super) tags:         Vec<String>,
@@ -55,7 +57,7 @@ impl Repository {
     }
 
     pub(super) fn commit_url(&self, commit: &CommitSha) -> Option<String> {
-        self.url.commit_url(commit)
+        self.url.as_ref()?.commit_url(commit)
     }
 }
 

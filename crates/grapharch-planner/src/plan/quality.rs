@@ -224,8 +224,9 @@ impl QualityReview<'_> {
                  GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} \
                  ?origin }} FILTER(isLiteral(?value) && LCASE(LANG(?value)) = \
                  {language} && DATATYPE(?value) = {datatype}) \
-                 BIND(IRI(STR(?origin)) AS ?artifact) OPTIONAL {{ {location} \
-                 }} }} ORDER BY ?value ?origin ?location LIMIT {}",
+                 BIND(COALESCE(IRI(STR(?origin)), \
+                 <urn:grapharch:no-artifact>) AS ?artifact) OPTIONAL {{ \
+                 {location} }} }} ORDER BY ?value ?origin ?location LIMIT {}",
                 Dataset::logical_attempt(0),
                 term("stage"),
                 term("source"),

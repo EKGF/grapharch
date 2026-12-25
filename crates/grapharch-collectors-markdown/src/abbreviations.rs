@@ -12,6 +12,7 @@ use {
         diagnostics::{Diagnostic, Severity},
         namespace::RDF_TYPE,
         quality_result::QualityResult,
+        source_file::SourceRoot,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -54,7 +55,11 @@ impl AbbreviationFile {
              {source}"
         );
         Ok(Self {
-            input:    FileInput::new(project, processor.as_str(), path)?,
+            input:    FileInput::new(
+                project,
+                processor.as_str(),
+                SourceRoot::enclosing(root).await?.file(path),
+            )?,
             relative: source.replace('\\', "/"),
             scheme:   identity("abbreviation-scheme", &[
                 project,
@@ -68,7 +73,7 @@ impl AbbreviationFile {
         stream: &mut ContributionStream,
     ) -> Result<String> {
         let mut bytes = Vec::new(); // bounded: one dictionary, at most 128 KiB + one overflow byte.
-        File::open(&self.input.path)
+        File::open(self.input.path())
             .await?
             .take(MAX_BYTES as u64 + 1)
             .read_to_end(&mut bytes)
@@ -185,7 +190,7 @@ impl Collector for AbbreviationFile {
         Ok(SourceIdentity {
             project:   self.input.project.as_str(),
             processor: self.input.collector.as_str(),
-            source:    self.input.source()?,
+            source:    self.input.source(),
         })
     }
 

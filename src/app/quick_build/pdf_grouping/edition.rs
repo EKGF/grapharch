@@ -156,13 +156,14 @@ impl GroupEdition<'_> {
         )
         .await?;
         let mut declared = false;
-        let paths = std::iter::once(&home.path).chain(
+        let files = std::iter::once(&home.file).chain(
             home.members
                 .iter()
                 .filter(|member| !member.declares)
-                .map(|member| &member.path),
+                .map(|member| &member.file),
         );
-        for file in paths {
+        for source in files {
+            let file = source.path();
             // bounded: one source file within the artifact budget.
             let bytes =
                 async_fs_io::read_bounded(file, MAX_ARTIFACT_BYTES as usize)
@@ -172,10 +173,7 @@ impl GroupEdition<'_> {
             else {
                 bail!("{} has no RDF format", file.display())
             };
-            let base = url::Url::from_file_path(
-                async_fs_io::canonicalize(file).await?,
-            )
-            .map_err(|_| anyhow::anyhow!("invalid source file URL"))?;
+            let base = source.base()?;
             let mut statements =
                 RdfDocument::new(&bytes, syntax, base.as_str()).reader()?;
             while let Some(mut quad) = statements

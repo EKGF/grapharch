@@ -9,6 +9,7 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::RDF_TYPE,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::ContributionStream,
     },
@@ -46,6 +47,7 @@ pub async fn configured(
         &NamedNode::new(project)?,
     )
     .await?;
+    let files = SourceRoot::enclosing(root).await?;
     let paths = paths::discover(root, source).await?;
     let mut nodes = BTreeMap::new(); // bounded: 256 explicitly discovered Markdown sources.
     for (id, _) in &paths {
@@ -72,7 +74,7 @@ pub async fn configured(
             &id,
         ]);
         work.push(Arc::new(AuthoredUseCase {
-            input: FileInput::new(project, owner.as_str(), path)?,
+            input: FileInput::new(project, owner.as_str(), files.file(path))?,
             id,
             path: relative,
             nodes: nodes.clone(),
@@ -92,7 +94,7 @@ impl Collector for AuthoredUseCase {
         Ok(SourceIdentity {
             project:   self.input.project.as_str(),
             processor: self.input.collector.as_str(),
-            source:    self.input.source()?,
+            source:    self.input.source(),
         })
     }
 

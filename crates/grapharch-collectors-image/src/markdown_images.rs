@@ -176,7 +176,7 @@ impl ImageTarget {
                         Err(Some(
                             LocalImageFile::refusal(
                                 root,
-                                &input.path,
+                                input.path(),
                                 destination,
                             )
                             .await,
@@ -199,7 +199,7 @@ impl ImageTarget {
             Self { url: asset.as_str().to_owned(), asset, facts }
         };
         if let Some(asset) =
-            generated_binding(root, &input.path, destination, bindings)?
+            generated_binding(root, input.path(), destination, bindings)?
         {
             return Ok(retained(asset.clone(), Vec::new()));
         }
@@ -208,7 +208,7 @@ impl ImageTarget {
         {
             let (root, path) = LocalImageFile::reference_path(
                 Some(root),
-                &input.path,
+                input.path(),
                 destination,
             )
             .await?;
@@ -229,7 +229,7 @@ impl ImageTarget {
         let image = LocalImageFile::reference(
             input.project.as_str(),
             root,
-            &input.path,
+            input.path(),
             destination,
         )
         .await?;

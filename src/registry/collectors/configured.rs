@@ -14,6 +14,7 @@ use {
         collect_all,
         collector_kind::CollectorKind,
         dataset::Dataset,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
@@ -40,6 +41,7 @@ pub async fn collect(
     // bounded: 32 explicit source definitions expand to at most 512 collector
     // instances.
     let mut work: Vec<Arc<dyn Collector>> = Vec::new();
+    let names = SourceRoot::enclosing(root).await?;
     let mut count = 0;
     while let Some(row) = definitions.next().await? {
         count += 1;
@@ -125,6 +127,7 @@ pub async fn collect(
                     project: project.into(),
                     processor: processor.clone(),
                     profile: view.node(processor, "navigationProfile").await?,
+                    source,
                     root: path,
                 })
             },
@@ -149,16 +152,24 @@ pub async fn collect(
                 // An RDF renderer target publishes the source's exact text.
                 let retain = view.is_object_of("rdfSource", processor).await?;
                 Arc::new(
-                    RdfFile::new(project, processor.as_str(), path)?
-                        .retaining_text(retain)
-                        .as_content(),
+                    RdfFile::new(
+                        project,
+                        processor.as_str(),
+                        names.file(path),
+                    )?
+                    .retaining_text(retain)
+                    .as_content(),
                 )
             },
             CollectorKind::OwlFile => {
                 let path = local_source(root, &source, "OWL").await?;
                 Arc::new(
-                    OwlFile::new(project, processor.as_str(), path)?
-                        .as_content(),
+                    OwlFile::new(
+                        project,
+                        processor.as_str(),
+                        names.file(path),
+                    )?
+                    .as_content(),
                 )
             },
             CollectorKind::RdfUrl => {

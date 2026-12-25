@@ -15,11 +15,12 @@ use {
         SourceIdentity,
         dataset::identity,
         namespace::{RDF_TYPE, term},
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
-    std::path::{Path, PathBuf},
+    std::path::Path,
     tokio::io::{AsyncReadExt, BufReader},
 };
 
@@ -31,7 +32,7 @@ const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 /// Collects one data file's distribution record.
 pub struct DataFile {
     project:  NamedNode,
-    path:     PathBuf,
+    file:     SourceFile,
     relative: String,
     format:   DataFormat,
 }
@@ -41,14 +42,14 @@ impl DataFile {
     pub fn new(
         project: &NamedNode,
         root: &Path,
-        path: &Path,
+        file: SourceFile,
     ) -> Result<Option<Self>> {
-        let relative = grapharch_core::page::source_path(root, path)?;
+        let relative = grapharch_core::page::source_path(root, file.path())?;
         Ok(
             DataFormat::of(Path::new(&relative)).map(|format| {
                 Self {
                     project: project.clone(),
-                    path: path.to_owned(),
+                    file: file.clone(),
                     relative,
                     format,
                 }
@@ -68,17 +69,8 @@ impl DataFile {
         identity("data-distribution", &[project.as_str(), relative])
     }
 
-    fn source(&self) -> Result<&str> {
-        self.path.to_str().with_context(|| {
-            format!(
-                "data file path is not UTF-8: {}",
-                self.path.display()
-            )
-        })
-    }
-
     async fn digest(&self) -> Result<String> {
-        let mut file = BufReader::new(File::open(&self.path).await?);
+        let mut file = BufReader::new(File::open(self.file.path()).await?);
         let mut hash = Sha256::new();
         let mut buffer = vec![0u8; 64 * 1024]; // bounded: one read chunk.
         loop {
@@ -92,12 +84,9 @@ impl DataFile {
     }
 
     pub(super) async fn preview(&self, size: u64) -> Result<Preview> {
-        let file = File::open(&self.path).await?;
+        let file = File::open(self.file.path()).await?;
         if let Some(format) = self.format.rdf() {
-            let base = url::Url::from_file_path(
-                async_fs_io::canonicalize(&self.path).await?,
-            )
-            .map_err(|()| anyhow::anyhow!("invalid data file URL"))?;
+            let base = self.file.base()?;
             let (terms, truncated) =
                 preview::rdf_terms(BufReader::new(file), format, base.as_str())
                     .await?;
@@ -125,12 +114,12 @@ impl Collector for DataFile {
         Ok(SourceIdentity {
             project:   self.project.as_str(),
             processor: PROCESSOR,
-            source:    self.source()?,
+            source:    self.file.name(),
         })
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
-        let size = async_fs_io::metadata(&self.path).await?.len();
+        let size = async_fs_io::metadata(self.file.path()).await?.len();
         let digest = self.digest().await?;
         let preview = self
             .preview(size)
@@ -141,7 +130,7 @@ impl Collector for DataFile {
         let contribution = identity("contribution", &[
             self.project.as_str(),
             PROCESSOR,
-            self.source()?,
+            self.file.name(),
         ]);
         let name = self.relative.rsplit('/').next().unwrap_or(&self.relative);
         let mut facts: Vec<(NamedNode, NamedNode, Term)> = vec![
@@ -199,7 +188,7 @@ impl Collector for DataFile {
             (
                 contribution,
                 term("source"),
-                Literal::new_simple_literal(self.source()?).into(),
+                Literal::new_simple_literal(self.file.name()).into(),
             ),
         ];
         if let Some(rows) = preview.rows {

@@ -15,6 +15,7 @@ use {
         definitions::{objects, text},
         namespace::{RDF_TYPE, term},
         publication_url::PublicationUrl,
+        source_file::SourceRoot,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -42,12 +43,20 @@ struct Case {
     publication: Option<PublicationUrl>,
 }
 
+/// The directory of a verification that holds the artifacts of its showcases.
+const ARTIFACTS: &str = "artifacts";
+/// The documentation graph beside the artifacts of one showcase.
+const GRAPH: &str = "documentation.nq";
+/// The documentation graph of a verification.
+const VERIFICATION: &str = "verification.nq";
+
 /// Complete, bounded coverage of the declared showcase suite.
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct GalleryReport {
     pub schema_version:  u32,
     pub succeeded:       bool,
     pub cases:           Vec<ShowcaseReport>,
+    /// Its documentation graph, relative to the report.
     pub dataset_archive: Option<std::path::PathBuf>,
 }
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -56,6 +65,7 @@ pub struct ShowcaseReport {
     pub source:          String,
     pub succeeded:       bool,
     pub error:           Option<String>,
+    /// Its documentation graph, relative to the report.
     pub dataset_archive: Option<std::path::PathBuf>,
 }
 impl GalleryReport {
@@ -119,7 +129,7 @@ pub async fn verify(
          are not reused"
     );
     let root = async_fs_io::canonicalize(root).await?;
-    let stage = output.join("artifacts");
+    let stage = output.join(ARTIFACTS);
     async_fs_io::create_dir(&stage).await?;
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
@@ -136,9 +146,8 @@ pub async fn verify(
     drop(writer);
     worker.await??;
     let mut report = result?;
-    let archive = output.join("verification.nq");
-    dataset.export(archive.clone()).await?;
-    report.dataset_archive = Some(archive);
+    dataset.export(output.join(VERIFICATION)).await?;
+    report.dataset_archive = Some(VERIFICATION.into());
     async_fs_io::write_bytes(
         output.join("report.json"),
         (serde_json::to_vec_pretty(&report)?).as_ref(),
@@ -174,7 +183,7 @@ impl Gallery {
         RdfFile::new(
             project,
             "urn:grapharch:showcase-registry",
-            registry,
+            SourceRoot::enclosing(root).await?.file(registry),
         )?
         .collect(writer)
         .await?;
@@ -214,6 +223,7 @@ impl Showcases {
         stage_root: &Path,
         project: &str,
     ) -> Self {
+        let names = SourceRoot::enclosing(root).await;
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
         let mut metadata = Vec::new();
         let mut total_bytes = 0u64;
@@ -236,13 +246,16 @@ impl Showcases {
             })
             .buffer_unordered(2);
         while let Some((id, source, key, result)) = pending.next().await {
-            let archive = stage_root.join(&key).join("documentation.nq");
             let mut report = ShowcaseReport {
                 id,
                 source,
                 succeeded: false,
                 error: None,
-                dataset_archive: archive.is_file().then_some(archive),
+                dataset_archive: stage_root
+                    .join(&key)
+                    .join(GRAPH)
+                    .is_file()
+                    .then(|| format!("{ARTIFACTS}/{key}/{GRAPH}").into()),
             };
             match result {
                 Ok(built) => {
@@ -260,7 +273,14 @@ impl Showcases {
                         report.succeeded = true;
                     }
                 },
-                Err(error) => report.error = Some(format!("{error:#}")),
+                Err(error) => {
+                    let error = SourceRoot::at(stage_root)
+                        .relative(&format!("{error:#}"));
+                    report.error = Some(match &names {
+                        Ok(names) => names.relative(&error),
+                        Err(_) => error,
+                    });
+                },
             }
             reports.push(report);
         }

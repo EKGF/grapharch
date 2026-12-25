@@ -19,6 +19,7 @@ PLATFORM_TESTS = (
     'cli_command_layout',
     'serve',
     'build_identity',
+    'build_location',
     'hosting_package',
     'root_relative_images',
     'collected_images',

@@ -102,7 +102,7 @@ impl ProvenanceDecisions {
                                             parent.relative == source.relative
                                         })
                             })
-                            .map(|other| other.path.as_path())
+                            .map(|other| other.file.path())
                             .collect();
                         Some(
                             OntologyEvidence::read(

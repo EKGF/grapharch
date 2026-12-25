@@ -22,7 +22,7 @@ async fn website_and_pdf_reuse_the_same_fragment_with_independent_positions()
     RdfFile::new(
         project,
         "urn:collector:definitions",
-        "tests/fixtures/publication/projects.ttl".into(),
+        "tests/fixtures/publication/projects.ttl",
     )?
     .collect(&writer)
     .await?;

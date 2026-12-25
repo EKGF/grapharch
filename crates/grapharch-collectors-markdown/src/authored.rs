@@ -10,6 +10,7 @@ use {
         namespace::term,
         page::PageFormat,
         repository::resources::Document,
+        source_file::SourceFile,
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
@@ -141,9 +142,13 @@ impl MarkdownFile {
     }
 
     /// Configure one collector instance and source file.
-    pub fn new(project: &str, collector: &str, path: PathBuf) -> Result<Self> {
+    pub fn new(
+        project: &str,
+        collector: &str,
+        file: impl Into<SourceFile>,
+    ) -> Result<Self> {
         Ok(Self(
-            FileInput::new(project, collector, path)?,
+            FileInput::new(project, collector, file)?,
             None,
             None,
             true,
@@ -165,11 +170,12 @@ impl MarkdownFile {
         project: &str,
         collector: &str,
         root: PathBuf,
-        path: PathBuf,
+        file: impl Into<SourceFile>,
     ) -> Result<Self> {
-        grapharch_core::page::source_path(&root, &path)?;
+        let file = file.into();
+        grapharch_core::page::source_path(&root, file.path())?;
         Ok(Self(
-            FileInput::new(project, collector, path)?,
+            FileInput::new(project, collector, file)?,
             Some(root),
             None,
             true,
@@ -255,8 +261,12 @@ impl MarkdownFile {
 
 impl SparqlFile {
     /// Configure one statement source.
-    pub fn new(project: &str, collector: &str, path: PathBuf) -> Result<Self> {
-        Ok(Self(FileInput::new(project, collector, path)?))
+    pub fn new(
+        project: &str,
+        collector: &str,
+        file: impl Into<SourceFile>,
+    ) -> Result<Self> {
+        Ok(Self(FileInput::new(project, collector, file)?))
     }
 
     /// Stable identity of the statement fragment.
@@ -272,16 +282,18 @@ impl Collector for MarkdownFile {
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let (source, mut revision) = self.0.authored().await?;
         let normalized = source.replace("\r\n", "\n");
-        let plain_license = matches!(
-            self.9,
-            Some(RepositoryInput::Document(Document::License))
-        ) && !self.0.path.extension().is_some_and(|ext| {
-            ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("mdx")
-        });
+        let plain_license =
+            matches!(
+                self.9,
+                Some(RepositoryInput::Document(Document::License))
+            ) && !self.0.path().extension().is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("md") ||
+                    ext.eq_ignore_ascii_case("mdx")
+            });
         let normalized = if plain_license {
             let name = self
                 .0
-                .path
+                .path()
                 .file_name()
                 .and_then(|name| name.to_str())
                 .context("license filename must be UTF-8")?;
@@ -305,7 +317,7 @@ impl Collector for MarkdownFile {
                 let Some(end) = rest.find("\n---\n") else {
                     bail!(
                         "{}: unterminated frontmatter",
-                        self.0.path.display()
+                        self.0.path().display()
                     )
                 };
                 (
@@ -316,13 +328,13 @@ impl Collector for MarkdownFile {
             } else {
                 (Frontmatter::default(), normalized.as_str())
             };
-        let jsx = if PageFormat::of(&self.0.path) == Some(PageFormat::Mdx) {
+        let jsx = if PageFormat::of(self.0.path()) == Some(PageFormat::Mdx) {
             let skipped = normalized[..normalized.len() - body.len()]
                 .matches('\n')
                 .count();
             let source = match &self.1 {
                 Some(root) => {
-                    grapharch_core::page::source_path(root, &self.0.path)?
+                    grapharch_core::page::source_path(root, self.0.path())?
                 },
                 None => String::new(),
             };
@@ -337,7 +349,7 @@ impl Collector for MarkdownFile {
         let body = jsx.as_ref().map_or(body, |page| page.markdown.as_str());
         let containers = super::material_blocks::normalize(body)?;
         let qualified =
-            grapharch_core::footnotes::qualify(self.0.source()?, &containers)?;
+            grapharch_core::footnotes::qualify(self.0.source(), &containers)?;
         let body = qualified.as_str();
         let expansion = super::includes::Expansion::read(
             &self.0,
@@ -359,7 +371,7 @@ impl Collector for MarkdownFile {
                 &grapharch_collectors_image::image_fragments::VariantProbe {
                     project:  self.0.project.as_str(),
                     root:     self.1.as_deref(),
-                    source:   &self.0.path,
+                    source:   self.0.path(),
                     bindings: self.6.as_deref(),
                 },
             )
@@ -386,7 +398,7 @@ impl Collector for MarkdownFile {
         if self.4 && frontmatter.title.is_none() {
             frontmatter.title = Some(grapharch_core::page::default_title(
                 body,
-                &self.0.path,
+                self.0.path(),
             ));
         }
         let input = match &frontmatter.grapharch.fragment {
@@ -409,9 +421,9 @@ impl Collector for MarkdownFile {
             );
             if let Some(value) = &frontmatter.page.permalink {
                 ensure!(
-                    grapharch_core::page::route(input.source()?, Some(value))? ==
+                    grapharch_core::page::route(input.source(), Some(value))? ==
                         grapharch_core::page::route(
-                            input.source()?,
+                            input.source(),
                             Some(route)
                         )?,
                     "conflicting Markdown route hints"
@@ -425,7 +437,7 @@ impl Collector for MarkdownFile {
         }
         if let (true, Some(root)) = (self.8, &self.1) {
             let own = grapharch_core::page::route(
-                &grapharch_core::page::source_path(root, &input.path)?,
+                &grapharch_core::page::source_path(root, input.path())?,
                 frontmatter.page.permalink.as_deref(),
             )?;
             if !own.is_empty() {
@@ -446,18 +458,22 @@ impl Collector for MarkdownFile {
             revision = format!("mdx-v1:{}:{revision}", hex::encode(digest));
             let file = match &self.1 {
                 Some(root) => {
-                    grapharch_core::page::source_path(root, &input.path)?
+                    grapharch_core::page::source_path(root, input.path())?
                 },
-                None => input.source()?.to_owned(),
+                None => input.source().to_owned(),
             };
             metadata.extend(super::mdx_issues::quads(page, &input, &file)?);
         }
         for warning in &icons.warnings {
-            eprintln!("{}: {}", self.0.path.display(), warning.message);
+            eprintln!("{}: {}", self.0.path().display(), warning.message);
             metadata.extend(warning.quads(&input.fragment_id())?);
         }
         for warning in &image_fragments.warnings {
-            eprintln!("{}: {}", self.0.path.display(), warning.message());
+            eprintln!(
+                "{}: {}",
+                self.0.path().display(),
+                warning.message()
+            );
             metadata.extend(warning.quads(&input.fragment_id())?);
         }
         let (display_body, repository_sections) =
@@ -491,7 +507,7 @@ impl Collector for MarkdownFile {
             use oxrdf::Literal;
             let fragment =
                 subject.clone().unwrap_or_else(|| input.fragment_id());
-            let source = grapharch_core::page::source_path(root, &input.path)?;
+            let source = grapharch_core::page::source_path(root, input.path())?;
             let aliases = super::route_aliases::RouteAliases::declared(
                 &frontmatter.page.aliases,
             );
@@ -669,12 +685,12 @@ impl Collector for MarkdownFile {
                         Some(root) => {
                             grapharch_core::page::source_path(
                                 root,
-                                &input.path,
+                                input.path(),
                             )?
                         },
                         None => {
                             input
-                                .path
+                                .path()
                                 .file_name()
                                 .unwrap_or_default()
                                 .to_string_lossy()
@@ -698,7 +714,7 @@ impl Collector for MarkdownFile {
             // Repository-file existence is observed input: it joins the
             // revision so a changed tree never reuses stale references.
             let relative =
-                grapharch_core::page::source_path(root, &input.path)?;
+                grapharch_core::page::source_path(root, input.path())?;
             let files = grapharch_collector_support::reference_facts::RepositoryFiles::open(root);
             let references =
                 grapharch_collector_support::reference_facts::describe(

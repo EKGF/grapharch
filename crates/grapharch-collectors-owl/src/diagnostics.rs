@@ -48,7 +48,7 @@ impl<'a> OwlIssues<'a> {
         stream: &mut ContributionStream,
         diagnostic: Diagnostic,
     ) -> Result<()> {
-        let source = self.input.source()?;
+        let source = self.input.source();
         Observer {
             project: self.input.project.as_str(),
             processor: self.input.collector.as_str(),
@@ -68,7 +68,7 @@ impl<'a> OwlIssues<'a> {
         stream: &mut ContributionStream,
         error: &str,
     ) -> Result<()> {
-        let source = self.input.source()?;
+        let source = self.input.source();
         self.report(
             stream,
             Diagnostic::new(
@@ -109,7 +109,7 @@ impl<'a> OwlIssues<'a> {
                      not stated in the knowledge graph: {locations}",
                     import.iri()
                 ),
-                self.input.source()?,
+                self.input.source(),
             ),
         )
         .await
@@ -125,7 +125,7 @@ impl<'a> OwlIssues<'a> {
         if self.unmapped > MAX_REPORTED {
             return Ok(())
         }
-        let source = self.input.source()?.to_owned();
+        let source = self.input.source().to_owned();
         let message = match unmapped {
             NotMapped::Owl(Unmapped::Axiom { kind, reason }) => {
                 format!(
@@ -170,7 +170,7 @@ impl<'a> OwlIssues<'a> {
         if self.unmapped <= MAX_REPORTED {
             return Ok(())
         }
-        let source = self.input.source()?.to_owned();
+        let source = self.input.source().to_owned();
         self.report(
             stream,
             Diagnostic::new(

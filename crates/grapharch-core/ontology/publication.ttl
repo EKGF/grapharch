@@ -486,13 +486,13 @@ ga:planSnapshot a owl:ObjectProperty ;
     rdfs:domain ga:PublicationJob ;
     rdfs:range rdfs:Resource .
 
-ga:artifactDirectory a owl:ObjectProperty ;
+ga:artifactDirectory a owl:DatatypeProperty ;
     rdfs:label "Published artifact directory"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies the directory in which a successful publication job wrote its output files; a local file IRI records execution provenance rather than a portable download URL."@en ;
-    dct:description "Identifies the directory in which a successful publication job wrote its output files; a local file IRI records execution provenance rather than a portable download URL."@en ;
+    skos:definition "Records the directory in which a publication job writes its output files, as a path relative to the output of the build; a single full stop is that output itself."@en ;
+    dct:description "Records the directory in which a publication job writes its output files, as a path relative to the output of the build; a single full stop is that output itself."@en ;
     rdfs:domain ga:PublicationJob ;
-    rdfs:range rdfs:Resource .
+    rdfs:range xsd:string .
 
 ga:publisher a owl:ObjectProperty ;
     rdfs:label "Specification publisher"@en ;

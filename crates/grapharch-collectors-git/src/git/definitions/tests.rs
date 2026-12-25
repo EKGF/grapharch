@@ -66,7 +66,7 @@ async fn verified_checkout_definitions_come_from_the_committed_blob()
         definitions.provenance().identity()?.processor,
         DEFINITIONS_PROVENANCE
     );
-    assert!(definitions.repository().starts_with("file://"));
+    assert!(!definitions.repository().as_str().contains('/'));
     Ok(())
 }
 

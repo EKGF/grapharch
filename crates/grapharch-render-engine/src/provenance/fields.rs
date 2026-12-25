@@ -37,8 +37,8 @@ impl Field {
 }
 
 impl Value {
-    fn commit(sha: CommitSha, repository: &RepositoryUrl) -> Self {
-        let url = repository.commit_url(&sha);
+    fn commit(sha: CommitSha, repository: Option<&RepositoryUrl>) -> Self {
+        let url = repository.and_then(|url| url.commit_url(&sha));
         Self::Commit { sha, url }
     }
 }
@@ -70,13 +70,18 @@ impl Provenance {
 impl Repository {
     fn fields(&self) -> impl Iterator<Item = Field> + '_ {
         [
-            Field::new("Repository", Value::Link {
-                text: self.url.as_str().into(),
-                url:  self.url.as_str().into(),
+            Field::new("Repository", match &self.url {
+                Some(url) => {
+                    Value::Link {
+                        text: self.name.clone(),
+                        url:  url.as_str().into(),
+                    }
+                },
+                None => Value::Text(self.name.clone()),
             }),
             Field::new(
                 "Source commit",
-                Value::commit(self.commit.clone(), &self.url),
+                Value::commit(self.commit.clone(), self.url.as_ref()),
             ),
             Field::new("Source state", Value::Text(self.state().into())),
         ]
@@ -102,7 +107,7 @@ impl Repository {
                 None => Value::Text("source commit".into()),
             }
         } else {
-            Value::commit(commit.id.clone(), &self.url)
+            Value::commit(commit.id.clone(), self.url.as_ref())
         }
     }
 }
@@ -172,5 +177,5 @@ fn generator_commit() -> Option<Value> {
         .expect("the build script validates the generator revision");
     let repository = RepositoryUrl::try_new(GENERATOR_REPOSITORY)
         .expect("generator repository constant is a valid URL");
-    Some(Value::commit(sha, &repository))
+    Some(Value::commit(sha, Some(&repository)))
 }
