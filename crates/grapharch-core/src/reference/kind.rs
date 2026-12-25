@@ -62,6 +62,9 @@ pub enum ReferenceKind {
     RemoteImage(RemoteImageState),
     /// Any other external location.
     External,
+    /// An item of source code that exists but has no page in this
+    /// publication, and why.
+    Undocumented(String),
     /// A reference that resolves to nothing.
     Broken(String),
 }
@@ -85,6 +88,7 @@ impl ReferenceKind {
                 "DisallowedRemoteImage"
             },
             Self::External => "ExternalLink",
+            Self::Undocumented(_) => "UndocumentedItemLink",
             Self::Broken(_) => "BrokenLink",
         }
     }
@@ -107,6 +111,14 @@ impl Classification {
         Self::new(kind, url.as_str())
     }
 
+    /// A reference to an item without a page, for this `reason`.
+    pub fn undocumented(reason: impl Into<String>) -> Self {
+        Self {
+            kind: ReferenceKind::Undocumented(reason.into()),
+            href: None,
+        }
+    }
+
     pub fn broken(reason: impl Into<String>) -> Self {
         Self {
             kind: ReferenceKind::Broken(reason.into()),
@@ -115,12 +127,23 @@ impl Classification {
     }
 
     /// The quality issue of a reference `original` written in the page with
-    /// source `source`, if this classification is one: a broken reference
-    /// renders as text, a disallowed remote image as its alternative text.
+    /// source `source`, if this classification is one: a reference without a
+    /// destination renders as text, a disallowed remote image as its
+    /// alternative text.
     pub fn issue(&self, original: &str, source: &str) -> Option<Diagnostic> {
-        let (code, message, fix) = match &self.kind {
+        let (severity, code, message, fix) = match &self.kind {
+            ReferenceKind::Undocumented(reason) => {
+                (
+                    Severity::Info,
+                    "undocumented-item-reference",
+                    format!("{reason}; the link is rendered as text"),
+                    "Write the name as code rather than as a link, or link to \
+                     an item that has a page",
+                )
+            },
             ReferenceKind::Broken(reason) => {
                 (
+                    Severity::Error,
                     "unresolved-reference",
                     format!("{reason}; the link is rendered as text"),
                     "Point the link at a page, heading or file this \
@@ -129,6 +152,7 @@ impl Classification {
             },
             ReferenceKind::RemoteImage(RemoteImageState::Disallowed) => {
                 (
+                    Severity::Error,
                     "remote-image-disallowed",
                     format!(
                         "remote image {original} is from a host not on the \
@@ -142,7 +166,7 @@ impl Classification {
             _ => return None,
         };
         Some(
-            Diagnostic::new(Severity::Error, code, message, original)
+            Diagnostic::new(severity, code, message, original)
                 .at(SourceLocation::file(source))
                 .suggest(fix),
         )

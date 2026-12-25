@@ -2,6 +2,8 @@
 //! before the collector performs asynchronous I/O.
 mod associated;
 mod imports;
+mod undocumented;
+pub(super) use undocumented::Undocumented;
 use {
     anyhow::{Result, ensure},
     quote::ToTokens,
@@ -21,8 +23,10 @@ use {
 const MAX_INLINE_DEPTH: usize = 48;
 
 pub(super) struct Syntax {
-    pub(super) doc:   String,
-    pub(super) items: Vec<ItemFact>, // bounded by the input file size.
+    pub(super) doc:          String,
+    pub(super) items:        Vec<ItemFact>, // bounded by the input file size.
+    pub(super) undocumented: Vec<Undocumented>, /* bounded by the input file
+                                             * size. */
 }
 
 pub(super) struct ItemFact {
@@ -40,8 +44,9 @@ pub(super) struct ItemFact {
 
 pub(super) enum ModuleContent {
     Inline {
-        path:  Option<PathBuf>,
-        items: Vec<ItemFact>, // bounded by the input file size.
+        path:         Option<PathBuf>,
+        items:        Vec<ItemFact>, // bounded by the input file size.
+        undocumented: Vec<Undocumented>, // bounded by the input file size.
     },
     External(Option<PathBuf>),
 }
@@ -50,8 +55,9 @@ impl Syntax {
     pub(super) fn parse(text: &str) -> Result<Self> {
         let file = syn::parse_file(text)?;
         Ok(Self {
-            doc:   docs(&file.attrs),
-            items: read_items(&file.items, 0)?,
+            doc:          docs(&file.attrs),
+            items:        read_items(&file.items, 0)?,
+            undocumented: Undocumented::read(&file.items),
         })
     }
 }
@@ -92,6 +98,14 @@ impl ItemFact {
 }
 
 impl ItemFact {
+    /// Whether the item exists only in the tests of its crate, which no
+    /// documentation can name.
+    pub(super) fn is_test(&self) -> bool {
+        self.conditions.iter().any(|condition| {
+            condition.split_whitespace().collect::<String>() == "cfg(test)"
+        })
+    }
+
     /// The text this item holds, with that of its members.
     pub(super) fn bytes(&self) -> usize {
         self.name.len() +
@@ -132,6 +146,7 @@ fn read_items(items: &[Item], depth: usize) -> Result<Vec<ItemFact>> {
                     ModuleContent::Inline {
                         path,
                         items: read_items(body, depth + 1)?,
+                        undocumented: Undocumented::read(body),
                     }
                 },
                 None => ModuleContent::External(path),

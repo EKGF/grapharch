@@ -65,11 +65,22 @@ impl Path {
         Some(Self { name, kind })
     }
 }
-pub fn events(body: &str, enabled: bool) -> Vec<Event<'static>> {
+/// The events of `body`, a page whose Rust paths `names` tells apart, or none
+/// for a page outside every crate.
+///
+/// Brackets around a plain word are ordinary text unless the word names an
+/// item: only a path or code is certainly meant as a link.
+pub fn events(
+    body: &str,
+    names: Option<&dyn Fn(&str) -> bool>,
+) -> Vec<Event<'static>> {
+    let enabled = names.is_some();
     let mut callback = |link: BrokenLink<'_>| {
-        (enabled &&
-            !body[link.span.clone()].starts_with("![") &&
-            Path::parse(&link.reference).is_some())
+        let reference = link.reference.as_ref();
+        (names.is_some_and(|names| {
+            reference.contains(['`', ':', '@', '(', '!']) || names(reference)
+        }) && !body[link.span.clone()].starts_with("![") &&
+            Path::parse(reference).is_some())
         .then(|| {
             (
                 format!("rustdoc:{}", link.reference.trim_matches('`')).into(),
@@ -94,6 +105,30 @@ pub fn events(body: &str, enabled: bool) -> Vec<Event<'static>> {
         event
     })
     .collect() // bounded: one caller-capped Markdown fragment.
+}
+
+/// The last name of every item path that the source comment `text` links to.
+pub fn linked_names(text: &str) -> Vec<String> {
+    if !text.contains('[') {
+        return Vec::new()
+    }
+    let mut callback = |link: BrokenLink<'_>| {
+        Path::parse(&link.reference)
+            .map(|_| (link.reference.into_string().into(), "".into()))
+    };
+    Parser::new_with_broken_link_callback(
+        text,
+        super::markdown::options(),
+        Some(&mut callback),
+    )
+    .filter_map(|event| {
+        let Event::Start(Tag::Link { dest_url, .. }) = event else {
+            return None
+        };
+        let path = Path::parse(&dest_url)?;
+        path.name.rsplit("::").next().map(str::to_owned)
+    })
+    .collect() // bounded: one capped source comment.
 }
 
 /// Keep source comments inert except for their native item links.

@@ -520,7 +520,9 @@ impl Catalog {
         let page = self.page(&self.owner(fragment)?)?;
         Ok(grapharch_core::rustdoc::events(
             body,
-            self.rustdoc.enabled(page),
+            self.rustdoc
+                .enabled(page)
+                .then_some(&|name: &str| self.rustdoc.names(name, page)),
         ))
     }
 

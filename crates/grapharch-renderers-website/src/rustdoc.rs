@@ -12,12 +12,22 @@ use {
 #[derive(Default)]
 pub(super) struct Index {
     // bounded: the entries and bytes of Symbols.
-    names:   grapharch_core::rustdoc::scope::Symbols,
-    pages:   BTreeMap<String, Context>,
-    roots:   Vec<Root>,
-    bytes:   usize,
-    count:   usize,
-    imports: usize,
+    names:    grapharch_core::rustdoc::scope::Symbols,
+    /// What the comment on each page sees.
+    pages:    BTreeMap<String, Context>,
+    /// What the comment of each item sees that shares a page.
+    sections: BTreeMap<String, Context>,
+    /// Where each item is documented.
+    places:   BTreeMap<String, Place>,
+    roots:    Vec<Root>,
+    bytes:    usize,
+    count:    usize,
+    imports:  usize,
+}
+/// The page of an item, and its heading there when it shares the page.
+struct Place {
+    page:   String,
+    anchor: Option<String>,
 }
 struct Root {
     id:        NamedNode,
@@ -25,7 +35,7 @@ struct Root {
     directory: String,
     kind:      String,
 }
-use grapharch_core::rustdoc::scope::Context;
+use grapharch_core::rustdoc::scope::{Context, Resolution};
 impl Index {
     pub(super) fn enabled(&self, page: &Page) -> bool {
         self.pages.contains_key(page.id.as_str()) ||
@@ -74,13 +84,23 @@ impl Index {
         })
     }
 
+    /// Whether `reference` names anything on `page`.
+    pub(super) fn names(&self, reference: &str, page: &Page) -> bool {
+        self.context(page).is_some_and(|context| {
+            !matches!(
+                self.names.resolve(reference, &context),
+                Ok(Resolution::Missing)
+            )
+        })
+    }
+
     pub(super) fn classify(
         &self,
         reference: &str,
         page: &Page,
         catalog: &Catalog,
     ) -> Classification {
-        let (reference, source) = if let Some((reference, scope)) =
+        let (reference, context) = if let Some((reference, scope)) =
             reference.split_once("?scope=")
         {
             let Ok(scope) =
@@ -88,50 +108,77 @@ impl Index {
             else {
                 return Classification::broken("invalid Rustdoc scope encoding")
             };
-            let Some(source) = catalog
-                .routes
-                .get(scope.as_ref())
-                .and_then(|id| catalog.pages.get(id))
-            else {
-                return Classification::broken(format!(
-                    "Rustdoc scope is outside this publication: {scope}"
-                ))
+            let context = match self.sections.get(scope.as_ref()) {
+                Some(context) => Some(context.clone()),
+                None => {
+                    let Some(source) = catalog
+                        .routes
+                        .get(scope.as_ref())
+                        .and_then(|id| catalog.pages.get(id))
+                    else {
+                        return Classification::broken(format!(
+                            "Rustdoc scope is outside this publication: \
+                             {scope}"
+                        ))
+                    };
+                    self.context(source)
+                },
             };
-            (reference, source)
+            (reference, context)
         } else {
-            (reference, page)
+            (reference, self.context(page))
         };
-        let Some(context) = self.context(source) else {
+        let Some(context) = context else {
             return Classification::broken(format!(
                 "Rustdoc reference {reference} has no unambiguous Rust crate \
                  context"
             ));
         };
-        match self.names.resolve(reference, &context).and_then(|target| {
-            target.map(|target| target.id).ok_or_else(|| {
-                anyhow::anyhow!(
-                    "unresolved Rustdoc reference {reference} in {}",
-                    context.scope
-                )
-            })
-        }) {
-            Ok(id) => {
-                let Some(target) = catalog.pages.get(&id) else {
+        match self.names.resolve(reference, &context) {
+            Ok(Resolution::Item(target)) => {
+                let Some((place, target)) =
+                    self.places.get(&target.id).and_then(|place| {
+                        Some((place, catalog.pages.get(&place.page)?))
+                    })
+                else {
                     return Classification::broken(format!(
                         "Rustdoc target is outside this publication: \
                          {reference}"
                     ));
                 };
+                let anchor =
+                    place.anchor.as_ref().map(|anchor| format!("#{anchor}"));
                 let href = if target.id == page.id {
-                    "#".into()
+                    anchor.unwrap_or_else(|| "#".into())
                 } else {
                     format!(
-                        "{}{}",
+                        "{}{}{}",
                         "../".repeat(page.route.matches('/').count()),
-                        target.route
+                        target.route,
+                        anchor.unwrap_or_default()
                     )
                 };
                 Classification::new(ReferenceKind::Page, href)
+            },
+            Ok(Resolution::Undocumented(_)) => {
+                Classification::undocumented(format!(
+                    "{reference} in {} has no page: it is not public, or a \
+                     macro or trait implementation makes it",
+                    context.scope
+                ))
+            },
+            Ok(Resolution::External(origin)) => {
+                Classification::undocumented(format!(
+                    "{reference} in {} has no page: it belongs to the crate \
+                     {origin}",
+                    context.scope
+                ))
+            },
+            Ok(Resolution::Missing) => {
+                Classification::broken(format!(
+                    "unresolved Rustdoc reference {reference} in {}",
+                    context.scope
+                ))
             },
             Err(error) => Classification::broken(error.to_string()),
         }

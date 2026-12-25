@@ -1,7 +1,10 @@
 //! Associate methods written in other modules with their observed public owner.
 use {
     super::*,
-    grapharch_core::{diagnostics::SourceLocation, rustdoc::scope::Context},
+    grapharch_core::{
+        diagnostics::SourceLocation,
+        rustdoc::scope::{Context, Resolution},
+    },
 };
 pub(super) struct Pending {
     root:  String,
@@ -66,10 +69,12 @@ impl Scan<'_> {
             // unobserved private or macro-generated owner supplies no public
             // API page, and a type of another crate has no inherent
             // implementation here.
-            let Some(owner) = owner.filter(|owner| owner.root == pending.root)
-            else {
-                continue;
+            let Resolution::Item(owner) = owner else {
+                continue
             };
+            if owner.root != pending.root {
+                continue;
+            }
             let id = NamedNode::new(owner.id)?;
             self.members(
                 &id,

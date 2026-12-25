@@ -129,28 +129,30 @@ impl SpdxExpression {
 /// One package declared by a manifest in the repository.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodePackage {
-    pub python:        Option<PythonMetadata>,
-    pub ecosystem:     Ecosystem,
-    pub name:          PackageName,
-    pub version:       Option<PackageVersion>,
-    pub description:   Option<String>,
-    pub license:       Option<SpdxExpression>,
-    pub repository:    Option<Url>,
-    pub homepage:      Option<Url>,
-    pub documentation: Option<Url>,
-    pub keywords:      Vec<String>, // bounded: MAX_KEYWORDS.
-    pub categories:    Vec<String>, // bounded: MAX_KEYWORDS.
+    pub python:            Option<PythonMetadata>,
+    pub ecosystem:         Ecosystem,
+    pub name:              PackageName,
+    pub version:           Option<PackageVersion>,
+    pub description:       Option<String>,
+    pub license:           Option<SpdxExpression>,
+    pub repository:        Option<Url>,
+    pub homepage:          Option<Url>,
+    pub documentation:     Option<Url>,
+    pub keywords:          Vec<String>, // bounded: MAX_KEYWORDS.
+    pub categories:        Vec<String>, // bounded: MAX_KEYWORDS.
     /// Slash-separated manifest path relative to the repository root.
-    pub manifest:      String,
+    pub manifest:          String,
     /// Whether the package may be published to its registry.
-    pub published:     bool,
-    pub rust_targets:  Vec<RustTarget>, /* bounded by the Cargo
-                                         * target limit. */
+    pub published:         bool,
+    pub rust_targets:      Vec<RustTarget>, /* bounded by the Cargo
+                                             * target limit. */
+    /// The crates a Cargo package depends on, as its source names them.
+    pub rust_dependencies: std::collections::BTreeSet<String>, /* bounded: MAX_RUST_DEPENDENCIES. */
     /// Whether the package gives consumers something to install; false for
     /// an npm manifest that only configures repository tooling.
-    pub installable:   bool,
+    pub installable:       bool,
     /// Executables a `package.json` `bin` field installs, by command name.
-    pub npm_bins:      std::collections::BTreeMap<String, String>, /* bounded: MAX_NPM_BINS. */
+    pub npm_bins:          std::collections::BTreeMap<String, String>, /* bounded: MAX_NPM_BINS. */
 }
 
 /// A library or binary explicitly named by Cargo or conventionally located.
@@ -163,6 +165,9 @@ pub struct RustTarget {
     pub paths:    Vec<String>, /* bounded: at most three conventional
                                 * locations. */
 }
+
+/// Most dependencies retained per Cargo package.
+pub const MAX_RUST_DEPENDENCIES: usize = 1024;
 
 /// Most `bin` commands retained per npm package.
 pub const MAX_NPM_BINS: usize = 128;
@@ -198,6 +203,7 @@ impl CodePackage {
             manifest,
             published: true,
             rust_targets: Vec::new(),
+            rust_dependencies: Default::default(),
             npm_bins: std::collections::BTreeMap::new(),
             installable: true,
         }

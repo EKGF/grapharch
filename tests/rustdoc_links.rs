@@ -323,3 +323,79 @@ pub mod nesting {
     assert!(page.contains("/variant/catalog/errors/Failure/Opaque/"));
     Ok(())
 }
+
+#[tokio::test]
+async fn links_to_items_without_a_page_do_not_fail_a_strict_build() -> Result<()>
+{
+    let source = tempfile::tempdir()?;
+    fs::create_dir(source.path().join("src")).await?;
+    fs::write(
+        source.path().join("Cargo.toml"),
+        r#"[package]
+name = "catalog"
+version = "0.1.0"
+[dependencies]
+tide-tables = "1"
+[target.'cfg(unix)'.dependencies]
+moorings = "1"
+"#,
+    )
+    .await?;
+    fs::write(
+        source.path().join("README.md"),
+        r#"# Catalog
+
+See [`Shelf`], [`tide_tables::Tide`], [`moorings`] and [`String`].
+Put it in [brackets].
+"#,
+    )
+    .await?;
+    fs::write(
+        source.path().join("src/lib.rs"),
+        r#"struct Shelf;
+struct Secret;
+/// Kept on a [`Shelf`] until [`Self::sort`].
+#[derive(Default)]
+pub struct Book;
+impl Book {
+    fn sort() {}
+}
+/// Starts as [`Book::default`].
+pub fn open() {}
+"#,
+    )
+    .await?;
+    let output = tempfile::tempdir()?;
+    let strict = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--strict"])
+        .arg(source.path())
+        .arg("--output")
+        .arg(output.path().join("build"))
+        .output()
+        .await?;
+    let stderr = String::from_utf8_lossy(&strict.stderr);
+    assert!(strict.status.success(), "{stderr}");
+    let site = output.path().join("build/site");
+    let references = fs::read_to_string(site.join("references.nq")).await?;
+    // Four on the home page; the two links of the type and the one of the
+    // function are on their own pages and that of the module.
+    assert_eq!(
+        references.matches("#UndocumentedItemLink>").count(),
+        10
+    );
+    assert!(!references.contains("#BrokenLink>"));
+    let graph =
+        fs::read_to_string(output.path().join("build/documentation.nq"))
+            .await?;
+    assert!(graph.contains("catalog::Shelf"));
+    assert!(!graph.contains("Secret"));
+    let home = fs::read_to_string(site.join("index.html")).await?;
+    assert!(home.contains("Put it in [brackets]."), "{home}");
+    assert!(home.contains("<code>tide_tables::Tide</code>"));
+    let report = fs::read_to_string(site.join("quality-issues.html")).await?;
+    for reason in ["the crate tide_tables", "the crate moorings", "not public"]
+    {
+        assert!(report.contains(reason), "{reason}: {report}");
+    }
+    Ok(())
+}

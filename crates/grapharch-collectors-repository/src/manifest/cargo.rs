@@ -4,6 +4,7 @@ use {
     grapharch_core::repository::package::{
         CodePackage,
         Ecosystem,
+        MAX_RUST_DEPENDENCIES,
         PackageName,
         PackageVersion,
         RustTarget,
@@ -12,7 +13,8 @@ use {
         web_url,
         words,
     },
-    serde::Deserialize,
+    serde::{Deserialize, de::IgnoredAny},
+    std::collections::{BTreeMap, BTreeSet},
 };
 
 /// A field written directly or as `field.workspace = true`.
@@ -93,13 +95,36 @@ struct Target {
     path: Option<String>,
 }
 
+/// The names of the dependencies a manifest declares.
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "kebab-case")]
+struct Dependencies {
+    dependencies:       BTreeMap<String, IgnoredAny>,
+    dev_dependencies:   BTreeMap<String, IgnoredAny>,
+    build_dependencies: BTreeMap<String, IgnoredAny>,
+}
+
+impl Dependencies {
+    fn names(&self) -> impl Iterator<Item = String> + '_ {
+        self.dependencies
+            .keys()
+            .chain(self.dev_dependencies.keys())
+            .chain(self.build_dependencies.keys())
+            .map(|name| name.replace('-', "_"))
+    }
+}
+
 #[derive(Deserialize)]
 struct Manifest {
-    package:   Option<Package>,
-    workspace: Option<Workspace>,
-    lib:       Option<Target>,
+    #[serde(flatten)]
+    dependencies: Dependencies,
     #[serde(default)]
-    bin:       Vec<Target>,
+    target:       BTreeMap<String, Dependencies>,
+    package:      Option<Package>,
+    workspace:    Option<Workspace>,
+    lib:          Option<Target>,
+    #[serde(default)]
+    bin:          Vec<Target>,
 }
 
 /// One parsed `Cargo.toml`.
@@ -108,6 +133,7 @@ pub(super) struct CargoManifest {
     pub(super) workspace: Option<Workspace>,
     lib:                  Option<Target>,
     bins:                 Vec<Target>,
+    dependencies:         BTreeSet<String>, // bounded: MAX_RUST_DEPENDENCIES.
 }
 
 impl CargoManifest {
@@ -115,10 +141,17 @@ impl CargoManifest {
         let manifest: Manifest =
             toml::from_str(text).with_context(|| format!("parse {path}"))?;
         Ok(Self {
-            package:   manifest.package,
-            workspace: manifest.workspace,
-            lib:       manifest.lib,
-            bins:      manifest.bin,
+            package:      manifest.package,
+            workspace:    manifest.workspace,
+            lib:          manifest.lib,
+            bins:         manifest.bin,
+            dependencies: manifest
+                .target
+                .values()
+                .chain([&manifest.dependencies])
+                .flat_map(Dependencies::names)
+                .take(MAX_RUST_DEPENDENCIES)
+                .collect(),
         })
     }
 
@@ -149,6 +182,7 @@ impl CargoManifest {
             manifest.to_owned(),
         );
         result.rust_targets = self.targets(package)?;
+        result.rust_dependencies = self.dependencies.clone();
         result.version = string(&fields.version, &inherited.version)
             .map(|value| PackageVersion::try_new(&value))
             .transpose()?;
