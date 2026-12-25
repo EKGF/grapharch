@@ -6,7 +6,7 @@ use {
 };
 #[derive(Default)]
 pub struct Symbols {
-    // bounded: at most 64,000 observations and 32 MiB of metadata.
+    // bounded: at most ENTRIES observations and BYTES of metadata.
     roots:   BTreeMap<String, Root>,
     symbols: BTreeMap<(String, String), Vec<Symbol>>,
     imports: BTreeMap<(String, String, String), Vec<String>>,
@@ -33,11 +33,24 @@ pub struct Context {
     pub self_type: Option<String>,
 }
 impl Symbols {
+    /// Most text of those names.
+    pub const BYTES: usize = 256 * 1024 * 1024;
+    /// Most names of one repository's Rust crates: their roots, declarations
+    /// and imports. An entry takes some 250 bytes.
+    pub const ENTRIES: usize = 524_288;
+
+    /// Whether `entries` further names with `bytes` of text fit.
+    pub fn fits(&self, entries: usize, bytes: usize) -> bool {
+        self.count + entries <= Self::ENTRIES &&
+            self.bytes + bytes <= Self::BYTES
+    }
+
     pub fn account(&mut self, bytes: usize) -> Result<()> {
         self.bytes += bytes;
         ensure!(
-            self.bytes <= 32 * 1024 * 1024,
-            "Rust lexical metadata exceeds 32 MiB"
+            self.bytes <= Self::BYTES,
+            "Rust lexical metadata exceeds {} bytes",
+            Self::BYTES
         );
         Ok(())
     }
@@ -45,8 +58,9 @@ impl Symbols {
     fn row(&mut self) -> Result<()> {
         self.count += 1;
         ensure!(
-            self.count <= 64_000,
-            "Rust lexical index exceeds 64,000 observations"
+            self.count <= Self::ENTRIES,
+            "Rust lexical index exceeds {} observations",
+            Self::ENTRIES
         );
         Ok(())
     }

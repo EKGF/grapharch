@@ -132,11 +132,9 @@ pub(super) async fn read(
         let (label, plural, segment) = kind(local).ok_or_else(|| {
             anyhow::anyhow!("unknown deliverable kind {local}")
         })?;
-        anyhow::ensure!(
-            found.len() < super::MAX_PAGES,
-            "deliverables exceed {} pages",
-            super::MAX_PAGES
-        );
+        if found.len() == super::MAX_PAGES {
+            break // Fewer have a page, which is reported.
+        }
         let runtime = literal(&row, "runtime");
         let mut facts = Facts {
             plural: plural.into(),

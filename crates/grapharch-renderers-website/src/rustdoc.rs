@@ -6,20 +6,21 @@ use {
     anyhow::Result,
     grapharch_core::reference::{Classification, ReferenceKind},
     grapharch_render_engine::model::Plan,
+    oxrdf::NamedNode,
     std::collections::BTreeMap,
 };
 #[derive(Default)]
 pub(super) struct Index {
-    // bounded: MAX_PAGES selected Rust symbols and REFERENCE_INDEX_BYTES
-    // metadata.
-    names: grapharch_core::rustdoc::scope::Symbols,
-    pages: BTreeMap<String, Context>,
-    roots: Vec<Root>,
-    bytes: usize,
-    count: usize,
+    // bounded: the entries and bytes of Symbols.
+    names:   grapharch_core::rustdoc::scope::Symbols,
+    pages:   BTreeMap<String, Context>,
+    roots:   Vec<Root>,
+    bytes:   usize,
+    count:   usize,
+    imports: usize,
 }
 struct Root {
-    id:        String,
+    id:        NamedNode,
     name:      String,
     directory: String,
     kind:      String,
@@ -67,7 +68,7 @@ impl Index {
             _ => return None,
         };
         Some(Context {
-            root:      root.id.clone(),
+            root:      root.id.to_string(),
             scope:     root.name.clone(),
             self_type: None,
         })

@@ -50,6 +50,36 @@ ga:BookRenderFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "book-render-failed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:CodePageTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Code page too large"@en ;
+    rdfs:comment "A page of the code reference has more Markdown than one page may hold. The page states how much it leaves out."@en ;
+    skos:notation "code-page-too-large" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:CodeReferenceAmbiguous a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Code item declared more than once"@en ;
+    rdfs:comment "Several declarations have the same name and kind, so they would have the same page. The first one is documented."@en ;
+    skos:notation "code-reference-ambiguous" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:CodeReferenceCondensed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Code items share pages"@en ;
+    rdfs:comment "The code of the repository has more items than the code reference has pages. Declarations are documented on the page of their module."@en ;
+    skos:notation "code-reference-condensed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:CodeReferenceIncomplete a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Code reference incomplete"@en ;
+    rdfs:comment "The repository has more code than GraphArch reads for one code reference. What was read before the limit is documented."@en ;
+    skos:notation "code-reference-incomplete" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:CodeSourceUnreadable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Source code file not read"@en ;
+    rdfs:comment "A source file of a code package could not be read or parsed, so its declarations are not documented. The rest of the package is."@en ;
+    skos:notation "code-source-unreadable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:CollectionFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Source not collected"@en ;
     rdfs:comment "Reading a source failed, so nothing it states is in the knowledge graph."@en ;
@@ -753,6 +783,11 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:ApiReferenceIncomplete ,
         ga:ApiStaticResolution ,
         ga:ApiUnresolvedRouter ,
+        ga:CodePageTooLarge ,
+        ga:CodeReferenceAmbiguous ,
+        ga:CodeReferenceCondensed ,
+        ga:CodeReferenceIncomplete ,
+        ga:CodeSourceUnreadable ,
         ga:RepositoryDeliverableSourceInvalid ,
         ga:RepositoryForgeOffline ,
         ga:RepositoryForgeUnavailable ,

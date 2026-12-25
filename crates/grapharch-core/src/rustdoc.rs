@@ -1,6 +1,7 @@
 //! Rustdoc-native link spellings, without executing Rust or interpreting
 //! templates.
 pub mod scope;
+pub mod tree;
 use pulldown_cmark::{BrokenLink, Event, Parser, Tag};
 
 pub(crate) struct Path {

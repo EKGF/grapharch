@@ -13,7 +13,9 @@ links each section: **Deliverables** (see below), then **Modules**.
 **Code → Modules** shows the complete module tree.
 The sidebar’s **Modules** heading links to the overview, with package and module
 roots directly beneath it in a collapsible tree; module pages list their child
-modules and declarations, grouped by kind. Every declaration has its own page.
+modules and declarations, grouped by kind. Every declaration has its own page,
+unless there are more of them than the reference has pages (see
+[Large repositories](#large-repositories)).
 Language labels appear only when collected code spans multiple languages.
 Canonical URLs always retain their language namespace.
 Authored guides remain in Documentation. Repository retains project facts.
@@ -78,8 +80,9 @@ module or declaration changes its public identity and route.
 Letters, digits, hyphens, underscores and periods retain their spelling. Other
 UTF-8 bytes use reversible `~hh` escapes; the escape character is escaped too.
 Case is preserved. Library and binary target namespaces are distinct even when
-they share a name. Conflicting observations for the same canonical URL fail the
-build instead of choosing one or assigning an unstable numeric suffix.
+they share a name. When several declarations have the same canonical URL, the
+first one is documented and a `code-reference-ambiguous` issue names the others;
+none gets an unstable numeric suffix.
 
 ## Current coverage
 
@@ -114,11 +117,40 @@ The collector recognizes class accessor decorators `@property`,
 or `.deleter`. Their roles distinguish declarations with the same qualified
 name, without adding source positions to URLs. This is a syntactic observation;
 decorator aliases and runtime rebinding are not resolved. Repeated declarations
-with the same name and role remain ambiguous and fail the build.
+with the same name and role remain ambiguous: the first is documented and the
+others are reported.
 
-Code-reference generation admits at most 8,192 pages, 32 MiB of retained metadata,
-and 200 KiB per generated page. These are separate from the 256 authored-page
-limit. Exceeding a budget is an explicit error; the module tree is not silently
-truncated. Additional language collectors can contribute their own native module
+Additional language collectors can contribute their own native module
 or package hierarchy; languages without such a hierarchy can use source
 directories. This release collects Rust and Python only.
+
+## Files that cannot be read
+
+A Rust file that cannot be parsed, is not UTF-8, is larger than 2 MiB, is
+reached through a symbolic link or outside the checkout, or belongs to a module
+that has two source files, costs only itself. Its module says “source
+unavailable”, and a `code-source-unreadable` issue names the file and the cause.
+`--strict` and `--fail-fast` fail the build.
+
+## Large repositories
+
+The code reference has at most 8,192 pages, of which 2,048 are kept for
+deliverables and HTTP APIs. A repository with more modules and declarations than
+that gets fewer, longer pages:
+
+1. Declarations are documented on the page of their module, each with its
+   signature, comment and source.
+2. If the modules alone are too many, the most deeply nested ones are documented
+   on the page of the module around them.
+
+Links to a declaration then lead to the page that documents it. A
+`code-reference-condensed` issue says that this happened.
+
+A page holds 200 KiB of Markdown. When its declarations need more, the later
+ones are listed by name, and what still does not fit is counted on the page and
+in a `code-page-too-large` issue.
+
+GraphArch reads at most 65,536 Rust files, 458,752 Rust declarations and
+imports, and documents 131,072 items with 256 MiB of names, signatures and
+comments. Beyond these limits the reference holds what was read before the limit,
+and a `code-reference-incomplete` error names the first item left out.

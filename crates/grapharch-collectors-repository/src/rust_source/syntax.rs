@@ -91,6 +91,18 @@ impl ItemFact {
     }
 }
 
+impl ItemFact {
+    /// The text this item holds, with that of its members.
+    pub(super) fn bytes(&self) -> usize {
+        self.name.len() +
+            self.signature.len() +
+            self.doc.len() +
+            self.visibility.len() +
+            self.conditions.iter().map(String::len).sum::<usize>() +
+            self.members.iter().map(Self::bytes).sum::<usize>()
+    }
+}
+
 fn read_items(items: &[Item], depth: usize) -> Result<Vec<ItemFact>> {
     ensure!(
         depth <= MAX_INLINE_DEPTH,

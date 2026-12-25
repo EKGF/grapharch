@@ -2,13 +2,14 @@
 //! build, dependency installation, or macro execution.
 mod files;
 mod implementations;
+mod left_out;
 mod members;
 mod scan_file;
 mod syntax;
 
 use {
     super::{RepositoryFacts, RepositoryRecord, git_facts::CommitSha},
-    anyhow::{Result, ensure},
+    anyhow::Result,
     async_trait::async_trait,
     files::{GitEvidence, ModulePaths},
     grapharch_core::{
@@ -18,6 +19,7 @@ use {
         namespace::{RDF_TYPE, term},
         page::source_path,
         repository::package::{CodePackage, Ecosystem, RustTarget},
+        rustdoc::scope::Symbols,
         writer::ContributionStream,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -27,8 +29,10 @@ use {
 };
 
 const PROCESSOR: &str = "urn:grapharch:rust-source";
-const MAX_FILES: usize = 4096;
-const MAX_ITEMS: usize = 64_000;
+const MAX_FILES: usize = 65_536;
+/// Below the names one repository may have, so that the index of names has
+/// room for every item collected.
+const MAX_ITEMS: usize = Symbols::ENTRIES - MAX_FILES;
 const MAX_DEPTH: usize = 48;
 
 pub struct RustSource {
@@ -84,10 +88,12 @@ impl Collector for RustSource {
             git: GitEvidence::open(&root, self.commit.clone()).await?,
             root,
             project: &self.project,
+            source: &self.source,
             stream,
             hash: Sha256::new(),
             files: 0,
             items: 0,
+            full: false,
             names: Default::default(),
             implementations: Vec::new(),
             active_root: None,
@@ -113,6 +119,7 @@ impl Collector for RustSource {
 }
 
 struct Scan<'a> {
+    source:          &'a str,
     root:            PathBuf,
     project:         &'a NamedNode,
     git:             Option<GitEvidence>,
@@ -120,9 +127,11 @@ struct Scan<'a> {
     hash:            Sha256,
     files:           usize,
     items:           usize,
-    names:           grapharch_core::rustdoc::scope::Symbols,
+    /// Whether a limit was reached, which is reported once.
+    full:            bool,
+    names:           Symbols,
     implementations: Vec<implementations::Pending>, /* bounded by MAX_ITEMS
-                                                     * and the shared 32 MiB
+                                                     * and the shared
                                                      * metadata budget. */
     active_root:     Option<String>,
 }
@@ -150,17 +159,30 @@ impl Scan<'_> {
         directory: &Path,
         target: &RustTarget,
     ) -> Result<()> {
+        if self.full {
+            return Ok(())
+        }
         let mut source = None;
         for path in &target.paths {
-            if let Some(file) =
-                files::candidate(&self.root, directory.join(path)).await?
-            {
-                ensure!(
-                    source.is_none(),
-                    "Cargo target {} has multiple source files",
-                    target.name
-                );
-                source = Some(file);
+            let path = directory.join(path);
+            let name = path.display().to_string();
+            match files::candidate(&self.root, path).await {
+                Ok(Some(_)) if source.is_some() => {
+                    self.left_out(
+                        package,
+                        &name,
+                        &anyhow::anyhow!(
+                            "Cargo target {} has multiple source files, of \
+                             which the first is documented",
+                            target.name
+                        ),
+                    )
+                    .await?;
+                },
+                Ok(found) => source = source.or(found),
+                Err(error) => {
+                    self.left_out(package, &name, &error).await?;
+                },
             }
         }
         let Some(file) = source else { return Ok(()) };
@@ -199,6 +221,9 @@ impl Scan<'_> {
         }]; // bounded by MAX_ITEMS and the module depth limit.
         while let Some(file) = pending.pop() {
             self.file(file, &mut pending).await?;
+            if self.full {
+                break
+            }
         }
         Ok(())
     }
