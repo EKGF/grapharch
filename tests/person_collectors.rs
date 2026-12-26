@@ -590,7 +590,7 @@ async fn answers_of_an_earlier_build_are_used() -> Result<()> {
     let kept = tempfile::tempdir()?;
     let first =
         credits(root.path(), &base, Network::online(), kept.path()).await?;
-    assert_eq!(first.issues, [String::new(); 0]);
+    assert_eq!(first.issues, Vec::<String>::new());
     assert_eq!(first.contributors[0].0, "Alice Example");
 
     *answers.lock().unwrap() = BTreeMap::from([("/*".into(), String::new())]);

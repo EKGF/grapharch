@@ -152,7 +152,7 @@ fn asks_nobody(
     let built = trap.run(site, &offline)?;
     let errors = String::from_utf8_lossy(&built.stderr).into_owned();
     assert!(built.status.success(), "{errors}");
-    assert_eq!(trap.asked(), [String::new(); 0], "{errors}");
+    assert_eq!(trap.asked(), Vec::<String>::new(), "{errors}");
     let graph = graph(output)?;
     for issue in issues {
         assert!(graph.contains(issue), "no {issue} issue");
@@ -323,7 +323,7 @@ ex:versions-page dct:description "Every published version." .
     ])?;
     let errors = String::from_utf8_lossy(&built.stderr).into_owned();
     assert!(built.status.success(), "{errors}");
-    assert_eq!(trap.asked(), [String::new(); 0], "{errors}");
+    assert_eq!(trap.asked(), Vec::<String>::new(), "{errors}");
     let graph = graph(&output)?;
     for issue in [
         "repository-publications-unavailable",

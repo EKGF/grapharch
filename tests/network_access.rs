@@ -65,7 +65,7 @@ fn only_the_shared_network_sends_requests() -> Result<()> {
     }
     assert_eq!(
         offenders,
-        [String::new(); 0],
+        Vec::<String>::new(),
         "send requests through ContributionStream::network()"
     );
     Ok(())
