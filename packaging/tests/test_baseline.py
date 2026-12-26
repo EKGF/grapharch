@@ -10,6 +10,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import baseline
@@ -139,6 +140,21 @@ class Trees(unittest.TestCase):
                     graph(ATTEMPTS[1], 'b', title=second).replace('index.md', 'other.md'))
         result = self.compare({'g.nq': two('One', 'Two')}, {'g.nq': two('Two', 'One')})
         self.assertEqual(result.derived, ['g.nq'])
+
+    def pdf(self, texts, pictures):
+        with mock.patch.object(baseline_compare, 'pdf_text', side_effect=texts), \
+                mock.patch.object(baseline_compare, 'pdf_pages', side_effect=pictures):
+            return self.compare({'a.pdf': 'old'}, {'a.pdf': 'new'}, (RELEASE, LOCAL))
+
+    def test_a_pdf_may_only_differ_in_the_name_of_the_generator(self):
+        texts = [f'One\f{generator.revision}\f'.encode() for generator in (RELEASE, LOCAL)]
+        self.assertFalse(self.pdf(texts, [['1', 'a'], ['1', 'b']]).differs())
+        for pictures in ([['1', 'a'], ['2', 'b']], [['1', 'a'], ['1', 'b', '3']], [None, None]):
+            with self.subTest(pictures=pictures):
+                self.assertEqual(self.pdf(texts, pictures).layout, ['a.pdf'])
+        self.assertEqual(self.pdf([b'One\f'] * 2, [['1'], ['1']]).layout, ['a.pdf'])
+        self.assertEqual(self.pdf([b'One\f', b'Two\f'], []).changed[0]['after'], 'Two')
+        self.assertEqual(self.pdf([None, None], []).unread, ['a.pdf'])
 
     def test_links_routes_and_anchors(self):
         result = self.compare(

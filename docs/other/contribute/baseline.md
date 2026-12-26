@@ -15,8 +15,8 @@ with two GraphArch binaries and reports what differs.
 
 It needs Python 3.11, Git, and what GraphArch itself needs to build the
 repositories: PlantUML and Graphviz, and for GraphArch's own documentation the
-[Typst packages](README.md#testing). Install `pdftotext` (Poppler) to
-compare the text of PDFs. It runs on Linux and macOS.
+[Typst packages](README.md#testing). Install Poppler to compare
+the text and the pages of PDFs. It runs on Linux and macOS.
 
 ## Run it
 
@@ -76,7 +76,7 @@ The report lists what it replaced, and in how many files:
 
 GraphArch computes many other identifiers from content, so one changed source
 or definition changes them all. A file that differs only in those is listed
-separately, as is a PDF that differs while its text does not.
+separately, as is a PDF whose text is the same but which differs otherwise.
 
 First compare a binary with itself. Anything it reports is output that
 GraphArch does not make the same way twice, or a source outside the
@@ -113,7 +113,9 @@ same paths, one after the other, from a cleaned checkout.
 
 Copy the command from the workflow that publishes the site, and the depth of
 its checkout: GraphArch reads the history. Prefer `--offline`, because star
-counts and rate limits otherwise differ between two builds.
+counts and rate limits otherwise differ between two builds. Some builds ask
+GitHub about people even then; set `GITHUB_TOKEN` when a build fails because of
+the rate limit.
 
 `ekgf.org` is built with the steps of its Pages workflow. That site must not
 change without a decision to change it.

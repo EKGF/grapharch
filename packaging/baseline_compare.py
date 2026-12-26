@@ -20,6 +20,8 @@ TOKEN = re.compile(rb'<[^<>\n]*>|\n|[^<>\n]+|[<>]')
 MATCHED = 3000
 # Fewest equal tokens that end a change.
 APART = 4
+# Dots per inch at which the pages of two PDFs are drawn to compare them.
+RESOLUTION = 60
 SAMPLE = 240
 
 
@@ -33,7 +35,8 @@ class Comparison:
     changed: list = field(default_factory=list)
     # Files that differ only in identifiers computed from content.
     derived: list = field(default_factory=list)
-    # PDFs that differ although their text does not.
+    # PDFs that differ although their text does not, apart from GraphArch's
+    # own name.
     layout: list = field(default_factory=list)
     # PDFs whose text could not be read.
     unread: list = field(default_factory=list)
@@ -98,6 +101,22 @@ def pdf_text(path):
         return None
     result = subprocess.run(['pdftotext', '-layout', str(path), '-'], capture_output=True)
     return result.stdout if result.returncode == 0 else None
+
+
+def pdf_pages(path):
+    """A digest of the picture of every page, or None when it cannot be drawn."""
+    if shutil.which('pdftoppm') is None:
+        return None
+    with subprocess.Popen(['pdftoppm', '-r', str(RESOLUTION), str(path)],
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+        pages = []
+        # Each picture is "P6", its width and height, 255, and its pixels.
+        while header := process.stdout.readline():
+            width, height = map(int, process.stdout.readline().split())
+            process.stdout.readline()
+            pixels = process.stdout.read(3 * width * height)
+            pages.append(hashlib.sha256(header + pixels).digest())
+    return pages if process.returncode == 0 else None
 
 
 class TreeComparison:
@@ -170,10 +189,24 @@ class TreeComparison:
         if None in texts:
             self.result.unread.append(name)
             return
-        count = len(self.result.changed)
+        seen = len(self.result.changed), len(self.result.derived)
         self.text(name, *texts)
-        if len(self.result.changed) == count:
+        if seen == (len(self.result.changed), len(self.result.derived)) and \
+                not self.same_pages(before, after, texts):
             self.result.layout.append(name)
+
+    def same_pages(self, before, after, texts):
+        """Whether every page looks the same, or prints a name of GraphArch
+        that differs, which explains the difference between the files."""
+        pictures = pdf_pages(before), pdf_pages(after)
+        if None in pictures or len(pictures[0]) != len(pictures[1]):
+            return False
+        # pdftotext ends every page with a form feed.
+        pages = list(zip(*(text.split(b'\f') for text in texts)))
+        renamed = [number for number, (old, new) in enumerate(pages) if old != new]
+        return bool(renamed) and all(
+            old == new or number in renamed
+            for number, (old, new) in enumerate(zip(*pictures)))
 
     def site(self, side):
         """The pages of one side; equal pages are parsed once."""
