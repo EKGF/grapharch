@@ -1,8 +1,8 @@
 //! A local engine projection retained beside its exact semantic input.
 use {
     super::{Diagram, plantuml_source::PlantUmlSource},
-    crate::image_assets,
     anyhow::{Result, ensure},
+    grapharch_core::image_assets,
     serde::{Deserialize, Serialize},
 };
 

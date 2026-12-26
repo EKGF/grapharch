@@ -1,7 +1,7 @@
 //! Associations, generalizations, constraint lines and notes.
 use {
     super::source::PlantUmlSource,
-    crate::class_diagram::{
+    crate::{
         Node,
         constraint_projection,
         escape::Escaped,

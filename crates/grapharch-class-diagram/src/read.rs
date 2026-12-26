@@ -1,11 +1,11 @@
 use {
     super::{Diagram, Edge, LANGUAGE, Node, NodeKind, Projection},
-    crate::{
+    anyhow::{Result, ensure},
+    grapharch_core::{
         anonymous_order::AnonymousOrder,
         dataset::Dataset,
         view::RevisionView,
     },
-    anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, HashSet},
 };
@@ -238,7 +238,7 @@ pub(super) async fn node(
         let mut types = view
             .objects_by(
                 id,
-                &NamedNode::new_unchecked(crate::namespace::RDF_TYPE),
+                &NamedNode::new_unchecked(grapharch_core::namespace::RDF_TYPE),
             )
             .await?;
         let mut kind = NodeKind::Resource;

@@ -12,6 +12,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
+grapharch-class-diagram.workspace = true
 grapharch-core.workspace = true
 anyhow.workspace = true
 url.workspace = true

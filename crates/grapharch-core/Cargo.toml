@@ -14,8 +14,6 @@ homepage.workspace = true
 [dependencies]
 grapharch-rdf-io.workspace = true
 async-fs-io.workspace = true
-owl-uml-class-diagram.workspace = true
-owl-uml-class-diagram-svg.workspace = true
 inference-engine.workspace = true
 oxigraph.workspace = true
 oxrdf.workspace = true
@@ -54,3 +52,5 @@ tempfile.workspace = true
 [features]
 # Count SELECTs, for tests that bound how many queries a stage issues.
 select-counter = []
+# Measure what a query costs, for tests that bound it.
+query-work = []

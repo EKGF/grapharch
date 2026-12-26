@@ -3,10 +3,7 @@ mod links;
 mod palette;
 use {
     anyhow::Result,
-    grapharch_core::{
-        class_diagram::{Projection, svg},
-        class_diagram_legend::LANGUAGE,
-    },
+    grapharch_class_diagram::{Projection, legend::LANGUAGE, svg},
     pulldown_cmark::{CodeBlockKind, Event, Tag, TagEnd},
     std::collections::HashMap,
 };

@@ -1,5 +1,7 @@
-//! A bounded OWL neighborhood with retained assertion and inference origins
-//! retained as typed publication content.
+//! The class diagram of an ontology term: a bounded OWL neighbourhood read
+//! from the knowledge graph, with the assertion or inference behind each fact,
+//! as typed publication content. The vocabulary documentors write it and the
+//! OWL Class Diagram Renderer Suite draws it.
 mod axiom_plan;
 mod constraint_projection;
 mod constraints;
@@ -15,24 +17,27 @@ mod kind;
 mod label_lines;
 mod labels;
 mod layout;
+pub mod legend;
 mod metaclass;
 mod model;
 mod multiplicity;
 mod ontology;
-pub(crate) mod origin;
+mod origin;
 mod plantuml_source;
 mod policy;
 mod projection;
 mod property_declaration;
 mod read;
 mod restriction;
+mod shacl_class_view;
 mod shorthand;
-pub(crate) mod siblings;
+mod siblings;
 mod sources;
 pub mod svg;
 mod union_domain;
 mod verbalization;
 
+pub(crate) use legend::LANGUAGE;
 pub use {
     kind::NodeKind,
     model::{Diagram, Edge, Node},
@@ -41,4 +46,5 @@ pub use {
     read::{Views, append},
 };
 
-pub(crate) use crate::class_diagram_legend::LANGUAGE;
+#[cfg(test)]
+mod query_work_tests;

@@ -254,7 +254,7 @@ pub(super) async fn plain(
             &project,
             inventory,
             overlay.map_or_else(
-                grapharch_core::class_diagram::ClassDiagrams::local,
+                grapharch_class_diagram::ClassDiagrams::local,
                 overlay::SiteOverlay::class_diagrams,
             ),
             &super::data_chapter::ConfiguredSpecifications::default(),

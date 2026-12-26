@@ -17,6 +17,8 @@ use {
 mod attempt;
 mod backend;
 mod lookup;
+#[cfg(any(test, feature = "query-work"))]
+mod query_work;
 use backend::BackendStore;
 pub use backend::SparqlStoreConfig;
 mod reader;

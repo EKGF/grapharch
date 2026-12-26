@@ -1,12 +1,12 @@
 use {
     super::{Property, SH, Shape},
-    crate::{
+    anyhow::{Result, ensure},
+    grapharch_core::{
         anonymous_order::AnonymousOrder,
         dataset::Dataset,
         namespace::RDF_TYPE,
         view::RevisionView,
     },
-    anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
 };
 

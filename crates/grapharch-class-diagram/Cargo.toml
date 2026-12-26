@@ -1,0 +1,29 @@
+[package]
+name = "grapharch-class-diagram"
+description = "The class diagram of an ontology term: a bounded OWL neighbourhood read from the GraphArch knowledge graph, with its UML notation and legend"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+owl-uml-class-diagram.workspace = true
+owl-uml-class-diagram-svg.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+roxmltree.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+grapharch-core = { workspace = true, features = ["query-work"] }
+tokio.workspace = true

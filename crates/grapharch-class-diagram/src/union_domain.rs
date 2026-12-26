@@ -1,12 +1,12 @@
 //! Bounded, complete explicit union domains; never a guessed generic domain.
 use {
     super::{Edge, Node, NodeKind},
-    crate::{
+    anyhow::Result,
+    grapharch_core::{
         anonymous_order::AnonymousOrder,
         dataset::Dataset,
         view::RevisionView,
     },
-    anyhow::Result,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet, HashSet},
 };

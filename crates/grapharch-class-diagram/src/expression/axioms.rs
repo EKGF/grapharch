@@ -4,12 +4,12 @@ use {
         model::{AxiomRelation, ClassAxiom},
         read::{ExpressionReader, Unreadable},
     },
-    crate::{
-        class_diagram::{Edge, Node, read::compact, sources::Sources},
+    crate::{Edge, Node, read::compact, sources::Sources},
+    anyhow::{Result, bail},
+    grapharch_core::{
         dataset::{CONTROL, Dataset},
         namespace::term,
     },
-    anyhow::{Result, bail},
     oxrdf::{NamedNode, Term},
 };
 const OWL: &str = "http://www.w3.org/2002/07/owl#";
@@ -19,14 +19,14 @@ const SKOLEM: &str = "urn:grapharch:skolem:";
 /// The readable axioms of one class, the authored facts of malformed ones,
 /// and whether any axiom exceeded the budget.
 #[derive(Default)]
-pub(in crate::class_diagram) struct Axioms {
+pub(crate) struct Axioms {
     pub axioms:   Vec<ClassAxiom>,
     /// Malformed expressions keep their authored facts, one group each.
     pub fallback: Vec<Vec<Edge>>, // bounded: `limit` groups.
     pub limited:  bool,
 }
 impl AxiomRelation {
-    pub(in crate::class_diagram) const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 4] = [
         Self::Subclass,
         Self::Equivalent,
         Self::Disjoint,

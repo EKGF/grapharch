@@ -6,8 +6,8 @@ use {
     super::{AnnotatedTermDocumentor, skos::SchemeArrangement},
     anyhow::{Context, Result, bail, ensure},
     async_trait::async_trait,
+    grapharch_class_diagram::ClassDiagrams,
     grapharch_core::{
-        class_diagram::ClassDiagrams,
         dataset::{Dataset, Stage},
         documentor::Documentor,
         family_limits::FAMILY_RESOURCES,

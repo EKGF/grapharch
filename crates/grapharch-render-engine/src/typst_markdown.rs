@@ -310,7 +310,7 @@ pub fn convert(markdown: &Markdown<'_>) -> Result<String> {
                             {
                                 containers.typst(&source)?
                             } else if code_language ==
-                                grapharch_core::class_diagram_legend::LANGUAGE
+                                grapharch_class_diagram::legend::LANGUAGE
                             {
                                 grapharch_renderers_class_diagram::typst(
                                     &source,

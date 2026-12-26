@@ -42,7 +42,7 @@ impl DisabledRenderers {
     }
 
     /// No OWL class diagram is generated.
-    pub(crate) fn class_diagrams(self) -> bool { self.class_diagrams }
+    pub fn class_diagrams(self) -> bool { self.class_diagrams }
 
     /// The disabled renderers, for a profile that inherits them.
     pub fn renderers(self) -> impl Iterator<Item = NamedNode> {

@@ -4,10 +4,10 @@ use {
     super::own_ontology::{OntologySource, OwnOntology},
     crate::registry::renderers::{PublishOutcome, Publisher},
     anyhow::{Context, Result, ensure},
+    grapharch_class_diagram::ClassDiagrams,
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
-        class_diagram::ClassDiagrams,
         dataset::{Dataset, identity},
         documentor::Documentor,
         namespace::term,

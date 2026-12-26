@@ -12,6 +12,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
+grapharch-class-diagram.workspace = true
 grapharch-core.workspace = true
 grapharch-renderers-class-diagram.workspace = true
 grapharch-yaml.workspace = true

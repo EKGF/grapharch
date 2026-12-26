@@ -1,13 +1,13 @@
 //! Shape-scoped constraints retained beside, never merged into, OWL assertions.
 use {
     super::{Diagram, Node, NodeKind, read, shorthand::Shorthand},
-    crate::{
+    crate::shacl_class_view,
+    anyhow::{Result, ensure},
+    grapharch_core::{
         anonymous_order::AnonymousOrder,
         dataset::Dataset,
-        shacl_class_view,
         view::RevisionView,
     },
-    anyhow::{Result, ensure},
     oxrdf::{NamedNode, Term},
     serde::{Deserialize, Serialize},
     std::collections::{BTreeMap, HashSet},

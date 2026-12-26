@@ -7,7 +7,7 @@
 //! other restriction is stated by an OCL-style constraint note instead.
 use {
     super::form::{Constraint, Filler, Restriction},
-    crate::class_diagram::{
+    crate::{
         Node,
         NodeKind,
         expression::{

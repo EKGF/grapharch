@@ -1,8 +1,8 @@
 //! Source-owned display labels with bounded language selection, foreign
 //! ontology qualification and local identity disambiguation.
 use {
-    crate::view::RevisionView,
     anyhow::{Result, ensure},
+    grapharch_core::view::RevisionView,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet},
 };

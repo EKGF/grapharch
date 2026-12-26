@@ -8,8 +8,8 @@ use {
         rdf_sources::RdfSource,
     },
     anyhow::Result,
+    grapharch_class_diagram::ClassDiagrams,
     grapharch_core::{
-        class_diagram::ClassDiagrams,
         dataset::Dataset,
         stable_route::TermAnchors,
         writer::GraphWriter,
