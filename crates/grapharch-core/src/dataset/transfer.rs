@@ -1,8 +1,8 @@
 use {
     super::Dataset,
-    crate::rdf_codec::NQuadLines,
     anyhow::{Result, ensure},
     async_fs_io::AsyncFile,
+    grapharch_rdf_io::rdf::NQuadLines,
     std::{
         cell::RefCell,
         io::{self, BufReader, BufWriter, Seek, SeekFrom, Write},

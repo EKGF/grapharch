@@ -5,11 +5,9 @@
 //! Layout: `<dir>/blobs/<sha256>` holds the bytes and
 //! `<dir>/sources/<sha256 of URL>.nt` the provenance as N-Triples.
 use {
-    crate::{
-        rdf_codec::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
-        rfc3339::Rfc3339,
-    },
+    crate::rfc3339::Rfc3339,
     anyhow::{Result, bail, ensure},
+    grapharch_rdf_io::rdf::{DatasetWriter, Prefixes, RdfDocument, RdfSyntax},
     jiff::Timestamp,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
@@ -89,7 +87,7 @@ impl RemoteImageCache {
         let record = self.record(url);
         let Some(text) = async_fs_io::read_string_bounded_if_exists(
             &record,
-            crate::MAX_RDF_BYTES.try_into()?,
+            grapharch_rdf_io::MAX_RDF_BYTES.try_into()?,
         )
         .await?
         else {
@@ -288,7 +286,7 @@ mod tests {
         let url = "https://images.example.test/record.png";
         cache.store(url, b"small", "image/png").await?;
         // bounded: one byte beyond the existing RDF input budget.
-        let bytes = vec![b' '; crate::MAX_RDF_BYTES as usize + 1];
+        let bytes = vec![b' '; grapharch_rdf_io::MAX_RDF_BYTES as usize + 1];
         async_fs_io::write_bytes(cache.record(url), &bytes).await?;
         let error = cache.lookup(url).await.unwrap_err();
         directory.remove().await?;

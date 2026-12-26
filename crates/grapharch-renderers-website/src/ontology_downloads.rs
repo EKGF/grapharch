@@ -6,9 +6,9 @@ use {
     anyhow::Result,
     grapharch_core::{
         diagnostics::{Diagnostic, Severity, SourceLocation},
-        rdf_codec::{OwlSyntax, RdfSyntax, SourceSyntax},
         rdf_target::SourceText,
     },
+    grapharch_rdf_io::rdf::{OwlSyntax, RdfSyntax, SourceSyntax},
     grapharch_render_engine::{
         artifact_budget::ONTOLOGY_DOWNLOAD_PAGES,
         markup::html_escape as esc,

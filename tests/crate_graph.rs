@@ -116,7 +116,7 @@ enum Place {
 impl Place {
     fn of(name: &str) -> Result<Self> {
         Ok(match name {
-            "grapharch-yaml" => Self::Foundation,
+            "grapharch-rdf-io" | "grapharch-yaml" => Self::Foundation,
             "grapharch-core" => Self::Core,
             "grapharch-planner" => Self::Planner,
             "grapharch-preview" => Self::Preview,
@@ -215,11 +215,12 @@ fn crate_dependencies_follow_the_stage_fence() -> Result<()> {
         }
         if !matches!(place, Place::Foundation | Place::Core) {
             ensure!(
-                package
-                    .dependencies
-                    .iter()
-                    .any(|d| d.name == "grapharch-core"),
-                "{} must build on grapharch-core",
+                package.dependencies.iter().any(|d| {
+                    d.name == "grapharch-core" ||
+                        Place::of(&d.name)
+                            .is_ok_and(|place| place == Place::Foundation)
+                }),
+                "{} must build on grapharch-core or a foundation crate",
                 package.name
             );
         }
@@ -257,7 +258,7 @@ const FOREIGN_RDF: &[&str] = &[
 
 /// The one module that parses RDF with a third-party crate: N3, which none
 /// of our codecs reads.
-const N3: &str = "crates/grapharch-core/src/rdf_codec/n3.rs";
+const N3: &str = "crates/grapharch-rdf-io/src/rdf/n3.rs";
 
 #[test]
 fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
@@ -271,8 +272,8 @@ fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
     }
     assert_eq!(
         manifests,
-        [("grapharch-core".to_owned(), "oxttl".to_owned())],
-        "read and write RDF through grapharch_core::rdf_codec"
+        [("grapharch-rdf-io".to_owned(), "oxttl".to_owned())],
+        "read and write RDF through grapharch_rdf_io::rdf"
     );
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut pending: Vec<PathBuf> = ["src", "crates", "tests"]
@@ -304,7 +305,7 @@ fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
     assert_eq!(
         uses,
         [Path::new(N3)],
-        "RDF parsed outside rdf_codec"
+        "RDF parsed outside grapharch_rdf_io::rdf"
     );
     Ok(())
 }

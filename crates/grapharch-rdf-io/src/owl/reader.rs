@@ -1,7 +1,7 @@
 //! One pull reader over the OWL 2 structural syntaxes.
 use {
     super::{OwlCodecError, OwlEvent, json::JsonReader},
-    crate::rdf_codec::OwlSyntax,
+    crate::rdf::OwlSyntax,
     iri_rfc3987::Iri,
     std::num::NonZeroUsize,
     tokio::io::AsyncRead,

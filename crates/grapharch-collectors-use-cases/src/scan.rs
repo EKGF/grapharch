@@ -4,10 +4,13 @@ use {
     anyhow::{Context, Result},
     async_fs_io::AsyncFile as File,
     grapharch_collector_support::source::MAX_RDF_BYTES,
-    grapharch_core::{
-        namespace::RDF_TYPE,
-        rdf_codec::{Head, QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
-        source_file::SourceFile,
+    grapharch_core::{namespace::RDF_TYPE, source_file::SourceFile},
+    grapharch_rdf_io::rdf::{
+        Head,
+        QuadReader,
+        RdfSyntax,
+        ReadBounds,
+        SourceSyntax,
     },
     oxrdf::{NamedNode, NamedOrBlankNode, Term},
     std::{

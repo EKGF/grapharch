@@ -13,10 +13,12 @@ use {
     },
     grapharch_core::{
         Collector,
-        owl_codec::{Mapped, OwlEvent, OwlReadBounds, OwlReader, OwlToRdf},
-        rdf_codec::{Head, OwlSyntax, SourceSyntax, TermBridge},
         source_file::SourceFile,
         writer::ContributionStream,
+    },
+    grapharch_rdf_io::{
+        owl::{Mapped, OwlEvent, OwlReadBounds, OwlReader, OwlToRdf},
+        rdf::{Head, OwlSyntax, SourceSyntax, TermBridge},
     },
     oxrdf::GraphName,
     std::num::NonZeroUsize,

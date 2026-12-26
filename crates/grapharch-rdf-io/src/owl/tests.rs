@@ -1,4 +1,4 @@
-use {super::*, crate::rdf_codec::OwlSyntax, std::num::NonZeroUsize};
+use {super::*, crate::rdf::OwlSyntax, std::num::NonZeroUsize};
 
 async fn events(file: &str, syntax: OwlSyntax) -> Vec<OwlEvent> {
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -1,7 +1,7 @@
 //! Read the RDF documents a showcase configuration collects.
 use {
     anyhow::Result,
-    grapharch_core::rdf_codec::{RdfDocument, RdfSyntax},
+    grapharch_rdf_io::rdf::{RdfDocument, RdfSyntax},
     oxigraph::{sparql::QueryResults, store::Store},
 };
 

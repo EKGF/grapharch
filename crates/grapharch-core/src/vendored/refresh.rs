@@ -8,8 +8,8 @@ use {
         registry::{KnownVocabulary, Registry},
         term_digest::TermDigests,
     },
-    crate::rdf_codec::{Head, RdfSyntax, SourceSyntax},
     anyhow::{Context, Result, bail, ensure},
+    grapharch_rdf_io::rdf::{Head, RdfSyntax, SourceSyntax},
     std::{fmt::Write, path::Path},
 };
 

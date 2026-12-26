@@ -7,11 +7,8 @@ use {
         scan::{FileScan, mentions_use_cases},
     },
     anyhow::Result,
-    grapharch_core::{
-        Collector,
-        rdf_codec::RdfSyntax,
-        source_file::SourceRoot,
-    },
+    grapharch_core::{Collector, source_file::SourceRoot},
+    grapharch_rdf_io::rdf::RdfSyntax,
     oxrdf::NamedNode,
     std::{
         collections::{BTreeMap, BTreeSet},

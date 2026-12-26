@@ -15,7 +15,7 @@ use {
 /// Maximum authored file size. Large corpora consist of independently processed
 /// fragments.
 pub const MAX_AUTHORED_BYTES: u64 = 256 * 1024;
-pub use grapharch_core::MAX_RDF_BYTES;
+pub use grapharch_rdf_io::MAX_RDF_BYTES;
 
 #[derive(Clone)]
 pub struct FileInput {

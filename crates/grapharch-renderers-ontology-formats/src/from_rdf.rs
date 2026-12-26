@@ -11,7 +11,7 @@ use {
         source::OntologySource,
     },
     anyhow::Result,
-    grapharch_core::rdf_codec::{
+    grapharch_rdf_io::rdf::{
         QuadReader,
         RdfSyntax,
         ReadBounds,

@@ -18,11 +18,11 @@ mod terms;
 mod views;
 mod writer;
 
-pub(crate) use lines::{NQuadLineWriter, NQuadLines};
 pub use {
     dataset_writer::DatasetWriter,
     document::RdfDocument,
     error::RdfCodecError,
+    lines::{NQuadLineWriter, NQuadLines},
     prefixes::Prefixes,
     reader::{QuadReader, ReadBounds},
     sniff::{Head, SourceSyntax},

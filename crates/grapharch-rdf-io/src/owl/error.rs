@@ -1,5 +1,5 @@
 //! Typed failures of reading or writing an OWL 2 structural syntax.
-use {super::super::rdf_codec::OwlSyntax, std::fmt};
+use {super::super::rdf::OwlSyntax, std::fmt};
 
 /// Why an OWL document could not be read or written.
 #[derive(Debug)]

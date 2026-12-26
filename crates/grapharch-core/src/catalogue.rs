@@ -2,8 +2,8 @@
 //! contributions.
 use {
     super::dataset::{Dataset, MAX_CHUNK_QUADS, Stage},
-    crate::rdf_codec::RdfDocument,
     anyhow::Result,
+    grapharch_rdf_io::rdf::RdfDocument,
     sha2::{Digest, Sha256},
 };
 

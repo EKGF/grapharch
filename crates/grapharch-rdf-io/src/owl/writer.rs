@@ -1,7 +1,7 @@
 //! One streaming writer over the OWL 2 structural syntaxes.
 use {
     super::{OwlCodecError, OwlEvent, json::JsonWriter},
-    crate::rdf_codec::OwlSyntax,
+    crate::rdf::OwlSyntax,
     iri_rfc3987::Iri,
     owl_structural_model::{AnnotationSubject, Axiom, Entity, EntityKind},
     std::{collections::HashMap, num::NonZeroUsize},

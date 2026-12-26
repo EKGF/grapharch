@@ -658,9 +658,9 @@ fn quad(subject: &NamedNode, field: &str, object: impl Into<Term>) -> Quad {
 
 async fn read(bytes: &[u8], project: &NamedNode) -> Result<Vec<Case>> {
     let store = Store::new()?;
-    grapharch_core::rdf_codec::RdfDocument::new(
+    grapharch_rdf_io::rdf::RdfDocument::new(
         bytes,
-        grapharch_core::rdf_codec::RdfSyntax::Turtle,
+        grapharch_rdf_io::rdf::RdfSyntax::Turtle,
         "urn:grapharch:gallery",
     )
     .load(&store)

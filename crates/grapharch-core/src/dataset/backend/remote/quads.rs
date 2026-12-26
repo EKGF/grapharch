@@ -7,11 +7,8 @@
 //! being sent.
 use {
     super::{reader::SessionReader, session::RemoteSession},
-    crate::{
-        dataset::backend::Quads,
-        rdf_codec::NQuadLines,
-        sparql::http_error,
-    },
+    crate::{dataset::backend::Quads, sparql::http_error},
+    grapharch_rdf_io::rdf::NQuadLines,
     oxrdf::{GraphNameRef, NamedNodeRef, NamedOrBlankNodeRef, Quad, TermRef},
     std::io::{self, BufReader},
 };

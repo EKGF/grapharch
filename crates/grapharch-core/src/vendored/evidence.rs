@@ -6,8 +6,8 @@ use {
         registry::KnownVocabulary,
         term_digest::TermDigests,
     },
-    crate::rdf_codec::{Head, RdfDocument, RdfSyntax, SourceSyntax},
     anyhow::{Context, Result, bail, ensure},
+    grapharch_rdf_io::rdf::{Head, RdfDocument, RdfSyntax, SourceSyntax},
     oxrdf::{Literal, NamedNode, Term, Triple},
     std::path::Path,
 };

@@ -1,5 +1,5 @@
 //! The serializations published beside an ontology's original file.
-use grapharch_core::rdf_codec::{OwlSyntax, RdfSyntax, SourceSyntax};
+use grapharch_rdf_io::rdf::{OwlSyntax, RdfSyntax, SourceSyntax};
 
 /// One serialization an ontology is published in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

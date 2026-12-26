@@ -3,8 +3,9 @@
 //! that media type names. Nothing here maps format IRIs in code.
 use {
     super::names::{FileExtension, MediaType},
-    crate::{rdf_codec::RdfSyntax, view::RevisionView},
+    crate::view::RevisionView,
     anyhow::{Result, bail, ensure},
+    grapharch_rdf_io::rdf::RdfSyntax,
     oxrdf::{Literal, NamedNode, Term},
 };
 

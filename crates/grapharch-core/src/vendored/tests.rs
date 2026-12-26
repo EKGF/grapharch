@@ -8,7 +8,8 @@ use {
         TermDigests,
         VendoringOverrides,
     },
-    crate::{rdf_codec::RdfSyntax, repository::forge::ForgeRepository},
+    crate::repository::forge::ForgeRepository,
+    grapharch_rdf_io::rdf::RdfSyntax,
     oxrdf::NamedNode,
 };
 

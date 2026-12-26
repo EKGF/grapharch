@@ -52,7 +52,6 @@ pub mod namespace;
 pub mod native_html;
 pub mod ontology;
 pub mod orcid;
-pub mod owl_codec;
 pub mod page;
 pub mod pdf_name;
 pub mod pdf_standard;
@@ -61,7 +60,6 @@ pub mod publication_capacity;
 pub mod publication_inventory;
 pub mod publication_url;
 pub mod quality_result;
-pub mod rdf_codec;
 pub mod rdf_list;
 pub mod rdf_target;
 pub mod reference;
@@ -117,7 +115,6 @@ pub use {
         COLLECTOR_USES,
         FLETCHER_MAX_SOURCE,
         FRAGMENT_BYTES,
-        MAX_RDF_BYTES,
         OBJECT_MAX_PAGES,
         OTHER_MAX_PAGES,
         WEBSITE_MAX_PAGES,

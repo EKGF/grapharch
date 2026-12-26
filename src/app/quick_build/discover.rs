@@ -330,8 +330,8 @@ pub(super) async fn configuration(
 /// Whether a path names an ontology or RDF source: an RDF serialization or
 /// an OWL 2 structural syntax, which the OWL Collector Suite maps to RDF.
 pub(super) fn rdf(path: &Path) -> bool {
-    grapharch_core::rdf_codec::RdfSyntax::discovered(path) ||
-        grapharch_core::rdf_codec::OwlSyntax::discovered(path)
+    grapharch_rdf_io::rdf::RdfSyntax::discovered(path) ||
+        grapharch_rdf_io::rdf::OwlSyntax::discovered(path)
 }
 fn supported(path: &Path) -> bool {
     rdf(path) || PageFormat::of(path).is_some()

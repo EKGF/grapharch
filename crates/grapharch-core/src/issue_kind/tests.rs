@@ -1,6 +1,6 @@
 use {
     super::*,
-    crate::rdf_codec::RdfDocument,
+    grapharch_rdf_io::rdf::RdfDocument,
     oxrdf::{NamedOrBlankNode, Quad, Term},
     std::collections::BTreeMap,
 };
