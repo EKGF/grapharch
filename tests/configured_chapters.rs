@@ -384,7 +384,7 @@ async fn invalid_chapter_declarations_are_quality_issues() -> Result<()> {
         assert!(repository.contains("urn:vacant"), "{repository}");
         assert!(repository.contains("urn:orphan"), "{repository}");
         assert_eq!(
-            publication.conclude().is_ok(),
+            publication.conclude(Default::default()).is_ok(),
             passes,
             "{policy:?}"
         );

@@ -91,6 +91,9 @@ complete. A build that fails or is interrupted leaves the last good website as
 it was. The script that reloads pages is added while a page is served, never to
 a generated file.
 
+After the first build, the terminal shows only the quality issues that are new or
+solved since the last one, and the total. `--verbose` shows each of those in full.
+
 One process at a time writes to an output directory. A second `grapharch serve`
 or `grapharch build` for the same source stops with a message that has the
 address of the running preview. Choose another directory with `--output` to run

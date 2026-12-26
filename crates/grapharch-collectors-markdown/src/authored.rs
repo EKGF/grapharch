@@ -465,15 +465,9 @@ impl Collector for MarkdownFile {
             metadata.extend(super::mdx_issues::quads(page, &input, &file)?);
         }
         for warning in &icons.warnings {
-            eprintln!("{}: {}", self.0.path().display(), warning.message);
             metadata.extend(warning.quads(&input.fragment_id())?);
         }
         for warning in &image_fragments.warnings {
-            eprintln!(
-                "{}: {}",
-                self.0.path().display(),
-                warning.message()
-            );
             metadata.extend(warning.quads(&input.fragment_id())?);
         }
         let (display_body, repository_sections) =

@@ -3,11 +3,7 @@
 use {
     anyhow::{Context, Result},
     reqwest::{Client, StatusCode},
-    std::{
-        path::{Path, PathBuf},
-        process::Stdio,
-        time::Duration,
-    },
+    std::{path::Path, process::Stdio, time::Duration},
     tokio::{
         io::{AsyncBufReadExt, BufReader, Lines},
         process::{Child, ChildStdout, Command},
@@ -437,43 +433,68 @@ async fn an_interrupted_build_leaves_no_files() -> Result<()> {
     Ok(())
 }
 
-/// The summary names the report where it is when the build is complete.
+/// What `grapharch serve` says on standard error, up to a total.
+#[cfg(unix)]
+async fn until_total(
+    said: &mut Lines<BufReader<tokio::process::ChildStderr>>,
+) -> Result<Vec<String>> {
+    let mut lines = Vec::new();
+    timeout(PATIENCE, async {
+        while let Some(line) = said.next_line().await? {
+            let total = line.contains("uality issue");
+            lines.push(line);
+            if total {
+                return Ok(lines);
+            }
+        }
+        anyhow::bail!("no total: {lines:?}")
+    })
+    .await?
+}
+
+/// The total names the report where it is, which is there by then. After a
+/// change only the difference is listed.
 #[cfg(unix)]
 #[tokio::test]
-async fn the_summary_names_the_published_report() -> Result<()> {
+async fn issues_are_listed_once_and_then_what_changed() -> Result<()> {
     let sources = tempfile::tempdir()?;
-    write(
-        sources.path(),
-        "README.md",
-        "# Harbour\n\n[Quay](quay.md)\n",
-    );
+    let page = |links: &str| {
+        write(
+            sources.path(),
+            "README.md",
+            &format!("# Harbour\n\n{links}\n"),
+        );
+    };
+    page("[Quay](quay.md) and [crane](crane.md)");
     let mut child = Serving::command(sources.path())
         .stderr(Stdio::piped())
         .spawn()?;
     let mut said =
         BufReader::new(child.stderr.take().context("piped")?).lines();
-    let report = timeout(PATIENCE, async {
-        while let Some(line) = said.next_line().await? {
-            if let Some((_, report)) = line.split_once("; see ") {
-                return Ok(PathBuf::from(report));
-            }
-        }
-        anyhow::bail!("no summary")
-    })
-    .await??;
+    let first = until_total(&mut said).await?.join("\n");
+    assert!(
+        first.contains("quay.md") && first.contains("crane.md"),
+        "{first}"
+    );
+    let (_, report) = first.split_once("; see ").context("a report")?;
     assert_eq!(
-        report,
+        Path::new(report),
         sources
             .path()
             .canonicalize()?
             .join(".grapharch/output/site/quality-issues.html")
     );
-    timeout(PATIENCE, async {
-        while !report.is_file() {
-            sleep(Duration::from_millis(50)).await;
-        }
-    })
-    .await?;
+    assert!(Path::new(report).is_file(), "{report}");
+
+    page("[Quay](quay.md) and [buoy](buoy.md)");
+    let second = until_total(&mut said).await?.join("\n");
+    let (new, solved) = second.split_once("Solved:").context("solved")?;
+    assert!(
+        new.starts_with("New:") && new.contains("buoy.md"),
+        "{second}"
+    );
+    assert!(solved.contains("crane.md"), "{second}");
+    assert!(!second.contains("quay.md"), "{second}");
     Ok(())
 }
 

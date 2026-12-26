@@ -302,7 +302,6 @@ impl Collector for MkDocs {
             }
         }
         for warning in config.warnings {
-            eprintln!("MkDocs import: {warning}");
             let code = warning.code.as_str();
             let warning = warning.message;
             let diagnostic = identity("mkdocs-import-diagnostic", &[

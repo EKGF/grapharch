@@ -14,6 +14,6 @@ mod waiting;
 pub use {
     deferred_pdf::DeferredPdf,
     output::{Chosen, OutputDirectory},
-    session::{Pdfs, Preview, PreviewOptions, SiteBuilder},
+    session::{CompleteBuild, Pdfs, Preview, PreviewOptions, SiteBuilder},
     shown_path::ShownPath,
 };

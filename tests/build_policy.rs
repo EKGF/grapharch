@@ -4,7 +4,7 @@
 //! writes the same output and then fails; `--fail-fast` stops at the first
 //! error without publishing.
 use {
-    anyhow::Result,
+    anyhow::{Context, Result},
     grapharch_core::issue_kind::IssueKind,
     std::path::Path,
     tokio::process::Command,
@@ -447,3 +447,56 @@ async fn images_that_cannot_be_published_leave_their_alternative_text()
 
 const SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" \
                    height=\"10\"><rect width=\"10\" height=\"10\"/></svg>";
+
+/// Many issues of one kind take a few lines, unless all are asked for. A
+/// strict build says which kinds fail it.
+#[tokio::test]
+async fn issues_are_summarized_by_kind() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let links: String = (1..=20)
+        .map(|berth| format!("[Berth {berth}](berth-{berth}.md)\n\n"))
+        .collect();
+    write(
+        root.path(),
+        "source/index.md",
+        &format!("# Harbour\n\n{links}"),
+    );
+    let said = async |options: &[&str]| {
+        let result = build(root.path(), options).await?;
+        anyhow::Ok((
+            result.status.success(),
+            String::from_utf8_lossy(&result.stderr).into_owned(),
+        ))
+    };
+    let (passed, summary) = said(&[]).await?;
+    assert!(passed, "{summary}");
+    let listed = |text: &str| {
+        (1..=20)
+            .filter(|berth| text.contains(&format!("berth-{berth}.md")))
+            .count()
+    };
+    assert!(
+        summary.contains(": 20 issues, for example\n"),
+        "{summary}"
+    );
+    assert_eq!(listed(&summary), 3, "{summary}");
+    assert!(
+        summary.contains("20 quality issue(s); see ") &&
+            summary.contains("; --verbose lists every issue"),
+        "{summary}"
+    );
+    let (_, all) = said(&["--verbose"]).await?;
+    assert_eq!(listed(&all), 20, "{all}");
+    let (passed, strict) = said(&["--strict=warning"]).await?;
+    assert!(!passed);
+    assert_eq!(listed(&strict), 10, "{strict}");
+    let reason = strict.lines().last().context("a reason")?;
+    assert!(
+        reason.starts_with(
+            "error: strict build failed: 20 quality issue(s) at or above \
+             warning: 20 "
+        ),
+        "{reason}"
+    );
+    Ok(())
+}

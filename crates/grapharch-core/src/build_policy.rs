@@ -94,6 +94,14 @@ impl BuildPolicy {
         }
     }
 
+    /// The least severity that fails a complete build.
+    pub fn threshold(self) -> Option<Severity> {
+        match self {
+            Self::Strict { threshold } => Some(threshold),
+            Self::Lenient | Self::FailFast => None,
+        }
+    }
+
     /// The outcome of a completed build that reported `issues`.
     pub fn verdict<'a>(
         self,

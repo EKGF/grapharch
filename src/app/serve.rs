@@ -4,12 +4,18 @@ use {
     super::{
         build_output::BuildOutput,
         gallery::GalleryMemory,
-        quick_build::{BuildOptions, BuildRequest},
+        quick_build::{BuildOptions, BuildRequest, BuiltSite},
     },
     anyhow::{Context, Result, bail},
     clap::Args,
-    grapharch_core::build_policy::BuildPolicy,
-    grapharch_preview::{Pdfs, Preview, PreviewOptions, SiteBuilder},
+    grapharch_core::{build_policy::BuildPolicy, diagnostics::Diagnostic},
+    grapharch_preview::{
+        CompleteBuild,
+        Pdfs,
+        Preview,
+        PreviewOptions,
+        SiteBuilder,
+    },
     oxrdf::NamedNode,
     std::{
         collections::BTreeSet,
@@ -71,14 +77,17 @@ impl ServeRequest {
 
 /// The website of one source, built as `grapharch build` does.
 struct SourceSite {
-    source:  PathBuf,
+    source:   PathBuf,
     /// Where complete builds are published.
-    output:  PathBuf,
-    options: BuildOptions,
-    policy:  BuildPolicy,
+    output:   PathBuf,
+    options:  BuildOptions,
+    policy:   BuildPolicy,
     /// The declared targets of the site being served.
     // bounded: the declared targets.
     shown: Mutex<BTreeSet<NamedNode>>,
+    /// The issues of the last build, once there is one.
+    // bounded: the issue budget of each publication.
+    reported: Mutex<Option<Vec<Diagnostic>>>,
 }
 
 impl SourceSite {
@@ -99,37 +108,66 @@ impl SourceSite {
             },
             policy,
             shown: Mutex::default(),
+            reported: Mutex::default(),
         }
     }
 }
 
+/// The outcome of a build whose issues are not printed yet.
+struct Unreported {
+    site:  BuiltSite,
+    /// The directory it was built in.
+    stage: PathBuf,
+}
+
 impl SiteBuilder for SourceSite {
-    async fn build(&self, output: &Path, pdfs: Pdfs) -> Result<PathBuf> {
+    /// The build with PDFs repeats the issues the preview build reported, so
+    /// it has no report.
+    type Report = Option<Unreported>;
+
+    async fn build(
+        &self,
+        output: &Path,
+        pdfs: Pdfs,
+    ) -> Result<CompleteBuild<Self::Report>> {
         let request = BuildRequest {
             source:  self.source.clone(),
             output:  Some(output.to_owned()),
             options: BuildOptions { pdfs, ..self.options.clone() },
         };
         let site = Box::pin(request.publish(self.policy)).await?;
-        // The build with PDFs repeats the issues the preview build reported.
-        if pdfs == Pdfs::Deferred &&
-            let Err(error) = site.conclude_as(|path| {
-                // The build moves to the output when it is complete.
-                path.strip_prefix(output).map_or_else(
-                    |_| path.to_owned(),
-                    |file| self.output.join(file),
-                )
-            })
-        {
-            eprintln!("error: {error:#}");
-        }
         let mut shown = self.shown.lock().expect("no build panicked");
         // The last good site has what this one would lose.
         if let Some(failure) = site.failure_among(&shown) {
             bail!(failure)
         }
         *shown = site.delivered();
-        Ok(site.home().to_owned())
+        Ok(CompleteBuild {
+            home:   site.home().to_owned(),
+            report: (pdfs == Pdfs::Deferred)
+                .then(|| Unreported { site, stage: output.to_owned() }),
+        })
+    }
+
+    fn published(&self, report: Self::Report) {
+        let Some(Unreported { site, stage }) = report else {
+            return;
+        };
+        let mut reported = self.reported.lock().expect("no report panicked");
+        let outcome = site.report(
+            self.options.listing,
+            reported.as_deref(),
+            |path| {
+                path.strip_prefix(&stage).map_or_else(
+                    |_| path.to_owned(),
+                    |file| self.output.join(file),
+                )
+            },
+        );
+        if let Err(error) = outcome {
+            eprintln!("error: {error:#}");
+        }
+        *reported = Some(site.issues());
     }
 }
 

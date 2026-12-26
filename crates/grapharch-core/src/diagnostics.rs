@@ -8,7 +8,16 @@ use {
 /// Diagnostic importance, independent of the build policy. Ordered from
 /// least to most severe, so a strict threshold compares directly.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
 )]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -162,6 +171,20 @@ impl Diagnostic {
         self
     }
 
+    /// The place, the message and the suggestion, without the kind.
+    pub fn detail(&self) -> String {
+        let place = match &self.location {
+            Some(location) => format!("{location}: "),
+            None if self.reference.is_empty() => String::new(),
+            None => format!("[{}] ", self.reference),
+        };
+        let suggestion = self
+            .suggestion
+            .as_ref()
+            .map_or_else(String::new, |fix| format!(" ({fix})"));
+        format!("{place}{}{suggestion}", self.message)
+    }
+
     /// The error a fail-fast build stops with.
     pub fn failure(&self) -> anyhow::Error { anyhow::anyhow!("{self}") }
 
@@ -199,17 +222,13 @@ impl Diagnostic {
 
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}: ", self.severity, self.code)?;
-        if let Some(location) = &self.location {
-            write!(f, "{location}: ")?;
-        } else if !self.reference.is_empty() {
-            write!(f, "[{}] ", self.reference)?;
-        }
-        f.write_str(&self.message)?;
-        if let Some(suggestion) = &self.suggestion {
-            write!(f, " ({suggestion})")?;
-        }
-        Ok(())
+        write!(
+            f,
+            "{}: {}: {}",
+            self.severity,
+            self.code,
+            self.detail()
+        )
     }
 }
 

@@ -37,6 +37,7 @@ pub mod image_assets;
 pub mod image_hints;
 pub mod issue_budget;
 pub mod issue_kind;
+pub mod issue_listing;
 pub mod issue_severity;
 pub mod language_range;
 pub mod limits;

@@ -6,7 +6,11 @@ use {
     },
     crate::registry::renderers::Publication,
     anyhow::{Result, bail},
-    grapharch_core::diagnostics::Diagnostic,
+    grapharch_core::{
+        build_policy::Verdict,
+        diagnostics::Diagnostic,
+        issue_listing::{IssueChange, IssueListing},
+    },
     oxrdf::NamedNode,
     std::{
         collections::BTreeSet,
@@ -56,6 +60,12 @@ impl PublishedTarget {
     }
 
     pub(super) fn publication(&self) -> &Publication { &self.publication }
+
+    fn issues(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.specification_issues
+            .iter()
+            .chain(&self.publication.manifest.diagnostics)
+    }
 
     pub(super) fn title(&self) -> Option<String> {
         self.target.as_ref().map(DeclaredTarget::title)
@@ -126,31 +136,82 @@ impl BuiltSite {
             .map(FailedTarget::message)
     }
 
-    /// Report every issue and every target that was not built; fail when
-    /// there is such a target or the build's policy says so.
-    pub(crate) fn conclude(&self) -> Result<()> {
-        self.conclude_as(Path::to_owned)
+    /// The issues of every publication.
+    // bounded: each publication's issue budget.
+    pub(crate) fn issues(&self) -> Vec<Diagnostic> {
+        self.published
+            .iter()
+            .flat_map(PublishedTarget::issues)
+            .cloned()
+            .collect()
     }
 
-    /// [`Self::conclude`] for a build whose files move: `place` tells where a
-    /// file of it will be.
-    pub(crate) fn conclude_as(
+    /// Print the issues as `listing` says, the total with the report path,
+    /// and every target that was not built; fail when there is such a target
+    /// or the build's policy says so.
+    pub(crate) fn conclude(&self, listing: IssueListing) -> Result<()> {
+        self.report(listing, None, Path::to_owned)
+    }
+
+    /// [`Self::conclude`] for a preview. After the first build it prints
+    /// what changed since `before`, the issues of the last one. `place` tells
+    /// where a file is that was built elsewhere.
+    pub(crate) fn report(
         &self,
+        listing: IssueListing,
+        before: Option<&[Diagnostic]>,
         place: impl Fn(&Path) -> PathBuf,
     ) -> Result<()> {
-        let mut verdict = Ok(());
-        for published in &self.published {
-            if self.published.len() > 1 &&
-                let Some(title) = published.title()
-            {
-                eprintln!("{title}:");
+        // One build has one policy.
+        let policy = self
+            .published
+            .first()
+            .map(|published| published.publication.manifest.policy)
+            .unwrap_or_default();
+        let issues = self.issues();
+        let listed = listing.of(&issues, policy.threshold());
+        match before {
+            None => eprint!("{listed}"),
+            Some(before) => {
+                eprint!(
+                    "{}",
+                    IssueChange::between(before, &issues)
+                        .text(listing, policy.threshold())
+                )
+            },
+        }
+        let verdict = policy.verdict(&issues);
+        let report = |published: &PublishedTarget| {
+            published
+                .publication
+                .quality_report()
+                .map(|path| place(&path))
+        };
+        let single = match self.published.as_slice() {
+            [published] => report(published),
+            _ => None,
+        };
+        eprintln!(
+            "{}{}",
+            verdict.summary(single.as_deref()),
+            if before.is_none() && listed.is_shortened() {
+                "; --verbose lists every issue"
+            } else {
+                ""
             }
-            // Every publication is reported; the first failure is the error.
-            verdict = verdict.and(
-                published
-                    .publication
-                    .conclude_with(&published.specification_issues, &place),
-            );
+        );
+        if self.published.len() > 1 {
+            for published in &self.published {
+                let verdict = policy.verdict(published.issues());
+                if let Some(title) = published.title() &&
+                    verdict != Verdict::Clean
+                {
+                    eprintln!(
+                        "  {title}: {}",
+                        verdict.summary(report(published).as_deref())
+                    );
+                }
+            }
         }
         for failed in &self.failed {
             eprintln!("error: {}", failed.message());
@@ -162,6 +223,6 @@ impl BuiltSite {
                 self.failed.len() + self.delivered().len()
             )
         }
-        verdict
+        listed.ensure_passed(verdict)
     }
 }

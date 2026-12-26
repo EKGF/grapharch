@@ -1,4 +1,9 @@
-use {super::Commands, clap::Parser, tracing::debug};
+use {
+    super::Commands,
+    clap::Parser,
+    grapharch_core::issue_listing::IssueListing,
+    tracing::debug,
+};
 
 #[derive(Parser)]
 #[command(version, long_version = const_format::concatcp!(grapharch_render_engine::generator_build::BUILD_LABEL, "\n", grapharch_render_engine::generator_build::BUILD_DETAILS), about, long_about = None)]
@@ -36,6 +41,18 @@ impl Cli {
             self.strict,
             self.fail_fast,
         )
+    }
+
+    /// Which quality issues are printed.
+    pub fn listing(&self) -> IssueListing {
+        // The default level is that of errors.
+        if self.verbose.log_level() >
+            Some(clap_verbosity_flag::log::Level::Error)
+        {
+            IssueListing::All
+        } else {
+            IssueListing::Summary
+        }
     }
 
     pub fn log_info(&self) {

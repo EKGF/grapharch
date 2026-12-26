@@ -123,16 +123,6 @@ pub struct PublicationManifest {
 impl PublicationManifest {
     /// Maximum serialized publication metadata read or written per manifest.
     pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
-
-    /// Apply the one publication outcome rule: every issue is reported, and
-    /// the build policy decides whether the issues fail the publication.
-    /// Every publishing command uses this rule.
-    pub fn verdict(&self) -> grapharch_core::build_policy::Verdict {
-        for diagnostic in &self.diagnostics {
-            eprintln!("{diagnostic}");
-        }
-        self.policy.verdict(&self.diagnostics)
-    }
 }
 
 impl Plan {
