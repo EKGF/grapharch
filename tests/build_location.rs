@@ -255,6 +255,23 @@ impl BuildIdentities {
     }
 }
 
+#[test]
+fn a_path_is_not_found_within_base64() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let local = LocalPaths::of(&[root.path()])?;
+    let path = root.path().display().to_string();
+    for text in [format!("\"{path}/a\""), format!("<{path}>"), path.clone()] {
+        assert!(
+            local.mentioned_in(text.as_bytes()).is_some(),
+            "{text}"
+        );
+    }
+    assert!(local.mentioned_in(b"<file:///elsewhere/a>").is_some());
+    let encoded = format!("Wn375Mnzj6/P{path}btP/0ebHoW");
+    assert!(local.mentioned_in(encoded.as_bytes()).is_none());
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_repository_with_a_local_remote_tells_nothing_about_its_directory()
 -> Result<()> {
