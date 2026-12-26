@@ -436,7 +436,6 @@ None of these stops the build.
 | `use-case-pages-left-out` | the website has no room for a page for each thing of this kind, or for more facts; the message counts what is left out |
 | `use-case-address-taken` | a page you wrote has the address of this thing or of one of its parts, so the thing has another one |
 | `data-elements-left-out` | the website has no room for every data element, or for a long value |
-| `use-case-retired-term` | a file uses terms the EKGF ontologies no longer have, or have in another place; the issue names each one's replacement |
 | `use-case-slug-collision` | another use case, story, outcome, persona or data element has the same route |
 | `use-case-unknown-parent` | it is part of something no collected file defines |
 | `use-case-parent-cycle`, `use-case-several-parents` | one parent is used, so that the tree stays a tree |

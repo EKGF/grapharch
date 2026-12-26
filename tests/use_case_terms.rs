@@ -1,5 +1,4 @@
-//! Use cases are read with the current terms of the EKGF ontologies, a term
-//! they no longer have is reported with its replacement, and links to the
+//! Use cases are read with the terms of the EKGF ontologies, and links to the
 //! files that use cases claim lead to the pages that show them.
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
@@ -12,22 +11,12 @@ use {
     tokio::process::Command,
 };
 
-const PREFIXES: &str =
-    "\
+const PREFIXES: &str = r"
 @prefix uc: <https://ekgf.org/ontology/use-case#> .
-@prefix story: <https://ekgf.org/ontology/story#> \
-     .
+@prefix story: <https://ekgf.org/ontology/story#> .
 @prefix data-element: <https://ekgf.org/ontology/data-element#> .
-@prefix \
-     api: <https://ekgf.org/ontology/api#> .
-@prefix annotation: <https://ekgf.org/ontology/annotation#> \
-     .
-@prefix sdlc: <https://ekgf.org/ontology/sdlc#> .
-@prefix sbe: <https://ekgf.org/ontology/specification-by-example/> \
-     .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix h: <https://harbour.example/id/> \
-     .
+@prefix h: <https://harbour.example/id/> .
 ";
 
 /// The harbour with more `files`, built.
@@ -116,122 +105,11 @@ async fn use_cases_have_what_the_current_terms_state() -> Result<()> {
     let scenarios = page(&site, &format!("{story}/-/scenarios"));
     let text = texts(&scenarios, "main article").join(" ");
     assert!(text.contains("Berth name is North 3"), "{text}");
-    let issues = issues(&site);
-    assert!(
-        !issues.contains("use-case-retired-term"),
-        "{issues}"
-    );
     Ok(())
 }
 
 #[tokio::test]
-async fn a_retired_term_is_reported_with_its_replacement() -> Result<()> {
-    let built = harbour(&[
-        (
-            "operations/old/use-case.ttl",
-            "h:old a uc:UseCase ; api:slug \"old\" ; rdfs:label \"Old\" ;
-  uc:isPartOf h:operations ; uc:isUsedIn h:berths .
-h:old-story a story:Story ; rdfs:label \"Old story\" ;
-  uc:usedIn h:old ; story:hasPersona h:harbour-master ;
-  sdlc:status h:pilot ; sbe:hasScenario [ a sbe:Scenario ] ;
-  story:hasInput [ a story:MandatoryParameter ] .\n",
-        ),
-        // No use case claims this file.
-        (
-            "reference/old-concepts.ttl",
-            "@prefix concept: <https://ekgf.org/ontology/concept#> .
-h:draught a concept:DataElementConcept ;
-  concept:preferredTerm h:draught-term ;
-  concept:hasManifestation h:draught-column ;
-  concept:usedInUseCase h:berths .\n",
-        ),
-    ])
-    .await?;
-    let site = built.site();
-    let text = issues(&site);
-    for (file, old, new) in [
-        (
-            "old/use-case.ttl",
-            "use-case#isPartOf",
-            "use-case#partOf",
-        ),
-        (
-            "old/use-case.ttl",
-            "use-case#isUsedIn",
-            "use-case#usedIn",
-        ),
-        ("old/use-case.ttl", "api#slug", "annotation#slug"),
-        (
-            "old/use-case.ttl",
-            "story#hasPersona",
-            "story#playedBy",
-        ),
-        (
-            "old/use-case.ttl",
-            "sdlc#status",
-            "lifecycle#inState",
-        ),
-        (
-            "old/use-case.ttl",
-            "story#hasInput",
-            "story#input",
-        ),
-        (
-            "old/use-case.ttl",
-            "story#MandatoryParameter",
-            "story#StoryInput with story#isMandatory true",
-        ),
-        (
-            "old/use-case.ttl",
-            "specification-by-example/hasScenario",
-            "specification-by-example#hasScenario",
-        ),
-        (
-            "reference/old-concepts.ttl",
-            "concept#preferredTerm",
-            "data-element#preferredBusinessTerm",
-        ),
-        (
-            "reference/old-concepts.ttl",
-            "concept#DataElementConcept",
-            "data-element#DataElement",
-        ),
-        (
-            "reference/old-concepts.ttl",
-            "concept#hasManifestation",
-            "data-element#manifestation",
-        ),
-        // The name stayed, the ontology did not.
-        (
-            "reference/old-concepts.ttl",
-            "concept#usedInUseCase",
-            "data-element#usedInUseCase",
-        ),
-    ] {
-        let start = format!("{file} uses terms that");
-        let issue = text
-            .split(&start)
-            .nth(1)
-            .unwrap_or_else(|| panic!("{start}: {text}"));
-        let stated = format!("{old} (now {new}");
-        assert!(issue.contains(&stated), "{stated}: {issue}");
-    }
-    assert!(text.contains("use-case-retired-term"));
-    // The old statements have no effect: the use case is at the top.
-    let old = page(&site, "uc/use-case/old");
-    assert!(
-        texts(&old, "main p")
-            .iter()
-            .any(|text| text.starts_with("A use case at the top of the tree"))
-    );
-    // A story says which use case it belongs to with its own term.
-    assert!(text.contains("story-without-use-case"));
-    assert!(text.contains("story:partOfUseCase"));
-    Ok(())
-}
-
-#[tokio::test]
-async fn a_term_in_a_place_it_no_longer_has_is_reported() -> Result<()> {
+async fn a_term_in_the_wrong_place_has_no_effect() -> Result<()> {
     let built = harbour(&[(
         "operations/tugs/use-case.ttl",
         "@prefix lifecycle: <https://ekgf.org/ontology/lifecycle#> .
@@ -240,8 +118,7 @@ async fn a_term_in_a_place_it_no_longer_has_is_reported() -> Result<()> {
 h:tugs a uc:UseCase ; rdfs:label \"Tugs\" ; uc:partOf h:operations ;
   lifecycle:inState h:pilot .
 h:book-tug a story:Story ; rdfs:label \"Book a tug\" ;
-  story:partOfUseCase h:tugs ; lifecycle:hasState h:pilot ;
-  story:hasImplementation h:book-tug-sparql ;
+  story:partOfUseCase h:tugs ; lifecycle:inState h:pilot ;
   story:input [ a story:StoryInput ;
     data-element:dataElement h:vessel-name ; story:providedBy h:move-vessel ] ;
   by:hasScenario [ a by:Scenario ; rdfs:label \"A tug is booked\" ;
@@ -252,29 +129,6 @@ h:tugs-after rdfs:label \"Tugs after\" .\n",
     )])
     .await?;
     let site = built.site();
-    let text = issues(&site);
-    let issue = text
-        .split("tugs/use-case.ttl uses terms that")
-        .nth(1)
-        .unwrap_or_else(|| panic!("{text}"));
-    for stated in [
-        "story#providedBy on an input or anything else that is not a story \
-         (now story#providedBy on the story)",
-        "lifecycle#inState with a state (now lifecycle#inState with a \
-         lifecycle#StateTransition that has the state as its \
-         lifecycle#currentState)",
-        "lifecycle#hasState (now lifecycle#inState",
-        "story#hasImplementation (now story#implementedBy)",
-    ] {
-        assert!(issue.contains(stated), "{stated}: {issue}");
-    }
-    // The rest of the harbour states both where they belong.
-    assert_eq!(
-        text.matches("uses terms that").count(),
-        1,
-        "{text}"
-    );
-    // What is stated in the wrong place has no effect.
     let story = page(&site, "story/tugs/book-a-tug");
     let shown = texts(&story, "main article").join(" ");
     for absent in ["Move a vessel", "Provided by", "Status"] {
@@ -290,6 +144,21 @@ h:tugs-after rdfs:label \"Tugs after\" .\n",
         .map(|(row, _)| row[0].clone())
         .collect();
     assert_eq!(named, ["Tugs after", "Tugs before"]);
+    Ok(())
+}
+
+/// A story says which use case it belongs to with its own term.
+#[tokio::test]
+async fn a_story_that_is_only_used_in_a_use_case_is_reported() -> Result<()> {
+    let built = harbour(&[(
+        "operations/tugs/story.ttl",
+        "h:book-tug a story:Story ; rdfs:label \"Book a tug\" ; uc:usedIn \
+         h:berths .\n",
+    )])
+    .await?;
+    let text = issues(&built.site());
+    assert!(text.contains("story-without-use-case"), "{text}");
+    assert!(text.contains("story:partOfUseCase"), "{text}");
     Ok(())
 }
 

@@ -692,12 +692,6 @@ ga:UseCaseQueryUnnamedImplementation a owl:NamedIndividual , ekg-data-quality:Is
     skos:notation "use-case-query-unnamed-implementation" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
-ga:UseCaseRetiredTerm a owl:NamedIndividual , ekg-data-quality:IssueKind ;
-    rdfs:label "Retired use case term"@en ;
-    rdfs:comment "A file uses use case terms that the use case ontologies no longer have, or have in another place. What it states with them is not shown."@en ;
-    skos:notation "use-case-retired-term" ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
-
 ga:UseCaseSeveralParents a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Use case with several parents"@en ;
     rdfs:comment "A use case is part of several use cases. The tree of use cases shows it beneath one of them."@en ;
@@ -883,7 +877,6 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:UseCaseQueryMissing ,
         ga:UseCaseQueryUnbound ,
         ga:UseCaseQueryUnnamedImplementation ,
-        ga:UseCaseRetiredTerm ,
         ga:UseCaseSeveralParents ,
         ga:UseCaseSlugCollision ,
         ga:UseCaseUnknownDependency ,

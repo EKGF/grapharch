@@ -17,7 +17,6 @@ use {
         printed::PrintedUseCases,
         quality::{Quality, described},
         rail::Rail,
-        retired,
         site::{Site, Subject},
         sources::Sources,
         story::StoryBody,
@@ -124,7 +123,6 @@ impl Documentor for UseCasePagesDocumentor<'_> {
         }
         let authored = Authored::read(&view).await?;
         let model = if use_cases {
-            retired::report(&view, &project, &mut issues).await?;
             Model::new(&facts, &authored, &project, &mut issues)
         } else {
             Model::default()
