@@ -2,7 +2,7 @@
 //! and component per page, in path order with repository licences last as
 //! appendices, and each page's topics included in the target scope.
 use {
-    super::page_room::PageRoom,
+    super::{page_addresses::PageAddresses, page_room::PageRoom},
     crate::registry::documentors::ProjectDocumentors,
     anyhow::{Result, ensure},
     grapharch_core::{
@@ -49,7 +49,14 @@ pub(crate) async fn place(
     project: &str,
     target: &str,
 ) -> Result<()> {
-    place_within(PageRoom::new(), dataset, writer, project, target).await
+    place_within(PageRoom::new(), dataset, writer, project, target).await?;
+    super::companion_pdf::place(
+        dataset,
+        writer,
+        project,
+        &NamedNode::new(target)?,
+    )
+    .await
 }
 
 /// Bind the pages there is room for, and report the others.
@@ -88,6 +95,11 @@ async fn place_within(
         },
         None => None,
     };
+    let addresses = PageAddresses::read(
+        &view,
+        chapter.as_ref().map(|(path, _)| path.as_str()),
+    )
+    .await?;
     let path_order = chapter.as_ref().map_or_else(
         || "?path".to_owned(),
         |(path, directory)| {
@@ -136,9 +148,12 @@ async fn place_within(
             project,
             owner.as_str(),
             target.as_str(),
-            &format!("website-bindings-v5:{snapshot}"),
+            &format!("website-bindings-v6:{snapshot}"),
         )
         .await?;
+    for quad in addresses.quads() {
+        stream.write(quad).await?;
+    }
     let mut chapter_placement = None;
     while let Some(row) = rows.next().await? {
         let oxrdf::Term::NamedNode(fragment) = &row["fragment"] else {
@@ -158,6 +173,9 @@ async fn place_within(
         let Term::Literal(path) = &row["path"] else {
             anyhow::bail!("website source path must be a literal")
         };
+        if addresses.drops(fragment) {
+            continue;
+        }
         let Some(order) =
             room.admit(path.value(), row.get("generated").is_none())
         else {
@@ -342,6 +360,7 @@ async fn place_within(
     let issues: Vec<_> = room
         .issue()
         .into_iter()
+        .chain(addresses.issues())
         .map(|issue| (issue, target.clone()))
         .collect();
     SiteIssue::record(

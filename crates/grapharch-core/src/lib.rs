@@ -13,6 +13,7 @@ pub mod chapter;
 pub mod collection;
 mod collector;
 pub mod collector_kind;
+mod collector_use;
 pub mod content_blocks;
 pub mod dataset;
 pub mod declared_terms;
@@ -51,6 +52,7 @@ pub mod native_html;
 pub mod network;
 pub mod ontology;
 pub mod orcid;
+pub mod output;
 pub mod page;
 pub mod pdf_name;
 pub mod pdf_standard;
@@ -104,6 +106,7 @@ pub use {
         UnreadableSource,
         collect_all,
     },
+    collector_use::CollectorUse,
     generated_markdown::{GeneratedMarkdown, GeneratedPage},
     image_asset::ImageAsset,
     limits::{

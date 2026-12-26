@@ -118,11 +118,13 @@ depending on the Website suite.
 
 Each stage has one registration point in the app that maps a component kind
 to its suite crate: `registry::collectors` builds every configured collector
-from its `CollectorKind`, `registry::documentors` runs the documentors every
+from its `CollectorKind`, over a local directory (`configured`) or a pinned Git
+content tree (`pinned`), `registry::documentors` runs the documentors every
 project gets (`ProjectDocumentor`) in their order and reads the ones it
 configures (`DocumentorUse`), and `registry::renderers` (the `Publisher`) maps
 each `Renderer` to a `RendererSuite` and hands it the plan. The kind enums
-(`CollectorKind`, `DocumentorKind`, `Renderer`) live in `grapharch-core`.
+(`CollectorKind`, `DocumentorKind`, `Renderer`) live in `grapharch-core`, as does
+`CollectorUse`, the one reader of the collectors a project configures.
 
 Dependencies point one way: foundation crates ← `grapharch-core` ← suites,
 support crates and the planner ← `grapharch`. Cargo enforces every edge, and

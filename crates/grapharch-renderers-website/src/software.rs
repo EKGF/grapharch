@@ -6,7 +6,7 @@ mod python;
 use {
     super::catalog::Catalog,
     anyhow::Result,
-    grapharch_core::namespace::term,
+    grapharch_core::{namespace::term, view::RevisionView},
     grapharch_render_engine::model::Plan,
     oxrdf::{NamedNode, Term},
 };
@@ -55,6 +55,38 @@ pub(super) struct PackageFact {
 }
 
 impl Software {
+    /// The version of the software `project`: the one its manifest declares,
+    /// else the latest tag of its repository.
+    pub(super) async fn version(
+        view: &RevisionView,
+        project: &NamedNode,
+    ) -> Result<Option<String>> {
+        let literal = |term: Option<Term>| {
+            match term {
+                Some(Term::Literal(value)) => Some(value.value().to_owned()),
+                _ => None,
+            }
+        };
+        let declared = literal(
+            view.optional_by(project, &predicate(SCHEMA, "softwareVersion"))
+                .await?,
+        );
+        if declared.is_some() {
+            return Ok(declared);
+        }
+        match view
+            .optional_by(project, &predicate(DOAP, "repository"))
+            .await?
+        {
+            Some(Term::NamedNode(repository)) => {
+                Ok(literal(
+                    view.optional(&repository, "latestTag").await?,
+                ))
+            },
+            _ => Ok(None),
+        }
+    }
+
     pub(super) async fn read(
         plan: &Plan,
         catalog: &Catalog,
@@ -78,23 +110,9 @@ impl Software {
             }
         };
         let mut software = Self {
-            version: literal(
-                view.optional_by(
-                    &project,
-                    &predicate(SCHEMA, "softwareVersion"),
-                )
-                .await?,
-            ),
+            version: Self::version(view, &project).await?,
             ..Self::default()
         };
-        if let Some(Term::NamedNode(repository)) = view
-            .optional_by(&project, &predicate(DOAP, "repository"))
-            .await? &&
-            software.version.is_none()
-        {
-            software.version =
-                literal(view.optional(&repository, "latestTag").await?);
-        }
         software.packages = Self::packages(view, &project).await?;
         if let Some(expression) =
             literal(view.optional(&project, "licenseExpression").await?)

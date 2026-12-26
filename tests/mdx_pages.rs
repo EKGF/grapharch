@@ -1,7 +1,7 @@
 //! MDX pages among the Markdown pages of a harbour's website.
 use {anyhow::Result, std::path::Path};
 
-const FILES: [(&str, &str); 6] = [
+const FILES: [(&str, &str); 5] = [
     (
         "README.md",
         "# Harbour\n\nSee the [quay](docs/quay.mdx#north-side) and its \
@@ -51,7 +51,6 @@ Again {depth} metres.
         "# Rules\n\nOf <Order id=\"B-7\" /> and <Order id=\"B-8\" />.\n",
     ),
     ("docs/tides.md", "# Tides\n\nThe Markdown page.\n"),
-    ("docs/tides.mdx", "# Tides\n\nThe other page.\n"),
     ("docs/empty.mdx", "<Order />\n"),
 ];
 
@@ -138,8 +137,6 @@ async fn mdx_pages_are_published_and_what_they_lose_is_reported() -> Result<()>
         "plain text: 1 to 1 that no block has",
         "<Ship> has no end tag",
         "an expression is not evaluated",
-        "docs/tides.mdx is not published, because docs/tides.md has the same \
-         address.",
     ] {
         assert!(graph.contains(issue), "no issue says {issue}");
     }

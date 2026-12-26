@@ -7,7 +7,7 @@ use {
     crate::app::own_ontology::OwnOntology,
     anyhow::{Result, ensure},
     grapharch_core::{
-        page::{ClaimedAddress, PageFormat},
+        page::PageFormat,
         repository::resources::Document,
         source_file::{SourceFile, SourceRoot},
         source_walk::{
@@ -32,9 +32,6 @@ pub(super) struct Inventory {
     pub mdbook:   Option<PathBuf>,
     /// Python sources are collected as code: the root has a pyproject.toml.
     pub python:   bool,
-    /// The pages that are not among the files, because of their address.
-    // bounded: the files.
-    pub claimed: Vec<ClaimedAddress>,
     /// The files that discovery had no room for.
     pub left_out: Option<LeftOutSources>,
     /// The GraphArch ontology, whose files are among the files when the
@@ -89,7 +86,6 @@ impl Inventory {
                 python:   false,
                 left_out: None,
                 ontology: None,
-                claimed:  Vec::new(),
             });
         }
         ensure!(
@@ -129,7 +125,6 @@ impl Inventory {
                 python: false,
                 left_out: None,
                 ontology: None,
-                claimed: Vec::new(),
             });
         }
         let book = source.join("book.toml");
@@ -155,7 +150,6 @@ impl Inventory {
                     python:   false,
                     left_out: None,
                     ontology: None,
-                    claimed:  Vec::new(),
                 });
             },
             Err(error)
@@ -173,7 +167,7 @@ impl Inventory {
                 "a Docusaurus project cannot use ga:SiteOverlay; configure a \
                  ga:Project"
             );
-            let SourceSelection { mut files, left_out } =
+            let SourceSelection { files, left_out } =
                 SourceWalk::new(&docs, |path| {
                     PageFormat::of(path).is_some() ||
                         grapharch_collectors_image::LocalImageFile::supported(
@@ -184,12 +178,10 @@ impl Inventory {
                 .with_budget(budget)
                 .select()
                 .await?;
-            let claimed = ClaimedAddress::take(source, &mut files)?;
             return Ok(Self {
                 root: source.to_owned(),
                 names: names.clone(),
                 files,
-                claimed,
                 mkdocs: None,
                 mdbook: None,
                 python: false,
@@ -212,7 +204,7 @@ impl Inventory {
         let root = source.to_owned();
         // The overlay configures the website; it is never a page or data.
         let configuration = overlay.map(|overlay| overlay.file().to_owned());
-        let SourceSelection { mut files, left_out } = SourceWalk::new(source, move |path| {
+        let SourceSelection { files, left_out } = SourceWalk::new(source, move |path| {
             if configuration.as_deref() == Some(path) {
                 return false;
             }
@@ -241,12 +233,10 @@ impl Inventory {
         .with_definitions(PublicationDefinitions)
         .select()
         .await?;
-        let claimed = ClaimedAddress::take(source, &mut files)?;
         Ok(Self {
             root: source.to_owned(),
             names: names.clone(),
             files,
-            claimed,
             mkdocs: None,
             mdbook: None,
             python: collect_python,

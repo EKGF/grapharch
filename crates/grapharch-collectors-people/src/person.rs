@@ -14,10 +14,11 @@ mod orcid;
 
 pub use failures::PERSON_SERVICE_UNAVAILABLE;
 use {
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, ensure},
     failures::Failures,
     grapharch_core::{
         Collector,
+        CollectorUse,
         collect_all,
         collector_kind::CollectorKind,
         dataset::Dataset,
@@ -53,7 +54,7 @@ pub struct People {
     /// One collector per referenced person (ORCID) or source repository
     /// (GitHub). Callers that track contribution ownership register these
     /// before running them.
-    // bounded: 32 uses, each capped by its own limit.
+    // bounded: COLLECTOR_USES, each capped by its own limit.
     pub collectors: Vec<Arc<dyn Collector>>,
     // bounded: one per use.
     failures:       Vec<Failures>,
@@ -70,23 +71,11 @@ impl People {
             dataset.clone(),
             dataset.snapshot_for(project).await?,
         );
-        let mut uses =
-            view.objects(&NamedNode::new(project)?, "collector").await?;
+        let uses =
+            CollectorUse::configured(&view, &NamedNode::new(project)?).await?;
         let mut people =
             Self { collectors: Vec::new(), failures: Vec::new() };
-        let mut count = 0;
-        while let Some(row) = uses.next().await? {
-            count += 1;
-            ensure!(
-                count <= 32,
-                "configured sources exceed 32-source budget"
-            );
-            let Term::NamedNode(processor) = &row["value"] else {
-                bail!("configured collector must be an IRI")
-            };
-            let kind = CollectorKind::from_node(
-                &view.node(processor, "collectorType").await?,
-            )?;
+        for CollectorUse { processor, kind } in &uses {
             if !kind.reads_collected_people() {
                 continue;
             }

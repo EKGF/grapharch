@@ -611,19 +611,23 @@ async fn invalid_site_generations_preserve_the_previous_complete_site()
         "---\ntitle: Other\npermalink: /\n---\nOther",
     )?;
     let duplicate = collect_case(source.path()).await?;
-    let error = Publisher::new(duplicate.dataset)
+    Publisher::new(duplicate.dataset)
         .with_edition(grapharch_core::pdf_name::Edition::Default)
         .render(&duplicate.plan, output.path())
-        .await
-        .err()
-        .unwrap();
-    assert!(
-        error.to_string().contains("duplicate website route"),
-        "{error:#}"
-    );
-    assert_eq!(
+        .await?;
+    // The page that states the address has it.
+    assert_ne!(
         std::fs::read(output.path().join("site/index.html"))?,
         original
+    );
+    let issues = std::fs::read_to_string(
+        output.path().join("site/quality-issues.html"),
+    )?;
+    assert!(
+        issues.contains(
+            "index.md is not published, because other.md has the same address"
+        ),
+        "{issues}"
     );
     Ok(())
 }

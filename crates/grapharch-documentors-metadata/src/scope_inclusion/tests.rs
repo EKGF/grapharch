@@ -47,8 +47,10 @@ async fn included_uses_add_their_fragment_subjects_to_the_named_scope()
     let (dataset, result) = run("t:project ga:collector t:abstract-source, \
                                  t:notes-source .\nt:scope a ga:Scope \
                                  .\nt:abstract-source a ga:CollectorUse ; \
+                                 ga:collectorType ga:MarkdownFileCollector ; \
                                  ga:fragment t:abstract ; ga:includedIn \
                                  t:scope .\nt:notes-source a ga:CollectorUse \
+                                 ; ga:collectorType ga:MarkdownFileCollector \
                                  ; ga:fragment t:notes ; ga:includedIn \
                                  t:other .\nt:other a ga:Scope .\n")
     .await?;
@@ -74,22 +76,26 @@ async fn inclusions_need_a_contributed_fragment_and_a_declared_scope()
     for (definitions, expected) in [
         (
             "t:project ga:collector t:use . t:scope a ga:Scope .\nt:use a \
-             ga:CollectorUse ; ga:includedIn t:scope .",
+             ga:CollectorUse ; ga:collectorType ga:MarkdownFileCollector ; \
+             ga:includedIn t:scope .",
             "ga:includedIn requires its ga:fragment",
         ),
         (
             "t:project ga:collector t:use . t:scope a ga:Scope .\nt:use a \
-             ga:CollectorUse ; ga:fragment t:absent ; ga:includedIn t:scope .",
+             ga:CollectorUse ; ga:collectorType ga:MarkdownFileCollector ; \
+             ga:fragment t:absent ; ga:includedIn t:scope .",
             "no collected fragment <urn:test:absent>",
         ),
         (
             "t:project ga:collector t:use .\nt:use a ga:CollectorUse ; \
-             ga:fragment t:abstract ; ga:includedIn t:undeclared .",
+             ga:collectorType ga:MarkdownFileCollector ; ga:fragment \
+             t:abstract ; ga:includedIn t:undeclared .",
             "references undefined ga:Scope",
         ),
         (
             "t:project ga:collector t:use . t:scope a ga:Scope .\nt:use a \
-             ga:CollectorUse ; ga:fragment t:abstract .",
+             ga:CollectorUse ; ga:collectorType ga:MarkdownFileCollector ; \
+             ga:fragment t:abstract .",
             "<urn:test:use> contributes fragment <urn:test:abstract> but \
              declares no ga:includedIn",
         ),

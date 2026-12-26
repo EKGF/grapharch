@@ -8,6 +8,6 @@ mod selection;
 
 pub use selection::TargetSelector;
 pub(super) use {
-    build::{FailedTarget, TargetBuild, TargetOptions},
+    build::{CollectedTargets, FailedTarget, TargetBuild, TargetOptions},
     declared::{DeclaredTarget, DeclaredTargets},
 };

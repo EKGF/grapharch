@@ -42,7 +42,7 @@ impl OntologyFile {
 /// The files of the ontology that this crate compiles in and that declare
 /// GraphArch terms. The files of the known vocabularies are in the crate
 /// `grapharch-known-vocabularies`.
-pub const FILES: [OntologyFile; 22] = [
+pub const FILES: [OntologyFile; 23] = [
     OntologyFile::new(
         "crates/grapharch-core/ontology/publication.ttl",
         include_str!("../ontology/publication.ttl"),
@@ -82,6 +82,10 @@ pub const FILES: [OntologyFile; 22] = [
     OntologyFile::new(
         "crates/grapharch-core/ontology/documentors.ttl",
         include_str!("../ontology/documentors.ttl"),
+    ),
+    OntologyFile::new(
+        "crates/grapharch-core/ontology/outputs.ttl",
+        include_str!("../ontology/outputs.ttl"),
     ),
     OntologyFile::new(
         "crates/grapharch-core/ontology/rdf-formats.ttl",

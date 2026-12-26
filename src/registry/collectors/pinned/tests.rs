@@ -1,8 +1,8 @@
 use {
     super::*,
-    crate::git::remote_documentation,
+    grapharch_collectors_git::git::remote_documentation,
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::{dataset::Dataset, network::Network},
+    grapharch_core::{COLLECTOR_USES, dataset::Dataset, network::Network},
 };
 
 const PROJECT: &str = "urn:test:project";

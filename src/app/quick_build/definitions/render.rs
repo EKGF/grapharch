@@ -9,11 +9,37 @@ use {
         specs::EditionRoute,
         stable_route::PdfRoute,
     },
+    grapharch_planner::outputs::PublishedTarget,
     grapharch_render_engine::{SiteBar, SiteBarSkin, SiteBarVersion},
     std::path::Path,
 };
 
 impl PlacedBuild {
+    /// The targets as published within `site`. The PDF of the specification
+    /// edition goes to `pdf/`; see [`Self::render`].
+    pub(in crate::app::quick_build) async fn outputs(
+        &self,
+        site: &PublishedTarget,
+    ) -> Result<Vec<PublishedTarget>> {
+        let own = self.edition().map(|edition| &edition.route);
+        let mut targets = Vec::new(); // bounded: the placed targets.
+        for placed in &self.targets {
+            let target = PublishedTarget::of_plan(self.dataset(), &placed.plan)
+                .await?
+                .at(site.directory().within(placed.route.as_str())?);
+            targets.push(
+                if Some(&placed.route) == own {
+                    target.with_pdf_at(
+                        site.directory().within(self.pdf_route().as_str())?,
+                    )
+                } else {
+                    target
+                },
+            );
+        }
+        Ok(targets)
+    }
+
     /// Render every target into a staging root beside `site`, then move each
     /// target's output to its website folder. Specification pages carry the
     /// website's bar in its `skin`: its `title`, and a link back to the Specs

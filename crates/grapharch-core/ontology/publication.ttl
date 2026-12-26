@@ -16,8 +16,8 @@
 
 <https://ekgf.org/ontology/grapharch> a owl:Ontology ;
     owl:imports <https://ekgf.org/ontology/artifact-governance#> ;
-    owl:versionIRI <https://ekgf.org/ontology/grapharch/0.3.34> ;
-    owl:versionInfo "0.3.34 — development draft" ;
+    owl:versionIRI <https://ekgf.org/ontology/grapharch/0.3.35> ;
+    owl:versionInfo "0.3.35 — development draft" ;
     dct:title "GraphArch documentation and publication ontology"@en ;
     rdfs:label "GraphArch documentation and publication ontology"@en ;
     dct:description "A vocabulary for collecting source contributions, generating reusable documentation fragments, assembling validated dataset revisions, resolving publication plans, and recording HTML and PDF publication results. It separates the identity of documented resources and logical components from target-specific arrangement and presentation."@en ;
@@ -1137,6 +1137,22 @@ ga:sourcePath a owl:DatatypeProperty ;
     skos:definition "Records the source-relative file path retained for provenance and source navigation."@en ;
     dct:description "Records the source-relative file path retained for provenance and source navigation."@en ;
     rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+ga:copySourcePath a owl:DatatypeProperty ;
+    rdfs:label "Source path of a copy"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names another file that has the same website address and the same content as a page. Only the page is published, and a link to the file leads to it."@en ;
+    dct:description "Names another file that has the same website address and the same content as a page. Only the page is published, and a link to the file leads to it."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .
+
+ga:movedRoute a owl:DatatypeProperty ;
+    rdfs:label "Moved website route"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The route at which a website publishes a generated page whose own route belongs to an authored page."@en ;
+    dct:description "The route at which a website publishes a generated page whose own route belongs to an authored page."@en ;
+    rdfs:domain ga:Page ;
     rdfs:range xsd:string .
 
 ga:route a owl:DatatypeProperty ;

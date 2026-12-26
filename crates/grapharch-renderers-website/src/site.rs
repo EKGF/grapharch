@@ -158,10 +158,10 @@ pub async fn write(
     let title = title(&plan.source, &plan.project).await?;
     let pdf_file = if plan.companion_pdf {
         Some(
-            grapharch_render_engine::pdf_download::website_name(
-                plan,
-                &title,
-                software.as_ref().and_then(|facts| facts.version.as_deref()),
+            super::companion_pdf::file_name(
+                &plan.source,
+                &plan.project,
+                &plan.target,
             )
             .await?,
         )

@@ -2,12 +2,9 @@
 //! controlling revision; only content comes from the designated commit, so a
 //! designated branch never needs, and cannot supply, GraphArch configuration.
 use {
-    crate::registry::documentors::DocumentorUse,
+    crate::registry::{collectors::pinned, documentors::DocumentorUse},
     anyhow::{Context, Result, ensure},
-    grapharch_collectors_git::{
-        configured_git,
-        git::{CommittedDefinitions, RepositoryScan},
-    },
+    grapharch_collectors_git::git::{CommittedDefinitions, RepositoryScan},
     grapharch_core::{
         dataset::Dataset,
         documentor::Documentor,
@@ -122,7 +119,7 @@ impl Build<'_> {
         definitions.require_declared_terms().await?;
         let targets =
             self.inputs.targets.resolve(&definitions, project).await?;
-        configured_git::collect(
+        pinned::collect(
             &self.inputs.content,
             &definitions,
             project,

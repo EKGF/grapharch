@@ -172,6 +172,14 @@ pub(super) async fn publish(
             }
             let specification = match readiness {
                 Readiness::Ready(_) => {
+                    stream
+                        .write(Quad::new(
+                            home.page.clone(),
+                            term("specificationReady"),
+                            home.ontology.clone(),
+                            GraphName::DefaultGraph,
+                        ))
+                        .await?;
                     // The generated specification is also an edition of
                     // the Specs chapter.
                     // A specification that publication definitions declare

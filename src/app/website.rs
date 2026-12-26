@@ -5,11 +5,12 @@ mod native_models;
 mod pages;
 pub(crate) use pages::SitePages;
 mod bindings;
+mod companion_pdf;
 mod custom_chapters;
 mod data_chapter;
 mod navigation;
+mod page_addresses;
 mod page_room;
-pub(crate) use bindings::{bind, document, place};
 use {
     super::{gallery::GalleryMemory, own_ontology::OwnOntology},
     crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
@@ -39,6 +40,10 @@ use {
     grapharch_preview::Pdfs,
     oxrdf::NamedNode,
     std::{path::Path, sync::Arc},
+};
+pub(crate) use {
+    bindings::{bind, document, place},
+    page_addresses::PageAddresses,
 };
 
 /// A complete collected dataset and immutable website plan.

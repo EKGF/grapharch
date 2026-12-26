@@ -51,9 +51,8 @@ async fn aliases_redirect_to_retained_page_sections_without_sources()
 
 #[tokio::test]
 async fn colliding_aliases_fail_before_publication() -> Result<()> {
-    for (alias, expected) in
-        [("/", "collides"), ("style.css/nested/", "collides")]
-    {
+    // The address of a page is reported: see `page_addresses.rs`.
+    for (alias, expected) in [("style.css/nested/", "collides")] {
         let input = tempfile::tempdir()?;
         let output = tempfile::tempdir()?;
         async_fs_io::write_bytes(

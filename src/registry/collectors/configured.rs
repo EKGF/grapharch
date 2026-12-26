@@ -10,6 +10,7 @@ use {
     grapharch_collectors_repository::repository_publications,
     grapharch_core::{
         Collector,
+        CollectorUse,
         SourceIdentity,
         collect_all,
         collector_kind::CollectorKind,
@@ -20,7 +21,7 @@ use {
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
     },
-    oxrdf::{NamedNode, Term},
+    oxrdf::NamedNode,
     std::{
         path::{Component, Path, PathBuf},
         sync::Arc,
@@ -38,35 +39,19 @@ pub async fn collect(
         dataset.clone(),
         dataset.snapshot_for(project).await?,
     );
-    let mut definitions =
-        view.objects(&NamedNode::new(project)?, "collector").await?;
-    // bounded: 32 explicit source definitions expand to at most 512 collector
-    // instances.
+    let uses =
+        CollectorUse::configured(&view, &NamedNode::new(project)?).await?;
+    // bounded: COLLECTOR_USES source definitions expand to at most 512
+    // collector instances.
     let mut work: Vec<Arc<dyn Collector>> = Vec::new();
     let names = SourceRoot::enclosing(root).await?;
-    let mut count = 0;
-    while let Some(row) = definitions.next().await? {
-        count += 1;
-        ensure!(
-            count <= 32,
-            "configured sources exceed 32-source budget"
-        );
-        let Term::NamedNode(processor) = &row["value"] else {
-            bail!("configured collector must be an IRI")
-        };
-        ensure!(
-            view.has_type(processor, "CollectorUse").await?,
-            "configured source must be typed CollectorUse"
-        );
-        let kind = CollectorKind::from_node(
-            &view.node(processor, "collectorType").await?,
-        )?;
+    for CollectorUse { processor, kind } in &uses {
         let source = view.text(processor, "source").await?;
         if kind.reads_collected_people() {
             // Scheduled by `people::collect` after source collection.
             continue;
         }
-        if kind == CollectorKind::AuthoredUseCases {
+        if *kind == CollectorKind::AuthoredUseCases {
             work.extend(
                 grapharch_collectors_use_cases::authored::configured(
                     project, processor, &source, root, &view,

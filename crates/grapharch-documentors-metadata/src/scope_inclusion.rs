@@ -4,6 +4,7 @@ use {
     anyhow::{Result, bail, ensure},
     async_trait::async_trait,
     grapharch_core::{
+        CollectorUse,
         dataset::{Dataset, Stage},
         documentor::Documentor,
         fragment_scopes,
@@ -69,20 +70,8 @@ async fn write(
     project: &NamedNode,
     stream: &mut ContributionStream,
 ) -> Result<()> {
-    let mut uses = Vec::new(); // bounded: the configured collector budget.
-    let mut rows = definitions.objects(project, "collector").await?;
-    while let Some(row) = rows.next().await? {
-        ensure!(
-            uses.len() < grapharch_core::COLLECTOR_USES,
-            "{project} exceeds the configured collector budget"
-        );
-        let Term::NamedNode(processor) = &row["value"] else {
-            bail!("{project} ga:collector must identify an IRI")
-        };
-        uses.push(processor.clone());
-    }
-    uses.sort();
-    for processor in &uses {
+    let uses = CollectorUse::configured(definitions, project).await?;
+    for CollectorUse { processor, .. } in &uses {
         let fragment = match definitions.optional(processor, "fragment").await?
         {
             Some(Term::NamedNode(fragment)) => fragment,
