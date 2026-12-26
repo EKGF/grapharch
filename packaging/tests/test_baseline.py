@@ -179,6 +179,24 @@ class Reading(unittest.TestCase):
                              b'((generator))</td><code title="(generator)">(generator)</code>')
             self.assertEqual(used, {'generator'})
 
+    def test_every_format_that_names_the_kind_of_build(self):
+        typst = '[#text("GraphArch {}")]#text(" (")#{}#text(")")'
+        record = '"version": "{}",\n "executable_sha256": "{}"'
+        pairs = [
+            (typst.format('0.3.29', f'link("{RELEASE.run}")[#text("build 542")]'),
+             typst.format('0.3.31', 'text("local build")')),
+            ('GraphArch 0.3.29 (build 542)', 'GraphArch 0.3.31 (local build, modified source)'),
+            (record.format('0.3.29', '1' * 64), record.format('0.3.31', '2' * 64))]
+        for before, after in pairs:
+            with self.subTest(before=before):
+                self.assertEqual(Normaliser(RELEASE).apply(before.encode())[0],
+                                 Normaliser(LOCAL).apply(after.encode())[0])
+
+    def test_computed_identifiers_in_a_pdf_may_be_wrapped(self):
+        self.assertEqual(*(baseline_compare.without_derived(
+            f'urn:grapharch:fragment:{digit * 49}\n    {digit * 15}\n next'.encode())
+            for digit in '12'))
+
     def test_logs_give_stage_times_and_issues(self):
         done = baseline_run.Build()
         done.add({'exit': 0, 'seconds': 2.0, 'peak_bytes': 7},

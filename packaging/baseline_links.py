@@ -4,6 +4,8 @@ import posixpath
 from urllib.parse import unquote, urljoin, urlsplit
 
 LOCAL = 'http://output.invalid/'
+# Anchors of notes, which are computed from content.
+COMPUTED = ('ga-note-',)
 IGNORED = ('mailto:', 'tel:', 'javascript:', 'data:', 'urn:')
 
 
@@ -110,7 +112,8 @@ def compare(before, after):
     routes = [{route(path) for path in site.pages} for site in (before, after)]
     anchors = {}
     for path in before.pages.keys() & after.pages.keys():
-        lost = before.pages[path].anchors - after.pages[path].anchors
+        lost = {anchor for anchor in before.pages[path].anchors - after.pages[path].anchors
+                if not anchor.startswith(COMPUTED)}
         if lost:
             anchors[route(path)] = sorted(lost)
     return {'routes_added': sorted(routes[1] - routes[0]),

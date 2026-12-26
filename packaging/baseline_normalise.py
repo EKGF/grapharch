@@ -17,7 +17,7 @@ RULES = {
     'order': 'the order of the statements in an N-Quads file, which has no meaning',
     'generator': 'the version, build number, commit and workflow run of GraphArch itself',
 }
-DERIVED = ('identifiers computed from content (urn:grapharch:<kind>:<hash>), which all change '
+DERIVED = ('identifiers computed from content (urn:grapharch:<kind>:<hash> and the anchors of notes), which all change '
            'when any source, version number or definition does, and the copies of published files '
            'that a graph holds, which are compared as files')
 
@@ -25,7 +25,9 @@ UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 JOB = re.compile(rb'^(?:job|session): (' + UUID.encode() + rb')$', re.M)
 JOB_NAME = re.compile(rb'(urn:grapharch:(?:diagnostic-fragment|diagnostics|publication|quality|'
                       rb'quality-report|quality-result):)' + UUID.encode())
-HASHED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:)[0-9a-f]{64}')
+HASHED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:|\bga-note-)[0-9a-f]{64}')
+# In the text of a PDF an identifier may continue on the next line.
+WRAPPED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:)[0-9a-f]+\n\s+[0-9a-f]+\b')
 TEMPORARY = re.compile(rb'(#artifactDirectory> <file://[^>]*/)\.tmp[A-Za-z0-9]{6}(?=/)')
 COPIED = re.compile(rb'(<urn:grapharch:published-artifact(?:-chunk)?:[^>]*> '
                     rb'<https://ekgf\.org/ontology/grapharch#'
@@ -34,6 +36,18 @@ COPY = re.compile(rb'("published-artifact-v\d+:[^":]*:)[0-9a-f]{64}(?=")')
 CREDIT = (
     re.compile(rb'(<a href="https://ekgf\.org/grapharch/") title="[^"]*">GraphArch [^<]*</a>'),
     re.compile(rb'<span class="generator-build"[^>]*></span>'),
+)
+
+# How each format tells what kind of build the generator is, once its version
+# is replaced: HTML, the text of a PDF, Typst and a build record.
+KIND = (
+    (re.compile(rb'(\(generator\)(?:</a>)?) \((?:\(generator\)|release|build \d+|'
+                rb'(?:local|source) (?:build|archive)[^()<]*)\)'), rb'\1 ((generator))'),
+    (re.compile(rb'(\(generator\)"\)\]#text\(" \("\))'
+                rb'(?:#link\("[^"]*"\)\[#text\("[^"]*"\)\]|#text\("[^"]*"\))'),
+     rb'\1(generator)'),
+    (re.compile(rb'"version": "[^"]*",(\s*"executable_sha256": )"[0-9a-f]{64}"'),
+     rb'"version": "(generator)",\1"(generator)"'),
 )
 
 
@@ -91,7 +105,7 @@ class Normaliser:
         content, names = TEMPORARY.subn(rb'\1(temporary)', content)
         if names:
             used.add('temporary')
-        if b'generator-build' not in content and \
+        if not any(mark in content for mark in (b'generator-build', b'executable_sha256')) and \
                 not any(name in content for name, _ in self.generator):
             return content, used
         original = content
@@ -99,9 +113,8 @@ class Normaliser:
             content = credit.sub(rb'(credit)', content)
         for name, placeholder in self.generator:
             content = content.replace(name, placeholder)
-        # A generator that was not built in CI is described in words.
-        content = re.sub(rb'\(generator\)</a> \([^()<]*(?:\(generator\))?\)',
-                         b'(generator)</a> ((generator))', content)
+        for kind, placeholder in KIND:
+            content = kind.sub(placeholder, content)
         if content != original:
             used.add('generator')
         return content, used
@@ -109,4 +122,5 @@ class Normaliser:
 
 def without_derived(content):
     content = COPY.sub(rb'\1(copy)', COPIED.sub(rb'\1 "(copy)"', content))
-    return HASHED.sub(rb'\1(derived)', content)
+    content = HASHED.sub(rb'\1(derived)', content)
+    return WRAPPED.sub(rb'\1(derived)', content)
