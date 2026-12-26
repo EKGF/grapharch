@@ -6,6 +6,7 @@
 use {
     super::quads::quad,
     anyhow::{Result, ensure},
+    grapharch_collectors_markdown::PageHead,
     grapharch_core::{
         chapter::ChapterIri,
         dataset::{Dataset, Stage},
@@ -15,9 +16,7 @@ use {
         writer::GraphWriter,
     },
     oxrdf::{Literal, NamedNode, Term},
-    serde::Deserialize,
     std::path::{Path, PathBuf},
-    tokio::io::{AsyncRead, AsyncReadExt},
 };
 
 const PROCESSOR: &str = "urn:grapharch:quick-project-home";
@@ -25,13 +24,6 @@ const PROCESSOR: &str = "urn:grapharch:quick-project-home";
 pub(super) const README_ROUTE: &str = "readme/";
 /// Most project pages in the header.
 const MAX_PAGES: usize = 16;
-/// Most bytes read to find a page's frontmatter.
-const MAX_FRONTMATTER: usize = 64 * 1024;
-
-#[derive(Default, Deserialize)]
-struct Frontmatter {
-    permalink: Option<String>,
-}
 
 /// The project home page and its folder's pages, source-relative.
 pub(super) struct ProjectHome {
@@ -51,7 +43,7 @@ impl ProjectHome {
             .filter(|path| grapharch_core::page::PageFormat::of(path).is_some())
         {
             let relative = grapharch_core::page::source_path(root, path)?;
-            if Self::claims_root(path).await? {
+            if PageHead::read(path).await?.claims_root() {
                 homes.push((PageFormat::of(path), relative));
             }
         }
@@ -83,35 +75,6 @@ impl ProjectHome {
             }
         }
         Ok(Some(Self { pages }))
-    }
-
-    async fn claims_root(path: &Path) -> Result<bool> {
-        Self::claims_root_from(async_fs_io::AsyncFile::open(path).await?).await
-    }
-
-    async fn claims_root_from(source: impl AsyncRead + Unpin) -> Result<bool> {
-        // bounded: only the documented frontmatter prefix, never the body.
-        let mut bytes = Vec::new();
-        source
-            .take(MAX_FRONTMATTER as u64)
-            .read_to_end(&mut bytes)
-            .await?;
-        let text =
-            String::from_utf8_lossy(&bytes[..bytes.len().min(MAX_FRONTMATTER)]);
-        let Some(rest) = text
-            .strip_prefix("---\n")
-            .or_else(|| text.strip_prefix("---\r\n"))
-        else {
-            return Ok(false);
-        };
-        let Some(end) = rest.find("\n---") else {
-            return Ok(false)
-        };
-        let frontmatter: Frontmatter =
-            grapharch_yaml::from_str(&rest[..end]).unwrap_or_default();
-        Ok(frontmatter
-            .permalink
-            .is_some_and(|permalink| permalink.trim_matches('/').is_empty()))
     }
 
     /// Place the project pages in the Project chapter, list them in the
@@ -286,22 +249,5 @@ impl ProjectHome {
     pub(super) fn moves_readme(relative: &str) -> bool {
         relative.eq_ignore_ascii_case("README.md") ||
             relative.eq_ignore_ascii_case("README.mdx")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{MAX_FRONTMATTER, ProjectHome};
-
-    #[tokio::test]
-    async fn home_discovery_does_not_read_beyond_frontmatter_budget()
-    -> anyhow::Result<()> {
-        // bounded: a fixture just beyond the documented frontmatter budget.
-        let mut bytes = b"---\npermalink: /\n---\n# Home\n".to_vec();
-        bytes.resize(MAX_FRONTMATTER + 4096, b'x');
-        let mut source = std::io::Cursor::new(bytes);
-        assert!(ProjectHome::claims_root_from(&mut source).await?);
-        assert_eq!(source.position(), MAX_FRONTMATTER as u64);
-        Ok(())
     }
 }

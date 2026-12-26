@@ -10,6 +10,7 @@ use {
         dataset::{Dataset, Stage, identity},
         namespace::term,
         view::RevisionView,
+        website_address::WebsiteAddress,
         writer::GraphWriter,
     },
     oxrdf::{Literal, NamedNode, Term},
@@ -80,19 +81,21 @@ pub(super) async fn label(
 }
 
 pub(super) async fn defaults(
+    view: &RevisionView,
     writer: &GraphWriter,
     project: &NamedNode,
     target: &NamedNode,
     title: &str,
     repository: &super::plain::Repository<'_>,
-    overlay: Option<&NamedNode>,
     brand: &super::brand_assets::BrandAssets,
 ) -> Result<()> {
     let scope = identity("quick-scope", &[project.as_str()]);
-    // An overlay is the generated target's profile, refining its defaults.
-    let profile = overlay
-        .cloned()
-        .unwrap_or_else(|| identity("quick-profile", &[project.as_str()]));
+    let profile = identity("quick-profile", &[project.as_str()]);
+    // A hint about the repository counts instead of the one that was found.
+    let found = match view.optional(project, "repository").await? {
+        Some(_) => None,
+        None => repository.web.as_ref(),
+    };
     let mut stream = writer
         .begin_stage(
             project.as_str(),
@@ -125,7 +128,13 @@ pub(super) async fn defaults(
     ]
     .into_iter()
     .chain(brand.quads(project, &profile, title))
-    .chain(repository.web.as_ref().map(|url| {
+    .chain(repository.address.quads(target))
+    .chain(
+        repository
+            .stated
+            .map(|url| WebsiteAddress::statement(target, url)),
+    )
+    .chain(found.map(|url| {
         quad(
             project,
             "repository",

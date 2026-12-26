@@ -31,7 +31,10 @@ use {
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
-    std::path::{Path, PathBuf},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 /// Targets published from one collection.
@@ -81,7 +84,8 @@ pub(in crate::app::quick_build) struct CollectedTargets {
 /// What a target build reads.
 pub(in crate::app::quick_build) struct TargetOptions<'a> {
     pub(in crate::app::quick_build) root:        &'a Path,
-    pub(in crate::app::quick_build) definitions: &'a Path,
+    /// The project's own definitions, first the file that declares it.
+    pub(in crate::app::quick_build) definitions: &'a [PathBuf],
     pub(in crate::app::quick_build) options:     &'a BuildOptions,
     /// The public address of the website, unless it declares one.
     pub(in crate::app::quick_build) address:     SiteAddress<'a>,
@@ -91,6 +95,33 @@ pub(in crate::app::quick_build) struct TargetOptions<'a> {
     /// The network access of the build.
     pub(in crate::app::quick_build) network:
         &'a grapharch_core::network::Network,
+}
+
+impl TargetOptions<'_> {
+    /// The file that declares the project.
+    fn first(&self) -> Result<&Path> {
+        self.definitions
+            .first()
+            .map(PathBuf::as_path)
+            .context("a declared target has a definitions file")
+    }
+
+    /// The other definitions of the project, to collect with it.
+    async fn more_definitions(
+        &self,
+        project: &str,
+    ) -> Result<Vec<Arc<dyn Collector>>> {
+        let names = SourceRoot::enclosing(self.root).await?;
+        let mut collectors: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: `self.definitions`.
+        for file in self.definitions.iter().skip(1) {
+            collectors.push(Arc::new(RdfFile::new(
+                project,
+                "urn:grapharch:more-definitions",
+                names.file(file),
+            )?));
+        }
+        Ok(collectors)
+    }
 }
 
 impl TargetBuild {
@@ -200,10 +231,27 @@ impl TargetBuild {
             } else {
                 FamilySource::Directory(build.root)
             };
+        let dataset = Dataset::memory()?.with_network(build.network.clone());
+        // The family pipeline reads one file; the others are in the graph
+        // before it starts.
+        let (writer, worker) =
+            GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
+        let result = async {
+            for definitions in
+                build.more_definitions(target.project.as_str()).await?
+            {
+                definitions.collect(&writer).await?;
+            }
+            anyhow::Ok(())
+        }
+        .await;
+        drop(writer);
+        worker.await??;
+        result?;
         let built = Box::pin(ontology_family::collect_from(
-            Dataset::memory()?.with_network(build.network.clone()),
+            dataset,
             source,
-            build.definitions,
+            build.first()?,
             target.project.as_str(),
             target.iri.as_str(),
             4,
@@ -231,10 +279,13 @@ impl TargetBuild {
             RdfFile::new(
                 project,
                 "urn:grapharch:rdf-target-definitions",
-                names.file(build.definitions),
+                names.file(build.first()?),
             )?
             .collect(&writer)
             .await?;
+            for definitions in build.more_definitions(project).await? {
+                definitions.collect(&writer).await?;
+            }
             configured::collect(build.root, &dataset, &writer, project, 4)
                 .await?;
             let revision =
@@ -273,7 +324,7 @@ impl TargetBuild {
         loop {
             let collected = Box::pin(website::collect_with_access(
                 build.root,
-                build.definitions,
+                build.first()?,
                 site.project.as_str(),
                 site.iri.as_str(),
                 4,
@@ -287,6 +338,9 @@ impl TargetBuild {
                     pdfs:         build.options.pdfs,
                     edition:      build.edition,
                     omitted:      &omitted,
+                    definitions:  build
+                        .more_definitions(site.project.as_str())
+                        .await?,
                     gallery:      build.options.gallery.clone(),
                 },
             ))
@@ -337,7 +391,7 @@ impl TargetBuild {
              add a theme, a site registry or exclusions, remove the \
              ga:Project and declare those statements on an `a ga:SiteOverlay` \
              resource instead",
-            build.definitions.display(),
+            build.first()?.display(),
             target.project,
             target.iri
         );

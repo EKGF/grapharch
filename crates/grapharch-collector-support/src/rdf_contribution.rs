@@ -8,6 +8,7 @@ use {
         module_hints::ModuleHints,
         reference_facts::describe_description,
         source::FileInput,
+        source_part::{PartFilter, SourcePart},
     },
     anyhow::Result,
     grapharch_core::{
@@ -36,6 +37,7 @@ const NAMED_TERMS: usize = 5;
 pub struct RdfContribution<'a> {
     input:     &'a FileInput,
     content:   bool,
+    part:      Option<PartFilter>,
     blanks:    BlankNodes,
     modules:   ModuleHints,
     // bounded: MAX_UNKNOWN_TERMS distinct terms.
@@ -63,10 +65,17 @@ impl<'a> RdfContribution<'a> {
             ),
             input,
             content,
+            part: None,
             modules: ModuleHints::default(),
             unknown: BTreeSet::new(),
             redefined: BTreeSet::new(),
         })
+    }
+
+    /// Leave out what does not belong to `part`.
+    pub fn with_part(mut self, part: Option<SourcePart>) -> Self {
+        self.part = part.map(PartFilter::new);
+        self
     }
 
     /// Accept one statement read from the source.
@@ -75,6 +84,11 @@ impl<'a> RdfContribution<'a> {
         stream: &mut ContributionStream,
         quad: Quad,
     ) -> Result<()> {
+        if let Some(part) = &mut self.part &&
+            !part.accepts(&quad)
+        {
+            return Ok(());
+        }
         // GraphArch's own definitions are in the program. What a repository
         // states about them never counts, nor does a term it adds to them.
         if !self.input.file.is_built_in() &&

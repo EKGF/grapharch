@@ -224,7 +224,7 @@ pub(super) async fn rdf_pages(
         specifications,
         routes: ModelRoutes::read(
             &sources,
-            Permalinks::read(&view, inventory, &sources).await?,
+            Permalinks::read(&view, inventory, project, &sources).await?,
         )
         .await?,
         membership,

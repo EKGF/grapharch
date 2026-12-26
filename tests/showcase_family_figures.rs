@@ -57,7 +57,7 @@ const WEBSITE: &str = r#"
     ga:excludeSourcePath "publication/figures.ttl" .
 <urn:example:website> a ga:Target ; dct:title "Figure site" ; ga:scope <urn:example:websiteScope> ;
     ga:profile <urn:example:websiteProfile> ; ga:renderer ga:WebsiteRenderer ;
-    ga:thisVersion <https://example.org/> ; ga:destination "site" ;
+    ga:publicationUrl <https://example.org/> ; ga:destination "site" ;
     ga:containsTarget <urn:example:target> .
 <urn:example:websiteScope> a ga:Scope .
 <urn:example:websiteProfile> a ga:Profile ; ga:layout "documentation" .

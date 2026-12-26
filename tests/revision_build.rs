@@ -441,8 +441,8 @@ async fn content_cannot_define_or_redefine_publications() -> Result<()> {
 }
 
 /// Deployment location is a build input, never source content: each selected
-/// target's `ga:thisVersion` derives from `--publication-url` and its
-/// destination, with the renderer's entry point.
+/// target's `ga:thisVersion`, or a website's address, derives from
+/// `--publication-url` and its destination, with the renderer's entry point.
 #[tokio::test]
 async fn publication_url_derives_the_version_of_every_selected_target()
 -> Result<()> {
@@ -466,20 +466,29 @@ async fn publication_url_derives_the_version_of_every_selected_target()
         "the website canonical location derives from the same base"
     );
     let graph = std::fs::read_to_string(root.join("documentation.nq"))?;
-    for (target, version) in [
-        (SPECIFICATION, format!("{BASE}specification/")),
+    for (target, property, version) in [
+        (
+            SPECIFICATION,
+            "thisVersion",
+            format!("{BASE}specification/"),
+        ),
         (
             "urn:dprod-showcase:website",
+            "givenPublicationUrl",
             format!("{BASE}website/"),
         ),
-        (PDF, format!("{BASE}pdf/ekgf-spec-dprod.pdf")),
+        (
+            PDF,
+            "thisVersion",
+            format!("{BASE}pdf/ekgf-spec-dprod.pdf"),
+        ),
     ] {
         assert!(
             graph.contains(&format!(
-                "<{target}> <https://ekgf.org/ontology/grapharch#thisVersion> \
+                "<{target}> <https://ekgf.org/ontology/grapharch#{property}> \
                  <{version}>"
             )),
-            "{target} must record its derived version {version}"
+            "{target} must record its derived address {version}"
         );
     }
     assert!(

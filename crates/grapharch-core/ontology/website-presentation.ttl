@@ -245,7 +245,7 @@ ga:SiteOverlay a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
     dct:description "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
-    skos:scopeNote "Declare exactly one overlay in .grapharch/grapharch.ttl (or grapharch.ttl, project.ttl or .grapharch/project.ttl), without a ga:Project, ga:Target or ga:Scope. It serves as the generated target's profile, so profile statements on it apply: ga:theme (any catalogue lineage; a theme with its own layout keeps its chrome and gives the generated chapters the standard sidebar body), ga:siteRegistry with ga:relatedSitesTitle, ga:disableRenderer (ga:OwlClassDiagramRenderer, and ga:TypstRenderer for no PDF), ga:footerGroup, and ga:navigation, which replaces only the region it declares. ga:excludeSourcePath and ga:excludeSourcePattern on the overlay narrow source discovery, ga:maxReferenceSubjects bounds the RDF reference and ga:maxSourcePrefixes the distinct prefix bindings of its files; ga:definitions selects publication definitions files. A configuration that declares a ga:Project replaces the generated website instead."@en ;
+    skos:scopeNote "A ga:Project without targets makes the same statements and is the usual way to do so. An overlay may be in any RDF file of the repository. A file outside .grapharch/, other than grapharch.ttl and project.ttl beside it, can describe the website and turn parts of it off, and nothing else. When files state different values, those in .grapharch/ count, and the others are reported. Profile statements on it apply: ga:theme (any catalogue lineage; a theme with its own layout keeps its chrome and gives the generated chapters the standard sidebar body), ga:siteRegistry with ga:relatedSitesTitle, ga:disableRenderer (ga:OwlClassDiagramRenderer, and ga:TypstRenderer for no PDF), ga:footerGroup, and ga:navigation, which replaces only the region it declares. ga:excludeSourcePath and ga:excludeSourcePattern on the overlay narrow source discovery, ga:maxReferenceSubjects bounds the RDF reference and ga:maxSourcePrefixes the distinct prefix bindings of its files; ga:definitions selects publication definitions files. A ga:Project in .grapharch/ that declares targets replaces the generated website instead."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:overlay> a ga:SiteOverlay ; ga:theme <urn:example:brand> ; ga:excludeSourcePath \"drafts\" ; ga:disableRenderer ga:OwlClassDiagramRenderer . <urn:example:brand> a ga:Theme ; ga:baseTheme ga:RepositoryTheme ; ga:accent \"#0b6e4f\" ; ga:linkColor \"accent\" ."@en .
 
 ga:maxReferenceSubjects a owl:DatatypeProperty ;
@@ -254,7 +254,7 @@ ga:maxReferenceSubjects a owl:DatatypeProperty ;
     skos:definition "Bounds how many named typed subjects the RDF reference of a zero-configuration website documents."@en ;
     dct:description "Bounds how many named typed subjects the RDF reference of a zero-configuration website documents."@en ;
     skos:scopeNote "Optional; without it every subject is documented. Subjects are taken in source path order up to the bound; the rest are omitted and reported as one reference-subjects-omitted quality issue that counts them. The --max-subjects option of grapharch build sets the same bound and takes precedence."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range xsd:positiveInteger .
 
 ga:maxSourcePrefixes a owl:DatatypeProperty ;
@@ -344,7 +344,7 @@ ga:discoverBrandAssets a owl:DatatypeProperty ;
     skos:definition "Controls whether a zero-configuration build adopts a conventional logo and favicon file from the repository."@en ;
     dct:description "Controls whether a zero-configuration build adopts a conventional logo and favicon file from the repository."@en ;
     skos:scopeNote "True by default. The first collected image among docs/assets/, docs/images/, docs/, assets/ and the root named logo.svg or logo.png becomes the header brand mark, and favicon.svg or favicon.png the favicon, unless the overlay declares ga:brandLogo or ga:favicon. False adopts neither."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range xsd:boolean .
 
 # Chapters. A page belongs to one chapter by an RDF fact,
@@ -598,8 +598,8 @@ ga:definitions a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Selects a publication definitions file, by its path relative to the source root, for a zero-configuration build to publish."@en ;
     dct:description "Selects a publication definitions file, by its path relative to the source root, for a zero-configuration build to publish."@en ;
-    skos:scopeNote "A build finds definitions by content: any discovered RDF file that types a resource as a ga:Project, ga:Target, ga:Scope, ga:Profile, ga:SiteOverlay, ga:Navigation, ga:SiteFooter, ga:CollectorUse or ga:DocumentorUse, wherever it lives. Such a file is configuration and never listed as data. When one file declares a ga:Project, the build publishes it; when several do, such as one per branch, the build fails listing them unless the overlay names the files to publish with ga:definitions. Each named file must be a discovered definitions file that declares a ga:Project."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:SiteOverlay ga:ContentRevision ) ] ;
+    skos:scopeNote "A build finds definitions by content: any discovered RDF file that types a resource as a ga:Project, ga:Target, ga:Scope, ga:Profile, ga:SiteOverlay, ga:Navigation, ga:SiteFooter, ga:CollectorUse or ga:DocumentorUse, wherever it lives. Such a file is configuration and never listed as data. When one file declares a ga:Project, the build publishes it; when several do, such as one per branch, the build reports them and publishes none, unless the project in .grapharch/ names the files to publish with ga:definitions. Each named file must be a discovered definitions file that declares a ga:Project."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ga:ContentRevision ) ] ;
     rdfs:range xsd:string .
 
 ga:ontologySummary a owl:DatatypeProperty ;

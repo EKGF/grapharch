@@ -34,14 +34,19 @@ pub(super) struct PublishedTarget {
     report:               Option<PathBuf>,
     // bounded: each specification publication's issue budget.
     specification_issues: Vec<Diagnostic>,
+    /// The files whose hints refined it.
+    // bounded: the definitions files of one repository.
+    hints: Vec<String>,
 }
 
 impl PublishedTarget {
     pub(super) fn inferred(
         publication: Box<Publication>,
         specification_issues: Vec<Diagnostic>,
+        hints: Vec<String>,
     ) -> Self {
         Self {
+            hints,
             target: None,
             hosted: Vec::new(),
             report: publication.quality_report(),
@@ -61,6 +66,7 @@ impl PublishedTarget {
             report: publication.quality_report(),
             publication,
             specification_issues: Vec::new(),
+            hints: Vec::new(),
         }
     }
 
@@ -173,6 +179,14 @@ impl BuiltSite {
             .first()
             .map(|published| published.publication.manifest.policy)
             .unwrap_or_default();
+        for published in &self.published {
+            if before.is_none() && !published.hints.is_empty() {
+                eprintln!(
+                    "The website uses the hints in {}",
+                    published.hints.join(", ")
+                );
+            }
+        }
         let issues = self.issues();
         let listed = listing.of(&issues, policy.threshold());
         match before {

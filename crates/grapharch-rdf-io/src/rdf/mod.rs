@@ -6,6 +6,7 @@
 mod dataset_writer;
 mod document;
 mod error;
+mod failed_line;
 mod json_header;
 mod lines;
 mod n3;
@@ -21,6 +22,7 @@ pub use {
     dataset_writer::DatasetWriter,
     document::RdfDocument,
     error::RdfCodecError,
+    failed_line::FailedLine,
     lines::{NQuadLineWriter, NQuadLines},
     prefixes::Prefixes,
     reader::{QuadReader, ReadBounds},

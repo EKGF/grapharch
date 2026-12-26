@@ -1,67 +1,47 @@
 //! The public locations of the website itself.
 //!
-//! A website target may name where this build is published (`ga:thisVersion`)
-//! and the stable location of its latest version (`ga:latestVersion`). Those
-//! IRIs are metadata: canonical links, Open Graph and the sitemap. A link
-//! that an author, a footer or a generated page writes as an absolute URL
-//! beneath either location still points into this website, so it renders as a
-//! path relative to the linking page. The output therefore works wherever it
-//! is deployed and never sends a reader of a preview or a mirror to another
-//! host.
+//! A website may state where it is published (`ga:publicationUrl`), and a
+//! build may be given another address. Those IRIs are metadata: canonical
+//! links, Open Graph and the sitemap. A link that an author, a footer or a
+//! generated page writes as an absolute URL beneath any of them still points
+//! into this website, so it renders as a path relative to the linking page.
+//! The output therefore works wherever it is deployed and never sends a
+//! reader of a preview or a mirror to another host.
 use {
-    anyhow::{Result, bail, ensure},
+    anyhow::Result,
+    grapharch_core::website_address::WebsiteAddress,
     grapharch_render_engine::model::Plan,
-    oxrdf::Term,
     url::Url,
 };
 
-/// Website location properties, in the order they are read.
-const LOCATIONS: [&str; 2] = ["thisVersion", "latestVersion"];
-
-/// The declared public directory URLs of the website.
+/// The public directory URLs of the website, the canonical one first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct SiteBases(
-    // bounded: at most one URL per entry of LOCATIONS.
+    // bounded: the addresses of one website.
     Vec<Url>,
 );
 
 impl SiteBases {
     pub async fn read(plan: &Plan) -> Result<Self> {
-        let mut bases = Vec::new();
-        for property in LOCATIONS {
-            match plan.source.optional(&plan.target, property).await? {
-                None => {},
-                Some(Term::NamedNode(value)) => {
-                    bases.push(Self::directory(value.as_str(), property)?);
-                },
-                Some(_) => bail!("website {property} must be an IRI"),
-            }
-        }
-        Ok(Self(bases))
-    }
-
-    /// Validates one declared location: an absolute HTTP(S) directory URL.
-    fn directory(value: &str, property: &str) -> Result<Url> {
-        let url = Url::parse(value)?;
-        ensure!(
-            matches!(url.scheme(), "https" | "http") &&
-                url.host_str().is_some() &&
-                url.username().is_empty() &&
-                url.password().is_none() &&
-                url.query().is_none() &&
-                url.fragment().is_none() &&
-                url.path().ends_with('/'),
-            "website {property} must be an absolute HTTP(S) directory IRI \
-             without credentials/query/fragment"
-        );
-        Ok(url)
+        let address =
+            WebsiteAddress::read(&plan.source, &plan.project, &plan.target)
+                .await?;
+        Ok(Self(
+            address.iter().map(|url| url.as_ref().clone()).collect(),
+        ))
     }
 
     #[cfg(test)]
     pub fn try_new(values: &[&str]) -> Result<Self> {
         values
             .iter()
-            .map(|value| Self::directory(value, "location"))
+            .map(|value| {
+                let url =
+                    grapharch_core::publication_url::PublicationUrl::try_new(
+                        value,
+                    )?;
+                Ok(url.as_ref().clone())
+            })
             .collect::<Result<_>>()
             .map(Self)
     }

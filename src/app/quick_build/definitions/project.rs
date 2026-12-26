@@ -5,10 +5,13 @@ use {
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
+        CollectorUse,
         dataset::Dataset,
         definitions::Renderer,
         pdf_name::Slug,
+        publication_url::PublicationUrl,
         view::RevisionView,
+        website_address::WebsiteAddress,
         writer::GraphWriter,
     },
     oxrdf::{NamedNode, Term},
@@ -21,15 +24,13 @@ const MAX_TARGETS: usize = 16;
 /// One target of a defined project.
 #[derive(Clone, Debug)]
 pub(in crate::app::quick_build) struct DefinedTarget {
-    pub(in crate::app::quick_build) iri:         NamedNode,
-    pub(in crate::app::quick_build) renderer:    Renderer,
-    pub(in crate::app::quick_build) destination: String,
-    pub(in crate::app::quick_build) profile:     Option<NamedNode>,
+    pub(in crate::app::quick_build) iri:            NamedNode,
+    pub(in crate::app::quick_build) renderer:       Renderer,
+    pub(in crate::app::quick_build) destination:    String,
     /// The target's declared `ga:slug`.
-    pub(in crate::app::quick_build) slug:        Option<Slug>,
-    /// The target's published address, `ga:thisVersion` or else
-    /// `ga:latestVersion`.
-    pub(in crate::app::quick_build) address:     Option<url::Url>,
+    pub(in crate::app::quick_build) slug:           Option<Slug>,
+    /// See [`WebsiteAddress::formerly_stated_by`].
+    pub(in crate::app::quick_build) former_address: Option<PublicationUrl>,
     /// Targets this one declares it contains (`ga:containsTarget`).
     // bounded: MAX_TARGETS.
     pub(in crate::app::quick_build) contains: Vec<NamedNode>,
@@ -58,6 +59,8 @@ pub(in crate::app::quick_build) struct DefinedProject {
     /// The project's declared `ga:slug`.
     pub(in crate::app::quick_build) slug:        Option<Slug>,
     pub(in crate::app::quick_build) pipeline:    Pipeline,
+    /// One of its collectors reads from another address or runs a tool.
+    pub(in crate::app::quick_build) needs_trust: bool,
     /// Repository files the definitions collect as specification content
     /// (`ga:sourcePath`); a generated specification of one is superseded.
     // bounded: the definitions file's capped statements.
@@ -117,17 +120,15 @@ impl DefinedProject {
             },
         };
         let slug = Slug::declared(view, iri).await?;
-        let pipeline = if view
-            .objects(iri, "collector")
-            .await?
-            .next()
-            .await?
-            .is_some()
-        {
-            Pipeline::Configured
-        } else {
+        let collectors = CollectorUse::configured(view, iri).await?;
+        let pipeline = if collectors.is_empty() {
             Pipeline::Family
+        } else {
+            Pipeline::Configured
         };
+        let needs_trust = collectors
+            .iter()
+            .any(|collector| collector.kind.needs_trust());
         let mut targets = Vec::new();
         let mut rows = view.objects(iri, "target").await?;
         while let Some(row) = rows.next().await? {
@@ -140,11 +141,6 @@ impl DefinedProject {
             );
             targets.push(DefinedTarget::read(view, target).await?);
         }
-        ensure!(
-            !targets.is_empty(),
-            "{} declares ga:Project {iri} without a ga:target",
-            file.relative
-        );
         targets.sort_by(|a, b| a.iri.cmp(&b.iri));
         let mut sources = Vec::new();
         let mut rows = view
@@ -210,6 +206,7 @@ impl DefinedProject {
             title,
             slug,
             pipeline,
+            needs_trust,
             targets,
             revisions,
         })
@@ -323,23 +320,12 @@ impl DefinedTarget {
     async fn read(view: &RevisionView, iri: &NamedNode) -> Result<Self> {
         let renderer = view.renderer(iri).await?;
         let destination = view.text(iri, "destination").await?;
-        let profile = match view.optional(iri, "profile").await? {
-            None => None,
-            Some(Term::NamedNode(profile)) => Some(profile),
-            Some(_) => bail!("{iri} ga:profile must name an IRI"),
-        };
         let slug = Slug::declared(view, iri).await?;
-        let mut address = None;
-        for field in ["thisVersion", "latestVersion"] {
-            if address.is_none() &&
-                let Some(value) = view.optional(iri, field).await?
-            {
-                let Term::NamedNode(value) = value else {
-                    bail!("{iri} ga:{field} must be an IRI")
-                };
-                address = Some(url::Url::parse(value.as_str())?);
-            }
-        }
+        let former_address = if renderer == Renderer::Website {
+            WebsiteAddress::formerly_stated_by(view, iri).await?
+        } else {
+            None
+        };
         let mut contains = Vec::new();
         let mut rows = view.objects(iri, "containsTarget").await?;
         while let Some(row) = rows.next().await? {
@@ -356,9 +342,8 @@ impl DefinedTarget {
             iri: iri.clone(),
             renderer,
             destination,
-            profile,
             slug,
-            address,
+            former_address,
             contains,
             revisions: ContentRevision::read_all(view, iri).await?,
         })

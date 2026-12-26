@@ -1,8 +1,7 @@
-//! The edition that a build makes of what it publishes: the one that the site
-//! overlay states, else the one that the CI run and Git give.
+//! The edition that a build makes of what it publishes: the one that the
+//! project states, else the one that the CI run and Git give.
 use {
-    super::overlay::SiteOverlay,
-    anyhow::Result,
+    anyhow::{Result, bail},
     grapharch_collectors_repository::EditionEvidence,
     grapharch_core::{
         pdf_name::Edition,
@@ -13,11 +12,11 @@ use {
     std::path::Path,
 };
 
-/// Most `ga:edition` values of an overlay that are read; more than one is a
+/// Most `ga:edition` values of a project that are read; more than one is a
 /// mistake already.
 const MAX_VALUES: usize = 4;
 
-/// What the `ga:edition` of an overlay says.
+/// What the `ga:edition` of a project or an overlay says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum StatedEdition {
     /// Nothing: GraphArch finds the edition.
@@ -30,10 +29,10 @@ pub(super) enum StatedEdition {
 impl StatedEdition {
     pub(super) async fn read(
         view: &RevisionView,
-        overlay: &NamedNode,
+        project: &NamedNode,
     ) -> Result<Self> {
         let mut values = Vec::new(); // bounded: MAX_VALUES.
-        let mut rows = view.objects(overlay, "edition").await?;
+        let mut rows = view.objects(project, "edition").await?;
         while values.len() < MAX_VALUES &&
             let Some(row) = rows.next().await?
         {
@@ -69,12 +68,29 @@ impl StatedEdition {
         }
     }
 
-    /// The edition of a build of `source`, refined by `overlay`.
+    /// The edition that `project` states with its targets, where a value
+    /// that cannot be used is an error.
+    pub(super) async fn required(
+        view: &RevisionView,
+        project: &NamedNode,
+    ) -> Result<Self> {
+        let stated = Self::read(view, project).await?;
+        if let Self::Unusable(value) = &stated {
+            bail!(
+                "the ga:edition {value} of {project} cannot be part of a file \
+                 name; state one value of lowercase letters and digits in \
+                 hyphen-separated words, or default"
+            )
+        }
+        Ok(stated)
+    }
+
+    /// The edition of a build of `source` with what its project states.
     pub(super) async fn of_build(
         source: &Path,
-        overlay: Option<&SiteOverlay>,
+        stated: Option<&Self>,
     ) -> Edition {
-        match overlay.map(SiteOverlay::edition) {
+        match stated {
             Some(Self::Stated(edition)) => edition.clone(),
             Some(Self::Unstated | Self::Unusable(_)) | None => {
                 EditionEvidence::read(source).await.edition()

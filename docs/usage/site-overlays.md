@@ -11,23 +11,24 @@ grapharch:
 `grapharch build` publishes a repository without any configuration: the
 Documentation, Code, Data and Repository header tabs, each section's
 generated sidebar and the
-column footer all come from the repository itself. A **site overlay** adds to
-that website instead of replacing it. It suits a family of repositories, each
-publishing its own site, that share a brand colour and link to one another.
+column footer all come from the repository itself. **Hints** in RDF add to
+that website instead of replacing it: its title, its address, its theme, what
+to leave out.
 
-## Declare an overlay
+## Say what you want
 
-Put one `ga:SiteOverlay` in `.grapharch/grapharch.ttl`. The first
-`grapharch build` or `grapharch serve` creates that file with examples in
-comments. A root `grapharch.ttl` or `project.ttl` and `.grapharch/project.ttl`
-work too, but only one of them may configure the website. The overlay needs no `ga:Project`, `ga:Target`, `ga:Scope` or
-profile; the generated website keeps its own.
+Describe the website with one `ga:Project` in `.grapharch/grapharch.ttl`. The
+first `grapharch build` or `grapharch serve` creates that file with examples in
+comments. The project needs no targets, scopes or profiles, and no IRI of its
+own; the generated website keeps its own.
 
 ```turtle
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 
-<urn:example:overlay> a ga:SiteOverlay ;
+[] a ga:Project ;
+    dct:title "Harbour" ;
+    ga:publicationUrl <https://example-org.github.io/harbour/> ;
     ga:theme <urn:example:brand> ;
     ga:siteRegistry ( <urn:example:records> <urn:example:models> ) ;
     ga:excludeSourcePath "drafts" ;
@@ -48,8 +49,24 @@ profile; the generated website keeps its own.
     ga:contentSource "docs" ; ga:gitRef "main" .
 ```
 
-`grapharch build --offline --strict .` then publishes the same website as
-without the file, with these statements layered on top:
+The home page can say the most common of these in its frontmatter:
+
+```yaml
+---
+grapharch:
+  site:
+    title: Harbour
+    url: https://example-org.github.io/harbour/
+    exclude: [drafts, "**/NOTES.md"]
+---
+```
+
+`exclude` takes one value or a list. A value with `*`, `?`, `[` or `{`, or with a
+slash at its end, is a pattern like that of `ga:excludeSourcePattern`; any other
+is an exact path.
+
+`grapharch build --offline --strict .` publishes the same website as without the
+statements, with these layered on top:
 
 | Statement | Effect |
 | --- | --- |
@@ -67,11 +84,54 @@ without the file, with these statements layered on top:
 Every theme token, brand mark, favicon, title, tagline and footer addition is
 listed in [Customising the standard theme](standard-theme.md).
 
+## Where hints count
+
+Hints count in every RDF file that the build finds, and the build lists the
+files whose hints it uses. A `ga:SiteOverlay` makes the same statements as a
+`ga:Project` without targets.
+
+- **The project's own definitions** are every RDF file in `.grapharch/`, a
+  `grapharch.ttl` or `project.ttl` beside that directory, and the files that
+  one of these names with `ga:definitions`. They may state anything.
+- **Any other RDF file** can describe the website and turn parts of it off.
+  It may be a copy of somebody else's ontology, so it cannot name collectors,
+  read outside the repository, run a tool, choose where output goes or state
+  the `ga:edition` of the build. A statement that does not count there is an
+  `unusable-grapharch-hint` issue.
+- **The home page** is the `README.md` or `index.md` of the directory, or the
+  page with `permalink: /`. On any other page, `grapharch: site:` is an
+  `unusable-grapharch-hint` issue. RDF counts before the home page.
+
+A repository inside this one, such as a Git submodule, describes its own
+website, so its hints count only when `ga:definitions` names the file. Files
+that a build leaves out by default, such as ignored files, `vendor/` and test
+fixtures, hold no hints either.
+
+When two files state different values, the project's own definitions count,
+and then the first file by path. A website target of a project counts before
+the project itself. The other value is reported with both files. Exclusions,
+footer groups and other statements that can be made several times add up.
+When several files outside `.grapharch/` each describe a project, none of them
+is used, and a `competing-grapharch-projects` issue names them. A file there
+that cannot be used is an `unreadable-grapharch-hints` issue, and the build goes
+on without it.
+
+A file that only configures GraphArch is no page of the website. If a file
+outside the project's own definitions also describes something else, such as a
+class, the website publishes that part, without the GraphArch resources and what
+they name with a GraphArch property, such as a publisher.
+
+The project's own definitions must be right: a file that cannot be read, or two
+different projects, end the build with the names of the files. Otherwise it
+would publish another website than the one you asked for.
+
+`ga:collector` in the project's own definitions adds sources to those that the
+build finds.
+
 ## Replace one region
 
-The overlay is the generated target's profile, so it can also replace a single
-generated region with a `ga:navigation` tree for that `ga:navigationRegion`.
-Regions it does not declare stay generated:
+A hint can also replace a single generated region with a `ga:navigation` tree for that `ga:navigationRegion`.
+Regions that are not declared stay generated:
 
 - `"primary"` replaces the Documentation tab; the Code and Data tabs follow
   it, then the Repository tab;
@@ -93,17 +153,14 @@ publish with `ga:definitions`, by path relative to the source root. Further
 branches become versions of a specification only when its project names them
 with `ga:contentRevision`, as described in [Versions](chapters.md#versions).
 
-## What an overlay cannot contain
+## A project with targets
 
-An overlay keeps the zero-configuration scope and target, so a `ga:Scope` or
-`ga:Target` beside it is an error, as is a second overlay. A file that declares
-neither an overlay nor a `ga:Project`, for example only a `ga:Theme`, fails
-with a message naming `ga:SiteOverlay`. An overlay applies to Markdown and RDF
-repositories; an MkDocs or mdBook source tree is built from its own
-configuration.
+A `ga:Project` in the project's own definitions that declares targets is a
+complete publication: the configured pipeline builds its targets without the
+generated repository chrome. Each target needs a `ga:scope`; the error says so.
+A `ga:SiteOverlay` beside such a project is an error.
 
-A configuration with a `ga:Project` is a complete publication: it declares
-targets, scopes and profiles, and the configured pipeline builds it without the
-generated repository chrome. Its target needs a `ga:scope`; the error says so
-and points to the overlay when the intent was only to refine the generated
-website.
+Definitions in `.grapharch/` that declare neither a project nor an overlay, for
+example only a `ga:Theme`, fail with a message that says what is missing. An
+MkDocs, mdBook or Docusaurus source tree is built from its own configuration
+and takes no hints yet.

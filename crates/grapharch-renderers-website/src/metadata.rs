@@ -6,6 +6,7 @@ use {
         social_card::SocialCards,
     },
     anyhow::{Result, ensure},
+    grapharch_core::website_address::WebsiteAddress,
     grapharch_render_engine::{markup::html_escape as esc, model::Plan},
     oxrdf::{NamedNode, Term},
     std::path::Path,
@@ -19,25 +20,10 @@ pub(super) struct Metadata {
 impl Metadata {
     pub async fn read(plan: &Plan) -> Result<Self> {
         let base =
-            match plan.source.optional(&plan.target, "thisVersion").await? {
-                None => None,
-                Some(Term::NamedNode(value)) => {
-                    let url = url::Url::parse(value.as_str())?;
-                    ensure!(
-                        matches!(url.scheme(), "https" | "http") &&
-                            url.host_str().is_some() &&
-                            url.username().is_empty() &&
-                            url.password().is_none() &&
-                            url.query().is_none() &&
-                            url.fragment().is_none() &&
-                            url.path().ends_with('/'),
-                        "website thisVersion must be an absolute HTTP(S) \
-                         directory IRI without credentials/query/fragment"
-                    );
-                    Some(url)
-                },
-                _ => anyhow::bail!("website thisVersion must be an IRI"),
-            };
+            WebsiteAddress::read(&plan.source, &plan.project, &plan.target)
+                .await?
+                .canonical()
+                .map(|address| AsRef::<url::Url>::as_ref(address).clone());
         let description = plan
             .source
             .optional_by(

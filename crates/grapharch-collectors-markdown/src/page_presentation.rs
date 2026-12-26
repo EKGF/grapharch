@@ -20,6 +20,10 @@ const BINDINGS: usize = 128;
 #[serde(deny_unknown_fields)]
 pub struct Hints {
     pub subject:          Option<String>,
+    /// What the home page states about the website, which a build reads
+    /// before the page, with [`super::page_head::PageHead`].
+    #[serde(default, rename = "site")]
+    _site:                serde::de::IgnoredAny,
     pub hero:             Option<String>,
     /// The hero's background image, an absolute URL subject to the remote
     /// image allowlist.

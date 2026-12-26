@@ -662,11 +662,13 @@ as an ontology or shared Markdown, keep their one home in the site. Other files 
 when a definition names them.
 
 When one file declares a `ga:Project`, the build publishes it. When several
-do, such as one definitions file per branch, the build fails with a list of
-them, unless a [site overlay](site-overlays.md) selects the files to publish:
+do, such as one definitions file per branch, the build lists them and publishes
+none, unless [the project's own definitions](site-overlays.md#where-hints-count)
+select the files to publish. A file that is not selected cannot use a collector
+that reads from another address or runs a tool:
 
 ```turtle
-<urn:example:overlay> a ga:SiteOverlay ;
+[] a ga:Project ;
     ga:definitions "publication/definitions/develop.ttl", "publication/project-site.ttl" .
 ```
 
@@ -674,9 +676,9 @@ One build produces the whole site. Each selected project's specification
 targets are built from the **current commit**, with the pipeline the
 definitions are written for: a project that names its collectors
 (`ga:collector`) is built from the commit's Git objects, as an exact-revision
-build would, and needs its website's address, the `ga:latestVersion` or
-`ga:thisVersion` of a website target, to derive each target's version; a
-project without collectors is built from its
+build would, and needs its website's address, `--site-url` or the
+`ga:publicationUrl` of the project or its website target, to derive each
+target's version; a project without collectors is built from its
 [family hints](ontology-families.md). Uncommitted edits are not part of such a
 specification.
 
