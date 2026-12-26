@@ -26,17 +26,18 @@ def write_archive(output, item, digest):
 
 class HomebrewSmokeTests(unittest.TestCase):
     def candidate(self, item, root):
-        output, mirror = root / 'dist', root / 'mirror'
+        output = root / 'dist'
         output.mkdir()
         write_archive(output, item, 'a' * 64)
         with patch.object(homebrew_smoke, 'verify'):
-            return homebrew_smoke.candidate_formula(output, item['target'], mirror), mirror
+            formula = homebrew_smoke.candidate_formula(output, item['target'], root)
+        return formula, homebrew_smoke.local_repository(root)
 
     def test_the_formula_downloads_this_platforms_archive_from_the_local_copy(self):
         for item in UNIX:
             with self.subTest(item['key']), tempfile.TemporaryDirectory() as temporary:
-                formula, mirror = self.candidate(item, Path(temporary).resolve())
-                url = (f"{mirror.as_uri()}/releases/download/v{distribute.version()}"
+                formula, repository = self.candidate(item, Path(temporary).resolve())
+                url = (f"{repository.as_uri()}/releases/download/v{distribute.version()}"
                        f"/grapharch-{item['target']}.zip")
                 self.assertIn(f'url "{url}"\n      sha256 "{"a" * 64}"', formula)
                 copied = Path(url.removeprefix('file://'))
@@ -45,7 +46,7 @@ class HomebrewSmokeTests(unittest.TestCase):
     def test_the_formula_differs_from_the_released_one_only_in_location_and_checksums(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            formula, mirror = self.candidate(UNIX[0], root)
+            formula, repository = self.candidate(UNIX[0], root)
             release = root / 'release'
             release.mkdir()
             for item in UNIX:
@@ -58,13 +59,22 @@ class HomebrewSmokeTests(unittest.TestCase):
         def without_checksums(text):
             return re.sub(r'sha256 "[0-9a-f]{64}"', 'sha256', text)
 
-        self.assertEqual(without_checksums(formula).replace(mirror.as_uri(), distribute.REPOSITORY),
+        self.assertEqual(without_checksums(formula).replace(repository.as_uri(), distribute.REPOSITORY),
                          without_checksums(released))
+
+    def test_homebrew_reads_the_version_as_from_a_github_release(self):
+        # Homebrew's own rule. Without it, x86_64-unknown-linux-gnu in the
+        # archive name counts as version 64-unknown-linux-gnu.
+        rule = r'github\.com/.+/releases/download/(?:[rvV]_?)?(\d+(?:\.\d+)+)/'
+        for item in UNIX:
+            with self.subTest(item['key']), tempfile.TemporaryDirectory() as temporary:
+                formula, _ = self.candidate(item, Path(temporary).resolve())
+                self.assertEqual(re.findall(rule, formula), [distribute.version()] * len(UNIX))
 
     def test_windows_is_refused(self):
         with tempfile.TemporaryDirectory() as temporary, self.assertRaisesRegex(ValueError, 'Windows'):
             homebrew_smoke.candidate_formula(
-                Path(temporary), 'x86_64-pc-windows-msvc', Path(temporary) / 'mirror')
+                Path(temporary), 'x86_64-pc-windows-msvc', Path(temporary))
 
     def test_every_unix_build_runs_it_before_its_archive_is_uploaded(self):
         workflow = (ROOT / '.github/workflows/distribute.yml').read_text()

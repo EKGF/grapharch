@@ -15,6 +15,7 @@ from pathlib import Path
 
 from distribute import (
     PLATFORMS,
+    REPOSITORY,
     homebrew_formula,
     verify,
     version,
@@ -37,15 +38,22 @@ def brew(*arguments: str) -> None:
     subprocess.run(["brew", *arguments], env=os.environ | ENVIRONMENT, check=True)
 
 
-def candidate_formula(output: Path, target: str, mirror: Path) -> str:
-    """Copy this platform's archive to where `mirror` would serve the release,
-    and return the formula that downloads it from there."""
+def local_repository(root: Path) -> Path:
+    """Where `root` holds the repository. Homebrew reads the version from the
+    address, by a rule for GitHub releases, so the path includes the host."""
+    return root / REPOSITORY.removeprefix("https://")
+
+
+def candidate_formula(output: Path, target: str, root: Path) -> str:
+    """Copy this platform's archive to a local release below `root`, and
+    return the formula that downloads it from there."""
     item = release_platform(target)
     if item["os"] == "win32":
         raise ValueError("Homebrew does not support Windows")
     verify(output, target)
     manifest = json.loads((output / f"grapharch-{target}.json").read_text(encoding="utf-8"))
-    release = mirror / "releases/download" / f"v{version()}"
+    repository = local_repository(root)
+    release = repository / "releases/download" / f"v{version()}"
     release.mkdir(parents=True)
     shutil.copy2(output / manifest["archive"], release)
     archives = {
@@ -54,7 +62,7 @@ def candidate_formula(output: Path, target: str, mirror: Path) -> str:
         if other["os"] != "win32"
     }
     archives[item["key"]] = (manifest["archive"], manifest["archive_sha256"])
-    return homebrew_formula(archives, mirror.as_uri())
+    return homebrew_formula(archives, repository.as_uri())
 
 
 def smoke(output: Path, target: str) -> None:
