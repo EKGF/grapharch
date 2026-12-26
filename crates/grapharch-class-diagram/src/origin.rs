@@ -1,10 +1,10 @@
 //! One bounded origin query for all selected diagram facts; assertions win.
 use {
-    crate::{
+    anyhow::{Result, ensure},
+    grapharch_core::{
         dataset::{Dataset, Stage},
         view::RevisionView,
     },
-    anyhow::{Result, ensure},
     oxrdf::Term,
     std::collections::HashSet,
 };

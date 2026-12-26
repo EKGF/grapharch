@@ -1,7 +1,8 @@
 //! The stage fence, as documented in the architecture's code layout, is the
 //! dependency graph of the workspace crates: a foundation crate depends on no
 //! other crate and every crate may use it; `grapharch-core` depends on no
-//! stage; the preview server depends only on core and no stage depends on
+//! stage; a model crate depends only on core and every later crate may use it;
+//! the preview server depends only on core and no stage depends on
 //! it; the planner, support crates and suites depend only on core, their
 //! kind's support crate and the suites listed here; the `grapharch` app
 //! depends on everything. Cargo enforces each edge at compile time; this
@@ -106,6 +107,7 @@ struct Dependency {
 enum Place {
     Foundation,
     Core,
+    Model,
     Planner,
     Preview,
     App,
@@ -118,6 +120,7 @@ impl Place {
         Ok(match name {
             "grapharch-rdf-io" | "grapharch-yaml" => Self::Foundation,
             "grapharch-core" => Self::Core,
+            "grapharch-class-diagram" => Self::Model,
             "grapharch-planner" => Self::Planner,
             "grapharch-preview" => Self::Preview,
             "grapharch" => Self::App,
@@ -155,11 +158,16 @@ impl Place {
         if to == "grapharch-core" || self == Self::App {
             return true;
         }
+        if Self::of(to).is_ok_and(|place| place == Self::Model) {
+            return !matches!(self, Self::Core | Self::Model);
+        }
         let declared = SUITE_EDGES.contains(&(from, to));
         match self {
-            Self::Foundation | Self::Core | Self::Planner | Self::Preview => {
-                false
-            },
+            Self::Foundation |
+            Self::Core |
+            Self::Model |
+            Self::Planner |
+            Self::Preview => false,
             Self::Support(_) => declared,
             Self::Suite(kind) => {
                 declared ||

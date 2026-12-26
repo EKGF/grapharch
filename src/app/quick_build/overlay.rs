@@ -13,8 +13,8 @@ use {
     super::configuration::ConfigurationFile,
     crate::app::quick_build::pdf_grouping::PdfPolicy,
     anyhow::{Result, ensure},
+    grapharch_class_diagram::ClassDiagrams,
     grapharch_core::{
-        class_diagram::ClassDiagrams,
         disabled_renderers::DisabledRenderers,
         source_discovery::exclusions::SourceExclusions,
         theme::{Builtin, Lineage},

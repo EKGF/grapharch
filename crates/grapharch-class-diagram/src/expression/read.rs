@@ -14,12 +14,10 @@ use {
         },
         vocabulary::{Annotation, Constructor},
     },
-    crate::{
-        anonymous_order::AnonymousOrder,
-        class_diagram::{Node, sources::Sources},
-    },
+    crate::{Node, sources::Sources},
     anyhow::Result,
     futures::future::BoxFuture,
+    grapharch_core::anonymous_order::AnonymousOrder,
     oxrdf::{NamedNode, Term},
     std::collections::BTreeSet,
 };
@@ -29,11 +27,11 @@ const DEPTH: usize = 4;
 /// Named and anonymous resources read for one expression.
 const RESOURCES: usize = 24;
 /// Members of one list.
-pub(in crate::class_diagram) const MEMBERS: usize = 8;
+pub(crate) const MEMBERS: usize = 8;
 
 /// Why an expression has no typed form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::class_diagram) enum Unreadable {
+pub(crate) enum Unreadable {
     Malformed,
     OverBudget,
 }
@@ -50,7 +48,7 @@ macro_rules! read {
 }
 
 /// Reads one expression tree within its resource budget.
-pub(in crate::class_diagram) struct ExpressionReader<'a> {
+pub(crate) struct ExpressionReader<'a> {
     sources:   &'a Sources<'a>,
     order:     AnonymousOrder<'a>,
     resources: usize,

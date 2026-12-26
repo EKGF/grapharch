@@ -1,12 +1,12 @@
 //! The pinned inputs a class diagram reads beyond its selected facts.
 use {
     super::{Node, read},
-    crate::{
+    anyhow::Result,
+    grapharch_core::{
         anonymous_order::AnonymousOrder,
         dataset::Dataset,
         view::RevisionView,
     },
-    anyhow::Result,
     oxrdf::{NamedNode, Term},
     std::collections::{BTreeMap, BTreeSet, HashSet},
 };

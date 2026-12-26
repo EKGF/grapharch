@@ -2643,6 +2643,7 @@ dependencies = [
  "flate2",
  "futures",
  "gix",
+ "grapharch-class-diagram",
  "grapharch-collector-support",
  "grapharch-collectors-asset",
  "grapharch-collectors-data",
@@ -2703,6 +2704,24 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "grapharch-class-diagram"
+version = "0.3.33"
+dependencies = [
+ "anyhow",
+ "futures",
+ "grapharch-core",
+ "hex",
+ "owl-uml-class-diagram",
+ "owl-uml-class-diagram-svg",
+ "oxrdf",
+ "roxmltree 0.21.3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
 ]
 
 [[package]]
@@ -3003,8 +3022,6 @@ dependencies = [
  "image",
  "inference-engine",
  "jiff",
- "owl-uml-class-diagram",
- "owl-uml-class-diagram-svg",
  "oxigraph",
  "oxrdf",
  "percent-encoding",
@@ -3144,6 +3161,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "futures",
+ "grapharch-class-diagram",
  "grapharch-collectors-rdf",
  "grapharch-core",
  "grapharch-documentor-support",
@@ -3223,6 +3241,7 @@ dependencies = [
  "async-fs-io",
  "base64 0.23.1",
  "comemo",
+ "grapharch-class-diagram",
  "grapharch-core",
  "grapharch-renderers-class-diagram",
  "grapharch-yaml",
@@ -3277,6 +3296,7 @@ name = "grapharch-renderers-class-diagram"
 version = "0.3.33"
 dependencies = [
  "anyhow",
+ "grapharch-class-diagram",
  "grapharch-core",
  "pulldown-cmark",
  "roxmltree 0.21.3",

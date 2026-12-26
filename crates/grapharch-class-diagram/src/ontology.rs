@@ -1,7 +1,7 @@
 //! Which ontology a diagram resource belongs to, compared with the focus term.
 use {
-    crate::view::RevisionView,
     anyhow::{Result, ensure},
+    grapharch_core::view::RevisionView,
     oxrdf::{NamedNode, Term},
     std::collections::BTreeSet,
 };

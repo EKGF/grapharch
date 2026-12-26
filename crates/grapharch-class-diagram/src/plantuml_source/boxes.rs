@@ -1,7 +1,7 @@
 //! Class boxes, their stereotypes and compartments.
 use {
     super::source::PlantUmlSource,
-    crate::class_diagram::{
+    crate::{
         Node,
         NodeKind,
         constraint_projection,

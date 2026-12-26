@@ -1,7 +1,10 @@
 //! Whether documentation draws OWL class diagrams, as declared in RDF.
 use {
-    crate::{disabled_renderers::DisabledRenderers, view::RevisionView},
     anyhow::Result,
+    grapharch_core::{
+        disabled_renderers::DisabledRenderers,
+        view::RevisionView,
+    },
     oxrdf::NamedNode,
 };
 

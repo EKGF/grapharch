@@ -1,6 +1,6 @@
 //! The drawing state of one diagram and its rendering order.
 use {
-    crate::class_diagram::{
+    crate::{
         Diagram,
         Node,
         constraint_projection,
@@ -19,11 +19,11 @@ const HEADER: &str =
      #68758A\nskinparam nodesep 30\nskinparam ranksep 45\n";
 
 /// A drawn diagram: its PlantUML source and its plain-language description.
-pub(in crate::class_diagram) struct Rendering {
+pub(crate) struct Rendering {
     pub source:      String,
     pub description: String,
 }
-pub(in crate::class_diagram) struct PlantUmlSource<'a> {
+pub(crate) struct PlantUmlSource<'a> {
     pub(super) diagram:     &'a Diagram,
     pub(super) nodes:       BTreeMap<&'a str, &'a Node>, /* bounded: thirty-seven nodes. */
     pub(super) identifiers: BTreeMap<&'a str, usize>, /* bounded: thirty-seven nodes. */

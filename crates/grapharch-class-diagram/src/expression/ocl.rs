@@ -14,7 +14,7 @@ use super::model::{
 const VARIABLES: [&str; 4] = ["x", "y", "z", "w"];
 
 /// One rendered fragment and whether it needs parentheses when combined.
-pub(in crate::class_diagram) struct Ocl {
+pub(crate) struct Ocl {
     pub text: String,
     compound: bool,
 }
@@ -38,11 +38,7 @@ impl Ocl {
 }
 impl ClassExpression {
     /// The condition this expression states of `subject`.
-    pub(in crate::class_diagram) fn ocl(
-        &self,
-        subject: &str,
-        depth: usize,
-    ) -> Ocl {
+    pub(crate) fn ocl(&self, subject: &str, depth: usize) -> Ocl {
         match self {
             Self::Named(_) if self.is_top() => Ocl::atom("true".into()),
             Self::Named(node) => {

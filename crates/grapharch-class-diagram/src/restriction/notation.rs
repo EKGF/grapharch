@@ -18,7 +18,7 @@
 //! bounded.
 use {
     super::form::{Constraint, Filler, Restriction},
-    crate::class_diagram::{
+    crate::{
         Node,
         context::Context,
         multiplicity::{Cardinality, Multiplicity},
@@ -28,12 +28,12 @@ use {
 
 /// Whether the restricted class is the documented class or a neighbour.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(in crate::class_diagram) enum Scope {
+pub(crate) enum Scope {
     Focus,
     Neighbour,
 }
 /// How one restriction is drawn.
-pub(in crate::class_diagram) enum Notation<'a> {
+pub(crate) enum Notation<'a> {
     /// The restriction imposes nothing, such as a zero minimum.
     Hidden,
     Member {

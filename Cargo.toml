@@ -50,6 +50,7 @@ grapharch-renderers-specification = { path = "crates/grapharch-renderers-specifi
 grapharch-renderers-website = { path = "crates/grapharch-renderers-website", version = "=0.3.33" }
 grapharch-yaml = { path = "crates/grapharch-yaml", version = "=0.3.33" }
 grapharch-rdf-io = { path = "crates/grapharch-rdf-io", version = "=0.3.33" }
+grapharch-class-diagram = { path = "crates/grapharch-class-diagram", version = "=0.3.33" }
 
 async-fs-io = "0.2.22"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
@@ -186,6 +187,7 @@ grapharch-renderers-specification.workspace = true
 grapharch-renderers-website.workspace = true
 grapharch-yaml.workspace = true
 grapharch-rdf-io.workspace = true
+grapharch-class-diagram.workspace = true
 async-fs-io.workspace = true
 inference-engine.workspace = true
 oxigraph.workspace = true

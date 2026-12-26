@@ -3,11 +3,11 @@
 use {
     anyhow::{Result, ensure},
     futures::{StreamExt, TryStreamExt},
+    grapharch_class_diagram::ClassDiagrams,
     grapharch_collectors_git::git::{FamilyTargets, TargetSelection},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
-        class_diagram::ClassDiagrams,
         collect_all,
         dataset::{Dataset, identity},
         diagnostics::Diagnostic,

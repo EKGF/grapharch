@@ -3,14 +3,14 @@ use super::super::{Node, multiplicity::Cardinality};
 
 /// A named restriction filler: a class or a datatype.
 #[derive(Clone, Copy, Debug)]
-pub(in crate::class_diagram) struct Filler<'a> {
+pub(crate) struct Filler<'a> {
     pub node: &'a Node,
     /// Values are data values rather than individuals.
     pub data: bool,
 }
 /// What a restriction requires of the restricted property's values.
 #[derive(Clone, Copy, Debug)]
-pub(in crate::class_diagram) enum Constraint<'a> {
+pub(crate) enum Constraint<'a> {
     /// A cardinality, qualified by a filler when one is named.
     Count {
         cardinality: Cardinality,
@@ -29,7 +29,7 @@ pub(in crate::class_diagram) enum Constraint<'a> {
 /// One restriction on one class, drawn as a member, association or class
 /// constraint.
 #[derive(Clone, Debug)]
-pub(in crate::class_diagram) struct Restriction<'a> {
+pub(crate) struct Restriction<'a> {
     pub class:       &'a Node,
     pub property:    &'a Node,
     /// Further properties of a path member `p.q`, outermost first.

@@ -6,7 +6,7 @@
 //! retained SVG text is evaluated as Typst source.
 use {
     anyhow::{Result, ensure},
-    grapharch_core::class_diagram::{Node, NodeKind, Projection, svg},
+    grapharch_class_diagram::{Node, NodeKind, Projection, svg},
     std::{collections::BTreeMap, ops::Range},
 };
 

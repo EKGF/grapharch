@@ -17,8 +17,8 @@ use {
         reference_limits::ReferenceLimits,
     },
     anyhow::{Result, ensure},
+    grapharch_class_diagram::ClassDiagrams,
     grapharch_core::{
-        class_diagram::ClassDiagrams,
         dataset::{Dataset, Stage, identity},
         namespace::term,
         site_issue::SiteIssue,

@@ -9,8 +9,8 @@ use {
         labels::{Label, LabelRole, disambiguate},
         ontology::OntologyMembership,
     },
-    crate::view::RevisionView,
     anyhow::{Result, ensure},
+    grapharch_core::view::RevisionView,
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},
 };

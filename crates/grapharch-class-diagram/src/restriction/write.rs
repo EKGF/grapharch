@@ -1,7 +1,7 @@
 //! Deterministic PlantUML lines for one restriction notation.
 use {
     super::notation::Notation,
-    crate::class_diagram::{
+    crate::{
         Node,
         escape::Escaped,
         layout::Layout,
@@ -177,7 +177,7 @@ impl<'a> Notation<'a> {
     }
 }
 /// A prohibited property, optionally only within a named filler.
-pub(in crate::class_diagram) struct Prohibition<'a> {
+pub(crate) struct Prohibition<'a> {
     property: &'a Node,
     filler:   Option<&'a Node>,
 }
