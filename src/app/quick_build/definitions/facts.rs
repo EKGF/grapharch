@@ -9,12 +9,10 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
-        definitions::Renderer,
         namespace::{RDF_TYPE, term},
         specs::EditionRoute,
         writer::ContributionStream,
     },
-    grapharch_renderers_specification::edition_outline,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
 };
@@ -32,7 +30,7 @@ pub(in crate::app::quick_build) struct SpecificationFacts {
 }
 
 impl SpecificationFacts {
-    pub(in crate::app::quick_build) async fn of(
+    pub(in crate::app::quick_build) fn of(
         project: &NamedNode,
         builds: &[PlacedBuild],
     ) -> Result<Self> {
@@ -65,15 +63,11 @@ impl SpecificationFacts {
                 .iter()
                 .filter(|other| other.slug == placed.slug)
                 .collect(); // bounded: as above.
-            let Some(edition) = placed.edition() else {
+            let (Some(edition), Some(outline)) =
+                (placed.edition(), &placed.outline)
+            else {
                 continue
             };
-            let outline = edition_outline(
-                placed.dataset().clone(),
-                edition.plan.clone(),
-                edition.target.renderer == Renderer::SpecificationPages,
-            )
-            .await?;
             let chapters: Vec<_> = outline
                 .pages
                 .iter()

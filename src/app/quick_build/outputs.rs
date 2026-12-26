@@ -11,13 +11,16 @@ use {
         resolved_plan::ResolvedPlan,
         writer::GraphWriter,
     },
-    grapharch_planner::outputs::{OutputPlan, PublishedTarget},
+    grapharch_planner::outputs::{OutputPlan, PlannedOutput, PublishedTarget},
+    oxrdf::NamedNode,
 };
 
-/// The targets that one collection publishes.
+/// The outputs that one collection publishes.
 pub(super) struct BuildOutputs {
-    // bounded: the declared targets.
-    targets: Vec<PublishedTarget>,
+    project: NamedNode,
+    policy:  BuildPolicy,
+    // bounded: each target's outputs.
+    outputs: Vec<PlannedOutput>,
 }
 
 impl BuildOutputs {
@@ -27,64 +30,79 @@ impl BuildOutputs {
         dataset: &Dataset,
         plan: &ResolvedPlan,
         specifications: Option<&DefinedPublication>,
+        policy: BuildPolicy,
     ) -> Result<Self> {
         let site = PublishedTarget::of_plan(dataset, plan).await?.inferred();
-        let mut targets = vec![site.clone()];
+        let mut outputs = Self::of(&site, policy);
+        outputs.add(&site).await?;
         for placed in specifications
             .iter()
             .flat_map(|specifications| &specifications.builds)
         {
-            targets.extend(placed.outputs(&site).await?);
+            // One dataset at a time: these targets go before the next build's.
+            for target in placed.outputs(&site).await? {
+                outputs.add(&target).await?;
+            }
         }
-        Ok(Self { targets })
+        Ok(outputs)
     }
 
     /// Declared targets, with the specifications a website hosts.
-    pub(super) async fn declared(collected: &CollectedTargets) -> Result<Self> {
-        let mut targets = Vec::new();
-        for (_, plan) in &collected.plans {
-            targets.push(
-                PublishedTarget::of_plan(&collected.dataset, plan).await?,
-            );
-        }
+    pub(super) async fn declared(
+        collected: &CollectedTargets,
+        policy: BuildPolicy,
+    ) -> Result<Option<Self>> {
+        let mut outputs: Option<Self> = None;
         // Only a website, which is published alone, hosts specifications.
-        if let Some(site) = targets.first().cloned() {
-            for hosted in &collected.hosted {
-                targets.push(site.hosting(&hosted.iri).await?);
+        for (_, plan) in &collected.plans {
+            let target =
+                PublishedTarget::of_plan(&collected.dataset, plan).await?;
+            let first = outputs.is_none();
+            let outputs =
+                outputs.get_or_insert_with(|| Self::of(&target, policy));
+            outputs.add(&target).await?;
+            if first {
+                for hosted in &collected.hosted {
+                    outputs.add(&target.hosting(&hosted.iri).await?).await?;
+                }
             }
         }
-        Ok(Self { targets })
+        Ok(outputs)
     }
 
-    /// Record the plan in `dataset`, the graph of the first target. A lenient
-    /// build leaves out a target that cannot be planned: rendering fails for
-    /// the same reason, reports it, and still publishes the other targets.
-    pub(super) async fn record(
-        &self,
-        dataset: &Dataset,
-        policy: BuildPolicy,
-    ) -> Result<()> {
-        let Some(first) = self.targets.first() else {
-            return Ok(());
-        };
-        let mut outputs = Vec::new(); // bounded: the plan's.
-        for target in &self.targets {
-            match target.outputs(&Edition::Default).await {
-                Ok(planned) => outputs.extend(planned),
-                Err(error) if policy == BuildPolicy::Lenient => {
-                    tracing::warn!(
-                        code = "output-not-planned",
-                        directory = target.directory().as_str(),
-                        "the output plan leaves out a target: {error:#}"
-                    );
-                },
-                Err(error) => return Err(error),
-            }
+    /// No outputs yet, of the project of `first`.
+    fn of(first: &PublishedTarget, policy: BuildPolicy) -> Self {
+        Self {
+            project: first.project().clone(),
+            policy,
+            outputs: Vec::new(),
         }
+    }
+
+    /// Plan the outputs of `target`. A lenient build leaves out a target that
+    /// cannot be planned: rendering fails for the same reason, reports it,
+    /// and still publishes the other targets.
+    async fn add(&mut self, target: &PublishedTarget) -> Result<()> {
+        match target.outputs(&Edition::Default).await {
+            Ok(planned) => self.outputs.extend(planned),
+            Err(error) if self.policy == BuildPolicy::Lenient => {
+                tracing::warn!(
+                    code = "output-not-planned",
+                    directory = target.directory().as_str(),
+                    "the output plan leaves out a target: {error:#}"
+                );
+            },
+            Err(error) => return Err(error),
+        }
+        Ok(())
+    }
+
+    /// Record the plan in `dataset`, the graph of the first target.
+    pub(super) async fn record(self, dataset: &Dataset) -> Result<()> {
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
-        let result = OutputPlan::new(outputs)
-            .record(first.project(), &writer)
+        let result = OutputPlan::new(self.outputs)
+            .record(&self.project, &writer)
             .await;
         drop(writer);
         worker.await??;

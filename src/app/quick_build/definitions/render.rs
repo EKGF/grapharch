@@ -20,10 +20,11 @@ impl PlacedBuild {
         &self,
         site: &PublishedTarget,
     ) -> Result<Vec<PublishedTarget>> {
+        let dataset = self.build.dataset.open().await?;
         let own = self.edition().map(|edition| &edition.route);
         let mut targets = Vec::new(); // bounded: the placed targets.
         for placed in &self.targets {
-            let target = PublishedTarget::of_plan(self.dataset(), &placed.plan)
+            let target = PublishedTarget::of_plan(&dataset, &placed.plan)
                 .await?
                 .at(site.directory().within(placed.route.as_str())?);
             targets.push(
@@ -63,10 +64,11 @@ impl PlacedBuild {
             .prefix(".grapharch-specs-")
             .tempdir_in(parent)?;
         let pdf = self.pdf_route();
+        let dataset = self.build.dataset.open().await?;
         for placed in &self.targets {
             let up = "../".repeat(placed.route.as_str().matches('/').count());
             let edition = Some(&placed.route) == own.as_ref();
-            let publisher = Publisher::new(self.dataset().clone())
+            let publisher = Publisher::new(dataset.clone())
                 .with_edition(Edition::Default)
                 .with_policy(build.policy)
                 .with_pdfs(build.pdfs)
