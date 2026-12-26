@@ -34,6 +34,7 @@ pub(crate) mod nested;
 pub mod normative;
 pub mod notices;
 pub mod ontology_card;
+pub mod output_claim;
 pub mod owned_file;
 pub mod page_route;
 pub mod pdf_download;

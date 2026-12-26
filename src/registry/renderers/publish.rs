@@ -36,6 +36,7 @@ impl Publisher {
         if !files::register(
             destination.clone(),
             ticket.clone(),
+            self.claim.clone(),
             self.coordination.clone(),
             plan.targets.nested().to_vec(),
         )

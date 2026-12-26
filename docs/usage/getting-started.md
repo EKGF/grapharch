@@ -234,8 +234,11 @@ The pages do change when a build finds something else outside the commit:
   [repository publications collector](../collectors/repository-publications.md)
   reads, with the time at which it read them.
 
-An output directory belongs to one project. When the remote changes, remove the
-old output or build into another directory.
+The default output directory, `.grapharch/output/`, is GraphArch's own: a build
+replaces whatever an earlier build left there. A directory that you choose with
+`--output` belongs to one project: a build replaces the earlier output of the
+same repository, and stops when the directory holds the output of another one.
+In both, a build stops rather than delete a file that no build wrote.
 
 Supported inputs are Markdown and RDF in `.ttl`, `.rdf` (RDF/XML), `.nt`, `.nq`,
 `.trig`, and `.n3` files. Local images are collected as assets. No frontmatter,

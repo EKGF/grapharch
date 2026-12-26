@@ -111,6 +111,32 @@ impl RepositoryOrigin {
         self.url().map(ProjectIri::of_remote)
     }
 
+    /// What versions before 0.3.38 called this repository, which kept the
+    /// spelling of the remote.
+    // bounded: three schemes, with and without `.git`.
+    pub fn earlier(&self) -> Vec<Self> {
+        let mut earlier = vec![self.clone()];
+        if let Self::Public(url) = self &&
+            on_forge(url).as_ref() == Some(url)
+        {
+            let address = url.as_str().trim_start_matches("https://");
+            for scheme in ["https", "ssh", "git"] {
+                for end in ["", ".git"] {
+                    earlier.extend(
+                        url::Url::parse(&format!("{scheme}://{address}{end}"))
+                            .map(Self::Public),
+                    );
+                }
+            }
+        }
+        earlier
+    }
+
+    /// The identity of `directory` itself, whatever its remote.
+    pub fn of_directory(directory: &Path) -> Result<Self> {
+        Self::named(directory)
+    }
+
     /// The URL, when the repository has a public one.
     pub(super) fn url(&self) -> Option<&url::Url> {
         match self {

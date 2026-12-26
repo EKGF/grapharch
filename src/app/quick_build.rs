@@ -2,6 +2,7 @@
 //! stages.
 mod aliases;
 mod brand_assets;
+mod claim;
 mod configuration;
 mod data_chapter;
 mod definitions;
@@ -42,6 +43,7 @@ mod targets;
 mod use_case_files;
 
 pub(crate) use {
+    claim::output_claim,
     data_chapter::{ConfiguredSpecifications, DataSources},
     discover::is_configured,
     ontology_specs::HostSite,

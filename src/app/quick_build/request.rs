@@ -35,6 +35,7 @@ use {
         source_walk::GRAPHARCH_DIRECTORY,
     },
     grapharch_preview::{Pdfs, ShownPath},
+    grapharch_render_engine::output_claim::OutputClaim,
     oxrdf::NamedNode,
     std::{path::PathBuf, sync::Arc},
 };
@@ -89,6 +90,9 @@ pub struct BuildOptions {
     #[arg(skip)]
     pub(crate) capacity:
         grapharch_core::publication_capacity::PublicationCapacity,
+    /// Which earlier output the build may replace.
+    #[arg(skip)]
+    pub(crate) claim:    OutputClaim,
     /// The showcases a preview keeps between its builds.
     #[arg(skip)]
     pub(crate) gallery:  crate::app::gallery::GalleryMemory,
@@ -122,9 +126,12 @@ impl BuildRequest {
         BuildOutput::announce(&source, output.path()).await?;
         output.begin().await?;
         let request = Self {
-            source,
-            output: Some(output.path().to_owned()),
-            options: self.options.clone(),
+            source:  source.clone(),
+            output:  Some(output.path().to_owned()),
+            options: BuildOptions {
+                claim: output.claim(&source).await?,
+                ..self.options.clone()
+            },
         };
         let site = Box::pin(request.publish(policy)).await?;
         output.complete(site.home()).await?;
