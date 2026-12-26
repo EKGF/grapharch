@@ -12,17 +12,10 @@ use {
     std::collections::BTreeMap,
 };
 
-/// A collected file, as an issue names it.
-struct File {
-    path:         String,
-    /// The distribution it is, when it is one.
-    distribution: Option<NamedNode>,
-}
-
-/// The collected files by the source they were read from.
+/// The path of each collected file by the source it was read from.
 pub(super) struct Sources {
     // bounded: one per collected file.
-    files: BTreeMap<String, File>,
+    files: BTreeMap<String, String>,
     /// What every source starts with, before the path in the repository.
     root:  Option<String>,
 }
@@ -33,44 +26,33 @@ impl Sources {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT DISTINCT ?source ?property ?path ?file WHERE {{ \
-                 VALUES ?property {{ <{FILE_PATH}> {page} }} {} {} }} ORDER \
-                 BY ?source ?property ?path ?file",
+                "SELECT DISTINCT ?source ?property ?path WHERE {{ VALUES \
+                 ?property {{ <{FILE_PATH}> {page} }} {} {} }} ORDER BY \
+                 ?source ?property ?path",
                 view.pattern("?file ?property ?path", 0),
                 Self::collected()
             ))
             .await?;
         let mut files = BTreeMap::new(); // bounded: one per collected file.
         while let Some(row) = rows.next().await? {
-            if let (
-                Term::Literal(source),
-                Term::NamedNode(property),
-                Term::Literal(path),
-                Term::NamedNode(file),
-            ) = (
-                &row["source"],
-                &row["property"],
-                &row["path"],
-                &row["file"],
-            ) {
-                files.entry(source.value().to_owned()).or_insert_with(|| {
-                    File {
-                        path:         path.value().to_owned(),
-                        distribution: (property.as_str() == FILE_PATH)
-                            .then(|| file.clone()),
-                    }
-                });
+            if let (Term::Literal(source), Term::Literal(path)) =
+                (&row["source"], &row["path"])
+            {
+                files
+                    .entry(source.value().to_owned())
+                    .or_insert_with(|| path.value().to_owned());
             }
         }
-        let root = files.iter().find_map(|(source, file): (&String, &File)| {
-            source.strip_suffix(file.path.as_str()).map(str::to_owned)
-        });
+        let root =
+            files.iter().find_map(|(source, path): (&String, &String)| {
+                source.strip_suffix(path.as_str()).map(str::to_owned)
+            });
         Ok(Self { files, root })
     }
 
     /// The pattern that binds `?source` to the source of the statement that
     /// the logical pattern 0 matches.
-    pub(super) fn collected() -> String {
+    fn collected() -> String {
         format!(
             "GRAPH <{CONTROL}> {{ {} ?_attempt0 {} \"collect\" ; {} ?source }}",
             Dataset::logical_attempt(0),
@@ -81,7 +63,7 @@ impl Sources {
 
     /// The path of `source` in the repository, or `source` itself when it is
     /// outside of it.
-    pub(super) fn path<'a>(&'a self, source: &'a str) -> &'a str {
+    fn path<'a>(&'a self, source: &'a str) -> &'a str {
         self.files.get(source).map_or_else(
             || {
                 self.root
@@ -89,12 +71,8 @@ impl Sources {
                     .and_then(|root| source.strip_prefix(root))
                     .unwrap_or(source)
             },
-            |file| file.path.as_str(),
+            String::as_str,
         )
-    }
-
-    pub(super) fn distribution(&self, source: &str) -> Option<&NamedNode> {
-        self.files.get(source)?.distribution.as_ref()
     }
 
     /// The path of the file that states the Markdown description of each

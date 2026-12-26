@@ -13,9 +13,6 @@ use {
 
 /// Most issues of one kind that are listed; the rest are counted.
 const MAX_LISTED: usize = 50;
-/// Most files with retired terms that are named: each is a file to change,
-/// and the report has room for them.
-const MAX_RETIRED: usize = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Problem {
@@ -41,7 +38,6 @@ pub(super) enum Problem {
     ElementsLeftOut,
     ThingsLeftOut,
     PageTooLong,
-    RetiredTerm,
 }
 
 impl Problem {
@@ -69,14 +65,6 @@ impl Problem {
             Self::ElementsLeftOut => "data-elements-left-out",
             Self::ThingsLeftOut => "use-case-pages-left-out",
             Self::PageTooLong => "use-case-page-too-long",
-            Self::RetiredTerm => "use-case-retired-term",
-        }
-    }
-
-    fn most_listed(self) -> usize {
-        match self {
-            Self::RetiredTerm => MAX_RETIRED,
-            _ => MAX_LISTED,
         }
     }
 
@@ -155,9 +143,6 @@ impl Problem {
             Self::PageTooLong => {
                 "Shorten the longest texts and queries that the page shows"
             },
-            Self::RetiredTerm => {
-                "Replace each term with the one named after it"
-            },
             Self::DocumentLink => {
                 "Link to a file of the repository or a page of the website"
             },
@@ -168,7 +153,7 @@ impl Problem {
 /// The issues found while the pages are written.
 #[derive(Default)]
 pub(super) struct Issues {
-    // bounded: `Problem::most_listed` per problem.
+    // bounded: `MAX_LISTED` per problem.
     found: BTreeMap<Problem, (Vec<(NamedNode, String)>, usize)>,
 }
 
@@ -181,7 +166,7 @@ impl Issues {
     ) {
         let (listed, count) = self.found.entry(problem).or_default();
         *count += 1;
-        if listed.len() < problem.most_listed() {
+        if listed.len() < MAX_LISTED {
             listed.push((about.clone(), message));
         }
     }
