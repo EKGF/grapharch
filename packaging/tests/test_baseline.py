@@ -87,6 +87,12 @@ class Trees(unittest.TestCase):
         self.assertEqual(result.derived, [])
         self.assertEqual(result.normalised, {'generator': 1, 'job': 2, 'attempt': 1, 'order': 1})
 
+    def test_the_sources_may_be_at_the_commit_of_one_generator(self):
+        source = f'<a href="https://example.org/blob/{RELEASE.revision}/a.rs">a.rs</a>'
+        result = self.compare({'site/index.html': page(source)},
+                              {'site/index.html': page(source, LOCAL)}, (RELEASE, LOCAL))
+        self.assertEqual(result.changed, [])
+
     def test_an_identifier_without_a_rule_is_a_difference(self):
         result = self.compare({'a.txt': f'session={JOBS[0]}'}, {'a.txt': f'session={JOBS[1]}'})
         self.assertEqual([change['file'] for change in result.changed], ['a.txt'])

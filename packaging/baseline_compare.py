@@ -124,8 +124,9 @@ class TreeComparison:
 
     def __init__(self, before, after, generators, scratch):
         self.trees = files(before), files(after)
-        self.normalisers = [Normaliser(generator, jobs(tree))
-                            for generator, tree in zip(generators, self.trees)]
+        self.normalisers = [Normaliser(generator, jobs(tree), other)
+                            for generator, tree, other in
+                            zip(generators, self.trees, reversed(generators))]
         self.scratch = scratch
         self.pages = {}
         self.result = Comparison(
