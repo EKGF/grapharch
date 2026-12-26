@@ -17,6 +17,7 @@ pub mod credit;
 pub(crate) mod credits;
 pub(crate) mod diagnostic_graph;
 pub mod diagram_notes;
+mod earlier_output;
 pub mod file_release;
 pub mod files;
 pub(crate) mod footnotes;

@@ -4,7 +4,7 @@ use {
     anyhow::{Result, bail},
     grapharch_core::repository::project::ProjectIri,
     serde::{Deserialize, Serialize},
-    std::path::Path,
+    std::path::{Path, PathBuf},
 };
 
 /// The target whose files an output directory holds.
@@ -38,17 +38,31 @@ pub struct OutputClaim {
     earlier: Vec<OutputOwner>,
     /// The identity of the source directory.
     source:  Option<String>,
+    /// The documentation graph beside the earlier output.
+    graph:   Option<PathBuf>,
 }
 
 impl OutputClaim {
     /// The outputs of the source directory `source`, also when an earlier
     /// version named it as one of `earlier`.
     pub fn of_source(source: String, earlier: Vec<OutputOwner>) -> Self {
-        Self { whole: false, earlier, source: Some(source) }
+        Self {
+            whole: false,
+            earlier,
+            source: Some(source),
+            graph: None,
+        }
     }
 
     /// Also the output of any other project.
     pub fn whole(self) -> Self { Self { whole: true, ..self } }
+
+    /// `graph` is the documentation graph of the earlier output.
+    pub fn recorded_in(self, graph: PathBuf) -> Self {
+        Self { graph: Some(graph), ..self }
+    }
+
+    pub(crate) fn graph(&self) -> Option<&Path> { self.graph.as_deref() }
 
     pub(crate) fn source(&self) -> Option<&str> { self.source.as_deref() }
 
@@ -88,7 +102,7 @@ impl OutputClaim {
         )
     }
 
-    fn accepts(
+    pub(crate) fn accepts(
         &self,
         own: &OutputOwner,
         owner: &OutputOwner,

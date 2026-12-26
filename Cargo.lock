@@ -3267,6 +3267,7 @@ dependencies = [
  "comemo",
  "grapharch-class-diagram",
  "grapharch-core",
+ "grapharch-rdf-io",
  "grapharch-renderers-class-diagram",
  "grapharch-yaml",
  "hex",
