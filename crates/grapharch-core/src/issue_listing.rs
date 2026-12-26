@@ -12,8 +12,10 @@ use {
     },
 };
 
-/// Most characters of an example. The report has the whole text.
-const EXAMPLE_LENGTH: usize = 240;
+/// Most bytes of an example. The report has the whole text.
+const EXAMPLE: usize = 240;
+/// Most bytes of the only issue of its kind, which includes how to mend it.
+const ONLY: usize = 1000;
 
 /// Which issues a command prints.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -94,13 +96,13 @@ impl ListedIssues<'_> {
         bail!("{failure}: {named}{others}")
     }
 
-    fn example(issue: &Diagnostic) -> String {
+    /// The text of `issue` on one line, of about `length` bytes at most.
+    fn example(issue: &Diagnostic, length: usize) -> String {
         let text = issue.detail();
-        // bounded: EXAMPLE_LENGTH and the mark that text was left out.
+        // bounded: `length` and the mark that text was left out.
         let mut line = String::new();
-        let mut words = text.split_whitespace();
-        for word in words.by_ref() {
-            if line.len() + word.len() > EXAMPLE_LENGTH {
+        for word in text.split_whitespace() {
+            if line.len() + word.len() > length {
                 line.push('…');
                 break;
             }
@@ -126,7 +128,7 @@ impl fmt::Display for ListedIssues<'_> {
             }
             write!(f, "{severity}: {code}: ")?;
             if let [issue] = issues.as_slice() {
-                writeln!(f, "{}", Self::example(issue))?;
+                writeln!(f, "{}", Self::example(issue, ONLY))?;
                 continue;
             }
             let shown = self.listing.examples(severity, self.failing);
@@ -141,7 +143,7 @@ impl fmt::Display for ListedIssues<'_> {
                 }
             )?;
             for issue in issues.iter().take(shown) {
-                writeln!(f, "  {}", Self::example(issue))?;
+                writeln!(f, "  {}", Self::example(issue, EXAMPLE))?;
             }
         }
         Ok(())
@@ -286,13 +288,25 @@ mod tests {
         let long = Diagnostic::new(
             Severity::Error,
             "invalid",
-            format!("first\nsecond {}", "word ".repeat(200)),
+            format!("first\nsecond {}", "word ".repeat(400)),
             "",
         );
-        let text = IssueListing::Summary.of([&long], None).to_string();
-        assert_eq!(text.lines().count(), 1);
-        assert!(text.starts_with("error: invalid: first second word"));
-        assert!(text.ends_with("…\n") && text.len() < 300);
+        let text = |issues: &[&Diagnostic]| {
+            IssueListing::Summary
+                .of(issues.iter().copied(), None)
+                .to_string()
+        };
+        let several = text(&[&long, &long]);
+        assert!(
+            several.lines().all(|line| line.len() < 300),
+            "{several}"
+        );
+        assert!(several.ends_with("…\n"));
+        // The only one of its kind may say more.
+        let only = text(&[&long]);
+        assert_eq!(only.lines().count(), 1);
+        assert!(only.starts_with("error: invalid: first second word"));
+        assert!(only.len() > 900 && only.len() < 1100);
     }
 
     #[test]
