@@ -68,7 +68,7 @@ pub struct Publisher {
     pub(super) capacity:
         grapharch_core::publication_capacity::PublicationCapacity,
     /// Which earlier output may be replaced.
-    pub(super) claim:    OutputClaim,
+    pub(super) claim:             OutputClaim,
 }
 
 impl Publisher {

@@ -11,8 +11,9 @@ use {
     std::{collections::BTreeMap, path::PathBuf, process::Command},
 };
 
-/// The variables of the CI systems that this test may itself run in.
-const CI: [&str; 2] = ["GITHUB_ACTIONS", "GITLAB_CI"];
+/// The first part of the names of the variables of the CI systems that this
+/// test may itself run in.
+const CI: [&str; 3] = ["GITHUB_", "GITLAB_", "CI_"];
 
 /// A clone of `example/harbour`, whose default branch is `trunk`.
 struct Harbour {
@@ -69,8 +70,11 @@ impl Harbour {
         variables: &[(&str, &str)],
     ) -> Result<(BTreeMap<String, Planned>, String)> {
         let mut command = Command::new(env!("CARGO_BIN_EXE_grapharch"));
-        for variable in CI {
-            command.env_remove(variable);
+        for (variable, _) in std::env::vars_os() {
+            let name = variable.to_string_lossy();
+            if CI.iter().any(|system| name.starts_with(system)) {
+                command.env_remove(&variable);
+            }
         }
         let result = command
             .args(["build", "--offline"])
