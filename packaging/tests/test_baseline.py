@@ -208,6 +208,14 @@ class Reading(unittest.TestCase):
                 self.assertEqual(Normaliser(RELEASE).apply(before.encode())[0],
                                  Normaliser(LOCAL).apply(after.encode())[0])
 
+    def test_the_revision_of_the_diagnostics_is_their_job(self):
+        def revision(job, value):
+            line = (f'<urn:grapharch:diagnostics:{job}> '
+                    f'<https://ekgf.org/ontology/grapharch#revision> "{value}" .')
+            return Normaliser(RELEASE).apply(line.encode())[0]
+        self.assertEqual(revision(JOBS[0], JOBS[0]), revision(JOBS[1], JOBS[1]))
+        self.assertNotEqual(revision(JOBS[0], JOBS[0]), revision(JOBS[0], JOBS[1]))
+
     def test_computed_identifiers_in_a_pdf_may_be_wrapped(self):
         self.assertEqual(*(baseline_compare.without_derived(
             f'urn:grapharch:fragment:{digit * 49}\n    {digit * 15}\n next'.encode())

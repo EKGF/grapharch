@@ -25,6 +25,8 @@ UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 JOB = re.compile(rb'^(?:job|session): (' + UUID.encode() + rb')$', re.M)
 JOB_NAME = re.compile(rb'(urn:grapharch:(?:diagnostic-fragment|diagnostics|publication|quality|'
                       rb'quality-report|quality-result):)' + UUID.encode())
+JOB_REVISION = re.compile(rb'(<urn:grapharch:diagnostics:)(' + UUID.encode() +
+                          rb')(> <https://ekgf\.org/ontology/grapharch#revision> ")\2(?=")')
 HASHED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:|\bga-note-)[0-9a-f]{64}')
 # In the text of a PDF an identifier may continue on the next line.
 WRAPPED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:)[0-9a-f]+\n\s+[0-9a-f]+\b')
@@ -99,6 +101,7 @@ class Normaliser:
             if job in content:
                 content = content.replace(job, b'(job)')
                 used.add('job')
+        content = JOB_REVISION.sub(rb'\1\2\3(job)', content)
         content, names = JOB_NAME.subn(rb'\1(job)', content)
         if names:
             used.add('job')
