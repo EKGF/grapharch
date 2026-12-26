@@ -838,8 +838,21 @@ ga:contentRevision a owl:AnnotationProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Selects a Git revision of the repository's content that a target publishes as one version, or that every target of a project publishes."@en ;
     dct:description "Selects a Git revision of the repository's content that a target publishes as one version, or that every target of a project publishes."@en ;
-    skos:scopeNote "Stated on a ga:Project or a ga:Target. The value is a branch, a tag, a commit or an origin/ remote branch, or a ga:ContentRevision with more facts. The revisions of a target replace those of its project. The definitions always come from the current commit and must name the project's collectors. With revisions, the current commit is not published separately; without them it is the only one."@en ;
+    skos:scopeNote "Stated on a ga:Project or a ga:Target. The value is a branch, a tag, a commit or an origin/ remote branch, ga:OpenPullRequests, or a ga:ContentRevision with more facts. The revisions of a target replace those of its project. The definitions always come from the current commit and must name the project's collectors. With revisions, the current commit is not published separately; without them it is the only one."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:project> a ga:Project ;\n    ga:contentRevision \"v1\", \"develop\" ."@en .
+
+ga:RevisionSelection a owl:Class ;
+    rdfs:label "Revision selection"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Selects Git revisions by a rule instead of by name, so what it selects can differ from one build to the next."@en ;
+    dct:description "Selects Git revisions by a rule instead of by name, so what it selects can differ from one build to the next."@en .
+
+ga:OpenPullRequests a owl:NamedIndividual , ga:RevisionSelection ;
+    rdfs:label "Open pull requests"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Every open pull request of the repository, each published as a preview beside the named revisions."@en ;
+    dct:description "Every open pull request of the repository, each published as a preview beside the named revisions."@en ;
+    skos:scopeNote "GitHub only. Pull requests from forks and from bots get no preview, and neither does one whose branch is a named revision."@en .
 
 ga:gitRef a owl:DatatypeProperty ;
     rdfs:label "Git revision reference"@en ;

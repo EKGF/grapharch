@@ -57,6 +57,7 @@ pub struct DiscoveredRepository {
     pub definitions: PathBuf,
 }
 
+#[derive(Clone)]
 pub struct RepositoryScan {
     pub root:       PathBuf,
     pub commit:     String,

@@ -4,12 +4,13 @@
 //! the current commit.
 use {
     anyhow::{Context, Result, bail, ensure},
-    grapharch_core::view::RevisionView,
+    grapharch_collectors_repository::OpenPullRequest,
+    grapharch_core::{namespace, view::RevisionView},
     oxrdf::{NamedNode, Term},
 };
 
 /// Most revisions a project or target publishes.
-const MAX_REVISIONS: usize = 16;
+pub(super) const MAX_REVISIONS: usize = 16;
 const DCT: &str = "http://purl.org/dc/terms/";
 
 /// How a version's card presents it.
@@ -22,11 +23,92 @@ pub(in crate::app::quick_build) struct EditionLabel {
     pub(in crate::app::quick_build) order:       Option<u32>,
 }
 
+/// Where a revision's content is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum RevisionSource {
+    /// A declared branch, tag or commit.
+    Reference(String),
+    /// The head of an open pull request.
+    PullRequest { number: u64, commit: String },
+}
+
+/// The revisions that a project or target publishes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(in crate::app::quick_build) struct ContentRevisions {
+    /// In the order of the version cards.
+    // bounded: MAX_REVISIONS.
+    pub(super) declared: Vec<ContentRevision>,
+    /// Every open pull request too (`ga:OpenPullRequests`).
+    pub(super) pull_requests: bool,
+}
+
+impl ContentRevisions {
+    /// The `ga:contentRevision`s of `owner`, a project or target.
+    pub(in crate::app::quick_build) async fn read(
+        view: &RevisionView,
+        owner: &NamedNode,
+    ) -> Result<Self> {
+        let mut revisions = Self::default();
+        let mut rows = view.objects(owner, "contentRevision").await?;
+        while let Some(row) = rows.next().await? {
+            let revision = match &row["value"] {
+                Term::Literal(reference)
+                    if !reference.value().trim().is_empty() =>
+                {
+                    ContentRevision::of(reference.value())
+                },
+                Term::NamedNode(open)
+                    if *open == namespace::term("OpenPullRequests") =>
+                {
+                    revisions.pull_requests = true;
+                    continue;
+                },
+                Term::NamedNode(revision) => {
+                    ContentRevision::read(view, revision).await?
+                },
+                other => {
+                    bail!(
+                        "{owner} ga:contentRevision must be a Git reference, \
+                         ga:OpenPullRequests or a ga:ContentRevision, not \
+                         {other}"
+                    )
+                },
+            };
+            ensure!(
+                revisions.declared.len() < MAX_REVISIONS,
+                "{owner} declares more than {MAX_REVISIONS} content revisions"
+            );
+            revisions.declared.push(revision);
+        }
+        revisions.declared.sort_by(|a, b| {
+            let key = |revision: &ContentRevision| {
+                revision.label.order.unwrap_or(u32::MAX)
+            };
+            (key(a), a.reference()).cmp(&(key(b), b.reference()))
+        });
+        Ok(revisions)
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.declared.is_empty() && !self.pull_requests
+    }
+
+    pub(super) fn contains(&self, revision: &ContentRevision) -> bool {
+        match revision.source {
+            RevisionSource::Reference(_) => {
+                self.declared
+                    .iter()
+                    .any(|declared| declared.source == revision.source)
+            },
+            RevisionSource::PullRequest { .. } => self.pull_requests,
+        }
+    }
+}
+
 /// One revision of the content, which is one version of a specification.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app::quick_build) struct ContentRevision {
-    /// The Git reference whose commit supplies the content.
-    pub(in crate::app::quick_build) reference:   String,
+    pub(super) source:                           RevisionSource,
     /// The definitions file, at the current commit, that controls the build;
     /// the one that declares the revision when unset.
     pub(in crate::app::quick_build) definitions: Option<String>,
@@ -34,46 +116,10 @@ pub(in crate::app::quick_build) struct ContentRevision {
 }
 
 impl ContentRevision {
-    /// Every `ga:contentRevision` of `owner`, a project or target, in the
-    /// order of the version cards.
-    pub(in crate::app::quick_build) async fn read_all(
-        view: &RevisionView,
-        owner: &NamedNode,
-    ) -> Result<Vec<Self>> {
-        let mut revisions = Vec::new();
-        let mut rows = view.objects(owner, "contentRevision").await?;
-        while let Some(row) = rows.next().await? {
-            ensure!(
-                revisions.len() < MAX_REVISIONS,
-                "{owner} declares more than {MAX_REVISIONS} content revisions"
-            );
-            revisions.push(match &row["value"] {
-                Term::Literal(reference)
-                    if !reference.value().trim().is_empty() =>
-                {
-                    Self::of(reference.value())
-                },
-                Term::NamedNode(revision) => Self::read(view, revision).await?,
-                other => {
-                    bail!(
-                        "{owner} ga:contentRevision must be a Git reference \
-                         or name a ga:ContentRevision, not {other}"
-                    )
-                },
-            });
-        }
-        revisions.sort_by(|a, b| {
-            let key =
-                |revision: &Self| revision.label.order.unwrap_or(u32::MAX);
-            (key(a), &a.reference).cmp(&(key(b), &b.reference))
-        });
-        Ok(revisions)
-    }
-
     /// The revision at `reference`, which is also its title.
     fn of(reference: &str) -> Self {
         Self {
-            reference:   reference.to_owned(),
+            source:      RevisionSource::Reference(reference.to_owned()),
             definitions: None,
             label:       EditionLabel {
                 title: Self::title(reference),
@@ -136,12 +182,12 @@ impl ContentRevision {
         )?
         .unwrap_or_else(|| Self::title(&reference));
         Ok(Self {
-            reference,
+            source:      RevisionSource::Reference(reference),
             definitions: text(
                 "ga:definitions",
                 view.optional(version, "definitions").await?,
             )?,
-            label: EditionLabel {
+            label:       EditionLabel {
                 title,
                 description: text(
                     "dct:description",
@@ -175,8 +221,8 @@ impl ContentRevision {
                 bail!(
                     "the Git references {} and {} would both be published at \
                      {}{slug}/{place}/",
-                    other.reference,
-                    version.reference,
+                    other.reference(),
+                    version.reference(),
                     super::placement::SPECS_FOLDER
                 );
             }
@@ -186,7 +232,65 @@ impl ContentRevision {
 
     /// The version's folder name beneath its specification.
     pub(in crate::app::quick_build) fn slug(&self) -> String {
-        grapharch_core::page::slug(&self.reference)
+        match &self.source {
+            RevisionSource::Reference(reference) => {
+                grapharch_core::page::slug(reference)
+            },
+            RevisionSource::PullRequest { number, .. } => {
+                format!("pr-{number}")
+            },
+        }
+    }
+
+    /// The preview of an open pull request.
+    pub(super) fn preview(request: &OpenPullRequest) -> Self {
+        Self {
+            source:      RevisionSource::PullRequest {
+                number: request.number,
+                commit: request.commit.clone(),
+            },
+            definitions: None,
+            label:       EditionLabel {
+                title:       format!(
+                    "PR #{}: {}",
+                    request.number,
+                    request.title.trim()
+                ),
+                description: Some(format!(
+                    "Preview build of the {} branch.",
+                    request.branch
+                )),
+                status:      Some("Preview".to_owned()),
+                icon:        Some(("clock".to_owned(), "muted".to_owned())),
+                order:       None,
+            },
+        }
+    }
+
+    /// The Git reference that names the revision's exact commit.
+    pub(super) fn reference(&self) -> &str {
+        match &self.source {
+            RevisionSource::Reference(reference) => reference,
+            RevisionSource::PullRequest { commit, .. } => commit,
+        }
+    }
+
+    /// The pull request that this revision previews.
+    pub(super) fn pull_request(&self) -> Option<u64> {
+        match self.source {
+            RevisionSource::Reference(_) => None,
+            RevisionSource::PullRequest { number, .. } => Some(number),
+        }
+    }
+
+    /// Whether this is the declared version of `branch`.
+    pub(super) fn names_branch(&self, branch: &str) -> bool {
+        match &self.source {
+            RevisionSource::Reference(reference) => {
+                reference.strip_prefix("origin/").unwrap_or(reference) == branch
+            },
+            RevisionSource::PullRequest { .. } => false,
+        }
     }
 }
 

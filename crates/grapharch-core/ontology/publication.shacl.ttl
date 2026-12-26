@@ -174,6 +174,7 @@ ga:PublishedRevisionShape a sh:NodeShape ;
     sh:property [ sh:path ga:contentRevision ; sh:maxCount 16 ; sh:or (
         [ sh:datatype xsd:string ; sh:minLength 1 ]
         [ sh:nodeKind sh:IRI ; sh:class ga:ContentRevision ]
+        [ sh:in ( ga:OpenPullRequests ) ]
     ) ] .
 
 ga:ContentRevisionShape a sh:NodeShape ;

@@ -2,7 +2,7 @@
 use {
     super::{
         detect::DefinitionFile,
-        revision::ContentRevision,
+        revision::{ContentRevision, ContentRevisions},
         site_target::{MAX_TARGETS, SiteTarget},
     },
     anyhow::{Result, bail, ensure},
@@ -33,8 +33,7 @@ pub(in crate::app::quick_build) struct DefinedTarget {
     /// See [`WebsiteAddress::formerly_stated_by`].
     pub(in crate::app::quick_build) former_address: Option<PublicationUrl>,
     /// Its own `ga:contentRevision`s, which replace the project's.
-    // bounded: the capped revisions of one resource.
-    revisions: Vec<ContentRevision>,
+    revisions:                                      ContentRevisions,
 }
 
 /// How a defined project's content is collected.
@@ -68,8 +67,7 @@ pub(in crate::app::quick_build) struct DefinedProject {
     /// See [`Self::site`].
     site:                                        Option<SiteTarget>,
     /// The `ga:contentRevision`s of every target without its own.
-    // bounded: the capped revisions of one resource.
-    revisions: Vec<ContentRevision>,
+    revisions:                                   ContentRevisions,
 }
 
 impl DefinedProject {
@@ -178,7 +176,7 @@ impl DefinedProject {
             );
             sources.push(path.value().to_owned());
         }
-        let revisions = ContentRevision::read_all(view, iri).await?;
+        let revisions = ContentRevisions::read(view, iri).await?;
         // A website is built from the current commit only.
         if let Some(website) = targets.iter().find(|target| {
             target.renderer == Renderer::Website && !target.revisions.is_empty()
@@ -217,7 +215,7 @@ impl DefinedProject {
     fn revisions_of<'a>(
         &'a self,
         target: &'a DefinedTarget,
-    ) -> &'a [ContentRevision] {
+    ) -> &'a ContentRevisions {
         if target.revisions.is_empty() {
             &self.revisions
         } else {
@@ -225,19 +223,25 @@ impl DefinedProject {
         }
     }
 
-    /// Every content revision of the project's specifications, in the order
-    /// of their version cards; empty when they are built from the current
-    /// commit.
-    // bounded: the targets and their capped revisions.
-    pub(super) fn content_revisions(&self) -> Result<Vec<&ContentRevision>> {
-        let mut revisions: Vec<&ContentRevision> = Vec::new();
+    /// The content revisions of the project's specifications; empty when
+    /// they are built from the current commit.
+    pub(super) fn content_revisions(&self) -> Result<ContentRevisions> {
+        let mut revisions = ContentRevisions::default();
         for target in self.specifications() {
-            for revision in self.revisions_of(target) {
-                if !revisions.contains(&revision) {
-                    revisions.push(revision);
+            let own = self.revisions_of(target);
+            revisions.pull_requests |= own.pull_requests;
+            for revision in &own.declared {
+                if !revisions.contains(revision) {
+                    revisions.declared.push(revision.clone());
                 }
             }
         }
+        ensure!(
+            !revisions.pull_requests || !revisions.declared.is_empty(),
+            "{} publishes ga:OpenPullRequests only; name the branch that is \
+             published beside them, such as `ga:contentRevision \"main\"`",
+            self.iri
+        );
         if !revisions.is_empty() &&
             let Some(target) = self
                 .specifications()
@@ -320,7 +324,7 @@ impl DefinedTarget {
             destination,
             slug,
             former_address,
-            revisions: ContentRevision::read_all(view, iri).await?,
+            revisions: ContentRevisions::read(view, iri).await?,
         })
     }
 }

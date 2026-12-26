@@ -2,7 +2,7 @@
 //! then build the zero-configuration website or the configured publication.
 use {
     super::{
-        definitions::DefinedPublication,
+        definitions::{ContentRepository, DefinedPublication, FailedPreviews},
         discover,
         hints::SiteHints,
         overlay,
@@ -11,7 +11,7 @@ use {
         targets::TargetOptions,
     },
     crate::app::{build_output::BuildOutput, site_address::SiteAddress},
-    anyhow::{Context, Result, ensure},
+    anyhow::{Context, Result, bail, ensure},
     clap::Args,
     grapharch_collectors_git::{
         git::RepositoryOrigin,
@@ -185,9 +185,22 @@ impl BuildRequest {
         );
         match first {
             PlannedPublication::Inferred(hints) => {
-                let (dataset, plan, _) = self
-                    .collect_inferred(source, &hints, &edition, &network)
+                let (dataset, plan, specifications) = self
+                    .collect_inferred(
+                        source,
+                        &hints,
+                        &edition,
+                        &network,
+                        &FailedPreviews::new(),
+                    )
                     .await?;
+                if let Some(unread) = specifications
+                    .iter()
+                    .flat_map(|defined| &defined.report.unread)
+                    .next()
+                {
+                    bail!("{unread}")
+                }
                 Ok((dataset, plan))
             },
             PlannedPublication::Declared { build, definitions, .. } => {
@@ -214,6 +227,7 @@ impl BuildRequest {
         hints: &SiteHints,
         edition: &Edition,
         network: &Network,
+        failed: &FailedPreviews,
     ) -> Result<(Dataset, ResolvedPlan, Option<DefinedPublication>)> {
         let budget = self
             .options
@@ -348,10 +362,14 @@ impl BuildRequest {
                 &[inventory.files.as_slice(), &hints.own_paths()].concat(),
             ),
             settings,
-            facts.name().as_deref(),
+            ContentRepository {
+                name: facts.name().as_deref(),
+                forge: facts.forge.as_ref(),
+                network,
+                failed,
+            },
             edition,
             &address,
-            network,
         ))
         .await?;
         inventory.files.retain(|path| !defined.claims(path));

@@ -1,11 +1,12 @@
 //! What a build published and what it could not.
 use {
     super::{
+        definitions::RevisionReport,
         overview::Overview,
         targets::{DeclaredTarget, FailedTarget},
     },
     crate::registry::renderers::Publication,
-    anyhow::{Result, bail},
+    anyhow::{Result, bail, ensure},
     grapharch_core::{
         build_policy::Verdict,
         diagnostics::Diagnostic,
@@ -37,6 +38,8 @@ pub(super) struct PublishedTarget {
     /// The files whose hints refined it.
     // bounded: the definitions files of one repository.
     hints: Vec<String>,
+    /// The versions of its specifications that are not published.
+    revisions:            RevisionReport,
 }
 
 impl PublishedTarget {
@@ -44,6 +47,7 @@ impl PublishedTarget {
         publication: Box<Publication>,
         specification_issues: Vec<Diagnostic>,
         hints: Vec<String>,
+        revisions: RevisionReport,
     ) -> Self {
         Self {
             hints,
@@ -52,6 +56,7 @@ impl PublishedTarget {
             report: publication.quality_report(),
             publication,
             specification_issues,
+            revisions,
         }
     }
 
@@ -67,6 +72,7 @@ impl PublishedTarget {
             publication,
             specification_issues: Vec::new(),
             hints: Vec::new(),
+            revisions: RevisionReport::default(),
         }
     }
 
@@ -225,6 +231,14 @@ impl BuiltSite {
                 }
             }
         }
+        for published in &self.published {
+            for omitted in &published.revisions.omitted {
+                eprintln!("note: {omitted}");
+            }
+            for unread in &published.revisions.unread {
+                eprintln!("error: {unread}");
+            }
+        }
         for failed in &self.failed {
             eprintln!("error: {}", failed.message());
         }
@@ -235,6 +249,19 @@ impl BuiltSite {
                 self.failed.len() + self.delivered().len()
             )
         }
+        let missing: Vec<&str> = self
+            .published
+            .iter()
+            .flat_map(|published| &published.revisions.unread)
+            .map(|unread| unread.missing.as_str())
+            .collect(); // bounded: the unread revisions.
+        ensure!(
+            missing.is_empty(),
+            "the build failed because it could not read {}. Everything else \
+             was written, but deploying it would remove what is missing from \
+             the website",
+            missing.join(", ")
+        );
         listed.ensure_passed(verdict)
     }
 }
