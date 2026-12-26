@@ -18,16 +18,16 @@ class ThemeGuidesTests(unittest.TestCase):
 
         def engine(command, check):
             self.assertTrue(check)
-            source = Path(command[command.index('--source') + 1]).resolve()
+            source = Path(command[-1]).resolve()
             self.assertNotIn(ROOT, source.parents,
                              'The specimen must not discover the engine checkout as its repository')
             expected = module.ROOT / 'content'
             self.assertEqual(sorted(path.name for path in source.iterdir()),
-                             sorted(path.name for path in expected.iterdir()))
+                             sorted([*(path.name for path in expected.iterdir()), 'grapharch.ttl']))
             for path in expected.iterdir():
                 self.assertEqual((source / path.name).read_bytes(), path.read_bytes())
             seen.append(source)
-            output = Path(command[command.index('--output-root') + 1])
+            output = Path(command[command.index('--output') + 1])
             site = output / 'site'
             (site / 'guide').mkdir(parents=True)
             (site / 'index.html').write_text('<a href="example-theme-guide.pdf">PDF</a>')
