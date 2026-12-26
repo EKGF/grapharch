@@ -211,3 +211,49 @@ async fn malformed_manifests_are_errors_and_absent_ones_are_empty() {
     write(root.path(), "Cargo.toml", "[package\nname=");
     assert!(Manifests::read(root.path()).await.is_err());
 }
+
+#[tokio::test]
+async fn cargo_dependencies_have_the_documentation_of_the_locked_version() {
+    let root = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        (
+            "Cargo.toml",
+            "[workspace]\nmembers = [\"quay\"]\n[workspace.dependencies]\n\
+             chart = { package = \"sea-chart\", version = \"1\" }\n",
+        ),
+        (
+            "quay/Cargo.toml",
+            "[package]\nname = \"quay\"\nversion = \"0.1.0\"\n[dependencies]\n\
+             chart.workspace = true\n[target.'cfg(unix)'.dependencies]\n\
+             rope-work = \"3\"\n",
+        ),
+        (
+            "Cargo.lock",
+            "[[package]]\nname = \"quay\"\nversion = \"0.1.0\"\ndependencies = \
+             [\"rope-work\", \"sea-chart\"]\n[[package]]\nname = \
+             \"rope-work\"\nversion = \"3.0.1\"\n[[package]]\nname = \
+             \"sea-chart\"\nversion = \"1.2.0\"\nsource = \
+             \"sparse+https://index.crates.io/\"\n",
+        ),
+    ] {
+        write(root.path(), path, text);
+    }
+    let manifests = Manifests::read(root.path()).await.unwrap();
+    let dependencies: Vec<_> = manifests.packages()[0]
+        .rust_dependencies
+        .iter()
+        .map(|(name, page)| {
+            (
+                name.as_str(),
+                page.as_ref().map(|page| page.as_str()),
+            )
+        })
+        .collect();
+    assert_eq!(dependencies, [
+        (
+            "chart",
+            Some("https://docs.rs/sea-chart/1.2.0/sea_chart/")
+        ),
+        ("rope_work", None),
+    ]);
+}

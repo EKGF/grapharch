@@ -26,10 +26,11 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::{
-        collections::BTreeSet,
+        collections::{BTreeMap, BTreeSet},
         path::{Path, PathBuf},
     },
     syntax::{ItemFact, ModuleContent},
+    url::Url,
 };
 
 const PROCESSOR: &str = "urn:grapharch:rust-source";
@@ -184,7 +185,7 @@ impl Scan<'_> {
         package: &NamedNode,
         directory: &Path,
         target: &RustTarget,
-        dependencies: &BTreeSet<String>,
+        dependencies: &BTreeMap<String, Option<Url>>,
     ) -> Result<()> {
         if self.full {
             return Ok(())
@@ -237,8 +238,29 @@ impl Scan<'_> {
         self.put(&module, "rustQualifiedName", text(&target.name))
             .await?;
         self.put(&module, "rustKind", text(target.kind)).await?;
-        for name in dependencies {
+        for (name, documentation) in dependencies {
             self.put(&module, "rustDependency", text(name)).await?;
+            if let Some(url) = documentation {
+                let documented = identity("rust-documented-dependency", &[
+                    module.as_str(),
+                    name,
+                ]);
+                self.put_type(&documented, "RustDependency").await?;
+                self.put(
+                    &module,
+                    "rustDocumentedDependency",
+                    documented.clone(),
+                )
+                .await?;
+                self.put(&documented, "rustDependencyName", text(name))
+                    .await?;
+                self.put(
+                    &documented,
+                    "rustDependencyDocumentation",
+                    NamedNode::new(url.as_str())?,
+                )
+                .await?;
+            }
         }
         self.put(&module, "sourceLine", Literal::from(1u32)).await?;
         let mut pending = vec![ModuleFile {

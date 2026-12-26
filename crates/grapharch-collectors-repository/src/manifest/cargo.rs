@@ -1,5 +1,6 @@
 //! `Cargo.toml`, including workspace members and inherited fields.
 use {
+    super::cargo_lock::CargoLock,
     anyhow::{Context, Result, ensure},
     grapharch_core::repository::package::{
         CodePackage,
@@ -13,8 +14,8 @@ use {
         web_url,
         words,
     },
-    serde::{Deserialize, de::IgnoredAny},
-    std::collections::{BTreeMap, BTreeSet},
+    serde::Deserialize,
+    std::collections::BTreeMap,
 };
 
 /// A field written directly or as `field.workspace = true`.
@@ -87,6 +88,8 @@ pub(super) struct Workspace {
     pub(super) exclude: Vec<String>,
     #[serde(default)]
     package:            WorkspaceFields,
+    #[serde(default)]
+    dependencies:       BTreeMap<String, Dependency>,
 }
 
 #[derive(Deserialize)]
@@ -95,22 +98,55 @@ struct Target {
     path: Option<String>,
 }
 
-/// The names of the dependencies a manifest declares.
+/// One dependency, as far as it tells which crate it is.
+#[derive(Deserialize, Clone)]
+#[serde(untagged)]
+enum Dependency {
+    /// The version alone.
+    Version(#[allow(dead_code, reason = "tells it from a table")] String),
+    Table {
+        /// The crate, when the manifest gives it another name.
+        package:   Option<String>,
+        #[serde(default)]
+        workspace: bool,
+    },
+}
+
+impl Dependency {
+    /// The crate that `name` stands for in a member of `workspace`.
+    fn package<'a>(
+        &'a self,
+        name: &'a str,
+        workspace: Option<&'a Workspace>,
+    ) -> &'a str {
+        match self {
+            Self::Table { workspace: true, .. } => {
+                match workspace.and_then(|root| root.dependencies.get(name)) {
+                    Some(Self::Table { package: Some(package), .. }) => package,
+                    _ => name,
+                }
+            },
+            Self::Table { package: Some(package), .. } => package,
+            _ => name,
+        }
+    }
+}
+
+/// The dependencies a manifest declares, by the name it gives them.
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "kebab-case")]
 struct Dependencies {
-    dependencies:       BTreeMap<String, IgnoredAny>,
-    dev_dependencies:   BTreeMap<String, IgnoredAny>,
-    build_dependencies: BTreeMap<String, IgnoredAny>,
+    dependencies:       BTreeMap<String, Dependency>,
+    dev_dependencies:   BTreeMap<String, Dependency>,
+    build_dependencies: BTreeMap<String, Dependency>,
 }
 
 impl Dependencies {
-    fn names(&self) -> impl Iterator<Item = String> + '_ {
+    fn all(self) -> impl Iterator<Item = (String, Dependency)> {
         self.dependencies
-            .keys()
-            .chain(self.dev_dependencies.keys())
-            .chain(self.build_dependencies.keys())
-            .map(|name| name.replace('-', "_"))
+            .into_iter()
+            .chain(self.dev_dependencies)
+            .chain(self.build_dependencies)
     }
 }
 
@@ -133,7 +169,7 @@ pub(super) struct CargoManifest {
     pub(super) workspace: Option<Workspace>,
     lib:                  Option<Target>,
     bins:                 Vec<Target>,
-    dependencies:         BTreeSet<String>, // bounded: MAX_RUST_DEPENDENCIES.
+    dependencies:         BTreeMap<String, Dependency>, /* bounded: MAX_RUST_DEPENDENCIES. */
 }
 
 impl CargoManifest {
@@ -147,9 +183,9 @@ impl CargoManifest {
             bins:         manifest.bin,
             dependencies: manifest
                 .target
-                .values()
-                .chain([&manifest.dependencies])
-                .flat_map(Dependencies::names)
+                .into_values()
+                .chain([manifest.dependencies])
+                .flat_map(Dependencies::all)
                 .take(MAX_RUST_DEPENDENCIES)
                 .collect(),
         })
@@ -161,12 +197,13 @@ impl CargoManifest {
         &self,
         manifest: &str,
         root: Option<&Workspace>,
+        lock: &CargoLock,
     ) -> Result<Option<CodePackage>> {
         let Some(package) = &self.package else {
             return Ok(None)
         };
-        let inherited = root
-            .or(self.workspace.as_ref())
+        let workspace = root.or(self.workspace.as_ref());
+        let inherited = workspace
             .map(|workspace| workspace.package.clone())
             .unwrap_or_default();
         let fields = &package.fields;
@@ -182,7 +219,17 @@ impl CargoManifest {
             manifest.to_owned(),
         );
         result.rust_targets = self.targets(package)?;
-        result.rust_dependencies = self.dependencies.clone();
+        result.rust_dependencies = self
+            .dependencies
+            .iter()
+            .map(|(name, dependency)| {
+                let documentation = lock.documentation(
+                    &package.name,
+                    dependency.package(name, workspace),
+                );
+                (name.replace('-', "_"), documentation)
+            })
+            .collect(); // bounded: MAX_RUST_DEPENDENCIES.
         result.version = string(&fields.version, &inherited.version)
             .map(|value| PackageVersion::try_new(&value))
             .transpose()?;
