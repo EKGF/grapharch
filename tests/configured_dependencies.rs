@@ -289,9 +289,9 @@ async fn configured_dependency_budget_and_required_git_revision_are_enforced()
         ("<urn:s> <urn:p> <urn:o> .").as_ref(),
     )
     .await?;
-    // bounded: one over the declared 32-source configuration budget.
+    // bounded: one over the budget of configured collectors.
     let mut definitions = String::new();
-    for index in 0..33 {
+    for index in 0..=grapharch_core::COLLECTOR_USES {
         definitions.push_str(&format!(r#"<urn:deps:project> ga:collector <urn:deps:source:{index}> . <urn:deps:source:{index}> a ga:CollectorUse;ga:collectorType ga:RdfFileCollector;ga:source "terms.ttl" .
 "#));
     }
@@ -306,7 +306,7 @@ async fn configured_dependency_budget_and_required_git_revision_are_enforced()
     .await
     .err()
     .expect("excess source definitions must fail");
-    assert!(format!("{error:#}").contains("32-source"));
+    assert!(format!("{error:#}").contains("64-collector budget"));
     site(root.path(), r#"<urn:deps:project> ga:collector <urn:deps:git> . <urn:deps:git> a ga:CollectorUse;ga:collectorType ga:GitRdfFileCollector;ga:source "https://example.org/repository.git";ga:sourcePath "terms.ttl" ."#).await?;
     let error = website::collect(
         root.path(),
@@ -386,7 +386,7 @@ async fn collector_definition_rejects_literal_and_unknown_iri() -> Result<()> {
         .err()
         .expect("invalid identity accepted");
         assert!(
-            error.to_string().contains("collectorType"),
+            format!("{error:#}").contains("collectorType"),
             "{error:#}"
         );
     }

@@ -13,6 +13,7 @@ pub mod chapter;
 pub mod collection;
 mod collector;
 pub mod collector_kind;
+mod collector_use;
 pub mod content_blocks;
 pub mod dataset;
 pub mod declared_terms;
@@ -103,6 +104,7 @@ pub use {
         UnreadableSource,
         collect_all,
     },
+    collector_use::CollectorUse,
     generated_markdown::{GeneratedMarkdown, GeneratedPage},
     image_asset::ImageAsset,
     limits::{

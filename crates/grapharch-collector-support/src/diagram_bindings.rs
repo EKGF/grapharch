@@ -2,6 +2,7 @@
 use {
     anyhow::{Result, ensure},
     grapharch_core::{
+        CollectorUse,
         collector_kind::CollectorKind,
         dataset::identity,
         view::RevisionView,
@@ -37,21 +38,10 @@ pub async fn bindings(
     project_root: &Path,
     content_root: &Path,
 ) -> Result<Arc<BTreeMap<String, NamedNode>>> {
-    let mut rows = view.objects(&NamedNode::new(project)?, "collector").await?;
-    let mut result = BTreeMap::new(); // bounded: at most 32 explicitly configured collectors.
-    let mut count = 0;
-    while let Some(row) = rows.next().await? {
-        count += 1;
-        ensure!(
-            count <= 32,
-            "configured sources exceed 32-source budget"
-        );
-        let Term::NamedNode(processor) = &row["value"] else {
-            anyhow::bail!("collector must be an IRI");
-        };
-        let kind = CollectorKind::from_node(
-            &view.node(processor, "collectorType").await?,
-        )?;
+    let uses =
+        CollectorUse::configured(view, &NamedNode::new(project)?).await?;
+    let mut result = BTreeMap::new(); // bounded: two renditions per use.
+    for CollectorUse { processor, kind } in &uses {
         if !matches!(
             kind,
             CollectorKind::PlantUmlFile | CollectorKind::FletcherFile
@@ -64,7 +54,7 @@ pub async fn bindings(
             &view.text(processor, "destination").await?,
         )?;
         let mut destinations = vec![destination]; // bounded: two renditions.
-        if kind == CollectorKind::PlantUmlFile &&
+        if *kind == CollectorKind::PlantUmlFile &&
             let Some(Term::Literal(dark)) =
                 view.optional(processor, "darkDestination").await?
         {
