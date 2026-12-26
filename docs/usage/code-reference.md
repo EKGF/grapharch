@@ -100,13 +100,26 @@ Public inherent methods/constants of observed types and trait members have
 canonical pages. An inherent implementation may live in another source module;
 its URL follows the owning type, while its comments retain the implementation's
 lexical scope. Declarations that share the page of their module keep their own
-scope too, and links to them lead to their section of that page. Declarations of
-one name and kind, written for different configurations, count as one item.
-Ambiguous or missing names fail strict builds; lenient builds retain a
-broken-reference diagnostic in `references.nq` and show the label as text.
+scope too, and links to them lead to their section of that page. The comment of a
+module sees the names of the module when it starts with `//!`, and those around
+the module when it starts with `///`, as in rustdoc. Declarations of one name,
+written for different configurations, count as one item.
+
+A name that is not in scope is an `unresolved-reference` error only when nothing
+has the name. Otherwise it is an `item-not-in-scope` warning, which says what to
+write so that rustdoc resolves the link too:
+
+- When exactly one item of the crate, or else of the repository, can be meant,
+  the link leads to it.
+- When there are several, the label is shown as text and the warning names them.
+  The same holds for a type and a function of one name, which rustdoc tells apart
+  only by a prefix such as `enum@`.
+
+The same link in several places of one page is one issue, with their number.
 
 Some links name an item that exists but has no page: one that is not public, a
-macro, a member of a trait implementation, or an item of the standard library or
+macro or what the text of a macro call declares, a name in a module that includes
+generated code, a member of a trait implementation, or an item of the standard library or
 another dependency. Their label is shown as text too, with an
 `undocumented-item-reference` finding of severity `info`, which fails no build. The names of private items are
 not published otherwise: only those that a source comment links to are recorded.

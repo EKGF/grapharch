@@ -62,6 +62,12 @@ ga:CodeReferenceAmbiguous a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "code-reference-ambiguous" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:CodeNamesIncomplete a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Code names incomplete"@en ;
+    rdfs:comment "The repository has more names of items without documentation than GraphArch keeps. A link that names nothing known is then not reported as broken."@en ;
+    skos:notation "code-names-incomplete" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:CodeReferenceCondensed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Code items share pages"@en ;
     rdfs:comment "The code of the repository has more items than the code reference has pages. Declarations are documented on the page of their module."@en ;
@@ -656,6 +662,12 @@ ga:UnknownGrapharchTerm a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "unknown-grapharch-term" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:ItemNotInScope a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Link to an item that is not in scope"@en ;
+    rdfs:comment "A link in a source comment names an item that exists elsewhere, but not where the comment is written, so rustdoc does not resolve it. It is linked when only one item can be meant."@en ;
+    skos:notation "item-not-in-scope" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UndocumentedItemReference a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Link to an undocumented item"@en ;
     rdfs:comment "A link in a source comment or a page names an item of source code that exists but has no page here: it is not public, a macro makes it, or it belongs to another crate. It is shown as text."@en ;
@@ -901,6 +913,7 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:PageAddressClaimed ,
         ga:RawHtmlDropped ,
         ga:UnresolvedNativeReference ,
+        ga:ItemNotInScope ,
         ga:UndocumentedItemReference ,
         ga:UnresolvedReference ,
         ga:UnsupportedMermaidDiagram ;
@@ -928,6 +941,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:ApiUnresolvedRouter ,
         ga:CodePageTooLarge ,
         ga:CodeReferenceAmbiguous ,
+        ga:CodeNamesIncomplete ,
         ga:CodeReferenceCondensed ,
         ga:CodeReferenceIncomplete ,
         ga:CodeSourceUnreadable ,

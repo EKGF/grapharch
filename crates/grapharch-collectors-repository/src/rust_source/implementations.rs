@@ -77,6 +77,7 @@ impl Scan<'_> {
             }
             let id = NamedNode::new(owner.id)?;
             self.members(
+                &pending.root,
                 &id,
                 &pending.file,
                 &owner.name,

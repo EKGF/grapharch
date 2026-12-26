@@ -1,5 +1,6 @@
 //! Resolve Rustdoc names against selected Code pages and retained lexical
 //! imports.
+mod nearby;
 mod read;
 use {
     super::{
@@ -28,6 +29,10 @@ pub(super) struct Index {
     /// The files that crates include as their documentation.
     included: BTreeSet<String>, // bounded: the files the collector reads.
     roots:    Vec<Root>,
+    /// The scopes that only the tests of a crate have.
+    tests:    BTreeSet<(String, String)>, // bounded: the entries of Symbols.
+    /// The crates of which not every name is known.
+    partial:  BTreeSet<String>, // bounded: collected crate roots.
     bytes:    usize,
     count:    usize,
     imports:  usize,
@@ -43,7 +48,7 @@ struct Root {
     directory: String,
     kind:      String,
 }
-use grapharch_core::rustdoc::scope::{Context, Resolution};
+use grapharch_core::rustdoc::scope::{Context, Resolution, Target};
 impl Index {
     pub(super) fn enabled(&self, page: &Page) -> bool {
         self.pages.contains_key(page.id.as_str()) ||
@@ -109,7 +114,7 @@ impl Index {
         {
             return true
         }
-        let names = self.names(written.path(), page);
+        let names = self.names(written, page);
         match written {
             Written::Shortcut(_) => names,
             Written::Destination(path) => {
@@ -120,13 +125,22 @@ impl Index {
         }
     }
 
-    /// Whether `reference` names anything on `page`.
-    fn names(&self, reference: &str, page: &Page) -> bool {
+    /// Whether `written` names one thing on `page`, or can only mean one.
+    ///
+    /// A plain word in brackets is too often prose to look further than the
+    /// items of the crate itself.
+    fn names(&self, written: Written<'_>, page: &Page) -> bool {
+        let deliberate =
+            written.is_certain() || matches!(written, Written::Destination(_));
         self.context(page).is_some_and(|context| {
-            !matches!(
-                self.names.resolve(reference, &context),
-                Ok(Resolution::Missing)
-            )
+            match self.names.resolve(written.path(), &context) {
+                Ok(Resolution::Item(_)) => true,
+                Ok(Resolution::Missing) => {
+                    deliberate && self.is_near(written.path(), &context)
+                },
+                Ok(Resolution::Ambiguous(_)) => false,
+                _ => deliberate,
+            }
         })
     }
 
@@ -172,29 +186,17 @@ impl Index {
         };
         match self.names.resolve(reference, &context) {
             Ok(Resolution::Item(target)) => {
-                let Some((place, target)) =
-                    self.places.get(&target.id).and_then(|place| {
-                        Some((place, catalog.pages.get(&place.page)?))
-                    })
-                else {
-                    return Classification::broken(format!(
-                        "Rustdoc target is outside this publication: \
-                         {reference}"
-                    ));
-                };
-                let anchor =
-                    place.anchor.as_ref().map(|anchor| format!("#{anchor}"));
-                let href = if target.id == page.id {
-                    anchor.unwrap_or_else(|| "#".into())
-                } else {
-                    format!(
-                        "{}{}{}",
-                        "../".repeat(page.route.matches('/').count()),
-                        target.route,
-                        anchor.unwrap_or_default()
-                    )
-                };
-                Classification::new(ReferenceKind::Page, href)
+                match self.href(&target, page, catalog) {
+                    Some(href) => {
+                        Classification::new(ReferenceKind::Page, href)
+                    },
+                    None => {
+                        Classification::broken(format!(
+                            "Rustdoc target is outside this publication: \
+                             {reference}"
+                        ))
+                    },
+                }
             },
             Ok(Resolution::Undocumented(_)) => {
                 Classification::undocumented(format!(
@@ -210,13 +212,45 @@ impl Index {
                     context.scope
                 ))
             },
-            Ok(Resolution::Missing) => {
-                Classification::broken(format!(
-                    "unresolved Rustdoc reference {reference} in {}",
-                    context.scope
+            Ok(Resolution::Ambiguous(targets)) => {
+                nearby::ambiguous(reference, &context.scope, &targets)
+            },
+            Ok(Resolution::Unsettled) => {
+                Classification::undocumented(format!(
+                    "{reference} in {} is not looked up completely: it leads \
+                     to more than {} imports",
+                    context.scope,
+                    grapharch_core::rustdoc::scope::Symbols::EXPANSIONS
                 ))
+            },
+            Ok(Resolution::Missing) => {
+                self.missing(reference, &context, page, catalog)
             },
             Err(error) => Classification::broken(error.to_string()),
         }
+    }
+
+    /// The address of the item `target` from `page`, if it is documented.
+    fn href(
+        &self,
+        target: &Target,
+        page: &Page,
+        catalog: &Catalog,
+    ) -> Option<String> {
+        let place = self.places.get(&target.id)?;
+        let target = catalog.pages.get(&place.page)?;
+        let anchor = place.anchor.as_ref().map(|anchor| format!("#{anchor}"));
+        Some(
+            if target.id == page.id {
+                anchor.unwrap_or_else(|| "#".into())
+            } else {
+                format!(
+                    "{}{}{}",
+                    "../".repeat(page.route.matches('/').count()),
+                    target.route,
+                    anchor.unwrap_or_default()
+                )
+            },
+        )
     }
 }

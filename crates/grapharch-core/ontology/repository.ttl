@@ -436,6 +436,12 @@ ga:UndocumentedItemLink a owl:NamedIndividual , ga:ReferenceKind ;
     skos:definition "An item of source code that exists but has no page in this publication, because it is not public, is made by a macro or belongs to another crate; it renders as text and is reported as an undocumented-item-reference quality issue."@en ;
     dct:description "An item of source code that exists but has no page in this publication, because it is not public, is made by a macro or belongs to another crate; it renders as text and is reported as an undocumented-item-reference quality issue."@en .
 
+ga:OutOfScopeItemLink a owl:NamedIndividual , ga:ReferenceKind ;
+    rdfs:label "Item not in scope"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An item of source code that is not in scope where the link is written, so that rustdoc does not resolve it. It is linked when only one item can be meant and otherwise renders as text; either way it is reported as an item-not-in-scope quality issue."@en ;
+    dct:description "An item of source code that is not in scope where the link is written, so that rustdoc does not resolve it. It is linked when only one item can be meant and otherwise renders as text; either way it is reported as an item-not-in-scope quality issue."@en .
+
 ga:BrokenLink a owl:NamedIndividual , ga:ReferenceKind ;
     rdfs:label "Broken"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
@@ -1017,9 +1023,10 @@ ga:rustImportPath a owl:DatatypeProperty ;
 ga:rustDocScope a owl:DatatypeProperty ;
     rdfs:label "Rust documentation scope"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
-    dct:description "The lexical module where a declaration's documentation was written, including an inherent implementation in another module."@en ;
-    rdfs:domain ga:RustDeclaration ; rdfs:range xsd:string .
+    skos:definition "The lexical module where a declaration's documentation was written, including an inherent implementation in another module, or the parent of a module whose comment starts before its body."@en ;
+    dct:description "The lexical module where a declaration's documentation was written, including an inherent implementation in another module, or the parent of a module whose comment starts before its body."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustDeclaration ga:RustModule ) ] ;
+    rdfs:range xsd:string .
 
 ga:rustDocInclude a owl:DatatypeProperty ;
     rdfs:label "Rust documentation include"@en ;
@@ -1027,6 +1034,27 @@ ga:rustDocInclude a owl:DatatypeProperty ;
     skos:definition "The path, within the repository, of a file whose text a Rust source file includes as its documentation. Rustdoc reads links in such a file as it reads those in a source comment."@en ;
     dct:description "The path, within the repository, of a file whose text a Rust source file includes as its documentation. Rustdoc reads links in such a file as it reads those in a source comment."@en ;
     rdfs:domain ga:RustSourceFile ; rdfs:range xsd:string .
+
+ga:rustAliasOf a owl:DatatypeProperty ;
+    rdfs:label "Rust alias of"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The path of the type that a Rust type alias stands for, as its declaration writes it, without generic arguments."@en ;
+    dct:description "The path of the type that a Rust type alias stands for, as its declaration writes it, without generic arguments."@en ;
+    rdfs:domain ga:RustDeclaration ; rdfs:range xsd:string .
+
+ga:rustNamesIncomplete a owl:DatatypeProperty ;
+    rdfs:label "Rust names incomplete"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Whether a Rust crate has more names of items without documentation than are kept, so that a link to an unknown name is not known to be wrong."@en ;
+    dct:description "Whether a Rust crate has more names of items without documentation than are kept, so that a link to an unknown name is not known to be wrong."@en ;
+    rdfs:domain ga:RustModule ; rdfs:range xsd:boolean .
+
+ga:rustIncludesCode a owl:DatatypeProperty ;
+    rdfs:label "Rust module includes code"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Whether a Rust module includes code from elsewhere that is not read, such as what a build script writes, so that a link to an unknown name in it is not known to be wrong."@en ;
+    dct:description "Whether a Rust module includes code from elsewhere that is not read, such as what a build script writes, so that a link to an unknown name in it is not known to be wrong."@en ;
+    rdfs:domain ga:RustModule ; rdfs:range xsd:boolean .
 
 ga:rustDependency a owl:DatatypeProperty ;
     rdfs:label "Rust dependency"@en ;

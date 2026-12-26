@@ -65,6 +65,10 @@ pub enum ReferenceKind {
     /// An item of source code that exists but has no page in this
     /// publication, and why.
     Undocumented(String),
+    /// An item of source code that is not in scope where the reference is
+    /// written, and what to write instead. It is linked when only one item
+    /// can be meant.
+    OutOfScope(String),
     /// A reference that resolves to nothing.
     Broken(String),
 }
@@ -89,6 +93,7 @@ impl ReferenceKind {
             },
             Self::External => "ExternalLink",
             Self::Undocumented(_) => "UndocumentedItemLink",
+            Self::OutOfScope(_) => "OutOfScopeItemLink",
             Self::Broken(_) => "BrokenLink",
         }
     }
@@ -119,6 +124,18 @@ impl Classification {
         }
     }
 
+    /// A reference to an item that is not in scope, for this `reason`, with
+    /// the page of the only one it can mean.
+    pub fn out_of_scope(
+        reason: impl Into<String>,
+        href: Option<String>,
+    ) -> Self {
+        Self {
+            kind: ReferenceKind::OutOfScope(reason.into()),
+            href,
+        }
+    }
+
     pub fn broken(reason: impl Into<String>) -> Self {
         Self {
             kind: ReferenceKind::Broken(reason.into()),
@@ -139,6 +156,15 @@ impl Classification {
                     format!("{reason}; the link is rendered as text"),
                     "Write the name as code rather than as a link, or link to \
                      an item that has a page",
+                )
+            },
+            ReferenceKind::OutOfScope(reason) => {
+                (
+                    Severity::Warning,
+                    "item-not-in-scope",
+                    reason.clone(),
+                    "Write the whole path of the item, or import it where the \
+                     comment is",
                 )
             },
             ReferenceKind::Broken(reason) => {
@@ -165,6 +191,10 @@ impl Classification {
             },
             _ => return None,
         };
+        // The item that has the comment is told by the message.
+        let original = original
+            .split_once("?scope=")
+            .map_or(original, |(reference, _)| reference);
         Some(
             Diagnostic::new(severity, code, message, original)
                 .at(SourceLocation::file(source))

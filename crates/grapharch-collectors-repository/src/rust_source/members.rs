@@ -16,8 +16,10 @@ impl Scan<'_> {
         Ok(())
     }
 
+    /// Observe the members of `item`, which is `owner` in the crate `root`.
     pub(super) async fn members(
         &mut self,
+        root: &str,
         owner: &NamedNode,
         file: &NamedNode,
         namespace: &str,
@@ -37,6 +39,12 @@ impl Scan<'_> {
                 &member.line.to_string(),
                 &member.column.to_string(),
             ]);
+            self.names.symbol(
+                root.to_owned(),
+                name.clone(),
+                member.kind.into(),
+                id.as_str().into(),
+            )?;
             self.item(owner, &id, file, &name, member, false).await?;
             self.put(&id, "rustDocScope", text(scope)).await?;
             for condition in &item.conditions {

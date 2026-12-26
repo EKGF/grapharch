@@ -2,13 +2,15 @@
 //! before the collector performs asynchronous I/O.
 mod associated;
 mod imports;
+mod macros;
 mod undocumented;
 pub(super) use undocumented::Undocumented;
 use {
     anyhow::{Result, ensure},
     quote::ToTokens,
-    std::path::PathBuf,
+    std::{collections::BTreeSet, path::PathBuf},
     syn::{
+        AttrStyle,
         Attribute,
         Expr,
         Item,
@@ -32,16 +34,22 @@ pub(super) struct Syntax {
 }
 
 pub(super) struct ItemFact {
-    pub(super) name:       String,
-    pub(super) kind:       &'static str,
-    pub(super) line:       u32,
-    pub(super) column:     u32,
-    pub(super) visibility: String,
-    pub(super) doc:        String,
-    pub(super) conditions: Vec<String>, // bounded by the input file size.
-    pub(super) signature:  String,
-    pub(super) module:     Option<ModuleContent>,
-    pub(super) members:    Vec<ItemFact>, // bounded by the parsed source file.
+    pub(super) name:        String,
+    pub(super) kind:        &'static str,
+    pub(super) line:        u32,
+    pub(super) column:      u32,
+    pub(super) visibility:  String,
+    pub(super) doc:         String,
+    /// Whether the comment starts before the item and not in its body, so
+    /// that it sees the names around the item.
+    pub(super) doc_outside: bool,
+    pub(super) conditions:  Vec<String>, // bounded by the input file size.
+    pub(super) signature:   String,
+    /// The path a type alias stands for, as written.
+    pub(super) alias_of:    Option<String>,
+    pub(super) module:      Option<ModuleContent>,
+    pub(super) members:     Vec<ItemFact>, /* bounded by the parsed source
+                                            * file. */
 }
 
 pub(super) enum ModuleContent {
@@ -85,6 +93,10 @@ impl ItemFact {
                 other => other.to_token_stream().to_string(),
             },
             doc: docs(attrs),
+            doc_outside: attrs
+                .iter()
+                .find(|attr| attr.path().is_ident("doc"))
+                .is_some_and(|attr| matches!(attr.style, AttrStyle::Outer)),
             conditions: attrs
                 .iter()
                 .filter(|attr| {
@@ -94,6 +106,7 @@ impl ItemFact {
                 .map(|attr| attr.meta.to_token_stream().to_string())
                 .collect(),
             signature,
+            alias_of: None,
             module: None,
             members: Vec::new(),
         }
@@ -104,9 +117,9 @@ impl ItemFact {
     /// Whether the item exists only in the tests of its crate, which no
     /// documentation can name.
     pub(super) fn is_test(&self) -> bool {
-        self.conditions.iter().any(|condition| {
-            condition.split_whitespace().collect::<String>() == "cfg(test)"
-        })
+        self.conditions
+            .iter()
+            .any(|condition| grapharch_core::rustdoc::is_test_only(condition))
     }
 
     /// The text this item holds, with that of its members.
@@ -248,15 +261,36 @@ fn declaration(item: &Item) -> Option<ItemFact> {
         _ => return None,
     };
     matches!(visibility, Visibility::Public(_)).then(|| {
-        ItemFact::new(
+        let mut fact = ItemFact::new(
             name.unraw().to_string(),
             kind,
             name,
             visibility,
             attrs,
             signature,
-        )
+        );
+        if let Item::Type(alias) = item {
+            fact.alias_of = type_path(&alias.ty);
+        }
+        fact
     })
+}
+
+/// The path of the type `of`, without its generic arguments, when it has
+/// one.
+fn type_path(of: &syn::Type) -> Option<String> {
+    let syn::Type::Path(of) = of else { return None };
+    if of.qself.is_some() {
+        return None
+    }
+    Some(
+        of.path
+            .segments
+            .iter()
+            .map(|segment| segment.ident.unraw().to_string())
+            .collect::<Vec<_>>() // bounded by the parsed type.
+            .join("::"),
+    )
 }
 
 fn type_signature(

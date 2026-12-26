@@ -16,6 +16,15 @@ struct Item {
     name:      String,
     kind:      String,
     doc_scope: Option<String>,
+    alias_of:  Option<String>,
+}
+impl Item {
+    fn is_module(&self) -> bool {
+        matches!(
+            self.kind.as_str(),
+            "module" | "library" | "binary" | "example" | "test" | "benchmark"
+        )
+    }
 }
 /// A page that documents an item.
 struct Page {
@@ -86,19 +95,37 @@ impl Index {
         let items = Self::items(plan).await?;
         let pages = Self::documented(plan, catalog).await?;
         let imports = Self::imports(plan).await?;
+        let tests = Self::tests(plan).await?;
+        let including = Self::including(plan).await?;
         let tree = ModuleTree::read(&plan.source).await?;
         let roots: Vec<NamedNode> =
             index.roots.iter().map(|root| root.id.clone()).collect(); // bounded: collected crate roots.
         for root in &roots {
             // bounded: the memberships of the tree.
             let mut seen = HashSet::new();
+            // bounded: the memberships of the tree.
+            let mut in_tests = HashSet::new();
             for member in tree.walk(root) {
+                // A walk gives every owner before what it holds.
+                if tests.contains(member.item) ||
+                    member
+                        .owner
+                        .is_some_and(|owner| in_tests.contains(owner))
+                {
+                    in_tests.insert(member.item);
+                }
                 if !seen.insert(member.item) {
                     continue
                 }
                 let Some(item) = items.get(member.item) else {
                     continue
                 };
+                if in_tests.contains(member.item) && item.is_module() {
+                    index.tests.insert((root.to_string(), item.name.clone()));
+                }
+                if including.contains(member.item) {
+                    index.names.includes(&root.to_string(), &item.name);
+                }
                 for page in pages.get(member.item).into_iter().flatten() {
                     index.item(
                         &root.to_string(),
@@ -115,6 +142,7 @@ impl Index {
         }
         index.undocumented(plan).await?;
         index.included(plan).await?;
+        index.partial(plan).await?;
         Ok(index)
     }
 
@@ -140,6 +168,64 @@ impl Index {
                     self.names.undocumented(&root, &name);
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// The items that only the tests of their crate have.
+    async fn tests(plan: &Plan) -> Result<HashSet<NamedNode>> {
+        let pattern = plan.source.pattern(
+            &format!("?item {} ?condition", term("rustCondition")),
+            0,
+        );
+        let mut rows = plan
+            .dataset
+            .select(format!(
+                "SELECT ?item ?condition WHERE {{ {pattern} }}"
+            ))
+            .await?;
+        let mut tests = HashSet::new(); // bounded: the items the collector admits.
+        while let Some(row) = rows.next().await? {
+            if grapharch_core::rustdoc::is_test_only(&literal(
+                &row,
+                "condition",
+            )?) {
+                tests.insert(node(&row, "item")?);
+            }
+        }
+        Ok(tests)
+    }
+
+    /// The modules of which not all code is read.
+    async fn including(plan: &Plan) -> Result<HashSet<NamedNode>> {
+        let mut including = HashSet::new(); // bounded: the items the collector admits.
+        for property in ["rustIncludesCode", "rustModuleStatus"] {
+            let pattern = plan
+                .source
+                .pattern(&format!("?item {} ?noted", term(property)), 0);
+            let mut rows = plan
+                .dataset
+                .select(format!("SELECT ?item WHERE {{ {pattern} }}"))
+                .await?;
+            while let Some(row) = rows.next().await? {
+                including.insert(node(&row, "item")?);
+            }
+        }
+        Ok(including)
+    }
+
+    /// Read of which crates not every name is stated.
+    async fn partial(&mut self, plan: &Plan) -> Result<()> {
+        let pattern = plan.source.pattern(
+            &format!("?root {} ?partial", term("rustNamesIncomplete")),
+            0,
+        );
+        let mut rows = plan
+            .dataset
+            .select(format!("SELECT ?root WHERE {{ {pattern} }}"))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            self.partial.insert(node(&row, "root")?.to_string());
         }
         Ok(())
     }
@@ -186,10 +272,7 @@ impl Index {
                 page.id.as_str().len() * 2 +
                 id.as_str().len() * 3,
         )?;
-        let module = matches!(
-            kind.as_str(),
-            "module" | "library" | "binary" | "example" | "test" | "benchmark"
-        );
+        let module = item.is_module();
         let owner = name
             .rsplit_once("::")
             .map(|(p, _)| p.to_owned())
@@ -238,6 +321,9 @@ impl Index {
             Place { page: page.id.as_str().into(), anchor: None }
         };
         self.places.insert(id.as_str().into(), place);
+        if let Some(path) = &item.alias_of {
+            self.names.alias(&root, &name, path)?;
+        }
         self.names.symbol(root, name, kind, id.as_str().into())
     }
 
@@ -277,11 +363,15 @@ impl Index {
             &format!("?item {} ?docScope", term("rustDocScope")),
             0,
         );
+        let alias = Dataset::logical_optional(
+            &format!("?item {} ?aliasOf", term("rustAliasOf")),
+            1,
+        );
         let mut rows = plan
             .dataset
             .select(format!(
-                "SELECT ?item ?name ?kind ?docScope WHERE {{ {pattern} \
-                 {scope} }}"
+                "SELECT ?item ?name ?kind ?docScope ?aliasOf WHERE {{ \
+                 {pattern} {scope} {alias} }}"
             ))
             .await?;
         let mut items = HashMap::new(); // bounded: the items the collector admits.
@@ -289,10 +379,8 @@ impl Index {
             items.insert(node(&row, "item")?, Item {
                 name:      literal(&row, "name")?,
                 kind:      literal(&row, "kind")?,
-                doc_scope: match row.get("docScope") {
-                    Some(_) => Some(literal(&row, "docScope")?),
-                    None => None,
-                },
+                doc_scope: optional(&row, "docScope")?,
+                alias_of:  optional(&row, "aliasOf")?,
             });
         }
         Ok(items)
@@ -386,6 +474,12 @@ fn node(
         Term::NamedNode(value) => Ok(value.clone()),
         _ => anyhow::bail!("Rustdoc metadata requires IRI {name}"),
     }
+}
+fn optional(
+    row: &oxigraph::sparql::QuerySolution,
+    name: &str,
+) -> Result<Option<String>> {
+    row.get(name).map(|_| literal(row, name)).transpose()
 }
 fn literal(
     row: &oxigraph::sparql::QuerySolution,

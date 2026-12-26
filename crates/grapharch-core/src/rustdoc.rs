@@ -98,6 +98,36 @@ impl<'a> Written<'a> {
     pub fn is_path(self) -> bool { Path::parse(self.path()).is_some() }
 }
 
+/// Whether the `#[cfg]` predicate `condition` holds only in the tests of a
+/// crate, which rustdoc does not read.
+pub fn is_test_only(condition: &str) -> bool {
+    let condition: String = condition.split_whitespace().collect();
+    let mut open = vec![condition.as_str()]; // bounded: one attribute.
+    while let Some(condition) = open.pop() {
+        if condition == "test" {
+            return true
+        }
+        for call in ["cfg", "all"] {
+            if let Some(inner) = condition
+                .strip_prefix(call)
+                .and_then(|rest| rest.strip_prefix('('))
+                .and_then(|rest| rest.strip_suffix(')'))
+            {
+                let mut depth = 0;
+                open.extend(inner.split(|c| {
+                    match c {
+                        '(' => depth += 1,
+                        ')' => depth -= 1,
+                        _ => {},
+                    }
+                    c == ',' && depth == 0
+                }));
+            }
+        }
+    }
+    false
+}
+
 /// The events of `body`, a page on which `links` tells what links to a Rust
 /// item, or none for a page outside every crate.
 pub fn events(
@@ -135,8 +165,8 @@ pub fn events(
     .collect() // bounded: one caller-capped Markdown fragment.
 }
 
-/// The last name of every item path that the source comment `text` links to.
-pub fn linked_names(text: &str) -> Vec<String> {
+/// Every item path that the source comment `text` links to.
+pub fn linked_paths(text: &str) -> Vec<String> {
     if !text.contains('[') {
         return Vec::new()
     }
@@ -153,8 +183,7 @@ pub fn linked_names(text: &str) -> Vec<String> {
         let Event::Start(Tag::Link { dest_url, .. }) = event else {
             return None
         };
-        let path = Path::parse(&dest_url)?;
-        path.name.rsplit("::").next().map(str::to_owned)
+        Path::parse(&dest_url).map(|path| path.name)
     })
     .collect() // bounded: one capped source comment.
 }
@@ -257,4 +286,26 @@ fn inert(text: &str) -> String {
         .replace('}', "&#125;")
         .replace(':', "&#58;");
     format!("{leading}{text_body}{trailing}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_test_only;
+
+    #[test]
+    fn a_condition_is_for_tests_when_nothing_else_meets_it() {
+        for (condition, expected) in [
+            ("cfg (test)", true),
+            ("cfg (all (test , unix))", true),
+            (
+                "cfg (all (unix , all (feature = \"tide\" , test)))",
+                true,
+            ),
+            ("cfg (any (test , feature = \"tide\"))", false),
+            ("cfg (not (test))", false),
+            ("cfg (unix)", false),
+        ] {
+            assert_eq!(is_test_only(condition), expected, "{condition}");
+        }
+    }
 }

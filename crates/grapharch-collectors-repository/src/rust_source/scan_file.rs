@@ -83,7 +83,12 @@ impl Scan<'_> {
         }
 
         if !input.test {
-            self.defer_undocumented(&input.namespace, syntax.undocumented);
+            self.defer_undocumented(
+                &input.module,
+                &input.namespace,
+                syntax.undocumented,
+            )
+            .await?;
         }
         let mut frames = vec![Frame {
             test: input.test,
@@ -142,8 +147,11 @@ impl Scan<'_> {
                     anyhow::anyhow!("Rust declaration has no crate target")
                 })?
                 .clone();
+            if let Some(path) = &item.alias_of {
+                self.names.alias(&root, &namespace, path)?;
+            }
             self.names.symbol(
-                root,
+                root.clone(),
                 namespace.clone(),
                 item.kind.into(),
                 declared.as_str().into(),
@@ -159,7 +167,12 @@ impl Scan<'_> {
                 module.is_some(),
             )
             .await?;
+            if module.is_some() && item.doc_outside {
+                self.put(&declared, "rustDocScope", text(&frame.namespace))
+                    .await?;
+            }
             self.members(
+                &root,
                 &declared,
                 &file,
                 &namespace,
@@ -173,7 +186,12 @@ impl Scan<'_> {
                 Some(ModuleContent::Inline { path, items, undocumented }) => {
                     let paths = frame.paths.inline(&item.name, path.as_deref());
                     if !test {
-                        self.defer_undocumented(&namespace, undocumented);
+                        self.defer_undocumented(
+                            &declared,
+                            &namespace,
+                            undocumented,
+                        )
+                        .await?;
                     }
                     frames.push(Frame {
                         test,

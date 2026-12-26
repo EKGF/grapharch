@@ -103,7 +103,7 @@ fn decide(
         return Ok(None);
     };
     if let Some(issue) = classification.issue(original, &page.source) {
-        catalog.issues.report(issue)?;
+        catalog.issues.report_link(issue, original)?;
     }
     Ok(Some(classification))
 }
