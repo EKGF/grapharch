@@ -7,7 +7,9 @@
 # records the commit each build resolves.
 <urn:grapharch:showcase:ekgf> a ga:Showcase ;
     ga:gitRepository "https://github.com/EKGF/ekg-ontologies.git" ;
-    ga:gitRef "HEAD" .
+    # The figure paths from the repository root, which this version needs. Back
+    # to HEAD when https://github.com/EKGF/ekg-ontologies/pull/66 is merged.
+    ga:gitRef "5857efb6df67d06f0cba1b6091a75e31c1198b4e" .
 
 # Provenance of the offline acceptance corpus in sources/, copied from a working
 # tree based on this revision; it is not described as identical to it.
