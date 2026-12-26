@@ -146,16 +146,8 @@ The template contains no project-specific repository URL.
 
 ## Inspect the documentation graph
 
-Import the exported dataset into an empty store:
-
-```sh
-cargo run -- publication import \
-  --store output/docs-store \
-  --input docs/.grapharch/output/documentation.nq
-```
-
-Save a query such as this to a `.rq` file, then pass it to
-`publication query --store output/docs-store --query your-query.rq`:
+Save a query such as this to a `.rq` file, then run
+`cargo run -- query your-query.rq docs/.grapharch/output/documentation.nq`:
 
 ```sparql
 PREFIX ga: <https://ekgf.org/ontology/grapharch#>

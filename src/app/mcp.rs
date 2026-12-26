@@ -1,7 +1,10 @@
-//! A local read-only MCP projection of one retained publication snapshot.
+//! `grapharch mcp`: a local read-only MCP projection of the documentation
+//! graph of one build.
 
 use {
-    anyhow::{Result, ensure},
+    super::build_graph::BuildGraph,
+    anyhow::Result,
+    clap::Args,
     grapharch_core::{
         dataset::Dataset,
         namespace::{RDF_TYPE, term},
@@ -30,7 +33,6 @@ use {
             {self},
         },
         future::Future,
-        path::PathBuf,
         pin::Pin,
     },
 };
@@ -38,45 +40,35 @@ use {
 const MAX_RESULTS: usize = 32;
 const MAX_VALUE_BYTES: usize = 2048;
 
-// Keep the RMCP initialization state out of the shared publication dispatcher.
-pub fn serve(
-    store: PathBuf,
-    snapshot: &str,
-) -> Pin<Box<impl Future<Output = Result<()>> + '_>> {
-    Box::pin(serve_snapshot(store, snapshot))
+/// The graph that an MCP client inspects.
+#[derive(Args)]
+pub struct McpRequest {
+    #[command(flatten)]
+    pub graph: BuildGraph,
 }
 
-async fn serve_snapshot(store: PathBuf, snapshot: &str) -> Result<()> {
-    ensure!(
-        async_fs_io::try_exists(store.join("CURRENT")).await?,
-        "MCP requires an existing store"
-    );
-    let snapshot = NamedNode::new(snapshot)?;
-    ensure!(
-        snapshot.as_str().starts_with("urn:grapharch:snapshot:"),
-        "expected a GraphArch snapshot IRI"
-    );
-    let dataset = Dataset::open(store).await?;
-    let mut check = dataset
-        .select(format!(
-            "SELECT ?owner WHERE {{ GRAPH {snapshot} {{ ?owner {} ?version }} \
-             }} LIMIT 1",
-            term("head")
-        ))
-        .await?;
-    ensure!(
-        check.next().await?.is_some(),
-        "snapshot is missing or empty"
-    );
-    let service = SnapshotServer {
-        dataset,
-        snapshot,
-        tool_router: SnapshotServer::tool_router(),
+impl McpRequest {
+    /// Serve until the client disconnects.
+    // Keep the RMCP initialization state out of the command dispatcher.
+    pub fn serve(&self) -> Pin<Box<impl Future<Output = Result<()>> + '_>> {
+        Box::pin(self.serve_graph())
     }
-    .serve(stdio())
-    .await?;
-    service.waiting().await?;
-    Ok(())
+
+    async fn serve_graph(&self) -> Result<()> {
+        let dataset = self.graph.open().await?;
+        // The build's facts are its current contributions; the graph also
+        // holds the earlier snapshots that its stages read.
+        let snapshot = dataset.snapshot().await?;
+        let service = SnapshotServer {
+            dataset,
+            snapshot,
+            tool_router: SnapshotServer::tool_router(),
+        }
+        .serve(stdio())
+        .await?;
+        service.waiting().await?;
+        Ok(())
+    }
 }
 
 #[derive(Clone)]
@@ -258,7 +250,10 @@ fn preview(value: &Term) -> (String, bool) {
 mod tests {
     #[test]
     fn mcp_dispatch_keeps_server_initialization_out_of_its_future() {
-        let dispatch = super::serve("unused".into(), "urn:unused");
+        let request = super::McpRequest {
+            graph: crate::app::build_graph::BuildGraph { graph: None },
+        };
+        let dispatch = request.serve();
         let size = std::mem::size_of_val(&dispatch);
         let pointer_size = std::mem::size_of::<usize>();
         assert!(

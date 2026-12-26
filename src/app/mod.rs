@@ -1,15 +1,17 @@
 //! The application: builds, galleries, showcases, hosting and the MCP server,
 //! which orchestrate the stages.
 
+pub mod build_graph;
 pub(crate) mod build_output;
 pub(crate) mod gallery;
 pub(crate) mod graph_placement;
 pub mod hosting;
-pub(crate) mod mcp;
+pub mod mcp;
 pub mod ontology_family;
 pub(crate) mod ontology_specification;
 pub(crate) mod own_ontology;
 pub(crate) mod project_directory;
+pub mod query;
 pub mod quick_build;
 pub mod revision_build;
 pub mod serve;

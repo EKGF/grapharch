@@ -13,6 +13,17 @@ pub enum Commands {
         #[command(flatten)]
         request: Box<crate::app::serve::ServeRequest>,
     },
+    /// Ask the documentation graph of a build a SPARQL SELECT query.
+    Query {
+        #[command(flatten)]
+        request: crate::app::query::QueryRequest,
+    },
+    /// Serve the documentation graph of a build to an MCP client over
+    /// standard input and output, read-only.
+    Mcp {
+        #[command(flatten)]
+        request: crate::app::mcp::McpRequest,
+    },
     /// Operate on the shared RDF documentation dataset.
     Publication {
         #[command(subcommand)]
