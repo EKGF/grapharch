@@ -335,3 +335,78 @@ async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
     );
     Ok(())
 }
+
+/// Build `source` into `output`, which may hold an earlier build.
+async fn build_into(
+    source: &std::path::Path,
+    output: &std::path::Path,
+) -> Result<std::process::Output> {
+    Ok(
+        tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+            .args(["build", "--offline", "--output"])
+            .arg(output)
+            .arg(source)
+            .output()
+            .await?,
+    )
+}
+
+#[tokio::test]
+async fn a_website_with_specifications_can_be_built_again() -> Result<()> {
+    let (root, source) = prepare("specs-single")?;
+    let output = root.path().join("output");
+    for attempt in ["first", "second"] {
+        let result = build_into(&source, &output).await?;
+        assert!(
+            result.status.success(),
+            "{attempt} build: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    // What GraphArch did not write is still protected.
+    let notes = output.join("site/spec/notes.txt");
+    std::fs::write(&notes, "mine")?;
+    let result = build_into(&source, &output).await?;
+    assert!(
+        !result.status.success(),
+        "the added file would be lost"
+    );
+    assert!(notes.is_file());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_removed_version_leaves_the_output() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    let output = root.path().join("output");
+    git(&source, &["init", "-q", "-b", "main"]).await?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &["commit", "-q", "-m", "release"]).await?;
+    git(&source, &["tag", "v1"]).await?;
+    let removed = ["spec/finance/v1", "pdf/finance-v1.pdf"];
+    let result = build_into(&source, &output).await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    for path in removed {
+        assert!(output.join("site").join(path).exists(), "{path}");
+    }
+    let overlay = source.join(".grapharch/project.ttl");
+    let declared = std::fs::read_to_string(&overlay)?;
+    let without = declared.replace("<urn:test:release>, ", "");
+    assert_ne!(declared, without);
+    std::fs::write(&overlay, without)?;
+    let result = build_into(&source, &output).await?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    for path in removed {
+        assert!(!output.join("site").join(path).exists(), "{path}");
+    }
+    assert!(output.join("site/spec/finance/main/index.html").is_file());
+    Ok(())
+}

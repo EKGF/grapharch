@@ -1,5 +1,9 @@
 //! A promoted generation and the outcome of one publication request.
-use {crate::model::PublicationManifest, anyhow::Result, std::path::PathBuf};
+use {
+    crate::model::PublicationManifest,
+    anyhow::{Result, ensure},
+    std::path::PathBuf,
+};
 
 /// A successfully promoted artifact generation.
 pub struct Publication {
@@ -13,6 +17,37 @@ pub struct Publication {
 }
 
 impl Publication {
+    /// Own `files` too: outputs that are placed in the directory after its
+    /// promotion, such as a website's specifications. The next build then
+    /// replaces them with the others. Call it before they are placed, so an
+    /// interrupted build leaves nothing that has no owner.
+    pub async fn adopt(
+        &mut self,
+        files: impl IntoIterator<Item = String>,
+    ) -> Result<()> {
+        for file in files {
+            crate::files::validate_artifact_path(&file)?;
+            self.manifest.files.push(file);
+        }
+        self.manifest.files.sort();
+        self.manifest.files.dedup();
+        ensure!(
+            self.manifest.files.len() <= crate::artifact_budget::MAX_ARTIFACTS,
+            "website artifact ownership exceeds budget"
+        );
+        let metadata = grapharch_yaml::to_string(&self.manifest)?;
+        ensure!(
+            metadata.len() as u64 <= crate::files::METADATA_LIMIT,
+            "publication manifest exceeds byte budget"
+        );
+        async_fs_io::atomic_write_string(
+            &self.directory.join("manifest.yaml"),
+            &metadata,
+        )
+        .await?;
+        Ok(())
+    }
+
     /// The published PDF edition, if this generation has one.
     pub fn pdf(&self) -> Option<PathBuf> {
         self.manifest

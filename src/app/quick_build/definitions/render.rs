@@ -2,7 +2,7 @@
 //! target from its own pinned plan, so a specification keeps its own look.
 use {
     super::placement::{PlacedBuild, SPECS_FOLDER},
-    crate::registry::renderers::{PublishOutcome, Publisher},
+    crate::registry::renderers::{Publication, PublishOutcome, Publisher},
     anyhow::{Context, Result, bail, ensure},
     grapharch_core::{
         pdf_name::Edition,
@@ -11,7 +11,6 @@ use {
     },
     grapharch_planner::outputs::PublishedTarget,
     grapharch_render_engine::{SiteBar, SiteBarSkin, SiteBarVersion},
-    std::path::Path,
 };
 
 impl PlacedBuild {
@@ -40,14 +39,14 @@ impl PlacedBuild {
         Ok(targets)
     }
 
-    /// Render every target into a staging root beside `site`, then move each
-    /// target's output to its website folder. Specification pages carry the
-    /// website's bar in its `skin`: its `title`, and a link back to the Specs
-    /// landing page when the section has one, else to the home page. The
+    /// Render every target into a staging root beside the website, then move
+    /// each target's output to its website folder. Specification pages carry
+    /// the website's bar in its `skin`: its `title`, and a link back to the
+    /// Specs landing page when the section has one, else to the home page. The
     /// policy and the PDF rendering are those of the website's `build`.
     pub(in crate::app::quick_build) async fn render(
         &self,
-        site: &Path,
+        website: &mut Publication,
         title: &str,
         landing: bool,
         skin: &SiteBarSkin,
@@ -56,6 +55,7 @@ impl PlacedBuild {
     ) -> Result<Vec<grapharch_core::diagnostics::Diagnostic>> {
         let mut issues = Vec::new(); // bounded: each target's 1024-issue budget.
         let own = self.edition().map(|edition| edition.route.clone());
+        let site = website.directory.clone();
         let parent = site
             .parent()
             .context("the website directory has a parent")?;
@@ -116,8 +116,22 @@ impl PlacedBuild {
                 })
                 .flatten();
             let output = staging.path().join(&placed.target.destination);
-            let destination =
-                site.join(placed.route.as_str().trim_end_matches('/'));
+            let route = placed.route.as_str().trim_end_matches('/');
+            let mut files: Vec<String> = publication
+                .manifest
+                .files
+                .iter()
+                .filter(|file| Some(*file) != companion.as_ref())
+                .map(|file| format!("{route}/{file}"))
+                .collect(); // bounded: the target's artifact budget.
+            if async_fs_io::try_exists(output.join("manifest.yaml")).await? {
+                files.push(format!("{route}/manifest.yaml"));
+            }
+            if companion.is_some() {
+                files.push(pdf.as_str().to_owned());
+            }
+            website.adopt(files).await?;
+            let destination = site.join(route);
             if let Some(folder) = destination.parent() {
                 async_fs_io::ensure_dir(folder).await?;
             }

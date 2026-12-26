@@ -279,7 +279,7 @@ impl BuildRequest {
             .await?;
         clock.lap("plan");
         let publisher = self.publisher(&dataset, policy);
-        let publication = self.render(&publisher, &plan).await?;
+        let mut publication = self.render(&publisher, &plan).await?;
         let specification_issues = match &specifications {
             None => Vec::new(),
             Some(specifications) => {
@@ -287,7 +287,7 @@ impl BuildRequest {
                     specifications,
                     &dataset,
                     &plan,
-                    &publication,
+                    &mut publication,
                     &publisher,
                 ))
                 .await?
@@ -307,7 +307,7 @@ impl BuildRequest {
         specifications: &DefinedPublication,
         dataset: &Dataset,
         plan: &ResolvedPlan,
-        publication: &Publication,
+        publication: &mut Publication,
         publisher: &Publisher,
     ) -> Result<Vec<Diagnostic>> {
         let skin =
@@ -323,7 +323,7 @@ impl BuildRequest {
         let title =
             grapharch_render_engine::page_title(&view, &project).await?;
         Box::pin(specifications.render(
-            &publication.directory,
+            publication,
             &title,
             &skin,
             &project,

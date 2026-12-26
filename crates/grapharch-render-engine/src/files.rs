@@ -476,7 +476,8 @@ impl<'a> Tree<'a> {
                         self.nested.iter().any(|contained| {
                             contained.starts_with(&format!("{name}/"))
                         }),
-                    "output contains an unowned directory: {name}"
+                    "output contains an unowned directory: {name}; move it, \
+                     or delete the output directory if you need nothing in it"
                 );
                 self.verify(filesystem, root, &path, visited)?;
             } else {
@@ -484,7 +485,8 @@ impl<'a> Tree<'a> {
                     kind == async_fs_io::DirectoryEntryKind::File &&
                         (name == "manifest.yaml" ||
                             self.files.contains(name.as_str())),
-                    "output contains an unowned artifact: {name}"
+                    "output contains an unowned artifact: {name}; move it, or \
+                     delete the output directory if you need nothing in it"
                 );
             }
         }
