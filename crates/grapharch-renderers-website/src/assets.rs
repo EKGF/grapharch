@@ -15,6 +15,8 @@ impl PageWriter<'_> {
         let mut assets = plan.assets().await?;
         let mut asset_bytes = 0u64;
         let mut image_bytes = 0u64;
+        // bounded: the website's assets.
+        let mut written = std::collections::HashSet::new();
         while let Some(row) = assets.next().await? {
             let id = grapharch_render_engine::model::node(&row["asset"])?;
             let asset = catalog.page(id)?;
@@ -23,6 +25,10 @@ impl PageWriter<'_> {
                 grapharch_core::remote_image::Delivery::Link &&
                 catalog.remote_images.allows_text(&asset.source)
             {
+                continue;
+            }
+            // Two names of one asset; see [`super::catalog::Catalog`].
+            if !written.insert(&asset.route) {
                 continue;
             }
             ensure!(
