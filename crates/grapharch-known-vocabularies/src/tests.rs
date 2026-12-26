@@ -306,3 +306,20 @@ fn every_ontology_file_is_listed() {
         .collect();
     assert_eq!(present, listed);
 }
+
+/// A repository may hold a copy of these files, which a discovery passes
+/// over like copies of the other files of the GraphArch ontology.
+#[tokio::test]
+async fn a_copy_of_either_file_is_recognised() -> anyhow::Result<()> {
+    let directory = tempfile::tempdir()?;
+    for file in super::ONTOLOGY_FILES {
+        let path = directory.path().join(file.name());
+        std::fs::write(&path, file.text())?;
+        assert!(
+            grapharch_core::ontology::is_copy(&path).await?,
+            "{}",
+            file.name()
+        );
+    }
+    Ok(())
+}

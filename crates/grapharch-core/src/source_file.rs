@@ -60,13 +60,15 @@ impl SourceRoot {
         Self(Arc::new(Directories { canonical, spelled }))
     }
 
-    /// The file at `path` beneath this directory, which a publication calls
-    /// `name`: the path of the original that it was written from.
-    pub fn copy_of(&self, name: &str, path: impl Into<PathBuf>) -> SourceFile {
+    /// The file at `path` beneath this directory that was written from the
+    /// ontology file in the program at `name` in the GraphArch repository,
+    /// which is what a publication calls it.
+    pub fn built_in(&self, name: &str, path: impl Into<PathBuf>) -> SourceFile {
         SourceFile {
-            path: path.into(),
-            name: SourceName(name.to_owned()),
-            root: Some(self.clone()),
+            path:     path.into(),
+            name:     SourceName(name.to_owned()),
+            root:     Some(self.clone()),
+            built_in: true,
         }
     }
 
@@ -101,7 +103,12 @@ impl SourceRoot {
             .or_else(|_| path.strip_prefix(&self.0.spelled))
             .ok();
         let name = SourceName::of(relative.unwrap_or(&path));
-        SourceFile { path, name, root: Some(self.clone()) }
+        SourceFile {
+            path,
+            name,
+            root: Some(self.clone()),
+            built_in: false,
+        }
     }
 
     /// `text` with every path beneath this directory relative to it, and
@@ -205,12 +212,18 @@ impl SourceName {
 /// One file to collect: where to read it, and what a publication calls it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {
-    path: PathBuf,
-    name: SourceName,
-    root: Option<SourceRoot>,
+    path:     PathBuf,
+    name:     SourceName,
+    root:     Option<SourceRoot>,
+    /// Whether the file was written from one in the program.
+    built_in: bool,
 }
 
 impl SourceFile {
+    /// Whether the file was written from one of the ontology files in the
+    /// program, which define GraphArch's terms.
+    pub fn is_built_in(&self) -> bool { self.built_in }
+
     /// The existing file at `path`, named relative to the repository that
     /// holds it.
     pub async fn in_repository(path: &Path) -> Result<Self> {
@@ -267,7 +280,12 @@ impl From<&str> for SourceFile {
 
 impl From<PathBuf> for SourceFile {
     fn from(path: PathBuf) -> Self {
-        Self { name: SourceName::of(&path), path, root: None }
+        Self {
+            name: SourceName::of(&path),
+            path,
+            root: None,
+            built_in: false,
+        }
     }
 }
 

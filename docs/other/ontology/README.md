@@ -23,6 +23,11 @@ The namespace is `https://ekgf.org/ontology/grapharch#`. The preferred prefix is
 its canonical [Turtle source](https://ekgf.org/grapharch/data/ontologies/ga/) declares the current version IRI
 and development status.
 
+The ontology is part of the program. Those built-in files alone define its terms:
+a repository uses the terms and cannot change them. GraphArch passes over a copy
+of the ontology in a repository, as if the file did not exist. It leaves out
+other statements about its own terms and reports them.
+
 - [Ontology in Turtle](https://ekgf.org/grapharch/data/ontologies/ga/): classes and properties with English
   definitions, ontology membership, domains, ranges, scope notes, and RDF examples.
 - [Reasoning provenance module](https://ekgf.org/grapharch/data/ontologies/grapharch-reasoning/): execution identities and retained

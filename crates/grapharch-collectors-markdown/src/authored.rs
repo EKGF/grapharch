@@ -718,7 +718,8 @@ impl Collector for MarkdownFile {
                     body,
                     &files,
                     matches!(self.9, Some(RepositoryInput::Readme)),
-                )?;
+                )
+                .await?;
             revision =
                 format!("references-v1:{}:{revision}", digest(&references));
             metadata.extend(references);

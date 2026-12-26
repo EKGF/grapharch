@@ -130,7 +130,7 @@ impl OwnOntology {
     /// repository; `None` for a file that is not part of the ontology.
     pub(crate) fn file(&self, path: &Path) -> Option<SourceFile> {
         self.files.get(path).map(|file| {
-            SourceRoot::at(self.root()).copy_of(file.source(), path)
+            SourceRoot::at(self.root()).built_in(file.source(), path)
         })
     }
 

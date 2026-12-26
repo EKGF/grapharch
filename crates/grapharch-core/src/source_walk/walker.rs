@@ -12,6 +12,7 @@ use {
         },
     },
     crate::{
+        ontology,
         source_discovery::exclusions::{
             EntryKind,
             SourceExclusions,
@@ -49,7 +50,8 @@ type Accept = dyn Fn(&Path) -> bool + Send + Sync;
 /// `.ignore` and `.grapharchignore`), applied whether or not a `.git`
 /// directory exists; the project's authored exclusions; the
 /// [`DefaultExclusions`] unless an inclusion pattern matches. Symbolic links
-/// are never followed.
+/// are never followed. A copy of one of GraphArch's own ontology files is
+/// passed over, as if it did not exist.
 pub struct SourceWalk {
     root:        PathBuf,
     accept:      Box<Accept>,
@@ -163,6 +165,9 @@ impl SourceWalk {
             Selecting::new(self.budget, &root, definitions.as_ref());
         let walk = tokio::task::spawn_blocking(move || self.walk(&found));
         while let Some(candidate) = candidates.recv().await {
+            if ontology::is_copy(&candidate.path).await? {
+                continue;
+            }
             selecting.offer(candidate).await?;
         }
         walk.await??;

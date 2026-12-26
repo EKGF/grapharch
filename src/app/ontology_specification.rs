@@ -11,6 +11,7 @@ use {
         dataset::{Dataset, identity},
         documentor::Documentor,
         namespace::term,
+        ontology,
         pdf_name::Edition,
         source_file::SourceRoot,
         view::RevisionView,
@@ -146,6 +147,14 @@ async fn build(
             ensure!(
                 path.starts_with(root),
                 "ontologySource escapes documentation root"
+            );
+            ensure!(
+                !ontology::is_copy(&path).await?,
+                "{} is a copy of GraphArch's own ontology, which is passed \
+                 over; to publish that ontology, name it: ga:ontologySource \
+                 \"{}\"^^xsd:anyURI",
+                names.file(path).name(),
+                ontology::IRI
             );
             names.file(path)
         },
