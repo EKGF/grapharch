@@ -1025,6 +1025,7 @@ ga:rustDocScope a owl:DatatypeProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The lexical module where a declaration's documentation was written, including an inherent implementation in another module, or the parent of a module whose comment starts before its body."@en ;
     dct:description "The lexical module where a declaration's documentation was written, including an inherent implementation in another module, or the parent of a module whose comment starts before its body."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:RustDeclaration ga:RustModule ) ] ;
     rdfs:range xsd:string .
 
 ga:rustDocInclude a owl:DatatypeProperty ;
