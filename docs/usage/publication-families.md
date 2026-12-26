@@ -88,8 +88,8 @@ Read the [specification](urn:example:spec) or download the [PDF](urn:example:pdf
 
 ## Build every target
 
-`grapharch build` publishes every target that the `grapharch.ttl` or
-`project.ttl` of the source directory declares, and `grapharch serve`
+`grapharch build` publishes every target that the configuration of the source
+directory, such as `.grapharch/grapharch.ttl`, declares, and `grapharch serve`
 [previews](local-preview.md) the same output. Each target has one predictable
 place beneath the output directory:
 

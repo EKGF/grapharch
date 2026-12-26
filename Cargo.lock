@@ -3215,6 +3215,7 @@ name = "grapharch-preview"
 version = "0.3.35"
 dependencies = [
  "anyhow",
+ "async-fs-io",
  "axum",
  "futures",
  "grapharch-core",

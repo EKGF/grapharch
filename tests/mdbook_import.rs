@@ -43,7 +43,7 @@ async fn mdbook_summary_becomes_navigation_without_executing_anything()
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -115,7 +115,7 @@ async fn mdbook_rejects_unsafe_summary_destinations() -> Result<()> {
         .await?;
         let error = BuildRequest {
             source:  source.path().to_owned(),
-            output:  source.path().join("output"),
+            output:  Some(source.path().join("output")),
             options: grapharch::app::quick_build::BuildOptions::offline(),
         }
         .collect()

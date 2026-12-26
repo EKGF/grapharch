@@ -25,8 +25,12 @@ pub(crate) struct Status {
 }
 
 impl Status {
-    pub(crate) fn starting(watching: bool) -> Self {
-        Self { site: None, progress: Progress::Building, watching }
+    /// The first build runs; `site` is what an earlier run left.
+    pub(crate) fn starting(
+        site: Option<Arc<Generation>>,
+        watching: bool,
+    ) -> Self {
+        Self { site, progress: Progress::Building, watching }
     }
 
     /// What the page says while no build has completed.

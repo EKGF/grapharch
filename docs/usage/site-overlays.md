@@ -17,8 +17,10 @@ publishing its own site, that share a brand colour and link to one another.
 
 ## Declare an overlay
 
-Put one `ga:SiteOverlay` in `.grapharch/project.ttl` (or a root `grapharch.ttl`
-or `project.ttl`). It needs no `ga:Project`, `ga:Target`, `ga:Scope` or
+Put one `ga:SiteOverlay` in `.grapharch/grapharch.ttl`. The first
+`grapharch build` or `grapharch serve` creates that file with examples in
+comments. A root `grapharch.ttl` or `project.ttl` and `.grapharch/project.ttl`
+work too, but only one of them may configure the website. The overlay needs no `ga:Project`, `ga:Target`, `ga:Scope` or
 profile; the generated website keeps its own.
 
 ```turtle

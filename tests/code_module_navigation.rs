@@ -186,7 +186,7 @@ async fn source_moves_preserve_urls_and_source_free_rendering() -> Result<()> {
         }
         let (dataset, plan) = BuildRequest {
             source:  root.path().into(),
-            output:  output.path().join("build"),
+            output:  Some(output.path().join("build")),
             options: BuildOptions::offline(),
         }
         .collect()

@@ -9,6 +9,7 @@ use {
         planned::PlannedPublication,
         targets::TargetOptions,
     },
+    crate::app::build_output::BuildOutput,
     anyhow::{Context, Result, ensure},
     clap::Args,
     grapharch_collectors_git::{
@@ -30,8 +31,9 @@ use {
         publication_url::PublicationUrl,
         resolved_plan::ResolvedPlan,
         source_link::{CommitId, RepositoryPath},
+        source_walk::GRAPHARCH_DIRECTORY,
     },
-    grapharch_preview::Pdfs,
+    grapharch_preview::{Pdfs, ShownPath},
     std::{path::PathBuf, sync::Arc},
 };
 
@@ -43,9 +45,10 @@ pub struct BuildRequest {
     /// An RDF/Markdown file or directory (defaults to the current directory).
     #[arg(default_value = ".")]
     pub source:  PathBuf,
-    /// Parent of the generated site and retained documentation graph.
-    #[arg(short, long, default_value = "output/grapharch")]
-    pub output:  PathBuf,
+    /// Parent of the generated site and retained documentation graph
+    /// (default: .grapharch/output in the source directory).
+    #[arg(short, long)]
+    pub output:  Option<PathBuf>,
     #[command(flatten)]
     pub options: BuildOptions,
 }
@@ -109,14 +112,32 @@ impl BuildRequest {
     /// ignored. Content and source errors become quality issues; `policy`
     /// decides, after all output is written, whether they fail the build.
     pub async fn build(&self, policy: BuildPolicy) -> Result<()> {
-        let site = Box::pin(self.publish(policy)).await?;
-        println!(
-            "Open {}",
-            async_fs_io::canonicalize(site.home().join("index.html"))
-                .await?
-                .display()
-        );
+        let source = async_fs_io::canonicalize(&self.source)
+            .await
+            .with_context(|| self.source.display().to_string())?;
+        let output =
+            Box::pin(BuildOutput::of(&source, self.output.as_deref())).await?;
+        BuildOutput::announce(&source, output.path()).await?;
+        output.begin().await?;
+        let request = Self {
+            source,
+            output: Some(output.path().to_owned()),
+            options: self.options.clone(),
+        };
+        let site = Box::pin(request.publish(policy)).await?;
+        output.complete(site.home()).await?;
+        let home =
+            async_fs_io::canonicalize(site.home().join("index.html")).await?;
+        println!("Open {}", ShownPath::of(&home).await);
         site.conclude()
+    }
+
+    /// Where the build writes, which holds no sources. [`Self::build`] gives
+    /// every request that publishes something its output.
+    pub(super) fn destination(&self) -> PathBuf {
+        self.output
+            .clone()
+            .unwrap_or_else(|| self.source.join(GRAPHARCH_DIRECTORY))
     }
 
     /// Retain the complete plan so it can be rendered after source removal.
@@ -168,7 +189,7 @@ impl BuildRequest {
             .unwrap_or_default();
         let mut inventory = discover::Inventory::read(
             &source,
-            &self.output,
+            &self.destination(),
             budget,
             overlay.as_ref(),
         )

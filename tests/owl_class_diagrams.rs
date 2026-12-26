@@ -146,7 +146,7 @@ ex:incoming a owl:ObjectProperty ; rdfs:label "delegates control to" ; rdfs:comm
     .await?;
     let request = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("before"),
+        output:  Some(output.path().join("before")),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     };
     let (dataset, plan) = request.collect().await?;

@@ -58,7 +58,7 @@ async def main():
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("build"),
+        output:  Some(output.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()
@@ -226,7 +226,7 @@ async fn mkdocs_build_environment_does_not_enter_the_repository_code_graph()
     .await?;
     let (imported, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("imported"),
+        output:  Some(output.path().join("imported")),
         options: BuildOptions::offline(),
     }
     .collect()

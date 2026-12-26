@@ -46,7 +46,7 @@ The documented revision points to the report's graph with
 with the path of the report, for example:
 
 ```text
-3 quality issue(s); see /work/output/grapharch/site/quality-issues.html
+3 quality issue(s); see /work/.grapharch/output/site/quality-issues.html
 ```
 
 **Strict** runs the full build first, so the output and report of a failed strict
@@ -184,7 +184,7 @@ Some failures leave no meaningful output, so every mode stops with an error:
 
 - the output directory cannot be written, or the disk is full;
 - the top-level configuration cannot be parsed, leaving no build plan
-  (`grapharch.ttl`, `project.ttl`, publication definitions, `mkdocs.yml`);
+  (`.grapharch/grapharch.ttl`, `project.ttl`, publication definitions, `mkdocs.yml`);
 - an external tool required for a requested output is missing and has no
   fallback;
 - an internal invariant is violated. Such defects remain panics or internal
@@ -205,8 +205,8 @@ jobs:
         id: grapharch
         with:
           mode: install
-      - run: ${{ steps.grapharch.outputs.binary-path }} build .
-      # Upload output/grapharch/site as the preview.
+      - run: ${{ steps.grapharch.outputs.binary-path }} build . --output output
+      # Upload output/site as the preview.
 
   quality-gate:
     runs-on: ubuntu-latest
@@ -218,6 +218,10 @@ jobs:
           mode: install
       - run: ${{ steps.grapharch.outputs.binary-path }} build --strict .
 ```
+
+Name the output directory as shown. The default, `.grapharch/output/`, is a
+hidden directory, and `actions/upload-artifact` skips those unless its
+`include-hidden-files` input is `true`.
 
 The gate fails on errors such as broken links while the preview stays
 available. Use `--strict=warning` once a project has cleared its warnings, and

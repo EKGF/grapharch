@@ -24,7 +24,8 @@ The exported graph contains the selected sources, configuration, provenance,
 and publication plan. Rendering that graph does not need MkDocs, Python, the
 original repository, or its plugins.
 
-An explicit `grapharch.ttl`, `project.ttl`, or `.grapharch/project.ttl` takes precedence. Invalid explicit
+An explicit [GraphArch configuration](getting-started.md#where-the-files-go) such as
+`.grapharch/grapharch.ttl` takes precedence. Invalid explicit
 configuration is an error; GraphArch does not silently switch to the MkDocs
 importer. Having both MkDocs configuration filenames is also an error.
 

@@ -2,6 +2,7 @@
 //! server.
 use {
     super::{
+        build_output::BuildOutput,
         gallery::GalleryMemory,
         quick_build::{BuildOptions, BuildRequest},
     },
@@ -24,6 +25,10 @@ pub struct ServeRequest {
     /// An RDF/Markdown file or directory (defaults to the current directory).
     #[arg(default_value = ".")]
     pub source:   PathBuf,
+    /// Parent of the served site, a directory that only previews write to
+    /// (default: .grapharch/output in the source directory).
+    #[arg(short, long)]
+    pub output:   Option<PathBuf>,
     #[command(flatten)]
     pub options:  BuildOptions,
     /// Port on this computer; 0 takes any free port.
@@ -45,9 +50,12 @@ impl ServeRequest {
         let source = async_fs_io::canonicalize(&self.source)
             .await
             .with_context(|| self.source.display().to_string())?;
+        let output =
+            BuildOutput::of_preview(&source, self.output.as_deref()).await?;
+        BuildOutput::announce(&source, output.path()).await?;
         let builder =
             SourceSite::new(source.clone(), self.options.clone(), policy);
-        Preview::new(builder, source, PreviewOptions {
+        Preview::new(builder, source, output, PreviewOptions {
             port:  self.port,
             watch: !self.no_watch,
             open:  self.open,
@@ -90,22 +98,22 @@ impl SiteBuilder for SourceSite {
     async fn build(&self, output: &Path, pdfs: Pdfs) -> Result<PathBuf> {
         let request = BuildRequest {
             source:  self.source.clone(),
-            output:  output.to_owned(),
+            output:  Some(output.to_owned()),
             options: BuildOptions { pdfs, ..self.options.clone() },
         };
         let site = Box::pin(request.publish(self.policy)).await?;
         // The build with PDFs repeats the issues the preview build reported.
-        if pdfs == Pdfs::Deferred {
-            if let Err(error) = site.conclude() {
-                eprintln!("error: {error:#}");
-            }
-            let mut shown = self.shown.lock().expect("no build panicked");
-            // The last good site has what this one would lose.
-            if let Some(failure) = site.failure_among(&shown) {
-                bail!(failure)
-            }
-            *shown = site.delivered();
+        if pdfs == Pdfs::Deferred &&
+            let Err(error) = site.conclude()
+        {
+            eprintln!("error: {error:#}");
         }
+        let mut shown = self.shown.lock().expect("no build panicked");
+        // The last good site has what this one would lose.
+        if let Some(failure) = site.failure_among(&shown) {
+            bail!(failure)
+        }
+        *shown = site.delivered();
         Ok(site.home().to_owned())
     }
 }

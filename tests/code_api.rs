@@ -55,7 +55,7 @@ components:
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("build"),
+        output:  Some(output.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()
@@ -135,7 +135,7 @@ async fn framework_routes_are_collected_without_executing_code() -> Result<()> {
         let output = tempfile::tempdir()?;
         let (dataset, plan) = BuildRequest {
             source:  source.path().into(),
-            output:  output.path().join("build"),
+            output:  Some(output.path().join("build")),
             options: BuildOptions::offline(),
         }
         .collect()
@@ -196,7 +196,7 @@ async fn fastapi_imported_routers_preserve_mount_prefixes() -> Result<()> {
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("build"),
+        output:  Some(output.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()
@@ -231,7 +231,7 @@ async fn unresolved_api_declarations_reach_the_quality_report() -> Result<()> {
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("build"),
+        output:  Some(output.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()

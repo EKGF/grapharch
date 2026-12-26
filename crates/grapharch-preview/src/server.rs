@@ -179,6 +179,7 @@ impl Server {
         site: &Generation,
         request: Request,
     ) -> Result<Response> {
+        let _in_place = site.opening().await;
         let missing = ServeFile::new(site.site().join("404.html"));
         Ok(ServeDir::new(site.site())
             .not_found_service(missing)

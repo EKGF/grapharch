@@ -3,7 +3,9 @@ use {
     super::{
         changes::Changes,
         generation::Generation,
+        output::OutputDirectory,
         server::{PdfRequest, Server},
+        shown_path::ShownPath,
         status::{Progress, Status},
     },
     anyhow::{Context, Result},
@@ -36,8 +38,9 @@ pub enum Pdfs {
 
 /// Builds the website that a preview shows.
 pub trait SiteBuilder {
-    /// Build the complete site beneath `output` and return its directory.
-    /// Builds run one at a time, on the task that runs the preview.
+    /// Build the complete site beneath `output`, a new directory, and return
+    /// the canonical path of the directory of its home page. Builds run one at
+    /// a time, on the task that runs the preview.
     fn build(
         &self,
         output: &Path,
@@ -52,7 +55,7 @@ pub struct PreviewOptions {
     pub port:  u16,
     /// Rebuild when a source changes.
     pub watch: bool,
-    /// Open the site in the default browser once it is built.
+    /// Open the site in the default browser.
     pub open:  bool,
 }
 
@@ -60,15 +63,24 @@ pub struct PreviewOptions {
 pub struct Preview<B> {
     builder: B,
     source:  PathBuf,
+    output:  OutputDirectory,
     options: PreviewOptions,
 }
 
 impl<B: SiteBuilder> Preview<B> {
-    pub fn new(builder: B, source: PathBuf, options: PreviewOptions) -> Self {
-        Self { builder, source, options }
+    /// A preview of `source` that publishes its builds in `output`.
+    pub fn new(
+        builder: B,
+        source: PathBuf,
+        output: OutputDirectory,
+        options: PreviewOptions,
+    ) -> Self {
+        Self { builder, source, output, options }
     }
 
-    /// Serve until Ctrl-C. Without watching, a failed build ends the run.
+    /// Serve until Ctrl-C, at first the site that an earlier run left. The
+    /// last complete site stays in the output directory. Without watching, a
+    /// failed build ends the run.
     pub async fn run(self) -> Result<()> {
         let port = self.options.port;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
@@ -77,8 +89,12 @@ impl<B: SiteBuilder> Preview<B> {
                 format!("listen on port {port}; choose another with --port")
             })?;
         let url = format!("http://{}/", listener.local_addr()?);
+        self.output.announce(&url).await?;
+        let last = self.output.last_home().await?.map(|home| {
+            Arc::new(Generation::new(0, home, self.output.access()))
+        });
         let (status, served) =
-            watch::channel(Status::starting(self.options.watch));
+            watch::channel(Status::starting(last.clone(), self.options.watch));
         // bounded: more PDF requests wait in their connections.
         let (sender, pdfs) = mpsc::channel(8);
         let mut server =
@@ -86,11 +102,10 @@ impl<B: SiteBuilder> Preview<B> {
         let builds = Builds {
             preview: &self,
             status,
-            current: None,
-            compiled: None,
+            current: last,
+            compiled: false,
             number: 0,
         };
-        // Leaving here drops the generations, which removes their files.
         tokio::select! {
             result = builds.run(&url, pdfs) => {
                 // The builds have ended, which ends the server once the open
@@ -114,8 +129,8 @@ struct Builds<'a, B> {
     status:   watch::Sender<Status>,
     /// The site being served.
     current:  Option<Arc<Generation>>,
-    /// The current site with its PDFs, once one was opened.
-    compiled: Option<Arc<Generation>>,
+    /// The PDFs of the current site are compiled, because one was opened.
+    compiled: bool,
     number:   u64,
 }
 
@@ -127,14 +142,11 @@ impl<B: SiteBuilder> Builds<'_, B> {
     ) -> Result<()> {
         let PreviewOptions { watch, open, .. } = self.preview.options;
         let source = &self.preview.source;
+        let output = self.preview.output.path();
         // Watch before the first build, so an edit during it is not missed.
-        let mut changes = watch.then(|| Changes::watch(source)).transpose()?;
+        let mut changes =
+            watch.then(|| Changes::watch(source, output)).transpose()?;
         let mut seen = SourceFingerprint::read(source).await?;
-        println!("Building {}", source.display());
-        match self.rebuild().await {
-            Err(error) if !watch => return Err(error),
-            _ => {},
-        }
         println!(
             "Serving {url}{} Press Ctrl-C to stop.",
             if watch {
@@ -145,6 +157,10 @@ impl<B: SiteBuilder> Builds<'_, B> {
         );
         if open && let Err(error) = open::that_detached(url) {
             tracing::warn!("open the browser: {error}");
+        }
+        match self.rebuild().await {
+            Err(error) if !watch => return Err(error),
+            _ => {},
         }
         loop {
             let changed = async {
@@ -178,13 +194,14 @@ impl<B: SiteBuilder> Builds<'_, B> {
         let started = Instant::now();
         match self.generation(Pdfs::Deferred).await {
             Ok(site) => {
-                self.current = Some(site);
-                self.compiled = None;
-                self.report(Progress::Ready);
                 println!(
-                    "Built in {:.1} s",
-                    started.elapsed().as_secs_f64()
+                    "Built in {:.1} s: {}",
+                    started.elapsed().as_secs_f64(),
+                    ShownPath::of(&site.site().join("index.html")).await
                 );
+                self.current = Some(site);
+                self.compiled = false;
+                self.report(Progress::Ready);
                 Ok(())
             },
             Err(error) => {
@@ -198,20 +215,41 @@ impl<B: SiteBuilder> Builds<'_, B> {
 
     /// The current site with its PDFs, built at most once.
     async fn with_pdfs(&mut self) -> Result<Arc<Generation>> {
-        if let Some(site) = &self.compiled {
+        if let Some(site) = &self.current &&
+            self.compiled
+        {
             return Ok(site.clone());
         }
         println!("Building the PDFs");
         let site = self.generation(Pdfs::Compiled).await?;
-        self.compiled = Some(site.clone());
+        self.compiled = true;
+        self.current = Some(site.clone());
+        self.status
+            .send_modify(|status| status.site = self.current.clone());
         Ok(site)
     }
 
     async fn generation(&mut self, pdfs: Pdfs) -> Result<Arc<Generation>> {
-        let root = Generation::directory()?;
-        let site = self.preview.builder.build(root.path(), pdfs).await?;
-        self.number += 1;
-        Ok(Arc::new(Generation::new(self.number, root, site)))
+        let output = &self.preview.output;
+        let stage = output.stage().await?;
+        let home = match self.preview.builder.build(stage.path(), pdfs).await {
+            Ok(home) => home,
+            Err(error) => {
+                stage.discard().await;
+                return Err(error);
+            },
+        };
+        let site = output.publish(stage, &home).await?;
+        // The pages of a build with its PDFs are those already shown, so the
+        // open ones need no reload.
+        if pdfs == Pdfs::Deferred {
+            self.number += 1;
+        }
+        Ok(Arc::new(Generation::new(
+            self.number,
+            site,
+            output.access(),
+        )))
     }
 
     fn report(&self, progress: Progress) {
@@ -227,6 +265,7 @@ impl<B: SiteBuilder> Builds<'_, B> {
 mod tests {
     use {
         super::*,
+        crate::output::Chosen,
         tokio::{
             io::{AsyncReadExt, AsyncWriteExt},
             net::TcpStream,
@@ -256,6 +295,11 @@ mod tests {
         let preview = Preview::new(
             FailsWhenSeen(seen.clone()),
             sources.path().to_owned(),
+            OutputDirectory::acquire(
+                &sources.path().join("output"),
+                Chosen::ByDefault,
+            )
+            .await?,
             PreviewOptions { port, watch: false, open: false },
         );
         let page = async {

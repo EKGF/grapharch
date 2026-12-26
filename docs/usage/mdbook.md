@@ -19,8 +19,9 @@ grapharch build /path/to/repository/book --output output/book
 
 GraphArch reads `book.toml` and `SUMMARY.md` as data. It never runs mdBook,
 its preprocessors, its renderers, or any script the book configures. An
-explicit `grapharch.ttl`, `project.ttl`, `.grapharch/project.ttl` or MkDocs
-configuration in the same directory takes precedence.
+explicit [GraphArch configuration](getting-started.md#where-the-files-go) such
+as `.grapharch/grapharch.ttl`, or an MkDocs configuration, in the same directory
+takes precedence.
 
 ## What is translated
 

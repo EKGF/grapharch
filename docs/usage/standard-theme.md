@@ -16,7 +16,7 @@ Documentation, Code, Data and Repository header tabs, each section's
 generated sidebar and the
 column footer. A few RDF statements in a
 [site overlay](site-overlays.md) adjust it; everything they do not mention
-stays generated. Every example below goes in `.grapharch/project.ttl` after:
+stays generated. Every example below goes in `.grapharch/grapharch.ttl` after:
 
 ```turtle
 @prefix ga: <https://ekgf.org/ontology/grapharch#> .
