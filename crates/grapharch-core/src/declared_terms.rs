@@ -27,10 +27,14 @@ pub enum TermRole {
     Class,
     /// The term is the value of a GraphArch predicate.
     Individual,
+    /// The term is what a statement is about: a repository adds a term of
+    /// its own to the GraphArch namespace.
+    Subject,
 }
 
 impl TermRole {
-    /// Every role, in the order a definition is checked.
+    /// Every role a definition may not give an undeclared term, in the order
+    /// they are checked.
     pub(crate) const ALL: [Self; 3] =
         [Self::Predicate, Self::Class, Self::Individual];
 
@@ -39,6 +43,7 @@ impl TermRole {
             Self::Predicate => "predicate",
             Self::Class => "class",
             Self::Individual => "individual",
+            Self::Subject => "subject",
         }
     }
 
@@ -47,6 +52,7 @@ impl TermRole {
         match self {
             Self::Predicate => "?subject ?term ?object".to_owned(),
             Self::Class => format!("?subject <{RDF_TYPE}> ?term"),
+            Self::Subject => "?term ?predicate ?object".to_owned(),
             Self::Individual => {
                 format!(
                     "?subject ?predicate ?term FILTER(isIRI(?term) && \
@@ -135,6 +141,11 @@ impl Vocabulary {
     /// Whether this release declares `iri`.
     pub(crate) fn declares(&self, iri: &str) -> bool {
         self.declared.contains(iri)
+    }
+
+    /// Whether `iri` is in the GraphArch namespace but not declared.
+    pub fn lacks(&self, iri: &str) -> bool {
+        Self::owns(iri) && !self.declares(iri)
     }
 
     /// Reject `iri` when it is a GraphArch term this release does not declare.
