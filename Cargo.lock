@@ -3188,6 +3188,7 @@ dependencies = [
  "oxrdf",
  "reqwest 0.12.28",
  "sha2 0.11.3",
+ "tempfile",
  "tokio",
  "tracing",
  "url",

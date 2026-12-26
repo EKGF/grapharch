@@ -17,6 +17,7 @@ use {
         icon::Icon,
         measure,
         namespace::term,
+        ontology,
         reference::ReferenceForm,
         temporal,
     },
@@ -258,7 +259,7 @@ fn local_path(root: &Path, source: &Path, value: &str) -> Option<PathBuf> {
 }
 
 /// The `ga:Reference` records of one source.
-pub fn describe(
+pub async fn describe(
     input: &FileInput,
     root: &Path,
     relative: &str,
@@ -317,13 +318,18 @@ pub fn describe(
         if let Some(path) =
             local_path(files.boundary(root), input.path(), &value)
         {
-            let exists = files.exists(&path);
+            // A copy of GraphArch's own ontology is passed over.
+            let exists =
+                files.exists(&path) && !ontology::is_copy(&path).await?;
             quads.push(input.quad(
                 &node,
                 "repositoryFileExists",
                 Literal::from(exists),
             ));
-            if !exists && let Some(path) = files.elsewhere(&value) {
+            if !exists &&
+                let Some(path) = files.elsewhere(&value) &&
+                !ontology::is_copy(&files.boundary(root).join(path)).await?
+            {
                 quads.push(input.quad(
                     &node,
                     "repositoryFileElsewhere",

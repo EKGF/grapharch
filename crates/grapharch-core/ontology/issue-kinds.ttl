@@ -464,6 +464,12 @@ ga:ReasoningFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "reasoning-failed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:RedefinedGrapharchTerm a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Redefined GraphArch term"@en ;
+    rdfs:comment "A source makes statements about a term that is part of GraphArch. GraphArch's own definition stands, and those statements are left out."@en ;
+    skos:notation "redefined-grapharch-term" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:ReferenceSubjectsOmitted a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Subjects left out of the quick reference"@en ;
     rdfs:comment "The quick reference documents a configured number of named, typed subjects. The others are left out."@en ;
@@ -890,6 +896,7 @@ ga:SourceReading a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:RemoteImageDisallowed ,
         ga:RemoteImageNotCached ,
         ga:RemoteImageUnavailable ,
+        ga:RedefinedGrapharchTerm ,
         ga:RemoteRdfUnavailable ,
         ga:RouteAliasInvalid ,
         ga:SvgExternalStyleDropped ,

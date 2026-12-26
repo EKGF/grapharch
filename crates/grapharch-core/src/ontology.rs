@@ -1,5 +1,8 @@
 //! The GraphArch ontology, compiled in. These files are part of the program:
 //! they alone decide what a GraphArch term means.
+mod built_in;
+mod copies;
+pub use {built_in::BuiltIn, copies::is_copy};
 
 /// The IRI of the GraphArch ontology, which its other files are part of.
 pub const IRI: &str = "https://ekgf.org/ontology/grapharch";
