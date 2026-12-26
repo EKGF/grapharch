@@ -27,7 +27,7 @@ use facts::DiagnosticCode;
 pub(crate) use facts::RepositoryFacts;
 pub use {
     discoverer::RepositoryDiscoverer,
-    forge_api::ForgeAccess,
+    forge_api::{ForgeAccess, OpenPullRequest, OpenPullRequests, SkipReason},
     record::RepositoryRecord,
     repository_state::RepositoryState,
     rust_source::RustSource,
