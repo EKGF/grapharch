@@ -136,6 +136,12 @@ separate from fenced Mermaid support.
 | `permalink` | Gives the page an explicit website route. |
 | `grapharch.fragment` and `grapharch.fragments` | Identify reusable whole-page or selected-section content. |
 
+`parent` is the title of another page. When no page has exactly that title,
+GraphArch uses the one page whose title differs only in upper and lower case.
+If there is none, if several pages have the title, or if the parent is beneath
+the page itself, the page stays where its folder places it. Each of these is
+reported as `page-parent-unmatched`, and the page is published.
+
 Without an explicit `nav_order`, the website home page appears first; other
 pages sort alphabetically by title. Explicit navigation orders and configured
 navigation trees remain authoritative.
