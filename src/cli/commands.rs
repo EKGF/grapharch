@@ -14,6 +14,10 @@ pub enum Commands {
         request: Box<crate::app::serve::ServeRequest>,
     },
     /// Operate on the shared RDF documentation dataset.
+    ///
+    /// The main help leaves it out: `build` and `serve` are the commands to
+    /// start with.
+    #[command(hide = true)]
     Publication {
         #[command(subcommand)]
         command: Box<super::publication::PublicationCommand>,

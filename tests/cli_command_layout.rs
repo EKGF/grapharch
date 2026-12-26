@@ -71,3 +71,46 @@ fn publication_parser_fits_on_a_bounded_stack() {
         .join()
         .expect("parse with a bounded stack");
 }
+
+fn grapharch(arguments: &[&str]) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(arguments)
+        .output()
+        .expect("run grapharch")
+}
+
+#[test]
+fn the_main_help_shows_only_the_commands_to_start_with() {
+    for arguments in [&["--help"][..], &["-h"], &["help"]] {
+        let output = grapharch(arguments);
+        assert!(output.status.success(), "{arguments:?}");
+        let help = String::from_utf8(output.stdout).unwrap();
+        let commands: Vec<_> = help
+            .lines()
+            .skip_while(|line| *line != "Commands:")
+            .skip(1)
+            .take_while(|line| !line.is_empty())
+            // The lines of a description that goes on are indented further.
+            .filter(|line| !line.starts_with("   "))
+            .filter_map(|line| line.split_whitespace().next())
+            .collect();
+        assert_eq!(commands, ["build", "serve", "help"], "{help}");
+        assert!(!help.contains("publication"), "{help}");
+    }
+}
+
+#[test]
+fn the_publication_command_still_runs() {
+    for arguments in [
+        &["publication", "--help"][..],
+        &["help", "publication"],
+        &["publication", "build-site", "--help"],
+    ] {
+        let output = grapharch(arguments);
+        assert!(output.status.success(), "{arguments:?}");
+        let help = String::from_utf8(output.stdout).unwrap();
+        assert!(help.contains("grapharch publication"), "{help}");
+    }
+    let output = grapharch(&["publication", "no-such-command"]);
+    assert_eq!(output.status.code(), Some(2));
+}

@@ -10,8 +10,12 @@ permalink: /usage/
 # Using Grapharch
 
 GraphArch is one command-line tool for collecting documentation sources and
-publishing websites, specifications, and PDFs. Keep the configuration in your
-project and use the same publication command locally and in CI.
+publishing websites, specifications, and PDFs. Two commands do most of the work:
+
+- `grapharch build` publishes a repository, locally and in CI.
+- `grapharch serve` previews it while you write.
+
+Keep any configuration in your project, where both commands read it.
 
 Begin with [Getting started](getting-started.md), then run one of these workflows:
 

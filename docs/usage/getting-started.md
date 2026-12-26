@@ -286,7 +286,7 @@ website, which keeps its header, sidebar and footer; see
 `ga:Project`, its targets are published instead, all of them into one output;
 see [Build every target](publication-families.md#build-every-target). Invalid
 configuration remains an error. For another configuration filename, use the
-explicit publication commands below.
+commands of the [publication pipeline](publication-pipeline.md).
 
 ## Publish your project
 
@@ -299,24 +299,22 @@ Choose the guide for the publication you want:
 | A documentation website of guides and topics | [Self-hosted documentation](self-hosting.md) |
 | Separate specification, companion website, and PDF | [Publication families](publication-families.md) |
 
-For an ontology family, define your project and target in `grapharch.ttl`, then
-read the existing repository checkout directly:
+Define your project and its targets in `grapharch.ttl`, then build all of them:
 
 ```sh
-grapharch publication build-family \
-  --local-repository . \
-  --definitions grapharch.ttl \
-  --project urn:example:project \
-  --target urn:example:specification \
-  --output-root output/docs
+grapharch build --output output/docs
 ```
 
-Replace the example identifiers with those in your configuration. The
+Each target is published at its `ga:destination` in that directory, beside the
+documentation graph it was made from. With several targets, `index.html` lists
+them unless one website contains the others. To build one target, name it with
+`--target urn:example:specification`, using the identifier in your
+configuration. `grapharch serve` previews the same output. The
 [ontology-family guide](ontology-families.md) explains membership, namespace
 hints, remote repositories, and the generated files. Source files stay in your
 project; generated files go under the chosen output directory.
 
-Use the same pinned GraphArch version and publication command in CI. Publish the
+Use the same pinned GraphArch version and command in CI. Publish the
 generated files to GitHub Pages or another static host. Browse the
 [showcase gallery](../showcases.md) for working output before choosing your
 publication style.
