@@ -7,7 +7,7 @@ use {
     oxrdf::{GraphName, NamedNode, Quad},
 };
 fn source(server: &support::Server) -> SparqlSourceConfig {
-    grapharch_core::yaml::from_str(&format!(
+    grapharch_yaml::from_str(&format!(
         "endpoint: {}/source\nquery: CONSTRUCT {{ ?s ?p ?o }} WHERE {{ ?s ?p \
          ?o }}\nmax_source_bytes: 65536\n",
         server.base

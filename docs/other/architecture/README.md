@@ -50,7 +50,8 @@ package:
 
 | Crate | Path | Stages | Contents |
 | --- | --- | --- | --- |
-| `grapharch-core` | `crates/grapharch-core` | Reason | The dataset and shared writer, reasoning, vocabulary, diagnostics, publication definitions and catalogues, the Collector and Documentor contracts, the resolved plan handle, the read models every stage shares, such as the class-diagram projection and the repository's forge, topics and resources, the one YAML reader and writer (`yaml`, on the safe-Rust `serde-saphyr`), and the assets several stages embed (the ontology, fonts and icon sets) |
+| `grapharch-yaml` | `crates/grapharch-yaml` | — | The one YAML reader and writer, on the safe-Rust `serde-saphyr` |
+| `grapharch-core` | `crates/grapharch-core` | Reason | The dataset and shared writer, reasoning, vocabulary, diagnostics, publication definitions and catalogues, the Collector and Documentor contracts, the resolved plan handle, the read models every stage shares, such as the class-diagram projection and the repository's forge, topics and resources, and the assets several stages embed (the ontology, fonts and icon sets) |
 | `grapharch-collectors-<suite>` | `crates/grapharch-collectors-<suite>` | Collect | Collector suites, which read sources into the dataset |
 | `grapharch-documentors-<suite>` | `crates/grapharch-documentors-<suite>` | Document | Documentor suites (`ga:Documentor`), which turn collected RDF into fragments |
 | `grapharch-planner` | `crates/grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and plan |
@@ -121,11 +122,12 @@ each `Renderer` to a `RendererSuite` and hands it the plan. The kind enums
 (`CollectorKind`, `DocumentorKind`, `Renderer`) live in `grapharch-core`.
 
 Dependencies point one way: `grapharch-core` ← suites, support crates and the
-planner ← `grapharch`. Cargo enforces every edge, and
-`tests/crate_graph.rs` keeps the graph equal to this list: the planner
-depends only on core; the preview server depends only on core, and only the
-app depends on it; a suite depends only on core, its kind's support crate
-and these declared suites:
+planner ← `grapharch`. Cargo enforces every edge, and `tests/crate_graph.rs`
+keeps the graph equal to this list: the planner depends only on core; a
+foundation crate, `grapharch-yaml`, depends on no other crate of the
+workspace, and any crate may use it; the preview server depends only on core,
+and only the app depends on it; a suite depends only on core, its kind's
+support crate and these declared suites:
 
 - the Git suite depends on the Markdown, Image and RDF collector suites, and
   the Markdown suite on the Image suite;

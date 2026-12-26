@@ -44,7 +44,7 @@ async fn collectors_catalogue_has_unique_navigation_practical_examples_and_resol
         let path = Path::new("docs/collectors").join(name);
         let source = tokio::fs::read_to_string(&path).await?;
         let (frontmatter, body) = frontmatter::parse(&source)?;
-        let metadata: Metadata = grapharch_core::yaml::from_str(frontmatter)?;
+        let metadata: Metadata = grapharch_yaml::from_str(frontmatter)?;
         assert!(
             titles.insert(metadata.title.clone()),
             "duplicate navigation title"
@@ -135,7 +135,7 @@ async fn collectors_are_a_top_level_generated_navigation_group() -> Result<()> {
         }
         let original = tokio::fs::read_to_string(page.path()).await?;
         let (frontmatter, _) = frontmatter::parse(&original)?;
-        let metadata: Metadata = grapharch_core::yaml::from_str(frontmatter)?;
+        let metadata: Metadata = grapharch_yaml::from_str(frontmatter)?;
         let path = source.path().join("collectors").join(page.file_name());
         async_fs_io::ensure_dir(path.parent().unwrap()).await?;
         async_fs_io::write_bytes(

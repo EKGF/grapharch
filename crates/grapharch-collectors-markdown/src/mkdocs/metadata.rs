@@ -1,7 +1,7 @@
 //! MkDocs' native leading key/value metadata is source syntax, not body prose.
 use {
     anyhow::{Result, ensure},
-    grapharch_core::yaml::{Mapping, Value},
+    grapharch_yaml::{Mapping, Value},
 };
 
 pub(crate) fn normalize(source: &str) -> Result<String> {
@@ -57,7 +57,7 @@ pub(crate) fn normalize(source: &str) -> Result<String> {
     }
     Ok(format!(
         "---\n{}---\n{body}",
-        grapharch_core::yaml::to_string(&fields)?
+        grapharch_yaml::to_string(&fields)?
     ))
 }
 fn valid_key(key: &str) -> bool {

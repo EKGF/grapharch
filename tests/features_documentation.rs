@@ -44,7 +44,7 @@ fn read(path: &Path) -> Result<(Page, String)> {
     let text = std::fs::read_to_string(path)?;
     let (frontmatter, content) = frontmatter::parse(&text)?;
     Ok((
-        grapharch_core::yaml::from_str(frontmatter)?,
+        grapharch_yaml::from_str(frontmatter)?,
         content.into(),
     ))
 }

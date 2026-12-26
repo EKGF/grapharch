@@ -3,7 +3,7 @@
 use {
     super::model::{Api, Operation, SourceBudget, method},
     anyhow::{Context, Result, ensure},
-    grapharch_core::yaml::{Mapping, Value},
+    grapharch_yaml::{Mapping, Value},
 };
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> { value.get(key) }
 fn text(value: &Value, key: &str) -> String {
@@ -36,7 +36,7 @@ fn resolve<'a>(root: &'a Value, value: &'a Value) -> Result<&'a Value> {
     anyhow::bail!("OpenAPI reference depth exceeds 32")
 }
 pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
-    let root: Value = grapharch_core::yaml::from_str(source)
+    let root: Value = grapharch_yaml::from_str(source)
         .context("invalid OpenAPI JSON/YAML")?;
     let version = text(&root, "openapi");
     ensure!(
@@ -64,7 +64,7 @@ pub(super) fn parse(source: &str) -> Result<Vec<Api>> {
              only paths operations receive operation pages.",
         );
     }
-    api.detail = grapharch_core::yaml::to_string(&metadata)?;
+    api.detail = grapharch_yaml::to_string(&metadata)?;
     if let Some(paths) = get(&root, "paths") {
         let paths = paths
             .as_mapping()
@@ -165,7 +165,7 @@ fn read(
         method: verb.into(),
         path: path.into(),
         summary: text(operation, "summary"),
-        detail: grapharch_core::yaml::to_string(&contract)?,
+        detail: grapharch_yaml::to_string(&contract)?,
         ..Operation::default()
     })
 }

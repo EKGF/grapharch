@@ -122,9 +122,8 @@ impl Cards {
     }
 
     fn finish(self) -> Result<CardPage> {
-        let frontmatter = grapharch_core::yaml::to_string(&Frontmatter {
-            grapharch: self.hints,
-        })?;
+        let frontmatter =
+            grapharch_yaml::to_string(&Frontmatter { grapharch: self.hints })?;
         Ok(CardPage {
             route: self.route,
             title: self.title,

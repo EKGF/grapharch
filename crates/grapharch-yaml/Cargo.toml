@@ -1,0 +1,17 @@
+[package]
+name = "grapharch-yaml"
+description = "The YAML reader and writer of GraphArch: front matter, configuration, manifests and data files by one set of YAML 1.2 core schema rules"
+readme = "README.md"
+include = ["/src/**", "/README.md"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde-saphyr.workspace = true
+indexmap.workspace = true

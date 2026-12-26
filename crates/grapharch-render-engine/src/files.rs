@@ -133,7 +133,7 @@ pub async fn register(
             request.with_extension(format!("{}.tmp", Uuid::new_v4()));
         filesystem.write_new_synced(
             &temporary,
-            grapharch_core::yaml::to_string(&ticket)?.as_bytes(),
+            grapharch_yaml::to_string(&ticket)?.as_bytes(),
         )?;
         filesystem.rename(temporary, request)?;
         lease.release(filesystem)?;
@@ -503,7 +503,7 @@ fn read_optional<T: serde::de::DeserializeOwned>(
         },
         Err(error) => return Err(error.into()),
     };
-    Ok(Some(grapharch_core::yaml::from_slice(&bytes)?))
+    Ok(Some(grapharch_yaml::from_slice(&bytes)?))
 }
 
 struct Lease {
@@ -586,7 +586,7 @@ mod recovery_tests {
         };
         async_fs_io::write_bytes(
             destination.join("manifest.yaml"),
-            (grapharch_core::yaml::to_string(&manifest)?).as_ref(),
+            (grapharch_yaml::to_string(&manifest)?).as_ref(),
         )
         .await?;
         async_fs_io::write_bytes(
@@ -691,7 +691,7 @@ mod recovery_tests {
                 };
                 filesystem.write_bytes(
                     root.join("manifest.yaml"),
-                    grapharch_core::yaml::to_string(&manifest)?.as_bytes(),
+                    grapharch_yaml::to_string(&manifest)?.as_bytes(),
                 )?;
                 assert!(owned(
                     filesystem,

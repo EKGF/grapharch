@@ -14,6 +14,7 @@ homepage.workspace = true
 [dependencies]
 grapharch-core.workspace = true
 grapharch-render-engine.workspace = true
+grapharch-yaml.workspace = true
 async-fs-io.workspace = true
 anyhow.workspace = true
 uuid.workspace = true

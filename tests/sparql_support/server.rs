@@ -100,7 +100,7 @@ impl Server {
     }
 
     pub fn config(&self) -> grapharch_core::dataset::SparqlStoreConfig {
-        grapharch_core::yaml::from_str(&format!(
+        grapharch_yaml::from_str(&format!(
             "query_endpoint: {}/repositories/test\ntransactions_endpoint: \
              {}/repositories/test/transactions\nhttp:\n  timeout_seconds: 5\n",
             self.base, self.base

@@ -228,7 +228,7 @@ async fn native_rdf4j_family_publishes_from_restored_pinned_kg() -> Result<()> {
         ),
         "integration test refuses non-loopback services"
     );
-    let config = grapharch_core::yaml::from_str(&format!(
+    let config = grapharch_yaml::from_str(&format!(
         "query_endpoint: {endpoint}\ntransactions_endpoint: \
          {endpoint}/transactions\n"
     ))?;

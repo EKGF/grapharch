@@ -8,7 +8,7 @@ fn known_tags_become_data_and_unknown_tags_are_diagnostics() {
                 !!python/object/apply:subprocess.call [ls]\ne: \
                 '!!python/name:quoted' # !!python/name:comment\n";
     let untagged = Untagged::read(body);
-    let value: Value = grapharch_core::yaml::from_str(&untagged.body).unwrap();
+    let value: Value = grapharch_yaml::from_str(&untagged.body).unwrap();
     let map = value.as_mapping().unwrap();
     let entry = |key: &str| map.get(key).unwrap();
     assert!(

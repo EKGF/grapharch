@@ -14,6 +14,7 @@ homepage.workspace = true
 [dependencies]
 grapharch-core.workspace = true
 grapharch-documentor-support.workspace = true
+grapharch-yaml.workspace = true
 oxigraph.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true

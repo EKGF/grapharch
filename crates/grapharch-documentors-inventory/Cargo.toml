@@ -13,6 +13,7 @@ homepage.workspace = true
 
 [dependencies]
 grapharch-core.workspace = true
+grapharch-yaml.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
