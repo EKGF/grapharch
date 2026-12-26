@@ -30,7 +30,6 @@ use {
     oxigraph::store::Store,
     oxrdf::{NamedNode, Term},
     std::path::{Path, PathBuf},
-    tokio::io::AsyncReadExt,
 };
 
 /// Exactly one store location is selected for every independent pipeline stage.
@@ -112,28 +111,6 @@ pub enum PublicationCommand {
         /// The generated `known-vocabulary-digests.ttl` to write.
         #[arg(long)]
         output:   PathBuf,
-    },
-    /// Pin a worker executable in an isolated process without opening a KG.
-    #[command(hide = true)]
-    PrepareBookWorker {
-        #[arg(long)]
-        root:            PathBuf,
-        #[arg(long)]
-        expected_engine: Option<String>,
-        #[arg(long)]
-        watch_parent:    bool,
-    },
-    /// Compile one immutable book job without opening a KG.
-    #[command(hide = true)]
-    CompileBook {
-        #[arg(long)]
-        root:            PathBuf,
-        #[arg(long)]
-        main:            String,
-        #[arg(long)]
-        expected_engine: Option<String>,
-        #[arg(long)]
-        watch_parent:    bool,
     },
     /// Assemble static website/specification artifacts for deployment.
     PackageSite {
@@ -264,51 +241,6 @@ pub async fn run(
     match command {
         PublicationCommand::RefreshKnownVocabularies { registry, output } => {
             grapharch_known_vocabularies::refresh(registry, output).await?
-        },
-        PublicationCommand::PrepareBookWorker {
-            root,
-            expected_engine,
-            watch_parent,
-        } => {
-            if let Some(expected) = expected_engine {
-                ensure!(
-                    crate::registry::renderers::book_compiler_fingerprint() ==
-                        *expected,
-                    "book worker compiler fingerprint mismatch"
-                );
-            }
-            if *watch_parent {
-                let mut parent_input = tokio::io::stdin();
-                tokio::select! {
-                    result=crate::registry::renderers::prepare_book_worker(root)=>{result?;std::process::exit(0);},
-                    _=parent_input.read_u8()=>{anyhow::bail!("book coordinator disconnected");}
-                }
-            } else {
-                crate::registry::renderers::prepare_book_worker(root).await?;
-            }
-        },
-        PublicationCommand::CompileBook {
-            root,
-            main,
-            expected_engine,
-            watch_parent,
-        } => {
-            if let Some(expected) = expected_engine {
-                ensure!(
-                    crate::registry::renderers::book_compiler_fingerprint() ==
-                        *expected,
-                    "book worker compiler fingerprint mismatch"
-                );
-            }
-            if *watch_parent {
-                let mut parent_input = tokio::io::stdin();
-                tokio::select! {
-                    result=crate::registry::renderers::compile_book(root,main)=>{result?;std::process::exit(0);},
-                    _=parent_input.read_u8()=>{anyhow::bail!("book coordinator disconnected");}
-                }
-            } else {
-                crate::registry::renderers::compile_book(root, main).await?;
-            }
         },
         PublicationCommand::PackageSite { config, output_root, mount } => {
             let package = crate::app::hosting::package(

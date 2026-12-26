@@ -38,7 +38,7 @@ pub async fn pin(
     expected_engine: &str,
 ) -> Result<PathBuf> {
     BookProcess::spawn(executable, &[
-        OsStr::new("prepare-book-worker"),
+        OsStr::new("prepare"),
         OsStr::new("--root"),
         root.as_os_str(),
         OsStr::new("--expected-engine"),
@@ -80,7 +80,7 @@ pub async fn run(
     cancel: tokio::sync::watch::Receiver<bool>,
 ) -> Result<()> {
     BookProcess::spawn(executable, &[
-        OsStr::new("compile-book"),
+        OsStr::new("compile"),
         OsStr::new("--root"),
         root.as_os_str(),
         OsStr::new("--main"),

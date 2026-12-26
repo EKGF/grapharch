@@ -56,8 +56,8 @@ fn publication_parser_fits_on_a_bounded_stack() {
             assert!(
                 Cli::try_parse_from([
                     "grapharch",
-                    "publication",
-                    "compile-book",
+                    "book-worker",
+                    "compile",
                     "--root",
                     ".",
                     "--main",

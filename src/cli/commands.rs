@@ -24,6 +24,12 @@ pub enum Commands {
         #[command(flatten)]
         request: crate::app::mcp::McpRequest,
     },
+    /// Compile the books of a bookshelf in a child process.
+    #[command(hide = true)]
+    BookWorker {
+        #[command(subcommand)]
+        command: super::book_worker::BookWorkerCommand,
+    },
     /// Operate on the shared RDF documentation dataset.
     Publication {
         #[command(subcommand)]

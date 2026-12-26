@@ -5,7 +5,7 @@ async fn book_worker_exits_when_its_coordinator_pipe_closes()
     let main = format!("book-{}.typ", "0".repeat(64));
     std::fs::write(root.path().join(&main), "#while true {}")?;
     let child = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "compile-book", "--root"])
+        .args(["book-worker", "compile", "--root"])
         .arg(root.path())
         .arg("--main")
         .arg(main)
