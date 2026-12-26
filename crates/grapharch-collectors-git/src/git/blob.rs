@@ -22,6 +22,15 @@ impl RepositoryScan {
         PinnedGitBlob::at(self.root.clone(), self.revision.clone(), relative)
             .await
     }
+
+    /// As [`Self::blob`], or `None` when the commit has nothing at `relative`.
+    pub async fn find_blob(
+        &self,
+        relative: &Path,
+    ) -> Result<Option<PinnedGitBlob>> {
+        PinnedGitBlob::find(self.root.clone(), self.revision.clone(), relative)
+            .await
+    }
 }
 impl PinnedGitBlob {
     pub(super) async fn at(
@@ -29,6 +38,18 @@ impl PinnedGitBlob {
         revision: Arc<Revision>,
         relative: &Path,
     ) -> Result<Self> {
+        Self::find(root, revision, relative)
+            .await?
+            .with_context(|| {
+                format!("missing required Git blob {}", relative.display())
+            })
+    }
+
+    async fn find(
+        root: PathBuf,
+        revision: Arc<Revision>,
+        relative: &Path,
+    ) -> Result<Option<Self>> {
         ensure!(
             !revision.working_tree,
             "Git blob transport requires a remote pinned tree"
@@ -52,10 +73,9 @@ impl PinnedGitBlob {
             let tree = repo
                 .find_commit(gix::hash::ObjectId::from_hex(commit.as_bytes())?)?
                 .tree()?;
-            let entry =
-                tree.lookup_entry_by_path(&requested)?.with_context(|| {
-                    format!("missing required Git blob {requested}")
-                })?;
+            let Some(entry) = tree.lookup_entry_by_path(&requested)? else {
+                return Ok(None);
+            };
             ensure!(
                 matches!(
                     entry.mode().kind(),
@@ -64,17 +84,18 @@ impl PinnedGitBlob {
                 ),
                 "Git source must be a regular blob: {requested}"
             );
-            Ok(entry.object_id())
+            Ok(Some(entry.object_id()))
         })
         .await??;
-        Ok(PinnedGitBlob {
+        let Some(blob) = blob else { return Ok(None) };
+        Ok(Some(PinnedGitBlob {
             repository: root.clone(),
             source: revision.origin.file(&relative).into_string(),
             location: revision.origin.blob_url(&revision.commit, &relative)?,
             relative,
             blob,
             revision: revision.clone(),
-        })
+        }))
     }
 
     /// Retain this immutable blob's source location and commit provenance.

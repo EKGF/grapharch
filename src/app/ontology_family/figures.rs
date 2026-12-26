@@ -17,7 +17,11 @@ use {
         view::RevisionView,
     },
     oxrdf::{Literal, NamedNode, Quad, Term},
-    std::{collections::BTreeMap, path::PathBuf, sync::Arc},
+    std::{
+        collections::BTreeMap,
+        path::{Component, PathBuf},
+        sync::Arc,
+    },
 };
 
 const TITLE: &str = "http://purl.org/dc/terms/title";
@@ -202,7 +206,7 @@ impl Figures {
 }
 
 /// The images that the definitions declare with `ga:ImageCollector` uses,
-/// read from beside the definitions file.
+/// with paths from the source root.
 #[derive(Default)]
 pub(super) struct ConfiguredImages {
     // bounded: at most MAX_IMAGES.
@@ -264,12 +268,27 @@ impl ConfiguredImages {
                         Arc::new(image),
                     )
                 },
-                ImageRoot::Pinned { scan, directory } => {
-                    let path = directory.join(&source);
-                    let image = scan
-                        .blob(&path)
-                        .await?
-                        .image_collector(usage.as_str(), asset.clone())?;
+                ImageRoot::Pinned(scan) => {
+                    let path = PathBuf::from(&source);
+                    let plain = path
+                        .components()
+                        .all(|part| matches!(part, Component::Normal(_)));
+                    let found = if plain {
+                        scan.find_blob(&path)
+                            .await?
+                            .ok_or(UnresolvedImage::Missing)
+                    } else {
+                        Err(UnresolvedImage::Outside)
+                    };
+                    let image = match found {
+                        Ok(blob) => {
+                            blob.image_collector(usage.as_str(), asset.clone())?
+                        },
+                        Err(reason) => {
+                            images.refused.insert(asset, (source, reason));
+                            continue;
+                        },
+                    };
                     (path, image)
                 },
             };
