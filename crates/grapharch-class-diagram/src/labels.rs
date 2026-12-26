@@ -284,20 +284,21 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn malformed_labels_and_source_budgets_fail() -> Result<()> {
+    fn what_is_not_a_short_text_labels_nothing() -> Result<()> {
         for value in [
             Term::NamedNode(NamedNode::new_unchecked("urn:not-a-literal")),
             text("  ", None),
             text(&"x".repeat(513), None),
             Literal::from(42).into(),
         ] {
-            assert!(Selection::default().accept(&value, "en").is_err());
+            let mut selection = Selection::default();
+            selection.accept(&value, "en")?;
+            assert!(selection.best.is_none());
+            // A usable label beside it is still found.
+            selection.accept(&text("Usable", None), "en")?;
+            selection.accept(&value, "en")?;
+            assert_eq!(selection.best.unwrap().1, "Usable");
         }
-        let mut selection = Selection::default();
-        for _ in 0..64 {
-            selection.accept(&text("Allowed", None), "en")?;
-        }
-        assert!(selection.accept(&text("Excess", None), "en").is_err());
         Ok(())
     }
     fn label(iri: &str, qname: &str, text: &str) -> Label {
