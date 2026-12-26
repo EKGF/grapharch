@@ -25,12 +25,6 @@ mod harbour;
 
 struct Serving {
     sources: tempfile::TempDir,
-    /// The server's temporary directory, which holds only its builds.
-    #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "only the Ctrl-C test reads it")
-    )]
-    scratch: tempfile::TempDir,
     #[cfg_attr(
         not(unix),
         expect(dead_code, reason = "only the Ctrl-C test reads it")
@@ -42,14 +36,11 @@ struct Serving {
 }
 
 impl Serving {
-    fn command(sources: &Path, scratch: &Path) -> Command {
+    fn command(sources: &Path) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_grapharch"));
         command
             .args(["serve", "--offline", "--port", "0"])
             .arg(sources)
-            .env("TMPDIR", scratch)
-            .env("TEMP", scratch)
-            .env("TMP", scratch)
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
@@ -77,11 +68,16 @@ impl Serving {
         Self::of(sources).await
     }
 
-    /// Serve what is in `sources`.
+    /// Serve what is in `sources`, and wait for the end of the first build.
     async fn of(sources: tempfile::TempDir) -> Result<Self> {
-        let scratch = tempfile::tempdir()?;
-        let mut child =
-            Self::command(sources.path(), scratch.path()).spawn()?;
+        let serving = Self::building(sources).await?;
+        serving.event_without("\"state\":\"building\"").await?;
+        Ok(serving)
+    }
+
+    /// Serve what is in `sources`, whose first build may still run.
+    async fn building(sources: tempfile::TempDir) -> Result<Self> {
+        let mut child = Self::command(sources.path()).spawn()?;
         let mut output =
             BufReader::new(child.stdout.take().context("piped")?).lines();
         let url = timeout(PATIENCE, async {
@@ -99,7 +95,6 @@ impl Serving {
         .await??;
         Ok(Self {
             sources,
-            scratch,
             child,
             _output: output,
             url,
@@ -119,6 +114,24 @@ impl Serving {
 
     /// The first event an opened page receives in which `expected` occurs.
     async fn event(&self, expected: &str) -> Result<String> {
+        self.event_where(|line| line.contains(expected))
+            .await
+            .with_context(|| format!("wait for {expected}"))
+    }
+
+    /// The first event an opened page receives without `other` in it.
+    async fn event_without(&self, other: &str) -> Result<String> {
+        self.event_where(|line| {
+            line.contains("\"state\":") && !line.contains(other)
+        })
+        .await
+        .with_context(|| format!("wait for the end of {other}"))
+    }
+
+    async fn event_where(
+        &self,
+        expected: impl Fn(&str) -> bool,
+    ) -> Result<String> {
         timeout(PATIENCE, async {
             let mut response = self
                 .client
@@ -129,16 +142,27 @@ impl Serving {
             let mut heard = String::new();
             while let Some(chunk) = response.chunk().await? {
                 heard.push_str(std::str::from_utf8(&chunk)?);
-                if let Some(event) =
-                    heard.lines().find(|line| line.contains(expected))
-                {
+                if let Some(event) = heard.lines().find(|line| expected(line)) {
                     return Ok(event.to_owned());
                 }
             }
             anyhow::bail!("the events ended: {heard}")
         })
         .await?
-        .with_context(|| format!("wait for {expected}"))
+    }
+
+    /// What Ctrl-C does.
+    #[cfg(unix)]
+    async fn interrupt(&mut self) -> Result<()> {
+        let process = self.child.id().context("running")?.to_string();
+        let sent = Command::new("kill")
+            .args(["-INT", &process])
+            .status()
+            .await?;
+        assert!(sent.success(), "send the interrupt");
+        let ended = timeout(PATIENCE, self.child.wait()).await??;
+        assert!(ended.success(), "{ended}");
+        Ok(())
     }
 
     async fn until_page_shows(&self, route: &str, text: &str) -> Result<()> {
@@ -246,6 +270,16 @@ async fn a_pdf_is_compiled_when_it_is_opened() -> Result<()> {
     let pdf = pdf.bytes().await?;
     assert!(pdf.starts_with(b"%PDF-"));
     assert!(pdf.len() > 1024, "a real PDF, not its stand-in");
+    let file = serving
+        .sources
+        .path()
+        .join(".grapharch/output/site")
+        .join(&link);
+    assert_eq!(
+        std::fs::read(file)?,
+        pdf,
+        "the output has the PDF too"
+    );
     Ok(())
 }
 
@@ -327,20 +361,131 @@ async fn unknown_pages_and_foreign_hosts_are_refused() -> Result<()> {
     Ok(())
 }
 
+/// The site stays in the sources after Ctrl-C, the next run shows it while
+/// its first build runs, and nothing of a build remains beside it.
 #[cfg(unix)]
 #[tokio::test]
-async fn ctrl_c_ends_the_run_and_removes_its_builds() -> Result<()> {
+async fn the_site_of_the_last_run_is_served_at_once() -> Result<()> {
     let mut serving = Serving::start().await?;
-    assert!(serving.scratch.path().read_dir()?.next().is_some());
-    let process = serving.child.id().context("running")?.to_string();
-    let sent = Command::new("kill")
-        .args(["-INT", &process])
-        .status()
+    serving.interrupt().await?;
+    let sources = serving.sources;
+    let output = sources.path().join(".grapharch/output");
+    let guide = output.join("site/guide/index.html");
+    assert!(std::fs::read_to_string(&guide)?.contains("First edition."));
+    assert!(output.join("documentation.nq").is_file());
+    let own = |name: &str| {
+        std::fs::read_dir(output.join(".preview"))
+            .unwrap()
+            .filter(|entry| {
+                let entry = entry.as_ref().unwrap().file_name();
+                entry.to_string_lossy().starts_with(name)
+            })
+            .count()
+    };
+    assert_eq!((own("build-"), own("retired-")), (0, 0));
+
+    write(
+        sources.path(),
+        "guide.md",
+        "# Guide\n\nSecond edition.\n",
+    );
+    let mut serving = Serving::building(sources).await?;
+    // Not the waiting page, whichever build it is.
+    assert!(serving.page("guide/").await?.contains("edition."));
+    serving
+        .until_page_shows("guide/", "Second edition.")
         .await?;
-    assert!(sent.success(), "send the interrupt");
-    let ended = timeout(PATIENCE, serving.child.wait()).await??;
-    assert!(ended.success(), "{ended}");
-    assert!(serving.scratch.path().read_dir()?.next().is_none());
+
+    // A build that fails leaves the files of the last good one.
+    write(
+        serving.sources.path(),
+        "mkdocs.yml",
+        "site_name: One\n",
+    );
+    write(
+        serving.sources.path(),
+        "mkdocs.yaml",
+        "site_name: Two\n",
+    );
+    serving.event("\"state\":\"failed\"").await?;
+    serving.interrupt().await?;
+    assert!(std::fs::read_to_string(&guide)?.contains("Second edition."));
+    let serving = Serving::of(serving.sources).await?;
+    assert!(serving.page("guide/").await?.contains("Second edition."));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_second_process_is_told_where_the_first_one_serves() -> Result<()> {
+    let serving = Serving::start().await?;
+    let sources = serving.sources.path();
+    for command in ["serve", "build"] {
+        let second = timeout(
+            PATIENCE,
+            Command::new(env!("CARGO_BIN_EXE_grapharch"))
+                .args([command, "--offline"])
+                .arg(sources)
+                .output(),
+        )
+        .await??;
+        assert!(!second.status.success());
+        let error = String::from_utf8_lossy(&second.stderr).into_owned();
+        assert!(
+            error.contains(&serving.url) && error.contains("--output"),
+            "{error}"
+        );
+    }
+    assert!(serving.page("guide/").await?.contains("First edition."));
+    Ok(())
+}
+
+/// Neither the output nor the lock and records beside it start a build or
+/// become pages, also in an output directory without a hidden name; the
+/// configuration does start one.
+#[tokio::test]
+async fn output_is_no_source_and_configuration_is() -> Result<()> {
+    let sources = tempfile::tempdir()?;
+    write(sources.path(), "README.md", "# Harbour\n");
+    let output = sources.path().join("public");
+    let mut child = Serving::command(sources.path())
+        .arg("--output")
+        .arg(&output)
+        .spawn()?;
+    let mut lines =
+        BufReader::new(child.stdout.take().context("piped")?).lines();
+    timeout(PATIENCE, async {
+        while let Some(line) = lines.next_line().await? {
+            if line.starts_with("Built in ") {
+                return Ok(());
+            }
+        }
+        anyhow::bail!("the first build did not end")
+    })
+    .await??;
+    assert!(!sources.path().join(".grapharch").exists());
+    write(
+        sources.path(),
+        "public/site/notes.md",
+        "# Not a page\n",
+    );
+    let another = timeout(Duration::from_secs(5), lines.next_line()).await;
+    assert!(another.is_err(), "{another:?}");
+
+    write(
+        sources.path(),
+        ".grapharch/grapharch.ttl",
+        "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n@prefix dct: \
+         <http://purl.org/dc/terms/> .\n<urn:example:site> a \
+         ga:SiteOverlay ; dct:title \"Quay\" .\n",
+    );
+    let line = timeout(PATIENCE, lines.next_line()).await??;
+    assert!(
+        line.is_some_and(|line| line.starts_with("Built in ")),
+        "a changed configuration starts a build"
+    );
+    let home = std::fs::read_to_string(output.join("site/index.html"))?;
+    assert!(home.contains("Quay"));
+    assert!(!home.contains("Not a page"));
     Ok(())
 }
 
@@ -349,12 +494,9 @@ async fn without_watching_a_failed_build_ends_the_run() -> Result<()> {
     let sources = tempfile::tempdir()?;
     write(sources.path(), "mkdocs.yml", "site_name: One\n");
     write(sources.path(), "mkdocs.yaml", "site_name: Two\n");
-    let scratch = tempfile::tempdir()?;
     let status = timeout(
         PATIENCE,
-        Serving::command(sources.path(), scratch.path())
-            .arg("--no-watch")
-            .status(),
+        Serving::command(sources.path()).arg("--no-watch").status(),
     )
     .await??;
     assert!(!status.success());

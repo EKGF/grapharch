@@ -43,6 +43,7 @@ mod use_case_files;
 
 pub(crate) use {
     data_chapter::{ConfiguredSpecifications, DataSources},
+    discover::is_configured,
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,
 };

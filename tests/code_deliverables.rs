@@ -75,7 +75,7 @@ async fn collect(root: &Path) -> Result<Dataset> {
     let output = tempfile::tempdir()?;
     let (dataset, _plan) = BuildRequest {
         source:  root.into(),
-        output:  output.path().join("build"),
+        output:  Some(output.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()

@@ -25,7 +25,7 @@ async fn mkdocs_nested_navigation_survives_source_removal() -> Result<()> {
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -104,7 +104,7 @@ async fn mkdocs_rejects_unsupported_execution_and_invalid_paths() -> Result<()>
         .await?;
         let result = BuildRequest {
             source:  source.path().to_owned(),
-            output:  source.path().join("output"),
+            output:  Some(source.path().join("output")),
             options: grapharch::app::quick_build::BuildOptions::offline(),
         }
         .collect()
@@ -143,7 +143,7 @@ async fn mkdocs_native_metadata_and_default_directory_navigation() -> Result<()>
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -206,7 +206,7 @@ async fn mkdocs_snippets_and_abbreviation_dictionary_use_explicit_roots()
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -253,7 +253,7 @@ async fn explicit_grapharch_configuration_precedes_mkdocs_even_when_invalid()
         .await?;
         let result = BuildRequest {
             source:  source.path().to_owned(),
-            output:  source.path().join("output"),
+            output:  Some(source.path().join("output")),
             options: grapharch::app::quick_build::BuildOptions::offline(),
         }
         .collect()
@@ -291,7 +291,7 @@ async fn mkdocs_navigation_anchors_and_source_boundary_are_checked()
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -316,7 +316,7 @@ async fn mkdocs_navigation_anchors_and_source_boundary_are_checked()
     .await?;
     let error = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -358,7 +358,7 @@ async fn mkdocs_reads_native_dot_pages_hints_without_python() -> Result<()> {
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -383,7 +383,7 @@ async fn mkdocs_reads_native_dot_pages_hints_without_python() -> Result<()> {
     // Such a file is left out and reported; the pages keep their own order.
     let (dataset, _) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()

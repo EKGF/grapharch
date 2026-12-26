@@ -29,7 +29,7 @@ async fn repository_topics_render_from_restored_graph_without_overview_duplicate
     let out = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  out.path().join("build"),
+        output:  Some(out.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()
@@ -232,7 +232,7 @@ async fn authored_credits_and_history_live_in_repository() -> Result<()> {
     let out = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  out.path().join("build"),
+        output:  Some(out.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()

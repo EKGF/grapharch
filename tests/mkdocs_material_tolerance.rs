@@ -34,7 +34,7 @@ async fn collects(configuration: &str) -> Result<()> {
     .await?;
     BuildRequest {
         source:  root.to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()

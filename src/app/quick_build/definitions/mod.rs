@@ -15,7 +15,7 @@ mod version;
 
 pub use selection::CompetingDefinitions;
 pub(super) use {
-    detect::PublicationDefinitions,
+    detect::{DefinitionFiles, PublicationDefinitions},
     publication::DefinedPublication,
     version::VersionDeclaration,
 };

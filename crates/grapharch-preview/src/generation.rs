@@ -1,32 +1,36 @@
-//! One complete build of the website, in a temporary directory of its own.
+//! One complete build of the website, in the output directory.
 use {
-    anyhow::{Context, Result},
-    std::path::{Path, PathBuf},
-    tempfile::TempDir,
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
+    tokio::sync::{RwLock, RwLockReadGuard},
 };
 
-/// A complete site. Its directory is removed when the last request that
-/// reads it ends, so a page never mixes two builds.
+/// A complete site.
 pub(crate) struct Generation {
     number: u64,
-    _root:  TempDir,
     site:   PathBuf,
+    access: Arc<RwLock<()>>,
 }
 
 impl Generation {
-    /// The directory a build writes generation `number` into.
-    pub(crate) fn directory() -> Result<TempDir> {
-        tempfile::Builder::new()
-            .prefix("grapharch-serve-")
-            .tempdir()
-            .context("create a temporary directory for the preview")
-    }
-
-    pub(crate) fn new(number: u64, root: TempDir, site: PathBuf) -> Self {
-        Self { number, _root: root, site }
+    /// Generation `number`, whose files in `site` change only while `access`
+    /// is held for writing.
+    pub(crate) fn new(
+        number: u64,
+        site: PathBuf,
+        access: Arc<RwLock<()>>,
+    ) -> Self {
+        Self { number, site, access }
     }
 
     pub(crate) fn number(&self) -> u64 { self.number }
 
     pub(crate) fn site(&self) -> &Path { &self.site }
+
+    /// Keeps the files in place until a file is opened.
+    pub(crate) async fn opening(&self) -> RwLockReadGuard<'_, ()> {
+        self.access.read().await
+    }
 }

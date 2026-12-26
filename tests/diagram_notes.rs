@@ -210,7 +210,7 @@ async fn website_has_one_global_note_after_source_removal() -> Result<()> {
     let output = tempfile::tempdir()?;
     let request = grapharch::app::quick_build::BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("before"),
+        output:  Some(output.path().join("before")),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     };
     let (dataset, plan) = request.collect().await?;
@@ -297,7 +297,7 @@ async fn publication_without_diagrams_has_no_note_artifact() -> Result<()> {
     let output = tempfile::tempdir()?;
     let (dataset, plan) = grapharch::app::quick_build::BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("before"),
+        output:  Some(output.path().join("before")),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()

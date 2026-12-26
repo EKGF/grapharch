@@ -75,7 +75,7 @@ impl Site {
         }
         let request = BuildRequest {
             source,
-            output: root.path().join("output"),
+            output: Some(root.path().join("output")),
             options: BuildOptions { capacity, ..BuildOptions::offline() },
         };
         let result = Box::pin(request.build(policy)).await;
@@ -223,7 +223,7 @@ async fn references_beyond_the_record_stop_nothing() -> Result<()> {
     }
     let request = BuildRequest {
         source,
-        output: root.path().join("output"),
+        output: Some(root.path().join("output")),
         options: BuildOptions {
             capacity: PublicationCapacity {
                 references: 1,
@@ -270,7 +270,7 @@ h:find a story:Story ; rdfs:label \"Find a berth\" ;
     .await?;
     let request = BuildRequest {
         source,
-        output: root.path().join("output"),
+        output: Some(root.path().join("output")),
         options: BuildOptions {
             capacity: PublicationCapacity {
                 search_pages: pages,

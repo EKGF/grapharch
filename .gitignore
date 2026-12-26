@@ -35,6 +35,7 @@ output.pdf
 
 # Generated publication and visual verification artifacts
 /output/
+/.grapharch/output/
 /tmp/pdfs/
 /.playwright-cli/
 

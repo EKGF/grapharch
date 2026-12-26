@@ -256,7 +256,7 @@ async fn automatic_build_selects_the_same_named_repository_theme() -> Result<()>
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().into(),
+        output:  Some(output.path().into()),
         options: BuildOptions::offline(),
     }
     .collect()

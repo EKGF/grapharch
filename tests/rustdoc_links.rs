@@ -76,7 +76,7 @@ impl LocalType {
     let output = tempfile::tempdir()?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().into(),
-        output:  output.path().join("build"),
+        output:  Some(output.path().join("build")),
         options: BuildOptions::offline(),
     }
     .collect()

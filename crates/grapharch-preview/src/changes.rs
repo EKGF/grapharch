@@ -40,12 +40,26 @@ struct Edits {
 
 impl Changes {
     /// Watch `source`, a directory with everything beneath it, or a file.
-    pub(crate) fn watch(source: &Path) -> Result<Self> {
+    /// What a build writes to `output` is no change.
+    pub(crate) fn watch(source: &Path, output: &Path) -> Result<Self> {
         let (sender, pending) = mpsc::channel(1);
+        let output = output.to_owned();
         let mut watcher = RecommendedWatcher::new(
             move |event: notify::Result<notify::Event>| {
-                if let Err(error) = event {
-                    tracing::warn!("watching the sources: {error}");
+                match event {
+                    Ok(event)
+                        if !event.paths.is_empty() &&
+                            event
+                                .paths
+                                .iter()
+                                .all(|path| path.starts_with(&output)) =>
+                    {
+                        return;
+                    },
+                    Ok(_) => {},
+                    Err(error) => {
+                        tracing::warn!("watching the sources: {error}");
+                    },
                 }
                 // A full channel already announces a change.
                 let _ = sender.try_send(());

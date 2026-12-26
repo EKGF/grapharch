@@ -202,13 +202,14 @@ impl BuildRequest {
                 .join("\n")
         );
         // The overview of the output lists them, wherever that is built.
-        let output =
-            SourceRoot::at(&async_fs_io::canonicalize(&self.output).await?);
+        let output = SourceRoot::at(
+            &async_fs_io::canonicalize(&self.destination()).await?,
+        );
         let names = SourceRoot::enclosing(&source).await?;
         for target in &mut failed {
             target.error = names.relative(&output.relative(&target.error));
         }
-        BuiltSite::complete(&self.output, published, failed).await
+        BuiltSite::complete(&self.destination(), published, failed).await
     }
 
     fn publisher(&self, dataset: &Dataset, policy: BuildPolicy) -> Publisher {
@@ -226,7 +227,8 @@ impl BuildRequest {
         plan: &ResolvedPlan,
     ) -> Result<Box<Publication>> {
         let mut clock = StageClock::start();
-        let outcome = Box::pin(publisher.render(plan, &self.output)).await?;
+        let outcome =
+            Box::pin(publisher.render(plan, &self.destination())).await?;
         clock.lap("render");
         match outcome {
             PublishOutcome::Published(publication) => Ok(publication),
@@ -246,7 +248,7 @@ impl BuildRequest {
         publications: impl IntoIterator<Item = &'a Publication>,
     ) -> Result<PathBuf> {
         let mut clock = StageClock::start();
-        let graph = self.output.join(graph);
+        let graph = self.destination().join(graph);
         dataset.export(graph.clone()).await?;
         for publication in publications {
             references::append(

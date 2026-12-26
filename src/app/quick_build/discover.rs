@@ -1,7 +1,7 @@
 use {
     super::{
         configuration::ConfigurationFile,
-        definitions::PublicationDefinitions,
+        definitions::{DefinitionFiles, PublicationDefinitions},
         overlay::SiteOverlay,
     },
     crate::app::own_ontology::OwnOntology,
@@ -11,10 +11,12 @@ use {
         repository::resources::Document,
         source_file::{SourceFile, SourceRoot},
         source_walk::{
+            GRAPHARCH_DIRECTORY,
             LeftOutSources,
             SourceBudget,
             SourceSelection,
             SourceWalk,
+            has_grapharch_directory,
         },
     },
     std::{
@@ -245,16 +247,18 @@ impl Inventory {
         })
     }
 }
+/// The configuration files of a Docusaurus site.
+const DOCUSAURUS: [&str; 6] = [
+    "docusaurus.config.js",
+    "docusaurus.config.ts",
+    "docusaurus.config.mts",
+    "docusaurus.config.cts",
+    "docusaurus.config.mjs",
+    "docusaurus.config.cjs",
+];
 async fn docusaurus_docs(source: &Path) -> Result<Option<PathBuf>> {
     let mut found = None;
-    for name in [
-        "docusaurus.config.js",
-        "docusaurus.config.ts",
-        "docusaurus.config.mts",
-        "docusaurus.config.cts",
-        "docusaurus.config.mjs",
-        "docusaurus.config.cjs",
-    ] {
+    for name in DOCUSAURUS {
         let path = source.join(name);
         match async_fs_io::symlink_metadata(&path).await {
             Ok(metadata) => {
@@ -286,7 +290,18 @@ async fn docusaurus_docs(source: &Path) -> Result<Option<PathBuf>> {
     Ok(Some(docs))
 }
 
+/// The conventional locations of a configuration file, in a source directory.
+/// Documentation names the first one.
+const CONFIGURATION: [&str; 4] = [
+    ".grapharch/grapharch.ttl",
+    ".grapharch/project.ttl",
+    "grapharch.ttl",
+    "project.ttl",
+];
+
 /// The configuration file at a conventional location of `source`, if any.
+/// One in `.grapharch/` without a statement, such as the file of examples
+/// that GraphArch creates, configures nothing.
 pub(super) async fn configuration(
     source: &Path,
 ) -> Result<Option<ConfigurationFile>> {
@@ -294,7 +309,7 @@ pub(super) async fn configuration(
         return Ok(None);
     }
     let mut found = None;
-    for name in ["grapharch.ttl", "project.ttl", ".grapharch/project.ttl"] {
+    for name in CONFIGURATION {
         let path = source.join(name);
         match async_fs_io::symlink_metadata(&path).await {
             Ok(metadata) => {
@@ -303,12 +318,17 @@ pub(super) async fn configuration(
                     "configuration must be a regular file: {}",
                     path.display()
                 );
+                let hidden = name.starts_with(GRAPHARCH_DIRECTORY);
+                let file = ConfigurationFile::new(path);
+                if hidden && file.has_no_statement().await? {
+                    continue;
+                }
                 ensure!(
                     found.is_none(),
                     "multiple GraphArch configuration files exist; select \
                      configuration with an explicit publication command"
                 );
-                found = Some(ConfigurationFile::new(path));
+                found = Some(file);
             },
             Err(error)
                 if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
@@ -317,6 +337,35 @@ pub(super) async fn configuration(
     }
     Ok(found)
 }
+
+/// The configuration files of the other sites that GraphArch imports, which
+/// take no site overlay.
+const IMPORTED: [&str; 3] = ["mkdocs.yml", "mkdocs.yaml", "book.toml"];
+
+/// Whether `source` or the repository around it has a GraphArch
+/// configuration, or `source` is a site that another tool configures and that
+/// takes none.
+pub(crate) async fn is_configured(source: &Path) -> Result<bool> {
+    for name in CONFIGURATION.iter().chain(&IMPORTED).chain(&DOCUSAURUS) {
+        if async_fs_io::try_exists(source.join(name)).await? {
+            return Ok(true);
+        }
+    }
+    let root = SourceRoot::enclosing(source).await?;
+    let root = root.directory();
+    if has_grapharch_directory(root).await? {
+        return Ok(true);
+    }
+    let files = SourceWalk::new(root, rdf).select().await?.files;
+    Ok(
+        match DefinitionFiles::detect(root, &files).await {
+            Ok(definitions) => definitions.iter().next().is_some(),
+            // Something is configured, and the build reports what is wrong.
+            Err(_) => true,
+        },
+    )
+}
+
 /// Whether a path names an ontology or RDF source: an RDF serialization or
 /// an OWL 2 structural syntax, which the OWL Collector Suite maps to RDF.
 pub(super) fn rdf(path: &Path) -> bool {

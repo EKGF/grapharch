@@ -32,7 +32,7 @@ async fn appended_dictionary_resolves_under_snippet_roots_without_becoming_a_pag
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -81,7 +81,7 @@ async fn native_pages_hints_never_expand_yaml_aliases() -> Result<()> {
     .await?;
     let (dataset, _) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  source.path().join("output"),
+        output:  Some(source.path().join("output")),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()
@@ -123,7 +123,7 @@ async fn authored_robots_txt_is_published_as_is() -> Result<()> {
     .await?;
     let (dataset, plan) = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().to_owned(),
+        output:  Some(output.path().to_owned()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     }
     .collect()

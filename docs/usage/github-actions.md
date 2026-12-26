@@ -58,7 +58,9 @@ these outputs to upload artifacts or integrate your own deployment process.
 The KG archive is exposed separately. `pdf-path` is empty for paginated or bookshelf publications without a single collection PDF; book PDFs remain inside the publication directory. A failed build fails the step.
 
 For installation alone, set `mode: install`; the `grapharch` command is then
-available to subsequent steps:
+available to subsequent steps. Give its `build` an `--output` directory without a
+leading dot, because `actions/upload-artifact` skips hidden directories such as
+the default `.grapharch/output/`:
 
 ```yaml
 - uses: EKGF/grapharch/.github/actions/grapharch@latest

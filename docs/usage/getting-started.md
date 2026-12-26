@@ -188,10 +188,28 @@ To see your changes while you write, run
 [`grapharch serve`](local-preview.md) instead: it serves the website on your
 computer and rebuilds it on every change.
 
-Open `output/grapharch/site/index.html` (or `output/preview/site/index.html`
-with the override). The output also contains `documentation.nq`: source content,
+### Where the files go
+
+The build prints the directory it writes to and the page to open. Without
+`--output` that is `.grapharch/output/` in the source directory, or in the
+directory of a source file, so open `.grapharch/output/site/index.html`. With
+`--output output/preview` it is `output/preview/site/index.html`.
+
+The output also contains `documentation.nq`: source content,
 provenance, inferred publication definitions, and the resolved plan. HTML is
 rendered from that graph, so it can be restored without the source files.
+
+`.grapharch/` holds two more files, which belong in version control:
+
+| File | Content |
+| --- | --- |
+| `.grapharch/.gitignore` | The line `/output/`, which keeps the generated files out of version control. GraphArch adds it when it is missing and leaves the other lines alone. |
+| `.grapharch/grapharch.ttl` | The [configuration](site-overlays.md). GraphArch creates it together with the directory when the repository has no configuration. It then has only comments, with examples, and changes nothing. |
+
+A configuration file that you delete does not come back. With `--output`,
+GraphArch creates none of these files. Use it in CI, where
+[uploads skip hidden directories](build-policy.md#use-it-in-ci), and for a
+source directory that cannot be written to.
 
 Supported inputs are Markdown and RDF in `.ttl`, `.rdf` (RDF/XML), `.nt`, `.nq`,
 `.trig`, and `.n3` files. Local images are collected as assets. No frontmatter,
@@ -278,8 +296,9 @@ For example, `Gap 3 — Café` becomes `#gap-3--café`. Each space contributes
 a hyphen, and repeated headings receive numbered suffixes. Imported MkDocs
 sites keep GraphArch's existing collapsed anchors.
 
-A root `grapharch.ttl`, `project.ttl`, or `.grapharch/project.ttl` is read as
-configuration. If it declares only a `ga:SiteOverlay`, its theme, site
+`.grapharch/grapharch.ttl` is read as configuration, and so is a
+`grapharch.ttl` or `project.ttl` in the source directory or a
+`.grapharch/project.ttl`. If it declares only a `ga:SiteOverlay`, its theme, site
 registry, exclusions and disabled renderers are layered on this generated
 website, which keeps its header, sidebar and footer; see
 [Refine a zero-configuration site](site-overlays.md). If it declares a

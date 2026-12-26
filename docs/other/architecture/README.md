@@ -59,7 +59,7 @@ package:
 | `grapharch-documentors-<suite>` | `crates/grapharch-documentors-<suite>` | Document | Documentor suites (`ga:Documentor`), which turn collected RDF into fragments |
 | `grapharch-planner` | `crates/grapharch-planner` | Assemble, Resolve publication | Assembly of a revision, and each target's scope, profile, placement and plan |
 | `grapharch-renderers-<suite>` | `crates/grapharch-renderers-<suite>` | Render | Renderer suites, which write HTML, PDF and other outputs from a resolved plan |
-| `grapharch-preview` | `crates/grapharch-preview` | — | The preview server behind `grapharch serve`: it watches the sources, asks the application to build, serves each complete site and reloads open pages |
+| `grapharch-preview` | `crates/grapharch-preview` | — | The preview server behind `grapharch serve`: it watches the sources, asks the application to build, exchanges the files in the output directory when a build is complete, and reloads open pages |
 | `grapharch` | the repository root (`src/`) | — | The application: the CLI, builds, galleries, showcases, hosting, the MCP server and the stage registries |
 
 A **suite** holds one or more components of a single kind, never mixed: a

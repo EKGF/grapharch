@@ -5,6 +5,7 @@
 //! test fixtures by default, and selects a typed, configurable number of
 //! sources. It reports those beyond that number instead of failing.
 mod budget;
+mod configured;
 mod defaults;
 mod fingerprint;
 mod left_out;
@@ -13,6 +14,7 @@ mod walker;
 
 pub use {
     budget::SourceBudget,
+    configured::{GRAPHARCH_DIRECTORY, has_grapharch_directory},
     fingerprint::SourceFingerprint,
     left_out::{LeftOutReport, LeftOutSources},
     selection::{EverySource, SiteDefinitions, SourceSelection},

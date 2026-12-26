@@ -26,7 +26,7 @@ async fn repository_site_uses_the_deployed_url() -> Result<()> {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let site = root.path().join("output/grapharch/site");
+    let site = root.path().join(".grapharch/output/site");
     let html = tokio::fs::read_to_string(site.join("index.html")).await?;
     assert!(
         html.contains(
@@ -60,7 +60,7 @@ async fn imported_site_requires_its_declared_url_to_match_deployment()
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let site = root.path().join("output/grapharch/site");
+    let site = root.path().join(".grapharch/output/site");
     let sitemap = tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
     assert!(sitemap.contains(&format!("<loc>{canonical}</loc>")));
     tokio::fs::write(
@@ -147,7 +147,7 @@ async fn plain_markdown_directory_has_titles_links_and_safe_discovery()
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let output = root.path().join("output/grapharch/site");
+    let output = root.path().join(".grapharch/output/site");
     let html = tokio::fs::read_to_string(output.join("index.html")).await?;
     assert!(html.contains("Pet project"));
     assert!(output.join("guide/index.html").exists());
@@ -213,15 +213,16 @@ async fn shared_rdf_subjects_render_once_and_survive_source_removal()
     )
     .await?;
     async_fs_io::write_bytes(source.path().join("zzduplicate.ttl"), ("<https://example.org/pets#Pet> a <http://www.w3.org/2002/07/owl#Class>; <http://www.w3.org/2000/01/rdf-schema#comment> \"Care matters.\" .").as_ref()).await?;
+    let initial = output.path().join("initial");
     let request = BuildRequest {
         source:  source.path().to_owned(),
-        output:  output.path().join("initial"),
+        output:  Some(initial.clone()),
         options: grapharch::app::quick_build::BuildOptions::offline(),
     };
     let (dataset, plan) = request.collect().await?;
     let PublishOutcome::Published(original) = Publisher::new(dataset.clone())
         .with_edition(grapharch_core::pdf_name::Edition::Default)
-        .render(&plan, &request.output)
+        .render(&plan, &initial)
         .await?
     else {
         panic!("published")
@@ -512,7 +513,7 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
 fn build_future_keeps_its_sub_builds_boxed() {
     let request = grapharch::app::quick_build::BuildRequest {
         source:  ".".into(),
-        output:  "output".into(),
+        output:  Some("output".into()),
         options: grapharch::app::quick_build::BuildOptions::default(),
     };
     let size = std::mem::size_of_val(

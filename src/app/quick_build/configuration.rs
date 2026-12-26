@@ -4,18 +4,25 @@
 //! website.
 use {
     super::overlay::SiteOverlay,
-    anyhow::{Result, bail},
+    anyhow::{Context, Result, bail},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
         Collector,
         dataset::Dataset,
         namespace::term,
-        source_file::SourceRoot,
+        source_file::{SourceFile, SourceRoot},
         view::RevisionView,
         writer::GraphWriter,
     },
+    grapharch_rdf_io::{
+        MAX_RDF_BYTES,
+        rdf::{QuadReader, RdfSyntax, ReadBounds},
+    },
     oxrdf::{NamedNode, Term},
-    std::path::{Path, PathBuf},
+    std::{
+        num::NonZeroUsize,
+        path::{Path, PathBuf},
+    },
 };
 
 /// A configuration file found at a conventional location of the source root.
@@ -34,6 +41,25 @@ impl ConfigurationFile {
     pub(super) fn new(path: PathBuf) -> Self { Self(path) }
 
     pub(super) fn path(&self) -> &Path { &self.0 }
+
+    /// Whether the file is RDF that states nothing. One that cannot be read
+    /// is for [`Self::inspect`] to report.
+    pub(super) async fn has_no_statement(&self) -> Result<bool> {
+        let file: SourceFile = self.0.clone().into();
+        let bytes = async_fs_io::read_bounded(&self.0, MAX_RDF_BYTES as usize)
+            .await
+            .with_context(|| format!("read {}", self.0.display()))?;
+        let mut reader = QuadReader::new(
+            bytes.as_slice(),
+            RdfSyntax::Turtle,
+            file.base()?.as_str(),
+            ReadBounds::for_document(
+                NonZeroUsize::new(MAX_RDF_BYTES as usize)
+                    .context("the RDF byte limit is positive")?,
+            ),
+        )?;
+        Ok(matches!(reader.next_quad().await, Ok(None)))
+    }
 
     /// Read the file in isolation and decide which build it selects.
     pub(super) async fn inspect(&self, root: &Path) -> Result<Configuration> {

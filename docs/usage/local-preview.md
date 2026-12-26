@@ -19,13 +19,25 @@ grapharch serve ./my-project --open
 grapharch serve ./ontology.ttl --port 9000
 ```
 
-It prints the address, `http://127.0.0.1:8770/` unless you choose another port,
-and runs until you press Ctrl-C.
+It prints what it builds, where the files go and the address,
+`http://127.0.0.1:8770/` unless you choose another port, and runs until you
+press Ctrl-C:
+
+```text
+Building /work/my-project
+Output: .grapharch/output
+Serving http://127.0.0.1:8770/ and rebuilding on every change. Press Ctrl-C to stop.
+Built in 4.2 s: .grapharch/output/site/index.html
+```
+
+You can open the address at once. It shows the website that the last run left
+while the first build runs, or says that the website is being built.
 
 | Option | Effect |
 | --- | --- |
 | `--port 9000` | Listen on another port; `0` takes any free one |
-| `--open` | Open the website in the default browser once it is built |
+| `--open` | Open the website in the default browser |
+| `--output preview` | Write to another directory, which must be new, empty or the output of an earlier preview |
 | `--no-watch` | Build once, without rebuilding on changes |
 
 The options of `grapharch build` that shape the website, such as `--offline`,
@@ -41,7 +53,9 @@ one of them. See
 ## When a rebuild happens
 
 Any change to a file beneath the source directory starts a rebuild, except in
-files that `.gitignore`, `.ignore` or `.grapharchignore` exclude. Edits made
+files that `.gitignore`, `.ignore` or `.grapharchignore` exclude and in the
+output directory. A change to the configuration in `.grapharch/` starts one too.
+Edits made
 close together count as one. Every rebuild collects and renders the whole
 website, so a large project takes as long as `grapharch build` does without its
 PDFs.
@@ -63,14 +77,24 @@ and the others are shown.
 
 A preview does not compile the PDFs of the website on every change. Opening a
 PDF link builds them for the current version, so the first one takes as long as
-a complete build.
+a complete build. Until then the output directory has a small stand-in for each
+PDF; run `grapharch build` for the files to publish.
 
-## What the preview leaves behind
+## Where the files are
 
-Nothing. Each version is built in a temporary directory that is removed when
-the next one replaces it. `serve` never writes to the output directory of
-`grapharch build`, and the script that reloads pages is added while a page is
-served, never to a generated file.
+The preview writes to the same [output directory](getting-started.md#where-the-files-go)
+as `grapharch build`, `.grapharch/output/` in the source directory. The files
+stay there after Ctrl-C.
+
+Each version is built beside the last one and replaces it only when it is
+complete. A build that fails or is interrupted leaves the last good website as
+it was. The script that reloads pages is added while a page is served, never to
+a generated file.
+
+One process at a time writes to an output directory. A second `grapharch serve`
+or `grapharch build` for the same source stops with a message that has the
+address of the running preview. Choose another directory with `--output` to run
+both.
 
 The server accepts connections from your own computer only. It is a preview,
 not a way to host the website; see [static hosting](static-hosting.md).

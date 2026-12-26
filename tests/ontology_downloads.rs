@@ -34,7 +34,7 @@ async fn build_site(root: &Path) -> Result<PathBuf> {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    Ok(root.join("output/grapharch/site"))
+    Ok(root.join(".grapharch/output/site"))
 }
 
 /// The directory of the page linking the original.

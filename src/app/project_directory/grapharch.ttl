@@ -1,0 +1,22 @@
+# The GraphArch configuration of this directory.
+#
+# GraphArch builds a website from the files it finds here and needs no
+# configuration. This file has only comments, so it changes nothing. To use an
+# example, remove the "#" in front of its lines. The examples can be combined.
+#
+# All settings: https://ekgf.org/grapharch/usage/site-overlays/
+#
+# The public address of the website is not set here. Pass it to the build:
+# grapharch build --site-url https://example.org/my-project/
+
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+# The title of the website:
+#<urn:example:website> a ga:SiteOverlay ; dct:title "My project" .
+
+# Leave out a directory or a file:
+#<urn:example:website> a ga:SiteOverlay ; ga:excludeSourcePath "drafts" .
+
+# Leave out every file whose path matches a pattern:
+#<urn:example:website> a ga:SiteOverlay ; ga:excludeSourcePattern "**/NOTES.md" .

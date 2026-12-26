@@ -26,7 +26,7 @@ impl fmt::Display for CompetingDefinitions {
         }
         write!(
             f,
-            "select the definitions to build in a `.grapharch/project.ttl` \
+            "select the definitions to build in a `.grapharch/grapharch.ttl` \
              overlay, for example `<urn:example:overlay> a ga:SiteOverlay ; \
              ga:definitions \"{}\" .`",
             self.files[0]
