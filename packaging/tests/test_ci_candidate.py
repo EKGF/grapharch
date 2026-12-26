@@ -110,6 +110,17 @@ class CandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'partition'):
             candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'remaining', True, 'f', partition='count:1/3')
 
+    def test_the_live_showcases_run_once_and_only_in_their_own_group(self):
+        with patch.object(candidate, 'verify'), patch.object(candidate.subprocess, 'run') as run:
+            candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'showcases', False, 'f')
+            command = run.call_args.args[0]
+            self.assertEqual(command[command.index('-E') + 1], 'binary(=live_showcases)')
+            self.assertEqual(command[command.index('--run-ignored') + 1], 'only')
+            self.assertEqual(command[command.index('--retries') + 1], '0')
+            candidate.run_tests(Path('/w'), REVISION, Path('m.json'), 'docs', True, 'f')
+            self.assertNotIn('--run-ignored', run.call_args.args[0])
+        self.assertIn('live_showcases', candidate.test_arguments('docs'))
+
     def test_rejects_wrong_executable_machine_even_with_an_authentic_hash(self):
         with tempfile.TemporaryDirectory() as temporary, patch.object(candidate, 'identity', return_value=IDENTITY):
             root, engine, _, messages, manifest = self.fixture(temporary)

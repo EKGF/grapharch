@@ -194,10 +194,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          python3 -B packaging/ci_candidate.py run
+          python3 -B packaging/ci_candidate.py test --group showcases
           --revision "$GRAPHARCH_CI_REVISION" --fingerprint "$GRAPHARCH_CI_FINGERPRINT"
-          -- publication verify-gallery --source examples --project urn:grapharch:docs
-          --output-root output/showcase-verification --json
       - name: Retain showcase reports and documentation graphs
         if: ${{ always() && steps.showcase-verification.outcome != 'skipped' }}
         uses: actions/upload-artifact@v7
