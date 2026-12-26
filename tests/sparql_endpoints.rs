@@ -3,7 +3,12 @@ mod support;
 use {
     anyhow::Result,
     grapharch_collectors_rdf::{SparqlEndpointSource, SparqlSourceConfig},
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        network::Network,
+        writer::GraphWriter,
+    },
     oxrdf::{GraphName, NamedNode, Quad},
 };
 fn source(server: &support::Server) -> SparqlSourceConfig {
@@ -18,7 +23,7 @@ fn source(server: &support::Server) -> SparqlSourceConfig {
 async fn endpoint_source_is_pinned_and_transport_failures_block_promotion()
 -> Result<()> {
     let server = support::Server::new(true)?;
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(Network::online());
     let (w, worker) = GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
     let collector = SparqlEndpointSource::new(
         "urn:project",
@@ -50,7 +55,7 @@ async fn source_byte_limit_is_enforced_without_promoting_partial_data()
     config.max_source_bytes = 1;
     let collector =
         SparqlEndpointSource::new("urn:project", "urn:source", config)?;
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(Network::online());
     let (w, worker) = GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
     assert!(collector.collect(&w).await.is_err());
     assert!(dataset.ensure_ready("urn:project").await.is_err());
@@ -62,7 +67,9 @@ async fn source_byte_limit_is_enforced_without_promoting_partial_data()
 async fn external_store_verifies_isolation_and_preserves_exported_pins()
 -> Result<()> {
     let server = support::Server::new(true)?;
-    let dataset = Dataset::sparql(server.config()).await?;
+    let dataset = Dataset::sparql(server.config())
+        .await?
+        .with_network(Network::online());
     let (w, worker) = GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
     let collector = SparqlEndpointSource::new(
         "urn:project",
@@ -107,7 +114,9 @@ async fn downgraded_snapshot_and_escaped_transaction_locations_are_rejected()
 #[tokio::test]
 async fn ambiguous_commit_poisoning_prevents_automatic_retries() -> Result<()> {
     let server = support::Server::new(true)?;
-    let dataset = Dataset::sparql(server.config()).await?;
+    let dataset = Dataset::sparql(server.config())
+        .await?
+        .with_network(Network::online());
     server.lose_commit();
     let (w, worker) = GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
     let collector = SparqlEndpointSource::new(
@@ -129,7 +138,7 @@ async fn malformed_rdf_aborts_its_partial_contribution() -> Result<()> {
         200,
         "<urn:good> <urn:predicate> <urn:object> .\nthis is not RDF",
     );
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(Network::online());
     let (w, worker) = GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
     assert!(
         SparqlEndpointSource::new(
@@ -181,7 +190,9 @@ async fn remote_archive_limit_removes_incomplete_export() -> Result<()> {
     );
     let mut config = server.config();
     config.http.max_response_bytes = 4096;
-    let dataset = Dataset::sparql(config).await?;
+    let dataset = Dataset::sparql(config)
+        .await?
+        .with_network(Network::online());
     let (w, worker) = GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
     SparqlEndpointSource::new("urn:project", "urn:source", source(&server))?
         .collect(&w)
@@ -243,7 +254,7 @@ async fn source_timeout_fails_without_promoting_a_contribution() -> Result<()> {
     server.slow_source();
     let mut config = source(&server);
     config.http.timeout_seconds = 1;
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(Network::online());
     let (w, worker) = GraphWriter::spawn(dataset.clone(), 4, 4 * 1024 * 1024)?;
     assert!(
         SparqlEndpointSource::new("urn:project", "urn:source", config)?

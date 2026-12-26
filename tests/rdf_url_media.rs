@@ -3,7 +3,12 @@ mod http;
 use {
     anyhow::Result,
     grapharch_collectors_rdf::RdfUrl,
-    grapharch_core::{Collector, dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{
+        Collector,
+        dataset::Dataset,
+        network::Network,
+        writer::GraphWriter,
+    },
     tokio::{io::AsyncWriteExt, net::TcpListener},
 };
 
@@ -37,7 +42,7 @@ async fn explicitly_typed_rdf_accepts_neutral_transport_but_not_conflicting_form
                 .await?;
             anyhow::Ok(())
         });
-        let dataset = Dataset::memory()?;
+        let dataset = Dataset::memory()?.with_network(Network::online());
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
         let result = RdfUrl::new(

@@ -1,5 +1,6 @@
 use {
     super::{Network, NetworkError, ResponseCache},
+    crate::dataset::Dataset,
     anyhow::Result,
     std::sync::{
         Arc,
@@ -28,6 +29,22 @@ async fn host(head: &'static str) -> Result<(Url, Arc<AtomicUsize>)> {
         }
     });
     Ok((url, count))
+}
+
+/// A path that forgets to pass the network on shows as an offline issue, not
+/// as requests that nobody notices.
+#[tokio::test]
+async fn a_dataset_without_a_network_is_offline() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    for dataset in [
+        Dataset::memory()?,
+        Dataset::open(directory.path().join("store")).await?,
+    ] {
+        assert!(dataset.network().is_offline());
+        let online = dataset.with_network(Network::online());
+        assert!(!online.network().is_offline());
+    }
+    Ok(())
 }
 
 #[tokio::test]

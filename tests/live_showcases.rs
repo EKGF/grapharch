@@ -3,7 +3,7 @@
 use {
     anyhow::{Context, Result},
     grapharch::app::showcases,
-    grapharch_core::dataset::Dataset,
+    grapharch_core::{dataset::Dataset, network::Network},
     std::path::Path,
 };
 
@@ -25,7 +25,9 @@ fn every_live_showcase_builds() -> Result<()> {
                 .build()?
                 .block_on(async {
                     let report = showcases::verify_gallery(
-                        Dataset::memory()?,
+                        // Offline, the showcases of remote sources are left
+                        // out instead of verified.
+                        Dataset::memory()?.with_network(Network::online()),
                         Path::new("examples"),
                         "urn:grapharch:docs",
                         Path::new(OUTPUT),
