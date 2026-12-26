@@ -72,7 +72,8 @@ async fn main() -> anyhow::Result<()> {
     dataset.export(root.join("documentation.nq")).await?;
     for publication in &publications {
         println!("{}", publication.directory.display());
-        publication.conclude()?;
+        publication
+            .conclude(grapharch_core::issue_listing::IssueListing::Summary)?;
     }
     Ok(())
 }
