@@ -10,7 +10,7 @@ use {
 };
 
 /// Most targets of one project.
-pub(super) const MAX_TARGETS: usize = 16;
+pub(super) const MAX_TARGETS: usize = 64;
 
 /// The website target that the generated site stands for.
 ///

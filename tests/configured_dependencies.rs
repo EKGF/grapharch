@@ -306,7 +306,7 @@ async fn configured_dependency_budget_and_required_git_revision_are_enforced()
     .await
     .err()
     .expect("excess source definitions must fail");
-    assert!(format!("{error:#}").contains("64-collector budget"));
+    assert!(format!("{error:#}").contains("256-collector budget"));
     site(root.path(), r#"<urn:deps:project> ga:collector <urn:deps:git> . <urn:deps:git> a ga:CollectorUse;ga:collectorType ga:GitRdfFileCollector;ga:source "https://example.org/repository.git";ga:sourcePath "terms.ttl" ."#).await?;
     let error = website::collect(
         root.path(),
