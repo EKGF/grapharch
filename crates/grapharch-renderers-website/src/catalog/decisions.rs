@@ -109,6 +109,18 @@ fn decide(
         return Ok(None);
     };
     if let Some(issue) = classification.issue(original, &page.source) {
+        let unbuilt = catalog
+            .missing_files
+            .contains_key(&(source.clone(), original.clone())) &&
+            catalog.unbuilt.reached(source, original).is_some();
+        let issue = if unbuilt {
+            issue.suggest(
+                "Correct the error that stopped the target; the link needs no \
+                 change",
+            )
+        } else {
+            issue
+        };
         catalog.issues.report_link(issue, original)?;
     }
     Ok(Some(classification))

@@ -259,9 +259,29 @@ async fn a_failed_ontology_does_not_take_its_website_with_it() -> Result<()> {
         project.source().join("vocabulary.ttl"),
         "<urn:example:nothing> a <urn:example:Thing> .\n",
     )?;
+    std::fs::write(
+        project.source().join("guide.md"),
+        "# Guide\n\nRead [the terms](spec/develop/index.html) and [the \
+         tides](tides.html).\n",
+    )?;
     let output = project.build(&[]).await?;
     assert!(!output.status.success());
     let error = stderr(&output);
+    let references = project.read("site/references.nq")?;
+    for reason in [
+        "spec/develop/index.html leads to the target \
+         <urn:example:vocabulary>, which was not built",
+        "tides.html does not exist in the repository",
+    ] {
+        assert!(
+            references.contains(reason),
+            "{reason}: {references}"
+        );
+    }
+    assert!(
+        error.contains("the link needs no change"),
+        "{error}"
+    );
     assert!(
         error.contains("target <urn:example:vocabulary> was not built"),
         "{error}"

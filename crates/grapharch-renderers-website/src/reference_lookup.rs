@@ -327,6 +327,11 @@ impl ReferenceLookup for PageLookup<'_> {
             .missing_files
             .get(&(page.to_owned(), link.to_owned()))
         {
+            if let Some(target) = self.catalog.unbuilt.reached(page, link) {
+                return Some(Err(anyhow::anyhow!(
+                    "{link} leads to the target {target}, which was not built"
+                )));
+            }
             let hint = elsewhere.as_ref().map(|path| {
                 format!(", but {path} does and may be the file that is meant")
             });

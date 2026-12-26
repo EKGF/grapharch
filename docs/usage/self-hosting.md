@@ -506,8 +506,10 @@ forge at the collected commit, `<repository>/blob/<commit>/<path>`
 (`/-/blob/` on GitLab), or at `HEAD` for a copy without Git. A link that would
 leave the repository is broken. So is one to a file that does not exist; the issue
 names the file that is meant when only one can be: the one whose path ends with
-the path as written, or else the one of that name. Badge images (shields.io, docs.rs, Codecov and
-similar) are linked, never downloaded, so they can never fail a build.
+the path as written, or else the one of that name. When a link leads to a
+specification of the website that could not be built, the issue names that target
+instead. Badge images (shields.io, docs.rs, Codecov and similar) are linked, never
+downloaded, so they can never fail a build.
 
 A broken reference renders as its text and is reported as an
 `unresolved-reference` quality issue; raw HTML in Markdown is dropped, keeping
