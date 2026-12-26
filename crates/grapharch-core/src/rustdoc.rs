@@ -65,22 +65,51 @@ impl Path {
         Some(Self { name, kind })
     }
 }
-/// The events of `body`, a page whose Rust paths `names` tells apart, or none
-/// for a page outside every crate.
-///
-/// Brackets around a plain word are ordinary text unless the word names an
-/// item: only a path or code is certainly meant as a link.
+/// How a page writes what may be a link to a Rust item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written<'a> {
+    /// Brackets without a destination, as in `[Name]`. CommonMark reads them
+    /// as ordinary text.
+    Shortcut(&'a str),
+    /// The destination of a link, as in `[text](Name)`.
+    Destination(&'a str),
+}
+
+impl<'a> Written<'a> {
+    /// The path, with the backticks around a code shortcut.
+    pub fn path(self) -> &'a str {
+        match self {
+            Self::Shortcut(path) | Self::Destination(path) => path,
+        }
+    }
+
+    /// Whether it is spelled as a Rust path, and not as a word that may as
+    /// well be prose or the address of a page.
+    pub fn is_certain(self) -> bool {
+        match self {
+            Self::Shortcut(path) => path.contains(['`', ':', '@', '(', '!']),
+            Self::Destination(path) => {
+                path.contains("::") || path.contains('@')
+            },
+        }
+    }
+
+    /// Whether a Rust path can be written like this at all.
+    pub fn is_path(self) -> bool { Path::parse(self.path()).is_some() }
+}
+
+/// The events of `body`, a page on which `links` tells what links to a Rust
+/// item, or none for a page outside every crate.
 pub fn events(
     body: &str,
-    names: Option<&dyn Fn(&str) -> bool>,
+    links: Option<&dyn Fn(Written<'_>) -> bool>,
 ) -> Vec<Event<'static>> {
-    let enabled = names.is_some();
+    let is_link = |written: Written<'_>| {
+        written.is_path() && links.is_some_and(|links| links(written))
+    };
     let mut callback = |link: BrokenLink<'_>| {
-        let reference = link.reference.as_ref();
-        (names.is_some_and(|names| {
-            reference.contains(['`', ':', '@', '(', '!']) || names(reference)
-        }) && !body[link.span.clone()].starts_with("![") &&
-            Path::parse(reference).is_some())
+        (!body[link.span.clone()].starts_with("![") &&
+            is_link(Written::Shortcut(&link.reference)))
         .then(|| {
             (
                 format!("rustdoc:{}", link.reference.trim_matches('`')).into(),
@@ -95,10 +124,9 @@ pub fn events(
     )
     .map(|event| {
         let mut event = event.into_static();
-        if enabled &&
-            let Event::Start(Tag::Link { dest_url, .. }) = &mut event &&
+        if let Event::Start(Tag::Link { dest_url, .. }) = &mut event &&
             !dest_url.starts_with("rustdoc:") &&
-            Path::parse(dest_url).is_some()
+            is_link(Written::Destination(dest_url))
         {
             *dest_url = format!("rustdoc:{dest_url}").into();
         }

@@ -616,7 +616,7 @@ impl Catalog {
             body,
             self.rustdoc
                 .enabled(page)
-                .then_some(&|name: &str| self.rustdoc.names(name, page)),
+                .then_some(&|written| self.rustdoc.links(written, page, self)),
         ))
     }
 

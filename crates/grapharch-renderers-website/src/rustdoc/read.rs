@@ -114,6 +114,7 @@ impl Index {
             }
         }
         index.undocumented(plan).await?;
+        index.included(plan).await?;
         Ok(index)
     }
 
@@ -139,6 +140,22 @@ impl Index {
                     self.names.undocumented(&root, &name);
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Read which files the crates include as their documentation.
+    async fn included(&mut self, plan: &Plan) -> Result<()> {
+        let pattern = plan.source.pattern(
+            &format!("?file {} ?path", term("rustDocInclude")),
+            0,
+        );
+        let mut rows = plan
+            .dataset
+            .select(format!("SELECT ?path WHERE {{ {pattern} }}"))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            self.included.insert(literal(&row, "path")?);
         }
         Ok(())
     }

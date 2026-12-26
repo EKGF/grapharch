@@ -21,7 +21,7 @@ use {
         temporal,
     },
     oxrdf::{Literal, Quad},
-    pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd},
+    pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd},
     regex::Regex,
     std::{
         collections::BTreeSet,
@@ -89,6 +89,13 @@ fn find_with_badges(
     let mut link = None;
     for event in Parser::new_ext(body, grapharch_core::markdown::options()) {
         match event {
+            // An identifier between angle brackets, such as `<urn:x>`, is
+            // shown as written; no one can follow it.
+            Event::Start(Tag::Link {
+                link_type: LinkType::Autolink,
+                dest_url,
+                ..
+            }) if ReferenceForm::parse(&dest_url).is_identifier() => {},
             Event::Start(Tag::Link { dest_url, .. }) => {
                 if anchor::label(&dest_url).is_none() &&
                     badge::label(&dest_url).is_none() &&

@@ -33,6 +33,18 @@ impl PageLookup<'_> {
         }
     }
 
+    /// Whether `value`, a relative link, leads to a page of this website.
+    pub(super) fn is_page(&self, value: &str) -> bool {
+        Url::parse(&format!(
+            "https://grapharch.invalid/{}",
+            self.page.source
+        ))
+        .and_then(|base| base.join(value))
+        .is_ok_and(|url| {
+            self.target(url.path().trim_start_matches('/')).is_some()
+        })
+    }
+
     fn target(&self, path: &str) -> Option<&Page> {
         let catalog = self.catalog;
         // A generated page means the generated page of that path, and an
@@ -50,6 +62,12 @@ impl PageLookup<'_> {
                     .get(&format!("{}/", path.trim_end_matches('/')))
             })
             .or_else(|| catalog.moved.get(path))
+            // MDX websites leave the extension of a page out of links to it.
+            .or_else(|| {
+                ["mdx", "md"].into_iter().find_map(|extension| {
+                    catalog.sources.get(&format!("{path}.{extension}"))
+                })
+            })
             .and_then(|id| catalog.pages.get(id))
     }
 

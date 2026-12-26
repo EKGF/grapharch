@@ -93,8 +93,8 @@ frequent kinds first.
 
 A link to a private Rust item is an `undocumented-item-reference` finding when a
 source comment has the link. GraphArch does not publish the names of other
-private items, so when only a Markdown page links to one, the link is an
-`unresolved-reference` error, like a link to an item that does not exist.
+private items, so when only a Markdown page names one, as in `[Name]`, the name
+stays ordinary text.
 
 A competing-annotation finding lists at most 128 values with their sources, and
 at most 255 KiB of text, and says so when there are more.

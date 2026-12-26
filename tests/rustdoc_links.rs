@@ -208,12 +208,12 @@ async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
             "[package]\nname='catalog'\nversion='0.1.0'\n",
         )
         .await?;
+        fs::write(source.path().join("README.md"), "# Catalog\n").await?;
         fs::write(
-            source.path().join("README.md"),
-            format!("# Catalog\n\nSee [`{reference}`].\n"),
+            source.path().join("src/lib.rs"),
+            format!("//! See [`{reference}`].\n{declarations}"),
         )
         .await?;
-        fs::write(source.path().join("src/lib.rs"), declarations).await?;
         let output = tempfile::tempdir()?;
         let strict =
             tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))

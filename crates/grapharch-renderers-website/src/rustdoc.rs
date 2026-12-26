@@ -2,12 +2,18 @@
 //! imports.
 mod read;
 use {
-    super::catalog::{Catalog, Page},
+    super::{
+        catalog::{Catalog, Page},
+        reference_lookup::PageLookup,
+    },
     anyhow::Result,
-    grapharch_core::reference::{Classification, ReferenceKind},
+    grapharch_core::{
+        reference::{Classification, ReferenceKind},
+        rustdoc::Written,
+    },
     grapharch_render_engine::model::Plan,
     oxrdf::NamedNode,
-    std::collections::BTreeMap,
+    std::collections::{BTreeMap, BTreeSet},
 };
 #[derive(Default)]
 pub(super) struct Index {
@@ -19,6 +25,8 @@ pub(super) struct Index {
     sections: BTreeMap<String, Context>,
     /// Where each item is documented.
     places:   BTreeMap<String, Place>,
+    /// The files that crates include as their documentation.
+    included: BTreeSet<String>, // bounded: the files the collector reads.
     roots:    Vec<Root>,
     bytes:    usize,
     count:    usize,
@@ -84,8 +92,36 @@ impl Index {
         })
     }
 
+    /// Whether what `page` says as `written` is a link to a Rust item.
+    ///
+    /// A file that a crate includes as its documentation is read as rustdoc
+    /// reads it. In any other page, brackets are ordinary text unless they
+    /// name an item, and a word is first the address of a page.
+    pub(super) fn links(
+        &self,
+        written: Written<'_>,
+        page: &Page,
+        catalog: &Catalog,
+    ) -> bool {
+        let documentation = self.included.contains(&page.source);
+        if written.is_certain() &&
+            (documentation || matches!(written, Written::Destination(_)))
+        {
+            return true
+        }
+        let names = self.names(written.path(), page);
+        match written {
+            Written::Shortcut(_) => names,
+            Written::Destination(path) => {
+                names &&
+                    (documentation ||
+                        !PageLookup { page, catalog }.is_page(path))
+            },
+        }
+    }
+
     /// Whether `reference` names anything on `page`.
-    pub(super) fn names(&self, reference: &str, page: &Page) -> bool {
+    fn names(&self, reference: &str, page: &Page) -> bool {
         self.context(page).is_some_and(|context| {
             !matches!(
                 self.names.resolve(reference, &context),

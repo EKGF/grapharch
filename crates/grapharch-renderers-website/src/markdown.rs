@@ -4,10 +4,10 @@ use {
     grapharch_core::{
         diagnostics::SourceLocation,
         markdown::heading_ids::HeadingIds,
-        reference::ReferenceClassifier,
+        reference::{ReferenceClassifier, ReferenceForm},
         unresolved_image::UnresolvedImage,
     },
-    pulldown_cmark::{Event, Tag, TagEnd},
+    pulldown_cmark::{Event, LinkType, Tag, TagEnd},
 };
 
 mod heading_ids;
@@ -46,10 +46,9 @@ fn render_content(
         grapharch_core::markdown::semantic_events(
             grapharch_core::rustdoc::events(
                 &body,
-                catalog
-                    .rustdoc
-                    .enabled(page)
-                    .then_some(&|name: &str| catalog.rustdoc.names(name, page)),
+                catalog.rustdoc.enabled(page).then_some(&|written| {
+                    catalog.rustdoc.links(written, page, catalog)
+                }),
             ),
         ),
         &|asset| catalog.pages.contains_key(asset),
@@ -71,7 +70,7 @@ fn render_content(
                 *id = Some(headings[heading_index].anchor.clone().into());
                 heading_index += 1;
             },
-            Event::Start(Tag::Link { dest_url, .. }) => {
+            Event::Start(Tag::Link { link_type, dest_url, .. }) => {
                 if grapharch_core::badge::label(dest_url).is_none() &&
                     grapharch_core::anchor::label(dest_url).is_none() &&
                     grapharch_core::temporal::lexical(dest_url).is_none() &&
@@ -79,6 +78,12 @@ fn render_content(
                     grapharch_core::content_blocks::table_reference(dest_url)
                         .is_none()
                 {
+                    // An identifier between angle brackets names something
+                    // without promising a link to it.
+                    let record = record &&
+                        !(*link_type == LinkType::Autolink &&
+                            ReferenceForm::parse(dest_url)
+                                .is_identifier());
                     match resolve_link(dest_url, page, catalog, record)? {
                         Some(href) => *dest_url = href.into(),
                         None => unlinked.push(index),
