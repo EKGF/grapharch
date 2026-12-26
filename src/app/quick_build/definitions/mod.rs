@@ -8,6 +8,7 @@ mod build;
 mod detect;
 mod facts;
 mod held;
+mod named_images;
 mod nested;
 mod own;
 mod placement;

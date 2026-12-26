@@ -2,7 +2,11 @@
 //! redirects to the published page; a file that programs read is a copy,
 //! since they do not follow a page's redirect.
 use {
-    super::{placement::PlacedBuild, render::PublishedFile},
+    super::{
+        placement::PlacedBuild,
+        render::PublishedFile,
+        revision::ContentRevision,
+    },
     crate::registry::renderers::Publication,
     anyhow::{Context, Result, bail, ensure},
     grapharch_core::{specs::EditionRoute, view::RevisionView},
@@ -69,7 +73,7 @@ impl RouteAlias {
                 .to_owned())
         };
         Ok(match value.strip_prefix('/') {
-            Some("") => bail!("the website's home page is already there"),
+            Some("") => Self::Website(String::new()),
             Some(path) => Self::Website(folder(path)?),
             None if matches!(value, "." | "./") => Self::Edition(String::new()),
             None => Self::Edition(folder(value.trim_start_matches("./"))?),
@@ -135,6 +139,11 @@ impl EditionAliases {
                 placed.project()
             )
         })?;
+        let preview = placed
+            .build
+            .version
+            .as_ref()
+            .is_some_and(ContentRevision::is_preview);
         let title = placed
             .outline
             .as_ref()
@@ -149,6 +158,11 @@ impl EditionAliases {
         }
         for (target, files) in placed.targets.iter().zip(targets) {
             for alias in &target.target.aliases {
+                // A website address is one of a declared version: a preview
+                // has the same targets and would claim it too.
+                if preview && alias.website().is_some() {
+                    continue;
+                }
                 let folder = alias.folder(&edition.route);
                 for file in files {
                     let address = format!("{folder}{}", file.path);
@@ -198,7 +212,7 @@ impl EditionAliases {
 
     fn is_page(file: &str) -> bool { file.ends_with(".html") }
 
-    fn is_copied(file: &str) -> bool {
+    pub(super) fn is_copied(file: &str) -> bool {
         Path::new(file)
             .extension()
             .and_then(|extension| extension.to_str())
@@ -273,6 +287,7 @@ mod tests {
             ("/spec/archive/1.0", "spec/archive/1.0/"),
             ("specification/", "spec/main/specification/"),
             ("./", "spec/main/"),
+            ("/", ""),
         ] {
             assert_eq!(
                 RouteAlias::parse(stated)?.folder(&edition),
@@ -280,7 +295,7 @@ mod tests {
                 "{stated}"
             );
         }
-        for stated in ["/", "", "../spec/", "/spec//x/", "https://e.org/"] {
+        for stated in ["", "//", "../spec/", "/spec//x/", "https://e.org/"] {
             assert!(RouteAlias::parse(stated).is_err(), "{stated}");
         }
         Ok(())

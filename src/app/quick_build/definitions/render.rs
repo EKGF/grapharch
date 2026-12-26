@@ -1,7 +1,7 @@
 //! Render the placed specification builds into the website directory, each
 //! target from its own pinned plan, so a specification keeps its own look.
 use {
-    super::placement::PlacedBuild,
+    super::{named_images::NamedImages, placement::PlacedBuild},
     crate::registry::renderers::{Publication, PublishOutcome, Publisher},
     anyhow::{Context, Result, bail, ensure},
     grapharch_core::{specs::EditionRoute, stable_route::PdfRoute},
@@ -21,7 +21,8 @@ pub(super) struct PublishedFile {
 pub(super) struct RenderedEdition {
     // bounded: each target's 1024-issue budget.
     pub(super) issues:  Vec<grapharch_core::diagnostics::Diagnostic>,
-    /// The files of each placed target, in its order.
+    /// The files of each placed target, in its order, and then the images
+    /// with a name of their own.
     // bounded: the targets' artifact budgets.
     pub(super) targets: Vec<Vec<PublishedFile>>,
 }
@@ -210,6 +211,34 @@ impl PlacedBuild {
                         format!("move {file} to {}", target.display())
                     })?;
             }
+        }
+        if let Some(folder) = own {
+            let images = NamedImages::read(self).await?.into_files();
+            let named: Vec<PublishedFile> = images
+                .keys()
+                .map(|path| {
+                    PublishedFile {
+                        path: path.clone(),
+                        file: format!("{}{path}", folder.as_str()),
+                    }
+                })
+                .collect(); // bounded: the named images' budget.
+            website
+                .adopt(named.iter().map(|image| image.file.clone()))
+                .await?;
+            for (image, bytes) in named.iter().zip(images.values()) {
+                let path = site.join(&image.file);
+                ensure!(
+                    !async_fs_io::try_exists(&path).await?,
+                    "ga:routeAlias gives an image the address {}, but the \
+                     website publishes a file there",
+                    image.file
+                );
+                let parent = path.parent().context("a file has a folder")?;
+                async_fs_io::ensure_dir(parent).await?;
+                async_fs_io::write_bytes(&path, bytes).await?;
+            }
+            targets.push(named);
         }
         Ok(RenderedEdition { issues, targets })
     }

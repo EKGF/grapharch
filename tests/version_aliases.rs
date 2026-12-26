@@ -216,6 +216,67 @@ async fn earlier_addresses_of_a_version_lead_to_it() -> Result<()> {
 }
 
 #[tokio::test]
+async fn an_rdf_file_can_be_at_the_root_of_the_website() -> Result<()> {
+    let built = built(
+        "<urn:test:rdf> ga:routeAlias \"/\" ; ga:contentRevision \
+         <urn:test:main> .",
+    )
+    .await?;
+    let site = built.site();
+    let read = |file: &str| std::fs::read(site.join(file));
+    assert_eq!(
+        read("finance.ttl")?,
+        read("spec/finance/main/rdf/finance.ttl")?
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_image_keeps_the_name_that_it_states() -> Result<()> {
+    const IMAGE: &str = r#"
+<urn:test:spec> ga:collector <urn:test:harbour> .
+<urn:test:harbour> a ga:CollectorUse ; ga:collectorType ga:ImageCollector ;
+    ga:source "model/harbour.svg" ; ga:sourcePath "model/harbour.svg" ;
+    ga:asset <urn:test:harbour:image> .
+<urn:test:main> ga:routeAlias "/spec/" .
+"#;
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 \
+               4\"><title>Harbour</title><path d=\"M0 0h4v4z\"/></svg>\n";
+    let build = async |name: &str| {
+        let (root, source) = repository(&format!(
+            "{IMAGE}<urn:test:harbour:image> ga:routeAlias \"{name}\" ."
+        ))
+        .await?;
+        std::fs::write(source.join("model/harbour.svg"), svg)?;
+        git(&source, &["add", "."]).await?;
+        git(&source, &[
+            "commit",
+            "-q",
+            "-m",
+            "draw the harbour",
+        ])
+        .await?;
+        git(&source, &["tag", "-f", "v1"]).await?;
+        build_prepared(root, source).await
+    };
+    let built = build("assets/Harbour.svg").await?;
+    for folder in ["spec/finance/main", "spec/finance/v1", "spec"] {
+        let file = built.site().join(folder).join("assets/Harbour.svg");
+        let published = std::fs::read_to_string(&file)
+            .with_context(|| file.display().to_string())?;
+        assert_eq!(published, svg);
+    }
+    for name in ["../harbour.svg", "/harbour.svg", "harbour/"] {
+        let error = build(name).await.err().context(name.to_owned())?;
+        assert!(
+            format!("{error:#}").contains("ga:routeAlias"),
+            "{name}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_alias_replaces_nothing() -> Result<()> {
     for (statement, taken) in [
         (
@@ -225,6 +286,15 @@ async fn an_alias_replaces_nothing() -> Result<()> {
         (
             "<urn:test:spec:specification> ga:routeAlias \"/earlier/\" .",
             "earlier/index.html",
+        ),
+        // Both versions have the target.
+        (
+            "<urn:test:rdf> ga:routeAlias \"/\" .",
+            "finance.ttl",
+        ),
+        (
+            "<urn:test:main> ga:routeAlias \"/\" .",
+            "home page",
         ),
         (
             "<urn:test:main> ga:routeAlias \"earlier/\" .",

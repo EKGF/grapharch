@@ -190,6 +190,11 @@ impl ContentRevision {
             "{version} ga:routeAlias is a website address, which starts with \
              a /"
         );
+        ensure!(
+            aliases.iter().all(|alias| alias.website() != Some("")),
+            "{version} ga:routeAlias \"/\" is the address of the website's \
+             own home page"
+        );
         let title = text(
             "dct:title",
             view.optional_by(version, &dct("title")).await?,
@@ -243,6 +248,11 @@ impl ContentRevision {
                 format!("pr-{number}")
             },
         }
+    }
+
+    /// Whether it is the preview of an open pull request.
+    pub(super) fn is_preview(&self) -> bool {
+        matches!(self.source, RevisionSource::PullRequest { .. })
     }
 
     /// The preview of an open pull request.
