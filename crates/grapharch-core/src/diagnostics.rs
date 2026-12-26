@@ -58,6 +58,26 @@ impl Severity {
         }
         bail!("{node} is not sh:Info, sh:Warning or sh:Violation")
     }
+
+    /// GraphArch's own term for the severity, which a project declares and a
+    /// count of issues states.
+    pub fn level(self) -> oxrdf::NamedNode {
+        crate::namespace::term(match self {
+            Self::Info => "Info",
+            Self::Warning => "Warning",
+            Self::Error => "Error",
+        })
+    }
+
+    /// The severity whose [`Self::level`] is `node`.
+    pub fn from_level(node: &oxrdf::NamedNode) -> Result<Self> {
+        for severity in [Self::Info, Self::Warning, Self::Error] {
+            if *node == severity.level() {
+                return Ok(severity);
+            }
+        }
+        bail!("{node} is not ga:Info, ga:Warning or ga:Error")
+    }
 }
 
 impl fmt::Display for Severity {
@@ -112,6 +132,35 @@ impl fmt::Display for SourceLocation {
     }
 }
 
+/// How many issues of one kind and severity a report counts without listing
+/// them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnlistedIssues {
+    /// The severity of these issues.
+    pub severity: Severity,
+    /// The code of their kind.
+    pub code:     String,
+    /// How many there are.
+    pub count:    usize,
+}
+
+/// A number with a comma between each three digits, as `3,412`.
+#[derive(Clone, Copy, Debug)]
+pub struct Grouped(pub usize);
+
+impl fmt::Display for Grouped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let digits = self.0.to_string();
+        for (index, digit) in digits.chars().enumerate() {
+            if index > 0 && (digits.len() - index).is_multiple_of(3) {
+                f.write_str(",")?;
+            }
+            write!(f, "{digit}")?;
+        }
+        Ok(())
+    }
+}
+
 /// A typed quality issue: what went wrong, where, and how to fix it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
@@ -132,6 +181,11 @@ pub struct Diagnostic {
     /// How to fix the source, when a fix is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggestion:      Option<String>,
+    /// The issues that this one stands for, when a report has more issues
+    /// than it lists.
+    // bounded: the kinds an issue shortlist counts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlisted:        Vec<UnlistedIssues>,
 }
 
 impl Diagnostic {
@@ -150,6 +204,7 @@ impl Diagnostic {
             source_fragment: None,
             location: None,
             suggestion: None,
+            unlisted: Vec::new(),
         }
     }
 
@@ -170,6 +225,15 @@ impl Diagnostic {
         self.suggestion = Some(fix.into());
         self
     }
+
+    /// The issues this one stands for.
+    pub fn standing_for(mut self, unlisted: Vec<UnlistedIssues>) -> Self {
+        self.unlisted = unlisted;
+        self
+    }
+
+    /// Whether this issue only counts others.
+    pub fn is_summary(&self) -> bool { !self.unlisted.is_empty() }
 
     /// The place, the message and the suggestion, without the kind.
     pub fn detail(&self) -> String {

@@ -89,7 +89,9 @@ severity the project [declares](build-policy.md#declare-the-severity-of-an-issue
 for their code. Any further findings are counted, by severity and by kind, in one
 `quality-issues-not-listed` finding as severe as the worst of them, so a strict
 build still fails on an error it does not list. The summary names the most
-frequent kinds first.
+frequent kinds first. The total that a command prints, and the number of each
+kind, include the issues that are not listed: `3,412 quality issue(s), 1,023 of
+them listed in the report`.
 
 A link to a private Rust item is an `undocumented-item-reference` finding when a
 source comment has the link. GraphArch does not publish the names of other

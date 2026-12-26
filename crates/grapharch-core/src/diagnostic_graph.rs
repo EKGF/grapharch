@@ -137,14 +137,7 @@ pub fn quads(
             .about(context.about.clone())
             .revision(context.revision.clone())
             .fragment(fragment.clone());
-        for (predicate, object) in result.facts()? {
-            facts.push(Quad::new(
-                id.clone(),
-                predicate,
-                object,
-                graph.clone(),
-            ));
-        }
+        facts.extend(result.quads(&graph.clone().into())?);
         put(&fragment, "type", term("Fragment").into());
         put(&fragment, "subject", id.into());
         put(

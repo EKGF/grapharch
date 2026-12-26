@@ -196,11 +196,7 @@ impl BuiltSite {
         eprintln!(
             "{}{}",
             verdict.summary(single.as_deref()),
-            if before.is_none() && listed.is_shortened() {
-                "; --verbose lists every issue"
-            } else {
-                ""
-            }
+            if before.is_none() { listed.hint() } else { "" }
         );
         if self.published.len() > 1 {
             for published in &self.published {

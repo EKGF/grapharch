@@ -78,11 +78,7 @@ impl Publication {
         eprintln!(
             "{}{}",
             verdict.summary(self.quality_report().as_deref()),
-            if listed.is_shortened() {
-                "; --verbose lists every issue"
-            } else {
-                ""
-            }
+            listed.hint()
         );
         listed.ensure_passed(verdict)
     }

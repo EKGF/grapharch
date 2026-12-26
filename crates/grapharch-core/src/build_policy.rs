@@ -17,7 +17,7 @@
 //! requested output, internal invariant violations) are ordinary errors in
 //! every mode; they never become issues.
 use {
-    super::diagnostics::{Diagnostic, Severity},
+    super::diagnostics::{Diagnostic, Grouped, Severity},
     anyhow::{Result, bail},
     serde::{Deserialize, Deserializer, Serialize, Serializer},
     std::{fmt, str::FromStr},
@@ -45,13 +45,17 @@ pub enum Verdict {
     Clean,
     /// Issues were reported; none fails the build.
     Reported {
-        /// Number of reported issues.
+        /// Number of issues, also those the report only counts.
         issues: usize,
+        /// Number of issues the report lists.
+        listed: usize,
     },
     /// Issues at or above the strict threshold fail the build.
     Failed {
-        /// Number of reported issues.
+        /// Number of issues, also those the report only counts.
         issues:    usize,
+        /// Number of issues the report lists.
+        listed:    usize,
         /// Number of issues at or above `threshold`.
         failing:   usize,
         /// The strict threshold.
@@ -107,22 +111,31 @@ impl BuildPolicy {
         self,
         issues: impl IntoIterator<Item = &'a Diagnostic>,
     ) -> Verdict {
+        let mut listed = 0;
         let mut count = 0;
         let mut failing = 0;
+        let mut add = |severity: Severity, number: usize| {
+            count += number;
+            if self.threshold().is_some_and(|least| severity >= least) {
+                failing += number;
+            }
+        };
         for issue in issues {
-            count += 1;
-            if let Self::Strict { threshold } = self &&
-                issue.severity >= threshold
-            {
-                failing += 1;
+            if issue.is_summary() {
+                for unlisted in &issue.unlisted {
+                    add(unlisted.severity, unlisted.count);
+                }
+            } else {
+                listed += 1;
+                add(issue.severity, 1);
             }
         }
         match self {
             Self::Strict { threshold } if failing > 0 => {
-                Verdict::Failed { issues: count, failing, threshold }
+                Verdict::Failed { issues: count, listed, failing, threshold }
             },
             _ if count == 0 => Verdict::Clean,
-            _ => Verdict::Reported { issues: count },
+            _ => Verdict::Reported { issues: count, listed },
         }
     }
 }
@@ -133,15 +146,27 @@ impl Verdict {
         let place = report.map_or_else(String::new, |path| {
             format!("; see {}", path.display())
         });
+        let total = |issues: usize, listed: usize| {
+            let cut = if listed < issues {
+                format!(
+                    ", {} of them listed in the report",
+                    Grouped(listed)
+                )
+            } else {
+                String::new()
+            };
+            format!("{} quality issue(s){cut}", Grouped(issues))
+        };
         match self {
             Self::Clean => "No quality issues".to_owned(),
-            Self::Reported { issues } => {
-                format!("{issues} quality issue(s){place}")
+            Self::Reported { issues, listed } => {
+                format!("{}{place}", total(issues, listed))
             },
-            Self::Failed { issues, failing, threshold } => {
+            Self::Failed { issues, listed, failing, threshold } => {
                 format!(
-                    "{issues} quality issue(s), {failing} at or above \
-                     {threshold}{place}"
+                    "{}, {} at or above {threshold}{place}",
+                    total(issues, listed),
+                    Grouped(failing)
                 )
             },
         }
@@ -151,8 +176,9 @@ impl Verdict {
     pub fn ensure_passed(self) -> Result<()> {
         if let Self::Failed { failing, threshold, .. } = self {
             bail!(
-                "strict build failed: {failing} quality issue(s) at or above \
-                 {threshold}"
+                "strict build failed: {} quality issue(s) at or above \
+                 {threshold}",
+                Grouped(failing)
             )
         }
         Ok(())
@@ -330,6 +356,12 @@ mod tests {
             issue.code == "quality-issues-not-listed" &&
                 issue.message.starts_with("477 further")
         }));
+        let policy = BuildPolicy::Strict { threshold: Severity::Error };
+        assert_eq!(
+            policy.verdict(&issues).summary(None),
+            "1,500 quality issue(s), 1,023 of them listed in the report, \
+             1,500 at or above error"
+        );
     }
 
     #[test]
@@ -371,17 +403,18 @@ mod tests {
         let issues = [issue(Severity::Warning)];
         assert_eq!(
             BuildPolicy::Lenient.verdict(&issues),
-            Verdict::Reported { issues: 1 }
+            Verdict::Reported { issues: 1, listed: 1 }
         );
         assert_eq!(
             BuildPolicy::Strict { threshold: Severity::Error }.verdict(&issues),
-            Verdict::Reported { issues: 1 }
+            Verdict::Reported { issues: 1, listed: 1 }
         );
         assert_eq!(
             BuildPolicy::Strict { threshold: Severity::Warning }
                 .verdict(&issues),
             Verdict::Failed {
                 issues:    1,
+                listed:    1,
                 failing:   1,
                 threshold: Severity::Warning,
             }

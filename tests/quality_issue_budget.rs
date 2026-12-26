@@ -57,5 +57,19 @@ async fn issues_beyond_the_listed_budget_are_summarised() -> Result<()> {
         std::fs::read_to_string(output.join("site/quality-issues.html"))?
             .contains("further quality issues are not listed")
     );
+    // The total and the number of the kind are those of all issues.
+    let total: usize = stderr
+        .lines()
+        .find_map(|line| line.split_once(" quality issue(s), "))
+        .expect("the total")
+        .0
+        .replace(',', "")
+        .parse()?;
+    assert!(total >= 1100, "{stderr}");
+    assert!(
+        stderr.contains("missing-source-definition: 1,1") &&
+            stderr.contains(" of them listed in the report"),
+        "{stderr}"
+    );
     Ok(())
 }

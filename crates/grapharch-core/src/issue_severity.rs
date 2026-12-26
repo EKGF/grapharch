@@ -10,7 +10,6 @@
 //! ```
 use {
     super::{diagnostics::Severity, view::RevisionView},
-    crate::namespace::term,
     anyhow::{Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
@@ -59,7 +58,7 @@ impl SeverityOverrides {
             };
             let code = view.text(entry, "issueCode").await?;
             let severity = match view.optional(entry, "issueLevel").await? {
-                Some(Term::NamedNode(node)) => Self::individual(&node)?,
+                Some(Term::NamedNode(node)) => Severity::from_level(&node)?,
                 _ => {
                     bail!(
                         "ga:issueSeverity for {code} must set ga:issueLevel \
@@ -70,23 +69,6 @@ impl SeverityOverrides {
             overrides.insert(code, severity);
         }
         Ok(())
-    }
-
-    fn individual(node: &NamedNode) -> Result<Severity> {
-        for severity in [Severity::Info, Severity::Warning, Severity::Error] {
-            if *node == term(Self::term(severity)) {
-                return Ok(severity)
-            }
-        }
-        bail!("{node} is not ga:Info, ga:Warning or ga:Error")
-    }
-
-    const fn term(severity: Severity) -> &'static str {
-        match severity {
-            Severity::Info => "Info",
-            Severity::Warning => "Warning",
-            Severity::Error => "Error",
-        }
     }
 
     /// `issue` with its code's declared severity.
