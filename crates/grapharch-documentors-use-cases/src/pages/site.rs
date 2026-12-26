@@ -1,6 +1,7 @@
 //! What every use case page is written from.
 use {
     super::{
+        address::destination,
         authored::Authored,
         beneath::Beneath,
         contents::{Contents, implementations},
@@ -301,7 +302,7 @@ impl<'a> Site<'a> {
             .nodes(iri, DEFINED_IN)
             .find_map(|file| self.href(file))
         {
-            Some(href) => format!("[{title}]({href})"),
+            Some(href) => format!("[{title}]({})", destination(&href)),
             None => title,
         }
     }
@@ -383,7 +384,7 @@ impl<'a> Site<'a> {
     pub(super) fn file(&self, distribution: &NamedNode) -> Option<String> {
         let path = self.facts.text(distribution, FILE_PATH)?;
         Some(match self.href(distribution) {
-            Some(href) => format!("[{}]({href})", cell(path)),
+            Some(href) => format!("[{}]({})", cell(path), destination(&href)),
             None => super::text::code(path),
         })
     }

@@ -8,7 +8,7 @@ mod site_fixture;
 
 use {
     anyhow::Result,
-    page_words::{all, cell, rail, row, words},
+    page_words::{all, cell, rail, relation, row, words},
     scraper::{Html, Selector},
     site_fixture::{Built, harbour, page, table, texts},
     std::fmt::Write,
@@ -90,19 +90,6 @@ fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 /// The things of the row `name` of an overview.
-fn relation(html: &Html, name: &str) -> Vec<String> {
-    let strong = Selector::parse("strong").unwrap();
-    let things = Selector::parse("ul > li").unwrap();
-    html.select(&Selector::parse(".ga-relations > ul > li").unwrap())
-        .find(|row| {
-            row.select(&strong)
-                .next()
-                .is_some_and(|found| words(found) == name)
-        })
-        .map(|row| row.select(&things).map(words).collect())
-        .unwrap_or_default()
-}
-
 fn issues(built: &Built) -> String {
     let html =
         std::fs::read_to_string(built.site().join("quality-issues.html"))
@@ -177,11 +164,12 @@ async fn the_overview_names_inherited_profiles_and_standards_apart()
 -> Result<()> {
     let built = built(BANKING).await?;
     let approval = page(&built.site(), "uc/use-case/loan-approval");
+    // In the order of the section: its own first.
     assert_eq!(relation(&approval, "Follows"), [
+        "Decision Profile Stated here",
         "Credit Data Profile Inherited from Lending",
         "Data Catalog Profile Every dataset has a title and an owner. \
          Inherited from Banking",
-        "Decision Profile Stated here",
         "Privacy Profile Inherited from Banking, Lending",
     ]);
     assert_eq!(relation(&approval, "Conforms to"), [
@@ -337,13 +325,14 @@ h:wp{profile} a prof:Profile ; rdfs:label \"Wide Profile {profile:02}\" ."
     let deepest = profiles(&built, "deep-399");
     // The count is of all, however many the page has room for.
     assert_eq!(rail(&deepest, "Profiles"), "400");
-    let shown = table(&deepest).len();
+    // Its own and 83 others. The two lists of each of the 800 have one link,
+    // and those of the overviews in the deep tree 1,195 together. That leaves
+    // 29,973 of 32,768 links: enough for 83 in each longer list, not for 84.
+    assert_eq!(table(&deepest).len(), 84);
     let said = all(&deepest, "main article").join(" ");
-    assert!(shown > 50, "{shown}");
     assert!(
-        shown == 400 ||
-            said.contains(&format!("Not listed here: {}.", 400 - shown)),
-        "{shown}: {said}"
+        said.contains("Not listed here: 316 that it inherits."),
+        "{said}"
     );
     let part = profiles(&built, "part-799");
     assert_eq!(rail(&part, "Profiles"), "20");

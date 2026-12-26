@@ -680,6 +680,12 @@ ga:UseCaseQueryMissing a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "use-case-query-missing" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UseCaseProfileAsText a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Profile or standard of a use case as a text"@en ;
+    rdfs:comment "Use cases have an application profile or a standard that is a text and not a resource, so no page shows it."@en ;
+    skos:notation "use-case-profile-as-text" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UseCaseQueryUnbound a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Query file of no story"@en ;
     rdfs:comment "A query file is named by no story implementation, so it is not shown."@en ;
@@ -887,6 +893,7 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:UseCaseDocumentUnreadable ,
         ga:UseCaseParentCycle ,
         ga:UseCaseQueryMissing ,
+        ga:UseCaseProfileAsText ,
         ga:UseCaseQueryUnbound ,
         ga:UseCaseQueryUnnamedImplementation ,
         ga:UseCaseSeveralParents ,

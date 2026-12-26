@@ -169,6 +169,9 @@ pub(super) enum Part {
 }
 
 impl Part {
+    /// The line of Markdown that starts the part.
+    pub(super) fn heading(self) -> String { format!("## {}", self.label()) }
+
     pub(super) const fn label(self) -> &'static str {
         match self {
             Self::Overview => "Overview",

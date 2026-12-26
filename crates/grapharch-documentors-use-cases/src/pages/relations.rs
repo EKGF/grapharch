@@ -64,7 +64,8 @@ impl<'a> Relations<'a> {
         // The name of the row says what its things are: a badge that repeats
         // it for each of them says nothing.
         let route = &self.object.route;
-        self.add(words, things, all, |site, iri| {
+        let things = self.site.by_title(things);
+        self.add(words, &things, things.len(), all, |site, iri| {
             (
                 site.name(iri, route),
                 site.stereotype(iri),
@@ -74,15 +75,17 @@ impl<'a> Relations<'a> {
     }
 
     /// A row of things that are no use cases or parts of one, each with a
-    /// link to its own address.
-    pub(super) fn references<'b>(
+    /// link to its own address, in the order of `things`: the first of
+    /// `count` that `all` lists.
+    pub(super) fn references(
         &mut self,
         words: (&str, &str),
-        things: impl IntoIterator<Item = &'b NamedNode>,
-        all: Option<Part>,
+        things: &[&NamedNode],
+        count: usize,
+        all: Part,
         note: impl Fn(&NamedNode) -> Note,
     ) -> Result<()> {
-        self.add(words, things, all, |site, iri| {
+        self.add(words, things, count, Some(all), |site, iri| {
             (site.reference(iri), None, note(iri))
         })
     }
@@ -95,49 +98,49 @@ impl<'a> Relations<'a> {
         note: impl Fn(&NamedNode) -> Note,
     ) -> Result<()> {
         let route = &self.object.route;
-        self.add(words, things, None, |site, iri| {
+        let things = self.site.by_title(things);
+        self.add(words, &things, things.len(), None, |site, iri| {
             (site.name(iri, route), site.badge(iri), note(iri))
         })
     }
 
-    fn add<'b>(
+    /// How many of `count` things a row has when a section lists them all.
+    pub(super) const fn shown(count: usize) -> usize {
+        // One more is not worth a click.
+        if count > FIRST + 1 { FIRST } else { count }
+    }
+
+    fn add(
         &mut self,
         (name, means): (&str, &str),
-        things: impl IntoIterator<Item = &'b NamedNode>,
+        things: &[&NamedNode],
+        count: usize,
         all: Option<Part>,
         says: impl Fn(&Site<'_>, &NamedNode) -> (String, Option<String>, Note),
     ) -> Result<()> {
-        let things = self.site.by_title(things);
         if things.is_empty() {
             return Ok(());
         }
         self.head(name, means);
-        // One more is not worth a click.
         let shown = match all {
-            Some(_) if things.len() > FIRST + 1 => FIRST,
-            Some(_) => things.len(),
+            Some(_) => Self::shown(count),
             None => MOST,
         };
         for iri in things.iter().take(shown) {
             let (name, badge, note) = says(self.site, iri);
             self.thing(iri, &name, badge.as_deref(), note)?;
         }
-        if things.len() > shown {
+        if count > shown {
             match all {
                 Some(part) => {
                     writeln!(
                         self.rows,
-                        "    - [All {}]({})",
-                        things.len(),
+                        "    - [All {count}]({})",
                         self.site.section(self.object, part)
                     )?;
                 },
                 None => {
-                    writeln!(
-                        self.rows,
-                        "    - and {} more",
-                        things.len() - shown
-                    )?;
+                    writeln!(self.rows, "    - and {} more", count - shown)?;
                 },
             }
         }

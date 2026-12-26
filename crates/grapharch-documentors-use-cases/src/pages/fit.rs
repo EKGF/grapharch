@@ -1,5 +1,6 @@
 //! Keeping the Markdown of one page within what a page can hold.
 use {
+    super::{landmarks::Landmarks, rail::Entry},
     anyhow::Result,
     grapharch_core::content_blocks::{Boundary, LANGUAGE, Stack},
 };
@@ -13,6 +14,29 @@ const REMARK: usize = 1024;
 pub(super) fn stored(text: &str) -> usize {
     let escaped = |byte: &u8| matches!(byte, b'"' | b'\\' | 0..32 | 127);
     text.len() + text.bytes().filter(|byte| escaped(byte)).count()
+}
+
+/// A part of a page as it is when there is no room for it: links lead to its
+/// heading, also from other pages.
+pub(super) struct LeftOut(String);
+
+impl LeftOut {
+    pub(super) fn of(entry: &Entry) -> Self {
+        let count = entry
+            .count
+            .filter(|count| *count > 0)
+            .map(|count| format!("Not listed here: {count}. "))
+            .unwrap_or_default();
+        Self(format!(
+            "\n{}\n\n{count}This page has no room for this part.\n",
+            entry.part.heading()
+        ))
+    }
+
+    /// The line that starts the part.
+    fn heading(&self) -> &str {
+        self.0.trim_start().lines().next().unwrap_or("")
+    }
 }
 
 /// The Markdown of one page.
@@ -37,10 +61,21 @@ impl PageText {
     /// in the graph.
     /// The cut is between two rows of a table, never inside a code block or
     /// a container that must be whole, and closes the containers around it.
-    pub(super) fn within(mut text: String, most: usize) -> Result<Self> {
+    /// Each of `parts`, in their order on the page, keeps its heading, and
+    /// no link leads to anything else that is left out.
+    pub(super) fn within(
+        mut text: String,
+        most: usize,
+        parts: &[LeftOut],
+    ) -> Result<Self> {
         if stored(&text) <= most {
             return Ok(Self { text, cut: false })
         }
+        let landmarks = Landmarks::of(&text);
+        let remarks =
+            REMARK + parts.iter().map(|part| stored(&part.0)).sum::<usize>();
+        let mut begun = 0; // The parts that have begun.
+        let mut kept = 0; // Those that have where the page can end.
         let mut end = 0; // The last place where the page can end.
         let mut depth = 0; // The containers that are open there.
         let mut read = 0;
@@ -52,7 +87,7 @@ impl PageText {
             let start = read;
             read += line.len();
             taken += stored(line);
-            if taken + REMARK > most {
+            if taken + remarks > most {
                 break;
             }
             let trimmed = line.trim();
@@ -85,9 +120,17 @@ impl PageText {
                 _ => {},
             }
             before = kind;
+            if fence.is_none() &&
+                parts
+                    .get(begun)
+                    .is_some_and(|part| part.heading() == line.trim_end())
+            {
+                begun += 1;
+            }
             if fence.is_none() && kind != Line::TableHead && open.can_end() {
                 end = read;
                 depth = open.depth;
+                kept = begun;
             }
         }
         text.truncate(end);
@@ -95,7 +138,13 @@ impl PageText {
             text.push_str(&Boundary::End.markdown()?);
         }
         text.push_str("\n\nThe rest does not fit on this page.\n");
-        Ok(Self { text, cut: true })
+        for part in &parts[kept..] {
+            text.push_str(&part.0);
+        }
+        Ok(Self {
+            text: landmarks.without_dead_links(text),
+            cut:  true,
+        })
     }
 }
 
@@ -138,12 +187,15 @@ impl Containers {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, grapharch_core::content_blocks::Fragments};
+    use {
+        super::{super::kind::Part, *},
+        grapharch_core::content_blocks::Fragments,
+    };
 
     const END: &str = "\n\nThe rest does not fit on this page.\n";
 
     fn cut(text: String, room: usize) -> String {
-        let page = PageText::within(text, REMARK + room).unwrap();
+        let page = PageText::within(text, REMARK + room, &[]).unwrap();
         assert!(page.cut);
         // Every container that is opened is closed.
         Fragments::read(&page.text).unwrap();
@@ -152,13 +204,41 @@ mod tests {
 
     #[test]
     fn a_page_that_is_too_long_ends_after_a_line_outside_code() {
-        let short = PageText::within("- one\n".into(), 7).unwrap();
+        let short = PageText::within("- one\n".into(), 7, &[]).unwrap();
         assert!(!short.cut);
         assert_eq!(short.text, "- one\n");
         let list = "- one\n".repeat(300);
         assert_eq!(cut(list, 15), format!("- one\n- one\n{END}"));
         let code = format!("Before\n\n````text\n```\n{}", "é\n".repeat(900));
         assert_eq!(cut(code, 100), format!("Before\n\n{END}"));
+    }
+
+    #[test]
+    fn a_part_that_is_left_out_keeps_its_heading() {
+        let parts = [
+            Entry::always(Part::Overview),
+            Entry::counted(Part::Stories, 12),
+            Entry::always(Part::Quality),
+        ];
+        let parts = parts.each_ref().map(LeftOut::of);
+        let size: usize = parts.iter().map(|part| stored(&part.0)).sum();
+        let text = format!(
+            "## Overview\n\n[All 12](#stories) and [a tide](#tide).\n\n{}### \
+             Tide\n\n## Stories\n\n- one\n\n## Quality\n\n- two\n",
+            "- a line\n".repeat(200)
+        );
+        let page = PageText::within(text, REMARK + size + 85, &parts)
+            .unwrap()
+            .text;
+        assert_eq!(
+            page,
+            format!(
+                "## Overview\n\n[All 12](#stories) and a tide.\n\n- a line\n- \
+                 a line\n{END}\n## Stories\n\nNot listed here: 12. This page \
+                 has no room for this part.\n\n## Quality\n\nThis page has no \
+                 room for this part.\n"
+            )
+        );
     }
 
     #[test]

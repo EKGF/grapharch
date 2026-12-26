@@ -25,6 +25,7 @@ pub(super) enum Problem {
     NoStereotype,
     UnknownStereotype,
     UnknownProfile,
+    ProfileAsText,
     NoLabel,
     NoDescription,
     StoryNoPersona,
@@ -53,6 +54,7 @@ impl Problem {
             Self::NoStereotype => "use-case-without-stereotype",
             Self::UnknownStereotype => "use-case-unknown-stereotype",
             Self::UnknownProfile => "use-case-unknown-profile",
+            Self::ProfileAsText => "use-case-profile-as-text",
             Self::NoLabel => "use-case-without-label",
             Self::NoDescription => "use-case-without-description",
             Self::StoryNoPersona => "story-without-persona",
@@ -107,6 +109,9 @@ impl Problem {
             Self::UnknownProfile => {
                 "Collect the file that describes the profile, or correct \
                  artgov:applicationProfile"
+            },
+            Self::ProfileAsText => {
+                "Name the profile or the standard by its IRI"
             },
             Self::NoLabel => "Give it an rdfs:label",
             Self::NoDescription => {

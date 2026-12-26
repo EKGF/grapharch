@@ -65,3 +65,18 @@ pub fn rail(html: &Html, part: &str) -> String {
         .find_map(|entry| Some(entry.strip_prefix(part)?.trim().to_owned()))
         .unwrap()
 }
+
+/// The things of the row `name` of an overview.
+#[allow(dead_code, reason = "not every test that uses these words")]
+pub fn relation(html: &Html, name: &str) -> Vec<String> {
+    let strong = Selector::parse("strong").unwrap();
+    let things = Selector::parse("ul > li").unwrap();
+    html.select(&Selector::parse(".ga-relations > ul > li").unwrap())
+        .find(|row| {
+            row.select(&strong)
+                .next()
+                .is_some_and(|found| words(found) == name)
+        })
+        .map(|row| row.select(&things).map(words).collect())
+        .unwrap_or_default()
+}

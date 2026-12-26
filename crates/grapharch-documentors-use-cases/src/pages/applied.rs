@@ -2,6 +2,7 @@
 //! the standards it conforms to.
 use {
     super::{
+        address::destination,
         body::CaseBody,
         issues::{Issues, Problem},
         kind::Part,
@@ -15,7 +16,7 @@ use {
     anyhow::Result,
     grapharch_core::content_blocks::Boundary,
     oxrdf::NamedNode,
-    std::{collections::BTreeMap, fmt::Write},
+    std::fmt::Write,
 };
 
 impl CaseBody<'_> {
@@ -59,15 +60,24 @@ impl CaseBody<'_> {
                 ])
             })?;
             body.push_str(&Boundary::End.markdown()?);
-            let more = site.profiles.count(iri) - rows;
-            if more > 0 {
+            let own = site.profiles.own(iri);
+            let inherited = site.profiles.count(iri) - own.max(rows);
+            if rows < own {
                 writeln!(
                     body,
-                    "Not listed here: {more}. Each use case above lists its \
-                     own.\n"
+                    "{} that this use case states itself are not listed: this \
+                     page has no room for them.\n",
+                    own - rows
                 )?;
             }
-            if listed.get(rows).is_some_and(|one| one.own) {
+            if inherited > 0 {
+                writeln!(
+                    body,
+                    "Not listed here: {inherited} that it inherits. The use \
+                     cases above state them.\n"
+                )?;
+            }
+            if rows < own {
                 issues.add(
                     Problem::PageTooLong,
                     iri,
@@ -119,12 +129,24 @@ impl CaseBody<'_> {
     }
 
     fn stated_by(&self, one: &Applied<'_>, route: &str) -> String {
-        let inherited = (!one.from.is_empty()).then(|| {
-            format!(
-                "Inherited from {}",
-                self.site.names(one.from.iter().copied(), route)
-            )
-        });
+        let mut names: Vec<String> = one
+            .from
+            .iter()
+            .enumerate()
+            .map(|(place, iri)| {
+                if place < one.linked {
+                    self.site.name(iri, route)
+                } else {
+                    cell(&self.site.facts.title(iri))
+                }
+            })
+            .collect(); // bounded: MAX_NAMED.
+        if one.others > 0 {
+            let last = names.pop().unwrap_or_default();
+            names.push(format!("{last} and {} more", one.others));
+        }
+        let inherited = (!names.is_empty())
+            .then(|| format!("Inherited from {}", names.join(", ")));
         one.own
             .then(|| "Stated here".to_owned())
             .into_iter()
@@ -135,32 +157,37 @@ impl CaseBody<'_> {
 
     /// The rows of the overview.
     pub(super) fn profile_rows(&self, rows: &mut Relations<'_>) -> Result<()> {
-        let applied = self.site.profiles.of(&self.case.object.iri);
-        let applied: BTreeMap<&NamedNode, &Applied<'_>> =
-            applied.iter().map(|one| (one.profile, one)).collect(); // bounded: the profiles above one use case.
+        let case = &self.case.object;
+        let applied = self.site.profiles.overview(&case.iri);
+        let profiles: Vec<&NamedNode> =
+            applied.iter().map(|one| one.profile).collect(); // bounded: a handful of rows.
         rows.references(
             (
                 "Follows",
                 "The application profiles that its data is held to, also \
                  those of the use cases above.",
             ),
-            applied.keys().copied(),
-            Some(Part::Profiles),
+            &profiles,
+            self.site.profiles.count(&case.iri),
+            Part::Profiles,
             |profile| {
                 Note::why(
-                    applied.get(profile).map(|one| {
-                        self.stated_by(one, &self.case.object.route)
-                    }),
+                    applied
+                        .iter()
+                        .find(|one| one.profile == profile)
+                        .map(|one| self.stated_by(one, &case.route)),
                 )
             },
         )?;
+        let standards = self.site.by_title(&self.contents.standards);
         rows.references(
             (
                 "Conforms to",
                 "The standards that the use case itself meets.",
             ),
-            &self.contents.standards,
-            Some(Part::Profiles),
+            &standards,
+            standards.len(),
+            Part::Profiles,
             |_| Note::default(),
         )
     }
@@ -173,7 +200,7 @@ impl Site<'_> {
         let title = cell(&self.facts.title(iri));
         let address = iri.as_str();
         if address.starts_with("https://") || address.starts_with("http://") {
-            format!("[{title}](<{address}>)")
+            format!("[{title}]({})", destination(address))
         } else {
             title
         }
