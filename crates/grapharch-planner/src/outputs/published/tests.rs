@@ -51,10 +51,15 @@ async fn outputs(facts: &str) -> Result<Vec<String>> {
         .map(|output| {
             let kind = output.kind.iri().into_string();
             format!(
-                "{}{} {}",
+                "{}{} {}{}",
                 if output.is_inferred() { "*" } else { "" },
                 kind.rsplit('#').next().unwrap_or_default(),
-                output.published,
+                output.wanted,
+                if output.wanted == output.published {
+                    String::new()
+                } else {
+                    format!(" at {}", output.published)
+                }
             )
         })
         .collect();
@@ -80,6 +85,19 @@ const READY: &str = "<urn:page:a> ga:specificationReady <urn:a> ; \
 async fn a_website_has_a_pdf() -> Result<()> {
     assert_eq!(outputs(&website("")?).await?, [
         "*PdfOutput site/guide.pdf",
+        "WebsiteOutput site/",
+    ]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_pdf_that_moved_is_published_at_its_new_route() -> Result<()> {
+    let moved = format!(
+        "{} ga:movedRoute \"guide-2.pdf\" .",
+        companion_pdf(&NamedNode::new("urn:t")?)
+    );
+    assert_eq!(outputs(&website(&moved)?).await?, [
+        "*PdfOutput site/guide.pdf at site/guide-2.pdf",
         "WebsiteOutput site/",
     ]);
     Ok(())
