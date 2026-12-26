@@ -12,6 +12,7 @@ use {
         selection::DefinitionSelection,
     },
     anyhow::{Context, Result, ensure},
+    grapharch_collectors_repository::EditionEvidence,
     grapharch_core::{page::slug, pdf_name::Edition, specs::EditionRoute},
     oxrdf::NamedNode,
     std::path::{Path, PathBuf},
@@ -113,6 +114,7 @@ impl DefinedPublication {
                 }
                 continue;
             }
+            let evidence = EditionEvidence::read(root).await;
             for version in declared {
                 Self::release(&mut builds).await?;
                 let controlling = match &version.definitions {
@@ -122,6 +124,9 @@ impl DefinedPublication {
                     },
                 };
                 let defined = project.at(&version, controlling);
+                // Whatever is checked out, a version has its own edition.
+                let edition =
+                    evidence.edition_at(root, &version.reference).await;
                 if let Some(build) = SpecificationBuild::collect(
                     root,
                     defined,
@@ -133,7 +138,7 @@ impl DefinedPublication {
                         })
                         .transpose()?
                         .as_ref(),
-                    edition,
+                    &edition,
                     network,
                 )
                 .await?

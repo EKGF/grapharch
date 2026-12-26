@@ -40,8 +40,8 @@ impl PlacedBuild {
     /// each target's output to its website folder. Specification pages carry
     /// the website's bar in its `skin`: its `title`, and a link back to the
     /// Specs landing page when the section has one, else to the home page. The
-    /// policy, the edition and the PDF rendering are those of the website's
-    /// `build`.
+    /// policy and the PDF rendering are those of the website's `build`; the
+    /// edition is that of the specification's own content.
     pub(in crate::app::quick_build) async fn render(
         &self,
         website: &mut Publication,
@@ -66,7 +66,7 @@ impl PlacedBuild {
             let up = "../".repeat(placed.route.as_str().matches('/').count());
             let edition = Some(&placed.route) == own.as_ref();
             let publisher = Publisher::new(dataset.clone())
-                .with_edition_input(build.edition.clone())
+                .with_edition(self.build.edition.clone())
                 .with_policy(build.policy)
                 .with_pdfs(build.pdfs)
                 .with_site_bar(SiteBar {

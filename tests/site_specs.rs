@@ -5,8 +5,13 @@
 #[path = "support/site_fixture.rs"]
 mod site_fixture;
 
+#[allow(dead_code, reason = "this test reads only the plan")]
+#[path = "support/output_plan.rs"]
+mod output_plan;
+
 use {
     anyhow::Result,
+    output_plan::planned,
     site_fixture::{build, build_prepared, page, prepare, tabs, texts},
     std::path::Path,
     tokio::process::Command,
@@ -324,6 +329,73 @@ async fn revisions(
     git(&source, &["commit", "-q", "-m", "release"]).await?;
     git(&source, &["tag", "v1"]).await?;
     Ok((root, source))
+}
+
+/// The PDFs of a document target are named after the version's own branch,
+/// and those of the default branch have no suffix.
+#[tokio::test]
+async fn the_pdfs_of_a_version_have_its_edition() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    let definitions = source.join("publication/draft.ttl");
+    let declared = std::fs::read_to_string(&definitions)?;
+    let (kept, _) = declared
+        .split_once("<urn:test:spec> ga:contentRevision")
+        .expect("the fixture declares its revisions");
+    std::fs::write(
+        &definitions,
+        format!(
+            r#"{kept}<urn:test:spec> ga:contentRevision "main", "next" ;
+    ga:target <urn:test:book> .
+<urn:test:book> a ga:Target ; dct:title "Finance book" ; ga:slug "book" ;
+    ga:scope <urn:test:spec:scope> ; ga:profile <urn:test:spec:profile> ;
+    ga:publisher <urn:test:publisher> ;
+    ga:documentType ga:SpecificationDocument ;
+    ga:renderer ga:TypstRenderer ; ga:destination "book" .
+"#
+        ),
+    )?;
+    git(&source, &["init", "-q", "-b", "main"]).await?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &["commit", "-q", "-m", "release"]).await?;
+    git(&source, &[
+        "update-ref",
+        "refs/remotes/origin/main",
+        "HEAD",
+    ])
+    .await?;
+    git(&source, &[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/main",
+    ])
+    .await?;
+    // The branch that is built does not matter.
+    git(&source, &["checkout", "-q", "-b", "next"]).await?;
+    let built = build_prepared(root, source).await?;
+    for (version, name) in [
+        ("main", "example-spec-book.pdf"),
+        ("next", "example-spec-book-next.pdf"),
+    ] {
+        let folder =
+            built.site().join("spec/finance").join(version).join("book");
+        let files = std::fs::read_dir(&folder)?
+            .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .filter(|file| file.ends_with(".pdf"))
+            .collect::<Vec<_>>();
+        assert_eq!(files, [name], "{version}");
+        let plan = planned(&built.output)?;
+        let output = plan
+            .values()
+            .find(|output| output.path().ends_with(&format!("/book/{name}")))
+            .unwrap_or_else(|| panic!("{name} is planned: {plan:?}"));
+        assert_eq!(
+            output.edition(),
+            (version == "next").then_some("next")
+        );
+    }
+    Ok(())
 }
 
 #[tokio::test]

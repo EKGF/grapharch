@@ -220,6 +220,9 @@ clones, it uses Git only. It makes no network request for this.
   in one place, the last one replaces the others. Give the branches other
   names, or state the edition.
 
+A website with [versions](chapters.md#versions) gives each version the edition
+of its own branch or tag, whichever branch the build is for.
+
 A [site overlay](site-overlays.md) can state the edition itself with
 `ga:edition "draft"`. The value `default` asks for the names without an edition.
 

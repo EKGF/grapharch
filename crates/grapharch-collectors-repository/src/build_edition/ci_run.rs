@@ -170,6 +170,11 @@ impl CiRun {
             .any(|path| checkout.is_clone_of(path))
     }
 
+    /// The default branch of its repository, when the run says so.
+    pub(super) fn default_branch(&self) -> Option<&BranchName> {
+        self.default.as_ref()
+    }
+
     /// The edition that the run makes of `checkout`, its own repository.
     pub(super) fn edition(&self, checkout: &Checkout) -> Edition {
         let default = self.default.as_ref().or(checkout.default.as_ref());
