@@ -1,6 +1,7 @@
 //! The fact that says where the website's own PDF is published, so that the
 //! output plan names the file that the renderer writes. It has another name
-//! when an authored page or file has its address.
+//! when an authored page or file has its address. A name with a version
+//! changes with every release, so a copy has the name without it.
 use {
     super::page_addresses::TakenAddresses,
     anyhow::{Context, Result},
@@ -12,7 +13,7 @@ use {
         writer::GraphWriter,
     },
     grapharch_planner::outputs::PairedPdf,
-    grapharch_renderers_website::companion_pdf::file_name,
+    grapharch_renderers_website::companion_pdf::name,
     oxrdf::NamedNode,
 };
 
@@ -33,7 +34,8 @@ pub(super) async fn place(
     {
         return Ok(());
     }
-    let usual = file_name(&view, &NamedNode::new(project)?, target).await?;
+    let name = name(&view, &NamedNode::new(project)?, target).await?;
+    let usual = name.file_name();
     let stem = usual.strip_suffix(".pdf").unwrap_or(&usual);
     // Each address that is taken has one of these names at most, so at least
     // one of them is free.
@@ -43,7 +45,9 @@ pub(super) async fn place(
         )
         .find(|name| !taken.has_file(name))
         .with_context(|| format!("no free name beside {usual}"))?;
-    let revision = format!("website-pdf-v2:{usual}:{published}");
+    // An authored file that has the stable name keeps it.
+    let stable = name.stable().filter(|name| !taken.has_file(name));
+    let revision = format!("website-pdf-v3:{usual}:{published}:{stable:?}");
     let address = PlacedAddress::new(usual, published);
     let mut stream = writer
         .begin_stage(
@@ -56,6 +60,12 @@ pub(super) async fn place(
         .await?;
     for quad in address.quads(&PlacedAddress::website_pdf(target)) {
         stream.write(quad).await?;
+    }
+    if let Some(stable) = stable {
+        let copy = PlacedAddress::new(stable.clone(), stable);
+        for quad in copy.quads(&PlacedAddress::stable_website_pdf(target)) {
+            stream.write(quad).await?;
+        }
     }
     stream.complete().await
 }

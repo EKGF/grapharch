@@ -176,7 +176,9 @@ The website renderer publishes a responsive static site and a companion
 PDF built from the same pinned publication plan. The download uses a filename
 such as `ekgf-grapharch-0.2.41.pdf` when the version is known, or
 `ekgf-grapharch.pdf` without a version. Websites without a repository use the
-project title. The PDF icon in the header opens the file in a new tab, in the
+project title. A name with a version changes with every release, so the website
+also has a copy without the version, unless a page or file of yours has that
+name. Link to `ekgf-grapharch.pdf` from elsewhere: it is always the newest PDF. The PDF icon in the header opens the file in a new tab, in the
 browser's PDF viewer; the small arrow beside it downloads the file. Both
 artifacts publish together after the PDF compiles successfully.
 

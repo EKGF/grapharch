@@ -19,54 +19,73 @@ pub fn link(href: &str, label: &str, class: &str) -> String {
     )
 }
 
-pub async fn website_name(
-    source: &grapharch_core::view::RevisionView,
-    project: &oxrdf::NamedNode,
-    target: &oxrdf::NamedNode,
-    project_title: &str,
-    software_version: Option<&str>,
-) -> anyhow::Result<String> {
-    use {grapharch_core::repository::forge::ForgeRepository, oxrdf::Term};
+/// The name of the PDF that a website publishes of its own pages.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WebsitePdfName {
+    /// Made from the repository, or else the title.
+    stem:    String,
+    version: Option<String>,
+}
 
-    let repository = source.optional(project, "repository").await?;
-    let stem = if let Some(repository) = repository {
-        let Term::NamedNode(repository) = repository else {
-            anyhow::bail!("project repository must be an IRI");
-        };
-        if let Some(forge) = ForgeRepository::from_remote(repository.as_str())?
-        {
-            kebab(&format!("{}-{}", forge.namespace(), forge.name()))
+impl WebsitePdfName {
+    pub async fn read(
+        source: &grapharch_core::view::RevisionView,
+        project: &oxrdf::NamedNode,
+        target: &oxrdf::NamedNode,
+        project_title: &str,
+        software_version: Option<&str>,
+    ) -> anyhow::Result<Self> {
+        use {grapharch_core::repository::forge::ForgeRepository, oxrdf::Term};
+
+        let repository = source.optional(project, "repository").await?;
+        let stem = if let Some(repository) = repository {
+            let Term::NamedNode(repository) = repository else {
+                anyhow::bail!("project repository must be an IRI");
+            };
+            if let Some(forge) =
+                ForgeRepository::from_remote(repository.as_str())?
+            {
+                kebab(&format!("{}-{}", forge.namespace(), forge.name()))
+            } else {
+                let url = url::Url::parse(repository.as_str())?;
+                let mut segments = url.path().trim_matches('/').rsplit('/');
+                let repo = segments.next().unwrap_or_default();
+                let repo = repo.strip_suffix(".git").unwrap_or(repo);
+                kebab(&format!(
+                    "{}-{repo}",
+                    segments.next().unwrap_or_default()
+                ))
+            }
         } else {
-            let url = url::Url::parse(repository.as_str())?;
-            let mut segments = url.path().trim_matches('/').rsplit('/');
-            let repo = segments.next().unwrap_or_default();
-            let repo = repo.strip_suffix(".git").unwrap_or(repo);
-            kebab(&format!(
-                "{}-{repo}",
-                segments.next().unwrap_or_default()
-            ))
-        }
-    } else {
-        kebab(project_title)
-    };
-    anyhow::ensure!(
-        !stem.is_empty(),
-        "website cannot derive a PDF name"
-    );
-    let declared = source.optional(target, "releaseVersion").await?;
-    let version = match declared.as_ref() {
-        Some(Term::Literal(version)) => Some(version.value()),
-        Some(_) => anyhow::bail!("website releaseVersion must be a literal"),
-        None => software_version,
-    };
-    let mut name = stem;
-    if let Some(version) = version {
+            kebab(project_title)
+        };
+        anyhow::ensure!(
+            !stem.is_empty(),
+            "website cannot derive a PDF name"
+        );
+        let declared = source.optional(target, "releaseVersion").await?;
+        let version = match declared.as_ref() {
+            Some(Term::Literal(version)) => Some(version.value()),
+            Some(_) => {
+                anyhow::bail!("website releaseVersion must be a literal")
+            },
+            None => software_version,
+        };
+        let version = version.map(Self::version_segment).transpose()?;
+        let name = Self { stem, version };
+        anyhow::ensure!(
+            name.file_name().len() <= 255,
+            "website PDF filename exceeds 255 bytes"
+        );
+        Ok(name)
+    }
+
+    fn version_segment(version: &str) -> anyhow::Result<String> {
         let version = version.trim();
         let version = version
             .strip_prefix(['v', 'V'])
             .filter(|tail| tail.starts_with(|c: char| c.is_ascii_digit()))
-            .unwrap_or(version);
-        let version = version
+            .unwrap_or(version)
             .split('.')
             .map(kebab)
             .filter(|part| !part.is_empty())
@@ -76,15 +95,22 @@ pub async fn website_name(
             !version.is_empty(),
             "website PDF version has no usable characters"
         );
-        name.push('-');
-        name.push_str(&version);
+        Ok(version)
     }
-    name.push_str(".pdf");
-    anyhow::ensure!(
-        name.len() <= 255,
-        "website PDF filename exceeds 255 bytes"
-    );
-    Ok(name)
+
+    /// The file name, with the version if there is one.
+    pub fn file_name(&self) -> String {
+        match &self.version {
+            Some(version) => format!("{}-{version}.pdf", self.stem),
+            None => format!("{}.pdf", self.stem),
+        }
+    }
+
+    /// The name that stays the same when the version changes, if the file
+    /// name is not that one already.
+    pub fn stable(&self) -> Option<String> {
+        self.version.as_ref().map(|_| format!("{}.pdf", self.stem))
+    }
 }
 
 fn kebab(value: &str) -> String {

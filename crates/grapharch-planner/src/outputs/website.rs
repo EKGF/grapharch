@@ -40,7 +40,10 @@ struct Groups {
 impl WebsiteOutputs<'_> {
     pub(super) async fn read(&self) -> Result<Vec<PlannedOutput>> {
         let mut outputs = Vec::new(); // bounded: two per ontology.
-        outputs.extend(self.pdf().await?);
+        if let Some(pdf) = self.pdf().await? {
+            outputs.push(pdf);
+            outputs.extend(self.stable_pdf().await?);
+        }
         let groups = self.groups().await?;
         let profile = self.view.node(self.target, "profile").await?;
         let pdfs = !DisabledRenderers::read(self.view, &profile).await?.pdf();
@@ -118,6 +121,22 @@ impl WebsiteOutputs<'_> {
                 None => output,
             },
         ))
+    }
+
+    /// The copy of the website's own PDF whose name has no version.
+    async fn stable_pdf(&self) -> Result<Option<PlannedOutput>> {
+        let copy = PlacedAddress::stable_website_pdf(self.target);
+        PlacedAddress::read(self.view, &copy)
+            .await?
+            .map(|address| {
+                Ok(PlannedOutput::new(
+                    OutputKind::Pdf,
+                    self.directory.within(address.published())?,
+                    Some(self.project.clone()),
+                    OutputOrigin::Inferred { evidence: self.target.clone() },
+                ))
+            })
+            .transpose()
     }
 
     async fn groups(&self) -> Result<Groups> {

@@ -167,12 +167,13 @@ pub async fn write(
             Some(address) => address,
             // As for the Repository chapter: no build placed this target.
             None => {
-                let usual = super::companion_pdf::file_name(
+                let usual = super::companion_pdf::name(
                     &plan.source,
                     &plan.project,
                     &plan.target,
                 )
-                .await?;
+                .await?
+                .file_name();
                 PlacedAddress::new(usual.clone(), usual)
             },
         };
@@ -182,6 +183,16 @@ pub async fn write(
         None
     };
     plan.pdf_file = pdf_file.clone();
+    plan.pdf_copy = if pdf_file.is_some() {
+        PlacedAddress::read(
+            &plan.source,
+            &PlacedAddress::stable_website_pdf(&plan.target),
+        )
+        .await?
+        .map(|address| address.published().to_owned())
+    } else {
+        None
+    };
     let mut known = plan.quality.clone();
     known.extend(catalog.issues()?);
     let chapter_issues = super::chapter_issues::ChapterIssues::attribute(
