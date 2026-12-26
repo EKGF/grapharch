@@ -180,13 +180,13 @@ impl DefinedPublication {
         Ok((!facts.is_empty()).then_some(facts))
     }
 
-    /// Render every specification into the website directory `site`, whose
+    /// Render every specification into the website `site`, whose
     /// title and `skin` the specification pages' site bar shows, under the
     /// policy of the website's `build`. Returns every specification's quality
     /// issues.
     pub(in crate::app::quick_build) async fn render(
         &self,
-        site: &Path,
+        site: &mut crate::registry::renderers::Publication,
         title: &str,
         skin: &grapharch_render_engine::SiteBarSkin,
         project: &NamedNode,

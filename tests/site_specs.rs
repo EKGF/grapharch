@@ -335,3 +335,37 @@ async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn a_website_with_specifications_can_be_built_again() -> Result<()> {
+    let (root, source) = prepare("specs-single")?;
+    let output = root.path().join("output");
+    for attempt in ["first", "second"] {
+        let result =
+            tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+                .args(["build", "--offline", "--output"])
+                .arg(&output)
+                .arg(&source)
+                .output()
+                .await?;
+        assert!(
+            result.status.success(),
+            "{attempt} build: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    // What GraphArch did not write is still protected.
+    std::fs::write(output.join("site/spec/notes.txt"), "mine")?;
+    let result = tokio::process::Command::new(env!("CARGO_BIN_EXE_grapharch"))
+        .args(["build", "--offline", "--output"])
+        .arg(&output)
+        .arg(&source)
+        .output()
+        .await?;
+    assert!(
+        !result.status.success(),
+        "the added file would be lost"
+    );
+    assert!(output.join("site/spec/notes.txt").is_file());
+    Ok(())
+}
