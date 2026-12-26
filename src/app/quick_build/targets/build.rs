@@ -24,6 +24,7 @@ use {
         Collector,
         build_policy::BuildPolicy,
         dataset::Dataset,
+        pdf_name::Edition,
         resolved_plan::ResolvedPlan,
         source_file::SourceRoot,
         writer::GraphWriter,
@@ -85,6 +86,8 @@ pub(in crate::app::quick_build) struct TargetOptions<'a> {
     /// The public address of the website, unless it declares one.
     pub(in crate::app::quick_build) address:     SiteAddress<'a>,
     pub(in crate::app::quick_build) policy:      BuildPolicy,
+    /// The edition that names the PDFs.
+    pub(in crate::app::quick_build) edition:     &'a Edition,
     /// The network access of the build.
     pub(in crate::app::quick_build) network:
         &'a grapharch_core::network::Network,
@@ -282,6 +285,7 @@ impl TargetBuild {
                     address:      build.address,
                     max_prefixes: build.options.max_prefixes,
                     pdfs:         build.options.pdfs,
+                    edition:      build.edition,
                     omitted:      &omitted,
                     gallery:      build.options.gallery.clone(),
                 },

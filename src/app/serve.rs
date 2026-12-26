@@ -8,6 +8,7 @@ use {
     },
     anyhow::{Context, Result, bail},
     clap::Args,
+    grapharch_collectors_repository::EditionEvidence,
     grapharch_core::{build_policy::BuildPolicy, diagnostics::Diagnostic},
     grapharch_preview::{
         CompleteBuild,
@@ -15,6 +16,7 @@ use {
         Preview,
         PreviewOptions,
         SiteBuilder,
+        Surroundings,
     },
     oxrdf::NamedNode,
     std::{
@@ -168,6 +170,14 @@ impl SiteBuilder for SourceSite {
             eprintln!("error: {error:#}");
         }
         *reported = Some(site.issues());
+    }
+
+    async fn surroundings(&self) -> Surroundings {
+        let evidence = EditionEvidence::read(&self.source).await;
+        Surroundings {
+            edition:   evidence.edition(),
+            directory: evidence.git_directory(),
+        }
     }
 }
 

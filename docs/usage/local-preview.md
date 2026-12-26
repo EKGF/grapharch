@@ -54,7 +54,9 @@ one of them. See
 
 Any change to a file beneath the source directory starts a rebuild, except in
 files that `.gitignore`, `.ignore` or `.grapharchignore` exclude and in the
-output directory. A change to the configuration in `.grapharch/` starts one too.
+output directory. A change to the configuration in `.grapharch/` starts one too,
+and so does a switch to a branch with another
+[edition](publication-families.md#how-a-build-finds-its-edition).
 Edits made
 close together count as one. Every rebuild collects and renders the whole
 website, so a large project takes as long as `grapharch build` does without its

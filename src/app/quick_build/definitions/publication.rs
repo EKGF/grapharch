@@ -12,7 +12,7 @@ use {
         version::VersionDeclaration,
     },
     anyhow::{Result, ensure},
-    grapharch_core::{page::slug, specs::EditionRoute},
+    grapharch_core::{page::slug, pdf_name::Edition, specs::EditionRoute},
     oxrdf::NamedNode,
     std::path::{Path, PathBuf},
 };
@@ -42,6 +42,7 @@ impl DefinedPublication {
         named: &[String],
         versions: &[VersionDeclaration],
         repository: Option<&str>,
+        edition: &Edition,
         network: &grapharch_core::network::Network,
     ) -> Result<Self> {
         let files = DefinitionFiles::detect(root, files).await?;
@@ -120,6 +121,7 @@ impl DefinedPublication {
                     project,
                     None,
                     published.as_ref(),
+                    edition,
                     network,
                 )
                 .await?
@@ -153,6 +155,7 @@ impl DefinedPublication {
                         })
                         .transpose()?
                         .as_ref(),
+                    edition,
                     network,
                 )
                 .await?

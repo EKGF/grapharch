@@ -43,6 +43,7 @@ impl Planned {
     }
 
     /// Whether the output is inferred; either way it says why it exists.
+    #[allow(dead_code, reason = "not every test that reads the plan")]
     pub fn inferred(&self) -> bool {
         let inferred = self.values("outputKind").contains(&"InferredOutput");
         assert_eq!(
@@ -56,6 +57,15 @@ impl Planned {
         inferred
     }
 
+    /// The edition; none for the default one.
+    #[allow(dead_code, reason = "not every test that reads the plan")]
+    pub fn edition(&self) -> Option<&str> {
+        let editions = self.values("edition");
+        assert!(editions.len() < 2, "one edition: {self:?}");
+        editions.first().copied()
+    }
+
+    #[allow(dead_code, reason = "not every test that reads the plan")]
     pub fn subject(&self) -> Option<&str> {
         self.values("outputSubject").first().copied()
     }

@@ -8,7 +8,7 @@
 //! `ga:navigation`, which replaces
 //! only the region it declares. `ga:excludeSourcePath` and
 //! `ga:excludeSourcePattern` narrow discovery; `ga:maxReferenceSubjects`
-//! bounds the RDF reference.
+//! bounds the RDF reference, and `ga:edition` names the edition.
 use {
     super::configuration::ConfigurationFile,
     crate::app::quick_build::pdf_grouping::PdfPolicy,
@@ -40,6 +40,8 @@ pub(super) struct SiteOverlay {
     subjects:       super::subject_bound::SubjectBound,
     /// The `ga:maxSourcePrefixes` limit, when the overlay sets one.
     prefixes:       Option<PrefixLimit>,
+    /// The overlay's `ga:edition`, instead of the one that is found.
+    edition:        super::edition::StatedEdition,
     /// The overlay's `dct:title`, replacing the discovered site title.
     title:          Option<String>,
     brand:          BrandDiscovery,
@@ -149,6 +151,7 @@ impl SiteOverlay {
             subjects: super::subject_bound::SubjectBound::read(view, node)
                 .await?,
             prefixes: PrefixLimit::read(view, node).await?,
+            edition: super::edition::StatedEdition::read(view, node).await?,
         })
     }
 
@@ -191,6 +194,10 @@ impl SiteOverlay {
 
     /// The limit on distinct source prefix bindings, when declared.
     pub(super) fn prefixes(&self) -> Option<PrefixLimit> { self.prefixes }
+
+    pub(super) fn edition(&self) -> &super::edition::StatedEdition {
+        &self.edition
+    }
 
     pub(super) fn class_diagrams(&self) -> ClassDiagrams {
         self.class_diagrams.clone()

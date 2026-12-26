@@ -9,6 +9,7 @@ use {
         dataset::Stage,
         namespace::{RDF_TYPE, term},
         output::{OutputIri, OutputKind},
+        pdf_name::Edition,
         writer::GraphWriter,
     },
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
@@ -35,7 +36,7 @@ impl OutputPlan {
             )
             .await?;
         for (iri, output) in self.outputs() {
-            for quad in output.quads(project, iri) {
+            for quad in output.quads(project, iri, self.edition()) {
                 stream.write(quad).await?;
             }
         }
@@ -44,8 +45,13 @@ impl OutputPlan {
 }
 
 impl PlannedOutput {
-    // bounded: at most eight statements.
-    fn quads(&self, project: &NamedNode, iri: &OutputIri) -> Vec<Quad> {
+    // bounded: at most nine statements.
+    fn quads(
+        &self,
+        project: &NamedNode,
+        iri: &OutputIri,
+        edition: &Edition,
+    ) -> Vec<Quad> {
         let node = iri.as_named_node();
         let mut statements: Vec<(NamedNode, Term)> = vec![
             (
@@ -60,6 +66,13 @@ impl PlannedOutput {
         ];
         if let Some(subject) = &self.subject {
             statements.push((term("outputSubject"), subject.clone().into()));
+        }
+        // The default edition has no name, so it is not stated.
+        if let Edition::Named(name) = edition {
+            statements.push((
+                term("edition"),
+                Literal::new_simple_literal(name.as_str()).into(),
+            ));
         }
         match &self.origin {
             OutputOrigin::Declared { target } => {

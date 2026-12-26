@@ -5,6 +5,7 @@
 //! schema.org for dates, keywords and discussion links, SPDX license IRIs,
 //! and `ga:CodePackage` for each package a manifest declares. See the
 //! "Repository metadata" section of the ontology guide.
+mod build_edition;
 mod deliverable;
 mod discoverer;
 mod facts;
@@ -27,6 +28,7 @@ mod site_address;
 use facts::DiagnosticCode;
 pub(crate) use facts::RepositoryFacts;
 pub use {
+    build_edition::EditionEvidence,
     discoverer::RepositoryDiscoverer,
     forge_api::{ForgeAccess, OpenPullRequest, OpenPullRequests, SkipReason},
     record::RepositoryRecord,

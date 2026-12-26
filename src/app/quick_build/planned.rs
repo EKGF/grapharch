@@ -7,6 +7,7 @@ use {
         configuration::Configuration,
         definitions::DefinedPublication,
         discover,
+        edition::StatedEdition,
         outputs::BuildOutputs,
         overlay::SiteOverlay,
         published::{BuiltSite, PublishedTarget},
@@ -55,6 +56,17 @@ impl PlannedPublication {
             Self::Inferred(_) => true,
             Self::Declared { build, .. } => build.is_website(),
         }
+    }
+
+    /// The edition that a build of `source` makes of all of `planned`.
+    pub(super) async fn edition(planned: &[Self], source: &Path) -> Edition {
+        let overlay = planned.iter().find_map(|publication| {
+            match publication {
+                Self::Inferred(overlay) => overlay.as_ref(),
+                Self::Declared { .. } => None,
+            }
+        });
+        StatedEdition::of_build(source, overlay).await
     }
 }
 
@@ -143,6 +155,7 @@ impl BuildRequest {
     ) -> Result<BuiltSite> {
         let source = async_fs_io::canonicalize(&self.source).await?;
         let planned = Box::pin(self.planned(&source)).await?;
+        let edition = PlannedPublication::edition(&planned, &source).await;
         let network = self.options.network();
         let alone = planned.len() == 1;
         let websites = planned
@@ -167,6 +180,7 @@ impl BuildRequest {
                             source.clone(),
                             overlay,
                             policy,
+                            &edition,
                             &network,
                         ))
                         .await?,
@@ -186,6 +200,7 @@ impl BuildRequest {
                             options: &self.options,
                             address,
                             policy,
+                            edition: &edition,
                             network: &network,
                         },
                         &graph,
@@ -231,9 +246,14 @@ impl BuildRequest {
         BuiltSite::complete(&self.destination(), published, failed).await
     }
 
-    fn publisher(&self, dataset: &Dataset, policy: BuildPolicy) -> Publisher {
+    fn publisher(
+        &self,
+        dataset: &Dataset,
+        policy: BuildPolicy,
+        edition: &Edition,
+    ) -> Publisher {
         Publisher::new(dataset.clone())
-            .with_edition(Edition::Default)
+            .with_edition(edition.clone())
             .with_policy(policy)
             .with_capacity(self.options.capacity)
             .with_pdfs(self.options.pdfs)
@@ -288,22 +308,25 @@ impl BuildRequest {
         source: PathBuf,
         overlay: Option<SiteOverlay>,
         policy: BuildPolicy,
+        edition: &Edition,
         network: &grapharch_core::network::Network,
     ) -> Result<PublishedTarget> {
         let mut clock = StageClock::start();
         let (dataset, plan, specifications) =
-            Box::pin(self.collect_inferred(source, overlay, network)).await?;
+            Box::pin(self.collect_inferred(source, overlay, edition, network))
+                .await?;
         BuildOutputs::inferred(
             &dataset,
             &plan,
             specifications.as_ref(),
             policy,
+            edition,
         )
         .await?
         .record(&dataset)
         .await?;
         clock.lap("plan");
-        let publisher = self.publisher(&dataset, policy);
+        let publisher = self.publisher(&dataset, policy, edition);
         let mut publication = self.render(&publisher, &plan).await?;
         let specification_issues = match &specifications {
             None => Vec::new(),
@@ -367,12 +390,17 @@ impl BuildRequest {
         let mut clock = StageClock::start();
         let collected = Box::pin(build.collect(options)).await?;
         if let Some(outputs) =
-            BuildOutputs::declared(&collected, options.policy).await?
+            BuildOutputs::declared(&collected, options.policy, options.edition)
+                .await?
         {
             outputs.record(&collected.dataset).await?;
         }
         clock.lap("plan");
-        let publisher = self.publisher(&collected.dataset, options.policy);
+        let publisher = self.publisher(
+            &collected.dataset,
+            options.policy,
+            options.edition,
+        );
         let mut published = Vec::new(); // bounded: the build's targets.
         let mut failed = collected.failed;
         let alone = collected.plans.len() == 1;

@@ -134,6 +134,7 @@ pub async fn configured(
         website::SourceConfiguration {
             max_prefixes: None,
             pdfs: grapharch_preview::Pdfs::Compiled,
+            edition: &grapharch_core::pdf_name::Edition::Default,
             omitted: &[],
             gallery: Default::default(),
             address: super::site_address::SiteAddress::Unneeded,

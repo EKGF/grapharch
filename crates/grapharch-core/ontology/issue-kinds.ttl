@@ -284,6 +284,12 @@ ga:OwlImportLocationsDropped a owl:NamedIndividual , ekg-data-quality:IssueKind 
     skos:notation "owl-import-locations-dropped" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:InvalidEdition a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Edition not usable"@en ;
+    rdfs:comment "A site overlay names an edition that cannot be part of a file name. The build uses the edition that GraphArch finds from the CI run and Git."@en ;
+    skos:notation "invalid-edition" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:PdfGroupFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Grouped PDF not published"@en ;
     rdfs:comment "A PDF that groups several ontologies could not be generated. Each ontology still has a PDF of its own."@en ;
@@ -981,6 +987,7 @@ ga:ProjectConfiguration a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
     skos:member
         ga:CollidingDataRoute ,
         ga:DuplicateSpecificationRoute ,
+        ga:InvalidEdition ,
         ga:DuplicateSpecificationTarget ,
         ga:EmptyChapter ,
         ga:InvalidChapterDeclaration ,
