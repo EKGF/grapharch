@@ -115,33 +115,25 @@ impl Label {
 
 #[derive(Default)]
 struct Selection {
-    count: usize,
-    best:  Option<(u8, String)>,
+    best: Option<(u8, String)>,
 }
 impl Selection {
     fn accept(&mut self, value: &Term, language: &str) -> Result<()> {
-        self.count += 1;
-        ensure!(
-            self.count <= 64,
-            "class diagram resource exceeds 64 label budget"
-        );
         ensure!(
             !language.is_empty() && language.len() <= 64,
             "invalid diagram label language"
         );
+        // What is not a short text labels nothing: the name is shown.
         let Term::Literal(literal) = value else {
-            anyhow::bail!("rdfs:label must be a literal");
+            return Ok(())
         };
-        ensure!(
-            literal.language().is_some() ||
-                literal.datatype().as_str() ==
-                    "http://www.w3.org/2001/XMLSchema#string",
-            "rdfs:label must be text"
-        );
-        ensure!(
-            !literal.value().trim().is_empty() && literal.value().len() <= 512,
-            "diagram label must be nonempty and at most 512 bytes"
-        );
+        if (literal.language().is_none() &&
+            literal.datatype() != oxrdf::vocab::xsd::STRING) ||
+            literal.value().trim().is_empty() ||
+            literal.value().len() > 512
+        {
+            return Ok(())
+        }
         let priority = match literal.language() {
             Some(tag) if tag.eq_ignore_ascii_case(language) => 0,
             Some(tag)

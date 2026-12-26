@@ -193,6 +193,47 @@ impl NamespaceBindings {
         self.declare_from(namespace, prefix, origin)
     }
 
+    /// The namespace and prefix one row declares. A declaration that cannot
+    /// be used is recorded and binds nothing.
+    fn declaration(
+        &mut self,
+        ontology: &Term,
+        namespace: &Term,
+        prefix: &Term,
+    ) -> Option<(String, String)> {
+        let refused = match (namespace, prefix) {
+            (Term::Literal(namespace), Term::Literal(prefix)) => {
+                let (namespace, prefix) = (namespace.value(), prefix.value());
+                if NamedNode::new(namespace).is_err() {
+                    format!("{ontology} declares {namespace:?} as a namespace")
+                } else if prefix.is_empty() ||
+                    prefix.contains(|c: char| c.is_whitespace() || c == ':')
+                {
+                    format!("{ontology} declares {prefix:?} as a prefix")
+                } else if self.declared.len() >= DECLARATION_BUDGET &&
+                    !self.declared.contains(namespace)
+                {
+                    Self::over_budget()
+                } else {
+                    return Some((namespace.to_owned(), prefix.to_owned()))
+                }
+            },
+            _ => {
+                format!(
+                    "{ontology} declares a resource as a namespace or prefix"
+                )
+            },
+        };
+        self.conflicts.refuse(refused);
+        None
+    }
+
+    fn over_budget() -> String {
+        format!(
+            "the ontologies declare more than {DECLARATION_BUDGET} namespaces"
+        )
+    }
+
     /// Apply every `sh:declare` binding of the ontologies in a view.
     pub async fn read_declarations(
         mut self,
@@ -216,22 +257,22 @@ impl NamespaceBindings {
         let mut count = 0;
         while let Some(row) = rows.next().await? {
             count += 1;
-            ensure!(
-                count <= DECLARATION_BUDGET,
-                "source namespace declaration budget exceeded"
-            );
-            let (Term::Literal(namespace), Term::Literal(prefix)) =
-                (&row["namespace"], &row["prefix"])
-            else {
-                anyhow::bail!(
-                    "sh:declare namespace and prefix must be literals"
-                )
+            if count > DECLARATION_BUDGET {
+                self.conflicts.refuse(Self::over_budget());
+                break;
+            }
+            let Some((namespace, prefix)) = self.declaration(
+                &row["ontology"],
+                &row["namespace"],
+                &row["prefix"],
+            ) else {
+                continue;
             };
             // Several local aliases for one namespace are legal. The rows are
             // ordered, so the first lexical alias wins deterministically.
             self.declare_alias_from(
-                namespace.value(),
-                prefix.value(),
+                &namespace,
+                &prefix,
                 &row["ontology"].to_string(),
             )?;
         }
@@ -298,18 +339,14 @@ impl NamespaceBindings {
             ))
             .await?;
         while let Some(row) = rows.next().await? {
-            let (Term::Literal(namespace), Term::Literal(prefix)) =
-                (&row["namespace"], &row["prefix"])
-            else {
-                anyhow::bail!(
-                    "preferred namespace declarations must be literals"
-                )
+            let Some((namespace, prefix)) = self.declaration(
+                &row["ontology"],
+                &row["namespace"],
+                &row["prefix"],
+            ) else {
+                continue;
             };
-            self.prefer(
-                namespace.value(),
-                prefix.value(),
-                &row["ontology"].to_string(),
-            )?;
+            self.prefer(&namespace, &prefix, &row["ontology"].to_string())?;
         }
         Ok(self)
     }

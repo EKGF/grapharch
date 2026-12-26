@@ -1,6 +1,9 @@
 //! The Markdown of one term's topic, composed within the size one fragment
 //! may have: parts and rows that do not fit are left out and counted.
-use grapharch_core::{anonymous_order::MAX_FACTS, limits::FRAGMENT_BYTES};
+use grapharch_core::{
+    anonymous_order::{MAX_DEPTH, MAX_FACTS},
+    limits::FRAGMENT_BYTES,
+};
 
 /// Room kept for the line that counts the facts not shown.
 const NOTE_BYTES: usize = 512;
@@ -80,7 +83,8 @@ impl OmittedFacts {
 
     pub(crate) fn limits() -> String {
         format!(
-            "one subject shows at most {MAX_FACTS} facts and {} KiB of text",
+            "one subject shows at most {MAX_FACTS} facts, nested at most \
+             {MAX_DEPTH} deep, and {} KiB of text",
             FRAGMENT_BYTES / 1024
         )
     }

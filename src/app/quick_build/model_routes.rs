@@ -288,12 +288,23 @@ impl ModelRoutes {
         if let Some(slug) = permalinks.slug(root) {
             return Ok((OntologySlug::new(slug.clone()), true));
         }
-        if let Some(Term::Literal(prefix)) = source
+        // Of several prefixes, the first usable one in order.
+        let mut preferred: Option<Slug> = None;
+        let mut prefixes = source
             .view
-            .optional_by(root, &NamedNode::new(PREFERRED_PREFIX)?)
-            .await? &&
-            let Ok(slug) = Slug::from_text(prefix.value())
-        {
+            .objects_by(root, &NamedNode::new(PREFERRED_PREFIX)?)
+            .await?;
+        while let Some(row) = prefixes.next().await? {
+            if let Term::Literal(prefix) = &row["value"] &&
+                let Ok(slug) = Slug::from_text(prefix.value()) &&
+                preferred
+                    .as_ref()
+                    .is_none_or(|first| slug.as_str() < first.as_str())
+            {
+                preferred = Some(slug);
+            }
+        }
+        if let Some(slug) = preferred {
             return Ok((OntologySlug::new(slug), false));
         }
         if let Some(known) = registry.by_ontology(root) &&

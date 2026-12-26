@@ -25,8 +25,9 @@ impl OntologyMembership {
             .objects_by(id, &NamedNode::new_unchecked(IS_DEFINED_BY))
             .await?;
         while let Some(row) = rows.next().await? {
+            // Text names no ontology.
             let Term::NamedNode(ontology) = &row["value"] else {
-                anyhow::bail!("rdfs:isDefinedBy of {id} must be an IRI");
+                continue;
             };
             defined_by.insert(ontology.as_str().to_owned());
             ensure!(

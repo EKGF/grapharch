@@ -69,7 +69,8 @@ async fn long_rdf_collections_are_sequences_not_deep_expressions() -> Result<()>
     Ok(())
 }
 
-async fn expression_error(expression: &str) -> Result<String> {
+/// The body of a shape with `expression`, and the codes of its issues.
+async fn documented(expression: &str) -> Result<(String, Vec<String>)> {
     let source = tempfile::tempdir()?;
     copy(
         Path::new("examples/ekg-ontologies"),
@@ -86,24 +87,47 @@ async fn expression_error(expression: &str) -> Result<String> {
     {expression}
 "#));
     std::fs::write(path, content)?;
-    let result = ontology_family::collect(
+    let built = ontology_family::collect(
         &source.path().join("sources"),
         &source.path().join("project.ttl"),
         "urn:ekgf-family:project",
         "urn:ekgf-family:specification",
         4,
     )
-    .await;
-    match result {
-        Ok(_) => anyhow::bail!("malformed expression must fail"),
-        Err(error) => Ok(format!("{error:#}")),
-    }
+    .await?;
+    let texts = async |pattern: &str| {
+        let mut rows = built
+            .dataset
+            .select(format!(
+                "PREFIX ga: <https://ekgf.org/ontology/grapharch#> PREFIX sh: \
+                 <http://www.w3.org/ns/shacl#> SELECT DISTINCT ?value WHERE \
+                 {{ GRAPH ?g {{ {pattern} }} }} ORDER BY ?value"
+            ))
+            .await?;
+        let mut texts = Vec::new();
+        while let Some(row) = rows.next().await? {
+            texts.push(match &row["value"] {
+                oxrdf::Term::Literal(text) => text.value().to_owned(),
+                other => other.to_string(),
+            });
+        }
+        anyhow::Ok(texts)
+    };
+    let shape = "<https://ekgf.org/ontology/shape#CollectionGuard>";
+    let mut bodies = texts(&format!(
+        "?fragment ga:subject {shape} ; ga:body ?value"
+    ))
+    .await?;
+    let kinds = texts(&format!(
+        "?issue sh:focusNode {shape} ; sh:sourceConstraintComponent ?value"
+    ))
+    .await?;
+    Ok((bodies.pop().expect("one topic"), kinds))
 }
 
 #[tokio::test]
-async fn cyclic_rdf_collections_fail_with_the_documented_subject() -> Result<()>
-{
-    let error = expression_error(
+async fn a_cyclic_collection_is_shown_once_and_reported() -> Result<()> {
+    let (body, kinds) = documented(
         r#"
         <http://www.w3.org/ns/shacl#in> _:cycle .
         _:cycle <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> "choice" ;
@@ -111,14 +135,20 @@ async fn cyclic_rdf_collections_fail_with_the_documented_subject() -> Result<()>
     "#,
     )
     .await?;
-    assert!(error.contains("cyclic RDF collection"), "{error}");
-    assert!(error.contains("shape#CollectionGuard"), "{error}");
+    assert_eq!(body.matches("choice").count(), 1, "{body}");
+    assert!(
+        body.contains("*(repeats the value it is part of)*"),
+        "{body}"
+    );
+    assert!(
+        kinds.iter().any(|kind| kind.contains("RdfCyclicValue")),
+        "{kinds:?}"
+    );
     Ok(())
 }
 
 #[tokio::test]
-async fn flattening_lists_does_not_remove_expression_depth_protection()
--> Result<()> {
+async fn a_value_nested_too_deep_is_left_out_and_reported() -> Result<()> {
     let mut expression = String::from("<urn:example:next> ");
     for _ in 0..26 {
         expression.push_str("[ <urn:example:next> ");
@@ -128,11 +158,14 @@ async fn flattening_lists_does_not_remove_expression_depth_protection()
         expression.push_str(" ]");
     }
     expression.push_str(" .");
-    let error = expression_error(&expression).await?;
+    let (body, kinds) = documented(&expression).await?;
+    assert!(!body.contains("leaf"), "{body}");
+    assert!(body.contains("1 of "), "{body}");
     assert!(
-        error.contains("anonymous RDF expression exceeds depth budget"),
-        "{error}"
+        kinds
+            .iter()
+            .any(|kind| kind.contains("RdfSubjectTooManyFacts")),
+        "{kinds:?}"
     );
-    assert!(error.contains("shape#CollectionGuard"), "{error}");
     Ok(())
 }

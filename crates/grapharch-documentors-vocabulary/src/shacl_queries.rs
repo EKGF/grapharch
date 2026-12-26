@@ -11,6 +11,9 @@ const SH_SELECT: NamedNodeRef<'_> =
 const SH_ASK: NamedNodeRef<'_> =
     NamedNodeRef::new_unchecked("http://www.w3.org/ns/shacl#ask");
 
+/// The predicates whose value is the text of a query.
+pub(crate) const QUERY_TEXT: [NamedNodeRef<'_>; 2] = [SH_SELECT, SH_ASK];
+
 /// The SHACL query form a retained literal carries.
 #[derive(Clone, Copy)]
 enum QueryKind {
@@ -69,19 +72,19 @@ impl Queries {
         self.bytes = self.values.iter().map(|query| query.source.len()).sum();
     }
 
+    /// The link to the query that `value` holds; `None` when it is no query.
     pub fn capture(
         &mut self,
         predicate: &NamedNode,
         value: &Term,
         owner: QueryOwner<'_>,
     ) -> Result<Option<String>> {
-        let Some(kind) = QueryKind::of(predicate) else {
+        let (Some(kind), Term::Literal(value)) =
+            (QueryKind::of(predicate), value)
+        else {
             return Ok(None)
         };
         let keyword = kind.keyword();
-        let Term::Literal(value) = value else {
-            anyhow::bail!("SHACL {keyword} query must be a literal")
-        };
         let bytes = self.bytes + value.value().len();
         ensure!(
             self.values.len() < 64 && bytes <= 256 * 1024,

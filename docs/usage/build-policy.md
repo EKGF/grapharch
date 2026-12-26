@@ -49,6 +49,16 @@ with the path of the report, for example:
 3 quality issue(s); see /work/.grapharch/output/site/quality-issues.html
 ```
 
+No RDF file ends a lenient build, however unusual its statements are. A blank
+node that leads back to itself is shown once and marked where it would repeat
+(`rdf-cyclic-value`, a warning). A list with a missing or extra `rdf:first` or
+`rdf:rest` is shown up to the broken cell, followed by the statements of that
+cell (`rdf-malformed-list`). A label, title, comment, message or query that is
+a resource instead of text is shown with the other facts of the term
+(`rdf-value-not-text`). A value typed as a date that is not a date is shown as
+it is written (`rdf-unreadable-date`). An ontology's namespace declaration that cannot be used
+is left out (`invalid-namespace-declaration`).
+
 **Strict** runs the full build first, so the output and report of a failed strict
 build are still available to inspect. `--strict` fails on errors;
 `--strict=warning` also fails on warnings.
@@ -120,7 +130,7 @@ or subject and the limit; the rest of the file and of the site is published.
 | `rdf-page-too-large` | A page holds at most 1 MiB of Markdown | The subjects that fit, and the exact number of the others |
 | `rdf-pages-too-large` | All pages of one site together hold at most 128 MiB of Markdown in 131,072 parts, of which each subject is one | Every other page, and the subjects of the files that come first in path order; every later file's page counts the subjects it leaves out |
 | `rdf-subjects-not-linked` | Links lead to at most 196,608 subjects of RDF files | Every page; other subjects are named by their IRI, without a link |
-| `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms |
+| `rdf-subject-too-many-facts` | A subject shows at most 4,096 facts, with blank nodes nested at most 24 deep, and 256 KiB of Markdown | Its labels, types and definitions first, then as many other facts as fit, the exact number of those left out, and the names of the sections left out, such as its diagrams or related terms |
 | `pdf-too-large` | A PDF has at most 128 MiB, compiled from at most 16 MiB of Typst source, because compiling more takes too much memory | The pages, without a PDF and without links to one |
 | `references-not-recorded` (a `warning`) | `references.nq` records at most 262,144 references of a website | Every page and every link; the other links have no record, and a broken one is still reported |
 | `search-pages-over-budget` | The search index holds at most 10,000 pages | Every page; search leaves out the pages of parts first, such as the stories of a use case, and still finds what they are parts of |

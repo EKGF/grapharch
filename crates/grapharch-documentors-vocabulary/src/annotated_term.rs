@@ -4,13 +4,15 @@ use {
     super::{
         query_caption::QueryCaption,
         shacl_queries::{Queries, QueryOwner},
+        source_value::SourceValues,
         term_body::{OmittedFacts, Part, Row, TermBody},
         term_facts::TermFacts,
+        value_defects::{TermIssue, ValueDefects},
     },
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     grapharch_core::{
-        anonymous_order::{AnonymousOrder, ExpressionLimit},
+        anonymous_order::ExpressionLimit,
         dataset::{Dataset, Stage, identity},
         diagnostics::Severity,
         documentor::Documentor,
@@ -29,22 +31,24 @@ use {
 /// Generate a reference fragment for one RDF resource with an explicit label
 /// and Dublin Core definition in a selected language.
 pub struct AnnotatedTermDocumentor {
-    dataset:            Dataset,
-    snapshot:           NamedNode,
-    diagram_metadata:   NamedNode,
-    project:            NamedNode,
-    subject:            NamedNode,
-    language:           String,
-    prefixes:           Arc<BTreeMap<String, String>>,
-    documented:         Arc<HashSet<NamedNode>>,
-    source_annotations: bool,
-    family_reference:   bool,
-    label_heading:      bool,
+    pub(crate) dataset:  Dataset,
+    snapshot:            NamedNode,
+    diagram_metadata:    NamedNode,
+    project:             NamedNode,
+    pub(crate) subject:  NamedNode,
+    pub(crate) language: String,
+    /// The file that states the term, named by its quality issues.
+    file:                Option<String>,
+    prefixes:            Arc<BTreeMap<String, String>>,
+    documented:          Arc<HashSet<NamedNode>>,
+    source_annotations:  bool,
+    family_reference:    bool,
+    label_heading:       bool,
     /// An explicit anchor placed under the heading.
-    term_anchor:        Option<String>,
-    arrangement:        super::skos::Decoration,
-    ontology_context:   Option<NamedNode>,
-    class_diagrams:     grapharch_class_diagram::ClassDiagrams,
+    term_anchor:         Option<String>,
+    arrangement:         super::skos::Decoration,
+    ontology_context:    Option<NamedNode>,
+    class_diagrams:      grapharch_class_diagram::ClassDiagrams,
 }
 impl AnnotatedTermDocumentor {
     pub fn processor_identity(project: &str, language: &str) -> NamedNode {
@@ -68,6 +72,7 @@ impl AnnotatedTermDocumentor {
             project: NamedNode::new(project)?,
             subject,
             language: language.into(),
+            file: None,
             prefixes,
             documented,
             source_annotations: false,
@@ -84,6 +89,12 @@ impl AnnotatedTermDocumentor {
     /// while retaining this term's source-local relationship assertions.
     pub fn with_diagram_metadata(mut self, snapshot: NamedNode) -> Self {
         self.diagram_metadata = snapshot;
+        self
+    }
+
+    /// Name the file that states the term in its quality issues.
+    pub fn with_source_file(mut self, path: &str) -> Self {
+        self.file = Some(path.to_owned());
         self
     }
 
@@ -138,215 +149,22 @@ impl AnnotatedTermDocumentor {
         self
     }
 
-    async fn anonymous_facts(
+    /// A resource as a link to its documentation, or its own IRI.
+    pub(crate) fn resource(
         &self,
-        view: &RevisionView,
         iri: &NamedNode,
-    ) -> Result<Vec<(NamedNode, Term)>> {
-        let order = AnonymousOrder::new(&self.dataset, view);
-        let facts = order.facts(iri).await?;
-        ensure!(
-            !facts.is_empty(),
-            "anonymous RDF expression has no retained facts for {}",
-            self.subject
-        );
-        order
-            .arrange(facts)
-            .await
-            .with_context(|| format!("ordering facts of {}", self.subject))
-    }
-
-    async fn source_collection(
-        &self,
-        view: &RevisionView,
-        mut facts: Vec<(NamedNode, Term)>,
         references: &mut HashSet<NamedNode>,
-        path: &mut HashSet<NamedNode>,
-        depth: usize,
-        queries: &mut Queries,
-    ) -> Result<String> {
-        const FIRST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
-        const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
-        const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
-        let mut items = Vec::new();
-        let mut cells = Vec::new();
-        loop {
-            ensure!(
-                items.len() < 4096,
-                ExpressionLimit::new(format!(
-                    "RDF collection exceeds 4096-item budget for {}",
-                    self.subject
-                ))
-            );
-            let first: Vec<_> =
-                facts.iter().filter(|(p, _)| p.as_str() == FIRST).collect();
-            let rest: Vec<_> =
-                facts.iter().filter(|(p, _)| p.as_str() == REST).collect();
-            ensure!(
-                first.len() == 1 && rest.len() == 1,
-                "malformed RDF collection for {}: each cell needs exactly one \
-                 rdf:first and rdf:rest",
-                self.subject
-            );
-            let mut item = self
-                .source_value(
-                    view,
-                    &first[0].1,
-                    references,
-                    path,
-                    depth + 1,
-                    queries,
-                )
-                .await?;
-            let Term::NamedNode(next) = &rest[0].1 else {
-                anyhow::bail!(
-                    "malformed RDF collection for {}: rdf:rest must identify \
-                     a list cell or rdf:nil",
-                    self.subject
-                )
-            };
-            let next = next.clone();
-            let mut annotations = Vec::new();
-            let caption = QueryCaption::from_facts(&facts, &self.language)?;
-            for (predicate, object) in &facts {
-                if predicate.as_str() == FIRST ||
-                    predicate.as_str() == REST ||
-                    (predicate.as_str() == RDF_TYPE &&
-                        matches!(object, Term::NamedNode(n) if n.as_str() == "http://www.w3.org/1999/02/22-rdf-syntax-ns#List"))
-                {
-                    continue;
-                }
-                let value = if let Some(code) = queries.capture(
-                    predicate,
-                    object,
-                    QueryOwner::Anonymous(&caption),
-                )? {
-                    code
-                } else {
-                    self.source_value(
-                        view,
-                        object,
-                        references,
-                        path,
-                        depth + 1,
-                        queries,
-                    )
-                    .await?
-                };
-                annotations.push(format!(
-                    "{}: {value}",
-                    code(&self.compact(predicate))
-                ));
-            }
-            if !annotations.is_empty() {
-                item.push_str(&format!(
-                    " (list-cell annotations: {})",
-                    annotations.join("; ")
-                ));
-            }
-            items.push(item);
-            if next.as_str() == NIL {
-                break;
-            }
-            ensure!(
-                path.insert(next.clone()),
-                "cyclic RDF collection for {}",
-                self.subject
-            );
-            cells.push(next.clone());
-            facts = self.anonymous_facts(view, &next).await?;
+    ) -> String {
+        if self.documented.contains(iri) {
+            references.insert(iri.clone());
+            format!(
+                "[{}]({})",
+                escape(&self.compact(iri)),
+                iri.as_str()
+            )
+        } else {
+            self.undocumented(iri)
         }
-        for cell in cells {
-            path.remove(&cell);
-        }
-        Ok(format!("({})", items.join(", ")))
-    }
-
-    fn source_value<'a>(
-        &'a self,
-        view: &'a RevisionView,
-        value: &'a Term,
-        references: &'a mut HashSet<NamedNode>,
-        path: &'a mut HashSet<NamedNode>,
-        depth: usize,
-        queries: &'a mut Queries,
-    ) -> futures::future::BoxFuture<'a, Result<String>> {
-        Box::pin(async move {
-            ensure!(
-                depth <= 24,
-                "anonymous RDF expression exceeds depth budget for {}",
-                self.subject
-            );
-            match value {
-                Term::NamedNode(iri)
-                    if iri.as_str().starts_with("urn:grapharch:skolem:") =>
-                {
-                    ensure!(
-                        path.insert(iri.clone()),
-                        "cyclic anonymous RDF expression for {}",
-                        self.subject
-                    );
-                    let facts = self.anonymous_facts(view, iri).await?;
-                    let rendered = if facts.iter().any(|(p, _)| {
-                        matches!(p.as_str(),
-                        "http://www.w3.org/1999/02/22-rdf-syntax-ns#first" |
-                        "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest")
-                    }) {
-                        self.source_collection(
-                            view, facts, references, path, depth, queries,
-                        )
-                        .await?
-                    } else {
-                        let mut pairs = Vec::new();
-                        let caption =
-                            QueryCaption::from_facts(&facts, &self.language)?;
-                        for (predicate, object) in facts {
-                            let object = if let Some(code) = queries.capture(
-                                &predicate,
-                                &object,
-                                QueryOwner::Anonymous(&caption),
-                            )? {
-                                code
-                            } else {
-                                self.source_value(
-                                    view,
-                                    &object,
-                                    references,
-                                    path,
-                                    depth + 1,
-                                    queries,
-                                )
-                                .await?
-                            };
-                            pairs.push(format!(
-                                "{}: {object}",
-                                code(&self.compact(&predicate))
-                            ));
-                        }
-                        format!("({})", pairs.join("; "))
-                    };
-                    path.remove(iri);
-                    Ok(rendered)
-                },
-                Term::NamedNode(iri)
-                    if iri.as_str() ==
-                        "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil" =>
-                {
-                    Ok("()".into())
-                },
-                Term::NamedNode(iri) if self.documented.contains(iri) => {
-                    references.insert(iri.clone());
-                    Ok(format!(
-                        "[{}]({})",
-                        escape(&self.compact(iri)),
-                        iri.as_str()
-                    ))
-                },
-                Term::NamedNode(iri) => Ok(self.undocumented(iri)),
-                Term::Literal(value) => literal_value(value),
-                _ => anyhow::bail!("unsupported source RDF value"),
-            }
-        })
     }
 
     /// Stable fragment identity, independent of output format and placement.
@@ -381,7 +199,7 @@ impl AnnotatedTermDocumentor {
         }
     }
 
-    fn compact(&self, iri: &NamedNode) -> String {
+    pub(crate) fn compact(&self, iri: &NamedNode) -> String {
         self.prefixes
             .iter()
             .filter_map(|(namespace, prefix)| {
@@ -423,18 +241,7 @@ impl AnnotatedTermDocumentor {
             let Term::NamedNode(iri) = &row["member"] else {
                 anyhow::bail!("OWL union members must be named resources")
             };
-            members.push(
-                if self.documented.contains(iri) {
-                    references.insert(iri.clone());
-                    format!(
-                        "[{}]({})",
-                        escape(&self.compact(iri)),
-                        iri.as_str()
-                    )
-                } else {
-                    self.undocumented(iri)
-                },
-            );
+            members.push(self.resource(iri, references));
         }
         ensure!(
             !members.is_empty(),
@@ -463,6 +270,8 @@ pub struct TermTopic<'a> {
     missing_label:      bool,
     missing_definition: bool,
     omitted:            Option<OmittedFacts>,
+    // bounded: one per kind of defect.
+    issues:             Vec<TermIssue>,
 }
 
 #[async_trait]
@@ -482,11 +291,14 @@ impl AnnotatedTermDocumentor {
         value: &Term,
         references: &mut HashSet<NamedNode>,
         queries: &mut Queries,
+        defects: &mut ValueDefects,
     ) -> Result<Option<String>> {
         let captured = queries.len();
         let mut found = HashSet::new(); // bounded: one value's description.
         let rendered = self
-            .rendered_value(view, predicate, value, &mut found, queries)
+            .rendered_value(
+                view, predicate, value, &mut found, queries, defects,
+            )
             .await;
         match rendered {
             Ok(text) => {
@@ -508,7 +320,9 @@ impl AnnotatedTermDocumentor {
         value: &Term,
         references: &mut HashSet<NamedNode>,
         queries: &mut Queries,
+        defects: &mut ValueDefects,
     ) -> Result<String> {
+        defects.check(predicate, value);
         if let Some(code) =
             queries.capture(predicate, value, QueryOwner::Subject)?
         {
@@ -519,32 +333,17 @@ impl AnnotatedTermDocumentor {
             predicate.as_str() ==
                 "http://www.w3.org/2000/01/rdf-schema#isDefinedBy"
         {
-            return self
-                .source_value(
-                    view,
-                    value,
-                    references,
-                    &mut HashSet::new(),
-                    0,
-                    queries,
-                )
+            return SourceValues::new(self, view, references, queries, defects)
+                .text(value)
                 .await
         }
         Ok(match value {
-            Term::NamedNode(iri) if self.documented.contains(iri) => {
-                references.insert(iri.clone());
-                format!(
-                    "[{}]({})",
-                    escape(&self.compact(iri)),
-                    iri.as_str()
-                )
-            },
             Term::NamedNode(iri)
                 if iri.as_str().starts_with("urn:grapharch:skolem:") =>
             {
                 self.union(view, predicate, value, references).await?
             },
-            Term::NamedNode(iri) => self.undocumented(iri),
+            Term::NamedNode(iri) => self.resource(iri, references),
             Term::Literal(value) => {
                 let suffix = if let Some(language) = value.language() {
                     format!(" (@{})", escape(language))
@@ -558,7 +357,7 @@ impl AnnotatedTermDocumentor {
                 } else {
                     String::new()
                 };
-                format!("{}{}", literal_value(value)?, suffix)
+                format!("{}{}", defects.literal(value), suffix)
             },
             Term::BlankNode(_) => {
                 self.union(view, predicate, value, references).await?
@@ -585,6 +384,7 @@ impl AnnotatedTermDocumentor {
         let mut hash = Sha256::new();
         let mut examples = Vec::new();
         let mut queries = Queries::default();
+        let mut defects = ValueDefects::default();
         let mut caption = QueryCaption::default();
         let TermFacts { kept, stated } =
             TermFacts::read(&self.dataset, &view, &self.subject)
@@ -596,7 +396,7 @@ impl AnnotatedTermDocumentor {
         for (predicate, object) in &kept {
             let value = object;
             hash.update(format!("{predicate} {value}\n"));
-            caption.observe(predicate, value, &self.language)?;
+            caption.observe(predicate, value, &self.language);
             if predicate.as_str() ==
                 "http://www.w3.org/2000/01/rdf-schema#isDefinedBy"
             {
@@ -638,13 +438,14 @@ impl AnnotatedTermDocumentor {
                     }
                 },
                 "http://www.w3.org/2004/02/skos/core#example" => {
-                    let Term::Literal(value) = value else {
-                        anyhow::bail!("RDF example must be a literal")
-                    };
-                    if self.selected(value) {
-                        examples.push(value.value().to_owned());
+                    // A resource as the example is shown as a fact.
+                    if let Term::Literal(value) = value {
+                        if self.selected(value) {
+                            examples.push(value.value().to_owned());
+                        }
+                        continue;
                     }
-                    continue;
+                    None
                 },
                 "http://www.w3.org/2004/02/skos/core#scopeNote" |
                 "http://www.w3.org/2004/02/skos/core#note" => Some(&mut notes),
@@ -657,10 +458,10 @@ impl AnnotatedTermDocumentor {
                 },
                 _ => None,
             };
-            if let Some(values) = values {
-                let Term::Literal(value) = value else {
-                    anyhow::bail!("term annotation must be a literal")
-                };
+            // A resource instead of text is shown as a fact.
+            if let Some(values) = values &&
+                let Term::Literal(value) = value
+            {
                 if self.selected(value) {
                     values.push(value.value().to_owned());
                 }
@@ -682,6 +483,7 @@ impl AnnotatedTermDocumentor {
                     value,
                     &mut references,
                     &mut queries,
+                    &mut defects,
                 )
                 .await?
             else {
@@ -726,6 +528,7 @@ impl AnnotatedTermDocumentor {
                         value,
                         &mut references,
                         &mut queries,
+                        &mut defects,
                     )
                     .await?
                 else {
@@ -905,11 +708,12 @@ impl AnnotatedTermDocumentor {
                 kind.as_str() == "http://www.w3.org/2002/07/owl#Class"
             })
         {
+            let mut drawn = String::new();
             let metadata = RevisionView::new(
                 self.dataset.clone(),
                 self.diagram_metadata.clone(),
             );
-            grapharch_class_diagram::append(
+            let result = grapharch_class_diagram::append(
                 &self.dataset,
                 grapharch_class_diagram::Views {
                     assertions: &view,
@@ -919,9 +723,13 @@ impl AnnotatedTermDocumentor {
                 &self.subject,
                 &self.prefixes,
                 &self.documented,
-                &mut diagram,
+                &mut drawn,
             )
-            .await?;
+            .await;
+            match result {
+                Ok(()) => diagram = drawn,
+                Err(error) => defects.without_diagram(&error),
+            }
         }
         let exemplified = examples.len();
         let mut example_blocks = String::new();
@@ -996,6 +804,7 @@ impl AnnotatedTermDocumentor {
             missing_label,
             missing_definition,
             omitted,
+            issues: defects.issues(&self.subject),
         })
     }
 }
@@ -1014,6 +823,7 @@ impl TermTopic<'_> {
             missing_label,
             missing_definition,
             omitted,
+            issues,
         } = self;
         let processor = AnnotatedTermDocumentor::processor_identity(
             term_documentor.project.as_str(),
@@ -1128,7 +938,8 @@ impl TermTopic<'_> {
         }
         if term_documentor.source_annotations ||
             !term_documentor.arrangement.warnings.is_empty() ||
-            omitted.is_some()
+            omitted.is_some() ||
+            !issues.is_empty()
         {
             for (severity, missing, code, message) in
                 [
@@ -1185,6 +996,14 @@ impl TermTopic<'_> {
                         ),
                     )
                 }))
+                .chain(issues.into_iter().map(|issue| {
+                    (
+                        issue.severity,
+                        true,
+                        issue.code.to_owned(),
+                        issue.message,
+                    )
+                }))
             {
                 if missing {
                     let context =
@@ -1199,12 +1018,18 @@ impl TermTopic<'_> {
                             processor: processor.clone(),
                             source:    term_documentor.subject.as_str().into(),
                         };
+                    // A defect is mended in the file that states the term.
+                    let source = term_documentor
+                        .file
+                        .as_deref()
+                        .filter(|_| severity > Severity::Info)
+                        .unwrap_or(term_documentor.subject.as_str());
                     let diagnostic =
                         grapharch_core::diagnostics::Diagnostic::new(
                             severity,
                             code.clone(),
                             message,
-                            term_documentor.subject.as_str(),
+                            source,
                         )
                         .in_fragment(term_documentor.fragment_id().into_string());
                     let job = identity("source-quality", &[
@@ -1230,18 +1055,8 @@ impl TermTopic<'_> {
         Ok(())
     }
 }
-/// A literal's Markdown value: typed dates and date-times read as dates,
-/// keeping their exact lexical form; every other literal stays verbatim.
-fn literal_value(value: &oxrdf::Literal) -> Result<String> {
-    Ok(
-        match grapharch_core::temporal::TemporalLiteral::from_literal(value)? {
-            Some(temporal) => temporal.markdown(),
-            None => escape(value.value()),
-        },
-    )
-}
 pub use grapharch_core::markdown_escape::escape;
-fn code(text: &str) -> String {
+pub(crate) fn code(text: &str) -> String {
     let width = text.split(|c| c != '`').map(str::len).max().unwrap_or(0) + 1;
     let fence = "`".repeat(width);
     format!(
