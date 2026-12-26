@@ -113,27 +113,55 @@ impl SourceRoot {
 
     /// `text` with `directory` left out of the paths that start with it.
     fn without(text: &str, directory: &str) -> String {
-        let mut parts = text.split(directory);
-        let mut kept = parts.next().unwrap_or_default().to_owned();
-        for part in parts {
-            match part.chars().next() {
-                Some(next) if next == MAIN_SEPARATOR || next == '/' => {
-                    kept.push_str(&part[next.len_utf8()..]);
-                },
-                // The name of another directory only starts the same.
-                Some(next)
-                    if next.is_alphanumeric() || "-_.".contains(next) =>
-                {
-                    kept.push_str(directory);
-                    kept.push_str(part);
-                },
-                _ => {
-                    kept.push('.');
-                    kept.push_str(part);
-                },
+        let mut kept = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(at) = rest.find(directory) {
+            let (before, found) = rest.split_at(at);
+            let after = &found[directory.len()..];
+            kept.push_str(before);
+            rest = after;
+            // A `file:` IRI is another way to write the path.
+            let iri = ["file://", "file:"]
+                .into_iter()
+                .find_map(|scheme| kept.strip_suffix(scheme))
+                .map(str::len);
+            let starts = iri.is_some() || !Self::is_within_path(&kept);
+            if !starts || Self::continues_name(after) {
+                kept.push_str(directory);
+                continue;
+            }
+            if let Some(length) = iri {
+                kept.truncate(length);
+            }
+            match after.strip_prefix([MAIN_SEPARATOR, '/']) {
+                Some(below) => rest = below,
+                // The full stop of a sentence then names the directory.
+                None if after.starts_with('.') => {},
+                None => kept.push('.'),
             }
         }
+        kept.push_str(rest);
         kept
+    }
+
+    /// What follows `before` is in the middle of another path or address.
+    fn is_within_path(before: &str) -> bool {
+        before.chars().next_back().is_some_and(|last| {
+            last.is_alphanumeric() || "-_.~%+/\\".contains(last)
+        })
+    }
+
+    /// `after` continues the name of a directory, which only starts the same.
+    fn continues_name(after: &str) -> bool {
+        let mut following = after.chars();
+        match following.next() {
+            // The end of a sentence is not part of the name.
+            Some('.') => {
+                following.next().is_some_and(|next| !next.is_whitespace())
+            },
+            Some(next) => next.is_alphanumeric() || "-_".contains(next),
+            None => false,
+        }
     }
 }
 
@@ -278,6 +306,35 @@ mod tests {
         let beside = format!("{}-old", directory.path().display());
         assert_eq!(root.relative(&beside), beside);
         Ok(())
+    }
+
+    #[test]
+    fn only_paths_beneath_the_directory_become_relative() {
+        for (text, relative) in [
+            ("read /work/a.ttl", "read a.ttl"),
+            ("/work", "."),
+            ("in /work.", "in ."),
+            ("(/work/a.ttl)", "(a.ttl)"),
+            ("path:/work/a.ttl", "path:a.ttl"),
+            ("<file:///work/a.ttl>", "<a.ttl>"),
+            ("/work/work/a.ttl", "work/a.ttl"),
+            // Other text with the same letters stays as it is.
+            (
+                "https://example.org/work/a.ttl",
+                "https://example.org/work/a.ttl",
+            ),
+            ("docs/work/a.ttl", "docs/work/a.ttl"),
+            ("../work/a.ttl", "../work/a.ttl"),
+            ("P/workbtP/0", "P/workbtP/0"),
+            ("/workshop/a.ttl", "/workshop/a.ttl"),
+            ("/work.old/a.ttl", "/work.old/a.ttl"),
+        ] {
+            assert_eq!(
+                SourceRoot::without(text, "/work"),
+                relative,
+                "{text}"
+            );
+        }
     }
 
     #[test]

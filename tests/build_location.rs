@@ -158,7 +158,7 @@ impl TwoBuilds {
         let first = PublishedFiles::read(&self.output(first))?;
         let second = PublishedFiles::read(&self.output(second))?;
         for files in [&first, &second] {
-            let named = files.naming(&local);
+            let named = files.naming(&local)?;
             assert!(named.is_empty(), "{}", named.join("\n"));
         }
         let names = |files: &PublishedFiles| {
