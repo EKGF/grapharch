@@ -81,12 +81,37 @@ fn the_first_binding_of_a_prefix_stays() {
 }
 
 #[tokio::test]
+async fn n3_and_turtle_read_the_same_rdf() -> anyhow::Result<()> {
+    let text = r#"@prefix : <#> . @base <http://example.org/b/> .
+        <a> a :C ; :p ( 1 "x"@en [ :q _:n ] ) , 1.5 , 2e0 , true .
+        _:n :r "007"^^:hex , """a "quoted"
+        line""" ."#;
+    let mut read = Vec::new();
+    for syntax in [RdfSyntax::Turtle, RdfSyntax::N3] {
+        let quads = RdfDocument::new(text.as_bytes(), syntax, BASE)
+            .quads()
+            .await?;
+        let mut dataset = quads.into_iter().collect::<oxrdf::Dataset>();
+        dataset
+            .canonicalize(oxrdf::dataset::CanonicalizationAlgorithm::Unstable);
+        read.push(dataset);
+    }
+    assert_eq!(read[0].len(), 14);
+    assert_eq!(read[0], read[1]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn n3_beyond_rdf_is_a_document_error() -> anyhow::Result<()> {
     for text in [
         "?x <urn:p> <urn:o> .",
         "<urn:s> ?p <urn:o> .",
         "<urn:s> <urn:p> ?o .",
         "\"literal\" <urn:p> <urn:o> .",
+        "<urn:a> <urn:says> { <urn:s> <urn:p> <urn:o> } .",
+        "{ <urn:s> <urn:p> <urn:o> } => { <urn:s> <urn:q> <urn:o> } .",
+        "<urn:s> <urn:p> {} .",
+        "@forAll <urn:x> . <urn:s> <urn:p> <urn:o> .",
     ] {
         let error = RdfDocument::new(text.as_bytes(), RdfSyntax::N3, BASE)
             .quads()

@@ -6,7 +6,7 @@ use {
     anyhow::Result,
     grapharch_rdf_io::{
         owl::{Mapped, OwlReadBounds, OwlReader, OwlToRdf},
-        rdf::{SourceSyntax, TermBridge},
+        rdf::SourceSyntax,
     },
     owl_rdf_mapping::vocabulary::VocabularyTable,
     std::{num::NonZeroUsize, sync::Arc},
@@ -32,9 +32,8 @@ impl OntologyDeclarations {
         })?;
         match source.syntax {
             SourceSyntax::Rdf(syntax) => {
-                let bridge = TermBridge::new(source.base.clone());
                 let mut reader = source.quads(syntax)?;
-                while let Some(quad) = reader.next_model_quad(&bridge).await? {
+                while let Some(quad) = reader.next_model_quad().await? {
                     table.observe(quad.triple());
                 }
             },

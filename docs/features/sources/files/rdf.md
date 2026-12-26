@@ -17,11 +17,11 @@ readable explanations from the supplied statements.
 ## File formats
 
 GraphArch reads RDF through the open-source Legra codecs: `rdf-line-codec`
-(N-Triples, N-Quads), `rdf-turtle-codec` (Turtle, TriG), `rdf-xml-codec`
-(RDF/XML), `rdf-jsonld-codec` (JSON-LD) and `rdf-rdfa-codec` (HTML+RDFa and
+(N-Triples, N-Quads), `rdf-turtle-codec` (Turtle, TriG), `rdf-n3-codec`
+(Notation3), `rdf-xml-codec` (RDF/XML), `rdf-jsonld-codec` (JSON-LD) and `rdf-rdfa-codec` (HTML+RDFa and
 XHTML+RDFa). Each reader streams one statement at a time with bounded token,
-depth and document sizes. Notation3 has no Legra codec and is still read by
-Oxigraph's N3 parser.
+depth and document sizes. Of a Notation3 document GraphArch reads plain RDF; a
+document with variables or formulas (`{ … }`), such as rules, is an error.
 
 Directory and repository discovery selects:
 

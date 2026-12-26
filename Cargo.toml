@@ -64,11 +64,11 @@ owl-uml-class-diagram-svg = "0.0.3"
 inference-engine = { version = "0.1.7", default-features = false }
 oxigraph = "0.5.4"
 oxrdf = { version = "0.3.2", features = ["rdfc-10"] }
-oxttl = { version = "0.2.2", features = ["async-tokio"] }
 iri-rfc3987 = "0.3.23"
 rdf-structural-model = "0.7.33"
 rdf-line-codec = "0.0.22"
 rdf-turtle-codec = "0.0.15"
+rdf-n3-codec = "0.0.5"
 rdf-xml-codec = "0.0.15"
 rdf-jsonld-codec = "0.0.8"
 rdf-rdfa-codec = "0.0.11"

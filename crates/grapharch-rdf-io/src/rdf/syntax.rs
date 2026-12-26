@@ -26,7 +26,7 @@ pub enum RdfSyntax {
     HtmlRdfa,
     /// XHTML+RDFa (`rdf-rdfa-codec`).
     XhtmlRdfa,
-    /// Notation3, which no Legra codec reads; Oxigraph's N3 parser reads it.
+    /// Notation3 (`rdf-n3-codec`).
     N3,
 }
 
@@ -112,9 +112,6 @@ impl RdfSyntax {
     pub fn discovered(path: &Path) -> bool {
         Self::from_path(path).is_some_and(Self::discoverable)
     }
-
-    /// Whether a Legra codec reads the syntax.
-    pub const fn read_by_legra_codec(self) -> bool { !matches!(self, Self::N3) }
 
     /// The syntax a file extension names unambiguously. `.owl` and `.xml`
     /// may hold RDF/XML or OWL/XML; [`SourceSyntax::detect`] sniffs them.

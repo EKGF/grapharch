@@ -266,10 +266,6 @@ const FOREIGN_RDF: &[&str] = &[
     "oxrdfio", "oxttl", "oxrdfxml", "oxjsonld", "rio_api", "sophia",
 ];
 
-/// The one module that parses RDF with a third-party crate: N3, which none
-/// of our codecs reads.
-const N3: &str = "crates/grapharch-rdf-io/src/rdf/n3.rs";
-
 #[test]
 fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
     let mut manifests = Vec::new();
@@ -280,10 +276,9 @@ fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
             }
         }
     }
-    assert_eq!(
-        manifests,
-        [("grapharch-rdf-io".to_owned(), "oxttl".to_owned())],
-        "read and write RDF through grapharch_rdf_io::rdf"
+    assert!(
+        manifests.is_empty(),
+        "read and write RDF through grapharch_rdf_io::rdf: {manifests:?}"
     );
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut pending: Vec<PathBuf> = ["src", "crates", "tests"]
@@ -312,10 +307,9 @@ fn rdf_is_read_and_written_only_through_our_codecs() -> Result<()> {
             }
         }
     }
-    assert_eq!(
-        uses,
-        [Path::new(N3)],
-        "RDF parsed outside grapharch_rdf_io::rdf"
+    assert!(
+        uses.is_empty(),
+        "RDF parsed outside grapharch_rdf_io::rdf: {uses:?}"
     );
     Ok(())
 }
