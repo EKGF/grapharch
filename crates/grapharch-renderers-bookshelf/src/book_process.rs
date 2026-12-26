@@ -27,14 +27,14 @@ pub struct BookProcess {
 }
 
 impl BookProcess {
-    /// Start `executable publication <arguments>` with a parent-watch pipe.
+    /// Start `executable book-worker <arguments>` with a parent-watch pipe.
     pub fn spawn(
         executable: &Path,
         arguments: &[&std::ffi::OsStr],
     ) -> Result<Self> {
         let mut command = Command::new(executable);
         command
-            .arg("publication")
+            .arg("book-worker")
             .args(arguments)
             .arg("--watch-parent")
             .env("TOKIO_WORKER_THREADS", "1");

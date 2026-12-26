@@ -16,7 +16,7 @@ async fn worker_image_is_prepared_by_an_exited_child_and_can_be_executed()
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "prepare-book-worker", "--root"])
+        .args(["book-worker", "prepare", "--root"])
         .arg(root.path())
         .output()
         .await?;
@@ -53,7 +53,7 @@ async fn worker_preparation_rejects_engine_mismatch_before_writing()
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let output = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "prepare-book-worker", "--root"])
+        .args(["book-worker", "prepare", "--root"])
         .arg(root.path())
         .args(["--expected-engine", "wrong-engine"])
         .output()
