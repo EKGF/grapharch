@@ -297,6 +297,11 @@ jobs:
         with:
           ref: ${{ inputs.revision || github.sha }}
           fetch-depth: 0
+      - name: Stop when a newer version supersedes this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+        run: python3 -B packaging/superseded.py --version "$RELEASE_VERSION" --by ${{ inputs.artifact-run == '' && 'reservation' || 'release' }} --repository "$GITHUB_REPOSITORY"
       - uses: actions/download-artifact@v8
         with:
           name: release-distribution
@@ -355,6 +360,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.revision || github.sha }}
+      - name: Stop when a newer version supersedes this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+        run: python3 -B packaging/superseded.py --version "$RELEASE_VERSION" --by release --repository "$GITHUB_REPOSITORY"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -384,6 +394,11 @@ jobs:
         with:
           ref: ${{ inputs.revision || github.sha }}
           fetch-depth: 0
+      - name: Stop when a newer version supersedes this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+        run: python3 -B packaging/superseded.py --version "$RELEASE_VERSION" --by release --repository "$GITHUB_REPOSITORY"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -409,6 +424,11 @@ jobs:
         with:
           ref: ${{ inputs.revision || github.sha }}
           fetch-depth: 0
+      - name: Stop when a newer version supersedes this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+        run: python3 -B packaging/superseded.py --version "$RELEASE_VERSION" --by release --repository "$GITHUB_REPOSITORY"
       - name: Install native dependencies
         run: python3 -B packaging/install_build_dependencies.py
       - name: Keep only the pinned Rust toolchain in the cache key
