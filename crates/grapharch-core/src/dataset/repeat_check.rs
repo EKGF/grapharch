@@ -7,8 +7,17 @@
 use {
     super::{Attempt, CONTROL, backend::Transaction},
     crate::namespace::term,
-    oxrdf::{GraphNameRef, NamedNode, NamedOrBlankNode, Quad, QuadRef, Term},
-    std::io,
+    oxrdf::{
+        GraphNameRef,
+        NamedNode,
+        NamedNodeRef,
+        NamedOrBlankNode,
+        Quad,
+        QuadRef,
+        Term,
+        TermRef,
+    },
+    std::{cell::Cell, io},
 };
 
 impl Attempt {
@@ -18,106 +27,134 @@ impl Attempt {
         transaction: &Transaction<'_, '_>,
         previous: &NamedNode,
     ) -> io::Result<bool> {
-        Ok(!(contained(transaction, &self.id, previous)? &&
-            contained(transaction, previous, &self.id)?))
+        Comparison::new(transaction).differ(&self.id, previous)
     }
 }
 
-/// Whether every staged triple of attempt `from` is staged by attempt `into`
-/// under the same original graph name.
-fn contained(
-    transaction: &Transaction<'_, '_>,
-    from: &NamedNode,
-    into: &NamedNode,
-) -> io::Result<bool> {
-    let control = NamedNode::new_unchecked(CONTROL);
-    for staged in transaction.quads_for_pattern(
-        None,
-        Some(term("attempt").as_ref()),
-        Some(from.as_ref().into()),
-        Some(control.as_ref().into()),
-    ) {
-        let NamedOrBlankNode::NamedNode(graph) = staged?.subject else {
-            return Err(io::Error::other("staged graph must be an IRI"));
-        };
-        let original = original(transaction, &graph)?;
-        let candidates = staged_as(transaction, into, &original)?;
-        for quad in transaction.quads_for_pattern(
-            None,
-            None,
-            None,
-            Some(graph.as_ref().into()),
-        ) {
-            if !in_any(transaction, &quad?, &candidates)? {
-                return Ok(false);
+/// One comparison of two attempts, and what it cost.
+struct Comparison<'t, 'a, 'store> {
+    transaction: &'t Transaction<'a, 'store>,
+    /// Statements read and statements looked up.
+    reads:       Cell<u64>,
+}
+
+impl<'t, 'a, 'store> Comparison<'t, 'a, 'store> {
+    fn new(transaction: &'t Transaction<'a, 'store>) -> Self {
+        Self { transaction, reads: Cell::new(0) }
+    }
+
+    fn count(&self) { self.reads.set(self.reads.get() + 1); }
+
+    fn differ(&self, one: &NamedNode, other: &NamedNode) -> io::Result<bool> {
+        Ok(!(self.contained(one, other)? && self.contained(other, one)?))
+    }
+
+    fn contains(&self, quad: QuadRef<'_>) -> io::Result<bool> {
+        self.count();
+        self.transaction.contains(quad)
+    }
+
+    /// The statements of the control graph with `predicate` and `object`.
+    fn controls(
+        &self,
+        predicate: &NamedNode,
+        object: TermRef<'_>,
+    ) -> impl Iterator<Item = io::Result<Quad>> {
+        self.transaction
+            .quads_for_pattern(
+                None,
+                Some(predicate.as_ref()),
+                Some(object),
+                Some(NamedNodeRef::new_unchecked(CONTROL).into()),
+            )
+            .inspect(|_| self.count())
+    }
+
+    /// Whether every staged triple of attempt `from` is staged by attempt
+    /// `into` under the same original graph name.
+    fn contained(
+        &self,
+        from: &NamedNode,
+        into: &NamedNode,
+    ) -> io::Result<bool> {
+        for staged in self.controls(&term("attempt"), from.as_ref().into()) {
+            let NamedOrBlankNode::NamedNode(graph) = staged?.subject else {
+                return Err(io::Error::other("staged graph must be an IRI"));
+            };
+            let original = self.original(&graph)?;
+            let candidates = self.staged_as(into, &original)?;
+            for quad in self.transaction.quads_for_pattern(
+                None,
+                None,
+                None,
+                Some(graph.as_ref().into()),
+            ) {
+                self.count();
+                if !self.in_any(&quad?, &candidates)? {
+                    return Ok(false);
+                }
             }
         }
+        Ok(true)
     }
-    Ok(true)
-}
 
-/// The original graph name a staged graph records.
-fn original(
-    transaction: &Transaction<'_, '_>,
-    graph: &NamedNode,
-) -> io::Result<Term> {
-    transaction
-        .quads_for_pattern(
-            Some(graph.as_ref().into()),
-            Some(term("original").as_ref()),
-            None,
-            Some(NamedNode::new_unchecked(CONTROL).as_ref().into()),
-        )
-        .next()
-        .transpose()?
-        .map(|quad| quad.object)
-        .ok_or_else(|| io::Error::other("staged graph has no original name"))
-}
+    /// The original graph name a staged graph records.
+    fn original(&self, graph: &NamedNode) -> io::Result<Term> {
+        self.count();
+        self.transaction
+            .quads_for_pattern(
+                Some(graph.as_ref().into()),
+                Some(term("original").as_ref()),
+                None,
+                Some(NamedNode::new_unchecked(CONTROL).as_ref().into()),
+            )
+            .next()
+            .transpose()?
+            .map(|quad| quad.object)
+            .ok_or_else(|| {
+                io::Error::other("staged graph has no original name")
+            })
+    }
 
-/// The graphs attempt `attempt` staged for `original`.
-fn staged_as(
-    transaction: &Transaction<'_, '_>,
-    attempt: &NamedNode,
-    original: &Term,
-) -> io::Result<Vec<NamedNode>> {
-    let control = NamedNode::new_unchecked(CONTROL);
-    // bounded: an attempt stages one graph per original name.
-    let mut graphs = Vec::new();
-    for staged in transaction.quads_for_pattern(
-        None,
-        Some(term("original").as_ref()),
-        Some(original.as_ref()),
-        Some(control.as_ref().into()),
-    ) {
-        let NamedOrBlankNode::NamedNode(graph) = staged?.subject else {
-            continue
-        };
-        if transaction.contains(QuadRef::new(
-            &graph,
-            term("attempt").as_ref(),
-            attempt,
-            GraphNameRef::NamedNode(control.as_ref()),
-        ))? {
-            graphs.push(graph);
+    /// The graphs attempt `attempt` staged for `original`.
+    fn staged_as(
+        &self,
+        attempt: &NamedNode,
+        original: &Term,
+    ) -> io::Result<Vec<NamedNode>> {
+        let control = NamedNode::new_unchecked(CONTROL);
+        // bounded: an attempt stages one graph per original name.
+        let mut graphs = Vec::new();
+        for staged in self.controls(&term("original"), original.as_ref()) {
+            let NamedOrBlankNode::NamedNode(graph) = staged?.subject else {
+                continue
+            };
+            if self.contains(QuadRef::new(
+                &graph,
+                term("attempt").as_ref(),
+                attempt,
+                GraphNameRef::NamedNode(control.as_ref()),
+            ))? {
+                graphs.push(graph);
+            }
         }
+        Ok(graphs)
     }
-    Ok(graphs)
+
+    fn in_any(&self, quad: &Quad, graphs: &[NamedNode]) -> io::Result<bool> {
+        for graph in graphs {
+            if self.contains(QuadRef::new(
+                &quad.subject,
+                &quad.predicate,
+                &quad.object,
+                GraphNameRef::NamedNode(graph.as_ref()),
+            ))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
-fn in_any(
-    transaction: &Transaction<'_, '_>,
-    quad: &Quad,
-    graphs: &[NamedNode],
-) -> io::Result<bool> {
-    for graph in graphs {
-        if transaction.contains(QuadRef::new(
-            &quad.subject,
-            &quad.predicate,
-            &quad.object,
-            GraphNameRef::NamedNode(graph.as_ref()),
-        ))? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
+#[cfg(test)]
+mod tests;

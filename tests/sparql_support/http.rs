@@ -9,12 +9,28 @@ use {
     oxigraph::store::Store,
     std::{
         collections::HashMap,
-        io::{Read, Write},
+        io::{self, Read, Write},
         net::TcpStream,
         sync::Mutex,
         thread,
     },
 };
+/// The sending side of a connection, which counts its writes.
+struct Responses<'a> {
+    stream: &'a TcpStream,
+    state:  &'a Mutex<State>,
+}
+
+impl Write for Responses<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        // Counted first: a client that has the bytes finds them counted.
+        self.state.lock().unwrap().writes += 1;
+        self.stream.write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> { self.stream.flush() }
+}
+
 /// Serves HTTP/1.1 requests on one persistent connection until the client
 /// closes it.
 ///
@@ -222,6 +238,6 @@ fn respond(
          {}\r\nConnection: keep-alive\r\n{location}\r\n{body}",
         body.len()
     );
-    stream.write_all(response.as_bytes())?;
+    Responses { stream, state }.write_all(response.as_bytes())?;
     Ok(true)
 }

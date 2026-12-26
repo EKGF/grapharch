@@ -169,9 +169,9 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
     Ok(())
 }
 
-#[tokio::test]
-async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()>
-{
+/// How many files the website of `cases` authored use cases has, and the
+/// solutions that its queries produce while it is rendered.
+async fn rendered_cases(cases: usize) -> Result<(usize, u64)> {
     let source = tempfile::tempdir()?;
     let output = tempfile::tempdir()?;
     async_fs_io::create_dir(source.path().join("cases")).await?;
@@ -180,7 +180,7 @@ async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()
         ("# Catalog").as_ref(),
     )
     .await?;
-    for index in 0..130 {
+    for index in 0..cases {
         async_fs_io::write_bytes(
             source.path().join(format!("cases/case-{index}.md")),
             (format!(
@@ -195,25 +195,16 @@ async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()
     async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:collector <urn:c>;ga:target <urn:t>. <urn:c> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "cases". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
     let built =
         website::collect(source.path(), &config, "urn:p", "urn:t", 4).await?;
-    let publisher = Publisher::new(built.dataset)
+    let publisher = Publisher::new(built.dataset.clone())
         .with_edition(grapharch_core::pdf_name::Edition::Default);
-    // Bounded corpus: reference indexing must not form a cross-graph Cartesian
-    // join.
-    let PublishOutcome::Published(site) = tokio::time::timeout(
-        std::time::Duration::from_secs(20),
-        publisher.render(&built.plan, output.path()),
-    )
-    .await
-    .map_err(|_| {
-        anyhow::anyhow!(
-            "bounded website reference indexing exceeded 20 seconds"
-        )
-    })??
+    built.dataset.record_queries();
+    let PublishOutcome::Published(site) =
+        publisher.render(&built.plan, output.path()).await?
     else {
         panic!("website failed")
     };
-    assert!(site.manifest.files.len() > 256);
-    for index in 0..130 {
+    let work = built.dataset.recorded_work()?;
+    for index in 0..cases {
         let html = tokio::fs::read_to_string(
             site.directory
                 .join(format!("cases/case-{index}/index.html")),
@@ -222,5 +213,20 @@ async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()
         assert!(html.contains(&format!("Authored prose {index}.")));
         assert!(html.contains("<object class=\"interactive-svg\""));
     }
+    Ok((site.manifest.files.len(), work))
+}
+
+#[tokio::test]
+async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()>
+{
+    let (_, small) = rendered_cases(33).await?;
+    let (files, large) = rendered_cases(132).await?;
+    assert!(files > 256);
+    // Indexing the references of every page must not join each graph with
+    // every other: four times the pages would cost sixteen times as much.
+    assert!(
+        small > 0 && large <= small * 5,
+        "{small} -> {large} solutions"
+    );
     Ok(())
 }

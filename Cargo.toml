@@ -229,7 +229,7 @@ pkg-fmt = "zip"
 disabled-strategies = ["quick-install", "compile"]
 
 [dev-dependencies]
-grapharch-core = { workspace = true, features = ["select-counter"] }
+grapharch-core = { workspace = true, features = ["select-counter", "query-work"] }
 roxmltree.workspace = true
 base64.workspace = true
 image.workspace = true

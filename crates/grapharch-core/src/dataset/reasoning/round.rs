@@ -58,6 +58,9 @@ pub(in crate::dataset) struct Round {
     pub(super) inferred_only: bool,
     pub(super) cancellation:  CancellationToken,
     answers:                  Answers,
+    /// Tuples that lookups read from the indexes.
+    #[cfg(test)]
+    pub(super) lookups:       Arc<std::sync::atomic::AtomicU64>,
 }
 
 pub(in crate::dataset) struct Cursor(Rows, CancellationToken);
@@ -187,6 +190,8 @@ impl Round {
             inferred_only,
             cancellation,
             answers: Answers::default(),
+            #[cfg(test)]
+            lookups: Arc::default(),
         }
     }
 
@@ -212,6 +217,8 @@ impl Round {
             term("reasonPredicate"),
             term("reasonObject"),
         ];
+        #[cfg(test)]
+        let lookups = self.lookups.clone();
         let read = self
             .dataset
             .point_read(move |store, _| {
@@ -222,6 +229,8 @@ impl Round {
                     Some(anchor.as_ref().into()),
                     Some(graph.as_ref().into()),
                 ) {
+                    #[cfg(test)]
+                    lookups.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let NamedOrBlankNode::NamedNode(tuple) = tuple?.subject
                     else {
                         continue

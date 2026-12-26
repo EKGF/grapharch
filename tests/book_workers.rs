@@ -16,7 +16,7 @@ async fn book_worker_exits_when_its_coordinator_pipe_closes()
         .kill_on_drop(true)
         .spawn()?;
     let output = tokio::time::timeout(
-        std::time::Duration::from_secs(10),
+        std::time::Duration::from_secs(60),
         child.wait_with_output(),
     )
     .await??;

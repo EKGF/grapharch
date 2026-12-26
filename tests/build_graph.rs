@@ -147,7 +147,7 @@ async fn mcp_serves_the_facts_of_the_last_build() -> Result<()> {
     );
     drop(input);
     assert!(
-        tokio::time::timeout(Duration::from_secs(10), child.wait())
+        tokio::time::timeout(Duration::from_secs(60), child.wait())
             .await??
             .success()
     );

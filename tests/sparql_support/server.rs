@@ -31,7 +31,7 @@ impl Server {
  transactions: HashMap::new(), serializable, source_status: 200,
  source: "<urn:ontology> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .".into(),
  bad_location: false, lose_commit: false, source_delay: 0, authenticated: false,
- connections: 0, requests: 0,
+ connections: 0, requests: 0, writes: 0,
 }));
         let stop = Arc::new(AtomicBool::new(false));
         let running = stop.clone();
@@ -94,6 +94,9 @@ impl Server {
         let state = self.state.lock().unwrap();
         (state.connections, state.requests)
     }
+
+    /// Writes of responses to sockets so far.
+    pub fn write_count(&self) -> usize { self.state.lock().unwrap().writes }
 
     pub fn transaction_count(&self) -> usize {
         self.state.lock().unwrap().transactions.len()

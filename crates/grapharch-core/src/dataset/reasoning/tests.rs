@@ -694,31 +694,32 @@ async fn a_probe_with_any_bound_terms_finds_exactly_its_tuples()
     Ok(())
 }
 
-#[tokio::test]
-async fn a_probe_reads_only_the_tuples_of_its_bound_term() -> anyhow::Result<()>
-{
+/// What one probe for a berth reads, among `berths` of them: the solutions
+/// of the query and the tuples of the lookup.
+async fn probe_reads(berths: usize) -> anyhow::Result<(u64, u64)> {
     let (_, mut adapter) = fixture().await?;
-    for berth in 0..24000 {
+    for berth in 0..berths {
         let berth = format!("urn:berth:{berth}");
         adapter.stage(triple(&berth, TYPE, "urn:A"), None).await?;
     }
     let round = adapter.snapshot().await?;
-    let started = std::time::Instant::now();
-    matches(&round, [None, Some(iri(TYPE)), None]).await?;
-    let everything = started.elapsed();
-    let started = std::time::Instant::now();
-    for berth in 0..100 {
-        let berth = iri(&format!("urn:berth:{berth}"));
-        let found =
-            matches(&round, [Some(berth), Some(iri(TYPE)), None]).await?;
-        assert_eq!(found.len(), 1);
-    }
-    let probe = started.elapsed() / 100;
-    assert!(
-        probe * 100 < everything,
-        "a probe took {probe:?}, reading everything {everything:?}"
-    );
+    round.dataset.record_queries();
+    let berth = iri("urn:berth:7");
+    let found = matches(&round, [Some(berth), Some(iri(TYPE)), None]).await?;
+    assert_eq!(found.len(), 1);
+    let queried = round.dataset.recorded_work()?;
+    let looked_up = round.lookups.load(std::sync::atomic::Ordering::Relaxed);
     adapter.discard().await?;
+    Ok((queried, looked_up))
+}
+
+#[tokio::test]
+async fn a_probe_reads_only_the_tuples_of_its_bound_term() -> anyhow::Result<()>
+{
+    let few = probe_reads(16).await?;
+    assert!(few.0 > 0, "the query was not recorded");
+    assert_eq!(few.1, 1);
+    assert_eq!(few, probe_reads(1024).await?);
     Ok(())
 }
 
