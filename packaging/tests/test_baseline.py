@@ -140,6 +140,18 @@ class Trees(unittest.TestCase):
         self.assertEqual((result.changed, result.derived), ([], ['g.nq']))
         self.assertIn('temporary', result.normalised)
 
+    def test_a_published_copy_may_need_another_number_of_pieces(self):
+        def copy(pieces):
+            artifact = f'<urn:grapharch:published-artifact:{"7" * 64}>'
+            chunks = [f'<urn:grapharch:published-artifact-chunk:{digit * 64}>'
+                      for digit in '123'[:pieces]]
+            return f'{artifact} <{GA}order> "0" <urn:x:g> .\n' + ''.join(
+                f'{artifact} <{GA}chunk> {chunk} <urn:x:g> .\n'
+                f'{chunk} <{GA}order> "{number}" <urn:x:g> .\n'
+                for number, chunk in enumerate(chunks))
+        result = self.compare({'g.nq': copy(3)}, {'g.nq': copy(2)})
+        self.assertEqual((result.changed, result.derived), ([], ['g.nq']))
+
     def test_a_statement_that_moves_to_another_contribution_is_seen(self):
         def two(first, second):
             return (graph(ATTEMPTS[0], 'a', title=first) +

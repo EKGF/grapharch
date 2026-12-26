@@ -26,6 +26,9 @@ OBSERVED = re.compile(
     rb'(<urn:grapharch:image-asset:[^>]*> <http://purl\.org/dc/terms/created>|'
     rb'<urn:grapharch:repository-profile-audit:[^>]*> '
     rb'<http://www\.w3\.org/ns/prov#generatedAtTime>) "[^"]*"')
+# The copy of a published file is held in pieces; how many depends on its size.
+PIECE = re.compile(rb'<urn:grapharch:published-artifact-chunk:|'
+                   rb'<[^>]*> <' + TERM + rb'chunk> <urn:grapharch:published-artifact-chunk:')
 SAMPLES = 3
 
 
@@ -64,6 +67,8 @@ def normalised(path, normaliser, target, derived):
     unsorted = target.with_suffix('.unsorted')
     with path.open('rb') as lines, unsorted.open('wb') as output:
         for line in lines:
+            if derived and PIECE.match(line):
+                continue
             line, rules = normaliser.apply(line)
             used |= rules
             line, observed = OBSERVED.subn(rb'\1 "(time)"', line)
