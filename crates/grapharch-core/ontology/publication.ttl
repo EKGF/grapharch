@@ -840,7 +840,7 @@ ga:ContentRevision a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Describes one Git revision of a repository's content that a project or target publishes, with the facts its version card shows."@en ;
     dct:description "Describes one Git revision of a repository's content that a project or target publishes, with the facts its version card shows."@en ;
-    skos:scopeNote "Needed only when the inferred facts do not fit. It has a ga:gitRef; the rest is optional: a dct:title instead of the reference, a dct:description, a ga:publicationStatus, a ga:order, a ga:iconName with its ga:iconTone, the ga:thisVersion address where it is published, and the ga:definitions file at the current commit that controls the build instead of the one that declares the revision."@en .
+    skos:scopeNote "Needed only when the inferred facts do not fit. It has a ga:gitRef; the rest is optional: a dct:title instead of the reference, a dct:description, a ga:publicationStatus, a ga:order, a ga:iconName with its ga:iconTone, the ga:thisVersion address where it is published, each ga:routeAlias that also leads to it, and the ga:definitions file at the current commit that controls the build instead of the one that declares the revision."@en .
 
 # An annotation property, because its value is a reference or a resource.
 ga:contentRevision a owl:AnnotationProperty ;
@@ -2200,10 +2200,10 @@ ga:ontologyDownloadSource a owl:ObjectProperty ;
 ga:routeAlias a owl:DatatypeProperty ;
     rdfs:label "Published route alias"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Preserves an earlier publication-relative website route by redirecting it to the selected page or fragment's heading."@en ;
-    dct:description "Preserves an earlier publication-relative website route by redirecting it to the selected page or fragment's heading."@en ;
-    skos:scopeNote "An alias does not change content identity or navigation placement. Static HTML redirects preserve an incoming fragment identifier and query. Conflicting or unsafe routes fail publication."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Page ga:Fragment ) ] ;
+    skos:definition "Preserves an earlier publication-relative website route by redirecting it to the selected page, fragment's heading or version."@en ;
+    dct:description "Preserves an earlier publication-relative website route by redirecting it to the selected page, fragment's heading or version."@en ;
+    skos:scopeNote "An alias does not change content identity or navigation placement. Static HTML redirects preserve an incoming fragment identifier and query. Conflicting or unsafe routes fail publication. On a ga:ContentRevision the value is a folder of the website, such as /spec/, and on a ga:Target a folder of the specification edition it belongs to, such as specification/, or of the website when it starts with a /. Pages there redirect to the published ones; data files, documents and images are copies, because the programs that read them do not follow a page's redirect."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Page ga:Fragment ga:Target ga:ContentRevision ga:SpecificationEdition ) ] ;
     rdfs:range xsd:string .
 ga:imagePresentation a owl:DatatypeProperty ;
     rdfs:label "Image presentation intent"@en ;

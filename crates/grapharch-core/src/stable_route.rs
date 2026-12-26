@@ -24,6 +24,9 @@ pub const TAXONOMIES: &str = "data/taxonomies/";
 /// page: `spec/<slug>/`, or `spec/<slug>/<version>/` for one of several
 /// versions.
 pub const SPECIFICATIONS: &str = "spec/";
+/// The Specs landing page when one of the versions has the address
+/// [`SPECIFICATIONS`].
+pub const SPECIFICATION_VERSIONS: &str = "spec-versions/";
 /// The directory of every specification's PDF edition.
 pub(crate) const PDFS: &str = "pdf/";
 

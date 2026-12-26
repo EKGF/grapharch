@@ -4,6 +4,7 @@
 use {
     super::{
         super::overlay::SiteOverlay,
+        aliases::EditionAliases,
         build::{PinnedRevision, PublishedEdition, SpecificationBuild},
         detect::DefinitionFiles,
         facts::SpecificationFacts,
@@ -347,8 +348,8 @@ impl DefinedPublication {
         project: &NamedNode,
         build: &crate::registry::renderers::Publisher,
     ) -> Result<Vec<grapharch_core::diagnostics::Diagnostic>> {
-        let landing =
-            SpecificationFacts::of(project, &self.builds)?.has_landing();
+        let landing = SpecificationFacts::of(project, &self.builds)?.landing();
+        let mut aliases = EditionAliases::default();
         let mut issues = Vec::new(); // bounded: each publication's 1024-issue budget.
         for placed in &self.builds {
             let editions: Vec<(String, EditionRoute)> = self
@@ -372,23 +373,27 @@ impl DefinedPublication {
                 .version
                 .as_ref()
                 .and_then(ContentRevision::pull_request);
-            issues.extend(match preview {
+            let rendered = match preview {
                 None => rendered?,
                 Some(number) => {
                     rendered
-                        .and_then(|issues| {
+                        .and_then(|rendered| {
                             // A preview never fails the versions beside it.
-                            let verdict = build.policy.verdict(&issues);
+                            let verdict =
+                                build.policy.verdict(&rendered.issues);
                             ensure!(
                                 !matches!(verdict, Verdict::Failed { .. }),
                                 verdict.summary(None)
                             );
-                            Ok(issues)
+                            Ok(rendered)
                         })
                         .context(FailedPreview { number })?
                 },
-            });
+            };
+            aliases.add(placed, &rendered.targets)?;
+            issues.extend(rendered.issues);
         }
+        aliases.write(site).await?;
         Ok(issues)
     }
 }

@@ -3,6 +3,7 @@
 //! configuration: it is never listed as data, and the specifications its
 //! selected projects declare are built from the current commit and listed
 //! in the Specs chapter.
+mod aliases;
 mod build;
 mod detect;
 mod facts;

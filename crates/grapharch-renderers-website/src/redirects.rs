@@ -43,7 +43,7 @@ pub(super) fn free_file(route: &str, files: &[String]) -> Result<String> {
 
 /// A static page that sends its reader to `target`, keeping the query and
 /// fragment, with a refresh and a link for readers without scripts.
-pub(super) fn page_html(target: &str, title: &str) -> Result<String> {
+pub fn page_html(target: &str, title: &str) -> Result<String> {
     let quoted = serde_json::to_string(target)?;
     let escaped = esc(target);
     Ok(format!(

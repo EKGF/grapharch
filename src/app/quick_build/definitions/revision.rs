@@ -3,6 +3,7 @@
 //! reference of the repository. Without them a specification has one edition,
 //! the current commit.
 use {
+    super::aliases::RouteAlias,
     anyhow::{Context, Result, bail, ensure},
     grapharch_collectors_repository::OpenPullRequest,
     grapharch_core::{namespace, view::RevisionView},
@@ -116,6 +117,8 @@ pub(in crate::app::quick_build) struct ContentRevision {
     /// The resource that describes the revision, and where it says that the
     /// version is published (`ga:thisVersion`).
     pub(super) address:                          Option<(NamedNode, url::Url)>,
+    /// Further website addresses of the version (`ga:routeAlias`).
+    pub(super) aliases:                          Vec<RouteAlias>,
 }
 
 impl ContentRevision {
@@ -129,6 +132,7 @@ impl ContentRevision {
                 ..EditionLabel::default()
             },
             address:     None,
+            aliases:     Vec::new(),
         }
     }
 
@@ -180,18 +184,24 @@ impl ContentRevision {
             view.optional(version, "gitRef").await?,
         )?
         .with_context(|| format!("{version} needs ga:gitRef"))?;
+        let aliases = RouteAlias::read(view, version).await?;
+        ensure!(
+            aliases.iter().all(|alias| alias.website().is_some()),
+            "{version} ga:routeAlias is a website address, which starts with \
+             a /"
+        );
         let title = text(
             "dct:title",
             view.optional_by(version, &dct("title")).await?,
         )?
         .unwrap_or_else(|| Self::title(&reference));
         Ok(Self {
-            source:      RevisionSource::Reference(reference),
+            source: RevisionSource::Reference(reference),
             definitions: text(
                 "ga:definitions",
                 view.optional(version, "definitions").await?,
             )?,
-            label:       EditionLabel {
+            label: EditionLabel {
                 title,
                 description: text(
                     "dct:description",
@@ -212,13 +222,14 @@ impl ContentRevision {
                 },
                 icon,
             },
-            address:     super::project::published_address(
+            address: super::project::published_address(
                 view,
                 version,
                 "thisVersion",
             )
             .await?
             .map(|address| (version.clone(), address)),
+            aliases,
         })
     }
 
@@ -257,6 +268,7 @@ impl ContentRevision {
                 order:       None,
             },
             address:     None,
+            aliases:     Vec::new(),
         }
     }
 
