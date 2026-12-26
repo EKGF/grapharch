@@ -245,6 +245,7 @@ impl Scan<'_> {
                     module.as_str(),
                     name,
                 ]);
+                self.put_type(&documented, "RustDependency").await?;
                 self.put(
                     &module,
                     "rustDocumentedDependency",

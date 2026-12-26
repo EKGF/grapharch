@@ -1071,26 +1071,32 @@ ga:rustDependency a owl:DatatypeProperty ;
     dct:description "The name by which the source of a crate refers to a crate its Cargo manifest depends on, with hyphens written as underscores."@en ;
     rdfs:domain ga:RustModule ; rdfs:range xsd:string .
 
+ga:RustDependency a owl:Class ;
+    rdfs:label "Rust dependency"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A crate that a Rust crate depends on, at the version that Cargo.lock names."@en ;
+    dct:description "A crate that a Rust crate depends on, at the version that Cargo.lock names."@en .
+
 ga:rustDocumentedDependency a owl:ObjectProperty ;
     rdfs:label "Rust documented dependency"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "A crate that a Rust crate depends on, with the documentation of the version that Cargo.lock names."@en ;
     dct:description "A crate that a Rust crate depends on, with the documentation of the version that Cargo.lock names."@en ;
-    rdfs:domain ga:RustModule .
+    rdfs:domain ga:RustModule ; rdfs:range ga:RustDependency .
 
 ga:rustDependencyName a owl:DatatypeProperty ;
     rdfs:label "Rust dependency name"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The name by which the source of the dependent crate refers to a documented dependency."@en ;
     dct:description "The name by which the source of the dependent crate refers to a documented dependency."@en ;
-    rdfs:range xsd:string .
+    rdfs:domain ga:RustDependency ; rdfs:range xsd:string .
 
 ga:rustDependencyDocumentation a owl:ObjectProperty ;
     rdfs:label "Rust dependency documentation"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "The address at docs.rs that documents one version of a Rust crate."@en ;
     dct:description "The address at docs.rs that documents one version of a Rust crate."@en ;
-    rdfs:range rdfs:Resource .
+    rdfs:domain ga:RustDependency ; rdfs:range rdfs:Resource .
 
 ga:rustUndocumentedName a owl:DatatypeProperty ;
     rdfs:label "Rust undocumented name"@en ;
