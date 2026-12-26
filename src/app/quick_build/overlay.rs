@@ -49,9 +49,6 @@ pub(super) struct SiteOverlay {
     /// (`ga:definitions`), relative to the source root.
     // bounded: the overlay's declared paths.
     definitions: Vec<String>,
-    /// Explicitly configured specification versions.
-    // bounded: the overlay's capped versions.
-    versions: Vec<super::definitions::VersionDeclaration>,
 }
 
 /// Which conventional brand files a build may adopt for the overlay.
@@ -128,9 +125,7 @@ impl SiteOverlay {
             definitions.push(path.value().to_owned());
         }
         definitions.sort();
-        let versions =
-            super::definitions::VersionDeclaration::read_all(view, node)
-                .await?;
+        super::definitions::RetiredVersions::refuse(view, node).await?;
         let mut presents = false;
         for field in ["theme", "navigation", "siteFooter", "footerGroup"] {
             presents |=
@@ -138,7 +133,6 @@ impl SiteOverlay {
         }
         Ok(Self {
             presents,
-            versions,
             title,
             brand,
             definitions,
@@ -173,11 +167,6 @@ impl SiteOverlay {
 
     /// The definitions files the overlay selects, relative to the source.
     pub(super) fn definitions(&self) -> &[String] { &self.definitions }
-
-    /// The specification versions the overlay configures.
-    pub(super) fn versions(&self) -> &[super::definitions::VersionDeclaration] {
-        &self.versions
-    }
 
     pub(super) fn brand(&self) -> BrandDiscovery { self.brand }
 

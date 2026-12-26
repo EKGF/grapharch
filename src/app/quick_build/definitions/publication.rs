@@ -8,10 +8,10 @@ use {
         facts::SpecificationFacts,
         placement::{PlacedBuild, SPECS_FOLDER},
         project::DefinedProject,
+        revision::ContentRevision,
         selection::DefinitionSelection,
-        version::VersionDeclaration,
     },
-    anyhow::{Result, ensure},
+    anyhow::{Context, Result, ensure},
     grapharch_core::{page::slug, pdf_name::Edition, specs::EditionRoute},
     oxrdf::NamedNode,
     std::path::{Path, PathBuf},
@@ -40,7 +40,6 @@ impl DefinedPublication {
         root: &Path,
         files: &[PathBuf],
         named: &[String],
-        versions: &[VersionDeclaration],
         repository: Option<&str>,
         edition: &Edition,
         network: &grapharch_core::network::Network,
@@ -83,15 +82,6 @@ impl DefinedPublication {
             // declared.
             let slug = declared_slug.unwrap_or_else(|| slug(&name));
             ensure!(
-                versions.iter().all(|version| {
-                    files
-                        .iter()
-                        .any(|file| file.relative == version.definitions)
-                }),
-                "a ga:SpecificationVersion names definitions that are not a \
-                 discovered publication definitions file"
-            );
-            ensure!(
                 !slug.is_empty() &&
                     !builds.iter().any(|placed| placed.slug == slug),
                 "{} needs a distinct ga:slug or dct:title to name its folder \
@@ -104,16 +94,9 @@ impl DefinedPublication {
                 },
                 None => None,
             };
-            let declared: Vec<&VersionDeclaration> = versions
-                .iter()
-                .filter(|version| {
-                    files.iter().any(|file| {
-                        file.relative == version.definitions &&
-                            file.projects.contains(&project.iri)
-                    })
-                })
-                .collect(); // bounded: the overlay's capped versions.
-            VersionDeclaration::check_places(&declared, &slug)?;
+            let declared: Vec<ContentRevision> =
+                project.content_revisions()?.into_iter().cloned().collect(); // bounded: as above.
+            ContentRevision::check_places(&declared, &slug)?;
             if declared.is_empty() {
                 Self::release(&mut builds).await?;
                 if let Some(build) = SpecificationBuild::collect(
@@ -132,18 +115,13 @@ impl DefinedPublication {
             }
             for version in declared {
                 Self::release(&mut builds).await?;
-                // A version's own definitions declare the targets it builds.
-                let file = files
-                    .iter()
-                    .find(|file| file.relative == version.definitions)
-                    .expect("declared versions name discovered definitions");
-                let defined = DefinedProject::read(file)
-                    .await?
-                    .into_iter()
-                    .find(|candidate| candidate.iri == project.iri)
-                    .expect(
-                        "declared versions' definitions declare the project",
-                    );
+                let controlling = match &version.definitions {
+                    None => project.clone(),
+                    Some(name) => {
+                        Self::controlling(&files, name, &project).await?
+                    },
+                };
+                let defined = project.at(&version, controlling);
                 if let Some(build) = SpecificationBuild::collect(
                     root,
                     defined,
@@ -173,6 +151,32 @@ impl DefinedPublication {
             .flat_map(|placed| placed.build.project.sources.iter().cloned())
             .collect(); // bounded: the selected projects' capped source paths.
         Ok(Self { files, title, profile, collected, builds })
+    }
+
+    /// `project` as the definitions file `name` declares it.
+    async fn controlling(
+        files: &DefinitionFiles,
+        name: &str,
+        project: &DefinedProject,
+    ) -> Result<DefinedProject> {
+        let file = files
+            .iter()
+            .find(|file| {
+                file.relative == name && file.projects.contains(&project.iri)
+            })
+            .with_context(|| {
+                format!(
+                    "a ga:ContentRevision of {} names the definitions {name}, \
+                     which is not a discovered RDF file that declares this \
+                     project",
+                    project.iri
+                )
+            })?;
+        DefinedProject::read(file)
+            .await?
+            .into_iter()
+            .find(|candidate| candidate.iri == project.iri)
+            .context("the file declares the project")
     }
 
     /// Release the last build, the only one that is in memory.

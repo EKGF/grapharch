@@ -12,13 +12,13 @@ mod placement;
 mod project;
 mod publication;
 mod render;
+mod revision;
 mod selection;
-mod version;
 
 pub use selection::CompetingDefinitions;
 pub(super) use {
     detect::{DefinitionFiles, PublicationDefinitions},
     own::{OwnDefinitions, Statement},
     publication::DefinedPublication,
-    version::VersionDeclaration,
+    revision::RetiredVersions,
 };

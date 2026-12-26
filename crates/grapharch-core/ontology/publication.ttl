@@ -814,12 +814,28 @@ ga:source a owl:DatatypeProperty ;
     rdfs:range xsd:string ;
     skos:scopeNote "This property is a literal in the current contract, even when the string resembles an IRI. Its interpretation is specific to the configured processor."@en .
 
+ga:ContentRevision a owl:Class ;
+    rdfs:label "Content revision"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Describes one Git revision of a repository's content that a project or target publishes, with the facts its version card shows."@en ;
+    dct:description "Describes one Git revision of a repository's content that a project or target publishes, with the facts its version card shows."@en ;
+    skos:scopeNote "Needed only when the inferred facts do not fit. It has a ga:gitRef; the rest is optional: a dct:title instead of the reference, a dct:description, a ga:publicationStatus, a ga:order, a ga:iconName with its ga:iconTone, and the ga:definitions file at the current commit that controls the build instead of the one that declares the revision."@en .
+
+# An annotation property, because its value is a reference or a resource.
+ga:contentRevision a owl:AnnotationProperty ;
+    rdfs:label "Content revision"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Selects a Git revision of the repository's content that a target publishes as one version, or that every target of a project publishes."@en ;
+    dct:description "Selects a Git revision of the repository's content that a target publishes as one version, or that every target of a project publishes."@en ;
+    skos:scopeNote "Stated on a ga:Project or a ga:Target. The value is a branch, a tag, a commit or an origin/ remote branch, or a ga:ContentRevision with more facts. The revisions of a target replace those of its project. The definitions always come from the current commit and must name the project's collectors. With revisions, the current commit is not published separately; without them it is the only one."@en ;
+    skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:project> a ga:Project ;\n    ga:contentRevision \"v1\", \"develop\" ."@en .
+
 ga:gitRef a owl:DatatypeProperty ;
     rdfs:label "Git revision reference"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Selects the branch, tag, commit, or HEAD reference read by a configured Git collector; the concrete observed commit remains recorded in the collected source provenance."@en ;
     dct:description "Selects the branch, tag, commit, or HEAD reference read by a configured Git collector; the concrete observed commit remains recorded in the collected source provenance."@en ;
-    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CollectorUse ga:Showcase ga:RegisteredSite ga:SpecificationVersion ) ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:CollectorUse ga:Showcase ga:RegisteredSite ga:ContentRevision ) ] ;
     rdfs:range xsd:string ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n<urn:example:governance-source> a ga:CollectorUse ;\n    ga:collectorType ga:GitRdfFileCollector ;\n    ga:source \"https://github.com/EKGF/ekg-ontologies.git\" ;\n    ga:sourcePath \"ekgf-artifact-governance.ttl\" ;\n    ga:gitRef \"HEAD\" ."@en .
 

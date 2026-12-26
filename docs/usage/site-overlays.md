@@ -90,9 +90,8 @@ A build finds publication definitions by content and lists their
 specifications in the [Spec chapter](chapters.md#spec). When several
 files each declare a `ga:Project`, such as one per branch, name the ones to
 publish with `ga:definitions`, by path relative to the source root. Further
-branches become versions of a specification only when the overlay declares
-them with `ga:specificationVersion`, as described in
-[Versions](chapters.md#versions).
+branches become versions of a specification only when its project names them
+with `ga:contentRevision`, as described in [Versions](chapters.md#versions).
 
 ## What an overlay cannot contain
 

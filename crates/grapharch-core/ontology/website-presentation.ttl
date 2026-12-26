@@ -245,7 +245,7 @@ ga:SiteOverlay a owl:Class ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
     dct:description "Refines the website that grapharch build generates from a repository without configuration, keeping its scope, title, repository facts and generated header, sidebar and footer."@en ;
-    skos:scopeNote "Declare exactly one overlay in .grapharch/grapharch.ttl (or grapharch.ttl, project.ttl or .grapharch/project.ttl), without a ga:Project, ga:Target or ga:Scope. It serves as the generated target's profile, so profile statements on it apply: ga:theme (any catalogue lineage; a theme with its own layout keeps its chrome and gives the generated chapters the standard sidebar body), ga:siteRegistry with ga:relatedSitesTitle, ga:disableRenderer (ga:OwlClassDiagramRenderer, and ga:TypstRenderer for no PDF), ga:footerGroup, and ga:navigation, which replaces only the region it declares. ga:excludeSourcePath and ga:excludeSourcePattern on the overlay narrow source discovery, ga:maxReferenceSubjects bounds the RDF reference and ga:maxSourcePrefixes the distinct prefix bindings of its files; ga:definitions selects publication definitions files and ga:specificationVersion configures specification versions. A configuration that declares a ga:Project replaces the generated website instead."@en ;
+    skos:scopeNote "Declare exactly one overlay in .grapharch/grapharch.ttl (or grapharch.ttl, project.ttl or .grapharch/project.ttl), without a ga:Project, ga:Target or ga:Scope. It serves as the generated target's profile, so profile statements on it apply: ga:theme (any catalogue lineage; a theme with its own layout keeps its chrome and gives the generated chapters the standard sidebar body), ga:siteRegistry with ga:relatedSitesTitle, ga:disableRenderer (ga:OwlClassDiagramRenderer, and ga:TypstRenderer for no PDF), ga:footerGroup, and ga:navigation, which replaces only the region it declares. ga:excludeSourcePath and ga:excludeSourcePattern on the overlay narrow source discovery, ga:maxReferenceSubjects bounds the RDF reference and ga:maxSourcePrefixes the distinct prefix bindings of its files; ga:definitions selects publication definitions files. A configuration that declares a ga:Project replaces the generated website instead."@en ;
     skos:example "@prefix ga: <https://ekgf.org/ontology/grapharch#> . <urn:example:overlay> a ga:SiteOverlay ; ga:theme <urn:example:brand> ; ga:excludeSourcePath \"drafts\" ; ga:disableRenderer ga:OwlClassDiagramRenderer . <urn:example:brand> a ga:Theme ; ga:baseTheme ga:RepositoryTheme ; ga:accent \"#0b6e4f\" ; ga:linkColor \"accent\" ."@en .
 
 ga:maxReferenceSubjects a owl:DatatypeProperty ;
@@ -599,23 +599,8 @@ ga:definitions a owl:DatatypeProperty ;
     skos:definition "Selects a publication definitions file, by its path relative to the source root, for a zero-configuration build to publish."@en ;
     dct:description "Selects a publication definitions file, by its path relative to the source root, for a zero-configuration build to publish."@en ;
     skos:scopeNote "A build finds definitions by content: any discovered RDF file that types a resource as a ga:Project, ga:Target, ga:Scope, ga:Profile, ga:SiteOverlay, ga:Navigation, ga:SiteFooter, ga:CollectorUse or ga:DocumentorUse, wherever it lives. Such a file is configuration and never listed as data. When one file declares a ga:Project, the build publishes it; when several do, such as one per branch, the build fails listing them unless the overlay names the files to publish with ga:definitions. Each named file must be a discovered definitions file that declares a ga:Project."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:SiteOverlay ga:ContentRevision ) ] ;
     rdfs:range xsd:string .
-
-ga:SpecificationVersion a owl:Class ;
-    rdfs:label "Specification version"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "An explicitly configured version of a specification that a zero-configuration build renders from one Git reference of the repository."@en ;
-    dct:description "An explicitly configured version of a specification that a zero-configuration build renders from one Git reference of the repository."@en ;
-    skos:scopeNote "Declared on the site overlay with ga:specificationVersion. It names a ga:gitRef (a branch, tag or origin/ remote branch of the local clone), the ga:definitions file at the current commit that controls its build, and a dct:title; a dct:description, a ga:publicationStatus, a ga:order and a ga:iconName with its ga:iconTone are optional. The definitions must declare the project and name its collectors. When a project has versions, each version is one edition and the current commit is not built separately; without them the specification has one edition, the current commit."@en .
-
-ga:specificationVersion a owl:ObjectProperty ;
-    rdfs:label "Specification version"@en ;
-    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Configures one version of a specification for a zero-configuration build to render."@en ;
-    dct:description "Configures one version of a specification for a zero-configuration build to render."@en ;
-    rdfs:domain ga:SiteOverlay ;
-    rdfs:range ga:SpecificationVersion .
 
 ga:ontologySummary a owl:DatatypeProperty ;
     rdfs:label "Ontology summary"@en ;

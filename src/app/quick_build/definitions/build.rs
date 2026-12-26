@@ -4,7 +4,7 @@ use {
     super::{
         held::HeldDataset,
         project::{DefinedProject, DefinedTarget, Pipeline},
-        version::VersionDeclaration,
+        revision::ContentRevision,
     },
     crate::app::{
         ontology_family::{FamilySource, collect_discovered_from},
@@ -33,7 +33,7 @@ pub(in crate::app::quick_build) struct SpecificationBuild {
     pub(in crate::app::quick_build) project: DefinedProject,
     /// The configured version this build renders; `None` for the current
     /// commit.
-    pub(in crate::app::quick_build) version: Option<VersionDeclaration>,
+    pub(in crate::app::quick_build) version: Option<ContentRevision>,
     pub(in crate::app::quick_build) dataset: HeldDataset,
     // bounded: the project's capped targets.
     pub(in crate::app::quick_build) plans:   Vec<ResolvedPlan>,
@@ -47,7 +47,7 @@ impl SpecificationBuild {
     pub(in crate::app::quick_build) async fn collect(
         root: &Path,
         project: DefinedProject,
-        version: Option<VersionDeclaration>,
+        version: Option<ContentRevision>,
         address: Option<&url::Url>,
         edition: &Edition,
         network: &grapharch_core::network::Network,
@@ -125,7 +125,7 @@ impl SpecificationBuild {
     async fn configured(
         root: &Path,
         project: &DefinedProject,
-        version: Option<&VersionDeclaration>,
+        version: Option<&ContentRevision>,
         targets: Vec<oxrdf::NamedNode>,
         address: &url::Url,
         edition: &Edition,
@@ -148,12 +148,8 @@ impl SpecificationBuild {
         // Definitions always come from the current commit, which controls
         // every version's build.
         let commit = current().await?.commit;
-        let definitions_path = match version {
-            Some(version) => root.join(&version.definitions),
-            None => project.definitions.clone(),
-        };
         let definitions = CommittedDefinitions::checkout(
-            &definitions_path,
+            &project.definitions,
             &commit,
             project.iri.as_str(),
         )
