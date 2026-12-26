@@ -22,6 +22,22 @@ metadata. The original specification URL establishes source identity and link
 resolution. The current collector requires an HTTPS URL on `www.w3.org` without
 a fragment.
 
+## Configure it in a project
+
+Save the specification's HTML in the repository. Its published address is
+`ga:source`, and the saved file is `ga:sourcePath`:
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+
+<urn:example:docs> ga:collector <urn:example:n-triples> .
+
+<urn:example:n-triples> a ga:CollectorUse ;
+    ga:collectorType ga:W3cPublishedSpecificationCollector ;
+    ga:source "https://www.w3.org/TR/2026/WD-rdf12-n-triples-20261023/" ;
+    ga:sourcePath "specifications/n-triples.html" .
+```
+
 ## Collect the existing reference fixture
 
 The repository includes a saved RDF 1.2 N-Triples source used by its showcase:

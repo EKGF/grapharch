@@ -22,8 +22,9 @@ use {
 
 /// Read one published specification, exposing semantic content and provenance.
 pub struct W3cSpecificationFile {
-    input: FileInput,
-    url:   Url,
+    input:      FileInput,
+    url:        Url,
+    configured: bool,
 }
 impl W3cSpecificationFile {
     /// Bind a local, pinned source snapshot to its original publication URL.
@@ -44,7 +45,16 @@ impl W3cSpecificationFile {
         Ok(Self {
             input: FileInput::new(project, collector, file)?,
             url,
+            configured: false,
         })
+    }
+
+    /// The definitions already describe the project, with its own title, and
+    /// the collector use, with the published URL as its `ga:source`; a second
+    /// value would contradict them.
+    pub fn configured(mut self) -> Self {
+        self.configured = true;
+        self
     }
 
     /// Stable publication target emitted by this collector.
@@ -216,9 +226,15 @@ impl Collector for W3cSpecificationFile {
                 lit("https://www.w3.org/"),
             ),
         ] {
+            if self.configured && subject == *collector && property == "source"
+            {
+                continue;
+            }
             write(output, &subject, property, object).await?;
         }
-        title(output, project, &header.title).await?;
+        if !self.configured {
+            title(output, project, &header.title).await?;
+        }
         title(output, &target, &header.title).await?;
         output
             .write(oxrdf::Quad::new(

@@ -26,6 +26,7 @@ explanations, and diagrams. Renderers present that content as websites or PDFs.
 | [Markdown File Collector](markdown-files.md) | Markdown with optional YAML frontmatter | Pages, guides, sections, fenced examples, supported images and Mermaid flowcharts |
 | [SPARQL File Collector](sparql-files.md) | Authored SPARQL text | [Query or statement fragments](../documentable-things/sparql-queries.md); the query is not executed |
 | [SPARQL Endpoint Collector](sparql-endpoints.md) | An explicit CONSTRUCT or DESCRIBE response | The same RDF-defined things as an RDF file, with query-result provenance |
+| [Data, Schema and API Files](data-files.md) | Data files, data schemas, tables, OpenAPI documents and API source code | Datasets, data types and fields, and API operations |
 | [Published W3C Specification Collector](published-specifications.md) | A saved, published W3C HTML document | Supported specification sections, examples, references, and publication metadata |
 | [Legal Preamble Collector](legal-preambles.md) | A selected legal disclosure in HTML | [Legal preambles](../documentable-things/legal-preambles.md) explicitly attached to publication targets |
 | [Image Collector](images.md) | Supported PNG, JPEG, or SVG images | Retained illustrations and product logos |

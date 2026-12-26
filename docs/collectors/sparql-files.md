@@ -36,6 +36,20 @@ The pragma is written exactly as shown: `# grapharch:subject` followed by the
 subject IRI. Unsupported documentation pragmas and multiple subject pragmas are
 errors.
 
+Add the file to the project in the website's definitions:
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+
+<urn:example:docs> ga:collector <urn:example:product-query> .
+
+<urn:example:product-query> a ga:CollectorUse ;
+    ga:collectorType ga:SparqlFileCollector ;
+    ga:source "queries/products.rq" .
+```
+
+Or collect it into a stored graph:
+
 ```sh
 grapharch publication collect --store output/kg \
   --project urn:example:project --collector urn:example:product-query \

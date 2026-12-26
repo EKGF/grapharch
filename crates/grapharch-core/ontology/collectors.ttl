@@ -6,10 +6,6 @@
 
 # Adapter definitions are shared; source settings belong to ga:CollectorUse.
 
-ga:AdrCollector a ga:Collector ;
-    rdfs:label "ADR collector"@en ;
-    dct:description "Recognises architecture decision records among collected Markdown and groups their existing pages in Documentation."@en .
-
 ga:AbbreviationFileCollector a ga:Collector ;
     rdfs:label "Abbreviation file collector"@en ;
     dct:description "Reads an authored Markdown abbreviation dictionary and retains its source-owned meanings as SKOS concepts."@en .
@@ -85,3 +81,23 @@ ga:GitHubContributorCollector a ga:Collector ;
 ga:HtmlPreambleCollector a ga:Collector ;
     rdfs:label "HTML preamble collector"@en ;
     dct:description "Retains the unique legal preamble disclosure of a selected HTML source as a configured fragment, without evaluating its template or scripts."@en .
+
+ga:DataFileCollector a ga:Collector ;
+    rdfs:label "Data file collector"@en ;
+    dct:description "Describes one data file, named by ga:source, as a dataset distribution with its format, size, digest and a preview of its structure."@en .
+
+ga:DataSchemaFileCollector a ga:Collector ;
+    rdfs:label "Data schema collector"@en ;
+    dct:description "Reads the types and fields that one schema file, named by ga:source, declares, such as JSON Schema, Avro, Protobuf, GraphQL, XSD or SQL."@en .
+
+ga:TabularFileCollector a ga:Collector ;
+    rdfs:label "Tabular file collector"@en ;
+    dct:description "Reads the columns and provenance of one CSV or TSV file, named by ga:source. An optional dct:source names where the file was published."@en .
+
+ga:ApiFileCollector a ga:Collector ;
+    rdfs:label "API file collector"@en ;
+    dct:description "Reads the operations of one HTTP API, or the code of one source file that serves it, from the file named by ga:source."@en .
+
+ga:SparqlEndpointCollector a ga:Collector ;
+    rdfs:label "SPARQL endpoint collector"@en ;
+    dct:description "Sends the CONSTRUCT or DESCRIBE query in the file named by ga:sourcePath to the public SPARQL endpoint named by ga:source and retains the statements it returns. An endpoint that does not answer is reported and left out."@en .
