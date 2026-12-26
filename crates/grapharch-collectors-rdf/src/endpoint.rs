@@ -8,6 +8,7 @@ use {
     grapharch_core::{
         Collector,
         SourceIdentity,
+        SourceRole,
         network::NetworkError,
         sparql::{HttpPolicy, endpoint, http_error, status},
         writer::ContributionStream,
@@ -35,11 +36,27 @@ pub struct SparqlSourceConfig {
     #[serde(default)]
     pub http:             HttpPolicy,
 }
+impl SparqlSourceConfig {
+    /// `query` to `endpoint`, without authentication and within the default
+    /// limits.
+    pub fn public(endpoint: String, query: String) -> Self {
+        Self {
+            endpoint,
+            query,
+            default_graphs: Vec::new(),
+            named_graphs: Vec::new(),
+            source_graph: None,
+            max_source_bytes: default_limit(),
+            http: HttpPolicy::default(),
+        }
+    }
+}
 fn default_limit() -> u64 { 8 * 1024 * 1024 }
 pub struct SparqlEndpointSource {
     project:   NamedNode,
     collector: NamedNode,
     config:    SparqlSourceConfig,
+    role:      SourceRole,
 }
 impl SparqlEndpointSource {
     pub fn new(
@@ -84,7 +101,15 @@ impl SparqlEndpointSource {
             project: NamedNode::new(project)?,
             collector: NamedNode::new(collector)?,
             config,
+            role: SourceRole::Definition,
         })
+    }
+
+    /// Documented content: an endpoint that does not answer is reported and
+    /// left out.
+    pub fn as_content(mut self) -> Self {
+        self.role = SourceRole::Content;
+        self
     }
 }
 #[async_trait]
@@ -97,9 +122,7 @@ impl Collector for SparqlEndpointSource {
         })
     }
 
-    fn role(&self) -> grapharch_core::SourceRole {
-        grapharch_core::SourceRole::Definition
-    }
+    fn role(&self) -> SourceRole { self.role }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let client = self.config.http.asynchronous()?;

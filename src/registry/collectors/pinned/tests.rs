@@ -209,6 +209,12 @@ t:query a ga:CollectorUse ; ga:collectorType ga:SparqlFileCollector ; ga:source 
             "configured collector use <urn:test:query>",
         ),
         (
+            r#"t:project ga:collector t:endpoint .
+t:endpoint a ga:CollectorUse ; ga:collectorType ga:SparqlEndpointCollector ; ga:source "https://data.example.org/sparql" ; ga:sourcePath "ontology.ttl" ."#,
+            "collectorType SparqlEndpoint is not supported over a pinned Git \
+             tree",
+        ),
+        (
             r#"t:project ga:collector t:page . t:scope a ga:Scope .
 t:page a ga:CollectorUse ; ga:collectorType ga:MarkdownPageCollector ; ga:source "docs/page.md" ; ga:sourcePath "docs/page.md" ; ga:fragment t:page-fragment ; ga:includedIn t:scope ; ga:route "page/" ."#,
             "page collector requires dct:title",

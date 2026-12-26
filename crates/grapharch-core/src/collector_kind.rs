@@ -25,6 +25,11 @@ pub enum CollectorKind {
     OrcidPerson,
     GitHubContributor,
     HtmlPreamble,
+    DataFile,
+    DataSchemaFile,
+    TabularFile,
+    ApiFile,
+    SparqlEndpoint,
 }
 impl CollectorKind {
     pub fn from_node(node: &NamedNode) -> Result<Self> {
@@ -48,6 +53,11 @@ impl CollectorKind {
             "https://ekgf.org/ontology/grapharch#OrcidPersonCollector" => Ok(Self::OrcidPerson),
             "https://ekgf.org/ontology/grapharch#GitHubContributorCollector" => Ok(Self::GitHubContributor),
             "https://ekgf.org/ontology/grapharch#HtmlPreambleCollector" => Ok(Self::HtmlPreamble),
+            "https://ekgf.org/ontology/grapharch#DataFileCollector" => Ok(Self::DataFile),
+            "https://ekgf.org/ontology/grapharch#DataSchemaFileCollector" => Ok(Self::DataSchemaFile),
+            "https://ekgf.org/ontology/grapharch#TabularFileCollector" => Ok(Self::TabularFile),
+            "https://ekgf.org/ontology/grapharch#ApiFileCollector" => Ok(Self::ApiFile),
+            "https://ekgf.org/ontology/grapharch#SparqlEndpointCollector" => Ok(Self::SparqlEndpoint),
             _=>bail!("unsupported collectorType IRI {node}"),
         }
     }
@@ -61,7 +71,38 @@ impl CollectorKind {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use {
+        super::*,
+        grapharch_rdf_io::rdf::RdfDocument,
+        oxrdf::{NamedOrBlankNode, Term},
+    };
+
+    const COLLECTOR: &str = "https://ekgf.org/ontology/grapharch#Collector";
+    const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+
+    #[tokio::test]
+    async fn every_catalogued_collector_definition_is_supported() -> Result<()>
+    {
+        let mut count = 0;
+        let catalogue = RdfDocument::turtle(
+            include_str!("../ontology/collectors.ttl"),
+            "urn:test:collectors",
+        );
+        for quad in catalogue.quads().await? {
+            if quad.predicate.as_str() == TYPE &&
+                quad.object ==
+                    Term::NamedNode(NamedNode::new_unchecked(COLLECTOR))
+            {
+                let NamedOrBlankNode::NamedNode(node) = quad.subject else {
+                    bail!("a collector definition must be an IRI")
+                };
+                CollectorKind::from_node(&node)?;
+                count += 1;
+            }
+        }
+        assert_eq!(count, 24);
+        Ok(())
+    }
 
     #[test]
     fn fletcher_is_an_explicit_diagram_collector() -> Result<()> {

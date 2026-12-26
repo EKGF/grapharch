@@ -23,6 +23,31 @@ Returned assertions support the same [ontology resources](../documentable-things
 [EKGF use cases](../usage/use-case-trees.md) as RDF-file input. The response must
 actually contain their defining types and relationships.
 
+## Configure it in a project
+
+Save the query in a file, such as `queries/vocabulary.rq`, and add the endpoint
+to the project in the website's definitions:
+
+```turtle
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+
+<urn:example:docs> ga:collector <urn:example:vocabulary-query> .
+
+<urn:example:vocabulary-query> a ga:CollectorUse ;
+    ga:collectorType ga:SparqlEndpointCollector ;
+    ga:source "https://data.example.org/sparql" ;
+    ga:sourcePath "queries/vocabulary.rq" .
+```
+
+The query must be a `CONSTRUCT` or `DESCRIBE` query of at most 64 KiB. Choose
+graphs with `FROM` or `GRAPH` in the query.
+
+- The endpoint must be public. Definitions cannot hold credentials, nor name the
+  environment variables that do.
+- An endpoint that does not answer, or a build with `--offline`, does not end the
+  build: the source is left out and reported as a quality issue. With `--strict`,
+  the build fails.
+
 ## Select a source graph
 
 Save `source.yaml`:

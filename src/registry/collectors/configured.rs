@@ -1,32 +1,46 @@
 //! Explicit source dependencies, independent of document and renderer kinds.
 use {
     anyhow::{Context, Result, bail, ensure},
-    async_trait::async_trait,
+    git_rdf::GitRdfDependency,
+    grapharch_collectors_data::{
+        TabularFile,
+        api::{self, ApiFile},
+        data_file::DataFile,
+        data_schema::SchemaFile,
+    },
     grapharch_collectors_diagram as diagram,
-    grapharch_collectors_git::git,
     grapharch_collectors_markdown as markdown,
     grapharch_collectors_owl::OwlFile,
-    grapharch_collectors_rdf::{RdfFile, RdfUrl, unavailable::Unavailable},
+    grapharch_collectors_rdf::{
+        RdfFile,
+        RdfUrl,
+        SparqlEndpointSource,
+        SparqlSourceConfig,
+    },
     grapharch_collectors_repository::repository_publications,
+    grapharch_collectors_w3c::W3cSpecificationFile,
     grapharch_core::{
         Collector,
         CollectorUse,
-        SourceIdentity,
         collect_all,
         collector_kind::CollectorKind,
         dataset::Dataset,
-        diagnostic_graph::Observer,
-        network::NetworkError,
         source_file::SourceRoot,
         view::RevisionView,
-        writer::{ContributionStream, GraphWriter},
+        writer::GraphWriter,
     },
-    oxrdf::NamedNode,
+    oxrdf::{NamedNode, Term},
     std::{
-        path::{Component, Path, PathBuf},
+        path::{Component, Path},
         sync::Arc,
     },
+    tokio::io::AsyncReadExt,
 };
+
+mod git_rdf;
+
+/// Most text of one configured SPARQL query.
+const QUERY_BYTES: u64 = 64 * 1024;
 
 pub async fn collect(
     root: &Path,
@@ -39,8 +53,8 @@ pub async fn collect(
         dataset.clone(),
         dataset.snapshot_for(project).await?,
     );
-    let uses =
-        CollectorUse::configured(&view, &NamedNode::new(project)?).await?;
+    let project_id = NamedNode::new(project)?;
+    let uses = CollectorUse::configured(&view, &project_id).await?;
     // bounded: COLLECTOR_USES source definitions expand to at most 512
     // collector instances.
     let mut work: Vec<Arc<dyn Collector>> = Vec::new();
@@ -94,7 +108,6 @@ pub async fn collect(
                         async_fs_io::metadata(&path).await?.is_dir(),
                     "navigation source must be a directory within project root"
                 );
-                let project_id = NamedNode::new(project)?;
                 let content_root =
                     grapharch_core::source_discovery::discovery::content_root(
                         root,
@@ -190,6 +203,90 @@ pub async fn collect(
                     reference,
                 })
             },
+            CollectorKind::SparqlFile => {
+                let path = local_source(root, &source, "SPARQL").await?;
+                Arc::new(markdown::SparqlFile::new(
+                    project,
+                    processor.as_str(),
+                    names.file(path),
+                )?)
+            },
+            CollectorKind::TabularFile => {
+                let path = local_source(root, &source, "tabular").await?;
+                let published = view
+                    .optional_by(
+                        processor,
+                        &NamedNode::new_unchecked(
+                            "http://purl.org/dc/terms/source",
+                        ),
+                    )
+                    .await?;
+                let published = match &published {
+                    None => None,
+                    Some(Term::NamedNode(location)) => Some(location.as_str()),
+                    Some(_) => bail!("{processor} dct:source must be an IRI"),
+                };
+                Arc::new(TabularFile::new(
+                    project,
+                    processor.as_str(),
+                    names.file(path),
+                    published,
+                )?)
+            },
+            CollectorKind::DataFile => {
+                let path = local_source(root, &source, "data").await?;
+                Arc::new(
+                    DataFile::new(&project_id, root, names.file(path))?
+                        .with_context(|| {
+                            format!("{source} is not a supported data file")
+                        })?,
+                )
+            },
+            CollectorKind::DataSchemaFile => {
+                let path = local_source(root, &source, "schema").await?;
+                Arc::new(
+                    SchemaFile::new(&project_id, root, names.file(path))?
+                        .with_context(|| {
+                            format!("{source} is not a supported data schema")
+                        })?,
+                )
+            },
+            CollectorKind::ApiFile => {
+                let path = local_source(root, &source, "API").await?;
+                ensure!(
+                    api::supported(&path),
+                    "{source} is not a supported API source"
+                );
+                Arc::new(ApiFile::new(&project_id, root, names.file(path))?)
+            },
+            CollectorKind::SparqlEndpoint => {
+                let path = view.text(processor, "sourcePath").await?;
+                let query =
+                    query_text(&local_source(root, &path, "query").await?)
+                        .await
+                        .with_context(|| format!("SPARQL query {path}"))?;
+                Arc::new(
+                    SparqlEndpointSource::new(
+                        project,
+                        processor.as_str(),
+                        SparqlSourceConfig::public(source, query),
+                    )?
+                    .as_content(),
+                )
+            },
+            CollectorKind::W3cPublishedSpecification => {
+                let path = view.text(processor, "sourcePath").await?;
+                let path = local_source(root, &path, "specification").await?;
+                Arc::new(
+                    W3cSpecificationFile::new(
+                        project,
+                        processor.as_str(),
+                        names.file(path),
+                        &source,
+                    )?
+                    .configured(),
+                )
+            },
             _ => bail!("unsupported configured collectorType {kind:?}"),
         };
         work.push(collector);
@@ -201,61 +298,19 @@ pub async fn collect(
     collect_all(work, writer, concurrency).await
 }
 
-struct GitRdfDependency {
-    project:   String,
-    processor: NamedNode,
-    source:    String,
-    path:      PathBuf,
-    reference: String,
-}
-
-#[async_trait]
-impl Collector for GitRdfDependency {
-    fn identity(&self) -> Result<SourceIdentity<'_>> {
-        Ok(SourceIdentity {
-            project:   &self.project,
-            processor: self.processor.as_str(),
-            source:    &self.source,
-        })
-    }
-
-    fn role(&self) -> grapharch_core::SourceRole {
-        grapharch_core::SourceRole::Definition
-    }
-
-    async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let scanned = git::remote_repository(
-            output.network(),
-            &self.source,
-            &self.reference,
-            Path::new("output/cache/git"),
-            &self.project,
-        )
-        .await;
-        let repository = match scanned {
-            Ok(repository) => repository,
-            Err(error) => {
-                let Some(NetworkError::Offline(url)) = NetworkError::of(&error)
-                else {
-                    return Err(error);
-                };
-                let observer = Observer {
-                    project:   &self.project,
-                    processor: self.processor.as_str(),
-                    source:    &self.source,
-                };
-                Unavailable::report(&observer, url, &error, output).await?;
-                return Ok("git-rdf-unavailable".into());
-            },
-        };
-        repository.provenance.produce(output).await?;
-        repository
-            .blob(&self.path)
-            .await?
-            .rdf_collector(self.processor.as_str(), false)?
-            .produce(output)
-            .await
-    }
+/// The text of the query file `path`, at most [`QUERY_BYTES`].
+async fn query_text(path: &Path) -> Result<String> {
+    let mut text = String::new(); // bounded: QUERY_BYTES + 1.
+    async_fs_io::AsyncFile::open(path)
+        .await?
+        .take(QUERY_BYTES + 1)
+        .read_to_string(&mut text)
+        .await?;
+    ensure!(
+        text.len() as u64 <= QUERY_BYTES,
+        "exceeds the {QUERY_BYTES} byte limit"
+    );
+    Ok(text)
 }
 
 /// A configured local source file beneath the documentation root.

@@ -52,6 +52,10 @@ ga:CollectorUseShape a sh:NodeShape ;
         [ sh:property [ sh:path ga:gitRef ; sh:minCount 1 ] ;
           sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ]
     ) ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path ga:collectorType ; sh:hasValue ga:SparqlEndpointCollector ] ] ]
+        [ sh:property [ sh:path ga:sourcePath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) ;
     sh:property [ sh:path ga:collectorType ; sh:nodeKind sh:IRI ; sh:class ga:Collector ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:source ; sh:nodeKind sh:Literal ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:includedIn ; sh:nodeKind sh:IRI ; sh:class ga:Scope ; sh:maxCount 16 ] .

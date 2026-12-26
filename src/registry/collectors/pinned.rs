@@ -62,6 +62,19 @@ impl Use<'_> {
         fragments: &mut HashSet<NamedNode>,
         images: &mut HashSet<String>,
     ) -> Result<Vec<Arc<dyn Collector>>> {
+        ensure!(
+            matches!(
+                self.kind,
+                CollectorKind::Image |
+                    CollectorKind::RdfFile |
+                    CollectorKind::CodeFile |
+                    CollectorKind::HtmlPreamble |
+                    CollectorKind::MarkdownFile |
+                    CollectorKind::MarkdownPage
+            ),
+            "collectorType {:?} is not supported over a pinned Git tree",
+            self.kind
+        );
         let blob = tree
             .blob(Path::new(
                 &self.view.text(self.processor, "sourcePath").await?,
@@ -127,13 +140,7 @@ impl Use<'_> {
                 work.push(Arc::new(markdown));
                 work
             },
-            _ => {
-                bail!(
-                    "collectorType {:?} is not supported over a pinned Git \
-                     tree",
-                    self.kind
-                )
-            },
+            _ => unreachable!("kinds over a pinned tree are checked above"),
         })
     }
 
