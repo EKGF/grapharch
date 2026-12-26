@@ -41,6 +41,9 @@ pub struct Plan {
     pub targets:          grapharch_core::target_links::TargetLinks,
     /// Named PDF edition of a PDF-producing renderer.
     pub pdf_file:         Option<String>,
+    /// Where a website publishes a copy of `pdf_file` whose name has no
+    /// version.
+    pub pdf_copy:         Option<String>,
     /// Where pages link the PDF edition when the website that embeds them
     /// moves it elsewhere; else they link `pdf_file`.
     pub pdf_link:         Option<String>,
@@ -218,6 +221,7 @@ impl Plan {
             provenance: Default::default(),
             targets: Default::default(),
             pdf_file: None,
+            pdf_copy: None,
             pdf_link: None,
             companion_pdf: true,
             site_bar: None,

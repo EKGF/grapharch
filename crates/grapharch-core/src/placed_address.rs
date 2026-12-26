@@ -40,6 +40,12 @@ impl PlacedAddress {
         identity("website-pdf", &[target.as_str()])
     }
 
+    /// The copy of [`Self::website_pdf`] whose name has no version, so that
+    /// links to it lead to the newest PDF.
+    pub fn stable_website_pdf(target: &NamedNode) -> NamedNode {
+        identity("stable-website-pdf", &[target.as_str()])
+    }
+
     /// The address of `subject`, if the website placed it.
     pub async fn read(
         view: &RevisionView,

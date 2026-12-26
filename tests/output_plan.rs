@@ -201,9 +201,11 @@ fn a_pdf_is_planned_where_a_page_leaves_room_for_it() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn the_version_of_the_software_names_the_pdf() -> Result<()> {
-    let repository = Repository::new(&[
+/// The addresses of the PDFs of a website for software with a version.
+fn released_harbour(
+    more: &[(&str, &str)],
+) -> Result<(Repository, Vec<String>)> {
+    let mut files = vec![
         ("README.md", "# Harbour\n\nWelcome.\n"),
         (
             "Cargo.toml",
@@ -214,15 +216,51 @@ fn the_version_of_the_software_names_the_pdf() -> Result<()> {
             "src/lib.rs",
             "//! Berths.\n\n/// A berth.\npub struct Berth;\n",
         ),
-    ])?;
+    ];
+    files.extend_from_slice(more);
+    let repository = Repository::new(&files)?;
     let plan = repository.build()?;
-    let pdfs: Vec<_> = plan
+    let pdfs = plan
         .values()
         .filter(|output| output.kind() == "PdfOutput")
-        .map(Planned::path)
+        .map(|output| output.path().to_owned())
         .collect();
-    assert_eq!(pdfs.len(), 1);
-    assert!(pdfs[0].ends_with("-1.2.3.pdf"), "{pdfs:?}");
+    Ok((repository, pdfs))
+}
+
+#[test]
+fn a_pdf_with_a_version_in_its_name_has_a_copy_without_it() -> Result<()> {
+    let (repository, pdfs) = released_harbour(&[])?;
+    assert_eq!(pdfs, [
+        "site/harbour-1.2.3.pdf",
+        "site/harbour.pdf"
+    ]);
+    let read = |path: &str| std::fs::read(repository.output().join(path));
+    assert!(read("site/harbour.pdf")? == read("site/harbour-1.2.3.pdf")?);
+    let manifest = String::from_utf8(read("site/manifest.yaml")?)?;
+    for pdf in ["harbour-1.2.3.pdf", "harbour.pdf"] {
+        assert_eq!(
+            manifest.matches(&format!("- {pdf}\n")).count(),
+            1,
+            "{manifest}"
+        );
+    }
+    let home = String::from_utf8(read("site/index.html")?)?;
+    assert!(home.contains("harbour-1.2.3.pdf"));
+    assert!(
+        !home.contains("harbour.pdf"),
+        "one link to one PDF"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_page_keeps_the_address_of_the_copy_of_the_pdf() -> Result<()> {
+    let (repository, pdfs) =
+        released_harbour(&[("harbour.pdf.md", "# About the PDF\n")])?;
+    assert_eq!(pdfs, ["site/harbour-1.2.3.pdf"]);
+    let page = repository.output().join("site/harbour.pdf/index.html");
+    assert!(std::fs::read_to_string(page)?.contains("About the PDF"));
     Ok(())
 }
 

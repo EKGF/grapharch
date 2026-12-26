@@ -62,6 +62,7 @@ impl Publisher {
             .push(self.policy.admit(plan.issue_severities.apply(issue))?);
         plan.companion_pdf = false;
         plan.pdf_file = None;
+        plan.pdf_copy = None;
         plan.pdf_link = None;
         Box::pin(self.generation(plan, destination, ticket, job)).await
     }
@@ -188,13 +189,19 @@ impl Publisher {
                 } else {
                     self.compile(&stage.path).await?
                 };
-                async_fs_io::write_bytes(stage.path.join(name), (pdf).as_ref())
+                for name in [name].into_iter().chain(&plan.pdf_copy) {
+                    async_fs_io::write_bytes(
+                        stage.path.join(name),
+                        pdf.as_ref(),
+                    )
                     .await?;
+                }
             }
             let mut manifest = plan.manifest(job);
             if let Some((files, _)) = website_files {
                 manifest.files = files;
                 manifest.files.extend(plan.pdf_file.iter().cloned());
+                manifest.files.extend(plan.pdf_copy.iter().cloned());
             }
             if let Some((files, _)) = page_files {
                 manifest.files = files;
