@@ -42,6 +42,12 @@ pub(crate) fn cache_base(
     )
 }
 
+/// What a build keeps for the running user, located from the process
+/// environment.
+pub fn user_cache() -> Result<PathBuf> {
+    cache_base(&|name| std::env::var_os(name))
+}
+
 /// One cached image.
 #[derive(Clone, Debug)]
 pub struct CachedImage {

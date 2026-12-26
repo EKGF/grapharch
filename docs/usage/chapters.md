@@ -732,8 +732,12 @@ definitions, at the current commit, that control its build.
 ```
 
 Each version is one edition, published at `/spec/<slug>/<ref>/`. The
-reference is a branch, tag or `origin/` remote branch of the local clone; a
-missing reference fails the build. Versions need definitions that name their
+reference is a branch, a tag, a commit or an `origin/` remote branch. One that
+the clone does not have is fetched from the clone's own `origin` into the
+user's cache, so the clone itself does not
+change. An offline build uses what an earlier build fetched. A reference that
+cannot be read fails the build, and so do two references with the same address,
+such as `v1.0` and `v10`. Versions need definitions that name their
 collectors.
 
 ### Spec and Data

@@ -300,6 +300,30 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
 }
 
 #[tokio::test]
+async fn versions_that_share_an_address_fail_the_build() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    let definitions = source.join(".grapharch/project.ttl");
+    let declared = std::fs::read_to_string(&definitions)?
+        .replace("ga:gitRef \"v1\"", "ga:gitRef \"v1.0\"")
+        .replace("ga:gitRef \"main\"", "ga:gitRef \"v10\"");
+    std::fs::write(&definitions, declared)?;
+    git(&source, &["init", "-q", "-b", "main"]).await?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &["commit", "-q", "-m", "release"]).await?;
+    git(&source, &["branch", "v1.0"]).await?;
+    git(&source, &["branch", "v10"]).await?;
+    let error = site_fixture::build_prepared(root, source)
+        .await
+        .err()
+        .expect("one version would replace the other");
+    let message = format!("{error:#}");
+    for part in ["v1.0", "v10", "spec/finance/v10/"] {
+        assert!(message.contains(part), "{message}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_project_site_keeps_its_theme_and_leads_the_header() -> Result<()> {
     let built = build("project-site").await?;
     let site = built.site();
