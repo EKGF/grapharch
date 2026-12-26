@@ -502,14 +502,23 @@ def verify_release(output: Path) -> None:
 
 
 def homebrew(output: Path, destination: Path) -> None:
-    manifests = {}
+    """Write the formula of a complete release: every archive is verified."""
+    archives = {}
     for item in PLATFORMS:
         if item["os"] == "win32":
             continue
         verify(output, item["target"])
-        manifests[item["key"]] = json.loads(
+        manifest = json.loads(
             (output / f"grapharch-{item['target']}.json").read_text(encoding="utf-8")
         )
+        archives[item["key"]] = (manifest["archive"], manifest["archive_sha256"])
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(homebrew_formula(archives, REPOSITORY), encoding="utf-8")
+
+
+def homebrew_formula(archives: dict[str, tuple[str, str]], repository: str) -> str:
+    """The formula for (archive name, SHA-256) by platform key, downloaded from
+    the releases of `repository`."""
     lines = [
         "class Grapharch < Formula",
         '  desc "Publish documentation websites, specifications, and PDFs from a knowledge graph"',
@@ -522,7 +531,7 @@ def homebrew(output: Path, destination: Path) -> None:
         arches = [
             (arch, selector)
             for arch, selector in [("arm64", "arm"), ("x64", "intel")]
-            if f"{os_name}-{arch}" in manifests
+            if f"{os_name}-{arch}" in archives
         ]
         if not arches:
             raise ValueError(f"no Homebrew release platform declared for {os_name}")
@@ -531,11 +540,11 @@ def homebrew(output: Path, destination: Path) -> None:
             # Homebrew itself instead of resolving to a formula without a URL.
             lines += [f"    depends_on arch: :{arches[0][0] if arches[0][0] == 'arm64' else 'x86_64'}"]
         for arch, selector in arches:
-            manifest = manifests[f"{os_name}-{arch}"]
+            archive, digest = archives[f"{os_name}-{arch}"]
             lines += [
                 f"    on_{selector} do",
-                f'      url "{REPOSITORY}/releases/download/v{version()}/{manifest["archive"]}"',
-                f'      sha256 "{manifest["archive_sha256"]}"',
+                f'      url "{repository}/releases/download/v{version()}/{archive}"',
+                f'      sha256 "{digest}"',
                 "    end",
             ]
         lines += ["  end", ""]
@@ -550,8 +559,7 @@ def homebrew(output: Path, destination: Path) -> None:
         "end",
         "",
     ]
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text("\n".join(lines), encoding="utf-8")
+    return "\n".join(lines)
 
 
 def main() -> None:

@@ -205,6 +205,13 @@ jobs:
         run: python packaging/distribute.py pack-npm --output dist
       - name: Verify offline installs on the native runner
         run: python packaging/smoke.py --target ${{ matrix.target }} --output dist
+      - name: Set up Homebrew
+        if: matrix.os != 'win32'
+        # This action has no versions, only a main branch.
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c
+      - name: Verify the Homebrew install on the native runner
+        if: matrix.os != 'win32'
+        run: python packaging/homebrew_smoke.py --target ${{ matrix.target }} --output dist
       - name: Remove smoke-only main package before aggregation
         run: python packaging/prepare_platform.py --target ${{ matrix.target }} --output dist --clean-main
       - uses: actions/upload-artifact@v7
