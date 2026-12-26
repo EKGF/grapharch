@@ -27,6 +27,8 @@ use {
 
 pub(super) struct Inventory {
     pub root:     PathBuf,
+    /// The definitions file that the command line names.
+    pub defined:  Option<PathBuf>,
     /// What the files are named relative to.
     pub names:    SourceRoot,
     pub files:    Vec<PathBuf>,
@@ -79,6 +81,7 @@ impl Inventory {
                 source.display()
             );
             return Ok(Self {
+                defined:  None,
                 root:     source.parent().unwrap().to_owned(),
                 names:    SourceRoot::enclosing(source.parent().unwrap())
                     .await?,
@@ -119,6 +122,7 @@ impl Inventory {
         );
         if mkdocs.is_some() {
             return Ok(Self {
+                defined: None,
                 root: source.to_owned(),
                 names: names.clone(),
                 files: Vec::new(),
@@ -144,6 +148,7 @@ impl Inventory {
                     "book.toml must be a regular file"
                 );
                 return Ok(Self {
+                    defined:  None,
                     root:     source.to_owned(),
                     names:    names.clone(),
                     files:    Vec::new(),
@@ -181,6 +186,7 @@ impl Inventory {
                 .select()
                 .await?;
             return Ok(Self {
+                defined: None,
                 root: source.to_owned(),
                 names: names.clone(),
                 files,
@@ -236,6 +242,7 @@ impl Inventory {
         .select()
         .await?;
         Ok(Self {
+            defined: None,
             root: source.to_owned(),
             names: names.clone(),
             files,
@@ -292,7 +299,7 @@ async fn docusaurus_docs(source: &Path) -> Result<Option<PathBuf>> {
 
 /// The conventional locations of a configuration file, in a source directory.
 /// Documentation names the first one.
-const CONFIGURATION: [&str; 4] = [
+pub(super) const CONFIGURATION: [&str; 4] = [
     ".grapharch/grapharch.ttl",
     ".grapharch/project.ttl",
     "grapharch.ttl",

@@ -82,7 +82,7 @@ pub(super) struct ModelRoutes {
     qualified: BTreeMap<String, QualifiedSlug>,
     // bounded: one per collected model file.
     resolvers: BTreeMap<String, String>,
-    // bounded: at most one per collected RDF file.
+    // bounded: at most three per collected RDF file.
     issues:    Vec<SiteIssue>,
     // bounded: one per collected model file.
     slugs:     BTreeMap<String, OntologySlug>,
@@ -92,7 +92,7 @@ impl ModelRoutes {
     /// The route of every model file and of every permalinked file.
     pub(super) async fn read(
         sources: &[RdfSource],
-        permalinks: &Permalinks,
+        mut permalinks: Permalinks,
     ) -> Result<Self> {
         let mut routes = BTreeMap::new();
         let mut pinned = BTreeSet::new();
@@ -109,7 +109,7 @@ impl ModelRoutes {
                 match Self::naming(source, *kind, root.as_ref()).await? {
                     Some((index, root)) => {
                         let (slug, declared) =
-                            Self::slug(source, &root, permalinks, &registry)
+                            Self::slug(source, &root, &permalinks, &registry)
                                 .await?;
                         named.push(Named {
                             relative: source.relative.clone(),
@@ -134,7 +134,7 @@ impl ModelRoutes {
                 }
             }
         }
-        let mut issues = Vec::new();
+        let mut issues = permalinks.take_issues();
         let qualified = Self::resolve(&mut named)?;
         let mut resolvers = BTreeMap::new();
         // Each resolver route without case. One IRI may name pages of

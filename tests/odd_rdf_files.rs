@@ -31,11 +31,26 @@ struct Built {
 impl Built {
     /// Build each of `files`, a name and what it states about its subject.
     async fn new(files: &[(&str, &str)]) -> Result<Self> {
+        let (root, result) = Self::run("", files).await?;
+        let issues = String::from_utf8_lossy(&result.stderr).into_owned();
+        assert!(result.status.success(), "{issues}");
+        Ok(Self { root, issues })
+    }
+
+    /// The same with more `definitions` in the site overlay, whatever comes
+    /// of it.
+    async fn run(
+        definitions: &str,
+        files: &[(&str, &str)],
+    ) -> Result<(tempfile::TempDir, std::process::Output)> {
         let root = tempfile::tempdir()?;
         let source = root.path().join("source");
         std::fs::create_dir_all(source.join(".grapharch"))?;
         std::fs::write(source.join("index.md"), "# Harbour\n")?;
-        std::fs::write(source.join(".grapharch/project.ttl"), OVERLAY)?;
+        std::fs::write(
+            source.join(".grapharch/project.ttl"),
+            format!("{OVERLAY}{definitions}"),
+        )?;
         for (name, statements) in files {
             std::fs::write(
                 source.join(format!("{name}.ttl")),
@@ -49,9 +64,7 @@ impl Built {
             .arg(root.path().join("output"))
             .output()
             .await?;
-        let issues = String::from_utf8_lossy(&result.stderr).into_owned();
-        assert!(result.status.success(), "{issues}");
-        Ok(Self { root, issues })
+        Ok((root, result))
     }
 
     /// Whether an issue of the kind `code` names `file`.
@@ -263,5 +276,62 @@ async fn unusable_namespace_declarations_are_reported() -> Result<()> {
             built.issues
         );
     }
+    Ok(())
+}
+
+/// The value that names the page of the ontology `harbour`.
+fn slug(value: &str) -> String {
+    format!(
+        "<https://example.org/harbour> <https://ekgf.org/ontology/grapharch#slug> \
+         {value} ."
+    )
+}
+
+#[tokio::test]
+async fn a_wrong_slug_outside_the_definitions_is_reported() -> Result<()> {
+    for value in ["<urn:x>", "\"Not A Slug\"", "\"quay\", \"wharf\""] {
+        let built = Built::new(&[("copied", &slug(value))]).await?;
+        assert!(
+            built.reports("unusable-grapharch-hint", "copied.ttl"),
+            "{value}: {}",
+            built.issues
+        );
+    }
+    // A copied file that says it defines a website is one of them too.
+    let copied = format!(
+        "{} <urn:other:site> a <https://ekgf.org/ontology/grapharch#SiteOverlay> \
+         ; <https://ekgf.org/ontology/grapharch#filePermalink> [] .",
+        slug("5")
+    );
+    Built::new(&[("copied", &copied), ("berth", "ex:berth a owl:Class .")])
+        .await?;
+    // A usable one names the page.
+    let built = Built::new(&[("copied", &slug("\"quay\""))]).await?;
+    let page = "output/site/data/ontologies/quay/index.html";
+    assert!(built.root.path().join(page).is_file());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_wrong_slug_in_the_definitions_ends_the_build() -> Result<()> {
+    let result =
+        Built::run(&slug("\"Not A Slug\""), &[("harbour", "")]).await?;
+    assert!(!result.1.status.success());
+    let error = String::from_utf8_lossy(&result.1.stderr);
+    assert!(error.contains("invalid slug"), "{error}");
+    // What the definitions say comes first, whatever another file says.
+    let (root, output) = Built::run(&slug("\"quay\""), &[(
+        "copied",
+        &slug("\"Wrong One\""),
+    )])
+    .await?;
+    let issues = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{issues}");
+    assert!(
+        !issues.contains("unusable-grapharch-hint"),
+        "{issues}"
+    );
+    let page = "output/site/data/ontologies/quay/index.html";
+    assert!(root.path().join(page).is_file());
     Ok(())
 }
