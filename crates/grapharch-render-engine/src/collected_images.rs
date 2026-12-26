@@ -29,7 +29,7 @@ impl Images {
         )
         .await?;
         let mut images = Self::default();
-        let mut routes = std::collections::HashSet::new();
+        let mut routes = HashMap::<String, (NamedNode, String)>::new();
         let mut assets = plan.assets().await?;
         while let Some(row) = assets.next().await? {
             let id = node(&row["asset"])?;
@@ -85,10 +85,18 @@ impl Images {
                     (mime == "image/jpeg" && route.ends_with(".jpeg")),
                 "image route extension disagrees with MIME"
             );
-            ensure!(
-                routes.insert(route.clone()),
-                "conflicting collected image routes"
-            );
+            // One file of the repository can be collected more than once, such
+            // as for the logo and for the text that shows it.
+            let digest = plan.source.text(id, "contentDigest").await?;
+            if let Some((other, content)) =
+                routes.insert(route.clone(), (id.clone(), digest.clone()))
+            {
+                ensure!(
+                    content == digest,
+                    "the images {other} and {id} differ, and both are \
+                     published at {route}"
+                );
+            }
             images.assets.insert(id.clone(), Asset { route, mime });
         }
         let entries = Dataset::logical_pattern(
@@ -283,6 +291,8 @@ impl Images {
         let mut total = 0usize;
         let mut assets: Vec<_> = self.assets.iter().collect();
         assets.sort_by(|a, b| a.1.route.cmp(&b.1.route));
+        // Images at one address have the same content.
+        assets.dedup_by(|a, b| a.1.route == b.1.route);
         for (id, asset) in assets {
             let bytes = super::image_data::read(plan, id, &asset.mime).await?;
             total += bytes.len();

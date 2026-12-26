@@ -307,6 +307,86 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+async fn an_image_that_is_collected_twice_is_one_file() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 \
+               4\"><title>Harbour</title><path d=\"M0 0h4v4z\"/></svg>\n";
+    std::fs::write(source.join("model/harbour.svg"), svg)?;
+    // The definitions collect the image for the logo, and the abstract
+    // collects the same file because it shows it.
+    std::fs::write(
+        source.join("publication/abstract.md"),
+        "The draft.\n\n![The harbour](../model/harbour.svg)\n",
+    )?;
+    std::fs::write(
+        source.join("publication/guide.md"),
+        "# Guide\n\n![The harbour](../model/harbour.svg)\n",
+    )?;
+    let definitions = source.join("publication/draft.ttl");
+    let declared = std::fs::read_to_string(&definitions)?;
+    std::fs::write(
+        &definitions,
+        format!(
+            r#"{declared}
+<urn:test:spec> ga:collector <urn:test:harbour> .
+<urn:test:harbour> a ga:CollectorUse ; ga:collectorType ga:ImageCollector ;
+    ga:source "model/harbour.svg" ; ga:sourcePath "model/harbour.svg" ;
+    ga:asset <urn:test:harbour:image> .
+<urn:test:harbour:image> dct:title "Harbour" .
+<urn:test:spec:specification> ga:productLogo <urn:test:harbour:image> .
+<urn:test:spec> ga:target <urn:test:spec:guide> ;
+    ga:collector <urn:test:spec:home> .
+<urn:test:spec:guide> a ga:Target ; dct:title "Guide" ;
+    ga:scope <urn:test:spec:guide-scope> ; ga:profile <urn:test:spec:guide-profile> ;
+    ga:renderer ga:WebsiteRenderer ; ga:destination "guide" .
+<urn:test:spec:guide-scope> a ga:Scope .
+<urn:test:spec:guide-profile> a ga:Profile .
+<urn:test:spec:home> a ga:CollectorUse ; ga:collectorType ga:MarkdownPageCollector ;
+    ga:source "publication/guide.md" ; ga:sourcePath "publication/guide.md" ;
+    ga:fragment <urn:test:spec:home-fragment> ; dct:title "Guide" ;
+    dct:identifier "home" ; ga:route "" ;
+    ga:includedIn <urn:test:spec:guide-scope> .
+"#
+        ),
+    )?;
+    git(&source, &["init", "-q", "-b", "main"]).await?;
+    git(&source, &["add", "."]).await?;
+    git(&source, &["commit", "-q", "-m", "release"]).await?;
+    git(&source, &["tag", "v1"]).await?;
+    let built = site_fixture::build_prepared(root, source).await?;
+    let folder = built.site().join("spec/finance/main");
+    let images = std::fs::read_dir(folder.join("assets"))?
+        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|name| name.starts_with("image-"))
+        .collect::<Vec<_>>();
+    let [image] = images.as_slice() else {
+        anyhow::bail!("one image is published: {images:?}")
+    };
+    assert_eq!(
+        std::fs::read_to_string(folder.join("assets").join(image))?,
+        svg
+    );
+    let body = html(&folder, "index.html");
+    assert_eq!(
+        body.matches(&format!("src=\"assets/{image}\"")).count(),
+        2,
+        "the logo and the text show it: {body}"
+    );
+    let guide = folder.join("guide");
+    assert!(
+        html(&guide, "index.html").contains(&format!("src=\"assets/{image}\"")),
+        "the guide shows it"
+    );
+    assert_eq!(
+        std::fs::read_to_string(guide.join("assets").join(image))?,
+        svg
+    );
+    Ok(())
+}
+
 /// Commit the specs-versions fixture, tagged `v1`, with the revisions of its
 /// draft definitions replaced by `revisions`.
 async fn revisions(

@@ -435,6 +435,32 @@ impl Catalog {
         Ok(())
     }
 
+    /// Whether `owner` has the address and content of the asset `earlier`.
+    async fn is_same_asset(
+        &self,
+        plan: &Plan,
+        earlier: &str,
+        owner: &NamedNode,
+    ) -> Result<bool> {
+        let Some(earlier) = self.pages.get(earlier).filter(|page| page.asset)
+        else {
+            return Ok(false);
+        };
+        for field in ["route", "contentDigest"] {
+            let same = match (
+                plan.source.optional(&earlier.id, field).await?,
+                plan.source.optional(owner, field).await?,
+            ) {
+                (Some(earlier), Some(own)) => earlier == own,
+                _ => false,
+            };
+            if !same {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     async fn insert(&mut self, plan: &Plan, owner: NamedNode) -> Result<()> {
         if self.pages.contains_key(owner.as_str()) {
             return Ok(());
@@ -474,16 +500,31 @@ impl Catalog {
             None => None,
         };
         let sources = if moved.is_some() {
-            &mut self.moved
+            &self.moved
         } else {
-            &mut self.sources
+            &self.sources
+        };
+        let earlier = sources.get(&source);
+        // Definitions and a page can both collect one file: two names for the
+        // asset at one address.
+        let again = match earlier {
+            Some(earlier) if asset => {
+                self.is_same_asset(plan, earlier, &owner).await?
+            },
+            _ => false,
         };
         ensure!(
-            sources
-                .insert(source.clone(), owner.as_str().into())
-                .is_none(),
+            earlier.is_none() || again,
             "duplicate website source {source}"
         );
+        if !again {
+            let sources = if moved.is_some() {
+                &mut self.moved
+            } else {
+                &mut self.sources
+            };
+            sources.insert(source.clone(), owner.as_str().into());
+        }
         let route = match moved {
             Some(route) => route,
             None => plan.source.text(&owner, "route").await?,
@@ -511,12 +552,14 @@ impl Catalog {
                     ),
             "website asset collides with reserved artifact {artifact}"
         );
-        ensure!(
-            self.routes
-                .insert(route.clone(), owner.as_str().into())
-                .is_none(),
-            "duplicate website route {route}"
-        );
+        if !again {
+            ensure!(
+                self.routes
+                    .insert(route.clone(), owner.as_str().into())
+                    .is_none(),
+                "duplicate website route {route}"
+            );
+        }
         let (hidden, order, parent_title) = if asset {
             (true, 999, None)
         } else {
