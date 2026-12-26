@@ -17,7 +17,7 @@ pub struct LocalPaths(Regex);
 impl LocalPaths {
     /// Any `file:` IRI, and each of `directories` in every notation.
     pub fn of(directories: &[&Path]) -> Result<Self> {
-        let mut forms = BTreeSet::from(["file:/".to_owned()]);
+        let mut forms = BTreeSet::new();
         for directory in directories {
             for path in [directory.to_path_buf(), directory.canonicalize()?] {
                 let native = path.display().to_string();
@@ -33,11 +33,16 @@ impl LocalPaths {
         }
         let forms: Vec<_> =
             forms.iter().map(|form| regex::escape(form)).collect();
-        Ok(Self(Regex::new(&forms.join("|"))?))
+        // Base64 can hold the letters of a short path such as `/tmp`, so a
+        // path never starts within a run of its characters.
+        Ok(Self(Regex::new(&format!(
+            "file:/|(?:^|(?-u:[^A-Za-z0-9+/]))(?:{})",
+            forms.join("|")
+        ))?))
     }
 
     /// The text around the first mention of a local file in `bytes`.
-    fn mentioned_in(&self, bytes: &[u8]) -> Option<String> {
+    pub fn mentioned_in(&self, bytes: &[u8]) -> Option<String> {
         let found = self.0.find(bytes)?;
         let end = (found.end() + 80).min(bytes.len());
         let start = found.start().saturating_sub(80);
