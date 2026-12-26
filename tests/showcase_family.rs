@@ -41,12 +41,8 @@ async fn published_family_showcase_follows_the_remote_repository_instead_of_corp
         text("repository"),
         "https://github.com/EKGF/ekg-ontologies.git"
     );
-    // The commit with the figure paths that this version reads. The gallery
-    // follows the default branch again when EKGF/ekg-ontologies#66 is merged.
-    assert_eq!(
-        text("reference"),
-        "5857efb6df67d06f0cba1b6091a75e31c1198b4e"
-    );
+    // The gallery follows the remote default branch.
+    assert_eq!(text("reference"), "HEAD");
     assert!(
         include_str!("../examples/showcases.ttl")
             .contains("ga:source \"ekg-ontologies/showcase.ttl\"")
