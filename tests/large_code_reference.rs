@@ -193,14 +193,16 @@ async fn more_declarations_than_pages_share_the_page_of_their_module()
         "#harbourpiermaterialstone\"><code>Material::Stone</code>",
         "#harbourpiermaterialwood\"><code>Self::Wood</code>",
         "modules/harbour/#harbourarrive\"><code>super::arrive</code>",
+        r#"/std/?search=sync%3A%3AArc&amp;go_to_first=true"><code>Arc</code>"#,
+        r#"/std/?search=collections%3A%3ABTreeMap%3A%3Anew&amp;go_to"#,
     ] {
         assert!(pier.contains(link), "{link} is missing: {pier}");
     }
     let references = std::fs::read_to_string(site.join("references.nq"))?;
     let kinds = |kind: &str| references.matches(kind).count();
-    // A shed, its door, a private method, a conversion, a macro and two
-    // types from elsewhere exist but have no page.
-    assert_eq!(kinds("#UndocumentedItemLink>"), 7);
+    // A shed, its door, a private method, a conversion and a macro exist but
+    // have no page.
+    assert_eq!(kinds("#UndocumentedItemLink>"), 5);
     assert_eq!(kinds("#BrokenLink>"), 1);
     let report = std::fs::read_to_string(site.join("quality-issues.html"))?;
     assert!(

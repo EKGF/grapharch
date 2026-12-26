@@ -126,12 +126,12 @@ fn an_item_of_another_crate_is_told_from_a_missing_one() -> Result<()> {
         ("u64", "std"),
         ("Option::Some", "std"),
     ] {
-        let Resolution::External(name) =
+        let Resolution::External(item) =
             symbols.resolve(reference, &context)?
         else {
             panic!("{reference} is of another crate")
         };
-        assert_eq!(name, origin, "{reference}");
+        assert_eq!(item.krate(), origin, "{reference}");
     }
     // Another crate of the repository is documented here.
     assert!(matches!(
@@ -254,7 +254,7 @@ fn a_member_is_found_through_an_alias_of_its_type() -> Result<()> {
     ));
     assert!(matches!(
         symbols.resolve("Weather::Calm", &context)?,
-        Resolution::External(origin) if origin == "sea"
+        Resolution::External(item) if item.krate() == "sea"
     ));
     Ok(())
 }

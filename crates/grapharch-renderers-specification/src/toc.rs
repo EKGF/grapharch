@@ -173,7 +173,7 @@ pub(super) async fn toc(
                         "unresolved-native-reference",
                         format!(
                             "No selected content defines the anchor {link}; \
-                             the link is rendered as text"
+                             the link leads nowhere"
                         ),
                         link,
                     )

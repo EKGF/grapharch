@@ -119,10 +119,16 @@ The same link in several places of one page is one issue, with their number.
 
 Some links name an item that exists but has no page: one that is not public, a
 macro or what the text of a macro call declares, a name in a module that includes
-generated code, a member of a trait implementation, or an item of the standard library or
-another dependency. Their label is shown as text too, with an
+generated code, or a member of a trait implementation. Their label is shown as text too, with an
 `undocumented-item-reference` finding of severity `info`, which fails no build. The names of private items are
 not published otherwise: only those that a source comment links to are recorded.
+
+An item of the standard library or of a dependency is linked to its documentation
+at doc.rust-lang.org or docs.rs, for the version that `Cargo.lock` names. GraphArch
+downloads nothing for this. The path does not tell the exact address of the item,
+so the link is a search in that documentation that opens the first result. The
+label stays text, with the same finding, when the version is not known, when the
+dependency is not from crates.io, or when only a glob import can bring the name.
 
 In a Markdown page, brackets without an address, such as `[Name]`, are a link
 only if the name is that of an item; otherwise they stay ordinary text, as

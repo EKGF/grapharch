@@ -1,13 +1,21 @@
 //! What a Rust path names in the module where it is written.
 use {
-    super::{Context, Resolution, Symbols, Target, kinds::Namespace},
+    super::{
+        Context,
+        ExternalItem,
+        Resolution,
+        Symbols,
+        Target,
+        kinds::Namespace,
+    },
     crate::rustdoc::Path,
     anyhow::{Result, bail},
     std::collections::BTreeSet,
 };
 
 /// The crates every toolchain has.
-const TOOLCHAIN: [&str; 5] = ["alloc", "core", "proc_macro", "std", "test"];
+pub(super) const TOOLCHAIN: [&str; 5] =
+    ["alloc", "core", "proc_macro", "std", "test"];
 /// Names of the standard library that need no import.
 const PRELUDE: [&str; 63] = [
     "AsMut",
@@ -75,6 +83,9 @@ const PRELUDE: [&str; 63] = [
     "usize",
 ];
 
+/// Whether `name` needs no import from the standard library.
+pub(super) fn is_prelude(name: &str) -> bool { PRELUDE.contains(&name) }
+
 impl Symbols {
     /// Most bindings that are followed for one reference.
     pub const EXPANSIONS: usize = 256;
@@ -109,7 +120,9 @@ impl Symbols {
             }
             return Ok(match (search.undocumented, search.external) {
                 (Some(name), _) => Resolution::Undocumented(name),
-                (None, Some(name)) => Resolution::External(name),
+                (None, Some(item)) => {
+                    Resolution::External(item.of_kind(path.kind))
+                },
                 (None, None) => {
                     match (
                         self.crate_or_prelude(&path.name, context),
@@ -305,7 +318,20 @@ impl Symbols {
                 self.lookup(id, &other.name, rest, None, kind, search)?;
             }
             if external {
-                search.external.get_or_insert(first.to_owned());
+                let item = ExternalItem::new(root, first, rest);
+                // A glob import does not tell that the crate has the name.
+                let item = if search.globs == 0 {
+                    item
+                } else {
+                    item.supposed()
+                };
+                if search
+                    .external
+                    .as_ref()
+                    .is_none_or(|known| !known.is_certain())
+                {
+                    search.external = Some(item);
+                }
             }
         }
         Ok(())
@@ -331,9 +357,9 @@ impl Symbols {
                 kind: symbol.kind.clone(),
             })
         } else if self.is_external(&context.root, &context.scope, name) {
-            Resolution::External(name.to_owned())
-        } else if PRELUDE.contains(&first) {
-            Resolution::External("std".into())
+            Resolution::External(ExternalItem::new(&context.root, name, ""))
+        } else if is_prelude(first) {
+            Resolution::External(ExternalItem::new(&context.root, "std", name))
         } else {
             Resolution::Missing
         }
@@ -384,5 +410,5 @@ struct Search {
     /// How many of them are being followed.
     globs:        usize,
     /// The first other crate a path leads to.
-    external:     Option<String>,
+    external:     Option<ExternalItem>,
 }

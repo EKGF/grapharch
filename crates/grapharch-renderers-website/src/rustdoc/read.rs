@@ -141,6 +141,7 @@ impl Index {
             }
         }
         index.undocumented(plan).await?;
+        index.dependencies(plan).await?;
         index.included(plan).await?;
         index.partial(plan).await?;
         Ok(index)
@@ -226,6 +227,35 @@ impl Index {
             .await?;
         while let Some(row) = rows.next().await? {
             self.partial.insert(node(&row, "root")?.to_string());
+        }
+        Ok(())
+    }
+
+    /// Read where the dependencies of each crate are documented.
+    async fn dependencies(&mut self, plan: &Plan) -> Result<()> {
+        let pattern = plan.source.pattern(
+            &format!(
+                "?root {} ?dependency . ?dependency {} ?name ; {} ?page",
+                term("rustDocumentedDependency"),
+                term("rustDependencyName"),
+                term("rustDependencyDocumentation")
+            ),
+            0,
+        );
+        let mut rows = plan
+            .dataset
+            .select(format!(
+                "SELECT ?root ?name ?page WHERE {{ {pattern} }}"
+            ))
+            .await?;
+        while let Some(row) = rows.next().await? {
+            self.dependencies.insert(
+                (
+                    node(&row, "root")?.to_string(),
+                    literal(&row, "name")?,
+                ),
+                Url::parse(node(&row, "page")?.as_str())?,
+            );
         }
         Ok(())
     }

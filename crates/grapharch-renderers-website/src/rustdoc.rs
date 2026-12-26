@@ -15,27 +15,32 @@ use {
     grapharch_render_engine::model::Plan,
     oxrdf::NamedNode,
     std::collections::{BTreeMap, BTreeSet},
+    url::Url,
 };
 #[derive(Default)]
 pub(super) struct Index {
     // bounded: the entries and bytes of Symbols.
-    names:    grapharch_core::rustdoc::scope::Symbols,
+    names:        grapharch_core::rustdoc::scope::Symbols,
     /// What the comment on each page sees.
-    pages:    BTreeMap<String, Context>,
+    pages:        BTreeMap<String, Context>,
     /// What the comment of each item sees that shares a page.
-    sections: BTreeMap<String, Context>,
+    sections:     BTreeMap<String, Context>,
     /// Where each item is documented.
-    places:   BTreeMap<String, Place>,
+    places:       BTreeMap<String, Place>,
     /// The files that crates include as their documentation.
-    included: BTreeSet<String>, // bounded: the files the collector reads.
-    roots:    Vec<Root>,
+    included:     BTreeSet<String>, // bounded: the files the collector reads.
+    roots:        Vec<Root>,
     /// The scopes that only the tests of a crate have.
-    tests:    BTreeSet<(String, String)>, // bounded: the entries of Symbols.
+    tests:        BTreeSet<(String, String)>, /* bounded: the entries of
+                                               * Symbols. */
     /// The crates of which not every name is known.
-    partial:  BTreeSet<String>, // bounded: collected crate roots.
-    bytes:    usize,
-    count:    usize,
-    imports:  usize,
+    partial:      BTreeSet<String>, // bounded: collected crate roots.
+    /// The documentation of the crates each crate depends on.
+    // bounded: the dependencies the collector states.
+    dependencies: BTreeMap<(String, String), Url>,
+    bytes:        usize,
+    count:        usize,
+    imports:      usize,
 }
 /// The page of an item, and its heading there when it shares the page.
 struct Place {
@@ -205,12 +210,23 @@ impl Index {
                     context.scope
                 ))
             },
-            Ok(Resolution::External(origin)) => {
-                Classification::undocumented(format!(
-                    "{reference} in {} has no page: it belongs to the crate \
-                     {origin}",
-                    context.scope
-                ))
+            Ok(Resolution::External(item)) => {
+                let documentation = self
+                    .dependencies
+                    .get(&(item.root().to_owned(), item.krate().to_owned()));
+                match item.page(documentation) {
+                    Some(page) => {
+                        Classification::new(ReferenceKind::External, page)
+                    },
+                    None => {
+                        Classification::undocumented(format!(
+                            "{reference} in {} has no page: it belongs to the \
+                             crate {}",
+                            context.scope,
+                            item.krate()
+                        ))
+                    },
+                }
             },
             Ok(Resolution::Ambiguous(targets)) => {
                 nearby::ambiguous(reference, &context.scope, &targets)

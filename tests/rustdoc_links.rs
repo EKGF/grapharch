@@ -382,11 +382,11 @@ pub fn open() {}
     assert!(strict.status.success(), "{stderr}");
     let site = output.path().join("build/site");
     let references = fs::read_to_string(site.join("references.nq")).await?;
-    // Four on the home page; the two links of the type and the one of the
+    // Three on the home page; the two links of the type and the one of the
     // function are on their own pages and that of the module.
     assert_eq!(
         references.matches("#UndocumentedItemLink>").count(),
-        10
+        9
     );
     assert!(!references.contains("#BrokenLink>"));
     let graph =

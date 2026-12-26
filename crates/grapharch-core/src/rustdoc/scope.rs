@@ -1,8 +1,9 @@
 //! Bounded lexical Rust names shared by collection and publication resolution.
+mod external;
 mod kinds;
 mod lookup;
 mod nearby;
-pub use nearby::Nearby;
+pub use {external::ExternalItem, nearby::Nearby};
 #[cfg(test)]
 mod tests;
 use {
@@ -49,8 +50,8 @@ pub enum Resolution {
     /// An item of this qualified name that exists without documentation,
     /// because it is not public or a macro or trait implementation makes it.
     Undocumented(String),
-    /// An item of this other crate, which is no part of the repository.
-    External(String),
+    /// An item of another crate, which is no part of the repository.
+    External(ExternalItem),
     /// Both a type and a value of one name, which rustdoc tells apart only by
     /// a disambiguator such as `fn@`.
     Ambiguous(Vec<Target>),
