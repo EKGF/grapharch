@@ -30,7 +30,7 @@ class CandidateWorkflows(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
         self.assertEqual(workflow.count('packaging/ci_candidate.py build'), 1)
         self.assertNotIn('cargo run', workflow)
-        self.assertIn('os: [windows-latest, macos-latest]', workflow)
+        self.assertIn('\'["windows-latest", "macos-latest"]\'', job_block(workflow, 'desktop'))
         self.assertIn('packaging/ci_native_store.py', workflow)
         self.assertIn('GRAPHARCH_CI_GROUP:', workflow)
         self.assertIn("--group docs", workflow)
@@ -72,6 +72,20 @@ class CandidateWorkflows(unittest.TestCase):
         for os in ('windows-latest', 'macos-latest'):
             self.assertIn(f'Platform tests ({os})', REQUIRED_JOBS)
         self.assertFalse({name for name in REQUIRED_JOBS if 'Format, Lint' in name})
+
+    def test_a_pull_request_takes_a_mac_only_after_linux_passed(self):
+        sys.path.insert(0, str(ROOT / 'packaging'))
+        from auto_release import REQUIRED_JOBS
+        workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()
+        self.assertIn("""github.event_name == 'pull_request' && '["windows-latest"]' ||""",
+                      job_block(workflow, 'desktop'))
+        macos = job_block(workflow, 'desktop-macos')
+        self.assertIn('needs: [scope, compile, linux-tests]\n', macos)
+        self.assertIn("if: github.event_name == 'pull_request' && needs.scope.outputs.desktop == 'true'\n",
+                      macos)
+        self.assertNotRegex(macos, r'always\(\)|cancelled\(\)')
+        # On main this job is skipped, and must not pass for the one that ran.
+        self.assertNotIn(re.search(r'\n    name: (.+)', macos).group(1), REQUIRED_JOBS)
 
     def test_linux_source_tests_are_sharded(self):
         workflow = (ROOT / '.github/workflows/rust-ci.yml').read_text()

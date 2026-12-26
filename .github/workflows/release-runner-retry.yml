@@ -18,9 +18,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   retry:
+    # Not by name: GitHub gives a run its run-name there, not its workflow's name.
     if: >-
       github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4 &&
-      (github.event.workflow_run.name == 'Automatic release' || github.event.workflow_run.event == 'push')
+      (startsWith(github.event.workflow_run.path, '.github/workflows/automatic-release.yml') || github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

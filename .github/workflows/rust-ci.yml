@@ -226,11 +226,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # GitHub has few macOS machines, and releases need one too: a pull
+        # request asks for one only after Linux, in desktop-macos.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     # An uncached platform build and its tests finish well inside this.
     timeout-minutes: 45
-    steps:
+    steps: &platform-test
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -248,6 +250,16 @@ jobs:
       - uses: ./.github/actions/setup-fletcher
       - name: Test the native CLI on this platform
         run: python3 -B packaging/ci_platform_tests.py
+  desktop-macos:
+    # Not the name of the job on main: this one is skipped there, and a release
+    # looks for the job that ran by its name.
+    name: Pull request platform tests (macos-latest)
+    # Skipped when a Linux test failed; the run has then failed already.
+    needs: [scope, compile, linux-tests]
+    if: github.event_name == 'pull_request' && needs.scope.outputs.desktop == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps: *platform-test
   pages-deploy:
     needs: [scope, docs]
     if: >-
