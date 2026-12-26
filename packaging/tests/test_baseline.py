@@ -87,6 +87,12 @@ class Trees(unittest.TestCase):
         self.assertEqual(result.derived, [])
         self.assertEqual(result.normalised, {'generator': 1, 'job': 2, 'attempt': 1, 'order': 1})
 
+    def test_the_sources_may_be_at_the_commit_of_one_generator(self):
+        source = f'<a href="https://example.org/blob/{RELEASE.revision}/a.rs">a.rs</a>'
+        result = self.compare({'site/index.html': page(source)},
+                              {'site/index.html': page(source, LOCAL)}, (RELEASE, LOCAL))
+        self.assertEqual(result.changed, [])
+
     def test_an_identifier_without_a_rule_is_a_difference(self):
         result = self.compare({'a.txt': f'session={JOBS[0]}'}, {'a.txt': f'session={JOBS[1]}'})
         self.assertEqual([change['file'] for change in result.changed], ['a.txt'])
@@ -133,6 +139,18 @@ class Trees(unittest.TestCase):
         result = self.compare({'g.nq': copy('aB3dE6', '1')}, {'g.nq': copy('Zz9yX8', '2')})
         self.assertEqual((result.changed, result.derived), ([], ['g.nq']))
         self.assertIn('temporary', result.normalised)
+
+    def test_a_published_copy_may_need_another_number_of_pieces(self):
+        def copy(pieces):
+            artifact = f'<urn:grapharch:published-artifact:{"7" * 64}>'
+            chunks = [f'<urn:grapharch:published-artifact-chunk:{digit * 64}>'
+                      for digit in '123'[:pieces]]
+            return f'{artifact} <{GA}order> "0" <urn:x:g> .\n' + ''.join(
+                f'{artifact} <{GA}chunk> {chunk} <urn:x:g> .\n'
+                f'{chunk} <{GA}order> "{number}" <urn:x:g> .\n'
+                for number, chunk in enumerate(chunks))
+        result = self.compare({'g.nq': copy(3)}, {'g.nq': copy(2)})
+        self.assertEqual((result.changed, result.derived), ([], ['g.nq']))
 
     def test_a_statement_that_moves_to_another_contribution_is_seen(self):
         def two(first, second):

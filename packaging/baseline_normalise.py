@@ -84,10 +84,16 @@ class Generator:
 
 
 class Normaliser:
-    """The rules for the output of one side."""
+    """The rules for the output of one side.
 
-    def __init__(self, generator, jobs=()):
-        self.generator = generator.replacements()
+    The names of the other side's GraphArch are replaced too: a commit that
+    GraphArch was built from may also be the commit of the sources, and then
+    it is in the output of both sides.
+    """
+
+    def __init__(self, generator, jobs=(), other=None):
+        names = generator.replacements() + (other.replacements() if other else [])
+        self.generator = sorted(dict(names).items(), key=lambda name: len(name[0]), reverse=True)
         self.jobs = [job for job in sorted(jobs)]
 
     @staticmethod
