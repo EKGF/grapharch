@@ -135,11 +135,10 @@ async fn rdf12_publication_preserves_modern_metadata_and_document_structure()
         panic!("expected diagnostic preview")
     };
     assert!(
-        publication
-            .manifest
-            .diagnostics
-            .iter()
-            .any(|error| error.reference == "#must-signal-errors")
+        publication.manifest.diagnostics.iter().any(|error| {
+            error.reference == "#must-signal-errors" &&
+                error.message.ends_with("the link leads nowhere")
+        })
     );
     assert_eq!(
         source_revision,
