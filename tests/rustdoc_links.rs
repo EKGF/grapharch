@@ -188,17 +188,19 @@ impl LocalType {
 #[tokio::test]
 async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
 -> Result<()> {
-    for (reference, declarations, reason) in [
+    for (reference, declarations, reason, class) in [
         (
             "Missing",
             "pub struct Present;",
             "unresolved Rustdoc reference Missing",
+            "BrokenLink",
         ),
         (
             "Token",
             "pub enum Token {}\npub fn Token() {}\nimpl Token { pub fn new() \
              -> Self { unimplemented!() } }",
             "ambiguous Rustdoc reference Token",
+            "OutOfScopeItemLink",
         ),
     ] {
         let source = tempfile::tempdir()?;
@@ -223,9 +225,12 @@ async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
                 .arg(output.path().join("strict"))
                 .output()
                 .await?;
-        assert!(
-            !strict.status.success(),
-            "strict build must reject {reference}"
+        // Only a name that nothing has is an error.
+        assert_eq!(
+            strict.status.success(),
+            class != "BrokenLink",
+            "{reference}: {}",
+            String::from_utf8_lossy(&strict.stderr)
         );
         assert!(
             String::from_utf8_lossy(&strict.stderr).contains(reason),
@@ -260,7 +265,7 @@ async fn missing_and_ambiguous_rustdoc_links_follow_the_link_policy()
                 "method breadcrumb must use the observed type owner"
             );
         }
-        assert!(records.contains("BrokenLink"));
+        assert!(records.contains(class));
         assert!(records.contains(reason));
     }
     Ok(())

@@ -1,5 +1,8 @@
 //! Bounded lexical Rust names shared by collection and publication resolution.
+mod kinds;
 mod lookup;
+mod nearby;
+pub use nearby::Nearby;
 #[cfg(test)]
 mod tests;
 use {
@@ -16,6 +19,12 @@ pub struct Symbols {
     undocumented: BTreeSet<(String, String)>,
     /// The crates each crate depends on, as its source names them.
     dependencies: BTreeSet<(String, String)>,
+    /// The modules that include code which is not read.
+    including:    BTreeSet<(String, String)>,
+    /// The path each type alias stands for, as written beside it.
+    aliases:      BTreeMap<(String, String), String>,
+    /// The crate and name of every item, by the last segment of its name.
+    by_last:      BTreeMap<String, BTreeSet<(String, String)>>,
     count:        usize,
     bytes:        usize,
 }
@@ -42,6 +51,9 @@ pub enum Resolution {
     Undocumented(String),
     /// An item of this other crate, which is no part of the repository.
     External(String),
+    /// Both a type and a value of one name, which rustdoc tells apart only by
+    /// a disambiguator such as `fn@`.
+    Ambiguous(Vec<Target>),
     /// Nothing that is known.
     Missing,
 }
@@ -112,6 +124,7 @@ impl Symbols {
     ) -> Result<()> {
         self.row()?;
         self.account(root.len() + name.len() + kind.len() + id.len())?;
+        self.last(&root, &name);
         self.symbols
             .entry((root, name))
             .or_default()
@@ -140,6 +153,34 @@ impl Symbols {
         Ok(())
     }
 
+    /// Note that `name` can be found by its last segment.
+    fn last(&mut self, root: &str, name: &str) {
+        if let Some((_, last)) = name.rsplit_once("::") {
+            self.by_last
+                .entry(last.to_owned())
+                .or_default()
+                .insert((root.to_owned(), name.to_owned()));
+        }
+    }
+
+    /// Note that the module `name` includes code which is not read, so that
+    /// what is not found in it may still exist.
+    pub fn includes(&mut self, root: &str, name: &str) {
+        self.including.insert((root.to_owned(), name.to_owned()));
+    }
+
+    /// Note that the type alias `name` stands for the type at `path`, as
+    /// written in the module of the alias.
+    pub fn alias(&mut self, root: &str, name: &str, path: &str) -> Result<()> {
+        self.row()?;
+        self.account(root.len() + name.len() + path.len())?;
+        self.aliases.insert(
+            (root.to_owned(), name.to_owned()),
+            path.to_owned(),
+        );
+        Ok(())
+    }
+
     /// Note that the crate `root` depends on the crate it calls `name`.
     pub fn dependency(&mut self, root: &str, name: &str) -> Result<()> {
         self.row()?;
@@ -160,6 +201,7 @@ impl Symbols {
         let new = self.undocumented.insert((root.to_owned(), name.to_owned()));
         if new {
             self.bytes += bytes;
+            self.last(root, name);
         }
         new
     }

@@ -114,6 +114,7 @@ impl ReferenceRecorder {
             target:   classification.href.clone(),
             reason:   match &classification.kind {
                 super::ReferenceKind::Broken(reason) |
+                super::ReferenceKind::OutOfScope(reason) |
                 super::ReferenceKind::Undocumented(reason) => {
                     Some(reason.clone())
                 },

@@ -15,26 +15,35 @@ const DERIVED: [(&str, &str); 7] = [
 ];
 
 /// Names beneath one owner in a module.
+#[derive(Default)]
 pub(in crate::rust_source) struct Undocumented {
     /// The type an implementation is for, as written there, or nothing for
     /// the module itself.
-    pub(in crate::rust_source) owner:  Option<String>,
+    pub(in crate::rust_source) owner:    Option<String>,
     /// Paths beneath the owner, such as `Store` and `Store::open`.
-    pub(in crate::rust_source) names:  Vec<String>, /* bounded by the parsed
-                                                     * source file. */
+    pub(in crate::rust_source) names:    Vec<String>, /* bounded by the
+                                                       * parsed source file. */
     /// Public members, undocumented only if their owner is.
-    pub(in crate::rust_source) public: Vec<String>, /* bounded by the parsed
-                                                     * source file. */
+    pub(in crate::rust_source) public:   Vec<String>, /* bounded by the
+                                                       * parsed source file. */
+    /// Items a macro makes, whose members no source shows.
+    pub(in crate::rust_source) made:     BTreeSet<String>, /* bounded by the
+                                                            * parsed source
+                                                            * file. */
+    /// Whether the module includes code from elsewhere, such as what a build
+    /// script writes.
+    pub(in crate::rust_source) included: bool,
+    /// The private type aliases, each with the path it stands for.
+    pub(in crate::rust_source) aliases:  Vec<(String, String)>, /* bounded by
+                                                                 * the parsed
+                                                                 * source
+                                                                 * file. */
 }
 
 impl Undocumented {
     /// The names among `items`, the declarations of one module.
     pub(super) fn read(items: &[Item]) -> Vec<Self> {
-        let mut own = Self {
-            owner:  None,
-            names:  Vec::new(),
-            public: Vec::new(),
-        };
+        let mut own = Self::default();
         let mut all = Vec::new(); // bounded by the parsed source file.
         for item in items {
             match item {
@@ -43,12 +52,15 @@ impl Undocumented {
             }
         }
         all.push(own);
-        all.retain(|one| one.len() > 0);
+        all.retain(|one| one.included || one.len() > 0);
         all
     }
 
     pub(in crate::rust_source) fn len(&self) -> usize {
-        self.names.len() + self.public.len()
+        self.names.len() +
+            self.public.len() +
+            self.made.len() +
+            self.aliases.len()
     }
 
     fn add(&mut self, owner: Option<&syn::Ident>, name: &syn::Ident) {
@@ -72,8 +84,12 @@ impl Undocumented {
             Item::Type(item) => (&item.ident, &item.vis),
             Item::Union(item) => (&item.ident, &item.vis),
             Item::Macro(item) => {
-                if let Some(name) = &item.ident {
-                    self.add(None, name);
+                match &item.ident {
+                    Some(name) => self.add(None, name),
+                    None if item.mac.path.is_ident("include") => {
+                        self.included = true
+                    },
+                    None => macros::made(&item.mac.tokens, &mut self.made),
                 }
                 return
             },
@@ -84,6 +100,11 @@ impl Undocumented {
             self.add(None, name);
         }
         match item {
+            Item::Type(item) if !public => {
+                if let Some(path) = type_path(&item.ty) {
+                    self.aliases.push((name.unraw().to_string(), path));
+                }
+            },
             Item::Enum(item) => {
                 self.derives(name, &item.attrs);
                 if !public {
@@ -141,23 +162,9 @@ impl Undocumented {
     /// The members of `block`; those of a trait are written without a
     /// visibility.
     fn implementation(block: &syn::ItemImpl) -> Option<Self> {
-        let syn::Type::Path(owner) = block.self_ty.as_ref() else {
-            return None
-        };
-        if owner.qself.is_some() {
-            return None
-        }
-        let owner = owner
-            .path
-            .segments
-            .iter()
-            .map(|segment| segment.ident.unraw().to_string())
-            .collect::<Vec<_>>()
-            .join("::"); // bounded by the parsed self type.
         let mut found = Self {
-            owner:  Some(owner),
-            names:  Vec::new(),
-            public: Vec::new(),
+            owner: Some(type_path(&block.self_ty)?),
+            ..Self::default()
         };
         for member in &block.items {
             let (name, visibility) = match member {

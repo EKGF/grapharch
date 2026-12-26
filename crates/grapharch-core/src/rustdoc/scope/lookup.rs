@@ -1,9 +1,9 @@
 //! What a Rust path names in the module where it is written.
 use {
-    super::{Context, Resolution, Symbols, Target},
+    super::{Context, Resolution, Symbols, Target, kinds::Namespace},
     crate::rustdoc::Path,
     anyhow::{Result, bail, ensure},
-    std::collections::{BTreeMap, BTreeSet},
+    std::collections::BTreeSet,
 };
 
 /// The crates every toolchain has.
@@ -93,29 +93,42 @@ impl Symbols {
             &path.kind,
             &mut search,
         )?;
-        let mut found = search.found.into_values();
+        // Which of several alternatives is linked must not depend on the
+        // content of their files, as their identifiers do.
+        search.found.sort_by(|one, other| one.name.cmp(&other.name));
+        let mut found = search.found.into_iter();
         let Some(first) = found.next() else {
             return Ok(match (search.undocumented, search.external) {
                 (Some(name), _) => Resolution::Undocumented(name),
                 (None, Some(name)) => Resolution::External(name),
-                (None, None) => self.crate_or_prelude(&path.name, context),
+                (None, None) => {
+                    match (
+                        self.crate_or_prelude(&path.name, context),
+                        search.included,
+                    ) {
+                        (Resolution::Missing, Some(name)) => {
+                            Resolution::Undocumented(name)
+                        },
+                        (found, _) => found,
+                    }
+                },
             })
         };
-        // Declarations of one name and kind are alternatives for different
+        // In one build a name means one thing among the types, and one among
+        // the values. Several of them are alternatives for different
         // configurations, of which a build has one.
-        let others = found
-            .filter(|other| {
-                (&other.root, &other.name, &other.kind) !=
-                    (&first.root, &first.name, &first.kind)
-            })
-            .count();
-        ensure!(
-            others == 0,
-            "ambiguous Rustdoc reference {reference} in {} ({} observed \
-             targets)",
-            context.scope,
-            others + 1
-        );
+        let space = Namespace::of(&first.kind);
+        if let Some(other) =
+            found.find(|other| Namespace::of(&other.kind) != space)
+        {
+            return Ok(Resolution::Ambiguous(
+                if space == Namespace::Types {
+                    vec![first, other]
+                } else {
+                    vec![other, first]
+                },
+            ))
+        }
         Ok(Resolution::Item(first))
     }
 
@@ -184,46 +197,10 @@ impl Symbols {
             self.symbols.get(&(root.into(), qualified.clone()))
         {
             for symbol in symbols {
-                if kind.as_ref().is_none_or(|kind| {
-                    match kind.as_str() {
-                        "constant" => {
-                            matches!(
-                                symbol.kind.as_str(),
-                                "constant" | "associated constant"
-                            )
-                        },
-                        "module" => {
-                            matches!(
-                                symbol.kind.as_str(),
-                                "module" |
-                                    "library" |
-                                    "binary" |
-                                    "example" |
-                                    "test" |
-                                    "benchmark"
-                            )
-                        },
-                        "function" => {
-                            matches!(
-                                symbol.kind.as_str(),
-                                "function" | "method"
-                            )
-                        },
-                        "type" => {
-                            matches!(
-                                symbol.kind.as_str(),
-                                "struct" |
-                                    "enum" |
-                                    "trait" |
-                                    "union" |
-                                    "type alias" |
-                                    "associated type"
-                            )
-                        },
-                        _ => symbol.kind == *kind,
-                    }
-                }) {
-                    search.found.insert(symbol.id.clone(), Target {
+                if kind.as_ref().is_none_or(|kind| symbol.is_a(kind)) &&
+                    !search.found.iter().any(|known| known.id == symbol.id)
+                {
+                    search.found.push(Target {
                         id:   symbol.id.clone(),
                         name: qualified.clone(),
                         root: root.into(),
@@ -253,6 +230,14 @@ impl Symbols {
             return self.lookup(root, &module, rest, None, kind, search);
         }
 
+        // A member of an alias is one of the type it stands for.
+        if !rest.is_empty() &&
+            let Some(aliased) = self.aliases.get(&(root.into(), module))
+        {
+            let target = format!("{aliased}::{rest}");
+            self.lookup(root, base, &target, None, kind, search)?;
+        }
+
         for alias in [first, "*"] {
             if let Some(paths) =
                 self.imports.get(&(root.into(), base.into(), alias.into()))
@@ -264,7 +249,9 @@ impl Symbols {
                     } else {
                         format!("{imported}::{suffix}")
                     };
+                    search.globs += usize::from(alias == "*");
                     self.lookup(root, base, &target, None, kind, search)?;
+                    search.globs -= usize::from(alias == "*");
                     // The crate compiles, so what it imports by name exists,
                     // even when a macro makes it.
                     if alias == first && rest.is_empty() && search.is_empty() {
@@ -272,6 +259,13 @@ impl Symbols {
                     }
                 }
             }
+        }
+        // Only what is written for this module can be in the code it includes.
+        if search.globs == 0 &&
+            !first.is_empty() &&
+            self.including.contains(&(root.into(), base.into()))
+        {
+            search.included.get_or_insert(format!("{base}::{tail}"));
         }
         // An explicitly named other workspace crate resolves only through its
         // library target.
@@ -352,9 +346,13 @@ struct Search {
     // bounded: 256 lexical expansions and at most 64,000 observed
     // candidates.
     visited:      BTreeSet<(String, String, String)>,
-    found:        BTreeMap<String, Target>,
+    found:        Vec<Target>,
     /// The first match without documentation.
     undocumented: Option<String>,
+    /// Where the first match can be, in code that a module includes.
+    included:     Option<String>,
+    /// The glob imports that are being followed.
+    globs:        usize,
     /// The first other crate a path leads to.
     external:     Option<String>,
 }

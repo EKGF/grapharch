@@ -204,20 +204,66 @@ struct Reported {
     shortlist: super::issue_budget::IssueShortlist<Diagnostic>,
     // bounded: RECOGNIZED digests.
     seen:      std::collections::HashSet<u64>,
+    /// In how many places a page has each link that is an issue.
+    // bounded: RECOGNIZED digests.
+    links: std::collections::HashMap<u64, usize>,
+}
+
+/// The digest by which an issue is recognized when it is found again.
+fn digest(issue: impl std::hash::Hash) -> u64 {
+    use std::hash::{DefaultHasher, Hasher};
+    let mut hasher = DefaultHasher::new();
+    issue.hash(&mut hasher);
+    hasher.finish()
 }
 
 impl Reported {
     /// Whether `issue` is reported for the first time.
     fn first(&mut self, issue: &Diagnostic) -> bool {
-        use std::hash::{DefaultHasher, Hash, Hasher};
-        let mut hasher = DefaultHasher::new();
-        format!("{issue:?}").hash(&mut hasher);
-        let digest = hasher.finish();
+        self.is_new(digest(format!("{issue:?}")))
+    }
+
+    fn is_new(&mut self, digest: u64) -> bool {
         if self.seen.len() < RECOGNIZED {
             self.seen.insert(digest)
         } else {
             !self.seen.contains(&digest)
         }
+    }
+
+    /// What the places of one link on one page have in common.
+    fn link(issue: &Diagnostic) -> u64 {
+        digest((
+            &issue.code,
+            &issue.reference,
+            format!("{:?}", issue.location),
+        ))
+    }
+
+    /// Whether the link that `issue` is about is the first on its page to
+    /// have it. `place` tells the comment that has the link from others.
+    fn first_link(&mut self, issue: &Diagnostic, place: &str) -> bool {
+        let link = Self::link(issue);
+        if !self.is_new(digest((link, place))) {
+            return false
+        }
+        if self.links.len() >= RECOGNIZED && !self.links.contains_key(&link) {
+            return true
+        }
+        let places = self.links.entry(link).or_default();
+        *places += 1;
+        *places == 1
+    }
+
+    /// `issue`, with the number of places when it is about a link in several.
+    fn counted(&self, issue: &Diagnostic) -> Diagnostic {
+        let mut issue = issue.clone();
+        if let Some(places @ 2..) = self.links.get(&Self::link(&issue)) {
+            issue.message.push_str(&format!(
+                " (the same link is in {places} places on this page)"
+            ));
+        }
+        issue
     }
 }
 
@@ -244,6 +290,20 @@ impl IssueLedger {
         Ok(())
     }
 
+    /// Report `issue`, about a link in the comment or text `place` of a page.
+    /// The same link elsewhere on that page is counted with it.
+    pub fn report_link(&self, issue: Diagnostic, place: &str) -> Result<()> {
+        let issue = self.policy.admit(self.severities.apply(issue))?;
+        let mut reported = self
+            .issues
+            .lock()
+            .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?;
+        if reported.first_link(&issue, place) {
+            reported.shortlist.offer(issue.severity, issue);
+        }
+        Ok(())
+    }
+
     /// The issues reported so far, in report order, with a summary of those
     /// beyond the budget.
     pub fn issues(&self) -> Result<Vec<Diagnostic>> {
@@ -252,7 +312,11 @@ impl IssueLedger {
             .lock()
             .map_err(|_| anyhow::anyhow!("issue ledger lock poisoned"))?;
         // bounded: the shortlist and its summary.
-        let mut issues: Vec<_> = reported.shortlist.iter().cloned().collect();
+        let mut issues: Vec<_> = reported
+            .shortlist
+            .iter()
+            .map(|issue| reported.counted(issue))
+            .collect();
         issues.extend(reported.shortlist.summary("website"));
         issues.sort_by(|a, b| {
             b.severity
@@ -361,6 +425,41 @@ mod tests {
             policy.verdict(&issues).summary(None),
             "1,500 quality issue(s), 1,023 of them listed in the report, \
              1,500 at or above error"
+        );
+    }
+
+    #[test]
+    fn a_link_in_several_places_of_a_page_is_one_issue() {
+        let ledger = super::IssueLedger::default();
+        for (page, place) in [
+            ("quay.md", "crane"),
+            ("quay.md", "hook"),
+            // Found again.
+            ("quay.md", "hook"),
+            ("pier.md", "crane"),
+        ] {
+            let issue = Diagnostic::new(
+                Severity::Error,
+                "test-issue",
+                format!("Unknown in {place}"),
+                "Anchor",
+            )
+            .at(crate::diagnostics::SourceLocation::file(page));
+            ledger.report_link(issue, place).unwrap();
+        }
+        let messages: Vec<_> = ledger
+            .issues()
+            .unwrap()
+            .into_iter()
+            .map(|issue| issue.message)
+            .collect();
+        assert_eq!(messages.len(), 2, "{messages:?}");
+        assert!(messages.contains(&"Unknown in crane".to_owned()));
+        assert!(
+            messages.contains(
+                &"Unknown in crane (the same link is in 2 places on this page)"
+                    .to_owned()
+            )
         );
     }
 

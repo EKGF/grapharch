@@ -103,6 +103,25 @@ impl Scan<'_> {
         Ok(false)
     }
 
+    /// Report that there are more names of private items than are kept.
+    pub(super) async fn names_left_out(&mut self) -> Result<()> {
+        let project = self.project.clone();
+        self.report(
+            &project,
+            Diagnostic::new(
+                Severity::Warning,
+                "code-names-incomplete",
+                format!(
+                    "Links in Rust documentation are not all checked: at most \
+                     {} names of items without documentation are kept",
+                    Symbols::UNDOCUMENTED
+                ),
+                project.as_str(),
+            ),
+        )
+        .await
+    }
+
     /// End the scan at `file`, because of a limit.
     pub(super) async fn stop(
         &mut self,

@@ -349,7 +349,7 @@ fn resolve_link(
                     let Some(issue) =
                         classification.issue(value, &page.source)
                 {
-                    catalog.issues.report(issue)?;
+                    catalog.issues.report_link(issue, value)?;
                 }
                 classification
             },

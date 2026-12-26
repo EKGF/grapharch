@@ -103,6 +103,7 @@ impl Collector for RustSource {
             undocumented: Vec::new(),
             unlisted: 0,
             linked: BTreeSet::new(),
+            incomplete: BTreeSet::new(),
             active_root: None,
         };
         let software = RepositoryRecord::software(&self.project);
@@ -152,7 +153,9 @@ struct Scan<'a> {
                                                   * admitted. */
     unlisted:        usize,
     /// The names that source comments link to.
-    linked:          BTreeSet<String>, // bounded: Symbols::UNDOCUMENTED.
+    linked:          BTreeSet<undocumented::LinkedName>, /* bounded: Symbols::UNDOCUMENTED. */
+    /// The crates of which not every name is kept.
+    incomplete:      BTreeSet<String>, // bounded: crate roots.
     active_root:     Option<String>,
 }
 
@@ -292,6 +295,9 @@ impl Scan<'_> {
             self.link(&item.doc);
             self.put(declared, "rustDocComment", text(&item.doc))
                 .await?;
+        }
+        if let Some(path) = &item.alias_of {
+            self.put(declared, "rustAliasOf", text(path)).await?;
         }
         for condition in &item.conditions {
             self.put(declared, "rustCondition", text(condition)).await?;

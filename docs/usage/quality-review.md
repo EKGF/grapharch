@@ -98,5 +98,8 @@ source comment has the link. GraphArch does not publish the names of other
 private items, so when only a Markdown page names one, as in `[Name]`, the name
 stays ordinary text.
 
+A `code-names-incomplete` warning says that a repository has more private names
+than GraphArch keeps. A link to a name that is not known is then no error.
+
 A competing-annotation finding lists at most 128 values with their sources, and
 at most 255 KiB of text, and says so when there are more.
