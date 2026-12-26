@@ -37,7 +37,7 @@ support crate and suite, such as `grapharch-core`,
 `grapharch-collectors-markdown` and `grapharch-renderers-website`. All crates
 share one version and are released together; install the tool with
 `cargo install grapharch --locked`. The
-[code layout](https://ekgf.org/grapharch/other/architecture/#code-layout)
+[code layout](https://ekgf.org/grapharch/architecture/#code-layout)
 lists every crate and the dependencies allowed between them.
 
 ## License

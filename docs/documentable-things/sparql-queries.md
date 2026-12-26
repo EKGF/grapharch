@@ -35,7 +35,7 @@ Compare the [query source](https://github.com/EKGF/grapharch/blob/main/examples/
 and [publication definitions](https://github.com/EKGF/grapharch/blob/main/examples/mixed-sources/project.ttl)
 with **Example query** in the
 [generated guide](https://ekgf.org/grapharch/showcases/artifacts/mixed/website/index.html)
-and [review PDF](https://ekgf.org/grapharch/showcases/artifacts/mixed/review/document.pdf).
+and [review PDF](https://ekgf.org/grapharch/showcases/artifacts/mixed/review/example-spec-mixed-sources.pdf).
 
 ## Supporting collector and recognition
 

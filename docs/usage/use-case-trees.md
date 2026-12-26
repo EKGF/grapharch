@@ -35,7 +35,7 @@ shows these distinct relationships and a neighborhood diagram for each case.
 
 Compare the [complete source](https://github.com/EKGF/grapharch/blob/main/examples/use-cases/use-cases.ttl)
 with the [generated use-case guide](https://ekgf.org/grapharch/showcases/artifacts/use-cases/website/index.html)
-and [PDF](https://ekgf.org/grapharch/showcases/artifacts/use-cases/review/document.pdf).
+and [PDF](https://ekgf.org/grapharch/showcases/artifacts/use-cases/review/example-spec-use-cases.pdf).
 Open **Customer overview** and follow its ownership and reuse links.
 
 ## Use cases as website pages
