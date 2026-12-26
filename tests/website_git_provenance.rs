@@ -116,7 +116,8 @@ async fn website_collection_pins_enclosing_git_repository_and_recent_committers(
         "source SHA survives export/restore and clone deletion"
     );
     assert!(
-        provenance.contains("https://github.com/example/documentation.git")
+        provenance.contains("https://github.com/example/documentation") &&
+            !provenance.contains("example/documentation.git")
     );
     assert!(
         provenance.contains("Site Committer") &&
