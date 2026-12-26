@@ -29,6 +29,9 @@ pub(super) struct PublishedTarget {
     // bounded: the declared targets.
     hosted: Vec<DeclaredTarget>,
     publication:          Box<Publication>,
+    /// Where the build wrote its quality-issues report. A preview moves the
+    /// file before it prints the path.
+    report:               Option<PathBuf>,
     // bounded: each specification publication's issue budget.
     specification_issues: Vec<Diagnostic>,
 }
@@ -41,6 +44,7 @@ impl PublishedTarget {
         Self {
             target: None,
             hosted: Vec::new(),
+            report: publication.quality_report(),
             publication,
             specification_issues,
         }
@@ -54,6 +58,7 @@ impl PublishedTarget {
         Self {
             target: Some(target),
             hosted,
+            report: publication.quality_report(),
             publication,
             specification_issues: Vec::new(),
         }
@@ -182,10 +187,7 @@ impl BuiltSite {
         }
         let verdict = policy.verdict(&issues);
         let report = |published: &PublishedTarget| {
-            published
-                .publication
-                .quality_report()
-                .map(|path| place(&path))
+            published.report.as_deref().map(&place)
         };
         let single = match self.published.as_slice() {
             [published] => report(published),

@@ -383,7 +383,7 @@ async fn images_that_cannot_be_published_leave_their_alternative_text()
         "source/guide/drawing.svg",
         "<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>",
     );
-    let result = build(root.path(), &[]).await?;
+    let result = build(root.path(), &["--verbose"]).await?;
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(result.status.success(), "{stderr}");
     let page = std::fs::read_to_string(
