@@ -1150,7 +1150,7 @@ ga:copySourcePath a owl:DatatypeProperty ;
 ga:movedRoute a owl:DatatypeProperty ;
     rdfs:label "Moved website route"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The route at which a website publishes a page or file that it makes, when an authored page has the route of its own."@en ;
+    skos:definition "The route at which a website publishes a page or file that it makes, such as the overview of a chapter or the PDF, when an authored page has the route of its own."@en ;
     dct:description "The route at which a website publishes a page or file that it makes, such as the overview of a chapter or the PDF, when an authored page has the route of its own."@en ;
     rdfs:domain rdfs:Resource ;
     rdfs:range xsd:string .

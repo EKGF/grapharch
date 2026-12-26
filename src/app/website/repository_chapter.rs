@@ -29,13 +29,9 @@ impl RepositoryChapter {
     }
 
     fn address(self, topic: Topic) -> String {
-        let folder = match self.0 {
-            1 => "repository/".to_owned(),
-            number => format!("repository-{number}/"),
-        };
-        match topic {
-            Topic::Overview => folder,
-            topic => format!("{folder}{}/", topic.slug()),
+        match self.0 {
+            1 => topic.usual_address(),
+            number => topic.address(&format!("repository-{number}/")),
         }
     }
 
@@ -46,7 +42,7 @@ impl RepositoryChapter {
         Topic::EVERY
             .into_iter()
             .flat_map(|topic| {
-                PlacedAddress::new(Self(1).address(topic), self.address(topic))
+                PlacedAddress::new(topic.usual_address(), self.address(topic))
                     .quads(&topic.report(target))
             })
             .collect()

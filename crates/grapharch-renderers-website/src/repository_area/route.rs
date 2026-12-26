@@ -1,7 +1,7 @@
 //! The addresses of the Repository chapter, as the website placed them.
 use {
     crate::catalog::Catalog,
-    anyhow::{Context, Result},
+    anyhow::Result,
     grapharch_core::{placed_address::PlacedAddress, repository::topic::Topic},
     grapharch_render_engine::model::Plan,
     std::collections::BTreeMap,
@@ -15,20 +15,19 @@ pub(crate) struct RepositoryRoute {
 }
 
 impl RepositoryRoute {
+    /// The recorded addresses. A target that is planned from a stored graph
+    /// may have none, because no build placed its pages: its chapter is then
+    /// at the usual addresses.
     pub(crate) async fn read(plan: &Plan) -> Result<Self> {
         let mut pages = BTreeMap::new(); // bounded: eight topics.
         for topic in Topic::EVERY {
             let subject = topic.report(&plan.target);
             let address = PlacedAddress::read(&plan.source, &subject)
                 .await?
-                .with_context(|| {
-                    format!(
-                        "{} has no address for the page {:?} of its \
-                         Repository chapter",
-                        plan.target,
-                        topic.title()
-                    )
-                })?;
+                .unwrap_or_else(|| {
+                    let usual = topic.usual_address();
+                    PlacedAddress::new(usual.clone(), usual)
+                });
             pages.insert(topic, address);
         }
         Ok(Self { pages })

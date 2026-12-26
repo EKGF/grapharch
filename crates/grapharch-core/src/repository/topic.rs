@@ -42,6 +42,18 @@ impl Topic {
         ])
     }
 
+    /// The address of this topic's page in the chapter's `folder`, such as
+    /// `repository/`.
+    pub fn address(self, folder: &str) -> String {
+        match self {
+            Self::Overview => folder.to_owned(),
+            topic => format!("{folder}{}/", topic.slug()),
+        }
+    }
+
+    /// The address without an authored page that has one of the chapter's.
+    pub fn usual_address(self) -> String { self.address("repository/") }
+
     pub fn slug(self) -> &'static str {
         match self {
             Self::Releases => "releases",
