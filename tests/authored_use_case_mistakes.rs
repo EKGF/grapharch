@@ -184,7 +184,12 @@ async fn several_parents_and_two_files_for_one_case_are_left_out() -> Result<()>
         "is-part-of: ['/customer', '/customer/identity']",
     )?;
     project.case("twice", "Twice", "is-part-of: []")?;
-    project.case("twice/index", "Twice again", "is-part-of: []")?;
+    // Two pages with one address stop any website, so this has its own.
+    project.case(
+        "twice/index",
+        "Twice again",
+        "is-part-of: []\npermalink: /twice-again/",
+    )?;
     let site = project.published().await?;
     site.shows_the_valid_cases();
     let torn = site.case("torn");
@@ -195,7 +200,33 @@ async fn several_parents_and_two_files_for_one_case_are_left_out() -> Result<()>
         "one ownership parent",
         "cases/twice.md",
         "cases/twice/index.md",
-        "duplicate authored use-case identity",
+        "use case /twice is also described by cases/twice/index.md",
+        "use case /twice is also described by cases/twice.md",
+    ]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_use_case_whose_page_cannot_be_published_is_named_without_a_link()
+-> Result<()> {
+    let project = Project::new()?;
+    // The use case is valid, but the website has no such address.
+    project.case(
+        "hidden",
+        "Hidden",
+        "is-part-of: []\npermalink: ../hidden/",
+    )?;
+    project.case("part", "Part", "is-part-of: ['/hidden']")?;
+    let site = project.published().await?;
+    site.shows_the_valid_cases();
+    assert!(!site.root.join("cases/hidden").exists());
+    let part = site.case("part");
+    assert!(part.contains("Hidden"));
+    assert!(!part.contains("hidden/"));
+    site.reports(&[
+        "use-case-without-page",
+        "cases/hidden.md",
+        "collection-failed",
     ]);
     Ok(())
 }

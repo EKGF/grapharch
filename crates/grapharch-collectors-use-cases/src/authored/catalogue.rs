@@ -85,12 +85,19 @@ impl Catalogue {
                     .map(|path| files.file(path).name().to_owned())
                     .collect(); // bounded: the files of one identity.
                 for name in &names {
+                    // The issues of the files differ, as each names the
+                    // others.
+                    let others: Vec<_> = names
+                        .iter()
+                        .filter(|other| *other != name)
+                        .map(String::as_str)
+                        .collect(); // bounded: as above.
                     catalogue.left_out.push(LeftOut {
                         processor: owner(&id),
                         source:    name.clone(),
                         cause:     anyhow!(
-                            "duplicate authored use-case identity {id}: {}",
-                            names.join(", ")
+                            "use case /{id} is also described by {}",
+                            others.join(", ")
                         ),
                     });
                 }

@@ -571,7 +571,9 @@ file and the reason; `--strict` still fails:
 - A page that is not a valid use case, for example without a title or summary,
   with several ownership parents, or with the same identity as another file,
   gets no relationships and no other page relates to it. Its own text remains
-  an ordinary page of the website when it can be read.
+  an ordinary page of the website when it can be read. Two files with the same
+  website address, such as `a.md` and `a/index.md` without a `permalink`, still
+  stop publication, as on any website.
 - A relation to a use case that is missing or left out is not shown. The page
   that states it is.
 - Of an ownership cycle, one use case is shown without its parent.
