@@ -2,7 +2,7 @@
 //! `ga:PublishedSpecification` per specification, or per top-level page of
 //! a paginated family edition, each with its current-commit edition.
 use {
-    super::{placement::PlacedBuild, version::EditionLabel},
+    super::{placement::PlacedBuild, revision::EditionLabel},
     anyhow::Result,
     async_trait::async_trait,
     grapharch_core::{

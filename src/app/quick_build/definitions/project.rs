@@ -1,6 +1,6 @@
 //! The projects and targets a selected definitions file declares.
 use {
-    super::detect::DefinitionFile,
+    super::{detect::DefinitionFile, revision::ContentRevision},
     anyhow::{Result, bail, ensure},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
@@ -33,6 +33,9 @@ pub(in crate::app::quick_build) struct DefinedTarget {
     /// Targets this one declares it contains (`ga:containsTarget`).
     // bounded: MAX_TARGETS.
     pub(in crate::app::quick_build) contains: Vec<NamedNode>,
+    /// Its own `ga:contentRevision`s, which replace the project's.
+    // bounded: the capped revisions of one resource.
+    revisions: Vec<ContentRevision>,
 }
 
 /// How a defined project's content is collected.
@@ -61,6 +64,9 @@ pub(in crate::app::quick_build) struct DefinedProject {
     pub(in crate::app::quick_build) sources: Vec<String>,
     // bounded: MAX_TARGETS, in IRI order.
     pub(in crate::app::quick_build) targets:     Vec<DefinedTarget>,
+    /// The `ga:contentRevision`s of every target without its own.
+    // bounded: the capped revisions of one resource.
+    revisions: Vec<ContentRevision>,
 }
 
 impl DefinedProject {
@@ -176,6 +182,26 @@ impl DefinedProject {
             );
             sources.push(path.value().to_owned());
         }
+        let revisions = ContentRevision::read_all(view, iri).await?;
+        // A website is built from the current commit only.
+        if let Some(website) = targets.iter().find(|target| {
+            target.renderer == Renderer::Website && !target.revisions.is_empty()
+        }) {
+            bail!(
+                "{} is a website target, which publishes the current commit; \
+                 state ga:contentRevision on a specification target or on its \
+                 project",
+                website.iri
+            )
+        }
+        ensure!(
+            revisions.is_empty() ||
+                targets
+                    .iter()
+                    .any(|target| target.renderer != Renderer::Website),
+            "{iri} has ga:contentRevision and no specification target to \
+             publish from it"
+        );
         Ok(Self {
             sources,
             iri: iri.clone(),
@@ -185,7 +211,65 @@ impl DefinedProject {
             slug,
             pipeline,
             targets,
+            revisions,
         })
+    }
+
+    /// The revisions that `target` publishes; none for the current commit.
+    fn revisions_of<'a>(
+        &'a self,
+        target: &'a DefinedTarget,
+    ) -> &'a [ContentRevision] {
+        if target.revisions.is_empty() {
+            &self.revisions
+        } else {
+            &target.revisions
+        }
+    }
+
+    /// Every content revision of the project's specifications, in the order
+    /// of their version cards; empty when they are built from the current
+    /// commit.
+    // bounded: the targets and their capped revisions.
+    pub(super) fn content_revisions(&self) -> Result<Vec<&ContentRevision>> {
+        let mut revisions: Vec<&ContentRevision> = Vec::new();
+        for target in self.specifications() {
+            for revision in self.revisions_of(target) {
+                if !revisions.contains(&revision) {
+                    revisions.push(revision);
+                }
+            }
+        }
+        if !revisions.is_empty() &&
+            let Some(target) = self
+                .specifications()
+                .find(|target| self.revisions_of(target).is_empty())
+        {
+            bail!(
+                "{} has no ga:contentRevision and other targets of {} have; \
+                 state the revisions on the project, or on each target",
+                target.iri,
+                self.iri
+            )
+        }
+        Ok(revisions)
+    }
+
+    /// The project as `revision` publishes it: `controlling`, the project of
+    /// the revision's own definitions when it names them, without the
+    /// targets that this one publishes from other revisions only.
+    pub(super) fn at(
+        &self,
+        revision: &ContentRevision,
+        mut controlling: Self,
+    ) -> Self {
+        controlling.targets.retain(|target| {
+            self.specifications().all(|declared| {
+                declared.iri != target.iri ||
+                    self.revisions_of(declared).contains(revision)
+            })
+        });
+        controlling
     }
 
     /// Targets whose output is a rendered specification or its PDF, rather
@@ -276,6 +360,7 @@ impl DefinedTarget {
             slug,
             address,
             contains,
+            revisions: ContentRevision::read_all(view, iri).await?,
         })
     }
 }

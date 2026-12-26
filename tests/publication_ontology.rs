@@ -231,6 +231,8 @@ async fn implementation_terms_are_declared_in_the_public_vocabulary()
                 .as_str()
                 .to_owned()
         })
+        // Named only to say what replaced it.
+        .filter(|name| name != "specificationVersion")
         .collect();
     let store = ontology().await?;
     let mut missing = Vec::new();

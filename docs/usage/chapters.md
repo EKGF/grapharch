@@ -713,23 +713,27 @@ The facts behind them are RDF in the documentation graph: each
 
 ### Versions
 
-By default a specification has one edition, the current commit. Building
-other branches is an explicit, advanced option: declare each version on the
-site overlay, with the Git reference that supplies its content and the
-definitions, at the current commit, that control its build.
+By default a specification has one edition, the current commit. To publish
+versions, name the branches or tags on its project with `ga:contentRevision`:
 
 ```turtle
-<urn:example:overlay> a ga:SiteOverlay ;
-    ga:definitions "publication/definitions/develop.ttl" ;
-    ga:specificationVersion <urn:example:v1>, <urn:example:develop> .
-<urn:example:v1> a ga:SpecificationVersion ;
-    dct:title "1.0" ; ga:gitRef "main" ; ga:order 1 ;
+<urn:example:project> ga:contentRevision "main", "develop" .
+```
+
+They apply to every target of the project. Revisions on a target replace those
+of the project. Each version is built from the definitions at the current
+commit, and its card shows the reference as its title. Say more only where that
+does not fit:
+
+```turtle
+<urn:example:project> ga:contentRevision "develop", <urn:example:v1> .
+<urn:example:v1> a ga:ContentRevision ;
+    ga:gitRef "main" ; dct:title "1.0" ; ga:order 1 ;
     ga:definitions "publication/definitions/main.ttl" ;
     ga:publicationStatus "Frozen" ; ga:iconName "archive" ; ga:iconTone "accent" .
-<urn:example:develop> a ga:SpecificationVersion ;
-    dct:title "Develop (latest)" ; ga:gitRef "develop" ; ga:order 2 ;
-    ga:definitions "publication/definitions/develop.ttl" .
 ```
+
+`ga:definitions` names another file that controls the build of this version.
 
 Each version is one edition, published at `/spec/<slug>/<ref>/`. The
 reference is a branch, a tag, a commit or an `origin/` remote branch. One that

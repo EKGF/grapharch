@@ -14,7 +14,8 @@ use {
 };
 
 /// Classes whose instances are publication definitions.
-const CLASSES: [&str; 17] = [
+const CLASSES: [&str; 18] = [
+    "ContentRevision",
     "Project",
     "Target",
     "Profile",
@@ -55,7 +56,8 @@ const DECLARED: [&str; 15] = [
 
 /// Predicates that only publication definitions assert. Collector output such
 /// as fragments, topics, references and assets uses none of them.
-const PREDICATES: [&str; 68] = [
+const PREDICATES: [&str; 69] = [
+    "contentRevision",
     "target",
     "scope",
     "profile",
@@ -233,7 +235,7 @@ mod tests {
         {
             let QueryResults::Boolean(declared) = oxigraph::sparql::SparqlEvaluator::new()
                 .parse_query(&format!(
-                    "ASK {{ <https://ekgf.org/ontology/grapharch#{name}> a ?kind . VALUES ?kind {{ <http://www.w3.org/2002/07/owl#Class> <http://www.w3.org/2002/07/owl#ObjectProperty> <http://www.w3.org/2002/07/owl#DatatypeProperty> }} }}"
+                    "ASK {{ <https://ekgf.org/ontology/grapharch#{name}> a ?kind . VALUES ?kind {{ <http://www.w3.org/2002/07/owl#Class> <http://www.w3.org/2002/07/owl#ObjectProperty> <http://www.w3.org/2002/07/owl#DatatypeProperty> <http://www.w3.org/2002/07/owl#AnnotationProperty> }} }}"
                 ))?
                 .on_store(&store)
                 .execute()?

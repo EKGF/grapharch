@@ -288,6 +288,14 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
         ),
         "{draft}"
     );
+    assert_eq!(
+        texts(
+            &page(&site, "spec/finance/main"),
+            ".site-bar-version option"
+        ),
+        ["1.0", "Draft"],
+        "the switcher has the order of the version cards"
+    );
     assert!(
         draft.contains("selected>Draft</option>"),
         "{draft}"
@@ -299,17 +307,114 @@ async fn configured_versions_are_listed_as_version_cards() -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn versions_that_share_an_address_fail_the_build() -> Result<()> {
+/// Commit the specs-versions fixture, tagged `v1`, with the revisions of its
+/// draft definitions replaced by `revisions`.
+async fn revisions(
+    revisions: &str,
+) -> Result<(tempfile::TempDir, std::path::PathBuf)> {
     let (root, source) = prepare("specs-versions")?;
-    let definitions = source.join(".grapharch/project.ttl");
-    let declared = std::fs::read_to_string(&definitions)?
-        .replace("ga:gitRef \"v1\"", "ga:gitRef \"v1.0\"")
-        .replace("ga:gitRef \"main\"", "ga:gitRef \"v10\"");
-    std::fs::write(&definitions, declared)?;
+    let definitions = source.join("publication/draft.ttl");
+    let declared = std::fs::read_to_string(&definitions)?;
+    let (kept, _) = declared
+        .split_once("<urn:test:spec> ga:contentRevision")
+        .expect("the fixture declares its revisions");
+    std::fs::write(&definitions, format!("{kept}{revisions}\n"))?;
     git(&source, &["init", "-q", "-b", "main"]).await?;
     git(&source, &["add", "."]).await?;
     git(&source, &["commit", "-q", "-m", "release"]).await?;
+    git(&source, &["tag", "v1"]).await?;
+    Ok((root, source))
+}
+
+#[tokio::test]
+async fn a_plain_reference_is_a_version_with_its_name() -> Result<()> {
+    let (root, source) =
+        revisions("<urn:test:spec> ga:contentRevision \"v1\", \"main\" .")
+            .await?;
+    let built = site_fixture::build_prepared(root, source).await?;
+    let site = built.site();
+    assert_eq!(texts(&page(&site, "spec"), "main h3"), [
+        "main", "v1"
+    ]);
+    for version in ["v1", "main"] {
+        assert!(
+            site.join(format!("spec/finance/{version}/index.html"))
+                .is_file(),
+            "{version}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_revisions_of_a_target_replace_those_of_its_project() -> Result<()>
+{
+    let (root, source) = revisions(
+        "<urn:test:spec> ga:contentRevision \"main\" \
+         .\n<urn:test:spec:specification> ga:contentRevision \"v1\" .",
+    )
+    .await?;
+    let built = site_fixture::build_prepared(root, source).await?;
+    let specification = built.site().join("spec/finance");
+    assert!(specification.join("v1/index.html").is_file());
+    assert!(!specification.join("main").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn revisions_that_nothing_publishes_fail_the_build() -> Result<()> {
+    for owner in ["site", "site:website"] {
+        let (root, source) = prepare("specs-versions")?;
+        let definitions = source.join("site/site.ttl");
+        let declared = std::fs::read_to_string(&definitions)?;
+        std::fs::write(
+            &definitions,
+            format!(
+                "{declared}<urn:test:{owner}> ga:contentRevision \"v1\" .\n"
+            ),
+        )?;
+        let error = site_fixture::build_prepared(root, source)
+            .await
+            .err()
+            .expect("a website has one edition");
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("ga:contentRevision"),
+            "{message}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_overlay_with_the_retired_term_names_the_new_one() -> Result<()> {
+    let (root, source) = prepare("specs-versions")?;
+    let overlay = source.join(".grapharch/project.ttl");
+    let declared = std::fs::read_to_string(&overlay)?;
+    std::fs::write(
+        &overlay,
+        format!(
+            "{declared}<urn:test:overlay> ga:specificationVersion \
+             <urn:test:release> .\n"
+        ),
+    )?;
+    let error = site_fixture::build_prepared(root, source)
+        .await
+        .err()
+        .expect("the versions would be lost");
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("ga:contentRevision replaces"),
+        "{message}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn versions_that_share_an_address_fail_the_build() -> Result<()> {
+    let (root, source) =
+        revisions("<urn:test:spec> ga:contentRevision \"v1.0\", \"v10\" .")
+            .await?;
     git(&source, &["branch", "v1.0"]).await?;
     git(&source, &["branch", "v10"]).await?;
     let error = site_fixture::build_prepared(root, source)
@@ -417,11 +522,12 @@ async fn a_removed_version_leaves_the_output() -> Result<()> {
     for path in removed {
         assert!(output.join("site").join(path).exists(), "{path}");
     }
-    let overlay = source.join(".grapharch/project.ttl");
-    let declared = std::fs::read_to_string(&overlay)?;
+    let definitions = source.join("publication/draft.ttl");
+    let declared = std::fs::read_to_string(&definitions)?;
     let without = declared.replace("<urn:test:release>, ", "");
     assert_ne!(declared, without);
-    std::fs::write(&overlay, without)?;
+    std::fs::write(&definitions, without)?;
+    git(&source, &["commit", "-q", "-am", "one version"]).await?;
     let result = build_into(&source, &output).await?;
     assert!(
         result.status.success(),

@@ -339,9 +339,6 @@ impl BuildRequest {
             overlay
                 .as_ref()
                 .map_or(&[][..], overlay::SiteOverlay::definitions),
-            overlay
-                .as_ref()
-                .map_or(&[][..], overlay::SiteOverlay::versions),
             facts.name().as_deref(),
             edition,
             network,

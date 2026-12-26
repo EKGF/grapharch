@@ -39,3 +39,9 @@
 <urn:test:spec:placement:status> a ga:Placement ; ga:component <urn:test:spec:component:status> ;
     ga:sectionKind "status" ; ga:sectionRole "status" ; ga:order 1 .
 <urn:test:spec:profile> ga:placement <urn:test:spec:placement:abstract>, <urn:test:spec:placement:status> .
+<urn:test:spec> ga:contentRevision <urn:test:release>, <urn:test:draft> .
+<urn:test:release> a ga:ContentRevision ; dct:title "1.0" ; ga:order 1 ;
+    ga:gitRef "v1" ; ga:definitions "publication/release.ttl" ;
+    ga:publicationStatus "Frozen" ; ga:iconName "archive" ; ga:iconTone "accent" .
+<urn:test:draft> a ga:ContentRevision ; dct:title "Draft" ; ga:order 2 ;
+    ga:gitRef "main" .
