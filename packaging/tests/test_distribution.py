@@ -50,6 +50,23 @@ class DistributionTests(unittest.TestCase):
             self.assertEqual(metadata['name'], '@ekgf/grapharch')
             self.assertEqual(metadata['bin'], {'grapharch': 'bin/grapharch.cjs'})
 
+    def test_the_packed_file_is_read_from_the_output_of_npm_11_and_12(self):
+        from distribute import packed_filename
+        name = 'example-tool-1.2.3.tgz'
+        record = {'id': '@example/tool@1.2.3', 'name': '@example/tool', 'version': '1.2.3', 'filename': name}
+        for output in ([record], {'@example/tool': record}):
+            self.assertEqual(packed_filename(json.dumps(output)), name)
+
+    def test_other_output_of_npm_pack_is_refused(self):
+        from distribute import packed_filename
+        record = {'name': '@example/tool', 'filename': 'example-tool-1.2.3.tgz'}
+        outside = dict(record, filename='../example-tool-1.2.3.tgz')
+        for output in ([], {}, [record, record], {'a': record, 'b': record}, [outside], {'a': outside},
+                       [{'name': 'x'}], {'filename': 'x.tgz'}, ['x.tgz'], 'x.tgz', 1, None,
+                       {'error': {'code': 'E404', 'summary': 'x'}}):
+            with self.subTest(output=output), self.assertRaisesRegex(ValueError, 'npm'):
+                packed_filename(json.dumps(output))
+
     def test_homebrew_formula_rejects_intel_macs(self):
         from unittest.mock import patch
         import distribute

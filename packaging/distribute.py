@@ -442,6 +442,22 @@ def npm_command() -> list[str]:
     return [node, str(script)]
 
 
+def packed_filename(output: str) -> str:
+    """The one file that `npm pack --json` reports to have written.
+
+    npm 11 prints a list of packages, npm 12 an object with a member per package.
+    """
+    records = json.loads(output)
+    if isinstance(records, dict):
+        records = list(records.values())
+    if not isinstance(records, list) or len(records) != 1:
+        raise ValueError("npm pack must produce one artifact")
+    name = records[0].get("filename") if isinstance(records[0], dict) else None
+    if not isinstance(name, str) or not name or Path(name).name != name:
+        raise ValueError("invalid npm package filename")
+    return name
+
+
 def pack_npm(output: Path, target: str | None) -> None:
     if target:
         item = platform(target)
@@ -463,12 +479,7 @@ def pack_npm(output: Path, target: str | None) -> None:
         capture_output=True,
         text=True,
     )
-    records = json.loads(result.stdout)
-    if len(records) != 1:
-        raise ValueError("npm pack must produce one artifact")
-    name = records[0]["filename"]
-    if Path(name).name != name:
-        raise ValueError("invalid npm package filename")
+    name = packed_filename(result.stdout)
     if target:
         path = output / f"grapharch-{target}.json"
         manifest = json.loads(path.read_text(encoding="utf-8"))
