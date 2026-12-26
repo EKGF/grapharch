@@ -29,7 +29,7 @@ and PDF from the collected graph.
 
 Compare the [complete N-Triples input snapshot](https://github.com/EKGF/grapharch/blob/main/examples/w3c-rdf12-n-triples/source.html)
 with the [generated specification](https://ekgf.org/grapharch/showcases/artifacts/rdf12/specification/index.html)
-and [PDF](https://ekgf.org/grapharch/showcases/artifacts/rdf12/specification/document.pdf).
+and [PDF](https://ekgf.org/grapharch/showcases/artifacts/rdf12/specification/w3c-spec-rdf12-n-triples.pdf).
 Look at **Introduction** and the numbered examples in **N-Triples Language**.
 
 ## Supporting collectors
