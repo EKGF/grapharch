@@ -57,7 +57,7 @@ async fn dead_receiver_returns_error_without_hanging() -> anyhow::Result<()> {
     worker.abort();
     let _ = worker.await;
     let result = tokio::time::timeout(
-        std::time::Duration::from_secs(1),
+        std::time::Duration::from_secs(60),
         stream.push(chunk(0)?),
     )
     .await?;

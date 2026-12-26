@@ -77,6 +77,8 @@ pub struct Dataset {
     /// SELECTs issued, for tests that bound a stage's query count.
     #[cfg(any(test, feature = "select-counter"))]
     pub select_calls: Arc<std::sync::atomic::AtomicUsize>,
+    #[cfg(any(test, feature = "query-work"))]
+    query_log:        query_work::QueryLog,
 }
 
 impl Dataset {
@@ -93,6 +95,8 @@ impl Dataset {
     /// Create an in-memory dataset.
     pub fn memory() -> Result<Self> {
         Ok(Self {
+            #[cfg(any(test, feature = "query-work"))]
+            query_log: query_work::QueryLog::default(),
             #[cfg(any(test, feature = "select-counter"))]
             select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             store: Arc::new(BackendStore::memory()?),
@@ -109,6 +113,8 @@ impl Dataset {
     /// executor.
     pub async fn open(path: PathBuf) -> Result<Self> {
         Ok(Self {
+            #[cfg(any(test, feature = "query-work"))]
+            query_log: query_work::QueryLog::default(),
             #[cfg(any(test, feature = "select-counter"))]
             select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             coordination: Arc::new(Mutex::new(())),
@@ -140,6 +146,8 @@ impl Dataset {
             visibility: lookup::Visibility::default(),
             settled: settled::Settled::default(),
             network: crate::network::Network::offline(),
+            #[cfg(any(test, feature = "query-work"))]
+            query_log: query_work::QueryLog::default(),
             #[cfg(any(test, feature = "select-counter"))]
             select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         })

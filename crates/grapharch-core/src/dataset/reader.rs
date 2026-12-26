@@ -161,6 +161,8 @@ impl Dataset {
             query.len() <= 64 * 1024,
             "query exceeds byte limit"
         );
+        #[cfg(any(test, feature = "query-work"))]
+        self.query_log.note(&query);
         tracing::trace!(%query, "executing SPARQL SELECT");
         let store = self.store.clone();
         let (sender, receiver) = mpsc::channel(2);

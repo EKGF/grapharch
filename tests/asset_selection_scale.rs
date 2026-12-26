@@ -9,7 +9,7 @@ use {
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
     oxrdf::NamedNode,
-    std::{collections::BTreeSet, sync::Arc, time::Instant},
+    std::{collections::BTreeSet, sync::Arc},
 };
 
 #[tokio::test]
@@ -80,7 +80,6 @@ ex:hidden-asset a ga:BinaryAsset ; ga:format "image/png" .
     let revision = Assembler::new(dataset.clone())
         .assemble("urn:specification:project")
         .await?;
-    let started = Instant::now();
     let plan = TargetPlanner::new(dataset.clone(), revision)
         .resolve(
             "urn:specification:project",
@@ -88,8 +87,6 @@ ex:hidden-asset a ga:BinaryAsset ; ga:format "image/png" .
             &writer,
         )
         .await?;
-    let elapsed = started.elapsed();
-    eprintln!("asset-selection scale fixture: {elapsed:?}");
     let pattern = Dataset::logical_pattern(
         &plan.snapshot,
         &format!(
@@ -122,9 +119,10 @@ ex:hidden-asset a ga:BinaryAsset ; ga:format "image/png" .
     Ok(())
 }
 
-#[tokio::test]
-async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
--> Result<()> {
+/// The solutions that planning a target without assets produces, beside
+/// `contributions` RDF files that each describe an asset of no selected
+/// subject.
+async fn empty_selection_work(contributions: usize) -> Result<u64> {
     let source = tempfile::tempdir()?;
     let definitions = source.path().join("project.ttl");
     async_fs_io::write_bytes(
@@ -140,10 +138,7 @@ async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
         "urn:empty-assets:definitions",
         definitions,
     )?)];
-    // bounded: 355 tiny RDF contributions match a real documentation build's
-    // source-head count. BinaryAsset is present as a schema resource, but no
-    // selected subject owns an asset.
-    for contribution in 0..355 {
+    for contribution in 0..contributions {
         let path = source.path().join(format!("dependency-{contribution}.ttl"));
         async_fs_io::write_bytes(&path, (format!("<urn:property:{contribution}> <http://www.w3.org/2000/01/rdf-schema#range> <https://ekgf.org/ontology/grapharch#BinaryAsset> .\n<urn:unselected:{contribution}> a <https://ekgf.org/ontology/grapharch#BinaryAsset> ; <https://ekgf.org/ontology/grapharch#format> \"image/png\" .\n")).as_ref()).await?;
         work.push(Arc::new(RdfFile::new(
@@ -156,7 +151,7 @@ async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
     let revision = Assembler::new(dataset.clone())
         .assemble("urn:specification:project")
         .await?;
-    let started = Instant::now();
+    dataset.record_queries();
     let plan = TargetPlanner::new(dataset.clone(), revision)
         .resolve(
             "urn:specification:project",
@@ -164,15 +159,7 @@ async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
             &writer,
         )
         .await?;
-    let elapsed = started.elapsed();
-    eprintln!("empty asset selection: {elapsed:?}");
-    // The prior selector exceeded 129 seconds on this fixed-size fixture.
-    // The guarded selector takes ~44 ms; this broad budget catches the join
-    // explosion while leaving substantial headroom for slower CI machines.
-    assert!(
-        elapsed < std::time::Duration::from_secs(15),
-        "empty asset selection expanded unrelated source heads: {elapsed:?}"
-    );
+    let work = dataset.recorded_work()?;
     let pattern = Dataset::logical_pattern(
         &plan.snapshot,
         &format!(
@@ -187,5 +174,18 @@ async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
     assert!(rows.next().await?.is_none());
     drop(writer);
     worker.await??;
+    Ok(work)
+}
+
+/// The prior selector joined every source head with every other: it took over
+/// two minutes for the 355 contributions of a real documentation build.
+#[tokio::test]
+async fn empty_asset_selection_does_not_expand_native_dependency_graphs()
+-> Result<()> {
+    let small = empty_selection_work(32).await?;
+    let large = empty_selection_work(128).await?;
+    assert!(small > 0, "no query was recorded");
+    // Four times the contributions; the join cost sixteen times as much.
+    assert!(large <= small * 5, "{small} -> {large} solutions");
     Ok(())
 }

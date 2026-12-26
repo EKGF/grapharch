@@ -343,11 +343,29 @@ fn no_page_breaks_the_reader() {
     }
 }
 
+/// How long reading `length` bytes of `part`, again and again, takes.
+fn reading_time(part: &str, length: usize) -> std::time::Duration {
+    let body = part.repeat(length / part.len());
+    let start = std::time::Instant::now();
+    let page = read(&body);
+    let elapsed = start.elapsed();
+    assert!(
+        page.markdown.len() <= 64 * 1024 * 1024,
+        "{part:?}"
+    );
+    elapsed
+}
+
 /// The time to read a page grows with its length: every page here is made of
 /// one part again and again, of which the worst case would be quadratic.
+///
+/// Many searches of the standard library do the reading, so this cannot count
+/// steps. It times two lengths right after each other instead, and one pair
+/// in proportion is enough: load on the machine comes and goes, a quadratic
+/// scan stays.
 #[test]
 fn a_long_page_takes_no_longer_than_its_length_allows() {
-    let start = std::time::Instant::now();
+    const PAIRS: usize = 10;
     for part in [
         "<",
         "<A ",
@@ -379,13 +397,14 @@ fn a_long_page_takes_no_longer_than_its_length_allows() {
         "''{",
         "a\n\nimport {\n\n",
     ] {
-        let body = part.repeat(512 * 1024 / part.len());
-        let page = read(&body);
-        assert!(
-            page.markdown.len() <= 64 * 1024 * 1024,
-            "{part:?}"
-        );
+        let mut pairs = Vec::new(); // bounded: PAIRS.
+        // Sixteen times the length: a quadratic scan takes 256 times as long.
+        let linear = (0..PAIRS).any(|_| {
+            let short = reading_time(part, 4 * 1024);
+            let long = reading_time(part, 64 * 1024);
+            pairs.push((short, long));
+            long < short * 64
+        });
+        assert!(linear, "{part:?}: {pairs:?}");
     }
-    // Reading them takes a second or two; a quadratic scan takes hours.
-    assert!(start.elapsed().as_secs() < 120);
 }

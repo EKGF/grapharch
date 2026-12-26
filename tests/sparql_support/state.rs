@@ -19,4 +19,5 @@ pub(super) struct State {
     pub(super) authenticated: bool,
     pub(super) connections:   usize,
     pub(super) requests:      usize,
+    pub(super) writes:        usize,
 }

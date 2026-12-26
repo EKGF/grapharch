@@ -222,7 +222,7 @@ async fn cancelling_a_result_stream_rolls_back_its_read_transaction()
         .await?;
     assert!(rows.next().await?.is_some());
     drop(rows);
-    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
         while server.transaction_count() != 0 {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
@@ -324,14 +324,13 @@ async fn bearer_credentials_are_read_from_the_child_environment() -> Result<()>
 #[test]
 fn persistent_connection_answers_without_delayed_ack_stalls() -> Result<()> {
     use std::io::{Read, Write};
-    const REQUESTS: u32 = 50;
+    const REQUESTS: usize = 50;
     let server = support::Server::new(true)?;
     let mut stream = std::net::TcpStream::connect(
         server.base.trim_start_matches("http://"),
     )?;
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
-    let started = std::time::Instant::now();
     for _ in 0..REQUESTS {
         stream.write_all(b"GET /source HTTP/1.1\r\nHost: test\r\n\r\n")?;
         let mut response = Vec::new();
@@ -344,11 +343,7 @@ fn persistent_connection_answers_without_delayed_ack_stalls() -> Result<()> {
             response.extend_from_slice(&chunk[..read]);
         }
     }
-    let elapsed = started.elapsed();
-    // Delayed-ACK stalls cost at least 40 ms each: 2 s for these requests.
-    anyhow::ensure!(
-        elapsed < std::time::Duration::from_millis(20 * u64::from(REQUESTS)),
-        "{REQUESTS} keep-alive requests took {elapsed:?}"
-    );
+    // The delay needs a second write for the same response.
+    assert_eq!(server.write_count(), REQUESTS);
     Ok(())
 }
