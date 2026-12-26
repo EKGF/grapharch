@@ -1,11 +1,24 @@
 use {
     anyhow::{Result, ensure},
-    std::path::{Component, Path, PathBuf},
+    std::{
+        collections::BTreeMap,
+        path::{Component, Path, PathBuf},
+    },
 };
-pub(super) async fn discover(
-    root: &Path,
-    source: &str,
-) -> Result<Vec<(String, PathBuf)>> {
+
+/// The entries of one use-case subtree.
+#[derive(Default)]
+pub(super) struct Discovered {
+    /// The files of each use case, by its identity in the subtree. More than
+    /// one is a mistake.
+    // bounded: at most 256 authored use-case pages.
+    pub(super) pages: BTreeMap<String, Vec<PathBuf>>,
+    /// Entries that cannot be use cases, and why.
+    // bounded: at most 1024 entries.
+    pub(super) refused: Vec<(PathBuf, &'static str)>,
+}
+
+pub(super) async fn discover(root: &Path, source: &str) -> Result<Discovered> {
     ensure!(
         !source.is_empty() &&
             Path::new(source)
@@ -19,7 +32,8 @@ pub(super) async fn discover(
         "use-case source escapes project root"
     );
     let mut pending = vec![directory.clone()]; // bounded: at most 256 source directories.
-    let mut result = Vec::new(); // bounded: at most 256 authored use-case pages.
+    let mut found = Discovered::default();
+    let mut pages = 0;
     let mut count = 0;
     while let Some(path) = pending.pop() {
         let mut entries = async_fs_io::DirectoryReader::open(path).await?;
@@ -34,10 +48,13 @@ pub(super) async fn discover(
                 continue;
             }
             let kind = entry.kind();
-            ensure!(
-                !matches!(kind, async_fs_io::DirectoryEntryKind::Symlink),
-                "use-case subtree cannot contain symbolic links"
-            );
+            if matches!(kind, async_fs_io::DirectoryEntryKind::Symlink) {
+                found.refused.push((
+                    entry.path().to_owned(),
+                    "use-case subtree cannot contain symbolic links",
+                ));
+                continue;
+            }
             if matches!(kind, async_fs_io::DirectoryEntryKind::Directory) {
                 ensure!(
                     pending.len() < 256,
@@ -51,13 +68,12 @@ pub(super) async fn discover(
                 .is_some_and(|ext| ext == "md")
             {
                 let path = entry.path().to_owned();
-                let relative = path
-                    .strip_prefix(&directory)?
-                    .to_str()
-                    .ok_or_else(|| {
-                        anyhow::anyhow!("use-case path must be UTF-8")
-                    })?
-                    .replace('\\', "/");
+                let Some(relative) = path.strip_prefix(&directory)?.to_str()
+                else {
+                    found.refused.push((path, "use-case path must be UTF-8"));
+                    continue;
+                };
+                let relative = relative.replace('\\', "/");
                 if relative == "index.md" {
                     continue;
                 }
@@ -66,16 +82,17 @@ pub(super) async fn discover(
                     .or_else(|| relative.strip_suffix(".md"))
                     .unwrap()
                     .to_owned();
-                ensure!(
-                    result.len() < 256,
-                    "use-case source exceeds 256 pages"
-                );
-                result.push((id, path));
+                ensure!(pages < 256, "use-case source exceeds 256 pages");
+                pages += 1;
+                found.pages.entry(id).or_default().push(path);
             }
         }
     }
-    result.sort_by(|left, right| left.0.cmp(&right.0));
-    Ok(result)
+    for files in found.pages.values_mut() {
+        files.sort();
+    }
+    found.refused.sort();
+    Ok(found)
 }
 pub(super) fn resolve(id: &str, reference: &str) -> Result<String> {
     ensure!(

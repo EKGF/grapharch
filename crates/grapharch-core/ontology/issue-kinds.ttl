@@ -734,6 +734,12 @@ ga:UseCaseWithoutLabel a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "use-case-without-label" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UseCaseWithoutPage a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Use case without its page"@en ;
+    rdfs:comment "The page that describes a use case is not published, so its relationships are not shown."@en ;
+    skos:notation "use-case-without-page" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UseCaseWithoutStereotype a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Use case without a stereotype"@en ;
     rdfs:comment "A use case states no stereotype, so it is grouped with the use cases without one."@en ;
@@ -884,6 +890,7 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:UseCaseUnknownStereotype ,
         ga:UseCaseWithoutDescription ,
         ga:UseCaseWithoutLabel ,
+        ga:UseCaseWithoutPage ,
         ga:UseCaseWithoutStereotype ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
