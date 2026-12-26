@@ -1,8 +1,9 @@
 //! Where a command writes, and what it says about that.
 use {
-    super::project_directory::ProjectDirectory,
+    super::{project_directory::ProjectDirectory, quick_build},
     anyhow::{Context, Result},
     grapharch_preview::{Chosen, OutputDirectory, ShownPath},
+    grapharch_render_engine::output_claim::OutputClaim,
     std::path::{Path, PathBuf},
 };
 
@@ -60,6 +61,21 @@ impl BuildOutput {
     }
 
     pub(crate) fn path(&self) -> &Path { &self.path }
+
+    /// What a build of `source`, a canonical path, may replace here: the
+    /// earlier output of the same sources, and in the default directory the
+    /// output of any project.
+    pub(crate) async fn claim(&self, source: &Path) -> Result<OutputClaim> {
+        let claim = quick_build::output_claim(source).await?;
+        let default = ProjectDirectory::of(source).await?.output();
+        let default = async_fs_io::canonicalize(&default).await.ok();
+        let path = async_fs_io::canonicalize(&self.path).await?;
+        Ok(if default == Some(path) {
+            claim.whole()
+        } else {
+            claim
+        })
+    }
 
     /// The files are about to change.
     pub(crate) async fn begin(&self) -> Result<()> {

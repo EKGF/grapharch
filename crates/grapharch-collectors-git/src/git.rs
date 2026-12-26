@@ -391,6 +391,9 @@ fn public_repository_url(repository: &str) -> Result<url::Url> {
         url.set_password(None).map_err(|_| {
             anyhow::anyhow!("invalid repository URL user information")
         })?;
+        // Some hosts take an access token as a parameter.
+        url.set_query(None);
+        url.set_fragment(None);
     }
     Ok(url)
 }

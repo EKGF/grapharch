@@ -25,6 +25,9 @@ pub struct PublishedArtifactFile {
     route:     String,
     id:        NamedNode,
     pdf:       bool,
+    /// What an exported graph holds, apart from the record of the run that
+    /// exported it.
+    snapshot:  Option<NamedNode>,
 }
 impl PublishedArtifactFile {
     pub fn new(project: &str, path: PathBuf, route: String) -> Result<Self> {
@@ -51,6 +54,7 @@ impl PublishedArtifactFile {
             path,
             route,
             pdf: false,
+            snapshot: None,
         })
     }
 
@@ -61,6 +65,21 @@ impl PublishedArtifactFile {
     pub fn pdf(project: &str, path: PathBuf, route: String) -> Result<Self> {
         let mut asset = Self::new(project, path, format!("downloads/{route}"))?;
         asset.pdf = true;
+        Ok(asset)
+    }
+
+    /// The graph exported to `path`, which holds `snapshot`. The file also has
+    /// the random names of the run, so the snapshot identifies it: the
+    /// pages that link to it are then the same in every build of the same
+    /// sources.
+    pub fn graph(
+        project: &str,
+        path: PathBuf,
+        route: String,
+        snapshot: NamedNode,
+    ) -> Result<Self> {
+        let mut asset = Self::new(project, path, route)?;
+        asset.snapshot = Some(snapshot);
         Ok(asset)
     }
 
@@ -95,6 +114,9 @@ impl Collector for PublishedArtifactFile {
     }
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
+        if self.snapshot.is_some() {
+            stream.records_run();
+        }
         let mut file = async_fs_io::AsyncFile::open(&self.path).await?;
         if self.pdf {
             let mut magic = [0; 5];
@@ -142,7 +164,12 @@ impl Collector for PublishedArtifactFile {
             index += 1;
         }
         let digest = hex::encode(hash.finalize());
-        let revision = format!("published-artifact-v2:{}:{digest}", self.route);
+        let content = self
+            .snapshot
+            .as_ref()
+            .map_or(digest.as_str(), NamedNode::as_str);
+        let revision =
+            format!("published-artifact-v2:{}:{content}", self.route);
         let contribution = identity("contribution", &[
             &self.project,
             &self.processor,
@@ -247,6 +274,53 @@ mod tests {
         );
         drop(writer);
         worker.await??;
+        Ok(())
+    }
+
+    /// The snapshot of a website that publishes the export of a dataset
+    /// built for this call.
+    async fn website_with_an_exported_graph() -> Result<NamedNode> {
+        use grapharch_core::{dataset::Dataset, writer::GraphWriter};
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("documentation.nq");
+        let inner = Dataset::memory()?;
+        let attempt = inner
+            .begin("urn:inner", "urn:processor", "source", "r1")
+            .await?;
+        attempt
+            .push(vec![Quad::new(
+                NamedNode::new("urn:subject")?,
+                term("source"),
+                Literal::new_simple_literal("value"),
+                GraphName::DefaultGraph,
+            )])
+            .await?;
+        attempt.complete().await?;
+        let snapshot = inner.snapshot().await?;
+        inner.export(path.clone()).await?;
+        let outer = Dataset::memory()?;
+        let (writer, worker) =
+            GraphWriter::spawn(outer.clone(), 2, 1024 * 1024)?;
+        PublishedArtifactFile::graph(
+            "urn:outer",
+            path,
+            "documentation.nq".into(),
+            snapshot,
+        )?
+        .collect(&writer)
+        .await?;
+        drop(writer);
+        worker.await??;
+        outer.snapshot().await
+    }
+
+    #[tokio::test]
+    async fn an_exported_graph_does_not_tell_its_run_to_the_website()
+    -> Result<()> {
+        assert_eq!(
+            website_with_an_exported_graph().await?,
+            website_with_an_exported_graph().await?
+        );
         Ok(())
     }
 

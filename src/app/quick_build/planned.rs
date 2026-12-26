@@ -218,6 +218,7 @@ impl BuildRequest {
             .with_policy(policy)
             .with_capacity(self.options.capacity)
             .with_pdfs(self.options.pdfs)
+            .with_claim(self.options.claim.clone())
     }
 
     /// Render `plan`, whose publication cannot have been superseded.

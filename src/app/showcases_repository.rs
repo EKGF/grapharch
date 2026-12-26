@@ -11,8 +11,10 @@ use {
     grapharch_core::{
         Collector,
         dataset::{Dataset, identity},
+        repository::project::ProjectIri,
         resolved_plan::ResolvedPlan,
     },
+    oxrdf::NamedNode,
     std::{
         path::{Path, PathBuf},
         sync::Arc,
@@ -86,7 +88,10 @@ impl Source {
         let source =
             git::documentation_source(&self.repository, &self.licenses[0])
                 .await?;
-        let project = identity("quick-project", &[source.as_str()]);
+        let project: NamedNode = git::RepositoryOrigin::of(&self.repository)?
+            .project()
+            .unwrap_or_else(ProjectIri::local)
+            .into();
         let repository = git::remote_documentation(
             network,
             &self.repository,
@@ -123,7 +128,7 @@ impl Source {
             extra.push(Arc::new(license));
             extra.push(blob.provenance_collector());
         }
-        pinned::collect(&root, &source, extra, &self.licenses).await
+        pinned::collect(&root, project, &source, extra, &self.licenses).await
     }
 }
 

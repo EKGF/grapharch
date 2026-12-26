@@ -64,6 +64,38 @@ async fn version_comparison_binds_existing_attempt_and_skips_unrelated_versions(
 }
 
 #[tokio::test]
+async fn the_first_record_of_a_run_stands_for_its_revision()
+-> anyhow::Result<()> {
+    let dataset = Dataset::memory()?;
+    let mut snapshots = Vec::new();
+    for (run, record) in [("one", true), ("two", true), ("three", false)] {
+        let mut attempt = dataset
+            .begin("urn:project", "urn:processor", "source", "r1")
+            .await?;
+        if record {
+            attempt.records_run();
+        }
+        attempt
+            .push(vec![Quad::new(
+                NamedNode::new("urn:subject")?,
+                term("source"),
+                Literal::new_simple_literal(run),
+                GraphName::DefaultGraph,
+            )])
+            .await?;
+        assert_eq!(attempt.complete().await.is_ok(), record);
+        if record {
+            snapshots.push(dataset.snapshot_for("urn:project").await?);
+        }
+    }
+    assert_eq!(snapshots[0], snapshots[1]);
+    let view = crate::view::RevisionView::new(dataset, snapshots[1].clone());
+    let subject = NamedNode::new("urn:subject")?;
+    assert_eq!(view.text(&subject, "source").await?, "one");
+    Ok(())
+}
+
+#[tokio::test]
 async fn invalid_or_conflicting_version_data_pointers_are_rejected()
 -> anyhow::Result<()> {
     let dataset = Dataset::memory()?;

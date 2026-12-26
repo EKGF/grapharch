@@ -525,6 +525,7 @@ impl SpecificationBuild<'_> {
             directory: publication.directory,
             files: publication.manifest.files,
             archive,
+            snapshot: dataset.snapshot().await?,
             _stage: stage,
         })
     }

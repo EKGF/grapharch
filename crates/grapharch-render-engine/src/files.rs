@@ -3,7 +3,10 @@
 //! rollback run together on a blocking worker, including cancellation cleanup.
 
 use {
-    super::model::PublicationManifest,
+    super::{
+        model::PublicationManifest,
+        output_claim::{OutputClaim, OutputOwner},
+    },
     anyhow::{Context, Result, ensure},
     grapharch_core::target_links::TargetLinks,
     serde::{Deserialize, Serialize},
@@ -24,6 +27,12 @@ pub struct Ticket {
     pub job:      String,
     pub project:  String,
     pub target:   String,
+    /// The identity of the source directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source:   Option<String>,
+    /// The output of another target that this one was admitted to replace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<OutputOwner>,
 }
 
 /// Create the parents of a target's declared destination beneath `root`,
@@ -95,7 +104,8 @@ fn paths(destination: &Path) -> Result<(PathBuf, PathBuf)> {
 
 pub async fn register(
     destination: PathBuf,
-    ticket: Ticket,
+    mut ticket: Ticket,
+    claim: OutputClaim,
     coordination: Arc<Mutex<()>>,
     nested: Vec<String>,
 ) -> Result<bool> {
@@ -104,13 +114,17 @@ pub async fn register(
         let _guard = guard;
         let (lock, request) = paths(&destination)?;
         let lease = Lease::acquire(filesystem, lock)?;
-        if let Some(previous) = read_optional::<Ticket>(filesystem, &request)? {
-            ensure!(
-                previous.project == ticket.project &&
-                    previous.target == ticket.target,
-                "another target owns this output destination"
-            );
-            recover(filesystem, &destination, &previous, &nested)?;
+        let own = ticket.owner();
+        let previous = read_optional::<Ticket>(filesystem, &request)?;
+        if let Some(previous) = &previous {
+            claim.admit(
+                &own,
+                &previous.owner(),
+                previous.source.as_deref(),
+                &destination,
+                &request,
+            )?;
+            recover(filesystem, &destination, previous, &nested)?;
             if previous.session == ticket.session &&
                 previous.sequence > ticket.sequence
             {
@@ -118,16 +132,18 @@ pub async fn register(
                 return Ok(false);
             }
         }
+        ticket.source = claim.source().map(str::to_owned);
+        ticket.replaces = None;
         if !super::nested::Nested::new(&nested)
-            .shell(filesystem, &destination)?
+            .shell(filesystem, &destination)? &&
+            let Some(manifest) = generation(filesystem, &destination)?
         {
-            owned_except(
-                filesystem,
-                &destination,
-                &ticket.project,
-                &ticket.target,
-                &nested,
-            )?;
+            let owner = OutputOwner::of(&manifest);
+            if !previous.is_some_and(|previous| previous.holds(&owner)) {
+                claim.admit(&own, &owner, None, &destination, &request)?;
+            }
+            verify(filesystem, &destination, &manifest, &nested)?;
+            ticket.replaces = (owner != own).then_some(owner);
         }
         let temporary =
             request.with_extension(format!("{}.tmp", Uuid::new_v4()));
@@ -165,13 +181,7 @@ pub async fn promote(
                 return Ok(false);
             }
             let existing = nested.shell(filesystem, &destination)? ||
-                owned_except(
-                    filesystem,
-                    &destination,
-                    &ticket.project,
-                    &ticket.target,
-                    nested.paths(),
-                )?;
+                held(filesystem, &destination, &current, nested.paths())?;
             let backup = backup_path(&destination, &ticket.job)?;
             if existing {
                 // Contained targets keep their outputs in the new generation.
@@ -213,24 +223,12 @@ fn recover(
         return Ok(());
     }
     ensure!(
-        owned_except(
-            filesystem,
-            &backup,
-            &previous.project,
-            &previous.target,
-            nested
-        )?,
+        held(filesystem, &backup, previous, nested)?,
         "interrupted promotion has no owned backup"
     );
     if filesystem.try_exists(destination)? {
         ensure!(
-            owned_except(
-                filesystem,
-                destination,
-                &previous.project,
-                &previous.target,
-                nested
-            )?,
+            held(filesystem, destination, previous, nested)?,
             "interrupted promotion has an unowned destination"
         );
         let manifest = read_optional::<PublicationManifest>(
@@ -249,25 +247,30 @@ fn recover(
     Ok(())
 }
 
-#[cfg(test)]
-fn owned(
+/// Whether `destination` exists, and holds what `ticket` may replace.
+fn held(
     filesystem: &async_fs_io::BlockingFs,
     destination: &Path,
-    project: &str,
-    target: &str,
-) -> Result<bool> {
-    owned_except(filesystem, destination, project, target, &[])
-}
-
-/// Whether this target owns `destination`, ignoring the outputs of the
-/// contained targets at the `nested` relative destinations.
-fn owned_except(
-    filesystem: &async_fs_io::BlockingFs,
-    destination: &Path,
-    project: &str,
-    target: &str,
+    ticket: &Ticket,
     nested: &[String],
 ) -> Result<bool> {
+    let Some(manifest) = generation(filesystem, destination)? else {
+        return Ok(false);
+    };
+    ensure!(
+        ticket.holds(&OutputOwner::of(&manifest)),
+        "another publication owns this output directory"
+    );
+    verify(filesystem, destination, &manifest, nested)?;
+    Ok(true)
+}
+
+/// The manifest of the generation at `destination`, or `None` when nothing
+/// is there. A directory that no build wrote is an error.
+fn generation(
+    filesystem: &async_fs_io::BlockingFs,
+    destination: &Path,
+) -> Result<Option<PublicationManifest>> {
     match filesystem.symlink_metadata(destination) {
         Ok(metadata) => {
             ensure!(
@@ -276,24 +279,33 @@ fn owned_except(
             )
         },
         Err(error) if error.kind() == Some(std::io::ErrorKind::NotFound) => {
-            return Ok(false)
+            return Ok(None)
         },
         Err(error) => return Err(error.into()),
     }
     let manifest = read_optional::<PublicationManifest>(
         filesystem,
         &destination.join("manifest.yaml"),
-    )?
-    .ok_or_else(|| {
-        anyhow::anyhow!(
-            "refusing to replace an unowned output directory: {}",
-            destination.display()
-        )
-    })?;
+    )?;
     ensure!(
-        manifest.version == 1 &&
-            manifest.project == project &&
-            manifest.target == target,
+        manifest.is_some(),
+        "refusing to replace an unowned output directory: {}",
+        destination.display()
+    );
+    Ok(manifest)
+}
+
+/// Check that `destination` holds only the files that `manifest` lists,
+/// ignoring the outputs of the contained targets at the `nested` relative
+/// destinations.
+fn verify(
+    filesystem: &async_fs_io::BlockingFs,
+    destination: &Path,
+    manifest: &PublicationManifest,
+    nested: &[String],
+) -> Result<()> {
+    ensure!(
+        manifest.version == 1,
         "another publication owns this output directory"
     );
     if manifest.renderer == "website" {
@@ -381,7 +393,7 @@ fn owned_except(
             &mut 0,
         )?;
     }
-    Ok(true)
+    Ok(())
 }
 
 pub fn validate_artifact_path(value: &str) -> Result<()> {
@@ -602,12 +614,15 @@ mod recovery_tests {
             job:      Uuid::new_v4().to_string(),
             project:  "urn:project".into(),
             target:   "urn:target".into(),
+            source:   None,
+            replaces: None,
         };
         let coordination = Arc::new(Mutex::new(()));
         assert!(
             register(
                 destination.clone(),
                 first.clone(),
+                OutputClaim::default(),
                 coordination.clone(),
                 Vec::new()
             )
@@ -625,6 +640,7 @@ mod recovery_tests {
             register(
                 destination.clone(),
                 next,
+                OutputClaim::default(),
                 coordination,
                 Vec::new()
             )
@@ -695,16 +711,11 @@ mod recovery_tests {
                     root.join("manifest.yaml"),
                     grapharch_yaml::to_string(&manifest)?.as_bytes(),
                 )?;
-                assert!(owned(
-                    filesystem,
-                    &root,
-                    "urn:project",
-                    "urn:target"
-                )?);
+                verify(filesystem, &root, &manifest, &[])?;
                 filesystem
                     .write_bytes(root.join("notes.txt"), b"keep this file")?;
                 assert!(
-                    owned(filesystem, &root, "urn:project", "urn:target")
+                    verify(filesystem, &root, &manifest, &[])
                         .unwrap_err()
                         .to_string()
                         .contains("unowned artifact")

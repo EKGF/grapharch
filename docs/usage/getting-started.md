@@ -211,6 +211,35 @@ GraphArch creates none of these files. Use it in CI, where
 [uploads skip hidden directories](build-policy.md#use-it-in-ci), and for a
 source directory that cannot be written to.
 
+### The same sources make the same website
+
+Two builds of one commit with the same GraphArch write the same pages, byte for
+byte, in any directory. Only `documentation.nq` and `manifest.yaml` also record
+the run itself.
+
+A build without a `ga:Project` calls the project
+`urn:grapharch:project:<owner>/<name>`, after the Git remote `origin`. It does not
+matter whether the remote uses HTTPS or SSH, and a user name, password or token
+in it is never published. Without Git, the repository URL in a package manifest
+gives the name. Without that too, it is `urn:grapharch:project:local`. A fork has
+its own remote, so its project has another name.
+
+The pages do change when a build finds something else outside the commit:
+
+- live data of the code host, such as star counts, unless you use `--offline`;
+- the history that a shallow clone does not have, such as the dates of older
+  changes;
+- changed files that you have not committed;
+- the versions that a
+  [repository publications collector](../collectors/repository-publications.md)
+  reads, with the time at which it read them.
+
+The default output directory, `.grapharch/output/`, is GraphArch's own: a build
+replaces whatever an earlier build left there. A directory that you choose with
+`--output` belongs to one project: a build replaces the earlier output of the
+same repository, and stops when the directory holds the output of another one.
+In both, a build stops rather than delete a file that no build wrote.
+
 Supported inputs are Markdown and RDF in `.ttl`, `.rdf` (RDF/XML), `.nt`, `.nq`,
 `.trig`, and `.n3` files. Local images are collected as assets. No frontmatter,
 GraphArch vocabulary, or extra ontology annotations are needed. Markdown titles

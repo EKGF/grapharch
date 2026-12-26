@@ -120,8 +120,8 @@ The header and footer share the article/sidebar column grid. Drag the divider
 or use its arrow keys to resize the sidebar; Enter resets its width. The width
 is stored per documentation-project IRI in browser local storage. Mobile screens
 use compact navigation; wider screens expand the frame to 2,160 pixels. The
-footer records the generator version and UTC generation date and links to the
-repository host and recorded package listings.
+footer records the generator version and links to the repository host and
+recorded package listings.
 
 ## Python package metadata and source declarations
 
@@ -170,8 +170,8 @@ and `allow_update_branch`. Omitted settings are outside the profile.
 
 An online audit reads current settings for the public, non-archived GitHub
 repository at the checkout's origin. It checks the repository owner and fork
-status against the selected profile. GraphArch records the policy digest,
-observation time, and expected and observed values in the knowledge graph.
+status against the selected profile. GraphArch records the policy digest and
+the expected and observed values in the knowledge graph.
 The Repository chapter's quality report lists mismatches and unavailable
 evidence. Offline builds with a declaration report that the profile could
 not be verified, and so does a build that GitHub refuses because its rate limit

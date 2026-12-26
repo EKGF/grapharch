@@ -17,6 +17,7 @@ use {
             {self},
         },
         model::Plan,
+        output_claim::OutputClaim,
         record,
         site_bar::{
             SiteBar,
@@ -64,6 +65,8 @@ pub struct Publisher {
     /// What one publication may hold.
     pub(super) capacity:
         grapharch_core::publication_capacity::PublicationCapacity,
+    /// Which earlier output may be replaced.
+    pub(super) claim:    OutputClaim,
 }
 
 impl Publisher {
@@ -86,6 +89,7 @@ impl Publisher {
             pdf_link: None,
             term_targets: None,
             capacity: Default::default(),
+            claim: OutputClaim::default(),
         }
     }
 
@@ -110,6 +114,13 @@ impl Publisher {
         capacity: grapharch_core::publication_capacity::PublicationCapacity,
     ) -> Self {
         self.capacity = capacity;
+        self
+    }
+
+    /// Replace the earlier output that `claim` admits. The default is only
+    /// the output of the same target.
+    pub(crate) fn with_claim(mut self, claim: OutputClaim) -> Self {
+        self.claim = claim;
         self
     }
 
@@ -276,6 +287,8 @@ impl Publisher {
             job: job.clone(),
             project: plan.project.as_str().to_owned(),
             target: plan.target.as_str().to_owned(),
+            source: None,
+            replaces: None,
         };
         record::begin(&plan.job_subject(), &job, self.policy).await?;
         let result = async {

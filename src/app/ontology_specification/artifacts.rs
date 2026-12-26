@@ -9,6 +9,7 @@ use {
         stable_route::PdfRoute,
         writer::GraphWriter,
     },
+    oxrdf::NamedNode,
     std::{path::PathBuf, sync::Arc},
 };
 
@@ -28,6 +29,8 @@ pub(crate) struct RenderedSpecification {
     pub(super) files:     Vec<String>,
     /// The specification's own documentation graph.
     pub(super) archive:   PathBuf,
+    /// What that graph holds.
+    pub(super) snapshot:  NamedNode,
     pub(super) _stage:    tempfile::TempDir,
 }
 
@@ -60,10 +63,11 @@ impl RenderedSpecification {
                 },
             )?));
         }
-        work.push(Arc::new(PublishedArtifactFile::new(
+        work.push(Arc::new(PublishedArtifactFile::graph(
             project,
             self.archive.clone(),
             format!("{destination}/documentation.nq"),
+            self.snapshot.clone(),
         )?));
         collect_all(work, writer, 4).await
     }

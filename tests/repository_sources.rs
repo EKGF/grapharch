@@ -617,7 +617,7 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
     let mut rows = dataset.select("SELECT ?url WHERE {GRAPH ?g {?repo <https://schema.org/codeRepository> ?url}}".into()).await?;
     assert_eq!(
         rows.next().await?.unwrap()["url"].to_string(),
-        "<https://github.com/example/ontology.git>"
+        "<https://github.com/example/ontology>"
     );
     Ok(())
 }
