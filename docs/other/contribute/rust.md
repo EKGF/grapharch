@@ -65,12 +65,7 @@ On Windows, the executable is `target\release\grapharch.exe`. To generate this
 repository's documentation with the built executable:
 
 ```sh
-./target/release/grapharch publication build-site \
-  --source docs \
-  --definitions docs/grapharch.ttl \
-  --project urn:grapharch:docs \
-  --target urn:grapharch:docs:website \
-  --output-root output/docs
+./target/release/grapharch build docs --output output/docs
 ```
 
 Open `output/docs/site/index.html`, or serve that directory with your preferred

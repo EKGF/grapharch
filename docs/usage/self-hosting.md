@@ -18,17 +18,12 @@ website renderer. There is no separate documentation-site generator.
 From the repository root:
 
 ```sh
-cargo run -- publication build-site \
-  --source docs \
-  --definitions docs/grapharch.ttl \
-  --project urn:grapharch:docs \
-  --target urn:grapharch:docs:website \
-  --output-root output/docs
+cargo run -- build docs --output output/docs
 ```
 
 The build creates a static site in `output/docs/site` and exports its complete
-KG to `output/docs/documentation.nq`. `cargo run -- build docs --output
-output/docs` writes the same site. To preview it while you write, serve it:
+KG to `output/docs/documentation.nq`. To preview the site while you write, serve
+it:
 
 ```sh
 cargo run -- serve docs

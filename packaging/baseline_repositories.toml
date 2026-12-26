@@ -13,9 +13,7 @@
 name = "ekgf.org"
 directory = "website"
 commands = [
-  ["{grapharch}", "publication", "build-site", "--strict=error", "--source", ".",
-   "--definitions", ".grapharch/apex.ttl", "--project", "urn:ekgf:apex",
-   "--target", "urn:ekgf:apex:site", "--output-root", "{output}"],
+  ["{grapharch}", "build", "--strict", "--output", "{output}"],
   ["cp", "{root}/root/robots.txt", "{output}/site/robots.txt"],
   ["cp", "-n", "{root}/root/favicon.ico", "{root}/root/google93257b5dd6cf88ca.html",
    "{output}/site/"],
@@ -24,29 +22,25 @@ commands = [
 [[repository.checkout]]
 path = "website"
 url = "https://github.com/EKGF/ekgf-website"
-revision = "08d35082843aea12de6c9dfcbb9c3a416d4d5459"
+revision = "58859b8b7f95a9aef1a45f7db2de1d37a251494b"
 depth = 1
 [[repository.checkout]]
 path = "root"
 url = "https://github.com/EKGF/ekgf.github.io"
-revision = "a83c3afae4cba21ecd5662ec4d597804276ce9dc"
+revision = "d35904763b3bd1e504f9149e9df237379e7e8664"
 depth = 1
 
 # Hand-made navigation, a definitions file of its own, and many pages.
 [[repository]]
 name = "maturity"
-commands = [["{grapharch}", "publication", "build-site", "--offline", "--source", ".",
-             "--definitions", ".grapharch/project.ttl", "--project", "urn:ekg-maturity",
-             "--target", "urn:ekg-maturity:website", "--output-root", "{output}"]]
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."]]
 [[repository.checkout]]
 url = "https://github.com/EKGF/maturity"
 revision = "677e0755f71f0a83f1e8ea751d282c767756212c"
 
 [[repository]]
 name = "principles"
-commands = [["{grapharch}", "publication", "build-site", "--offline", "--source", ".",
-             "--definitions", ".grapharch/project.ttl", "--project", "urn:principles",
-             "--target", "urn:principles:site", "--output-root", "{output}"]]
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."]]
 [[repository.checkout]]
 url = "https://github.com/EKGF/principles"
 revision = "7238d7789a3bcfc5552c351de8f18b59bac4ce16"
@@ -127,9 +121,7 @@ depth = 1
 # GraphArch's own documentation, with its showcases.
 [[repository]]
 name = "grapharch"
-commands = [["{grapharch}", "publication", "build-site", "--offline", "--source", "docs",
-             "--definitions", "docs/grapharch.ttl", "--project", "urn:grapharch:docs",
-             "--target", "urn:grapharch:docs:website", "--output-root", "{output}"]]
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "docs"]]
 [[repository.checkout]]
 url = "https://github.com/EKGF/grapharch"
 revision = "36a41597ab5a0363b0e07f8693eb73f667720a9e"

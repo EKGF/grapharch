@@ -61,7 +61,7 @@ lint:
 
 # Generate documentation through Grapharch's own KG pipeline.
 docs-build:
-  cargo run -- publication build-site --source docs --definitions docs/grapharch.ttl --project urn:grapharch:docs --target urn:grapharch:docs:website --output-root output/docs
+  cargo run -- build docs --output output/docs
 
 docs-serve:
   python3 -m http.server 8770 --directory output/docs/site
