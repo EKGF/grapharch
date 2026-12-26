@@ -227,6 +227,12 @@ the quality report. When that is taken too, as when two files declare the
 same IRI, the hash also covers the file's path, and then a counter, so the
 build never fails on a slug.
 
+A specification that publication definitions declare keeps its folder
+beneath `/spec/`. When one generated from an ontology would get the same
+name, the generated specification and its PDF take such a hash instead,
+with the same informational issue. The ontology's Data page keeps its
+address.
+
 `<path>` is the file's path from the repository root, extension included,
 such as `/data/shapes/other/ontology/publication.shacl.ttl/`, with every
 byte other than a letter, digit, `.`, `_` or `-` written as `~` and two hex

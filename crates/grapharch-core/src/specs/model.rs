@@ -3,7 +3,12 @@
 //! pinned revision.
 use {
     super::route::EditionRoute,
-    crate::{namespace::term, site_issue::SiteIssue, view::RevisionView},
+    crate::{
+        namespace::term,
+        site_issue::SiteIssue,
+        stable_route::SPECIFICATIONS,
+        view::RevisionView,
+    },
     anyhow::{Context, Result, bail, ensure},
     oxrdf::{NamedNode, Term},
     std::collections::BTreeMap,
@@ -326,6 +331,24 @@ impl Specifications {
                     .as_str()
                     .trim_end_matches('/')
             })
+    }
+
+    /// The folders beneath `spec/` of the specifications that publication
+    /// definitions declare.
+    pub fn declared_folders(&self) -> impl Iterator<Item = &str> {
+        self.0
+            .iter()
+            .filter(|specification| !specification.generated())
+            .flat_map(|specification| &specification.editions)
+            .filter_map(|edition| {
+                edition
+                    .route
+                    .as_str()
+                    .strip_prefix(SPECIFICATIONS)?
+                    .split('/')
+                    .next()
+            })
+            .filter(|folder| !folder.is_empty())
     }
 
     pub fn ontology_family(&self) -> bool {

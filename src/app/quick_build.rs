@@ -11,6 +11,7 @@ mod document;
 mod edition;
 mod file_placement;
 mod folder_groups;
+mod generated_names;
 mod graph_source;
 mod model_routes;
 mod ontology_home;

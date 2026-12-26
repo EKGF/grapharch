@@ -7,6 +7,7 @@
 //! the later one is told apart and the collision is a quality issue.
 use {
     super::{
+        generated_names::GeneratedNames,
         permalinks::Permalinks,
         rdf_models::ModelKind,
         rdf_sources::RdfSource,
@@ -41,6 +42,9 @@ pub(super) struct QualifiedSlug {
     pub(super) root:  NamedNode,
     pub(super) plain: String,
     pub(super) slug:  String,
+    /// The page kept its name; a declared specification has the name of
+    /// the one generated from this ontology.
+    declared:         bool,
 }
 
 impl QualifiedSlug {
@@ -48,6 +52,16 @@ impl QualifiedSlug {
     pub(super) const CODE: &'static str = "qualified-ontology-slug";
 
     pub(super) fn message(&self) -> String {
+        if self.declared {
+            return format!(
+                "a declared specification is published as `{}`, so the one \
+                 generated from <{}> is published as `{}`; declare a ga:slug \
+                 for the ontology to choose another",
+                self.plain,
+                self.root.as_str(),
+                self.slug
+            );
+        }
         format!(
             "another ontology or concept scheme also reads `{}`, so <{}> is \
              published as `{}`; declare a ga:slug or \
@@ -93,6 +107,7 @@ impl ModelRoutes {
     pub(super) async fn read(
         sources: &[RdfSource],
         mut permalinks: Permalinks,
+        names: &GeneratedNames<'_>,
     ) -> Result<Self> {
         let mut routes = BTreeMap::new();
         let mut pinned = BTreeSet::new();
@@ -135,7 +150,7 @@ impl ModelRoutes {
             }
         }
         let mut issues = permalinks.take_issues();
-        let qualified = Self::resolve(&mut named)?;
+        let mut qualified = Self::resolve(&mut named)?;
         let mut resolvers = BTreeMap::new();
         // Each resolver route without case. One IRI may name pages of
         // several files, and two IRIs may differ only in scheme, trailing
@@ -147,13 +162,34 @@ impl ModelRoutes {
                 resolvers.insert(page.relative.clone(), route);
             }
         }
+        // The slugs of all pages, without case.
+        let mut taken: BTreeSet<String> = named
+            .iter()
+            .map(|page| page.slug.as_str().to_ascii_lowercase())
+            .collect();
         let mut slugs = BTreeMap::new();
-        for page in named {
+        for mut page in named {
             if !page.pinned {
                 routes.insert(
                     page.relative.clone(),
                     format!("{}{}/", page.index, page.slug.as_str()),
                 );
+            }
+            // The page keeps its route; only its specification and PDF
+            // take another name.
+            if names.gives_way(&page.relative, &page.slug) {
+                let slug = Self::free(&page, |slug| {
+                    names.is_declared(slug) ||
+                        taken.contains(&slug.as_str().to_ascii_lowercase())
+                });
+                taken.insert(slug.as_str().to_ascii_lowercase());
+                qualified.insert(page.relative.clone(), QualifiedSlug {
+                    root:     page.root.clone(),
+                    plain:    page.slug.as_str().to_owned(),
+                    slug:     slug.as_str().to_owned(),
+                    declared: true,
+                });
+                page.slug = slug;
             }
             slugs.insert(page.relative, page.slug);
         }
@@ -222,12 +258,15 @@ impl ModelRoutes {
             if taken.insert(page.slug.as_str().to_ascii_lowercase()) {
                 continue;
             }
-            let slug = Self::free(page, &taken);
+            let slug = Self::free(page, |slug| {
+                taken.contains(&slug.as_str().to_ascii_lowercase())
+            });
             taken.insert(slug.as_str().to_ascii_lowercase());
             qualified.insert(page.relative.clone(), QualifiedSlug {
-                root:  page.root.clone(),
-                plain: page.slug.as_str().to_owned(),
-                slug:  slug.as_str().to_owned(),
+                root:     page.root.clone(),
+                plain:    page.slug.as_str().to_owned(),
+                slug:     slug.as_str().to_owned(),
+                declared: false,
             });
             page.slug = slug;
         }
@@ -237,7 +276,10 @@ impl ModelRoutes {
     /// The first slug not yet taken among: the slug qualified by a hash of
     /// the naming IRI, by a hash of the IRI and the file's path (one IRI
     /// may name pages of several files), then by that hash and a counter.
-    fn free(page: &Named, taken: &BTreeSet<String>) -> OntologySlug {
+    fn free(
+        page: &Named,
+        taken: impl Fn(&OntologySlug) -> bool,
+    ) -> OntologySlug {
         let by_file = format!("{}\n{}", page.root.as_str(), page.relative);
         let candidates = [page.root.as_str().to_owned(), by_file.clone()]
             .into_iter()
@@ -248,7 +290,7 @@ impl ModelRoutes {
                     .qualified(&key)
                     .expect("a qualified slug is a valid slug")
             })
-            .find(|slug| !taken.contains(&slug.as_str().to_ascii_lowercase()))
+            .find(|slug| !taken(slug))
             .expect("some counter yields a free slug")
     }
 
@@ -354,8 +396,8 @@ impl ModelRoutes {
             .flatten()
     }
 
-    /// The slug of the page of the file at `relative`, when it was told
-    /// apart from another's.
+    /// The slug of the page of the file at `relative`, or of its
+    /// specification, when it was told apart from another's.
     pub(super) fn qualified(&self, relative: &str) -> Option<&QualifiedSlug> {
         self.qualified.get(relative)
     }
@@ -366,8 +408,8 @@ impl ModelRoutes {
         self.resolvers.get(relative).map(String::as_str)
     }
 
-    /// The slug of the ontology or concept scheme that names the page of
-    /// the file at `relative`.
+    /// The slug that names the specification and PDF of the ontology or
+    /// concept scheme of the file at `relative`.
     pub(super) fn ontology_slug(
         &self,
         relative: &str,
