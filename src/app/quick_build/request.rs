@@ -308,7 +308,7 @@ impl BuildRequest {
         ))
         .await?;
         inventory.files.retain(|path| !defined.claims(path));
-        if let Some(specifications) = defined.facts(&project).await? {
+        if let Some(specifications) = defined.facts(&project)? {
             extra.push(Arc::new(specifications));
         }
         let repository = Repository {

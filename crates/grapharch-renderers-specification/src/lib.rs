@@ -13,5 +13,5 @@ mod toc;
 
 pub use {
     document::{STYLE, write},
-    edition_pages::edition_outline,
+    edition_pages::{EditionOutline, edition_outline},
 };

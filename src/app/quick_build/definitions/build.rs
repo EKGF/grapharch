@@ -2,6 +2,7 @@
 //! commit, with the pipeline its definitions are written for.
 use {
     super::{
+        held::HeldDataset,
         project::{DefinedProject, DefinedTarget, Pipeline},
         version::VersionDeclaration,
     },
@@ -33,7 +34,7 @@ pub(in crate::app::quick_build) struct SpecificationBuild {
     /// The configured version this build renders; `None` for the current
     /// commit.
     pub(in crate::app::quick_build) version: Option<VersionDeclaration>,
-    pub(in crate::app::quick_build) dataset: Dataset,
+    pub(in crate::app::quick_build) dataset: HeldDataset,
     // bounded: the project's capped targets.
     pub(in crate::app::quick_build) plans:   Vec<ResolvedPlan>,
 }
@@ -111,7 +112,12 @@ impl SpecificationBuild {
                 (built.dataset, built.plans)
             },
         };
-        Ok(Some(Self { project, version, dataset, plans }))
+        Ok(Some(Self {
+            project,
+            version,
+            dataset: HeldDataset::Memory(dataset),
+            plans,
+        }))
     }
 
     async fn configured(

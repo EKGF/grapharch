@@ -3,12 +3,12 @@ use {
     super::{build::SpecificationBuild, project::DefinedTarget},
     anyhow::{Context, Result},
     grapharch_core::{
-        dataset::Dataset,
         definitions::Renderer,
         resolved_plan::ResolvedPlan,
         specs::EditionRoute,
         view::RevisionView,
     },
+    grapharch_renderers_specification::{EditionOutline, edition_outline},
     oxrdf::{NamedNode, Term},
 };
 
@@ -22,6 +22,8 @@ pub(in crate::app::quick_build) struct PlacedBuild {
     pub(in crate::app::quick_build) slug:    String,
     // bounded: the project's capped targets.
     pub(in crate::app::quick_build) targets: Vec<PlacedTarget>,
+    /// The title and pages of the edition, when a target renders one.
+    pub(in crate::app::quick_build) outline: Option<EditionOutline>,
 }
 
 /// One rendered target and its website folder.
@@ -45,11 +47,12 @@ impl PlacedBuild {
         slug: String,
     ) -> Result<Self> {
         let site = build.project.site().map(|site| site.destination.clone());
+        let dataset = build.dataset.open().await?;
         let mut targets = Vec::new();
         let mut edition_placed = false;
         for plan in &build.plans {
             let view =
-                RevisionView::new(build.dataset.clone(), plan.snapshot.clone());
+                RevisionView::new(dataset.clone(), plan.snapshot.clone());
             let Term::NamedNode(iri) = view
                 .optional(&plan.id, "target")
                 .await?
@@ -105,7 +108,17 @@ impl PlacedBuild {
                 kept,
             });
         }
-        Ok(Self { build, slug, targets })
+        let mut placed = Self { build, slug, targets, outline: None };
+        if let Some(edition) = placed.edition() {
+            let outline = edition_outline(
+                dataset,
+                edition.plan.clone(),
+                edition.target.renderer == Renderer::SpecificationPages,
+            )
+            .await?;
+            placed.outline = Some(outline);
+        }
+        Ok(placed)
     }
 
     /// The target whose HTML is the specification edition: the first
@@ -119,8 +132,9 @@ impl PlacedBuild {
         })
     }
 
-    pub(in crate::app::quick_build) fn dataset(&self) -> &Dataset {
-        &self.build.dataset
+    /// Keep the collected dataset in a file until it is rendered.
+    pub(super) async fn release(&mut self) -> Result<()> {
+        self.build.dataset.release().await
     }
 
     pub(in crate::app::quick_build) fn project(&self) -> &NamedNode {

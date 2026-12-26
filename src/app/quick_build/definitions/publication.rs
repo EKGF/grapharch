@@ -113,6 +113,7 @@ impl DefinedPublication {
                 })
                 .collect(); // bounded: the overlay's capped versions.
             if declared.is_empty() {
+                Self::release(&mut builds).await?;
                 if let Some(build) = SpecificationBuild::collect(
                     root,
                     project,
@@ -127,6 +128,7 @@ impl DefinedPublication {
                 continue;
             }
             for version in declared {
+                Self::release(&mut builds).await?;
                 // A version's own definitions declare the targets it builds.
                 let file = files
                     .iter()
@@ -158,11 +160,23 @@ impl DefinedPublication {
                 }
             }
         }
+        // The only specification stays in memory, beside the website.
+        if builds.len() > 1 {
+            Self::release(&mut builds).await?;
+        }
         let collected: Vec<String> = builds
             .iter()
             .flat_map(|placed| placed.build.project.sources.iter().cloned())
             .collect(); // bounded: the selected projects' capped source paths.
         Ok(Self { files, title, profile, collected, builds })
+    }
+
+    /// Release the last build, the only one that is in memory.
+    async fn release(builds: &mut [PlacedBuild]) -> Result<()> {
+        match builds.last_mut() {
+            Some(last) => last.release().await,
+            None => Ok(()),
+        }
     }
 
     /// Whether `relative` is a definitions file or specification content,
@@ -172,11 +186,11 @@ impl DefinedPublication {
     }
 
     /// The facts that list the specifications in the Specs chapter.
-    pub(in crate::app::quick_build) async fn facts(
+    pub(in crate::app::quick_build) fn facts(
         &self,
         project: &NamedNode,
     ) -> Result<Option<SpecificationFacts>> {
-        let facts = SpecificationFacts::of(project, &self.builds).await?;
+        let facts = SpecificationFacts::of(project, &self.builds)?;
         Ok((!facts.is_empty()).then_some(facts))
     }
 
@@ -192,9 +206,8 @@ impl DefinedPublication {
         project: &NamedNode,
         build: &crate::registry::renderers::Publisher,
     ) -> Result<Vec<grapharch_core::diagnostics::Diagnostic>> {
-        let landing = SpecificationFacts::of(project, &self.builds)
-            .await?
-            .has_landing();
+        let landing =
+            SpecificationFacts::of(project, &self.builds)?.has_landing();
         let mut issues = Vec::new(); // bounded: each publication's 1024-issue budget.
         for placed in &self.builds {
             let editions: Vec<(String, EditionRoute)> = self
