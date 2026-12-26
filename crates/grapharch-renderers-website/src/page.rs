@@ -103,8 +103,12 @@ impl PageWriter<'_> {
                 alternates = published.head;
                 files.extend(published.files);
             }
-            let tabs = super::tab_routes::slugs(&content.html)
+            let mut tabs = super::tab_routes::slugs(&content.html)
                 .with_context(|| page.source.clone())?;
+            if catalog.claimed_tabs.contains(&page.route) {
+                // Another page has the address of one of them.
+                tabs.clear();
+            }
             let metadata = header
                 .metadata
                 .head(plan, &header.title, page, stage, files)

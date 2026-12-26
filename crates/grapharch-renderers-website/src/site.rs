@@ -19,6 +19,7 @@ use {
         theme,
     },
     anyhow::{Result, ensure},
+    grapharch_core::placed_address::PlacedAddress,
     grapharch_render_engine::{
         content::Entries,
         model::{Plan, title},
@@ -157,14 +158,26 @@ pub async fn write(
         repository::footer(plan, software.as_ref()).await?;
     let title = title(&plan.source, &plan.project).await?;
     let pdf_file = if plan.companion_pdf {
-        Some(
-            super::companion_pdf::file_name(
-                &plan.source,
-                &plan.project,
-                &plan.target,
-            )
-            .await?,
+        let placed = PlacedAddress::read(
+            &plan.source,
+            &PlacedAddress::website_pdf(&plan.target),
         )
+        .await?;
+        let address = match placed {
+            Some(address) => address,
+            // As for the Repository chapter: no build placed this target.
+            None => {
+                let usual = super::companion_pdf::file_name(
+                    &plan.source,
+                    &plan.project,
+                    &plan.target,
+                )
+                .await?;
+                PlacedAddress::new(usual.clone(), usual)
+            },
+        };
+        catalog.report_move(address.usual(), &address, &plan.target)?;
+        Some(address.published().to_owned())
     } else {
         None
     };

@@ -2,7 +2,11 @@
 //! and component per page, in path order with repository licences last as
 //! appendices, and each page's topics included in the target scope.
 use {
-    super::{page_addresses::PageAddresses, page_room::PageRoom},
+    super::{
+        page_addresses::{PageAddresses, TakenAddresses},
+        page_room::PageRoom,
+        repository_chapter::RepositoryChapter,
+    },
     crate::registry::documentors::ProjectDocumentors,
     anyhow::{Result, ensure},
     grapharch_core::{
@@ -49,24 +53,27 @@ pub(crate) async fn place(
     project: &str,
     target: &str,
 ) -> Result<()> {
-    place_within(PageRoom::new(), dataset, writer, project, target).await?;
+    let taken =
+        place_within(PageRoom::new(), dataset, writer, project, target).await?;
     super::companion_pdf::place(
         dataset,
         writer,
         project,
         &NamedNode::new(target)?,
+        &taken,
     )
     .await
 }
 
-/// Bind the pages there is room for, and report the others.
+/// Bind the pages there is room for, and report the others. The result is
+/// the addresses that nothing else can have.
 async fn place_within(
     mut room: PageRoom,
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
     target: &str,
-) -> Result<()> {
+) -> Result<TakenAddresses> {
     let snapshot = dataset.snapshot_for(project).await?;
     let view = RevisionView::new(dataset.clone(), snapshot.clone());
     let target = NamedNode::new(target)?;
@@ -148,10 +155,11 @@ async fn place_within(
             project,
             owner.as_str(),
             target.as_str(),
-            &format!("website-bindings-v6:{snapshot}"),
+            &format!("website-bindings-v7:{snapshot}"),
         )
         .await?;
-    for quad in addresses.quads() {
+    let made = RepositoryChapter::place(addresses.taken())?.quads(&target);
+    for quad in addresses.quads().chain(made) {
         stream.write(quad).await?;
     }
     let mut chapter_placement = None;
@@ -357,6 +365,7 @@ async fn place_within(
         "pdfChapterPath must identify a collected page"
     );
     stream.complete().await?;
+    let taken = addresses.taken().clone();
     let issues: Vec<_> = room
         .issue()
         .into_iter()
@@ -370,7 +379,8 @@ async fn place_within(
         writer,
         project,
     )
-    .await
+    .await?;
+    Ok(taken)
 }
 
 #[cfg(test)]

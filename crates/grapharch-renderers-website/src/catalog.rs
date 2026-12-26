@@ -1,3 +1,4 @@
+mod addresses;
 mod claimed_files;
 mod decisions;
 mod footer;
@@ -86,7 +87,13 @@ pub struct Catalog {
     pub(super) subjects:           HashMap<String, (String, String)>,
     pub(super) routes:             HashMap<String, String>,
     pub(super) tab_links: HashMap<String, Vec<super::tab_routes::Link>>,
+    /// The addresses of the pages whose tabs have none of their own, because
+    /// another page has the address of one of them.
+    // bounded: the website's pages.
+    pub(super) claimed_tabs: HashSet<String>,
     pub(super) repository_routes:  HashMap<String, String>,
+    /// The address of the Repository chapter.
+    pub(super) repository:         super::repository_area::RepositoryRoute,
     pub(super) relocated_sections: HashMap<(String, String), String>,
     pub(super) references:
         HashMap<(String, String), (String, String, Option<String>)>,
@@ -176,9 +183,11 @@ impl Catalog {
             subjects:           HashMap::new(),
             routes:             HashMap::new(),
             tab_links:          HashMap::new(),
+            claimed_tabs:       HashSet::new(),
             references:         HashMap::new(),
             relocated_sections: HashMap::new(),
             repository_routes:  HashMap::new(),
+            repository:         Default::default(),
             presentations:      HashSet::new(),
             projections:        HashMap::new(),
             targets:            plan.targets.clone(),
@@ -327,9 +336,21 @@ impl Catalog {
             elapsed_ms = started.elapsed().as_millis(),
             routes = catalog.pages.len()
         );
+        catalog.repository =
+            super::repository_area::RepositoryRoute::read(plan).await?;
         catalog.chapters = std::sync::Arc::new(
-            super::chapters::Chapters::read(plan, &catalog.pages).await?,
+            super::chapters::Chapters::read(plan, &catalog.pages)
+                .await?
+                .with_repository(&catalog.repository),
         );
+        let repository = catalog
+            .chapters
+            .shows(&grapharch_core::chapter::ChapterIri::repository()) &&
+            plan.source
+                .optional(&plan.project, "softwareProject")
+                .await?
+                .is_some();
+        catalog.release_claimed_tabs(&plan.target, repository)?;
         catalog.rails = super::page_rail::Rails::read(plan).await?;
         claimed_files::read(plan, &mut catalog).await?;
         source_aliases::copies(plan, &mut catalog).await?;
@@ -489,17 +510,21 @@ impl Catalog {
         };
         grapharch_render_engine::files::validate_artifact_path(&artifact)?;
         ensure!(
-            !super::social_card::owns(&artifact) &&
-                !matches!(
-                    artifact.as_str(),
-                    "style.css" |
-                        "manifest.yaml" |
-                        "404.html" |
-                        ".nojekyll" |
-                        "sitemap.xml"
-                ) &&
-                !(artifact == "robots.txt" && !asset),
+            asset || crate::website_file::WebsiteFile::at(&route).is_none(),
             "website route collides with reserved artifact {artifact}"
+        );
+        ensure!(
+            !asset ||
+                !super::social_card::owns(&artifact) &&
+                    !matches!(
+                        artifact.as_str(),
+                        "style.css" |
+                            "manifest.yaml" |
+                            "404.html" |
+                            ".nojekyll" |
+                            "sitemap.xml"
+                    ),
+            "website asset collides with reserved artifact {artifact}"
         );
         ensure!(
             self.routes

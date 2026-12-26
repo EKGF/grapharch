@@ -9,6 +9,7 @@ use {
         site_issue::SiteIssue,
         view::RevisionView,
     },
+    grapharch_renderers_website::WebsiteFile,
     oxrdf::{GraphName, Literal, NamedNode, Quad, Term},
     sha2::{Digest, Sha256},
     std::collections::{BTreeMap, BTreeSet, btree_map::Entry},
@@ -102,13 +103,17 @@ impl AddressedPage {
 #[derive(Default)]
 struct Assigned {
     // bounded: the pages of the website.
-    kept:    BTreeMap<String, AddressedPage>,
+    kept:     BTreeMap<String, AddressedPage>,
     /// Authored pages that are not published.
     // bounded: the discovery source budget.
     dropped: Vec<AddressedPage>,
     /// Generated pages that are published at another address.
     // bounded: the pages of the website.
     moved: BTreeMap<AddressedPage, String>,
+    /// Authored pages that are not published, because the website writes a
+    /// file at their address, each with that file.
+    // bounded: the discovery source budget.
+    reserved: Vec<(AddressedPage, String)>,
 }
 
 impl Assigned {
@@ -116,6 +121,12 @@ impl Assigned {
     const ALTERNATIVES: usize = 1000;
 
     fn add(&mut self, mut page: AddressedPage) {
+        if let Some(file) = WebsiteFile::at(&page.route) &&
+            !page.generated
+        {
+            self.reserved.push((page, file.path().to_owned()));
+            return;
+        }
         match self.kept.entry(page.key()) {
             Entry::Vacant(free) => {
                 free.insert(page);
@@ -131,6 +142,52 @@ impl Assigned {
                 }
             },
         }
+    }
+
+    /// Leave out the pages that have the address of one of `files`, or of a
+    /// file that one of `ontologies`, which are pages with downloads,
+    /// publishes beside itself.
+    fn reserve_files(
+        &mut self,
+        ontologies: &BTreeSet<NamedNode>,
+        files: impl IntoIterator<Item = String>,
+    ) {
+        // bounded: the formats of each ontology page.
+        let files: BTreeSet<String> = self
+            .kept
+            .iter()
+            .filter(|(_, page)| ontologies.contains(&page.page))
+            .flat_map(|(address, page)| {
+                WebsiteFile::downloads(address, &page.path)
+            })
+            .chain(files)
+            .collect();
+        let file_of = |page: &AddressedPage| {
+            let key = page.key();
+            key.match_indices('/')
+                .map(|(end, _)| &key[..end])
+                .find_map(|path| files.get(path).cloned())
+        };
+        let mut reserved = std::mem::take(&mut self.reserved);
+        self.kept.retain(|_, page| {
+            match file_of(page) {
+                Some(file) if !page.generated => {
+                    reserved.push((page.clone(), file));
+                    false
+                },
+                _ => true,
+            }
+        });
+        self.dropped.retain(|page| {
+            match file_of(page) {
+                Some(file) => {
+                    reserved.push((page.clone(), file));
+                    false
+                },
+                None => true,
+            }
+        });
+        self.reserved = reserved;
     }
 
     /// Give each generated page without an address the first of its own
@@ -153,6 +210,50 @@ impl Assigned {
             self.kept.insert(route.to_ascii_lowercase(), page.clone());
         }
         Ok(())
+    }
+}
+
+/// The addresses, in lower case, that the files of the author have.
+#[derive(Clone)]
+pub(super) struct TakenAddresses {
+    // bounded: the pages of the website.
+    pages: BTreeSet<String>,
+    // bounded: the assets of the website.
+    files: BTreeSet<String>,
+}
+
+impl TakenAddresses {
+    #[cfg(test)]
+    pub(super) fn new(pages: &[&str], files: &[&str]) -> Self {
+        let all = |paths: &[&str]| {
+            paths.iter().map(|path| (*path).to_owned()).collect()
+        };
+        Self { pages: all(pages), files: all(files) }
+    }
+
+    pub(super) fn len(&self) -> usize { self.pages.len() + self.files.len() }
+
+    /// Whether the page at `route`, which ends with a slash, would replace a
+    /// page or a file.
+    pub(super) fn has_page(&self, route: &str) -> bool {
+        self.pages.contains(route) ||
+            self.files.contains(&format!("{route}index.html")) ||
+            route
+                .match_indices('/')
+                .any(|(end, _)| self.files.contains(&route[..end]))
+    }
+
+    /// Whether the file `name`, in lower case and at the root of the website,
+    /// would replace a page or a file.
+    pub(super) fn has_file(&self, name: &str) -> bool {
+        let folder = format!("{name}/");
+        [&self.pages, &self.files].into_iter().any(|taken| {
+            taken.contains(name) ||
+                taken
+                    .range(folder.clone()..)
+                    .next()
+                    .is_some_and(|path| path.starts_with(&folder))
+        })
     }
 }
 
@@ -182,11 +283,15 @@ struct MovedPage {
 /// page.
 pub(crate) struct PageAddresses {
     // bounded: the pages of the website.
-    moved:   Vec<MovedPage>,
+    moved:    Vec<MovedPage>,
     // bounded: the discovery source budget.
-    claims:  BTreeMap<NamedNode, Claim>,
+    claims:   BTreeMap<NamedNode, Claim>,
+    /// Authored pages at the address of a file that the website writes.
+    // bounded: the discovery source budget.
+    reserved: BTreeMap<NamedNode, SiteIssue>,
     // bounded: the former addresses of the pages.
-    aliases: Vec<ClaimedAlias>,
+    aliases:  Vec<ClaimedAlias>,
+    taken:    TakenAddresses,
 }
 
 impl PageAddresses {
@@ -233,7 +338,65 @@ impl PageAddresses {
             }
         }
         assigned.move_generated()?;
+        assigned.reserve_files(
+            &Self::ontologies(view).await?,
+            Self::files(view).await?,
+        );
         Ok(assigned)
+    }
+
+    /// The pages that publish the files of an ontology.
+    async fn ontologies(view: &RevisionView) -> Result<BTreeSet<NamedNode>> {
+        let mut rows = view
+            .dataset()
+            .select(format!(
+                "SELECT DISTINCT ?page WHERE {{ {} }}",
+                view.pattern(
+                    &format!(
+                        "?page {} ?source",
+                        term("ontologyDownloadSource")
+                    ),
+                    0
+                )
+            ))
+            .await?;
+        let mut pages = BTreeSet::new(); // bounded: the pages of the website.
+        while let Some(row) = rows.next().await? {
+            let Term::NamedNode(page) = &row["page"] else {
+                bail!("a page has an IRI")
+            };
+            pages.insert(page.clone());
+        }
+        Ok(pages)
+    }
+
+    /// The addresses, in lower case, of the images and other files that the
+    /// website publishes as they are, and of its grouped PDFs.
+    async fn files(view: &RevisionView) -> Result<Vec<String>> {
+        let mut rows = view
+            .dataset()
+            .select(format!(
+                "SELECT DISTINCT ?route WHERE {{ VALUES ?kind {{ {} {} }} {} \
+                 }}",
+                term("BinaryAsset"),
+                term("TextAsset"),
+                view.pattern(
+                    &format!(
+                        "?file <{RDF_TYPE}> ?kind ; {} ?route",
+                        term("route")
+                    ),
+                    0
+                )
+            ))
+            .await?;
+        let mut files = Vec::new(); // bounded: the assets of the website.
+        while let Some(row) = rows.next().await? {
+            let Term::Literal(route) = &row["route"] else {
+                bail!("the route of a file is a literal")
+            };
+            files.push(route.value().to_ascii_lowercase());
+        }
+        Ok(files)
     }
 
     /// The page at the root of the website, if there is one.
@@ -247,7 +410,12 @@ impl PageAddresses {
         view: &RevisionView,
     ) -> Result<BTreeSet<String>> {
         let assigned = Self::assign(view, None).await?;
-        Ok(assigned.dropped.into_iter().map(|page| page.path).collect())
+        Ok(assigned
+            .dropped
+            .into_iter()
+            .chain(assigned.reserved.into_iter().map(|(page, _)| page))
+            .map(|page| page.path)
+            .collect())
     }
 
     /// Give each address to one page.
@@ -255,7 +423,7 @@ impl PageAddresses {
         view: &RevisionView,
         needed: Option<&str>,
     ) -> Result<Self> {
-        let Assigned { kept, dropped, moved: generated } =
+        let Assigned { kept, dropped, moved: generated, reserved } =
             Self::assign(view, needed).await?;
         let mut moved = Vec::new(); // bounded: as `generated`.
         for (page, route) in generated {
@@ -284,17 +452,37 @@ impl PageAddresses {
                 same,
             });
         }
-        let taken = kept.into_keys().collect();
-        let aliases = Self::claimed_aliases(view, taken, &claims).await?;
-        Ok(Self { moved, claims, aliases })
+        // bounded: as `reserved` before.
+        let reserved: BTreeMap<_, _> = reserved
+            .into_iter()
+            .map(|(page, file)| {
+                (page.page, SiteIssue::ReservedPageAddress {
+                    path: page.path,
+                    file,
+                })
+            })
+            .collect();
+        let taken = TakenAddresses {
+            pages: kept.into_keys().collect(),
+            files: Self::files(view).await?.into_iter().collect(),
+        };
+        let aliases =
+            Self::claimed_aliases(view, taken.pages.clone(), |page| {
+                claims.contains_key(page) || reserved.contains_key(page)
+            })
+            .await?;
+        Ok(Self { moved, claims, reserved, aliases, taken })
     }
+
+    /// The addresses that the website cannot give to anything else.
+    pub(super) fn taken(&self) -> &TakenAddresses { &self.taken }
 
     /// The former addresses that are in `taken`, or that an earlier page has.
     /// Those of a part of a page come first, as in the website's redirects.
     async fn claimed_aliases(
         view: &RevisionView,
         mut taken: BTreeSet<String>,
-        claims: &BTreeMap<NamedNode, Claim>,
+        dropped: impl Fn(&NamedNode) -> bool,
     ) -> Result<Vec<ClaimedAlias>> {
         let mut rows = view
             .dataset()
@@ -322,8 +510,9 @@ impl PageAddresses {
             else {
                 bail!("a former address is a literal of a page")
             };
-            if claims.contains_key(owner) ||
-                taken.insert(alias.value().to_ascii_lowercase())
+            if dropped(owner) ||
+                WebsiteFile::at(alias.value()).is_none() &&
+                    taken.insert(alias.value().to_ascii_lowercase())
             {
                 continue;
             }
@@ -339,7 +528,7 @@ impl PageAddresses {
 
     /// Whether `page` is not published.
     pub(super) fn drops(&self, page: &NamedNode) -> bool {
-        self.claims.contains_key(page)
+        self.claims.contains_key(page) || self.reserved.contains_key(page)
     }
 
     /// The files that have the same content as the page at their address. A
@@ -387,6 +576,7 @@ impl PageAddresses {
                     dropped:   dropped.path,
                 }
             })
+            .chain(self.reserved.into_values())
             .chain(aliases)
             .chain(self.moved.into_iter().map(|moved| moved.issue))
     }

@@ -3,6 +3,7 @@ use {
     super::{
         catalog::{Catalog, Page},
         site_registry::Destination,
+        tab_routes::Link,
     },
     anyhow::Result,
     grapharch_core::{
@@ -52,6 +53,17 @@ impl PageLookup<'_> {
             .and_then(|id| catalog.pages.get(id))
     }
 
+    /// The address of a tab of the page at `route`: its own, or the tab's
+    /// anchor on the page when its tabs have none.
+    fn tab_address(&self, route: &str, tab: &Link) -> String {
+        let prefix = self.prefix();
+        if self.catalog.claimed_tabs.contains(route) {
+            format!("{prefix}{route}#{}", tab.anchor)
+        } else {
+            format!("{prefix}{route}{}/", tab.slug)
+        }
+    }
+
     fn tab_href(&self, value: &str) -> Result<Option<String>> {
         if self.catalog.tab_links.is_empty() {
             return Ok(None);
@@ -93,12 +105,7 @@ impl PageLookup<'_> {
                 .iter()
                 .find(|tab| tab.anchor == fragment || tab.slug == fragment)
         {
-            return Ok(Some(format!(
-                "{}{}{}/",
-                self.prefix(),
-                page.route,
-                tab.slug
-            )));
+            return Ok(Some(self.tab_address(&page.route, tab)));
         }
         let Some((parent, slug)) =
             path.trim_end_matches('/').rsplit_once('/').or_else(|| {
@@ -120,6 +127,13 @@ impl PageLookup<'_> {
         else {
             return Ok(None);
         };
+        if self.catalog.claimed_tabs.contains(&parent) {
+            // Another page may have the address.
+            return Ok(self
+                .target(path)
+                .is_none()
+                .then(|| self.tab_address(&parent, tab)));
+        }
         let heading = fragment.filter(|fragment| {
             *fragment != tab.anchor && *fragment != tab.slug
         });

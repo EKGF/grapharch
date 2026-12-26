@@ -11,6 +11,7 @@ mod data_chapter;
 mod navigation;
 mod page_addresses;
 mod page_room;
+mod repository_chapter;
 use {
     super::{gallery::GalleryMemory, own_ontology::OwnOntology},
     crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},

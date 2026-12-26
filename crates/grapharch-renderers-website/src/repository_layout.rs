@@ -155,7 +155,10 @@ pub(super) fn render(
         super::sidebar_tree::heading(
             &super::sidebar_tree::SidebarLink {
                 id:      "repository-information",
-                route:   Area::ROUTE,
+                route:   header
+                    .repository_area
+                    .as_ref()
+                    .map_or("repository/", |area| area.route.overview()),
                 label:   "Project information",
                 current: false.into(),
                 hint:    None,

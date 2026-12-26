@@ -8,23 +8,17 @@ use {
     },
     anyhow::{Context, Result, bail},
     grapharch_core::{
-        dataset::identity,
         definitions::Renderer,
         disabled_renderers::DisabledRenderers,
         namespace::term,
         output::{OutputAddress, OutputKind},
+        placed_address::PlacedAddress,
         stable_route::{PdfRoute, SPECIFICATIONS},
         view::RevisionView,
     },
     oxrdf::{NamedNode, Term},
     std::collections::HashSet,
 };
-
-/// The node that says where the PDF of the website `target` is published: at
-/// its `ga:route`, or at its `ga:movedRoute` when something else is there.
-pub fn companion_pdf(target: &NamedNode) -> NamedNode {
-    identity("website-pdf", &[target.as_str()])
-}
 
 pub(super) struct WebsiteOutputs<'a> {
     pub(super) view:      &'a RevisionView,
@@ -107,7 +101,7 @@ impl WebsiteOutputs<'_> {
         {
             return Ok(None);
         }
-        let pdf = companion_pdf(self.target);
+        let pdf = PlacedAddress::website_pdf(self.target);
         let route = self.view.text(&pdf, "route").await?;
         let output = PlannedOutput::new(
             OutputKind::Pdf,

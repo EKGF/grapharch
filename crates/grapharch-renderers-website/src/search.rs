@@ -90,7 +90,7 @@ pub(super) async fn write(
             index
                 .record(Record {
                     title: topic.title(),
-                    route: &topic.route(),
+                    route: area.route.topic(topic),
                     text,
                 })
                 .await?;

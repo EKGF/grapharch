@@ -56,7 +56,13 @@ mod specs_family;
 mod tab_routes;
 mod theme;
 mod umbrella_header;
+mod website_file;
 
-pub use {catalog::Catalog, site::write, site_bar_skin::WebsiteSiteBarSkin};
+pub use {
+    catalog::Catalog,
+    site::write,
+    site_bar_skin::WebsiteSiteBarSkin,
+    website_file::WebsiteFile,
+};
 
 mod rustdoc;

@@ -1,4 +1,6 @@
 //! Canonical information architecture shared by collection and presentation.
+use {crate::dataset::identity, oxrdf::NamedNode};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Topic {
     Releases,
@@ -20,6 +22,37 @@ impl Topic {
         Self::Authors,
         Self::History,
     ];
+    /// The overview and [`Self::ALL`].
+    pub const EVERY: [Self; 8] = [
+        Self::Overview,
+        Self::Releases,
+        Self::Packages,
+        Self::Licensing,
+        Self::Contributing,
+        Self::Contributors,
+        Self::Authors,
+        Self::History,
+    ];
+
+    /// The page of this topic on the website `target`.
+    pub fn report(self, target: &NamedNode) -> NamedNode {
+        identity("repository-report", &[
+            target.as_str(),
+            self.slug(),
+        ])
+    }
+
+    /// The address of this topic's page in the chapter's `folder`, such as
+    /// `repository/`.
+    pub fn address(self, folder: &str) -> String {
+        match self {
+            Self::Overview => folder.to_owned(),
+            topic => format!("{folder}{}/", topic.slug()),
+        }
+    }
+
+    /// The address without an authored page that has one of the chapter's.
+    pub fn usual_address(self) -> String { self.address("repository/") }
 
     pub fn slug(self) -> &'static str {
         match self {
@@ -106,14 +139,6 @@ impl Topic {
                 Some(Self::Authors)
             },
             _ => None,
-        }
-    }
-
-    pub fn route(self) -> String {
-        if self == Self::Overview {
-            "repository/".into()
-        } else {
-            format!("repository/{}/", self.slug())
         }
     }
 }

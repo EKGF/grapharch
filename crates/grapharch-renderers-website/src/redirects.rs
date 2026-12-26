@@ -1,7 +1,8 @@
 //! Explicit retained route aliases preserve published URLs on static hosts.
 use {
-    super::catalog::Catalog,
+    super::{catalog::Catalog, website_file::WebsiteFile},
     anyhow::{Result, ensure},
+    grapharch_core::site_issue::SiteIssue,
     grapharch_render_engine::{
         markup::html_escape as esc,
         model::{Plan, node},
@@ -60,6 +61,20 @@ pub(super) fn page_html(target: &str, title: &str) -> Result<String> {
     ))
 }
 
+/// Report that `route` does not redirect to the page `owner`.
+fn report(
+    plan: &Plan,
+    catalog: &Catalog,
+    route: &str,
+    owner: &NamedNode,
+) -> Result<()> {
+    let issue = SiteIssue::ClaimedPageAlias {
+        alias: route.to_owned(),
+        path:  catalog.page(owner)?.source.clone(),
+    };
+    catalog.issues.report(issue.diagnostic(&plan.target))
+}
+
 pub(super) async fn write(
     plan: &Plan,
     stage: &Path,
@@ -116,11 +131,10 @@ pub(super) async fn write(
                     ));
                     continue;
                 }
-                ensure!(
-                    !catalog.routes.contains_key(&route),
-                    "route alias collides with a published page or asset: \
-                     {route}"
-                );
+                if taken.contains(&route.to_ascii_lowercase()) {
+                    report(plan, catalog, &route, &owner)?;
+                    continue;
+                }
                 let anchor = Some(
                     catalog
                         .fragment_anchors
@@ -133,19 +147,14 @@ pub(super) async fn write(
                         })?
                         .clone(),
                 );
-                ensure!(
-                    aliases
-                        .insert(route.clone(), Destination {
-                            owner: owner.clone(),
-                            anchor
-                        })
-                        .is_none(),
-                    "duplicate route alias: {route}"
-                );
+                taken.insert(route.to_ascii_lowercase());
+                aliases.insert(route, Destination {
+                    owner: owner.clone(),
+                    anchor,
+                });
             }
         }
     }
-    taken.extend(aliases.keys().map(|route| route.to_ascii_lowercase()));
     former.sort_by_key(|(source, route, _)| (*source, route.clone()));
     for (_, route, owner) in former {
         // The website reports the others when it places its pages.
@@ -154,7 +163,15 @@ pub(super) async fn write(
         }
     }
     for (route, destination) in aliases {
-        let file = free_file(&route, files)?;
+        let Ok(file) = free_file(&route, files) else {
+            // The website reports the addresses of its fixed files when it
+            // places its pages. This one is of another file, such as a page
+            // of the Repository chapter.
+            if WebsiteFile::at(&route).is_none() {
+                report(plan, catalog, &route, &destination.owner)?;
+            }
+            continue;
+        };
         let page = &catalog.pages[destination.owner.as_str()];
         ensure!(
             !page.asset,

@@ -8,7 +8,8 @@ use {
 };
 
 /// The file name, made from the repository or the title of `project` and the
-/// version of its software. The renderer and the plan both take it from here.
+/// version of its software. The website is placed
+/// with it, and the renderer reads it from there.
 pub async fn file_name(
     view: &RevisionView,
     project: &NamedNode,

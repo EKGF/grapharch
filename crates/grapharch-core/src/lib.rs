@@ -56,6 +56,7 @@ pub mod output;
 pub mod page;
 pub mod pdf_name;
 pub mod pdf_standard;
+pub mod placed_address;
 pub mod plain_text;
 pub mod publication_capacity;
 pub mod publication_inventory;

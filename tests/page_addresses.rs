@@ -223,6 +223,224 @@ async fn a_generated_page_moves_for_an_authored_one() -> Result<()> {
 }
 
 #[tokio::test]
+async fn the_repository_chapter_moves_as_a_whole() -> Result<()> {
+    for (file, address, title) in [
+        ("repository.md", "repository", "Repository"),
+        (
+            "Repository/Packages.md",
+            "Repository/Packages",
+            "Packages & downloads",
+        ),
+    ] {
+        let files = [
+            ("README.md", "# Harbour\n\n## License\n\nMIT\n"),
+            (
+                "CONTRIBUTING.md",
+                "# Contributing\n\nBring rope.\n",
+            ),
+            (file, "# Written page\n"),
+        ];
+        let site = Harbour::build(&files, true).await?;
+        let messages = site.messages();
+        assert!(site.output.status.success(), "{messages}");
+        assert!(
+            messages.contains(&format!(
+                "the generated page {title:?} is published at /repository-2/"
+            )),
+            "{messages}"
+        );
+        assert!(messages.contains(file), "{messages}");
+        assert!(site.page(address).await?.contains("Written page"));
+        // The menu, the overview, the search index and the topics follow.
+        let home = site.page("").await?;
+        assert!(home.contains("repository-2/\""), "{home}");
+        let overview = site.page("repository-2").await?;
+        assert!(
+            overview.contains("href=\"../repository-2/licensing/\""),
+            "{overview}"
+        );
+        let index = tokio::fs::read_to_string(
+            site.root.path().join("output/site/search-index.json"),
+        )
+        .await?;
+        assert!(
+            index.contains("repository-2/licensing/"),
+            "{index}"
+        );
+        assert!(
+            !index.contains("\"repository/licensing/"),
+            "{index}"
+        );
+        assert!(
+            site.page("repository-2/contributing")
+                .await?
+                .contains("Bring rope.")
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_page_at_the_address_of_a_file_is_left_out() -> Result<()> {
+    let reserved = [
+        "style.css.md",
+        "Search.js.md",
+        "404.html.md",
+        "index.html.md",
+        "quay/index.html/north.md",
+        "quality-issues-data.html.md",
+        "social-cards.md",
+        "data/ontologies/ship/ship.ttl.md",
+    ];
+    let mut files = vec![
+        ("README.md", "# Harbour\n"),
+        (
+            "ship.ttl",
+            "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: \
+             <http://www.w3.org/2000/01/rdf-schema#> .\n\
+             <https://example.org/ship> a owl:Ontology ; rdfs:label \
+             \"Ship\"@en .\n<https://example.org/ship#Hull> a owl:Class ; \
+             rdfs:label \"Hull\"@en ; rdfs:isDefinedBy \
+             <https://example.org/ship> .\n",
+        ),
+        ("node.js.md", "# Node\n"),
+    ];
+    files.extend(reserved.map(|path| (path, "# Left out\n")));
+    let site = Harbour::publish(&files).await?;
+    let messages = site.messages();
+    for path in reserved {
+        assert!(
+            messages.contains(&format!(
+                "{path} is not published, because the website has a file of \
+                 its own"
+            )),
+            "{path}: {messages}"
+        );
+    }
+    assert!(site.page("node.js").await?.contains("Node"));
+    let output = site.root.path().join("output/site");
+    assert!(output.join("data/ontologies/ship/ship.ttl").is_file());
+    assert!(!Harbour::build(&files, true).await?.output.status.success());
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_authored_pdf_and_that_of_the_website_are_both_published()
+-> Result<()> {
+    let files = [
+        (
+            "README.md",
+            "# Harbour\n\nThe [chart](harbour.pdf) of the port.\n",
+        ),
+        ("harbour.pdf", "%PDF-1.4\n% drawn by hand\n"),
+    ];
+    let site = Harbour::publish(&files).await?;
+    let folder = site.root.path().join("output/site");
+    let chart = tokio::fs::read(folder.join("downloads/harbour.pdf")).await?;
+    assert_eq!(chart, files[1].1.as_bytes());
+    let whole = tokio::fs::read(folder.join("harbour.pdf")).await?;
+    assert_ne!(whole, chart);
+    let home = site.page("").await?;
+    for link in ["href=\"harbour.pdf\"", "href=\"downloads/harbour.pdf\""] {
+        assert!(home.contains(link), "{home}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_tab_gives_way_to_the_repository_chapter() -> Result<()> {
+    let files = [
+        (
+            "README.md",
+            "# Harbour\n\n=== \"Repository\"\n\n    Clone it.\n\n=== \
+             \"Port\"\n\n    Sail in.\n\n## License\n\nMIT\n",
+        ),
+        (
+            "CONTRIBUTING.md",
+            "# Contributing\n\nBring rope.\n",
+        ),
+    ];
+    let site = Harbour::publish(&files).await?;
+    let messages = site.messages();
+    assert!(
+        messages.contains(
+            "the tabs of README.md have no addresses of their own, because \
+             the Repository chapter has one of them: /repository/"
+        ),
+        "{messages}"
+    );
+    let home = site.page("").await?;
+    assert!(home.contains("Clone it.") && home.contains("Sail in."));
+    assert!(!site.page_file("port").exists());
+    assert!(
+        site.page("repository/contributing")
+            .await?
+            .contains("Bring rope.")
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_pdf_gives_way_to_a_page() -> Result<()> {
+    let files = [
+        ("README.md", "# Harbour\n"),
+        ("harbour.pdf.md", "# About the PDF\n"),
+    ];
+    let site = Harbour::build(&files, true).await?;
+    assert!(
+        site.output.status.success(),
+        "{}",
+        site.messages()
+    );
+    assert!(site.page("harbour.pdf").await?.contains("About the PDF"));
+    assert!(site.page("").await?.contains("href=\"harbour-2.pdf\""));
+    let pdf = site.root.path().join("output/site/harbour-2.pdf");
+    assert!(pdf.is_file(), "{}", site.messages());
+    Ok(())
+}
+
+#[tokio::test]
+async fn tabs_and_former_addresses_give_way_to_pages() -> Result<()> {
+    let site =
+        Harbour::publish(
+            &[
+                (
+                    "README.md",
+                    "# Harbour\n\n[Rope](mooring.md#rope), \
+                     [chains](mooring/chain.md)\n",
+                ),
+                (
+                    "mooring.md",
+                    "---\naliases: [/repository/, /style.css/more/]\n---\n# \
+                     Mooring\n\n=== \"Rope\"\n\n    Tie it.\n\n=== \
+                     \"Chain\"\n\n    Lock it.\n",
+                ),
+                ("mooring/chain.md", "# Chains\n"),
+            ],
+        )
+        .await?;
+    let messages = site.messages();
+    for expected in [
+        "the tabs of mooring.md have no addresses of their own, because \
+         mooring/chain.md has one of them: /mooring/chain/",
+        "the address /repository/ does not redirect to mooring.md",
+        "the address /style.css/more/ does not redirect to mooring.md",
+    ] {
+        assert!(messages.contains(expected), "{messages}");
+    }
+    let page = site.page("mooring").await?;
+    assert!(page.contains("Tie it.") && page.contains("Lock it."));
+    assert!(!page.contains("<meta name=\"grapharch-tab-base\""));
+    assert!(site.page("mooring/chain").await?.contains("Chains"));
+    assert!(!site.page_file("mooring/rope").exists());
+    let home = site.page("").await?;
+    for link in ["mooring/#rope\">Rope", "mooring/chain/\">chains"] {
+        assert!(home.contains(link), "{home}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_address_that_a_page_has_is_no_former_address() -> Result<()> {
     let site = Harbour::publish(&[
         ("README.md", "---\naliases: [/]\n---\n# Harbour\n"),
