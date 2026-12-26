@@ -5,7 +5,11 @@
 //! (`dct:title`). The chapter receives one fragment of numbered figures after
 //! its introduction; renderers number and caption them.
 use {
-    super::{definitions::ImageRoot, identity, q},
+    super::{
+        definitions::{ImageBase, ImageRoot},
+        identity,
+        q,
+    },
     anyhow::{Result, bail, ensure},
     grapharch_collectors_image::LocalImageFile,
     grapharch_core::{
@@ -17,7 +21,11 @@ use {
         view::RevisionView,
     },
     oxrdf::{Literal, NamedNode, Quad, Term},
-    std::{collections::BTreeMap, path::PathBuf, sync::Arc},
+    std::{
+        collections::BTreeMap,
+        path::{Component, PathBuf},
+        sync::Arc,
+    },
 };
 
 const TITLE: &str = "http://purl.org/dc/terms/title";
@@ -201,8 +209,40 @@ impl Figures {
     }
 }
 
+/// An image that definitions name and no collector retains.
+struct RefusedImage {
+    source: String,
+    reason: UnresolvedImage,
+    /// The path that finds it, when `source` starts at the definitions.
+    beside: Option<String>,
+}
+
+impl RefusedImage {
+    async fn new(
+        root: &ImageRoot<'_>,
+        source: String,
+        reason: UnresolvedImage,
+    ) -> Result<Self> {
+        let beside = root.beside(&source).await?;
+        Ok(Self { source, reason, beside })
+    }
+
+    fn issue(&self) -> Diagnostic {
+        let issue = self.reason.issue(&self.source);
+        match &self.beside {
+            Some(path) => {
+                issue.suggest(format!(
+                    "Write ga:sourcePath \"{path}\": paths start at the \
+                     source root, not at the definitions"
+                ))
+            },
+            None => issue,
+        }
+    }
+}
+
 /// The images that the definitions declare with `ga:ImageCollector` uses,
-/// read from beside the definitions file.
+/// with paths from the source root.
 #[derive(Default)]
 pub(super) struct ConfiguredImages {
     // bounded: at most MAX_IMAGES.
@@ -213,7 +253,7 @@ pub(super) struct ConfiguredImages {
     pub files: BTreeMap<PathBuf, NamedNode>,
     /// The declared assets whose file cannot be read, with its path.
     // bounded: at most MAX_IMAGES.
-    refused: BTreeMap<NamedNode, (String, UnresolvedImage)>,
+    refused: BTreeMap<NamedNode, RefusedImage>,
 }
 
 impl ConfiguredImages {
@@ -240,36 +280,61 @@ impl ConfiguredImages {
             );
             let source = view.text(usage, "sourcePath").await?;
             let asset = view.node(usage, "asset").await?;
-            let (path, collector): (_, Arc<dyn Collector>) = match root {
-                ImageRoot::Directory(root) => {
-                    let path = root.join(&source);
-                    let image = match LocalImageFile::new(project, root, &path)
-                        .await
-                    {
-                        Ok(image) => image,
-                        Err(error) => {
-                            tracing::warn!(
-                                code = UnresolvedImage::CODE,
-                                "{error:#}"
-                            );
-                            let reason =
-                                LocalImageFile::refusal_of(root, &path).await;
-                            images.refused.insert(asset, (source, reason));
-                            continue;
-                        },
-                    };
+            let (path, collector): (_, Arc<dyn Collector>) = match &root.base {
+                ImageBase::Directory(directory) => {
+                    let path = directory.join(&source);
+                    let image =
+                        match LocalImageFile::new(project, directory, &path)
+                            .await
+                        {
+                            Ok(image) => image,
+                            Err(error) => {
+                                tracing::warn!(
+                                    code = UnresolvedImage::CODE,
+                                    "{error:#}"
+                                );
+                                let reason = LocalImageFile::refusal_of(
+                                    directory, &path,
+                                )
+                                .await;
+                                images.refused.insert(
+                                    asset,
+                                    RefusedImage::new(root, source, reason)
+                                        .await?,
+                                );
+                                continue;
+                            },
+                        };
                     let image = image.with_asset(usage, asset.clone())?;
                     (
                         async_fs_io::canonicalize(path).await?,
                         Arc::new(image),
                     )
                 },
-                ImageRoot::Pinned { scan, directory } => {
-                    let path = directory.join(&source);
-                    let image = scan
-                        .blob(&path)
-                        .await?
-                        .image_collector(usage.as_str(), asset.clone())?;
+                ImageBase::Pinned(scan) => {
+                    let path = PathBuf::from(&source);
+                    let plain = path
+                        .components()
+                        .all(|part| matches!(part, Component::Normal(_)));
+                    let found = if plain {
+                        scan.find_blob(&path)
+                            .await?
+                            .ok_or(UnresolvedImage::Missing)
+                    } else {
+                        Err(UnresolvedImage::Outside)
+                    };
+                    let image = match found {
+                        Ok(blob) => {
+                            blob.image_collector(usage.as_str(), asset.clone())?
+                        },
+                        Err(reason) => {
+                            images.refused.insert(
+                                asset,
+                                RefusedImage::new(root, source, reason).await?,
+                            );
+                            continue;
+                        },
+                    };
                     (path, image)
                 },
             };
@@ -288,7 +353,7 @@ impl ConfiguredImages {
     /// image `asset` is not retained.
     fn issue(&self, asset: &NamedNode, ontology: &NamedNode) -> Diagnostic {
         let mut issue = match self.refused.get(asset) {
-            Some((source, reason)) => reason.issue(source),
+            Some(refused) => refused.issue(),
             None if self.files.values().any(|file| file == asset) => {
                 UnresolvedImage::NotPublished.issue(asset.as_str())
             },

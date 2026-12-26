@@ -1,6 +1,6 @@
 //! Authored family figures of a publication discovered from repository hints.
-//! Their image collector uses resolve `ga:sourcePath` beside the RDF file
-//! declaring the `ga:Project`, exactly as with explicit definitions.
+//! Their image collector uses name `ga:sourcePath` from the source root, in
+//! whatever directory of the source the RDF files are.
 #[path = "support/family_repository.rs"]
 mod family_repository;
 
@@ -36,7 +36,7 @@ const FIGURES: &str = r#"
     dct:title "One illustrated idea." .
 <urn:example:project> ga:collector <urn:example:figureImage> .
 <urn:example:figureImage> a ga:CollectorUse ; ga:collectorType ga:ImageCollector ;
-    ga:source "site/figures/idea.svg" ; ga:sourcePath "site/figures/idea.svg" ;
+    ga:source "publication/site/figures/idea.svg" ; ga:sourcePath "publication/site/figures/idea.svg" ;
     ga:asset <urn:example:figureAsset> .
 "#;
 
@@ -68,12 +68,25 @@ const PAGE: &str =
 
 const IMAGE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#;
 
-/// A repository whose figures and their images live beside the project hints
-/// in `publication/`, with image paths relative to that directory.
+/// A repository with its project hints in `publication/`.
 fn repository(root: &Path) -> Result<()> {
+    repository_with_hints(root, "publication", FIGURES)
+}
+
+/// A repository with its project hints in `hints`, and the image of its figure
+/// in another directory.
+fn repository_with_hints(root: &Path, hints: &str, figure: &str) -> Result<()> {
     std::fs::create_dir_all(root.join("publication/site/figures"))?;
-    std::fs::write(root.join("publication/grapharch.ttl"), PROJECT)?;
-    std::fs::write(root.join("publication/figures.ttl"), FIGURES)?;
+    let hints = root.join(hints);
+    std::fs::create_dir_all(&hints)?;
+    std::fs::write(hints.join("grapharch.ttl"), PROJECT)?;
+    // Only the conventional file is read from the hidden directory.
+    let figures = if hints.ends_with(".grapharch") {
+        root.join("publication")
+    } else {
+        hints
+    };
+    std::fs::write(figures.join("figures.ttl"), figure)?;
     std::fs::write(
         root.join("publication/site/figures/idea.svg"),
         IMAGE,
@@ -102,7 +115,7 @@ async fn retains_figure_asset(dataset: &Dataset) -> Result<bool> {
 }
 
 #[tokio::test]
-async fn discovered_publications_retain_figure_images_beside_their_hints()
+async fn image_paths_start_at_the_source_root_wherever_the_hints_are()
 -> Result<()> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("source");
@@ -181,16 +194,38 @@ struct FigureBuild {
 impl FigureBuild {
     /// Build with `image` as the figure's image file, or without one.
     async fn run(image: Option<&str>) -> Result<Self> {
+        Self::with_hints("publication", image).await
+    }
+
+    /// As [`Self::run`], with the definitions in the directory `hints`.
+    async fn with_hints(hints: &str, image: Option<&str>) -> Result<Self> {
+        Self::with(hints, FIGURES, image).await
+    }
+
+    /// As [`Self::run`], where the definitions name the image with `path`.
+    async fn with_path(path: &str, image: Option<&str>) -> Result<Self> {
+        let figures = FIGURES.replace(
+            "ga:sourcePath \"publication/site/figures/idea.svg\"",
+            &format!("ga:sourcePath \"{path}\""),
+        );
+        Self::with("publication", &figures, image).await
+    }
+
+    async fn with(
+        hints: &str,
+        figures: &str,
+        image: Option<&str>,
+    ) -> Result<Self> {
         let root = tempfile::tempdir()?;
         let source = root.path().join("source");
-        repository(&source)?;
+        repository_with_hints(&source, hints, figures)?;
         let file = source.join("publication/site/figures/idea.svg");
         match image {
             Some(image) => std::fs::write(&file, image)?,
             None => std::fs::remove_file(&file)?,
         }
         std::fs::write(
-            source.join("publication/grapharch.ttl"),
+            source.join(hints).join("grapharch.ttl"),
             PROJECT.replace(
                 "ga:SpecificationRenderer",
                 "ga:SpecificationPagesRenderer",
@@ -210,13 +245,12 @@ impl FigureBuild {
         let messages = String::from_utf8_lossy(&result.stdout).into_owned() +
             &String::from_utf8_lossy(&result.stderr);
         assert!(result.status.success(), "{messages}");
-        assert!(root.path().join("output/site/index.html").is_file());
         Ok(Self { root, messages })
     }
 
     /// The published page of the ontology's chapter.
     fn chapter(&self) -> Result<String> {
-        let specs = self.root.path().join("output/site/spec");
+        let specs = self.root.path().join("output");
         for entry in walkdir(&specs)? {
             if entry.ends_with("example/index.html") {
                 return Ok(std::fs::read_to_string(entry)?);
@@ -252,19 +286,23 @@ const PDF: &str = r#"
 #[tokio::test]
 async fn a_build_shows_the_figures_of_its_paginated_specification() -> Result<()>
 {
-    let build = FigureBuild::run(Some(IMAGE)).await?;
-    let chapter = build.chapter()?;
-    assert!(
-        chapter.contains("<figure class=\"ga-figure\"><img ") &&
-            chapter
-                .contains("<figcaption>One illustrated idea.</figcaption>"),
-        "{chapter}"
-    );
-    assert!(
-        !build.messages.contains("image-unresolved"),
-        "{}",
-        build.messages
-    );
+    // The path of an image is the same wherever the definitions are.
+    for hints in ["", "publication", "docs", ".grapharch"] {
+        let build = FigureBuild::with_hints(hints, Some(IMAGE)).await?;
+        let chapter = build.chapter()?;
+        assert!(
+            chapter.contains("<figure class=\"ga-figure\"><img ") &&
+                chapter.contains(
+                    "<figcaption>One illustrated idea.</figcaption>"
+                ),
+            "{hints}: {chapter}"
+        );
+        assert!(
+            !build.messages.contains("image-unresolved"),
+            "{hints}: {}",
+            build.messages
+        );
+    }
     Ok(())
 }
 
@@ -275,6 +313,7 @@ async fn a_figure_without_a_usable_image_keeps_its_caption_and_the_site()
         r#"<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>"#;
     for image in [None, Some(unsafe_image)] {
         let build = FigureBuild::run(image).await?;
+        assert!(build.root.path().join("output/site/index.html").is_file());
         let chapter = build.chapter()?;
         assert!(
             chapter.contains("One illustrated idea."),
@@ -287,11 +326,34 @@ async fn a_figure_without_a_usable_image_keeps_its_caption_and_the_site()
         assert!(
             build.messages.lines().any(|issue| {
                 issue.contains("image-unresolved") &&
+                    (image.is_some() ||
+                        issue.contains(
+                            "publication/site/figures/idea.svg",
+                        )) &&
                     issue.contains("https://example.org/ontology#")
             }),
             "the issue names the ontology's chapter: {}",
             build.messages
         );
     }
+    Ok(())
+}
+
+/// Before 0.3.38 the paths started at the definitions.
+#[tokio::test]
+async fn a_path_from_the_definitions_names_the_one_from_the_source_root()
+-> Result<()> {
+    let build =
+        FigureBuild::with_path("site/figures/idea.svg", Some(IMAGE)).await?;
+    let expected = "ga:sourcePath \"publication/site/figures/idea.svg\"";
+    assert!(
+        build.messages.lines().any(|issue| {
+            issue.starts_with("error: image-unresolved") &&
+                issue.contains("image site/figures/idea.svg") &&
+                issue.contains(expected)
+        }),
+        "{}",
+        build.messages
+    );
     Ok(())
 }

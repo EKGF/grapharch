@@ -161,7 +161,8 @@ fonts. They are openly licensed; they are not the proprietary originals.
 
 A family chapter shows authored figures after its introduction. Each is a
 `ga:Figure` with an image asset, a caption and an order, attached to its
-ontology. Definitions collect the images from files beside them:
+ontology. Definitions name the image files with
+[paths from the source root](../../collectors/images.md#configure-a-product-logo):
 
 ```turtle
 ex:project ga:collector ex:overview-image .

@@ -90,6 +90,12 @@ ex:logo dct:title "Example product" .
 ex:specification ga:productLogo ex:logo .
 ```
 
+`ga:sourcePath` starts at the source root, in whatever directory of the
+repository the definitions are: `.grapharch/`, `docs/` or the root itself. For
+definitions kept outside the sources, it starts at the directory of the
+definitions file. The chapter of a figure without its file keeps the caption,
+and the quality report names the path.
+
 This uses the configured publishing workflow of an
 [exact-revision build](../usage/publication-pipeline.md#exact-revision-builds);
 it is not a standalone `--kind image` CLI command or automatic family-build
