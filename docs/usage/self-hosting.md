@@ -504,7 +504,9 @@ for backlink and broken-link queries.
 A relative link to a repository file that is not a page goes to the file on the
 forge at the collected commit, `<repository>/blob/<commit>/<path>`
 (`/-/blob/` on GitLab), or at `HEAD` for a copy without Git. A link that would
-leave the repository is broken. Badge images (shields.io, docs.rs, Codecov and
+leave the repository is broken. So is one to a file that does not exist; the issue
+names the file that is meant when only one can be: the one whose path ends with
+the path as written, or else the one of that name. Badge images (shields.io, docs.rs, Codecov and
 similar) are linked, never downloaded, so they can never fail a build.
 
 A broken reference renders as its text and is reported as an

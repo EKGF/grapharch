@@ -113,8 +113,10 @@ pub struct Catalog {
     pub(super) issues:             grapharch_core::build_policy::IssueLedger,
     /// Every decided reference, published as RDF.
     pub(super) recorder:           grapharch_core::reference::ReferenceRecorder,
-    /// The recorded references to repository files that do not exist.
-    pub(super) missing_files:      HashSet<(String, String)>,
+    /// The recorded references to repository files that do not exist, with the
+    /// only file each can mean.
+    // bounded: the capacity for references.
+    pub(super) missing_files: HashMap<(String, String), Option<String>>,
     /// The decision for each recorded reference, made before rendering.
     pub(super) decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
@@ -205,7 +207,7 @@ impl Catalog {
                 plan.issue_severities.clone(),
             ),
             recorder:           Default::default(),
-            missing_files:      HashSet::new(),
+            missing_files:      HashMap::new(),
             decisions:          HashMap::new(),
             last_updated:       HashMap::new(),
             remote_images:

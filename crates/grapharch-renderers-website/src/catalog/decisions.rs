@@ -20,18 +20,20 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
     let pattern = plan.source.pattern(
         &format!(
             "?reference a {} ; {} ?source ; {} ?original . OPTIONAL {{ \
-             ?reference {} ?exists }}",
+             ?reference {} ?exists }} OPTIONAL {{ ?reference {} ?elsewhere }}",
             term("Reference"),
             term("referenceSource"),
             term("originalReference"),
-            term("repositoryFileExists")
+            term("repositoryFileExists"),
+            term("repositoryFileElsewhere")
         ),
         0,
     );
     let mut rows = plan
         .dataset
         .select(format!(
-            "SELECT DISTINCT ?source ?original ?exists WHERE {{ {pattern} }}"
+            "SELECT DISTINCT ?source ?original ?exists ?elsewhere WHERE {{ \
+             {pattern} }}"
         ))
         .await?;
     // bounded: the capacity for references. A reference beyond it is decided
@@ -53,7 +55,11 @@ pub(super) async fn read(plan: &Plan, catalog: &mut Catalog) -> Result<()> {
         );
         // Only a file that is missing changes a decision.
         if missing {
-            catalog.missing_files.insert(key.clone());
+            let elsewhere = match row.get("elsewhere") {
+                Some(Term::Literal(path)) => Some(path.value().to_owned()),
+                _ => None,
+            };
+            catalog.missing_files.insert(key.clone(), elsewhere);
         }
         let decided = decide(catalog, &key)?;
         if let Some(classification) = decided &&
