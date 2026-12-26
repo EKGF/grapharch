@@ -1,13 +1,14 @@
 //! The reusable publication runtime: schedules renders of resolved plans and
 //! hands each to the renderer suite that writes it.
 use {
-    super::{PublishOutcome, paired_pdf, suite::RendererSuite},
+    super::{PublishOutcome, suite::RendererSuite},
     anyhow::{Result, ensure},
     grapharch_core::{
         dataset::Dataset,
         resolved_plan::ResolvedPlan,
         view::RevisionView,
     },
+    grapharch_planner::outputs::PairedPdf,
     grapharch_render_engine::{
         collected_images,
         compile_engine as engine,
@@ -240,9 +241,8 @@ impl Publisher {
         plan.policy = self.policy;
         plan.capacity = self.capacity;
         let paired_pdf =
-            paired_pdf::PairedPdf::read(&plan.source, &plan.target, renderer)
-                .await?;
-        plan.companion_pdf = paired_pdf == paired_pdf::PairedPdf::Compiled;
+            PairedPdf::read(&plan.source, &plan.target, renderer).await?;
+        plan.companion_pdf = paired_pdf == PairedPdf::Compiled;
         plan.site_bar = self.site_bar.clone();
         plan.term_targets = self.term_targets.clone();
         plan.pdf_link = self.pdf_link.clone();

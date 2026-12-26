@@ -4,7 +4,6 @@
 
 pub(crate) mod book_entry;
 mod document;
-pub(crate) mod paired_pdf;
 pub(crate) mod pdf_file;
 mod pdf_limit;
 pub(crate) mod publish;

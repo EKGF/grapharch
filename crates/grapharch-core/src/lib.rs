@@ -50,6 +50,7 @@ pub mod namespace;
 pub mod native_html;
 pub mod ontology;
 pub mod orcid;
+pub mod output;
 pub mod page;
 pub mod pdf_name;
 pub mod pdf_standard;

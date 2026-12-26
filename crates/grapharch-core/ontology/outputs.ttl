@@ -1,0 +1,133 @@
+# The outputs of a build: what it publishes, at which address, and because of
+# which declaration or evidence. The build records its plan with these terms
+# before it renders anything of that plan.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix artpub: <https://ekgf.org/ontology/artifact-publication#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+<https://ekgf.org/ontology/grapharch/outputs> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
+ga:Output a owl:Class ;
+    rdfs:label "Output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Something that a build plans to publish at one address, such as a website, a specification or a PDF."@en ;
+    dct:description "Something that a build plans to publish at one address, such as a website, a specification or a PDF."@en ;
+    skos:scopeNote "Its IRI is urn:grapharch:output: followed by the path it wants beneath the output directory, such as urn:grapharch:output:site/pdf/core.pdf; the path of a directory ends in a slash. When another output already has that IRI, it is made from the published path instead. The IRI is an identifier for configuration, not a public address. An output is a plan: it exists before the publication does, and a publication that fails leaves its output unpublished. It is therefore neither an artpub:PublicationTarget, which is a configured destination, nor an artpub:PublicationArtifact, which a run has generated."@en ;
+    rdfs:seeAlso artpub:PublicationTarget , artpub:PublicationArtifact .
+
+ga:OutputKind a owl:Class ;
+    rdfs:label "Output kind"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A kind of output that a build can publish."@en ;
+    dct:description "A kind of output that a build can publish."@en ;
+    skos:scopeNote "Every output is of exactly one kind that says what it is, and an inferred output is also of the kind ga:InferredOutput. The skos:notation of a kind is the text that artpub:targetKind uses for a publication target of that kind, if there is one."@en .
+
+ga:WebsiteOutput a owl:NamedIndividual , ga:OutputKind ;
+    rdfs:label "Website output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A documentation website."@en ;
+    dct:description "A documentation website."@en ;
+    skos:notation "website" .
+
+ga:SpecificationOutput a owl:NamedIndividual , ga:OutputKind ;
+    rdfs:label "Specification output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The specification of an ontology or of another subject."@en ;
+    dct:description "The specification of an ontology or of another subject."@en .
+
+ga:FamilyOutput a owl:NamedIndividual , ga:OutputKind ;
+    rdfs:label "Family output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The specification of an ontology family, as one document, as pages or as a bookshelf."@en ;
+    dct:description "The specification of an ontology family, as one document, as pages or as a bookshelf."@en .
+
+ga:PdfOutput a owl:NamedIndividual , ga:OutputKind ;
+    rdfs:label "PDF output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A PDF, whether it is a publication of its own or the PDF of a website or specification."@en ;
+    dct:description "A PDF, whether it is a publication of its own or the PDF of a website or specification."@en ;
+    skos:notation "pdf" .
+
+ga:RdfOutput a owl:NamedIndividual , ga:OutputKind ;
+    rdfs:label "RDF output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An RDF file that a target publishes."@en ;
+    dct:description "An RDF file that a target publishes."@en ;
+    skos:notation "rdf-download" .
+
+ga:InferredOutput a owl:NamedIndividual , ga:OutputKind ;
+    rdfs:label "Inferred output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An output that a build publishes because of what it found, without a target that declares it."@en ;
+    dct:description "An output that a build publishes because of what it found, without a target that declares it."@en ;
+    skos:scopeNote "This kind says why an output is published, not what it is, so an inferred output has it beside its other kind."@en .
+
+ga:omitOutput a owl:ObjectProperty ;
+    rdfs:label "Omit output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Names an output, a kind of output or a target that a build is not to publish."@en ;
+    dct:description "Names an output, a kind of output or a target that a build is not to publish."@en ;
+    skos:scopeNote "This release does not act on this statement yet: a build publishes the output all the same. The subject sets the scope: a project for everything it publishes, a target or an output for what belongs to it. A kind covers only inferred outputs. An output that a target declares is omitted only when the output or the target is named itself."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:Target ga:Output ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( ga:Output ga:OutputKind ga:Target ) ] .
+
+ga:plannedOutput a owl:ObjectProperty ;
+    rdfs:label "Planned output"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Links a project to an output that its build plans to publish."@en ;
+    dct:description "Links a project to an output that its build plans to publish."@en ;
+    rdfs:domain ga:Project ;
+    rdfs:range ga:Output .
+
+ga:outputKind a owl:ObjectProperty ;
+    rdfs:label "Output kind"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives what an output is, and for an inferred output also ga:InferredOutput."@en ;
+    dct:description "Gives what an output is, and for an inferred output also ga:InferredOutput."@en ;
+    rdfs:domain ga:Output ;
+    rdfs:range ga:OutputKind .
+
+ga:outputPath a owl:DatatypeProperty ;
+    rdfs:label "Output path"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the path at which a build publishes an output, relative to the output directory. The path of a directory ends in a slash."@en ;
+    dct:description "Gives the path at which a build publishes an output, relative to the output directory. The path of a directory ends in a slash."@en ;
+    rdfs:domain ga:Output ;
+    rdfs:range xsd:string .
+
+ga:outputSubject a owl:ObjectProperty ;
+    rdfs:label "Output subject"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives what an output documents: a project, an ontology, an ontology family or a module of one."@en ;
+    dct:description "Gives what an output documents: a project, an ontology, an ontology family or a module of one."@en ;
+    rdfs:domain ga:Output ;
+    rdfs:range rdfs:Resource .
+
+ga:outputTarget a owl:ObjectProperty ;
+    rdfs:label "Output target"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the target that declares an output. An inferred output has none."@en ;
+    dct:description "Gives the target that declares an output. An inferred output has none."@en ;
+    rdfs:domain ga:Output ;
+    rdfs:range ga:Target .
+
+ga:outputEvidence a owl:ObjectProperty ;
+    rdfs:label "Output evidence"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the resource because of which a build infers an output, such as the page of an ontology, a group of ontologies or the target whose pages a PDF prints."@en ;
+    dct:description "Gives the resource because of which a build infers an output, such as the page of an ontology, a group of ontologies or the target whose pages a PDF prints."@en ;
+    rdfs:domain ga:Output ;
+    rdfs:range rdfs:Resource .
+
+ga:specificationReady a owl:ObjectProperty ;
+    rdfs:label "Specification ready"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Gives the ontology that a page documents and for which a build generates a specification, because the ontology has everything that needs."@en ;
+    dct:description "Gives the ontology that a page documents and for which a build generates a specification, because the ontology has everything that needs."@en ;
+    skos:scopeNote "An ontology that lacks something has a ga:specificationGap instead. An ontology whose specification a target declares has neither."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range owl:Ontology .

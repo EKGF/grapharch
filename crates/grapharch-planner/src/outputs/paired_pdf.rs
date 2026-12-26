@@ -38,7 +38,9 @@ impl PairedPdf {
             return match renderer {
                 Renderer::Typst | Renderer::Bookshelf => {
                     bail!(
-                        "{target} publishes PDFs, but its profile {profile}                          disables ga:TypstRenderer; remove the target or the                          ga:disableRenderer statement"
+                        "{target} publishes PDFs, but its profile {profile} \
+                         disables ga:TypstRenderer; remove the target or the \
+                         ga:disableRenderer statement"
                     )
                 },
                 _ => Ok(Self::Omitted),

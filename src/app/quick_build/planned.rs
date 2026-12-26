@@ -7,6 +7,7 @@ use {
         configuration::Configuration,
         definitions::DefinedPublication,
         discover,
+        outputs::BuildOutputs,
         overlay::SiteOverlay,
         published::{BuiltSite, PublishedTarget},
         request::{BuildRequest, references},
@@ -266,6 +267,10 @@ impl BuildRequest {
         let mut clock = StageClock::start();
         let (dataset, plan, specifications) =
             Box::pin(self.collect_inferred(source, overlay)).await?;
+        BuildOutputs::inferred(&dataset, &plan, specifications.as_ref())
+            .await?
+            .record(&dataset, policy)
+            .await?;
         clock.lap("plan");
         let publisher = self.publisher(&dataset, policy);
         let publication = self.render(&publisher, &plan).await?;
@@ -330,6 +335,10 @@ impl BuildRequest {
     ) -> Result<PublishedBuild> {
         let mut clock = StageClock::start();
         let collected = Box::pin(build.collect(options)).await?;
+        BuildOutputs::declared(&collected)
+            .await?
+            .record(&collected.dataset, options.policy)
+            .await?;
         clock.lap("plan");
         let publisher = self.publisher(&collected.dataset, options.policy);
         let mut published = Vec::new(); // bounded: the build's targets.

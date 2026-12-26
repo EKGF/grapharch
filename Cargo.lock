@@ -3194,12 +3194,15 @@ name = "grapharch-planner"
 version = "0.3.34"
 dependencies = [
  "anyhow",
+ "async-fs-io",
  "futures",
  "grapharch-collectors-rdf",
  "grapharch-core",
  "oxigraph",
  "oxrdf",
+ "tempfile",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

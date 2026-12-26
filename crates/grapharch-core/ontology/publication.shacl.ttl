@@ -18,6 +18,31 @@ ga:ProjectShape a sh:NodeShape ;
     sh:property [ sh:path ga:target ; sh:nodeKind sh:IRI ; sh:class ga:Target ] ;
     sh:property [ sh:path ga:collector ; sh:nodeKind sh:IRI ; sh:class ga:CollectorUse ] .
 
+ga:OutputShape a sh:NodeShape ;
+    sh:description "An output has one path and exactly one kind that says what it is. It is either declared by a target or inferred from evidence."@en ;
+    sh:name "Output shape"@en ; sh:targetClass ga:Output ; sh:nodeKind sh:IRI ;
+    sh:pattern "^urn:grapharch:output:" ;
+    sh:property [ sh:path ga:outputPath ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:outputKind ; sh:maxCount 2 ;
+        sh:in ( ga:WebsiteOutput ga:SpecificationOutput ga:FamilyOutput ga:PdfOutput ga:RdfOutput ga:InferredOutput ) ] ;
+    sh:property [ sh:path ga:outputKind ;
+        sh:qualifiedValueShape [ sh:in ( ga:WebsiteOutput ga:SpecificationOutput ga:FamilyOutput ga:PdfOutput ga:RdfOutput ) ] ;
+        sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ] ;
+    sh:property [ sh:path ga:outputSubject ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:xone (
+        [ sh:property [ sh:path ga:outputTarget ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+          sh:property [ sh:path ga:outputEvidence ; sh:maxCount 0 ] ;
+          sh:not [ sh:property [ sh:path ga:outputKind ; sh:hasValue ga:InferredOutput ] ] ]
+        [ sh:property [ sh:path ga:outputKind ; sh:hasValue ga:InferredOutput ] ;
+          sh:property [ sh:path ga:outputTarget ; sh:maxCount 0 ] ;
+          sh:property [ sh:path ga:outputEvidence ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) .
+
+ga:OmitOutputShape a sh:NodeShape ;
+    sh:description "What a project, target or output omits is named by its IRI."@en ;
+    sh:name "Omit output shape"@en ; sh:targetSubjectsOf ga:omitOutput ;
+    sh:property [ sh:path ga:omitOutput ; sh:nodeKind sh:IRI ] .
+
 ga:CollectorUseShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:CollectorUse."@en ;
     sh:name "Collector use shape"@en ; sh:targetClass ga:CollectorUse ; sh:nodeKind sh:IRI ;

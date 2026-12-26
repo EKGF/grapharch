@@ -5,6 +5,7 @@ mod native_models;
 mod pages;
 pub(crate) use pages::SitePages;
 mod bindings;
+mod companion_pdf;
 mod custom_chapters;
 mod data_chapter;
 mod navigation;

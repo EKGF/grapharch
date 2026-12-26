@@ -63,6 +63,8 @@ async fn ontology() -> Result<Store> {
             .as_slice(),
         include_bytes!("../crates/grapharch-core/ontology/vendoring.ttl")
             .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/outputs.ttl")
+            .as_slice(),
     ] {
         turtle::load(&store, catalogue).await?;
     }

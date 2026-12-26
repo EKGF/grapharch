@@ -85,6 +85,33 @@ impl RdfTarget {
         })
     }
 
+    /// The names of the files the target publishes, one per declared format,
+    /// in file-name order.
+    pub async fn file_names(
+        &self,
+        view: &RevisionView,
+    ) -> Result<Vec<RdfFileName>> {
+        let mut names = Vec::new(); // bounded: MAX_FORMATS.
+        for format in &self.formats {
+            let extension = match format {
+                Format::ExactSource(_) => {
+                    let text = SourceText::id(&self.sources[0]);
+                    let media_type =
+                        MediaType::try_new(&view.text(&text, "format").await?)?;
+                    Serialization::for_media_type(view, &media_type)
+                        .await?
+                        .extension
+                },
+                Format::Serialized(serialization) => {
+                    serialization.extension.clone()
+                },
+            };
+            names.push(RdfFileName::new(&self.slug, &extension));
+        }
+        names.sort();
+        Ok(names)
+    }
+
     async fn iris(
         view: &RevisionView,
         target: &NamedNode,
