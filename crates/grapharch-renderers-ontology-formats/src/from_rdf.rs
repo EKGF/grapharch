@@ -11,13 +11,7 @@ use {
         source::OntologySource,
     },
     anyhow::Result,
-    grapharch_rdf_io::rdf::{
-        QuadReader,
-        RdfSyntax,
-        ReadBounds,
-        SourceSyntax,
-        TermBridge,
-    },
+    grapharch_rdf_io::rdf::{QuadReader, RdfSyntax, ReadBounds, SourceSyntax},
     owl_rdf_mapping::{
         CancellationToken,
         Limits,
@@ -55,14 +49,13 @@ impl OntologySource<'_> {
         let SourceSyntax::Rdf(syntax) = self.syntax else {
             anyhow::bail!("an OWL original is not read as RDF")
         };
-        let bridge = TermBridge::new(self.base.clone());
         // One survey pass: whether the source holds named graphs, and the
         // index the reverse mapping reads. bounded: the statements of one
         // collected source, capped at its byte limit.
         let mut index = MemoryQuadIndexWriter::new(GraphScope::Union);
         let mut named = false;
         let mut reader = self.quads(syntax)?;
-        while let Some(quad) = reader.next_model_quad(&bridge).await? {
+        while let Some(quad) = reader.next_model_quad().await? {
             named |= !matches!(quad.graph(), GraphName::Default);
             index.push(quad)?;
         }
@@ -80,7 +73,7 @@ impl OntologySource<'_> {
             }
         }
         let mut reader = self.quads(syntax)?;
-        while let Some(quad) = reader.next_model_quad(&bridge).await? {
+        while let Some(quad) = reader.next_model_quad().await? {
             for output in &mut outputs {
                 output.quad(&quad).await;
             }
