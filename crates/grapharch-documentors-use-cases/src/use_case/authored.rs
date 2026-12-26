@@ -12,6 +12,8 @@ use {
     grapharch_core::{
         ImageAsset,
         dataset::{Dataset, Stage, identity},
+        diagnostic_graph::Observer,
+        diagnostics::{Diagnostic, Severity, SourceLocation},
         documentor::Documentor,
         namespace::term,
         view::RevisionView,
@@ -32,6 +34,50 @@ impl<'a> AuthoredUseCaseDocumentor<'a> {
     pub fn new(dataset: &'a Dataset, project: &'a str) -> Self {
         Self { dataset, project }
     }
+
+    /// Say that `subject`, described in the file `path`, is not shown.
+    async fn report_missing(
+        &self,
+        writer: &GraphWriter,
+        processor: &NamedNode,
+        subject: &NamedNode,
+        path: &str,
+    ) -> Result<()> {
+        let mut stream = writer
+            .begin_stage(
+                self.project,
+                processor.as_str(),
+                subject.as_str(),
+                &format!("authored-use-case-without-page-v1:{path}"),
+                Stage::Document,
+            )
+            .await?;
+        Observer {
+            project:   self.project,
+            processor: processor.as_str(),
+            source:    subject.as_str(),
+        }
+        .contribute(
+            &mut stream,
+            subject,
+            Diagnostic::new(
+                Severity::Error,
+                "use-case-without-page",
+                format!(
+                    "The page {path} is not published, so the relationships \
+                     of its use case are left out"
+                ),
+                path,
+            )
+            .at(SourceLocation::file(path))
+            .suggest(
+                "Correct what keeps the page from being published, or move it \
+                 out of the source of the use cases",
+            ),
+        )
+        .await?;
+        stream.complete().await
+    }
 }
 
 #[async_trait]
@@ -45,9 +91,10 @@ impl Documentor for AuthoredUseCaseDocumentor<'_> {
         tracing::debug!(
             phase = "authored-use-case-page-bindings",
             elapsed_ms = started.elapsed().as_millis(),
-            cases = bound_pages.len()
+            cases = bound_pages.published.len()
         );
         let links = bound_pages
+            .published
             .iter()
             .map(|(id, page)| (id.clone(), format!("/{}", page.route)))
             .collect(); // bounded: at most 256 authored use-case page routes.
@@ -66,6 +113,18 @@ impl Documentor for AuthoredUseCaseDocumentor<'_> {
             .await?;
         let mut tree = None;
         let processor = identity("authored-use-case-documentor", &[project]);
+        for (subject, path) in &bound_pages.missing {
+            self.report_missing(writer, &processor, subject, path)
+                .await?;
+        }
+        // A use case without a page is named without a link.
+        let mention = |tree: &Tree, id: &NamedNode| {
+            if bound_pages.missing.contains_key(id) {
+                escape(&tree.nodes[id].label)
+            } else {
+                link(tree, id)
+            }
+        };
         let mut count = 0;
         while let Some(row) = sources.next().await? {
             count += 1;
@@ -89,7 +148,10 @@ impl Documentor for AuthoredUseCaseDocumentor<'_> {
                 )?);
             }
             let tree = tree.as_ref().unwrap();
-            let page = &bound_pages[subject].id;
+            let Some(page) = bound_pages.published.get(subject) else {
+                continue;
+            };
+            let page = &page.id;
             let node = &tree.nodes[subject];
             let fragment = identity("authored-use-case-topology", &[
                 project,
@@ -119,7 +181,7 @@ impl Documentor for AuthoredUseCaseDocumentor<'_> {
                 escape(&node.label)
             );
             if let Some(parent) = &node.parent {
-                body.push_str(&link(tree, parent));
+                body.push_str(&mention(tree, parent));
             } else {
                 body.push_str("Independent root");
             }
@@ -131,7 +193,7 @@ impl Documentor for AuthoredUseCaseDocumentor<'_> {
                     if index > 0 {
                         body.push_str(", ");
                     }
-                    body.push_str(&link(tree, target));
+                    body.push_str(&mention(tree, target));
                 }
             }
             for (heading, reuse) in
@@ -151,7 +213,10 @@ impl Documentor for AuthoredUseCaseDocumentor<'_> {
                 if !children.is_empty() {
                     body.push_str(&format!("\n\n**{heading}:**\n\n"));
                     for child in children {
-                        body.push_str(&format!("- {}\n", link(tree, &child)));
+                        body.push_str(&format!(
+                            "- {}\n",
+                            mention(tree, &child)
+                        ));
                     }
                 }
             }

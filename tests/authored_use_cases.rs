@@ -170,60 +170,6 @@ async fn authored_topology_survives_source_removal_without_duplicate_pages()
 }
 
 #[tokio::test]
-async fn invalid_authored_relationships_fail_with_source_evidence() -> Result<()>
-{
-    for (parent, expected) in [
-        ("/missing", "unresolved partOf"),
-        ("/child", "cycle"),
-        (
-            "..",
-            "independent roots require explicit is-part-of: []",
-        ),
-    ] {
-        let source = tempfile::tempdir()?;
-        async_fs_io::ensure_dir(source.path().join("use-case/root")).await?;
-        async_fs_io::write_bytes(
-            source.path().join("index.md"),
-            ("# Catalog").as_ref(),
-        )
-        .await?;
-        async_fs_io::write_bytes(
-            source.path().join("use-case/root/index.md"),
-            (format!(
-                "---\ntitle: Root\nsummary: Root summary.\nis-part-of: \
-                 ['{parent}']\n---\n\nRoot prose."
-            ))
-            .as_ref(),
-        )
-        .await?;
-        async_fs_io::write_bytes(
-            source.path().join("use-case/child.md"),
-            ("---\ntitle: Child\nsummary: Child summary.\nis-part-of: \
-              ['/root']\n---\n\nChild prose.")
-                .as_ref(),
-        )
-        .await?;
-        let config = source.path().join("project.ttl");
-        async_fs_io::write_bytes(&config, (r#"@prefix ga:<https://ekgf.org/ontology/grapharch#>. <urn:p> a ga:Project;ga:collector <urn:c>;ga:target <urn:t>. <urn:c> a ga:CollectorUse;ga:collectorType ga:AuthoredUseCasesCollector;ga:source "use-case". <urn:t> a ga:Target;ga:renderer <https://ekgf.org/ontology/grapharch#WebsiteRenderer>;ga:destination "site";ga:scope <urn:s>;ga:profile <urn:f>. <urn:s> a ga:Scope. <urn:f> a ga:Profile."#).as_ref()).await?;
-        let error =
-            match website::collect(source.path(), &config, "urn:p", "urn:t", 2)
-                .await
-            {
-                Ok(_) => panic!("invalid topology accepted"),
-                Err(error) => format!("{error:#}"),
-            };
-        assert!(error.contains(expected), "{error}");
-        if expected.contains("unresolved") {
-            assert!(
-                error.contains("use-case/root/index.md"),
-                "{error}"
-            );
-        }
-    }
-    Ok(())
-}
-
-#[tokio::test]
 async fn native_assets_have_a_separate_budget_from_authored_pages() -> Result<()>
 {
     let source = tempfile::tempdir()?;

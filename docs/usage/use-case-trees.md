@@ -563,8 +563,20 @@ reuse field means no asserted reuse.
 
 `..` selects the containing use case, `/fraud-detection` selects a use case from
 the configured subtree root, and other relative paths resolve from the current
-use-case identity. Missing targets, self references, duplicate source identities,
-multiple ownership parents, and ownership cycles stop publication.
+use-case identity.
+
+One mistake costs only what it is about, and is a quality issue that names the
+file and the reason; `--strict` still fails:
+
+- A page that is not a valid use case, for example without a title or summary,
+  with several ownership parents, or with the same identity as another file,
+  gets no relationships and no other page relates to it. Its own text remains
+  an ordinary page of the website when it can be read. Two files with the same
+  website address, such as `a.md` and `a/index.md` without a `permalink`, still
+  stop publication, as on any website.
+- A relation to a use case that is missing or left out is not shown. The page
+  that states it is.
+- Of an ownership cycle, one use case is shown without its parent.
 
 GraphArch retains these facts using the EKGF Use Case Ontology, then adds a
 **Use-case relationships** topic to each existing page. It contains a native
@@ -579,4 +591,5 @@ use the pinned documentation graph, even after the source tree is removed.
 Collection supports up to 256 use-case pages in a subtree, 1024 filesystem
 entries, and 64 explicit reuse references per page. Existing native topology
 and diagram budgets also apply. Hidden and underscore-prefixed entries are
-excluded; symbolic links and paths escaping the source root are rejected.
+excluded; symbolic links are reported and not followed, and paths escaping the
+source root are rejected.
