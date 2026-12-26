@@ -42,29 +42,57 @@ pub enum ForgeAccess {
 /// An HTTP client with an optional bearer token for one API.
 pub(crate) struct Client {
     http:    reqwest::Client,
+    /// Does not follow redirects.
+    visitor: reqwest::Client,
     token:   Option<String>,
     network: Network,
 }
 
 impl Client {
-    pub(super) fn new(
+    pub(crate) fn new(
         network: &Network,
         token: Option<String>,
     ) -> Result<Self> {
-        Ok(Self {
-            http:    reqwest::Client::builder()
+        let http = |redirect| {
+            reqwest::Client::builder()
                 .connect_timeout(Duration::from_secs(5))
                 .timeout(Duration::from_secs(15))
-                .redirect(reqwest::redirect::Policy::limited(3))
+                .redirect(redirect)
                 .user_agent(concat!("GraphArch/", env!("CARGO_PKG_VERSION")))
-                .build()?,
+                .build()
+        };
+        Ok(Self {
+            http:    http(reqwest::redirect::Policy::limited(3))?,
+            visitor: http(reqwest::redirect::Policy::none())?,
             token:   token.filter(|token| !token.trim().is_empty()),
             network: network.clone(),
         })
     }
 
+    /// Where `url` redirects to, without going there or sending the token;
+    /// `Ok(None)` when it does not redirect.
+    pub(crate) async fn redirect(
+        &self,
+        url: url::Url,
+    ) -> Result<Option<url::Url>> {
+        let response = self
+            .network
+            .send(self.visitor.head(url.clone()))
+            .await
+            .with_context(|| format!("HEAD {url}"))?;
+        if !response.status().is_redirection() {
+            return Ok(None);
+        }
+        let location = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .with_context(|| format!("{url} redirects without a location"))?
+            .to_str()?;
+        Ok(Some(url.join(location)?))
+    }
+
     /// GET `url`; `Ok(None)` for 404, an error for any other failure.
-    pub(super) async fn get(
+    pub(crate) async fn get(
         &self,
         url: url::Url,
         headers: &[(&str, &str)],
@@ -117,7 +145,7 @@ impl Client {
 }
 
 /// Resolve `path` below `base`, refusing to escape it.
-pub(super) fn below(base: &url::Url, path: &str) -> Result<url::Url> {
+pub(crate) fn below(base: &url::Url, path: &str) -> Result<url::Url> {
     let url = base.join(path)?;
     ensure!(
         url.as_str().starts_with(base.as_str()),

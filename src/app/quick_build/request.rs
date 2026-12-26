@@ -9,7 +9,7 @@ use {
         planned::PlannedPublication,
         targets::TargetOptions,
     },
-    crate::app::build_output::BuildOutput,
+    crate::app::{build_output::BuildOutput, site_address::SiteAddress},
     anyhow::{Context, Result, ensure},
     clap::Args,
     grapharch_collectors_git::{
@@ -63,7 +63,8 @@ pub struct BuildOptions {
     /// declared target).
     #[arg(long, value_name = "IRI")]
     pub target:          Option<super::targets::TargetSelector>,
-    /// Public URL of the deployed website, ending in a slash.
+    /// Public URL of the deployed website, ending in a slash (default: the
+    /// address that the hosting platform or GitHub Pages gives).
     #[arg(long, value_name = "URL")]
     pub site_url:        Option<PublicationUrl>,
     /// Most sources discovery selects; the others are left out and reported
@@ -86,6 +87,9 @@ pub struct BuildOptions {
     /// Whether PDFs are compiled now; only a preview defers them.
     #[arg(skip)]
     pub pdfs:            Pdfs,
+    /// Whether the website is only shown on this computer.
+    #[arg(skip)]
+    pub(crate) preview:  bool,
     /// What one publication may hold. Not an option of the command line.
     #[arg(skip)]
     pub(crate) capacity:
@@ -109,6 +113,16 @@ impl BuildOptions {
             Network::offline()
         } else {
             Network::online()
+        }
+    }
+
+    /// The stated public address, else the one that can be found. A preview
+    /// has no use for one.
+    pub(crate) fn site_address(&self) -> SiteAddress<'_> {
+        match &self.site_url {
+            Some(url) => SiteAddress::Stated(url),
+            None if self.preview => SiteAddress::Unneeded,
+            None => SiteAddress::Sought,
         }
     }
 }
@@ -174,6 +188,7 @@ impl BuildRequest {
                         root:        &source,
                         definitions: &definitions,
                         options:     &self.options,
+                        address:     self.options.site_address(),
                         policy:      BuildPolicy::default(),
                         network:     &network,
                     })
@@ -231,7 +246,7 @@ impl BuildRequest {
                         extra_collectors: Vec::new(),
                         network:          network.clone(),
                         forge:            ForgeAccess::Allowed,
-                        site_url:         self.options.site_url.as_ref(),
+                        address:          self.options.site_address(),
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
                         omitted:          &[],
@@ -268,7 +283,7 @@ impl BuildRequest {
                         extra_collectors: Vec::new(),
                         network:          network.clone(),
                         forge:            ForgeAccess::Allowed,
-                        site_url:         self.options.site_url.as_ref(),
+                        address:          self.options.site_address(),
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
                         omitted:          &[],
@@ -326,12 +341,12 @@ impl BuildRequest {
             extra.push(Arc::new(specifications));
         }
         let repository = Repository {
-            name:     facts.name(),
-            package:  facts.has_package(),
-            web:      facts.forge.as_ref().map(|forge| forge.web_url()),
-            network:  network.clone(),
-            site_url: self.options.site_url.as_ref(),
-            pdfs:     self.options.pdfs,
+            name:    facts.name(),
+            package: facts.has_package(),
+            web:     facts.forge.as_ref().map(|forge| forge.web_url()),
+            network: network.clone(),
+            address: self.options.site_address(),
+            pdfs:    self.options.pdfs,
         };
         if source == inventory.root &&
             let Some(rust) = RustSource::new(

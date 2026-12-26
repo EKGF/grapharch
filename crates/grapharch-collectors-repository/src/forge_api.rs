@@ -1,7 +1,7 @@
 //! Forge metadata behind one trait, with one implementation per forge.
 mod cache;
 pub(super) mod client;
-mod github;
+pub(super) mod github;
 mod gitlab;
 mod metadata;
 mod pull_requests;
@@ -18,4 +18,4 @@ pub use {
 };
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

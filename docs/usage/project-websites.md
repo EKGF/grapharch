@@ -343,20 +343,62 @@ records it as `dct:description` in the documentation graph; HTML renders it as
 the search description and Open Graph description. Page titles supply the Open
 Graph title and the project title supplies the site name.
 
-For a public website, give its target an absolute directory IRI:
+### The public address
+
+Canonical links, the sitemap and social cards need the public address of the
+website. `grapharch build` uses the first of these that gives one:
+
+1. What you state: `--site-url`, `ga:thisVersion` on the website's target, or
+   `site_url` of an imported MkDocs project.
+2. The environment variable `GRAPHARCH_SITE_URL`. The
+   [GitHub Action](github-actions.md#the-address-of-the-website) sets it.
+3. The platform that runs the build and hosts the website:
+
+   | Platform | What GraphArch reads |
+   | --- | --- |
+   | Netlify | `URL` |
+   | Vercel | `VERCEL_PROJECT_PRODUCTION_URL` (needs the project setting that exposes system environment variables) |
+   | Read the Docs | `READTHEDOCS_CANONICAL_URL` |
+   | GitLab Pages | `CI_PAGES_URL`, in the job named `pages` |
+
+4. GitHub Pages, for the repository that the Git remote `origin` names. A
+   custom domain is found too. This asks GitHub, so `--offline` leaves it out.
+
+State the address yourself in these cases:
+
+- The website is hosted elsewhere, such as on your own server, a storage bucket
+  or Cloudflare Pages, which gives a build only the address of one deployment.
+- The website is a folder of a larger GitHub Pages site.
+- The project publishes several websites. Give each its own `ga:thisVersion`.
+- One repository or job builds several websites with separate commands, such as
+  `grapharch build docs/a` and `grapharch build docs/b`. One build cannot see the
+  others, so each would take the address of the whole GitHub Pages site and its
+  canonical links would lead to the wrong pages. Give each command its own
+  `--site-url`.
 
 ```turtle
 <urn:example:website> ga:thisVersion <https://example.org/project/> .
 ```
 
+GitHub Pages of a private repository can have an address that only GitHub knows.
+Set `GITHUB_TOKEN` to a token that may read it: in GitHub Actions, one with the
+permission `pages: read`.
+
+GraphArch never guesses. When nothing gives an address, the website is complete
+except for the cards, canonical links and sitemap, and the quality report has a
+`site-address-unknown` issue of severity `info` with the reason. A folder that is
+in no Git repository gets no such issue. `grapharch
+site-url` prints the address that a build would find, or that reason. A preview
+with `grapharch serve` does not look for an address.
+
 The renderer combines that base with each page's route to emit canonical and
 Open Graph URLs, `sitemap.xml`, and `robots.txt`. Canonicals deliberately retain
 the configured public domain when the same artifact is deployed as a preview.
-Imported MkDocs projects use `site_url` for this setting. Builds without a
+Builds without a
 public URL leave out canonical URLs and the generated sitemap and robots file.
 Invalid public URLs fail publication.
 
-With a public URL configured, GraphArch also generates a 1200 × 630 PNG
+With a public URL, GraphArch also generates a 1200 × 630 PNG
 for each website page and adds an absolute `og:image` URL to its HTML.
 The image shows the project and page titles. Inline tab views share their
 canonical page's card. Publish the complete website output, including

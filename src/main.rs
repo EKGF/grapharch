@@ -18,6 +18,7 @@ async fn run() -> anyhow::Result<()> {
         Commands::Serve { request } => {
             Box::pin(request.serve(cli.policy())).await
         },
+        Commands::SiteUrl { request } => Box::pin(request.print()).await,
         Commands::Query { request } => Box::pin(request.run()).await,
         Commands::Mcp { request } => request.serve().await,
         Commands::BookWorker { command } => Box::pin(command.run()).await,

@@ -86,6 +86,7 @@ impl SourceSite {
             source,
             options: BuildOptions {
                 gallery: GalleryMemory::preview(),
+                preview: true,
                 ..options
             },
             policy,

@@ -13,6 +13,12 @@ pub enum Commands {
         #[command(flatten)]
         request: Box<crate::app::serve::ServeRequest>,
     },
+    /// Print the public address of the website that a repository publishes, as
+    /// `grapharch build` finds it.
+    SiteUrl {
+        #[command(flatten)]
+        request: super::site_url::SiteUrlRequest,
+    },
     /// Ask the documentation graph of a build a SPARQL SELECT query.
     Query {
         #[command(flatten)]

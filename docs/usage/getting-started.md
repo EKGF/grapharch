@@ -178,11 +178,12 @@ grapharch build ./my-project --site-url https://example.org/my-project/
 grapharch build
 ```
 
-Use `--site-url` for a deployed website. Pass the full public URL, including
-any path prefix and the final slash. GraphArch uses it for canonical links
-and sitemap URLs. If the source declares a website URL, the deployment URL
-must agree with it.
-
+GraphArch needs the public address of a deployed website for its canonical
+links, its sitemap and the cards that messaging apps show for a link. It
+[finds the address itself](project-websites.md#the-public-address) on GitHub
+Pages, Netlify, Vercel, Read the Docs and GitLab Pages. For any other host, pass
+the full public URL with `--site-url`, including any path prefix and the final
+slash. If the source declares a website URL, this URL must agree with it.
 
 To see your changes while you write, run
 [`grapharch serve`](local-preview.md) instead: it serves the website on your

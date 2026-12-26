@@ -21,4 +21,5 @@ pub(crate) mod showcases_mkdocs;
 pub(crate) mod showcases_repository;
 pub(crate) mod showcases_revision;
 pub(crate) mod showcases_semantic;
+pub(crate) mod site_address;
 pub mod website;

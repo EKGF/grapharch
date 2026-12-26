@@ -12,6 +12,7 @@ use {
             },
             ontology_specification::SpecificationFailure,
             quick_build::request::BuildOptions,
+            site_address::SiteAddress,
             website,
         },
         registry::collectors::configured,
@@ -81,6 +82,8 @@ pub(in crate::app::quick_build) struct TargetOptions<'a> {
     pub(in crate::app::quick_build) root:        &'a Path,
     pub(in crate::app::quick_build) definitions: &'a Path,
     pub(in crate::app::quick_build) options:     &'a BuildOptions,
+    /// The public address of the website, unless it declares one.
+    pub(in crate::app::quick_build) address:     SiteAddress<'a>,
     pub(in crate::app::quick_build) policy:      BuildPolicy,
     /// The network access of the build.
     pub(in crate::app::quick_build) network:
@@ -276,7 +279,7 @@ impl TargetBuild {
                     network:      build.network.clone(),
                     forge:
                         grapharch_collectors_repository::ForgeAccess::Allowed,
-                    site_url:     build.options.site_url.as_ref(),
+                    address:      build.address,
                     max_prefixes: build.options.max_prefixes,
                     pdfs:         build.options.pdfs,
                     omitted:      &omitted,

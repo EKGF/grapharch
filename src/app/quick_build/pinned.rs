@@ -63,13 +63,13 @@ pub(crate) async fn collect(
             .discover(root)
             .await;
     let repository = super::plain::Repository {
-        site_url: None,
-        name:     facts.name(),
-        package:  facts.has_package(),
-        web:      facts.forge.as_ref().map(|forge| forge.web_url()),
+        address: crate::app::site_address::SiteAddress::Unneeded,
+        name:    facts.name(),
+        package: facts.has_package(),
+        web:     facts.forge.as_ref().map(|forge| forge.web_url()),
         // A pinned build reads remote images only from the cache.
-        network:  Network::offline(),
-        pdfs:     grapharch_preview::Pdfs::Compiled,
+        network: Network::offline(),
+        pdfs:    grapharch_preview::Pdfs::Compiled,
     };
     let mut extra = extra;
     if let Some(rust) =

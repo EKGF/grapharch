@@ -33,6 +33,15 @@ impl PublicationUrl {
         Ok(Self(url))
     }
 
+    /// The directory `value`, written with or without its final slash.
+    pub fn of_directory(value: &str) -> Result<Self> {
+        if value.ends_with('/') {
+            Self::try_new(value)
+        } else {
+            Self::try_new(&format!("{value}/"))
+        }
+    }
+
     /// The URL text.
     pub fn as_str(&self) -> &str { self.0.as_str() }
 

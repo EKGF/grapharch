@@ -114,6 +114,13 @@ runs:
       env:
         GRAPHARCH_SOURCE_REVISION: ${{ steps.select.outputs.revision }}
       run: python -B "$GITHUB_ACTION_PATH/../../../packaging/source_action.py" install
+    - name: Find the public address of the website
+      if: inputs.mode == 'install' || inputs.mode == 'build'
+      shell: bash
+      env:
+        GRAPHARCH_BINARY: ${{ steps.install.outputs.binary-path || steps.source-install.outputs.binary-path }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python -B "$GITHUB_ACTION_PATH/../../../packaging/site_address.py"
     - id: build
       shell: bash
       env:
