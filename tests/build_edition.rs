@@ -200,3 +200,30 @@ fn an_overlay_can_state_the_edition() -> Result<()> {
     }
     Ok(())
 }
+
+/// An output directory describes the last build: the PDFs of an earlier
+/// edition are gone, from the plan and from the directory. `Harbour::build`
+/// compares the two.
+#[test]
+fn another_edition_replaces_the_pdfs_of_the_last_one() -> Result<()> {
+    for definitions in [harbour::contained(), harbour::hosted()] {
+        let harbour = Harbour::new(&definitions)?.on_branch("trunk")?;
+        let (first, _) = harbour.build(&[])?;
+        let (preview, _) = harbour.build(&[
+            ("GITHUB_ACTIONS", "true"),
+            ("GITHUB_SERVER_URL", "https://github.com"),
+            ("GITHUB_REPOSITORY", "example/harbour"),
+            ("GITHUB_RUN_ID", "1"),
+            ("GITHUB_RUN_ATTEMPT", "1"),
+            ("GITHUB_WORKFLOW", "Pages"),
+            ("GITHUB_REF", "refs/pull/23/merge"),
+        ])?;
+        assert!(preview.keys().any(|path| path.ends_with("-pr-23.pdf")));
+        let (last, _) = harbour.build(&[])?;
+        assert_eq!(
+            first.keys().collect::<Vec<_>>(),
+            last.keys().collect::<Vec<_>>()
+        );
+    }
+    Ok(())
+}

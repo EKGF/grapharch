@@ -225,7 +225,9 @@ A [site overlay](site-overlays.md) can state the edition itself with
 
 The edition changes the names of the PDFs of PDF targets and specification
 targets, and the links to them. It does not change the addresses of pages, or of
-the PDFs that GraphArch makes for a website. The build plan in
+the PDFs that GraphArch makes for a website. A build in a directory with an
+earlier edition replaces it: the PDFs of the earlier edition are removed, and
+other files that GraphArch did not write stay. The build plan in
 `documentation.nq` gives the edition of each output with `ga:edition`.
 
 ### The `publication` commands

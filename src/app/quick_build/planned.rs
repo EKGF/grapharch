@@ -254,6 +254,7 @@ impl BuildRequest {
     ) -> Publisher {
         Publisher::new(dataset.clone())
             .with_edition(edition.clone())
+            .replacing_editions()
             .with_policy(policy)
             .with_capacity(self.options.capacity)
             .with_pdfs(self.options.pdfs)
