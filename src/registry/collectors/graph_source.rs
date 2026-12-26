@@ -15,7 +15,7 @@ use {
 };
 
 /// One discovered graph source.
-pub(super) enum GraphSource {
+pub(crate) enum GraphSource {
     Rdf(RdfFile),
     Owl(OwlFile),
 }
@@ -23,7 +23,7 @@ pub(super) enum GraphSource {
 impl GraphSource {
     /// The collector of the document at `path`, chosen by its extension
     /// confirmed by its first bytes.
-    pub(super) async fn new(
+    pub(crate) async fn new(
         project: &str,
         collector: &str,
         file: SourceFile,
@@ -37,7 +37,7 @@ impl GraphSource {
 
     /// Also retain the document's exact text, which the website publishes
     /// beside the serializations of an ontology.
-    pub(super) fn retaining_text(self) -> Self {
+    pub(crate) fn retaining_text(self) -> Self {
         match self {
             Self::Rdf(file) => Self::Rdf(file.retaining_text(true)),
             Self::Owl(file) => Self::Owl(file.retaining_text(true)),
@@ -46,7 +46,7 @@ impl GraphSource {
 
     /// A content document: one that cannot be read is skipped with a
     /// quality issue.
-    pub(super) fn content(self) -> Self {
+    pub(crate) fn content(self) -> Self {
         match self {
             Self::Rdf(file) => Self::Rdf(file.as_content()),
             Self::Owl(file) => Self::Owl(file.as_content()),

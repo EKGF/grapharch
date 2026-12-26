@@ -124,4 +124,4 @@ name = "grapharch"
 commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "docs"]]
 [[repository.checkout]]
 url = "https://github.com/EKGF/grapharch"
-revision = "36a41597ab5a0363b0e07f8693eb73f667720a9e"
+revision = "01caf8afe94aa290c4c0d43dd739decabf82054d"
