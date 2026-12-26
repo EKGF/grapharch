@@ -1,9 +1,7 @@
 use {
     super::{Candidate, PdfGranularity, PdfPlan, PdfPolicy},
-    grapharch_core::{
-        pdf_name::Slug,
-        vendored::{FamilyPlacement, VocabularyFamily},
-    },
+    grapharch_core::pdf_name::Slug,
+    grapharch_known_vocabularies::{FamilyPlacement, VocabularyFamily},
     oxrdf::NamedNode,
 };
 

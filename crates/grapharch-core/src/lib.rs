@@ -91,7 +91,6 @@ pub mod unresolved_image;
 pub mod use_cases;
 pub mod validated_revision;
 pub mod validation;
-pub mod vendored;
 pub mod view;
 mod vocabulary;
 pub mod writer;

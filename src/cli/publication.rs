@@ -293,7 +293,7 @@ pub async fn run(
 ) -> Result<()> {
     match command {
         PublicationCommand::RefreshKnownVocabularies { registry, output } => {
-            grapharch_core::vendored::refresh(registry, output).await?
+            grapharch_known_vocabularies::refresh(registry, output).await?
         },
         PublicationCommand::PrepareBookWorker {
             root,

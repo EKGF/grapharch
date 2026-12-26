@@ -1,8 +1,8 @@
 //! The site overlay's vendoring declarations: `ga:authoritativeFor`,
 //! `ga:vendored` with `ga:upstreamSpec`, and `ga:vendoredOntologies`.
 use {
-    crate::{namespace::term, view::RevisionView},
     anyhow::{Result, bail, ensure},
+    grapharch_core::{namespace::term, view::RevisionView},
     oxrdf::{NamedNode, Term},
 };
 

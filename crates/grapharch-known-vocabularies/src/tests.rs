@@ -8,7 +8,7 @@ use {
         TermDigests,
         VendoringOverrides,
     },
-    crate::repository::forge::ForgeRepository,
+    grapharch_core::repository::forge::ForgeRepository,
     grapharch_rdf_io::rdf::RdfSyntax,
     oxrdf::NamedNode,
 };
@@ -286,4 +286,23 @@ async fn fibo_ontologies_are_placed_in_their_module() -> anyhow::Result<()> {
     assert_eq!(placement.family.slug.as_str(), "fibo");
     assert_eq!(placement.module.2.as_str(), "fibo-fnd");
     Ok(())
+}
+
+/// A file in the directory that no list names would be left out of the
+/// published ontology.
+#[test]
+fn every_ontology_file_is_listed() {
+    let directory =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ontology");
+    let present: std::collections::BTreeSet<String> =
+        std::fs::read_dir(directory)
+            .expect("ontology directory")
+            .map(|entry| entry.expect("entry").file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect();
+    let listed = super::ONTOLOGY_FILES
+        .into_iter()
+        .map(|file| file.name().to_owned())
+        .collect();
+    assert_eq!(present, listed);
 }

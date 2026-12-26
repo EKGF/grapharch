@@ -1,11 +1,8 @@
 //! The pure grouping decision.
 use {
     super::policy::{PdfGranularity, PdfPolicy},
-    grapharch_core::{
-        pdf_name::Slug,
-        stable_route::PdfRoute,
-        vendored::FamilyPlacement,
-    },
+    grapharch_core::{pdf_name::Slug, stable_route::PdfRoute},
+    grapharch_known_vocabularies::FamilyPlacement,
     oxrdf::NamedNode,
     std::collections::BTreeMap,
 };

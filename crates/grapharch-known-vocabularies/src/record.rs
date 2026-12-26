@@ -6,7 +6,7 @@ use {
         classification::Provenance,
         registry::{KnownVersion, KnownVocabulary},
     },
-    crate::{
+    grapharch_core::{
         dataset::identity,
         namespace::{RDF_TYPE, term},
     },

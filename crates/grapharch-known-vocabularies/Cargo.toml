@@ -1,0 +1,27 @@
+[package]
+name = "grapharch-known-vocabularies"
+description = "The published vocabularies GraphArch knows, and whether an ontology found in a repository is a vendored copy of one"
+readme = "README.md"
+include = ["/src/**", "/README.md", "/ontology/**"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+grapharch-core.workspace = true
+grapharch-rdf-io.workspace = true
+async-fs-io.workspace = true
+oxrdf.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+reqwest.workspace = true
+url.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

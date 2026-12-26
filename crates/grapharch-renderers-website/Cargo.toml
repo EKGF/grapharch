@@ -12,6 +12,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
+grapharch-known-vocabularies.workspace = true
 grapharch-rdf-io.workspace = true
 grapharch-core.workspace = true
 grapharch-render-engine.workspace = true

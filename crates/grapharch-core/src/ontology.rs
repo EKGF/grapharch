@@ -40,8 +40,8 @@ impl OntologyFile {
 }
 
 /// The files of the ontology that this crate compiles in and that declare
-/// GraphArch terms. The known vocabularies have
-/// [their own](crate::vendored::ONTOLOGY_FILES).
+/// GraphArch terms. The files of the known vocabularies are in the crate
+/// `grapharch-known-vocabularies`.
 pub const FILES: [OntologyFile; 22] = [
     OntologyFile::new(
         "crates/grapharch-core/ontology/publication.ttl",
@@ -150,7 +150,6 @@ mod tests {
             .collect();
         let listed: BTreeSet<String> = FILES
             .into_iter()
-            .chain(crate::vendored::ONTOLOGY_FILES)
             .map(|file| file.name().to_owned())
             .collect();
         assert_eq!(listed, present);

@@ -7,7 +7,7 @@ use {
         registry::{KnownVersion, KnownVocabulary, Registry},
         term_digest::TermDiff,
     },
-    crate::repository::forge::ForgeRepository,
+    grapharch_core::repository::forge::ForgeRepository,
     oxrdf::NamedNode,
 };
 

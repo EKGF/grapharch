@@ -120,7 +120,9 @@ impl Place {
         Ok(match name {
             "grapharch-rdf-io" | "grapharch-yaml" => Self::Foundation,
             "grapharch-core" => Self::Core,
-            "grapharch-class-diagram" => Self::Model,
+            "grapharch-class-diagram" | "grapharch-known-vocabularies" => {
+                Self::Model
+            },
             "grapharch-planner" => Self::Planner,
             "grapharch-preview" => Self::Preview,
             "grapharch" => Self::App,

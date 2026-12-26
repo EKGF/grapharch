@@ -121,7 +121,7 @@ impl SiteRegistry {
                     let mut terms = NamespaceTargets::default();
                     // Terms of known vocabularies link to their official
                     // specifications, with or without registered websites.
-                    grapharch_core::vendored::Registry::shipped()
+                    grapharch_known_vocabularies::Registry::shipped()
                         .await?
                         .add_term_targets(&mut terms)?;
                     return Ok(Self { terms, ..Self::default() });
@@ -166,7 +166,7 @@ impl SiteRegistry {
         }
         // Terms of known vocabularies no registered website documents link
         // to their official specifications.
-        grapharch_core::vendored::Registry::shipped()
+        grapharch_known_vocabularies::Registry::shipped()
             .await?
             .add_term_targets(&mut terms)?;
         Ok(Self { sites, own, terms })

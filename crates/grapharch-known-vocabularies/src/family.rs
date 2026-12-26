@@ -1,7 +1,11 @@
 //! The vocabulary families and modules of the shipped registry, which group
 //! ontologies for their PDFs: FIBO by module namespace, the OMG Commons and
 //! EKGF libraries by the known vocabularies that name them.
-use {super::registry::Registry, crate::pdf_name::Slug, oxrdf::NamedNode};
+use {
+    super::registry::Registry,
+    grapharch_core::pdf_name::Slug,
+    oxrdf::NamedNode,
+};
 
 /// A published library of related vocabularies, such as FIBO.
 #[derive(Clone, Debug, PartialEq, Eq)]

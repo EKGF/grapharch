@@ -143,7 +143,7 @@ impl ForgeRepository {
 
     /// Whether `other` names the same repository: forges compare host,
     /// owner and name without regard to case.
-    pub(crate) fn same_repository(&self, other: &Self) -> bool {
+    pub fn same_repository(&self, other: &Self) -> bool {
         self.kind == other.kind &&
             self.host.eq_ignore_ascii_case(&other.host) &&
             self.namespace.eq_ignore_ascii_case(&other.namespace) &&

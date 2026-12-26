@@ -13,7 +13,7 @@ const MODULES: &[&str] = &[
     "crates/grapharch-core/src/reference",
     "crates/grapharch-core/src/reference/namespace_target",
     "crates/grapharch-core/src/stable_route",
-    "crates/grapharch-core/src/vendored",
+    "crates/grapharch-known-vocabularies/src/lib",
 ];
 
 /// Use the repository's own module-level documentation. The notes refer to

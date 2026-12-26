@@ -14,10 +14,10 @@ use {
         dataset::{Dataset, Stage},
         site_issue::{IssueRecorder, SiteIssue},
         stable_route::PdfRoute,
-        vendored::Registry,
         view::RevisionView,
         writer::GraphWriter,
     },
+    grapharch_known_vocabularies::Registry,
     oxrdf::{NamedNode, Term},
 };
 

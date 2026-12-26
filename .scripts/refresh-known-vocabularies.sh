@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate crates/grapharch-core/ontology/known-vocabulary-digests.ttl: retrieve every
+# Regenerate crates/grapharch-known-vocabularies/ontology/known-vocabulary-digests.ttl: retrieve every
 # official distribution listed in known-vocabularies.ttl and record its
 # RDFC-1.0 canonical hash and term digests. A maintainer tool that needs the
 # network; builds never run it and read only the committed result.
@@ -9,7 +9,7 @@ root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel) || {
     printf 'not inside the GraphArch repository\n' >&2
     exit 1
 }
-ontology="$root/crates/grapharch-core/ontology"
+ontology="$root/crates/grapharch-known-vocabularies/ontology"
 if ! cargo run --quiet --manifest-path "$root/Cargo.toml" -- publication \
     refresh-known-vocabularies \
     --registry "$ontology/known-vocabularies.ttl" \

@@ -2666,6 +2666,7 @@ dependencies = [
  "grapharch-documentors-pages",
  "grapharch-documentors-use-cases",
  "grapharch-documentors-vocabulary",
+ "grapharch-known-vocabularies",
  "grapharch-planner",
  "grapharch-preview",
  "grapharch-rdf-io",
@@ -3174,6 +3175,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "grapharch-known-vocabularies"
+version = "0.3.33"
+dependencies = [
+ "anyhow",
+ "async-fs-io",
+ "grapharch-core",
+ "grapharch-rdf-io",
+ "hex",
+ "oxrdf",
+ "reqwest 0.12.28",
+ "sha2 0.11.3",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "grapharch-planner"
 version = "0.3.33"
 dependencies = [
@@ -3386,6 +3404,7 @@ dependencies = [
  "base64 0.23.1",
  "const_format",
  "grapharch-core",
+ "grapharch-known-vocabularies",
  "grapharch-rdf-io",
  "grapharch-render-engine",
  "grapharch-renderers-class-diagram",

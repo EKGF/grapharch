@@ -6,7 +6,7 @@ use {
         family::{VocabularyFamily, VocabularyModule},
         term_digest::TermDigests,
     },
-    crate::{
+    grapharch_core::{
         ontology::OntologyFile,
         reference::{
             NamespaceTarget,
@@ -22,18 +22,19 @@ use {
 /// The registry: the hand-maintained vocabulary descriptions and the
 /// generated hashes and term digests the maintainer refresh retrieves.
 pub(super) const DESCRIPTIONS: &str =
-    include_str!("../../ontology/known-vocabularies.ttl");
+    include_str!("../ontology/known-vocabularies.ttl");
 pub(super) const DIGESTS: &str =
-    include_str!("../../ontology/known-vocabulary-digests.ttl");
+    include_str!("../ontology/known-vocabulary-digests.ttl");
 
 /// The files of the GraphArch ontology that describe the known vocabularies.
 pub const ONTOLOGY_FILES: [OntologyFile; 2] = [
     OntologyFile::new(
-        "crates/grapharch-core/ontology/known-vocabularies.ttl",
+        "crates/grapharch-known-vocabularies/ontology/known-vocabularies.ttl",
         DESCRIPTIONS,
     ),
     OntologyFile::new(
-        "crates/grapharch-core/ontology/known-vocabulary-digests.ttl",
+        "crates/grapharch-known-vocabularies/ontology/\
+         known-vocabulary-digests.ttl",
         DIGESTS,
     ),
 ];
