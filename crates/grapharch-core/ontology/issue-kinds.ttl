@@ -334,7 +334,7 @@ ga:PublicationRequirementFailed a owl:NamedIndividual , ekg-data-quality:IssueKi
 
 ga:QualifiedOntologySlug a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Ontology slug made unique"@en ;
-    rdfs:comment "Two ontologies or concept schemes would get the same slug, so one is published with a slug made unique by a hash. Declaring a slug or preferred namespace prefix chooses a better one."@en ;
+    rdfs:comment "Two ontologies or concept schemes, or a declared specification and one generated from an ontology, would get the same slug, so one is published with a slug made unique by a hash. Declaring a slug or preferred namespace prefix chooses a better one."@en ;
     skos:notation "qualified-ontology-slug" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 

@@ -112,6 +112,88 @@ async fn a_declared_slug_names_the_edition_folder() -> Result<()> {
     Ok(())
 }
 
+/// An ontology that the definitions do not document, with the name of the
+/// specification that they declare.
+fn add_namesake(source: &Path) -> Result<()> {
+    std::fs::write(
+        source.join("model/earlier.ttl"),
+        r#"@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+<https://example.org/earlier/> a owl:Ontology ;
+    vann:preferredNamespacePrefix "finance" ;
+    vann:preferredNamespaceUri "https://example.org/earlier/" ;
+    rdfs:label "Earlier finance ontology"@en ;
+    <http://purl.org/dc/terms/issued> "2025-01-01" ;
+    rdfs:comment "The ontology as it was."@en .
+<https://example.org/earlier/Ledger> a owl:Class ;
+    rdfs:isDefinedBy <https://example.org/earlier/> ;
+    rdfs:label "Ledger"@en ; rdfs:comment "A book of accounts."@en .
+"#,
+    )?;
+    Ok(())
+}
+
+/// The folders of `directory` that hold a page.
+fn folders(directory: &Path) -> Result<Vec<String>> {
+    let mut folders = Vec::new();
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        if entry.path().join("index.html").is_file() {
+            folders.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    folders.sort();
+    Ok(folders)
+}
+
+/// The declared specification keeps its name; the one generated from an
+/// ontology of that name gives way, and its Data page stays where it is.
+#[tokio::test]
+async fn a_declared_specification_keeps_its_name() -> Result<()> {
+    let (root, source) = prepare("specs-single")?;
+    add_namesake(&source)?;
+    let built = build_prepared(root, source).await?;
+    let site = built.site();
+    assert!(
+        html(&site, "spec/finance/index.html").contains("Finance reference"),
+        "the declared specification is at its own address"
+    );
+    let published = folders(&site.join("spec"))?;
+    let [declared, generated] = published.as_slice() else {
+        panic!("two specifications: {published:?}")
+    };
+    assert_eq!(declared, "finance");
+    assert!(generated.starts_with("finance-"), "{generated}");
+    assert!(site.join("pdf/finance.pdf").is_file());
+    assert!(site.join(format!("pdf/{generated}.pdf")).is_file());
+    let mut data = String::new();
+    for folder in folders(&site.join("data/ontologies"))? {
+        data.push_str(&html(
+            &site,
+            &format!("data/ontologies/{folder}/index.html"),
+        ));
+    }
+    assert!(
+        data.contains(&format!("spec/{generated}/")),
+        "{data}"
+    );
+    // One issue says so, about the generated specification only.
+    let graph = std::fs::read_to_string(built.output.join("documentation.nq"))?;
+    let issues: Vec<&str> = graph
+        .lines()
+        .filter(|line| line.contains("a declared specification is published"))
+        .collect();
+    assert!(!issues.is_empty());
+    assert!(
+        issues
+            .iter()
+            .all(|issue| issue.contains("https://example.org/earlier/")),
+        "{issues:?}"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_family_lists_one_card_per_ontology() -> Result<()> {
     let built = build("specs-family").await?;

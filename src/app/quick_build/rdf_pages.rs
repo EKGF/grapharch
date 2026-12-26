@@ -5,6 +5,7 @@ use {
         data_chapter::ConfiguredSpecifications,
         discover::Inventory,
         document::{has_home, label},
+        generated_names::GeneratedNames,
         model_routes::{ModelRoutes, QualifiedSlug},
         ontology_home::{OntologyHome, Readiness, Republished, WrittenPage},
         ontology_membership::{OntologyMembership, PageNote},
@@ -208,6 +209,12 @@ pub(super) async fn rdf_pages(
         }),
     );
     let known = page_limits.linked().clone();
+    let routes = ModelRoutes::read(
+        &sources,
+        Permalinks::read(&view, inventory, &sources).await?,
+        &GeneratedNames::new(&specifications, &declared),
+    )
+    .await?;
     let context = Context {
         dataset,
         writer,
@@ -222,11 +229,7 @@ pub(super) async fn rdf_pages(
         snapshot,
         specified,
         specifications,
-        routes: ModelRoutes::read(
-            &sources,
-            Permalinks::read(&view, inventory, &sources).await?,
-        )
-        .await?,
+        routes,
         membership,
         provenance,
     };
