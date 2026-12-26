@@ -106,6 +106,7 @@ impl Model {
         model.connect();
         model.read_stories(facts, authored, project, issues);
         model.check_stereotypes(facts, issues);
+        model.check_profiles(facts, issues);
         model
     }
 
@@ -284,7 +285,13 @@ impl Model {
                 }
             }
             for (stereotype, count) in unknown {
-                issues.unknown_stereotype(stereotype, count, names);
+                issues.undescribed(
+                    Problem::UnknownStereotype,
+                    "stereotype",
+                    stereotype,
+                    count,
+                    names,
+                );
             }
         }
     }

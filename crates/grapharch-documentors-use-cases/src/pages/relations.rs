@@ -63,8 +63,27 @@ impl<'a> Relations<'a> {
     ) -> Result<()> {
         // The name of the row says what its things are: a badge that repeats
         // it for each of them says nothing.
+        let route = &self.object.route;
         self.add(words, things, all, |site, iri| {
-            (site.stereotype(iri), note(iri))
+            (
+                site.name(iri, route),
+                site.stereotype(iri),
+                note(iri),
+            )
+        })
+    }
+
+    /// A row of things that are no use cases or parts of one, each with a
+    /// link to its own address.
+    pub(super) fn references<'b>(
+        &mut self,
+        words: (&str, &str),
+        things: impl IntoIterator<Item = &'b NamedNode>,
+        all: Option<Part>,
+        note: impl Fn(&NamedNode) -> Note,
+    ) -> Result<()> {
+        self.add(words, things, all, |site, iri| {
+            (site.reference(iri), None, note(iri))
         })
     }
 
@@ -75,8 +94,9 @@ impl<'a> Relations<'a> {
         things: impl IntoIterator<Item = &'b NamedNode>,
         note: impl Fn(&NamedNode) -> Note,
     ) -> Result<()> {
+        let route = &self.object.route;
         self.add(words, things, None, |site, iri| {
-            (site.badge(iri), note(iri))
+            (site.name(iri, route), site.badge(iri), note(iri))
         })
     }
 
@@ -85,7 +105,7 @@ impl<'a> Relations<'a> {
         (name, means): (&str, &str),
         things: impl IntoIterator<Item = &'b NamedNode>,
         all: Option<Part>,
-        says: impl Fn(&Site<'_>, &NamedNode) -> (Option<String>, Note),
+        says: impl Fn(&Site<'_>, &NamedNode) -> (String, Option<String>, Note),
     ) -> Result<()> {
         let things = self.site.by_title(things);
         if things.is_empty() {
@@ -99,8 +119,8 @@ impl<'a> Relations<'a> {
             None => MOST,
         };
         for iri in things.iter().take(shown) {
-            let (badge, note) = says(self.site, iri);
-            self.thing(iri, badge.as_deref(), note)?;
+            let (name, badge, note) = says(self.site, iri);
+            self.thing(iri, &name, badge.as_deref(), note)?;
         }
         if things.len() > shown {
             match all {
@@ -127,11 +147,11 @@ impl<'a> Relations<'a> {
     fn thing(
         &mut self,
         iri: &NamedNode,
+        name: &str,
         badge: Option<&str>,
         note: Note,
     ) -> Result<()> {
-        let route = &self.object.route;
-        write!(self.rows, "    - {}", self.site.name(iri, route))?;
+        write!(self.rows, "    - {name}")?;
         for badge in badge.into_iter().chain(note.badge) {
             write!(self.rows, " {}", code(badge))?;
         }

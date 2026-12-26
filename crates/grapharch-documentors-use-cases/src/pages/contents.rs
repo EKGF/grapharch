@@ -83,7 +83,8 @@ pub(super) struct Contents {
     pub(super) workflows:  BTreeMap<NamedNode, Stated>,
     pub(super) datasets:   BTreeMap<NamedNode, Stated>,
     pub(super) sets:       BTreeSet<NamedNode>,
-    pub(super) profiles:   BTreeSet<NamedNode>,
+    /// The standards it conforms to itself.
+    pub(super) standards:  BTreeSet<NamedNode>,
     /// Use cases this one uses, and that use this one.
     pub(super) uses:       BTreeSet<NamedNode>,
     pub(super) used_by:    BTreeSet<NamedNode>,
@@ -115,7 +116,7 @@ impl Contents {
                 .nodes(&case.object.iri, OWNS_DATA_ELEMENTS)
                 .cloned()
                 .collect(),
-            profiles: facts
+            standards: facts
                 .nodes(&case.object.iri, CONFORMS_TO)
                 .cloned()
                 .collect(),

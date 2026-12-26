@@ -7,6 +7,7 @@ use {
 };
 
 /// The harbour with the files of `use-case-sections`.
+#[allow(dead_code, reason = "not every test that uses these words")]
 pub async fn pilotage() -> Result<Built> {
     let (root, source) = prepare("use-cases")?;
     let more = Path::new(env!("CARGO_MANIFEST_DIR"))

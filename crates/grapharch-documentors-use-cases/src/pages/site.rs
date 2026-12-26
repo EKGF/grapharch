@@ -11,6 +11,7 @@ use {
         model::Model,
         object::Object,
         order::Order,
+        profiles::Profiles,
         reach::Reach,
         routes::{ROOT, relative},
         sentence::Sentence,
@@ -75,6 +76,8 @@ pub(super) struct Site<'a> {
     pub(super) beneath:        Beneath<'a>,
     /// Each use case followed by those beneath it.
     pub(super) order:          Order<'a>,
+    /// The application profiles of each use case.
+    pub(super) profiles:       Profiles<'a>,
     /// How complete each use case and everything beneath it is.
     pub(super) standing:       Standing<'a>,
     /// What each story is.
@@ -144,6 +147,7 @@ impl<'a> Site<'a> {
             root: list(ROOT),
             elements: list(evidence::INDEX_ROUTE),
             beneath,
+            profiles: Profiles::new(facts, model),
             reach_outcomes: Reach::of(&order, contents, |contents| {
                 &contents.outcomes
             }),

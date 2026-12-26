@@ -716,6 +716,12 @@ ga:UseCaseUnknownParent a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "use-case-unknown-parent" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:UseCaseUnknownProfile a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Unknown application profile of a use case"@en ;
+    rdfs:comment "Use cases have an application profile that no collected file describes."@en ;
+    skos:notation "use-case-unknown-profile" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:UseCaseUnknownStereotype a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Unknown stereotype of a use case"@en ;
     rdfs:comment "Use cases have a stereotype that no collected file describes."@en ;
@@ -887,6 +893,7 @@ ga:UseCases a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:UseCaseSlugCollision ,
         ga:UseCaseUnknownDependency ,
         ga:UseCaseUnknownParent ,
+        ga:UseCaseUnknownProfile ,
         ga:UseCaseUnknownStereotype ,
         ga:UseCaseWithoutDescription ,
         ga:UseCaseWithoutLabel ,

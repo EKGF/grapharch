@@ -24,6 +24,7 @@ pub(super) enum Problem {
     UnknownUser,
     NoStereotype,
     UnknownStereotype,
+    UnknownProfile,
     NoLabel,
     NoDescription,
     StoryNoPersona,
@@ -51,6 +52,7 @@ impl Problem {
             Self::UnknownUser => "use-case-unknown-dependency",
             Self::NoStereotype => "use-case-without-stereotype",
             Self::UnknownStereotype => "use-case-unknown-stereotype",
+            Self::UnknownProfile => "use-case-unknown-profile",
             Self::NoLabel => "use-case-without-label",
             Self::NoDescription => "use-case-without-description",
             Self::StoryNoPersona => "story-without-persona",
@@ -101,6 +103,10 @@ impl Problem {
             Self::UnknownStereotype => {
                 "Collect the file that defines the stereotype, or correct \
                  uc:hasStereoType or outcome:stereotype"
+            },
+            Self::UnknownProfile => {
+                "Collect the file that describes the profile, or correct \
+                 artgov:applicationProfile"
             },
             Self::NoLabel => "Give it an rdfs:label",
             Self::NoDescription => {
@@ -225,26 +231,27 @@ impl Issues {
         }
     }
 
-    /// Report a stereotype no collected file describes, which leaves what
-    /// has it with only the name in its IRI.
-    pub(super) fn unknown_stereotype(
+    /// Report a stereotype or a profile, as `what` says, that no collected
+    /// file describes: it has only the name in its IRI.
+    pub(super) fn undescribed(
         &mut self,
-        stereotype: &NamedNode,
+        problem: Problem,
+        what: &str,
+        iri: &NamedNode,
         count: usize,
         (one, many): (&str, &str),
     ) {
         self.add(
-            Problem::UnknownStereotype,
-            stereotype,
+            problem,
+            iri,
             format!(
-                "{count} {} the stereotype {}, which no collected file \
-                 describes",
+                "{count} {} the {what} {}, which no collected file describes",
                 if count == 1 {
                     format!("{one} has")
                 } else {
                     format!("{many} have")
                 },
-                stereotype.as_str()
+                iri.as_str()
             ),
         );
     }

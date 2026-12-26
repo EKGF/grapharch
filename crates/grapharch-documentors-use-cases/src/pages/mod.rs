@@ -3,6 +3,7 @@
 //! with one beneath it for each of its parts.
 mod about;
 mod aims;
+mod applied;
 mod authored;
 mod beneath;
 mod body;
@@ -17,6 +18,7 @@ mod fit;
 mod issues;
 mod kind;
 mod layout;
+mod levels;
 mod lifecycle;
 mod list;
 mod listed;
@@ -30,6 +32,7 @@ mod outline;
 mod overview;
 mod phrase;
 mod printed;
+mod profiles;
 mod prose;
 mod quality;
 mod rail;

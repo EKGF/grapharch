@@ -145,6 +145,7 @@ impl CaseBody<'_> {
                 Note::why(self.used_by(element, &contents.elements[element]))
             },
         )?;
+        self.profile_rows(&mut rows)?;
         rows.row(
             ("Uses", "Other use cases that it relies on."),
             &contents.uses,

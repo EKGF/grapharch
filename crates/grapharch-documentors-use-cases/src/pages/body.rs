@@ -65,7 +65,14 @@ impl ObjectBody for CaseBody<'_> {
                 )
                 .shown(true);
             },
-            Part::Profiles => contents.profiles.len(),
+            // Standards are not counted, and have the same page.
+            Part::Profiles => {
+                return Entry::counted(
+                    part,
+                    self.site.profiles.count(&self.case.object.iri),
+                )
+                .shown(!contents.standards.is_empty());
+            },
             Part::Dependencies => self.surrounding(),
             _ => return Entry::always(part),
         };
@@ -97,7 +104,7 @@ impl ObjectBody for CaseBody<'_> {
                 self.table(body, "Dataset", &contents.datasets, route)
             },
             Part::Ownership => self.ownership(body, route),
-            Part::Profiles => self.profiles(body),
+            Part::Profiles => self.profiles(body, route, issues),
             Part::Dependencies => self.dependencies(body, route),
             Part::Quality => self.quality(body, route),
             _ => self.overview(body, route, issues),
@@ -283,17 +290,5 @@ impl CaseBody<'_> {
                 .iter()
                 .chain(self.site.facts.nodes(&self.case.object.iri, COMPANION)),
         )
-    }
-
-    fn profiles(&self, body: &mut String) -> Result<()> {
-        for profile in &self.contents.profiles {
-            writeln!(
-                body,
-                "- [{}]({})",
-                cell(&self.site.facts.title(profile)),
-                profile.as_str()
-            )?;
-        }
-        Ok(())
     }
 }

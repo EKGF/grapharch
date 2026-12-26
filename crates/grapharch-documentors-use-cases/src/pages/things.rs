@@ -5,7 +5,7 @@ use {
         authored::Authored,
         contents::Contents,
         facts::{Facts, anonymous},
-        issues::Issues,
+        issues::{Issues, Problem},
         kind::Kind,
         model::{Model, slug},
         object::Object,
@@ -202,7 +202,9 @@ impl Things {
                 .push(thing);
         }
         for (stereotype, count) in unknown {
-            issues.unknown_stereotype(
+            issues.undescribed(
+                Problem::UnknownStereotype,
+                "stereotype",
                 stereotype,
                 count,
                 ("outcome", "outcomes"),
