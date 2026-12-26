@@ -9,4 +9,4 @@
 <urn:test:site:profile> a ga:Profile .
 <urn:test:site:website> a ga:Target ; ga:scope <urn:test:site:scope> ;
     ga:profile <urn:test:site:profile> ; ga:renderer ga:WebsiteRenderer ;
-    ga:destination "site" ; ga:latestVersion <https://example.org/finance/> .
+    ga:destination "site" ; ga:publicationUrl <https://example.org/finance/> .

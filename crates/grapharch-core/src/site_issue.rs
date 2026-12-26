@@ -23,6 +23,10 @@ pub enum IssueRecorder {
     RdfPages,
     /// The subjects that the pages of RDF files leave out.
     RdfPageLimits,
+    /// The definitions of the website that a generated one stands for.
+    Definitions,
+    /// The hints that refine the website.
+    Hints,
     /// The configured website and its chapters.
     Website,
     /// The published specifications.
@@ -33,8 +37,6 @@ pub enum IssueRecorder {
     GroupedPdfs,
     /// The public address of an inferred website.
     SiteAddress,
-    /// The statements of the site overlay.
-    SiteOverlay,
 }
 
 impl IssueRecorder {
@@ -42,12 +44,13 @@ impl IssueRecorder {
         match self {
             Self::RdfPages => "urn:grapharch:site-issues:rdf-pages",
             Self::RdfPageLimits => "urn:grapharch:site-issues:rdf-page-limits",
+            Self::Definitions => "urn:grapharch:site-issues:definitions",
+            Self::Hints => "urn:grapharch:site-issues:hints",
             Self::Website => "urn:grapharch:site-issues:website",
             Self::Specifications => "urn:grapharch:site-issues:specifications",
             Self::WebsitePages => "urn:grapharch:site-issues:website-pages",
             Self::GroupedPdfs => "urn:grapharch:site-issues:grouped-pdfs",
             Self::SiteAddress => "urn:grapharch:site-issues:site-address",
-            Self::SiteOverlay => "urn:grapharch:site-issues:site-overlay",
         }
     }
 }
@@ -62,13 +65,6 @@ pub enum SiteIssue {
         first:    String,
         second:   String,
         fallback: String,
-    },
-    /// A file that is not one of the project's own definitions states a
-    /// GraphArch property wrongly; the value is not used.
-    UnusableHint {
-        file:     String,
-        property: &'static str,
-        reason:   String,
     },
     /// Two files declare the same `owl:Ontology`; the first declares it.
     DuplicateOntologyDeclaration {
@@ -91,6 +87,17 @@ pub enum SiteIssue {
     },
     /// A `ga:omitChapter` value names no omittable chapter; ignored.
     InvalidOmittedChapter { value: String },
+    /// What a file states about the website is not used, for `reason`.
+    UnusableHint {
+        file:     String,
+        property: String,
+        reason:   String,
+    },
+    /// The hints of a file cannot be read, so none of them is used.
+    UnreadableHints { file: String, reason: String },
+    /// Several projects could be the one that the website documents, and
+    /// nothing says which.
+    CompetingProjects { files: Vec<String> },
     /// A website's own chapter or section declaration has a problem that
     /// a fallback resolves; `problem` says which and what is used instead.
     InvalidChapterDeclaration { declaration: NamedNode, problem: String },
@@ -219,7 +226,6 @@ impl SiteIssue {
     pub fn code(&self) -> &'static str {
         match self {
             Self::CollidingDataRoute { .. } => "colliding-data-route",
-            Self::UnusableHint { .. } => "unusable-grapharch-hint",
             Self::DuplicateOntologyDeclaration { .. } => {
                 "duplicate-ontology-declaration"
             },
@@ -235,6 +241,9 @@ impl SiteIssue {
             },
             Self::EmptyChapter { .. } => "empty-chapter",
             Self::MissingSiteTitle { .. } => "missing-site-title",
+            Self::UnusableHint { .. } => "unusable-grapharch-hint",
+            Self::UnreadableHints { .. } => "unreadable-grapharch-hints",
+            Self::CompetingProjects { .. } => "competing-grapharch-projects",
             Self::TooManyDefiningOntologies { .. } => {
                 "too-many-defining-ontologies"
             },
@@ -266,6 +275,8 @@ impl SiteIssue {
             Self::DuplicateSpecificationTarget { .. } |
             Self::DuplicateSpecificationRoute { .. } |
             Self::EmptyChapter { .. } |
+            Self::UnreadableHints { .. } |
+            Self::CompetingProjects { .. } |
             Self::OmittedSubjects { .. } |
             Self::OmittedPages { .. } |
             Self::ClaimedPageAddress { .. } |
@@ -293,7 +304,11 @@ impl SiteIssue {
             Self::UndeclaredOntology { file, .. } |
             Self::AmbiguousOntologyMembership { file, .. } |
             Self::InvalidEdition { file, .. } |
+            Self::UnreadableHints { file, .. } |
             Self::OmittedSubjects { file, .. } => Some(file),
+            Self::CompetingProjects { files } => {
+                files.first().map(String::as_str)
+            },
             Self::DuplicateSpecificationRoute { .. } |
             Self::InvalidOmittedChapter { .. } |
             Self::InvalidChapterDeclaration { .. } |
@@ -322,9 +337,6 @@ impl SiteIssue {
                 "Give one file a ga:permalink, or its ontology a ga:slug, in \
                  the site overlay"
             },
-            Self::UnusableHint { .. } => {
-                "Correct the value, or leave it out: GraphArch works without it"
-            },
             Self::DuplicateOntologyDeclaration { .. } => {
                 "Declare each owl:Ontology in one file; let the other files' \
                  terms name it with rdfs:isDefinedBy"
@@ -348,6 +360,17 @@ impl SiteIssue {
             Self::EmptyChapter { .. } => {
                 "Name the folder or file of the chapter's pages with \
                  ga:sectionPath on one of its sections"
+            },
+            Self::UnusableHint { .. } => {
+                "Correct or remove the statement, or state it in \
+                 .grapharch/grapharch.ttl"
+            },
+            Self::UnreadableHints { .. } => {
+                "Correct the file, or leave it out with a .grapharchignore file"
+            },
+            Self::CompetingProjects { .. } => {
+                "Name the definitions of the website with ga:definitions on a \
+                 ga:Project in .grapharch/grapharch.ttl"
             },
             Self::MissingSiteTitle { .. } => {
                 "Give the project or its target a dct:title"
@@ -411,8 +434,8 @@ impl SiteIssue {
                  ga:pdfTermBound"
             },
             Self::UnknownSiteAddress { .. } => {
-                "State the address with --site-url or with ga:thisVersion on \
-                 the website's target"
+                "State the address with --site-url, or with ga:publicationUrl \
+                 on the project or its website target"
             },
         }
     }
@@ -501,7 +524,7 @@ impl fmt::Display for SiteIssue {
             Self::UnusableHint { file, property, reason } => {
                 write!(
                     formatter,
-                    "the ga:{property} in {file} is not used: {reason}"
+                    "the {property} in {file} is not used: {reason}"
                 )
             },
             Self::OmittedSubjects { file, limit, shown, omitted } => {
@@ -650,6 +673,21 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "chapter <{}> has no section with pages; it is omitted",
                     declaration.as_str()
+                )
+            },
+            Self::UnreadableHints { reason, .. } => {
+                write!(
+                    formatter,
+                    "what this file states about the website is not used, \
+                     because it cannot be read: {reason}"
+                )
+            },
+            Self::CompetingProjects { files } => {
+                write!(
+                    formatter,
+                    "{} each declare a ga:Project, and nothing says which one \
+                     the website documents; none of them is used",
+                    files.join(" and ")
                 )
             },
             Self::MissingSiteTitle { fallback } => {

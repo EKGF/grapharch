@@ -35,7 +35,7 @@ pub(crate) async fn collect(
     license_assets: &[PathBuf],
 ) -> Result<(Dataset, ResolvedPlan)> {
     ensure!(
-        super::discover::configuration(root).await?.is_none(),
+        !super::hints::Requested::is_stated(root).await?,
         "a zero-configuration tree cannot contain GraphArch configuration; \
          use the exact-revision runner"
     );
@@ -43,7 +43,7 @@ pub(crate) async fn collect(
         root,
         &root.join(".grapharch-output"),
         grapharch_core::source_walk::SourceBudget::DEFAULT,
-        None,
+        &super::hints::SiteHints::default(),
     )
     .await?;
     ensure!(
@@ -63,7 +63,8 @@ pub(crate) async fn collect(
             .discover(root)
             .await;
     let repository = super::plain::Repository {
-        address: crate::app::site_address::SiteAddress::Unneeded,
+        address: crate::app::site_address::SettledAddress::default(),
+        stated:  None,
         name:    facts.name(),
         package: facts.has_package(),
         web:     facts.forge.as_ref().map(|forge| forge.web_url()),
@@ -87,7 +88,7 @@ pub(crate) async fn collect(
         project,
         extra,
         &repository,
-        None,
+        &super::hints::SiteHints::default(),
         super::reference_limits::ReferenceLimits::default(),
         super::plain::DefinedSite::default(),
     )

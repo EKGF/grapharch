@@ -1,8 +1,8 @@
 //! Deployment location of one revision build. The trusted orchestrator
 //! supplies it as a build input; it is never source content. Every selected
 //! target's `ga:thisVersion` derives from it and the target's
-//! `ga:destination`, so a designated branch publishes correctly wherever it is
-//! deployed.
+//! `ga:destination`, and so does a website's address, so a designated branch
+//! publishes correctly wherever it is deployed.
 use {
     anyhow::{Result, bail},
     grapharch_core::{
@@ -12,6 +12,7 @@ use {
         pdf_name::{Edition, PdfName},
         publication_url::PublicationUrl,
         view::RevisionView,
+        website_address::WebsiteAddress,
         writer::{ContributionStream, GraphWriter},
     },
     oxrdf::{GraphName, NamedNode, Quad},
@@ -72,9 +73,9 @@ async fn write(
                  publication URL (--publication-url) and ga:destination"
             )
         }
+        let renderer = definitions.renderer(target).await?;
         let destination = definitions.text(target, "destination").await?;
-        let document = if definitions.renderer(target).await? == Renderer::Typst
-        {
+        let document = if renderer == Renderer::Typst {
             Some(
                 PdfName::read(definitions, target, edition)
                     .await?
@@ -85,14 +86,21 @@ async fn write(
         };
         let version =
             publication_url.this_version(&destination, document.as_deref())?;
-        stream
-            .write(Quad::new(
+        // A website has an address, and not a version of a document.
+        let statement = if renderer == Renderer::Website {
+            WebsiteAddress::given(
+                target,
+                &PublicationUrl::try_new(version.as_str())?,
+            )
+        } else {
+            Quad::new(
                 target.clone(),
                 term("thisVersion"),
                 version,
                 GraphName::DefaultGraph,
-            ))
-            .await?;
+            )
+        };
+        stream.write(statement).await?;
     }
     Ok(())
 }

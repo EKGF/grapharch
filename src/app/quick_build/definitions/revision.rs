@@ -205,10 +205,10 @@ impl RetiredVersions {
                 .next()
                 .await?
                 .is_none(),
-            "overlay {overlay} has ga:specificationVersion, which \
-             ga:contentRevision replaces: state each version on the \
-             ga:Project of the specification, as `ga:contentRevision \
-             \"develop\"` or with a ga:ContentRevision that has a ga:gitRef"
+            "{overlay} has ga:specificationVersion, which ga:contentRevision \
+             replaces: state each version on the ga:Project of the \
+             specification, as `ga:contentRevision \"develop\"` or with a \
+             ga:ContentRevision that has a ga:gitRef"
         );
         Ok(())
     }

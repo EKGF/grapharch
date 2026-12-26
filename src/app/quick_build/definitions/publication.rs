@@ -3,6 +3,7 @@
 //! and the facts that list them in the Specs chapter.
 use {
     super::{
+        super::overlay::SiteOverlay,
         build::SpecificationBuild,
         detect::DefinitionFiles,
         facts::SpecificationFacts,
@@ -11,21 +12,25 @@ use {
         revision::ContentRevision,
         selection::DefinitionSelection,
     },
+    crate::app::site_address::SettledAddress,
     anyhow::{Context, Result, ensure},
-    grapharch_core::{page::slug, pdf_name::Edition, specs::EditionRoute},
+    grapharch_core::{
+        page::slug,
+        pdf_name::Edition,
+        site_issue::SiteIssue,
+        specs::EditionRoute,
+    },
     oxrdf::NamedNode,
-    std::path::{Path, PathBuf},
+    std::path::Path,
 };
 
 /// Everything the selected definitions add to the website.
 pub(in crate::app::quick_build) struct DefinedPublication {
     /// Every definitions file, which is configuration and never a page.
     pub(in crate::app::quick_build) files:     DefinitionFiles,
-    /// The title of the project whose website the generated site stands for.
-    pub(in crate::app::quick_build) title:     Option<String>,
-    /// The project website's profile, which refines the generated site, and
-    /// the definitions file declaring it.
-    pub(in crate::app::quick_build) profile:   Option<(NamedNode, PathBuf)>,
+    /// Projects that are not built.
+    // bounded: one per project.
+    pub(in crate::app::quick_build) issues: Vec<SiteIssue>,
     /// Source-relative files the specifications collect; a generated
     /// specification of one of them is superseded by the declared one.
     // bounded: as above.
@@ -38,26 +43,65 @@ impl DefinedPublication {
     /// Detect, select and collect the repository's publication definitions.
     pub(in crate::app::quick_build) async fn read(
         root: &Path,
-        files: &[PathBuf],
-        named: &[String],
+        files: DefinitionFiles,
+        settings: Option<&SiteOverlay>,
         repository: Option<&str>,
         edition: &Edition,
+        settled: &SettledAddress,
         network: &grapharch_core::network::Network,
     ) -> Result<Self> {
-        let files = DefinitionFiles::detect(root, files).await?;
+        let named = settings.map_or(&[][..], SiteOverlay::definitions);
+        let files = files.naming(named);
+        let mut issues = Vec::new();
         let mut projects = Vec::new();
-        for file in DefinitionSelection::choose(&files, named)?.files() {
-            projects.extend(DefinedProject::read(file).await?);
+        let selection =
+            DefinitionSelection::choose(root, &files, named).await?;
+        let competing = selection.competing();
+        if !competing.is_empty() {
+            issues.push(SiteIssue::CompetingProjects { files: competing });
+        }
+        for file in selection.files() {
+            let declared = match DefinedProject::read(file).await {
+                Ok(declared) => declared,
+                Err(error) if named.is_empty() => {
+                    issues.push(SiteIssue::UnreadableHints {
+                        file:   file.file.name().to_owned(),
+                        reason: format!("{error:#}"),
+                    });
+                    continue;
+                },
+                Err(error) => return Err(error),
+            };
+            for project in declared {
+                // A file that the project's own definitions do not name may
+                // be a copy of somebody else's.
+                if project.needs_trust && named.is_empty() {
+                    issues.push(SiteIssue::UnusableHint {
+                        file:     project.relative.clone(),
+                        property: "ga:collector".to_owned(),
+                        reason:   format!(
+                            "the specifications of {} are not built, because \
+                             a collector reads from another address or runs a \
+                             tool; name this file with ga:definitions in \
+                             .grapharch/grapharch.ttl to allow that",
+                            project.iri
+                        ),
+                    });
+                    continue;
+                }
+                projects.push(project);
+            }
         }
         let site = projects.iter().find(|project| project.site().is_some());
-        let address = site.and_then(|site| site.site()?.address.clone());
-        let title = site.and_then(|site| site.title.clone());
-        let profile = site.and_then(|site| {
-            Some((
-                site.site()?.profile.clone()?,
-                site.definitions.clone(),
-            ))
-        });
+        let former = site
+            .and_then(DefinedProject::site)
+            .and_then(|site| site.former_address.clone());
+        let address = settled
+            .given()
+            .or(settings.and_then(SiteOverlay::address))
+            .or(former.as_ref())
+            .or(settled.found())
+            .map(AsRef::<url::Url>::as_ref);
         let mut builds: Vec<PlacedBuild> = Vec::new();
         for project in projects {
             if project.specifications().next().is_none() {
@@ -88,7 +132,7 @@ impl DefinedPublication {
                  beneath {SPECS_FOLDER}",
                 project.iri
             );
-            let published = match &address {
+            let published = match address {
                 Some(address) => {
                     Some(address.join(&format!("{SPECS_FOLDER}{slug}/"))?)
                 },
@@ -150,7 +194,7 @@ impl DefinedPublication {
             .iter()
             .flat_map(|placed| placed.build.project.sources.iter().cloned())
             .collect(); // bounded: the selected projects' capped source paths.
-        Ok(Self { files, title, profile, collected, builds })
+        Ok(Self { files, issues, collected, builds })
     }
 
     /// `project` as the definitions file `name` declares it.

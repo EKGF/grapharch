@@ -72,7 +72,8 @@ impl SpecificationBuild {
                     format!(
                         "{} builds {} from its configured collectors, which \
                          needs the address the website is published at: \
-                         declare ga:latestVersion on its website target",
+                         declare ga:publicationUrl on the project or its \
+                         website target",
                         project.relative, project.iri
                     )
                 })?;

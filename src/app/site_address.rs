@@ -1,82 +1,121 @@
 //! The public address of a website under construction. Canonical links, the
 //! sitemap and the social cards need it.
 use {
-    anyhow::{Result, ensure},
+    anyhow::Result,
     grapharch_collectors_repository::{SiteAddressFinder, UnknownSiteAddress},
     grapharch_core::{
         dataset::Stage,
-        namespace::term,
         network::Network,
         publication_url::PublicationUrl,
         site_issue::SiteIssue,
-        view::RevisionView,
+        website_address::WebsiteAddress,
         writer::GraphWriter,
     },
-    oxrdf::{GraphName, NamedNode, Quad, Term},
+    oxrdf::{NamedNode, Quad},
     std::path::Path,
 };
 
-/// Where the public address of a website comes from when its sources do not
-/// declare one.
+/// Where the public address of a website comes from.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SiteAddress<'a> {
-    /// The command line states it; a different declaration is an error.
-    Stated(&'a PublicationUrl),
-    /// The hosting platform or the forge may know it.
+    /// The command line gives it, whatever the sources state.
+    Given(&'a PublicationUrl),
+    /// The sources state it, else the hosting platform or the forge may know
+    /// it.
     Sought,
     /// The build publishes several websites, and one address cannot be the
-    /// address of each.
+    /// address of each: the sources state it, or nothing does.
     Several,
     /// The website is not published as it is, such as a preview.
     Unneeded,
 }
 
+/// What a build adds to the address that its sources state.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SettledAddress {
+    given:  Option<PublicationUrl>,
+    /// Found, because nothing states one.
+    found:  Option<PublicationUrl>,
+    // bounded: one.
+    issues: Vec<SiteIssue>,
+}
+
 impl SiteAddress<'_> {
-    /// Give `target` its address as `ga:thisVersion`, unless its collected
-    /// sources in `view` declare one. Returns the issue of a website that
-    /// is built without an address; a folder in no repository needs none.
+    /// Decide the address of a website of `source`, whose definitions state
+    /// `stated`. The only place that decides between the two and what the
+    /// build can find. A website of a folder in no repository needs none.
     pub(crate) async fn settle(
         self,
         source: &Path,
         network: &Network,
-        view: &RevisionView,
-        writer: &GraphWriter,
-        project: &NamedNode,
-        target: &NamedNode,
-    ) -> Result<Option<SiteIssue>> {
-        let declared = view.optional(target, "thisVersion").await?;
-        let found = match (self, declared) {
-            (Self::Stated(url), Some(declared)) => {
-                ensure!(
-                    declared == Term::from(NamedNode::new(url.as_str())?),
-                    "--site-url {url} conflicts with {target} ga:thisVersion \
-                     {declared}"
-                );
-                return Ok(None);
+        stated: Option<&PublicationUrl>,
+    ) -> SettledAddress {
+        let mut settled = SettledAddress::default();
+        let reason = match (self, stated) {
+            (Self::Given(url), _) => {
+                settled.given = Some(url.clone());
+                return settled;
             },
-            (_, Some(_)) | (Self::Unneeded, None) => return Ok(None),
-            (Self::Stated(url), None) => Ok(url.clone()),
+            (_, Some(_)) | (Self::Unneeded, None) => return settled,
             (Self::Sought, None) => {
                 match SiteAddressFinder::new(network.clone())
                     .of_source(source)
                     .await
                 {
-                    Err(UnknownSiteAddress::NotInRepository) => {
-                        return Ok(None);
+                    Ok(url) => {
+                        settled.found = Some(url);
+                        return settled;
                     },
-                    found => found.map_err(|unknown| unknown.to_string()),
+                    Err(UnknownSiteAddress::NotInRepository) => return settled,
+                    Err(unknown) => unknown.to_string(),
                 }
             },
             (Self::Several, None) => {
-                Err("the project publishes several websites".to_owned())
+                "the project publishes several websites".to_owned()
             },
         };
-        let url = match found {
-            Ok(url) => url,
-            Err(reason) => {
-                return Ok(Some(SiteIssue::UnknownSiteAddress { reason }));
-            },
-        };
+        settled
+            .issues
+            .push(SiteIssue::UnknownSiteAddress { reason });
+        settled
+    }
+}
+
+impl SettledAddress {
+    /// The address that counts instead of a stated one.
+    pub(crate) fn given(&self) -> Option<&PublicationUrl> {
+        self.given.as_ref()
+    }
+
+    /// The address of a website that states none.
+    pub(crate) fn found(&self) -> Option<&PublicationUrl> {
+        self.found.as_ref()
+    }
+
+    pub(crate) fn issues(&self) -> &[SiteIssue] { &self.issues }
+
+    /// The statements about `target` that its sources do not make.
+    pub(crate) fn quads(&self, target: &NamedNode) -> Vec<Quad> {
+        let given = self.given.as_ref();
+        let found = self.found.as_ref();
+        given
+            .map(|url| WebsiteAddress::given(target, url))
+            .into_iter()
+            .chain(found.map(|url| WebsiteAddress::statement(target, url)))
+            .collect() // bounded: two.
+    }
+
+    /// Add the address of `target` to the graph of `project`.
+    pub(crate) async fn write(
+        &self,
+        writer: &GraphWriter,
+        project: &NamedNode,
+        target: &NamedNode,
+    ) -> Result<()> {
+        let quads = self.quads(target);
+        if quads.is_empty() {
+            return Ok(());
+        }
         let mut stream = writer
             .begin_stage(
                 project.as_str(),
@@ -86,15 +125,9 @@ impl SiteAddress<'_> {
                 Stage::Document,
             )
             .await?;
-        stream
-            .write(Quad::new(
-                target.clone(),
-                term("thisVersion"),
-                NamedNode::new(url.as_str())?,
-                GraphName::DefaultGraph,
-            ))
-            .await?;
-        stream.complete().await?;
-        Ok(None)
+        for quad in quads {
+            stream.write(quad).await?;
+        }
+        stream.complete().await
     }
 }

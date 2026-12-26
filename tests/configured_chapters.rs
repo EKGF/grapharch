@@ -98,7 +98,7 @@ fn fixture(profile: &str, extra: &str) -> Result<tempfile::TempDir> {
              ga:scope <urn:scope>; ga:target <urn:target> .\n<urn:scope> a \
              ga:Scope .\n<urn:target> a ga:Target; ga:scope <urn:scope>; \
              ga:profile <urn:profile>; ga:renderer ga:WebsiteRenderer; \
-             ga:thisVersion <https://example.org/harbour/>; \
+             ga:publicationUrl <https://example.org/harbour/>; \
              ga:destination \"site\" .\n<urn:profile> a ga:Profile {profile} \
              .\n{extra}"
         ),

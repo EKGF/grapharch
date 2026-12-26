@@ -12,8 +12,7 @@ use {
     },
     anyhow::{Result, bail},
     grapharch_core::{
-        dataset::{Dataset, Stage},
-        namespace::{RDF_TYPE, term},
+        dataset::{Dataset, Stage, identity},
         repository::forge::ForgeRepository,
         view::RevisionView,
         writer::GraphWriter,
@@ -56,10 +55,9 @@ impl ProvenanceDecisions {
     ) -> Result<Self> {
         let snapshot = dataset.snapshot_for(project.as_str()).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
-        let overrides = match overlay(&view).await? {
-            Some(profile) => VendoringOverrides::read(&view, &profile).await?,
-            None => VendoringOverrides::default(),
-        };
+        // The hints about an inferred website are its profile.
+        let profile = identity("quick-profile", &[project.as_str()]);
+        let overrides = VendoringOverrides::read(&view, &profile).await?;
         let repository = repository(&view).await?;
         let registry = Registry::shipped().await?;
         let mut decided = Vec::new();
@@ -198,33 +196,6 @@ impl ProvenanceDecisions {
     pub(super) fn vendored(&self, relative: &str) -> bool {
         self.of(relative).is_some_and(Provenance::is_vendored)
     }
-}
-
-/// The site overlay, if the build has one.
-async fn overlay(view: &RevisionView) -> Result<Option<NamedNode>> {
-    let mut rows = view
-        .dataset()
-        .select(format!(
-            "SELECT DISTINCT ?overlay WHERE {{ {} }} ORDER BY ?overlay LIMIT 2",
-            view.pattern(
-                &format!("?overlay <{RDF_TYPE}> {}", term("SiteOverlay")),
-                0
-            )
-        ))
-        .await?;
-    let first = match rows.next().await? {
-        None => return Ok(None),
-        Some(row) => {
-            match &row["overlay"] {
-                Term::NamedNode(overlay) => overlay.clone(),
-                other => bail!("a site overlay must be an IRI, not {other}"),
-            }
-        },
-    };
-    if rows.next().await?.is_some() {
-        bail!("the build has more than one ga:SiteOverlay");
-    }
-    Ok(Some(first))
 }
 
 /// The forge repository repository discovery found for the build.

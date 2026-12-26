@@ -348,11 +348,12 @@ Graph title and the project title supplies the site name.
 Canonical links, the sitemap and social cards need the public address of the
 website. `grapharch build` uses the first of these that gives one:
 
-1. What you state: `--site-url`, `ga:thisVersion` on the website's target, or
-   `site_url` of an imported MkDocs project.
-2. The environment variable `GRAPHARCH_SITE_URL`. The
+1. `--site-url`, for a build that is published elsewhere, such as a preview.
+2. What the sources state: `ga:publicationUrl` on the website target, else on
+   the project or a site overlay, or `site_url` of an imported MkDocs project.
+3. The environment variable `GRAPHARCH_SITE_URL`. The
    [GitHub Action](github-actions.md#the-address-of-the-website) sets it.
-3. The platform that runs the build and hosts the website:
+4. The platform that runs the build and hosts the website:
 
    | Platform | What GraphArch reads |
    | --- | --- |
@@ -361,7 +362,7 @@ website. `grapharch build` uses the first of these that gives one:
    | Read the Docs | `READTHEDOCS_CANONICAL_URL` |
    | GitLab Pages | `CI_PAGES_URL`, in the job named `pages` |
 
-4. GitHub Pages, for the repository that the Git remote `origin` names. A
+5. GitHub Pages, for the repository that the Git remote `origin` names. A
    custom domain is found too. This asks GitHub, so `--offline` leaves it out.
 
 State the address yourself in these cases:
@@ -369,15 +370,18 @@ State the address yourself in these cases:
 - The website is hosted elsewhere, such as on your own server, a storage bucket
   or Cloudflare Pages, which gives a build only the address of one deployment.
 - The website is a folder of a larger GitHub Pages site.
-- The project publishes several websites. Give each its own `ga:thisVersion`.
+- The project publishes several websites. Give each its own
+  `ga:publicationUrl`.
 - One repository or job builds several websites with separate commands, such as
   `grapharch build docs/a` and `grapharch build docs/b`. One build cannot see the
   others, so each would take the address of the whole GitHub Pages site and its
   canonical links would lead to the wrong pages. Give each command its own
   `--site-url`.
 
+State it as an absolute directory IRI:
+
 ```turtle
-<urn:example:website> ga:thisVersion <https://example.org/project/> .
+<urn:example:website> ga:publicationUrl <https://example.org/project/> .
 ```
 
 GitHub Pages of a private repository can have an address that only GitHub knows.
@@ -390,6 +394,11 @@ except for the cards, canonical links and sitemap, and the quality report has a
 in no Git repository gets no such issue. `grapharch
 site-url` prints the address that a build would find, or that reason. A preview
 with `grapharch serve` does not look for an address.
+
+`ga:thisVersion` and `ga:latestVersion` belong to specifications. On a website
+target, state `ga:publicationUrl` instead, which takes precedence. A target
+without one still takes its address from `ga:thisVersion`, until a later release
+stops reading it.
 
 The renderer combines that base with each page's route to emit canonical and
 Open Graph URLs, `sitemap.xml`, and `robots.txt`. Canonicals deliberately retain
@@ -539,7 +548,7 @@ A publication inventory may declare its website root with `dcat:landingPage`. Ve
 
 Every website footer, on every theme, ends with a line naming the generating GraphArch build and linking the provenance page; no theme or profile removes it. The header's source icon links to the project's `ga:repository`; a profile may instead name an account with `ga:headerSourceLink`, such as `<https://github.com/EKGF>`, an HTTPS URL. A thematic break (`---`) ends the current card, so a following block quote is shown as the section's closing note. A footer link may name a bundled icon with `ga:iconName`, such as `github`.
 
-Links to absolute URLs beneath the website target's `ga:thisVersion` or `ga:latestVersion` render relative to the linking page; those locations are used only for canonical, Open Graph and sitemap URLs.
+Links to absolute URLs beneath the website's `ga:publicationUrl`, or beneath the address given with the build, render relative to the linking page; those locations are used only for canonical, Open Graph and sitemap URLs.
 
 ## Separate chapters
 

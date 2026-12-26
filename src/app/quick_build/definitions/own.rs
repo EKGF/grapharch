@@ -51,6 +51,7 @@ impl<'a> OwnDefinitions<'a> {
         let mut rows = Statement::rows(
             view,
             &format!("?subject {} ?value", term("definitions")),
+            "",
         )
         .await?;
         while let Some(statement) = Statement::next(&mut rows).await? {
@@ -87,16 +88,18 @@ pub(in crate::app::quick_build) struct Statement {
 
 impl Statement {
     /// Every match of `pattern`, which binds `?subject` and `?value`, in the
-    /// source files, in the order of their names.
+    /// source files, in the order of their names. `counts` is a further
+    /// pattern of the view, or nothing.
     pub(in crate::app::quick_build) async fn rows(
         view: &RevisionView,
         pattern: &str,
+        counts: &str,
     ) -> Result<Rows> {
         view.dataset()
             .select(format!(
-                "SELECT DISTINCT ?subject ?value ?origin WHERE {{ {} GRAPH \
-                 <{}> {{ {} ?_attempt0 {} \"collect\" ; {} ?origin }} }} \
-                 ORDER BY STR(?origin) ?subject ?value",
+                "SELECT DISTINCT ?subject ?value ?origin WHERE {{ {} {counts} \
+                 GRAPH <{}> {{ {} ?_attempt0 {} \"collect\" ; {} ?origin }} \
+                 }} ORDER BY STR(?origin) ?subject ?value",
                 view.pattern(pattern, 0),
                 CONTROL,
                 Dataset::logical_attempt(0),

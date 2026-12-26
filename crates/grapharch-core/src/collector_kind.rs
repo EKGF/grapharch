@@ -62,6 +62,38 @@ impl CollectorKind {
         }
     }
 
+    /// Whether the collector reads from an address that its definition
+    /// states, asks a service or runs a tool. Only the project's own
+    /// definitions may use one.
+    pub fn needs_trust(self) -> bool {
+        match self {
+            Self::RdfUrl |
+            Self::GitRdfFile |
+            Self::RepositoryPublications |
+            Self::W3cPublishedSpecification |
+            Self::Image |
+            Self::PlantUmlFile |
+            Self::FletcherFile |
+            Self::SparqlEndpoint |
+            Self::OrcidPerson |
+            Self::GitHubContributor => true,
+            Self::RdfFile |
+            Self::OwlFile |
+            Self::AbbreviationFile |
+            Self::AuthoredUseCases |
+            Self::DocumentationNavigation |
+            Self::MarkdownFile |
+            Self::SparqlFile |
+            Self::DataFile |
+            Self::DataSchemaFile |
+            Self::TabularFile |
+            Self::ApiFile |
+            Self::CodeFile |
+            Self::MarkdownPage |
+            Self::HtmlPreamble => false,
+        }
+    }
+
     /// Person collectors read references from already collected
     /// contributions, so they run after the source collectors of a build.
     pub fn reads_collected_people(self) -> bool {

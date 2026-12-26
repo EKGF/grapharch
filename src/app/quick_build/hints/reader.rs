@@ -1,0 +1,292 @@
+//! Read everything that refines a website, before its sources are found.
+use {
+    super::{
+        super::{definitions::DefinitionFiles, overlay::SiteOverlay},
+        files::{HintFile, HintFiles, HintPlace},
+        inspection::{Inspection, PROCESSOR},
+        merge::{Merged, Publication},
+        page::SitePages,
+        refining::Refining,
+    },
+    anyhow::Result,
+    grapharch_core::{
+        Collector,
+        dataset::Stage,
+        namespace::term,
+        site_issue::SiteIssue,
+        source_file::SourceRoot,
+        view::RevisionView,
+        writer::GraphWriter,
+    },
+    oxrdf::NamedNode,
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
+};
+
+/// The files that refine a website, and the decisions that a build takes
+/// from them before it collects the sources.
+#[derive(Default)]
+pub(in crate::app::quick_build) struct SiteHints {
+    /// The files whose hints are used.
+    // bounded: the definitions files of one repository.
+    files: Vec<HintFile>,
+    /// The definitions in the RDF files outside the conventional places.
+    definitions: DefinitionFiles,
+    settings:    Option<Box<SiteOverlay>>,
+    collects:    bool,
+    issues:      Vec<SiteIssue>,
+}
+
+impl SiteHints {
+    pub(super) async fn read(
+        source: &Path,
+        names: &SourceRoot,
+        own: HintFiles,
+        inspection: Inspection,
+        output: PathBuf,
+        imported: bool,
+    ) -> Result<Self> {
+        let refining =
+            Refining::of(&inspection.view, &inspection.places).await?;
+        let merged = refining
+            .merged(&inspection.view, &inspection.places)
+            .await?;
+        let refined = !refining.nodes.is_empty();
+        let settings = inspection.settings(&merged, source).await?;
+        let definitions = if imported {
+            DefinitionFiles::default()
+        } else {
+            own.elsewhere(source, settings.exclusions(), output.clone())
+                .await?
+        };
+        let pages = if imported {
+            SitePages::default()
+        } else {
+            SitePages::read(source, names, settings.exclusions(), output)
+                .await?
+        };
+        let named = settings.definitions().to_vec();
+        let mut hints = Self {
+            files: own.files,
+            definitions,
+            settings: refined.then(|| Box::new(settings)),
+            collects: merged.states(&term("collector")),
+            issues: own.issues,
+        };
+        let found: Vec<HintFile> = hints
+            .definitions
+            .iter()
+            .filter(|file| file.refines)
+            .map(|file| (file, named.contains(&file.relative)))
+            .filter(|(file, named)| *named || !file.nested)
+            .map(|(file, named)| HintFile::found(file, named))
+            .chain(pages.homes)
+            .collect(); // bounded: the definitions files and home pages.
+        if found.is_empty() {
+            hints.issues.extend(
+                hints
+                    .settings
+                    .as_deref()
+                    .and_then(|settings| Self::unusable(settings, &merged)),
+            );
+            hints.keep_used(&merged);
+            hints.issues.extend(merged.issues);
+        } else {
+            hints.add(source, found).await?;
+        }
+        hints.issues.extend(pages.issues);
+        Ok(hints)
+    }
+
+    /// Add the hints of the `found` files. One whose hints are invalid is
+    /// left out, unless the project names it.
+    async fn add(&mut self, root: &Path, found: Vec<HintFile>) -> Result<()> {
+        let mut files = self.files.clone();
+        files.extend(found);
+        let error = match self.settle(root, &files).await {
+            Ok(()) => return Ok(()),
+            Err(error) => error,
+        };
+        let (own, elsewhere): (Vec<_>, Vec<_>) =
+            files.into_iter().partition(|file| {
+                matches!(file.place, HintPlace::Own | HintPlace::Named)
+            });
+        let mut kept = own;
+        let mut refused = Vec::new(); // bounded: `elsewhere`.
+        self.settle(root, &kept).await?;
+        for file in elsewhere {
+            kept.push(file);
+            if let Err(error) = self.settle(root, &kept).await &&
+                let Some(file) = kept.pop()
+            {
+                refused.push(SiteIssue::UnreadableHints {
+                    file:   file.file.name().to_owned(),
+                    reason: format!("{error:#}"),
+                });
+            }
+        }
+        if refused.is_empty() {
+            return Err(error);
+        }
+        self.settle(root, &kept).await?;
+        self.issues.extend(refused);
+        Ok(())
+    }
+
+    async fn settle(&mut self, root: &Path, files: &[HintFile]) -> Result<()> {
+        let inspection = Inspection::of(files).await?;
+        let refining =
+            Refining::of(&inspection.view, &inspection.places).await?;
+        let merged = refining
+            .merged(&inspection.view, &inspection.places)
+            .await?;
+        let refined = !refining.nodes.is_empty();
+        // The website's graph is validated as a whole, so a stranger's file
+        // that is invalid would end the build there.
+        if files.iter().any(|file| {
+            file.place == HintPlace::Elsewhere &&
+                merged.files().any(|used| used == file.file.name())
+        }) {
+            inspection.view.validate().await?;
+        }
+        let settings = inspection.settings(&merged, root).await?;
+        self.files = files.to_vec();
+        self.keep_used(&merged);
+        self.collects = merged.states(&term("collector"));
+        self.issues
+            .retain(|issue| matches!(issue, SiteIssue::UnreadableHints { .. }));
+        self.issues.extend(Self::unusable(&settings, &merged));
+        self.settings = refined.then(|| Box::new(settings));
+        self.issues.extend(merged.issues);
+        if !refining.competing.is_empty() {
+            self.issues.push(SiteIssue::CompetingProjects {
+                files: refining.competing,
+            });
+        }
+        Ok(())
+    }
+
+    /// What is wrong with the values of `settings` themselves.
+    fn unusable(settings: &SiteOverlay, merged: &Merged) -> Option<SiteIssue> {
+        settings.edition().issue(merged.file(&term("edition"))?)
+    }
+
+    /// A file elsewhere is collected as definitions only when it refines
+    /// the website.
+    fn keep_used(&mut self, merged: &Merged) {
+        let used: Vec<&str> = merged.files().collect(); // bounded: the files.
+        self.files.retain(|file| {
+            file.place == HintPlace::Own || used.contains(&file.file.name())
+        });
+    }
+
+    /// The decisions that discovery and documentation take.
+    pub(in crate::app::quick_build) fn settings(&self) -> Option<&SiteOverlay> {
+        self.settings.as_deref()
+    }
+
+    pub(in crate::app::quick_build) fn definitions(&self) -> &DefinitionFiles {
+        &self.definitions
+    }
+
+    pub(in crate::app::quick_build) fn issues(&self) -> &[SiteIssue] {
+        &self.issues
+    }
+
+    /// The names of the files whose hints are used.
+    pub(in crate::app::quick_build) fn names(&self) -> Vec<String> {
+        self.files
+            .iter()
+            .map(|file| file.file.name().to_owned())
+            .collect() // bounded: `self.files`.
+    }
+
+    /// The project's own definitions, which are no page and no data.
+    pub(in crate::app::quick_build) fn own_paths(&self) -> Vec<PathBuf> {
+        self.files
+            .iter()
+            .filter(|file| file.place == HintPlace::Own)
+            .map(|file| file.file.path().to_owned())
+            .collect() // bounded: `self.files`.
+    }
+
+    /// `issues` of the definitions, without what the hints report already.
+    pub(in crate::app::quick_build) fn unreported(
+        &self,
+        mut issues: Vec<SiteIssue>,
+    ) -> Vec<SiteIssue> {
+        let competing = |issue: &SiteIssue| {
+            matches!(issue, SiteIssue::CompetingProjects { .. })
+        };
+        if self.issues.iter().any(competing) {
+            issues.retain(|issue| !competing(issue));
+        }
+        issues.retain(|issue| {
+            !matches!(issue, SiteIssue::UnreadableHints { file, .. } if
+                self.issues.iter().any(|known| {
+                    matches!(known, SiteIssue::UnreadableHints { file: known, .. } if known == file)
+                }))
+        });
+        issues
+    }
+
+    /// Collect the files whose hints are used, except those that the website
+    /// collects as content.
+    pub(in crate::app::quick_build) fn collectors(
+        &self,
+        project: &NamedNode,
+        content: &[PathBuf],
+    ) -> Result<Vec<Arc<dyn Collector>>> {
+        let mut collectors: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: `self.files`.
+        for file in &self.files {
+            // The page itself is content, and its frontmatter is not.
+            if file.place == HintPlace::Page ||
+                file.part.is_some() ||
+                !content.iter().any(|path| path == file.file.path())
+            {
+                collectors.push(file.collector(project.as_str(), PROCESSOR)?);
+            }
+        }
+        Ok(collectors)
+    }
+
+    /// Whether the project's own definitions name collectors, which add to
+    /// the sources that a build finds.
+    pub(in crate::app::quick_build) fn collects(&self) -> bool { self.collects }
+
+    /// State the hints about the inferred `publication`, whose sources and
+    /// hint files `view` holds.
+    pub(in crate::app::quick_build) async fn refine(
+        &self,
+        view: &RevisionView,
+        writer: &GraphWriter,
+        publication: Publication<'_>,
+    ) -> Result<()> {
+        let places = HintFile::places(&self.files);
+        let merged = Refining::of(view, &places)
+            .await?
+            .merged(view, &places)
+            .await?;
+        let quads = merged.refining(publication);
+        // A website without hints has the same graph as it had.
+        if quads.is_empty() {
+            return Ok(());
+        }
+        let project = publication.project.as_str();
+        let mut stream = writer
+            .begin_stage(
+                project,
+                PROCESSOR,
+                project,
+                "site-hints-v1",
+                Stage::Collect,
+            )
+            .await?;
+        for quad in quads {
+            stream.write(quad).await?;
+        }
+        stream.complete().await
+    }
+}

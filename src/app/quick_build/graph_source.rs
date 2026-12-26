@@ -4,6 +4,7 @@
 use {
     anyhow::Result,
     async_trait::async_trait,
+    grapharch_collector_support::source_part::SourcePart,
     grapharch_collectors_owl::OwlFile,
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
@@ -41,6 +42,14 @@ impl GraphSource {
         match self {
             Self::Rdf(file) => Self::Rdf(file.retaining_text(true)),
             Self::Owl(file) => Self::Owl(file.retaining_text(true)),
+        }
+    }
+
+    /// Collect only `part` of the document. An OWL document is all content.
+    pub(super) fn with_part(self, part: Option<SourcePart>) -> Self {
+        match self {
+            Self::Rdf(file) => Self::Rdf(file.with_part(part)),
+            Self::Owl(file) => Self::Owl(file),
         }
     }
 

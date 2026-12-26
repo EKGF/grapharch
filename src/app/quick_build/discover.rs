@@ -1,7 +1,7 @@
 use {
     super::{
-        configuration::ConfigurationFile,
         definitions::{DefinitionFiles, PublicationDefinitions},
+        hints::SiteHints,
         overlay::SiteOverlay,
     },
     crate::app::own_ontology::OwnOntology,
@@ -11,7 +11,6 @@ use {
         repository::resources::Document,
         source_file::{SourceFile, SourceRoot},
         source_walk::{
-            GRAPHARCH_DIRECTORY,
             LeftOutSources,
             SourceBudget,
             SourceSelection,
@@ -70,7 +69,7 @@ impl Inventory {
         source: &Path,
         output: &Path,
         budget: SourceBudget,
-        overlay: Option<&SiteOverlay>,
+        hints: &SiteHints,
     ) -> Result<Self> {
         let kind = async_fs_io::metadata(source).await?;
         if kind.is_file() {
@@ -98,6 +97,7 @@ impl Inventory {
             "source must be a file or directory"
         );
         let names = SourceRoot::enclosing(source).await?;
+        let settings = hints.settings();
         let mut mkdocs = None;
         for name in ["mkdocs.yml", "mkdocs.yaml"] {
             let path = source.join(name);
@@ -115,10 +115,10 @@ impl Inventory {
             }
         }
         ensure!(
-            overlay.is_none() || mkdocs.is_none(),
-            "a ga:SiteOverlay refines the zero-configuration website of \
-             Markdown and RDF sources; this directory is an MkDocs site, so \
-             remove the overlay or configure a ga:Project"
+            settings.is_none() || mkdocs.is_none(),
+            "hints refine the website that GraphArch makes of Markdown and \
+             RDF sources; this directory is an MkDocs site, so remove them or \
+             give the ga:Project its targets"
         );
         if mkdocs.is_some() {
             return Ok(Self {
@@ -135,11 +135,11 @@ impl Inventory {
         }
         let book = source.join("book.toml");
         match async_fs_io::symlink_metadata(&book).await {
-            Ok(_) if overlay.is_some() => {
+            Ok(_) if settings.is_some() => {
                 anyhow::bail!(
-                    "a ga:SiteOverlay refines the zero-configuration website \
-                     of Markdown and RDF sources; this directory is an \
-                     mdBook, so remove the overlay or configure a ga:Project"
+                    "hints refine the website that GraphArch makes of \
+                     Markdown and RDF sources; this directory is an mdBook, \
+                     so remove them or give the ga:Project its targets"
                 )
             },
             Ok(metadata) => {
@@ -170,9 +170,10 @@ impl Inventory {
         };
         if let Some(docs) = docusaurus_docs(source).await? {
             ensure!(
-                overlay.is_none(),
-                "a Docusaurus project cannot use ga:SiteOverlay; configure a \
-                 ga:Project"
+                settings.is_none(),
+                "hints refine the website that GraphArch makes of Markdown \
+                 and RDF sources; this directory is a Docusaurus site, so \
+                 remove them or give the ga:Project its targets"
             );
             let SourceSelection { files, left_out } =
                 SourceWalk::new(&docs, |path| {
@@ -210,10 +211,10 @@ impl Inventory {
                 Err(error) => return Err(error.into()),
             };
         let root = source.to_owned();
-        // The overlay configures the website; it is never a page or data.
-        let configuration = overlay.map(|overlay| overlay.file().to_owned());
+        // The project's own definitions are never a page or data.
+        let own = hints.own_paths();
         let SourceSelection { files, left_out } = SourceWalk::new(source, move |path| {
-            if configuration.as_deref() == Some(path) {
+            if own.iter().any(|own| own == path) {
                 return false;
             }
             quick_source(path) || grapharch_collectors_use_cases::companion(path) || grapharch_collectors_data::api::supported(path) ||
@@ -235,7 +236,7 @@ impl Inventory {
         })
         .skipping(excluded)
         .with_exclusions(
-            overlay.map(SiteOverlay::exclusions).unwrap_or_default(),
+            settings.map(SiteOverlay::exclusions).unwrap_or_default(),
         )
         .with_budget(budget)
         .with_definitions(PublicationDefinitions)
@@ -306,48 +307,22 @@ pub(super) const CONFIGURATION: [&str; 4] = [
     "project.ttl",
 ];
 
-/// The configuration file at a conventional location of `source`, if any.
-/// One in `.grapharch/` without a statement, such as the file of examples
-/// that GraphArch creates, configures nothing.
-pub(super) async fn configuration(
-    source: &Path,
-) -> Result<Option<ConfigurationFile>> {
-    if !async_fs_io::metadata(source).await?.is_dir() {
-        return Ok(None);
-    }
-    let mut found = None;
-    for name in CONFIGURATION {
-        let path = source.join(name);
-        match async_fs_io::symlink_metadata(&path).await {
-            Ok(metadata) => {
-                ensure!(
-                    metadata.is_file(),
-                    "configuration must be a regular file: {}",
-                    path.display()
-                );
-                let hidden = name.starts_with(GRAPHARCH_DIRECTORY);
-                let file = ConfigurationFile::new(path);
-                if hidden && file.has_no_statement().await? {
-                    continue;
-                }
-                ensure!(
-                    found.is_none(),
-                    "multiple GraphArch configuration files exist; select \
-                     configuration with an explicit publication command"
-                );
-                found = Some(file);
-            },
-            Err(error)
-                if error.kind() == Some(std::io::ErrorKind::NotFound) => {},
-            Err(error) => return Err(error.into()),
-        }
-    }
-    Ok(found)
-}
-
 /// The configuration files of the other sites that GraphArch imports, which
 /// take no site overlay.
 const IMPORTED: [&str; 3] = ["mkdocs.yml", "mkdocs.yaml", "book.toml"];
+
+/// Whether another tool configures the website of `source`.
+pub(super) async fn is_imported(source: &Path) -> Result<bool> {
+    if !async_fs_io::metadata(source).await?.is_dir() {
+        return Ok(false);
+    }
+    for name in IMPORTED.iter().chain(&DOCUSAURUS) {
+        if async_fs_io::try_exists(source.join(name)).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
 
 /// Whether `source` or the repository around it has a GraphArch
 /// configuration, or `source` is a site that another tool configures and that
