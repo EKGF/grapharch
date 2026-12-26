@@ -677,7 +677,7 @@ async fn an_oversized_git_blob_is_reported_and_never_a_hint() -> Result<()> {
         assert!(status.success(), "{arguments:?}");
     }
     let project = "urn:example:project";
-    let scan = git::local_commit(&root, project, None).await?;
+    let scan = git::current_commit(&root, project).await?;
     let collector = scan
         .blob(Path::new("berths.ttl"))
         .await?

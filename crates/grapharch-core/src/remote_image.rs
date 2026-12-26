@@ -7,13 +7,13 @@ mod host_pattern;
 mod policy;
 mod source;
 
-pub use {
-    cache::RemoteImageCache,
-    delivery::Delivery,
-    policy::RemoteImagePolicy,
-};
 pub(crate) use {
     cache::cache_base,
     host_pattern::HostPattern,
     source::RemoteImageSource,
+};
+pub use {
+    cache::{RemoteImageCache, user_cache},
+    delivery::Delivery,
+    policy::RemoteImagePolicy,
 };

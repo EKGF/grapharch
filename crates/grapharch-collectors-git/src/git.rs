@@ -35,9 +35,11 @@ pub use {
     definitions::{CommittedDefinitions, DEFINITIONS_PROVENANCE},
     documentation::{documentation_source, remote_documentation},
     origin::RepositoryOrigin,
+    reference::{current_commit, referenced_commit},
 };
 pub mod hints;
 mod provenance;
+mod reference;
 mod selection;
 use fetched::Fetched;
 pub use {
@@ -153,57 +155,6 @@ pub async fn local_repository(
             &repo.head_commit()?,
             true,
         )
-    })
-    .await??;
-    Ok(RepositoryScan {
-        root,
-        commit: revision.commit.clone(),
-        files: Vec::new(),
-        provenance: Arc::new(revision.clone()),
-        revision: Arc::new(revision),
-    })
-}
-
-/// Pin a local clone's current commit, or the commit of `reference` (a
-/// branch, tag or `origin/` remote branch), reading content only from its
-/// object database: uncommitted working-tree changes are never included.
-pub async fn local_commit(
-    root: &Path,
-    project: &str,
-    reference: Option<&str>,
-) -> Result<RepositoryScan> {
-    let root = async_fs_io::canonicalize(root).await?;
-    let input = root.clone();
-    let project = project.to_owned();
-    let reference = reference.map(str::to_owned);
-    let revision = tokio::task::spawn_blocking(move || -> Result<Revision> {
-        let repo = gix::open(&input).context("open local Git clone")?;
-        ensure!(
-            repo.workdir() == Some(input.as_path()),
-            "local repository must name the checkout root"
-        );
-        let origin = RepositoryOrigin::of_checkout(&repo, &input)?;
-        let commit = match &reference {
-            None => repo.head_commit()?,
-            Some(reference) => {
-                let found = repo
-                    .rev_parse_single(reference.as_str())
-                    .or_else(|_| {
-                        repo.rev_parse_single(
-                            format!("origin/{reference}").as_str(),
-                        )
-                    })
-                    .with_context(|| {
-                        format!(
-                            "the Git reference {reference} does not exist in \
-                             {}; fetch it first",
-                            input.display()
-                        )
-                    })?;
-                found.object()?.peel_to_commit()?
-            },
-        };
-        Revision::read(&project, origin, &repo, &commit, false)
     })
     .await??;
     Ok(RepositoryScan {

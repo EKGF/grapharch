@@ -136,6 +136,25 @@ impl VersionDeclaration {
         })
     }
 
+    /// Two versions of the specification `slug` need different folders.
+    pub(super) fn check_places(versions: &[&Self], slug: &str) -> Result<()> {
+        for (index, version) in versions.iter().enumerate() {
+            let place = version.slug();
+            if let Some(other) =
+                versions[..index].iter().find(|other| other.slug() == place)
+            {
+                bail!(
+                    "the Git references {} and {} would both be published at \
+                     {}{slug}/{place}/",
+                    other.reference,
+                    version.reference,
+                    super::placement::SPECS_FOLDER
+                );
+            }
+        }
+        Ok(())
+    }
+
     /// The version's folder name beneath its specification.
     pub(in crate::app::quick_build) fn slug(&self) -> String {
         grapharch_core::page::slug(&self.reference)

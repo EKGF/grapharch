@@ -112,6 +112,7 @@ impl DefinedPublication {
                     })
                 })
                 .collect(); // bounded: the overlay's capped versions.
+            VersionDeclaration::check_places(&declared, &slug)?;
             if declared.is_empty() {
                 Self::release(&mut builds).await?;
                 if let Some(build) = SpecificationBuild::collect(

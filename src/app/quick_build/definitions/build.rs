@@ -128,17 +128,23 @@ impl SpecificationBuild {
         address: &url::Url,
         network: &grapharch_core::network::Network,
     ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
-        let content = git::local_commit(
-            root,
-            project.iri.as_str(),
-            version.map(|version| version.reference.as_str()),
-        )
-        .await?;
+        let current = || git::current_commit(root, project.iri.as_str());
+        let content = match version {
+            None => current().await?,
+            Some(version) => {
+                git::referenced_commit(
+                    network,
+                    root,
+                    project.iri.as_str(),
+                    &version.reference,
+                    &grapharch_core::remote_image::user_cache()?.join("git"),
+                )
+                .await?
+            },
+        };
         // Definitions always come from the current commit, which controls
         // every version's build.
-        let commit = git::local_commit(root, project.iri.as_str(), None)
-            .await?
-            .commit;
+        let commit = current().await?.commit;
         let definitions_path = match version {
             Some(version) => root.join(&version.definitions),
             None => project.definitions.clone(),
