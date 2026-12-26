@@ -40,6 +40,7 @@ use {
         site_issue::SiteIssue,
         source_file::SourceRoot,
         view::RevisionView,
+        website_address::WebsiteAddress,
         writer::GraphWriter,
     },
     grapharch_planner::{assembly::Assembler, plan::TargetPlanner},
@@ -113,6 +114,7 @@ pub async fn collect_from_forge(
             pdfs:         Pdfs::Compiled,
             edition:      &Edition::Default,
             omitted:      &[],
+            definitions:  Vec::new(),
             gallery:      GalleryMemory::default(),
         },
     )
@@ -145,6 +147,7 @@ pub async fn collect_with_asset_factory(
             pdfs:         Pdfs::Compiled,
             edition:      &Edition::Default,
             omitted:      &[],
+            definitions:  Vec::new(),
             gallery:      GalleryMemory::default(),
         },
     )
@@ -166,6 +169,8 @@ pub(crate) struct WebsiteBuildOptions<'a> {
     pub edition:      &'a Edition,
     /// Ontology specification targets left out of the website.
     pub omitted:      &'a [NamedNode],
+    /// The project's definitions beside the file that declares it.
+    pub definitions:  Vec<Arc<dyn Collector>>, // bounded: as its files.
     /// The showcases that a preview kept from its last build.
     pub gallery:      GalleryMemory,
 }
@@ -198,7 +203,7 @@ pub(crate) async fn collect_with_access(
             data_root:        DataRoot::SourceTree,
             mkdocs_metadata:  false,
             repository:       None,
-            extra_collectors: Vec::new(),
+            extra_collectors: options.definitions,
             network:          options.network,
             forge:            options.forge,
             address:          options.address,
@@ -277,19 +282,18 @@ pub(crate) async fn collect_with_configuration(
         // bounded: one per omitted chapter value, chapter declaration
         // problem, and one title and address.
         let mut issues = Vec::new();
-        issues.extend(
-            configuration
-                .address
-                .settle(
-                    &source,
-                    &configuration.network,
-                    &view,
-                    &writer,
-                    &project_id,
-                    &target_id,
-                )
-                .await?,
-        );
+        let stated =
+            WebsiteAddress::read(&view, &project_id, &target_id).await?;
+        let address = configuration
+            .address
+            .settle(
+                &source,
+                &configuration.network,
+                stated.canonical(),
+            )
+            .await;
+        address.write(&writer, &project_id, &target_id).await?;
+        issues.extend_from_slice(address.issues());
         let (omitted, invalid) =
             OmittedChapters::of_target(&view, &target_id).await?;
         issues.extend(

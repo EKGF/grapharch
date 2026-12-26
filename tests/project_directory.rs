@@ -115,7 +115,7 @@ async fn the_new_configuration_changes_nothing_until_it_is_used() -> Result<()>
         .lines()
         .filter(|line| line.starts_with(EXAMPLE))
         .collect();
-    assert!(examples.len() >= 3, "{starter}");
+    assert!(examples.len() >= 4, "{starter}");
     for used in examples
         .iter()
         .map(|example| vec![*example])
@@ -132,6 +132,11 @@ async fn the_new_configuration_changes_nothing_until_it_is_used() -> Result<()>
         let uses = |term: &str| used.iter().any(|line| line.contains(term));
         assert_eq!(home.contains("My project"), uses("dct:title"));
         assert_eq!(plan, !uses("excludeSourcePath"), "{used:?}");
+        assert_eq!(
+            home.contains("https://example.org/my-project/"),
+            uses("publicationUrl"),
+            "{used:?}"
+        );
     }
     Ok(())
 }

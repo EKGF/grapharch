@@ -3,7 +3,6 @@
 mod aliases;
 mod brand_assets;
 mod claim;
-mod configuration;
 mod data_chapter;
 mod definitions;
 mod discover;
@@ -12,6 +11,7 @@ mod edition;
 mod file_placement;
 mod folder_groups;
 mod graph_source;
+mod hints;
 mod model_routes;
 mod ontology_home;
 mod ontology_membership;
@@ -52,7 +52,6 @@ pub(crate) use {
     published::BuiltSite,
 };
 pub use {
-    definitions::CompetingDefinitions,
     request::{BuildOptions, BuildRequest},
     targets::TargetSelector,
 };

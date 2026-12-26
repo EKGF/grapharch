@@ -98,6 +98,7 @@ pub mod validated_revision;
 pub mod validation;
 pub mod view;
 mod vocabulary;
+pub mod website_address;
 pub mod writer;
 
 pub use {

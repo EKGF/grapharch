@@ -11,4 +11,5 @@ pub mod rdf_contribution;
 pub mod reference_facts;
 pub mod retained_text;
 pub mod source;
+pub mod source_part;
 mod tracked_files;

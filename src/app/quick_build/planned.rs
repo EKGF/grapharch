@@ -4,10 +4,10 @@
 //! are entries of this list, so one build can hold both.
 use {
     super::{
-        configuration::Configuration,
         definitions::DefinedPublication,
         discover,
         edition::StatedEdition,
+        hints::{Requested, SiteHints},
         outputs::BuildOutputs,
         overlay::SiteOverlay,
         published::{BuiltSite, PublishedTarget},
@@ -37,14 +37,18 @@ const GRAPH: &str = "documentation.nq";
 
 /// One publication of a build, before its sources are collected.
 pub(super) enum PlannedPublication {
-    /// The website inferred from the sources, refined by the overlay.
-    Inferred(Option<SiteOverlay>),
+    /// The website inferred from the sources, refined by the hints.
+    Inferred(Box<SiteHints>),
     /// Targets that a `ga:Project` declares.
     Declared {
         build:       Box<TargetBuild>,
-        definitions: PathBuf,
+        /// The project's own definitions, first the file that declares it.
+        // bounded: the definitions files of one repository.
+        definitions: Vec<PathBuf>,
         /// The definitions declare more than one target.
         several:     bool,
+        /// The `ga:edition` of the project.
+        edition:     StatedEdition,
         /// Its documentation graph, relative to the output root.
         graph:       PathBuf,
     },
@@ -60,13 +64,15 @@ impl PlannedPublication {
 
     /// The edition that a build of `source` makes of all of `planned`.
     pub(super) async fn edition(planned: &[Self], source: &Path) -> Edition {
-        let overlay = planned.iter().find_map(|publication| {
+        let stated = planned.iter().find_map(|publication| {
             match publication {
-                Self::Inferred(overlay) => overlay.as_ref(),
-                Self::Declared { .. } => None,
+                Self::Inferred(hints) => {
+                    hints.settings().map(SiteOverlay::edition)
+                },
+                Self::Declared { edition, .. } => Some(edition),
             }
         });
-        StatedEdition::of_build(source, overlay).await
+        StatedEdition::of_build(source, stated).await
     }
 }
 
@@ -76,16 +82,17 @@ impl BuildRequest {
         &self,
         source: &Path,
     ) -> Result<Vec<PlannedPublication>> {
-        let overlay = match discover::configuration(source).await? {
-            None => None,
-            Some(file) => {
-                match file.inspect(source).await? {
-                    Configuration::Publication => {
-                        return self.declared(source, file.path()).await;
-                    },
-                    Configuration::Overlay(overlay) => Some(*overlay),
-                }
+        let requested = Requested::read(
+            source,
+            std::path::absolute(self.destination())?,
+            discover::is_imported(source).await?,
+        )
+        .await?;
+        let hints = match requested {
+            Requested::Targets(definitions) => {
+                return self.declared(source, &definitions).await;
             },
+            Requested::Website(hints) => hints,
         };
         if let Some(target) = &self.options.target {
             bail!(
@@ -94,13 +101,13 @@ impl BuildRequest {
                 source.display()
             )
         }
-        Ok(vec![PlannedPublication::Inferred(overlay)])
+        Ok(vec![PlannedPublication::Inferred(hints)])
     }
 
     async fn declared(
         &self,
         source: &Path,
-        definitions: &Path,
+        definitions: &[PathBuf],
     ) -> Result<Vec<PlannedPublication>> {
         let declared = DeclaredTargets::read(source, definitions).await?;
         let builds = declared.builds(self.options.target.as_ref())?;
@@ -140,6 +147,7 @@ impl BuildRequest {
                     build: Box::new(build),
                     definitions: definitions.to_owned(),
                     several: declared.several(),
+                    edition: declared.edition().clone(),
                     graph,
                 }
             })
@@ -174,11 +182,11 @@ impl BuildRequest {
             // Sub-builds are boxed: their futures would otherwise nest inline,
             // and a debug build overflows Windows' 1 MiB main-thread stack.
             match publication {
-                PlannedPublication::Inferred(overlay) => {
+                PlannedPublication::Inferred(hints) => {
                     published.push(
                         Box::pin(self.publish_inferred(
                             source.clone(),
-                            overlay,
+                            &hints,
                             policy,
                             &edition,
                             &network,
@@ -191,6 +199,7 @@ impl BuildRequest {
                     definitions,
                     several,
                     graph,
+                    ..
                 } => {
                     let result = Box::pin(self.publish_declared(
                         &build,
@@ -307,14 +316,14 @@ impl BuildRequest {
     async fn publish_inferred(
         &self,
         source: PathBuf,
-        overlay: Option<SiteOverlay>,
+        hints: &SiteHints,
         policy: BuildPolicy,
         edition: &Edition,
         network: &grapharch_core::network::Network,
     ) -> Result<PublishedTarget> {
         let mut clock = StageClock::start();
         let (dataset, plan, specifications) =
-            Box::pin(self.collect_inferred(source, overlay, edition, network))
+            Box::pin(self.collect_inferred(source, hints, edition, network))
                 .await?;
         BuildOutputs::inferred(
             &dataset,
@@ -347,6 +356,7 @@ impl BuildRequest {
         Ok(PublishedTarget::inferred(
             publication,
             specification_issues,
+            hints.names(),
         ))
     }
 

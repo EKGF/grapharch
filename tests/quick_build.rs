@@ -39,8 +39,7 @@ async fn repository_site_uses_the_deployed_url() -> Result<()> {
 }
 
 #[tokio::test]
-async fn imported_site_requires_its_declared_url_to_match_deployment()
--> Result<()> {
+async fn the_deployed_url_replaces_the_one_of_an_imported_site() -> Result<()> {
     let root = tempfile::tempdir()?;
     tokio::fs::create_dir(root.path().join("docs")).await?;
     tokio::fs::write(root.path().join("docs/index.md"), "# Project").await?;
@@ -69,8 +68,13 @@ async fn imported_site_requires_its_declared_url_to_match_deployment()
     )
     .await?;
     let result = build().output().await?;
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("conflicts with"));
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let sitemap = tokio::fs::read_to_string(site.join("sitemap.xml")).await?;
+    assert!(sitemap.contains(&format!("<loc>{canonical}</loc>")));
     Ok(())
 }
 
@@ -178,15 +182,14 @@ async fn invalid_config_is_not_replaced_with_defaults() -> Result<()> {
     )
     .await?;
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .arg("build")
+        .args(["build", "--offline"])
         .arg(root.path())
         .output()
         .await?;
-    assert!(!result.status.success());
-    assert!(
-        !String::from_utf8_lossy(&result.stderr)
-            .contains("unrecognized subcommand")
-    );
+    let log = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success(), "{log}");
+    assert!(log.contains("grapharch.ttl"), "{log}");
+    assert!(log.contains("line 1"), "{log}");
     Ok(())
 }
 
@@ -284,35 +287,6 @@ async fn configured_website_keeps_explicit_destination_and_title() -> Result<()>
         String::from_utf8_lossy(&result.stderr)
     );
     assert!(source.path().join("output/chosen/index.html").exists());
-    Ok(())
-}
-
-#[tokio::test]
-async fn explicit_config_is_validated_before_unconfigured_discovery_limits()
--> Result<()> {
-    let source = tempfile::tempdir()?;
-    async_fs_io::write_bytes(
-        source.path().join("grapharch.ttl"),
-        ("invalid config").as_ref(),
-    )
-    .await?;
-    for index in 0..257 {
-        async_fs_io::write_bytes(
-            source.path().join(format!("page{index}.md")),
-            ("# Page").as_ref(),
-        )
-        .await?;
-    }
-    let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .arg("build")
-        .arg(source.path())
-        .output()
-        .await?;
-    assert!(!result.status.success());
-    assert!(
-        !String::from_utf8_lossy(&result.stderr)
-            .contains("exceeds 256 sources")
-    );
     Ok(())
 }
 

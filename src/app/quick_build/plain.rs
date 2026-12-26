@@ -1,13 +1,18 @@
 //! Collect an unconfigured tree of Markdown, RDF and images as one website.
 use {
     super::{
+        definitions::DefinitionFiles,
         discover,
         document,
         graph_source::GraphSource,
+        hints::{Publication, SiteHints},
         overlay,
         use_case_files::UseCaseFiles,
     },
-    crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
+    crate::{
+        app::site_address::SettledAddress,
+        registry::documentors::{ProjectDocumentor, ProjectDocumentors},
+    },
     anyhow::{Result, ensure},
     grapharch_collectors_image::LocalImageFile,
     grapharch_collectors_markdown::{MarkdownFile, RepositoryInput},
@@ -17,6 +22,7 @@ use {
         collect_all,
         dataset::{Dataset, identity},
         mdx::SiteNames,
+        publication_url::PublicationUrl,
         repository::resources::Document,
         resolved_plan::ResolvedPlan,
         site_issue::{IssueRecorder, SiteIssue},
@@ -30,8 +36,10 @@ use {
 
 /// What the zero-configuration defaults take from the repository facts.
 pub(super) struct Repository<'a> {
-    /// The public address of the website.
-    pub(super) address: crate::app::site_address::SiteAddress<'a>,
+    /// The public address of the website, unless the project states it.
+    pub(super) address: SettledAddress,
+    /// The address of the website that the project states.
+    pub(super) stated:  Option<&'a PublicationUrl>,
     pub(super) name:    Option<String>,
     pub(super) package: bool,
     pub(super) web:     Option<url::Url>,
@@ -45,10 +53,10 @@ pub(super) struct Repository<'a> {
 /// title and profile of the project website it stands for.
 #[derive(Clone, Copy, Default)]
 pub(super) struct DefinedSite<'a> {
-    pub(super) title:     Option<&'a str>,
-    pub(super) profile:   Option<&'a NamedNode>,
+    pub(super) issues:    &'a [SiteIssue],
     /// Files the definitions' specifications collect.
     pub(super) collected: &'a [String],
+    pub(super) files:     Option<&'a DefinitionFiles>,
 }
 
 /// Collect an unconfigured tree of Markdown, RDF and images as one website.
@@ -57,18 +65,15 @@ pub(super) async fn plain(
     project: NamedNode,
     extra: Vec<Arc<dyn Collector>>,
     repository: &Repository<'_>,
-    overlay: Option<&overlay::SiteOverlay>,
+    hints: &SiteHints,
     limits: super::reference_limits::ReferenceLimits,
     defined: DefinedSite<'_>,
 ) -> Result<(Dataset, ResolvedPlan)> {
     // The files of use cases are one dataset with pages of its own.
     let (use_cases, ordinary) = UseCaseFiles::split(inventory).await?;
     let inventory = &ordinary;
-    // The defined project website's profile, else the overlay, refines the
-    // generated target.
-    let profile = defined
-        .profile
-        .or(overlay.map(overlay::SiteOverlay::profile));
+    let settings = hints.settings();
+    let profile = identity("quick-profile", &[project.as_str()]);
     let home = super::project_home::ProjectHome::find(
         &inventory.root,
         &inventory.files,
@@ -179,7 +184,10 @@ pub(super) async fn plain(
                         )
                         .await
                         .map(|graph| {
-                            Arc::new(graph.retaining_text().content()) as _
+                            Arc::new(graph
+                                    .retaining_text()
+                                    .content()
+                                    .with_part(defined.files.and_then(|files| files.content(path)))) as _
                         })
                     };
                 inputs.push(made.unwrap_or_else(|error| {
@@ -204,10 +212,26 @@ pub(super) async fn plain(
         clock.lap("collect");
         let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
         let view = RevisionView::new(dataset.clone(), snapshot.clone());
-        let title = match overlay
-            .and_then(overlay::SiteOverlay::title)
-            .or(defined.title)
-        {
+        hints
+            .refine(&view, &writer, Publication {
+                project: &project,
+                target:  &target,
+                profile: &profile,
+            })
+            .await?;
+        if hints.collects() {
+            crate::registry::collectors::configured::collect(
+                &inventory.root,
+                &dataset,
+                &writer,
+                project.as_str(),
+                4,
+            )
+            .await?;
+        }
+        let snapshot = dataset.snapshot_collected_for(project.as_str()).await?;
+        let view = RevisionView::new(dataset.clone(), snapshot);
+        let title = match settings.and_then(overlay::SiteOverlay::title) {
             Some(title) => title.to_owned(),
             None => {
                 document::title(
@@ -222,29 +246,36 @@ pub(super) async fn plain(
         };
         let brand = super::brand_assets::BrandAssets::discover(
             inventory,
-            overlay.map_or_else(
+            settings.map_or_else(
                 overlay::BrandDiscovery::all,
                 overlay::SiteOverlay::brand,
             ),
         );
         document::defaults(
+            &view,
             &writer,
             &project,
             &target,
             &title,
             repository,
-            profile,
             &brand,
         )
         .await?;
-        if let Some(issue) = repository
-            .address
-            .settle(&inventory.root, &repository.network, &view, &writer, &project, &target)
-            .await?
-        {
+        for (recorder, issues) in [
+            (IssueRecorder::Definitions, defined.issues),
+            (IssueRecorder::Hints, hints.issues()),
+            (IssueRecorder::SiteAddress, repository.address.issues()),
+        ] {
+            let issues: Vec<_> = issues
+                .iter()
+                .map(|issue| {
+                    let about = issue.declaration().unwrap_or(&target);
+                    (issue.clone(), about.clone())
+                })
+                .collect(); // bounded: `issues`.
             SiteIssue::record(
-                IssueRecorder::SiteAddress,
-                &[(issue, target.clone())],
+                recorder,
+                &issues,
                 &dataset,
                 &writer,
                 project.as_str(),
@@ -265,7 +296,7 @@ pub(super) async fn plain(
             &writer,
             &project,
             inventory,
-            overlay.map_or_else(
+            settings.map_or_else(
                 grapharch_class_diagram::ClassDiagrams::local,
                 overlay::SiteOverlay::class_diagrams,
             ),
@@ -287,26 +318,9 @@ pub(super) async fn plain(
             "no named typed RDF resources, Markdown pages or Rust source \
              found; select supported documentation sources"
         );
-        if let Some(overlay) = overlay &&
-            let Some(issue) = overlay
-                .edition()
-                .issue(inventory.names.file(overlay.file()).name())
-        {
-            SiteIssue::record(
-                IssueRecorder::SiteOverlay,
-                &[(issue, overlay.profile().clone())],
-                &dataset,
-                &writer,
-                project.as_str(),
-            )
-            .await?;
-        }
         document::home(&dataset, &writer, &project, &title).await?;
         super::folder_groups::bind(&dataset, &writer, &project).await?;
         if let Some(home) = &home {
-            let profile = profile.cloned().unwrap_or_else(|| {
-                identity("quick-profile", &[project.as_str()])
-            });
             home.bind(&dataset, &writer, &project, &profile).await?;
         }
         clock.lap("document-home");
@@ -333,10 +347,10 @@ pub(super) async fn plain(
                 &project,
                 super::ontology_specs::HostSite {
                     title:    &title,
-                    disabled: overlay
+                    disabled: settings
                         .map(overlay::SiteOverlay::disabled)
                         .unwrap_or_default(),
-                    pdf:      overlay
+                    pdf:      settings
                         .map(overlay::SiteOverlay::pdf)
                         .unwrap_or_default(),
                     pdfs:     repository.pdfs,

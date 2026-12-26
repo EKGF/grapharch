@@ -209,3 +209,34 @@ fn the_first_json_value_decides_the_owl_json_form() {
     );
     assert_eq!(detect("o.json", "{\"a\":1}"), None);
 }
+
+#[tokio::test]
+async fn a_failure_is_at_the_line_that_the_parser_reached() {
+    let long = "x".repeat(9000);
+    for (text, line) in [
+        ("<urn:a> <urn:b> .\n", 1),
+        (
+            "<urn:a> <urn:b> <urn:c> .\n\n<urn:a> <urn:b> .",
+            3,
+        ),
+        // A line longer than one read of the parser counts once.
+        (
+            &format!("<urn:a> <urn:b> \"{long}\" .\n<urn:a> .\n<urn:a> .\n"),
+            2,
+        ),
+    ] {
+        let found = FailedLine::of(
+            text.as_bytes(),
+            RdfSyntax::Turtle,
+            "https://example.org/",
+            ReadBounds::for_document(NonZeroUsize::new(1 << 20).unwrap()),
+        )
+        .await
+        .unwrap();
+        // The parser may read one line ahead of the one it rejects.
+        assert!(
+            (line..=line + 1).contains(&found),
+            "{found}, not {line}"
+        );
+    }
+}

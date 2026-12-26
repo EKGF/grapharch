@@ -305,7 +305,7 @@ project registers in IRI order. Exactly one form is required.
 Where the output is deployed is a build input, never source content.
 `--publication-url` names the deployed URL of the output root: an absolute
 HTTP(S) directory URL ending in `/`, without credentials, query or fragment.
-Each selected target's `ga:thisVersion` is derived from it and the target's
+Each selected target's `ga:thisVersion`, or the address of a website, is derived from it and the target's
 `ga:destination`: the destination directory, with a trailing `/`, for HTML
 renderers (specification, website, HTML, specification pages and bookshelf),
 and the destination's `document.pdf` for a Typst target. With the URL above, a

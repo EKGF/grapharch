@@ -205,6 +205,55 @@ fn an_overlay_can_state_the_edition() -> Result<()> {
     Ok(())
 }
 
+/// A project says the same as an overlay, in one of its own files. A copy of
+/// somebody else's file does not name the files of this build.
+#[test]
+fn a_project_can_state_the_edition() -> Result<()> {
+    for (file, expected, reported) in [
+        (".grapharch/project.ttl", Some("draft"), false),
+        ("copies/project.ttl", Some("quay"), true),
+    ] {
+        let harbour = Harbour { root: tempfile::tempdir()? };
+        let path = harbour.source().join(file);
+        std::fs::create_dir_all(path.with_file_name(""))?;
+        std::fs::write(harbour.source().join("README.md"), "# Harbour\n")?;
+        std::fs::write(
+            path,
+            "@prefix ga: <https://ekgf.org/ontology/grapharch#> .\n[] a \
+             ga:Project ; ga:edition \"draft\" .\n",
+        )?;
+        let (plan, messages) = harbour.on_branch("quay")?.build(&[])?;
+        assert_eq!(edition(&plan), expected, "{file}");
+        assert_eq!(
+            messages.contains("unusable-grapharch-hint") &&
+                messages.contains("ga:edition"),
+            reported,
+            "{messages}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_project_with_targets_can_state_the_edition() -> Result<()> {
+    let stated = |value: &str| {
+        format!(
+            "{}\n<urn:example:project> \
+             <https://ekgf.org/ontology/grapharch#edition> \"{value}\" .\n",
+            harbour::contained()
+        )
+    };
+    let harbour = Harbour::new(&stated("draft"))?.on_branch("quay")?;
+    let (plan, _) = harbour.build(&[])?;
+    assert_eq!(edition(&plan), Some("draft"));
+    let pdf = "site/pdf/example-spec-pdf-draft.pdf";
+    assert!(plan.contains_key(pdf), "{plan:?}");
+    let harbour = Harbour::new(&stated("Final Draft"))?.on_branch("quay")?;
+    let error = harbour.build(&[]).expect_err("no edition").to_string();
+    assert!(error.contains("Final Draft"), "{error}");
+    Ok(())
+}
+
 /// An output directory describes the last build: the PDFs of an earlier
 /// edition are gone, from the plan and from the directory. `Harbour::build`
 /// compares the two.

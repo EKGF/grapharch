@@ -1,6 +1,7 @@
 //! The targets a definitions file declares, with the facts that decide where
 //! and how each is published.
 use {
+    super::super::edition::StatedEdition,
     anyhow::{Result, bail, ensure},
     grapharch_collectors_rdf::RdfFile,
     grapharch_core::{
@@ -111,27 +112,40 @@ impl DeclaredTarget {
 pub(in crate::app::quick_build) struct DeclaredTargets {
     // bounded: MAX_TARGETS.
     pub(super) targets: Vec<DeclaredTarget>,
+    edition:            StatedEdition,
 }
 
 impl DeclaredTargets {
-    /// Read `definitions`, of the source tree `root`, in isolation.
+    /// Read `definitions`, of the source tree `root`, in isolation. The first
+    /// file is the one that messages name.
     pub(in crate::app::quick_build) async fn read(
         root: &Path,
-        definitions: &Path,
+        definitions: &[PathBuf],
     ) -> Result<Self> {
         let dataset = Dataset::memory()?;
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
-        let result = RdfFile::new(
-            "urn:grapharch:configuration-inspection",
-            "urn:grapharch:configuration-inspection",
-            SourceRoot::enclosing(root).await?.file(definitions),
-        )?
-        .collect(&writer)
+        let names = SourceRoot::enclosing(root).await?;
+        let result = async {
+            for file in definitions {
+                RdfFile::new(
+                    "urn:grapharch:configuration-inspection",
+                    "urn:grapharch:configuration-inspection",
+                    names.file(file),
+                )?
+                .collect(&writer)
+                .await?;
+            }
+            anyhow::Ok(())
+        }
         .await;
         drop(writer);
         worker.await??;
         result?;
+        let first = definitions
+            .first()
+            .map(|file| file.display().to_string())
+            .unwrap_or_default();
         let view =
             RevisionView::new(dataset.clone(), dataset.snapshot().await?);
         let mut rows = dataset
@@ -157,8 +171,7 @@ impl DeclaredTargets {
             };
             ensure!(
                 targets.len() < MAX_TARGETS,
-                "{} declares more than {MAX_TARGETS} targets",
-                definitions.display()
+                "{first} declares more than {MAX_TARGETS} targets"
             );
             targets.push(
                 DeclaredTarget::read(&view, project.clone(), target.clone())
@@ -167,15 +180,22 @@ impl DeclaredTargets {
         }
         ensure!(
             !targets.is_empty(),
-            "{} must declare a ga:Project with a ga:target",
-            definitions.display()
+            "{first} must declare a ga:Project with a ga:target"
         );
+        // Definitions with targets declare one project.
+        let edition =
+            StatedEdition::required(&view, &targets[0].project).await?;
         targets.sort_by(|a, b| {
             (&a.destination, &a.iri).cmp(&(&b.destination, &b.iri))
         });
-        let declared = Self { targets };
+        let declared = Self { targets, edition };
         declared.check_places()?;
         Ok(declared)
+    }
+
+    /// The `ga:edition` of the project.
+    pub(in crate::app::quick_build) fn edition(&self) -> &StatedEdition {
+        &self.edition
     }
 
     pub(in crate::app::quick_build) fn several(&self) -> bool {

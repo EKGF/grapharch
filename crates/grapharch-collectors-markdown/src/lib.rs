@@ -14,15 +14,19 @@ pub(crate) mod material_blocks;
 pub mod mdbook;
 mod mdx_issues;
 pub mod mkdocs;
+mod page_head;
 pub(crate) mod page_presentation;
 pub(crate) mod page_regions;
 pub mod pages_navigation;
 pub(crate) mod repository_sections;
 pub(crate) mod route_aliases;
 
-pub use authored::{
-    GeneratedMarkdownFiles,
-    MarkdownFile,
-    RepositoryInput,
-    SparqlFile,
+pub use {
+    authored::{
+        GeneratedMarkdownFiles,
+        MarkdownFile,
+        RepositoryInput,
+        SparqlFile,
+    },
+    page_head::{Exclusion, PageHead, SiteFrontmatter},
 };

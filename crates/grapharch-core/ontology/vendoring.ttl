@@ -161,7 +161,7 @@ ga:authoritativeFor a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Declares the repository authoritative for an ontology IRI or namespace: an ontology it identifies is the project's own, never vendored."@en ;
     dct:description "Declares the repository authoritative for an ontology IRI or namespace: an ontology it identifies is the project's own, never vendored."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:vendored a owl:ObjectProperty ;
@@ -169,7 +169,7 @@ ga:vendored a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Declares an ontology IRI or namespace vendored: an ontology it identifies is an external vocabulary, even when GraphArch does not recognise it."@en ;
     dct:description "Declares an ontology IRI or namespace vendored: an ontology it identifies is an external vocabulary, even when GraphArch does not recognise it."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:upstreamSpec a owl:ObjectProperty ;
@@ -177,7 +177,7 @@ ga:upstreamSpec a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Gives the official specification of the ontologies the same overlay declares ga:vendored."@en ;
     dct:description "Gives the official specification of the ontologies the same overlay declares ga:vendored."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range rdfs:Resource .
 
 ga:VendoredOntologiesMode a owl:Class ;
@@ -231,7 +231,7 @@ ga:vendoredOntologies a owl:ObjectProperty ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
     skos:definition "Chooses how the site presents its vendored ontologies: ga:Link, the default, or ga:Publish."@en ;
     dct:description "Chooses how the site presents its vendored ontologies: ga:Link, the default, or ga:Publish."@en ;
-    rdfs:domain ga:SiteOverlay ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:SiteOverlay ) ] ;
     rdfs:range ga:VendoredOntologiesMode .
 
 ga:provenanceOf a owl:ObjectProperty ;

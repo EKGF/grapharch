@@ -220,8 +220,9 @@ clones, it uses Git only. It makes no network request for this.
   in one place, the last one replaces the others. Give the branches other
   names, or state the edition.
 
-A [site overlay](site-overlays.md) can state the edition itself with
-`ga:edition "draft"`. The value `default` asks for the names without an edition.
+The project can state the edition itself with `ga:edition "draft"` on the
+`ga:Project` or [site overlay](site-overlays.md) of its own definitions. The
+value `default` asks for the names without an edition.
 
 The edition changes the names of the PDFs of PDF targets and specification
 targets, and the links to them. It does not change the addresses of pages, or of

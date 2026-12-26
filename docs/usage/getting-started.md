@@ -183,7 +183,7 @@ links, its sitemap and the cards that messaging apps show for a link. It
 [finds the address itself](project-websites.md#the-public-address) on GitHub
 Pages, Netlify, Vercel, Read the Docs and GitLab Pages. For any other host, pass
 the full public URL with `--site-url`, including any path prefix and the final
-slash. If the source declares a website URL, this URL must agree with it.
+slash, or state it with `ga:publicationUrl`. `--site-url` takes precedence.
 
 To see your changes while you write, run
 [`grapharch serve`](local-preview.md) instead: it serves the website on your
@@ -328,11 +328,11 @@ sites keep GraphArch's existing collapsed anchors.
 
 `.grapharch/grapharch.ttl` is read as configuration, and so is a
 `grapharch.ttl` or `project.ttl` in the source directory or a
-`.grapharch/project.ttl`. If it declares only a `ga:SiteOverlay`, its theme, site
-registry, exclusions and disabled renderers are layered on this generated
-website, which keeps its header, sidebar and footer; see
-[Refine a zero-configuration site](site-overlays.md). If it declares a
-`ga:Project`, its targets are published instead, all of them into one output;
+any other RDF file in `.grapharch/`. A `ga:Project` without targets refines this
+generated website: its title, address, theme, site registry, exclusions and
+disabled renderers; see
+[Refine a zero-configuration site](site-overlays.md). If the project declares
+targets, they are published instead, all of them into one output;
 see [Build every target](publication-families.md#build-every-target). Invalid
 configuration remains an error.
 

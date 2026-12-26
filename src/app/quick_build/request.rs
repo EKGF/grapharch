@@ -4,6 +4,7 @@ use {
     super::{
         definitions::DefinedPublication,
         discover,
+        hints::SiteHints,
         overlay,
         plain::{Repository, plain},
         planned::PlannedPublication,
@@ -16,7 +17,6 @@ use {
         git::RepositoryOrigin,
         source_checkout::SourceCheckout,
     },
-    grapharch_collectors_rdf::RdfFile,
     grapharch_collectors_repository::{
         ForgeAccess,
         RepositoryDiscoverer,
@@ -125,7 +125,7 @@ impl BuildOptions {
     /// has no use for one.
     pub(crate) fn site_address(&self) -> SiteAddress<'_> {
         match &self.site_url {
-            Some(url) => SiteAddress::Stated(url),
+            Some(url) => SiteAddress::Given(url),
             None if self.preview => SiteAddress::Unneeded,
             None => SiteAddress::Sought,
         }
@@ -184,9 +184,9 @@ impl BuildRequest {
             "several targets are declared; choose one with --target"
         );
         match first {
-            PlannedPublication::Inferred(overlay) => {
+            PlannedPublication::Inferred(hints) => {
                 let (dataset, plan, _) = self
-                    .collect_inferred(source, overlay, &edition, &network)
+                    .collect_inferred(source, &hints, &edition, &network)
                     .await?;
                 Ok((dataset, plan))
             },
@@ -207,11 +207,11 @@ impl BuildRequest {
         }
     }
 
-    /// The website inferred from the sources, refined by the overlay.
+    /// The website inferred from the sources, refined by the hints.
     pub(super) async fn collect_inferred(
         &self,
         source: PathBuf,
-        overlay: Option<overlay::SiteOverlay>,
+        hints: &SiteHints,
         edition: &Edition,
         network: &Network,
     ) -> Result<(Dataset, ResolvedPlan, Option<DefinedPublication>)> {
@@ -225,7 +225,7 @@ impl BuildRequest {
             &source,
             &self.destination(),
             budget,
-            overlay.as_ref(),
+            hints,
         )
         .await?;
         let origin = RepositoryOrigin::enclosing(&inventory.root).await?;
@@ -333,14 +333,24 @@ impl BuildRequest {
                 RepositoryPath::within(&git.root, &inventory.root)?,
             )));
         }
+        let settings = hints.settings();
+        let stated = settings.and_then(overlay::SiteOverlay::address);
+        // Settled first, because the specifications of the website have
+        // addresses beneath it.
+        let address = self
+            .options
+            .site_address()
+            .settle(&inventory.root, network, stated)
+            .await;
         let defined = Box::pin(DefinedPublication::read(
             &inventory.root,
-            &inventory.files,
-            overlay
-                .as_ref()
-                .map_or(&[][..], overlay::SiteOverlay::definitions),
+            hints.definitions().among(
+                &[inventory.files.as_slice(), &hints.own_paths()].concat(),
+            ),
+            settings,
             facts.name().as_deref(),
             edition,
+            &address,
             network,
         ))
         .await?;
@@ -349,12 +359,13 @@ impl BuildRequest {
             extra.push(Arc::new(specifications));
         }
         let repository = Repository {
-            name:    facts.name(),
+            name: facts.name(),
             package: facts.has_package(),
-            web:     facts.forge.as_ref().map(|forge| forge.web_url()),
+            web: facts.forge.as_ref().map(|forge| forge.web_url()),
             network: network.clone(),
-            address: self.options.site_address(),
-            pdfs:    self.options.pdfs,
+            address,
+            stated,
+            pdfs: self.options.pdfs,
         };
         if source == inventory.root &&
             let Some(rust) = RustSource::new(
@@ -371,28 +382,8 @@ impl BuildRequest {
             origin.as_str().to_owned(),
             facts,
         )));
-        if let Some(overlay) = &overlay {
-            extra.push(Arc::new(RdfFile::new(
-                project.as_str(),
-                "urn:grapharch:site-overlay",
-                inventory.names.file(overlay.file()),
-            )?));
-        }
-        if let Some((_, file)) = &defined.profile {
-            ensure!(
-                overlay.as_ref().is_none_or(|overlay| !overlay.presents()),
-                "the overlay declares a theme, navigation or footer, and the \
-                 selected definitions declare the project website's profile; \
-                 declare the presentation in one of them"
-            );
-            extra.push(Arc::new(RdfFile::new(
-                project.as_str(),
-                "urn:grapharch:site-definitions",
-                inventory.names.file(file),
-            )?));
-        }
-        let subjects = overlay
-            .as_ref()
+        extra.extend(hints.collectors(&project, &inventory.files)?);
+        let subjects = settings
             .map(overlay::SiteOverlay::subjects)
             .unwrap_or_default()
             .overridden_by(
@@ -405,25 +396,23 @@ impl BuildRequest {
         let prefixes = self
             .options
             .max_prefixes
-            .or_else(|| {
-                overlay.as_ref().and_then(overlay::SiteOverlay::prefixes)
-            })
+            .or_else(|| settings.and_then(overlay::SiteOverlay::prefixes))
             .unwrap_or_default();
         let (dataset, plan) = Box::pin(plain(
             &inventory,
             project,
             extra,
             &repository,
-            overlay.as_ref(),
+            hints,
             super::reference_limits::ReferenceLimits {
                 subjects,
                 prefixes,
                 capacity: self.options.capacity,
             },
             super::plain::DefinedSite {
-                title:     defined.title.as_deref(),
-                profile:   defined.profile.as_ref().map(|(profile, _)| profile),
+                issues:    &hints.unreported(defined.issues.clone()),
                 collected: &defined.collected,
+                files:     Some(&defined.files),
             },
         ))
         .await?;

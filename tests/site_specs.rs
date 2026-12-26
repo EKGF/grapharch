@@ -148,7 +148,7 @@ async fn a_family_lists_one_card_per_ontology() -> Result<()> {
 }
 
 #[tokio::test]
-async fn competing_definitions_are_a_typed_error_listing_them() -> Result<()> {
+async fn competing_definitions_are_reported_and_not_published() -> Result<()> {
     let (root, source) = prepare("specs-competing")?;
     let output = root.path().join("output");
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
@@ -158,17 +158,18 @@ async fn competing_definitions_are_a_typed_error_listing_them() -> Result<()> {
         .arg(&output)
         .output()
         .await?;
-    assert!(!result.status.success());
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
-        stderr.contains(
-            "2 publication definition files each declare a ga:Project"
-        ),
-        "{stderr}"
-    );
-    assert!(stderr.contains("one/publication.ttl"), "{stderr}");
-    assert!(stderr.contains("two/publication.ttl"), "{stderr}");
-    assert!(stderr.contains("ga:definitions"), "{stderr}");
+    assert!(result.status.success(), "{stderr}");
+    for part in [
+        "competing-grapharch-projects",
+        "one/publication.ttl",
+        "two/publication.ttl",
+        "ga:definitions",
+    ] {
+        assert!(stderr.contains(part), "{part} is not in {stderr}");
+    }
+    assert!(output.join("site/index.html").is_file());
+    assert!(!output.join("site/spec/finance").exists());
     Ok(())
 }
 
