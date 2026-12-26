@@ -5,6 +5,7 @@ use {
     grapharch_core::{
         diagnostic_graph::Observer,
         diagnostics::{Diagnostic, Severity},
+        network::NetworkError,
         writer::ContributionStream,
     },
     oxrdf::NamedNode,
@@ -20,15 +21,19 @@ pub const REMOTE_RDF_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// deliver it.
 pub const REMOTE_RDF_UNAVAILABLE: &str = "remote-rdf-unavailable";
 
-/// The host of a remote RDF document did not deliver it: unreachable, timed
-/// out, answered with an error status or broke off the transfer. Content the
-/// host did deliver but that is wrong (type, size, syntax) is not this.
+/// The host of a remote RDF document did not deliver it, or an offline build
+/// did not ask and has no copy: unreachable, timed out, answered with an error
+/// status or broke off the transfer. Content the host did deliver but that is
+/// wrong (type, size, syntax) is not this.
 #[derive(Debug)]
-pub struct Unavailable(pub reqwest::Error);
+pub struct Unavailable(pub NetworkError);
 
 impl fmt::Display for Unavailable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the RDF URL host did not deliver the document")
+        f.write_str(match self.0 {
+            NetworkError::Offline(_) => "no earlier build kept the document",
+            _ => "the RDF URL host did not deliver the document",
+        })
     }
 }
 
@@ -68,8 +73,12 @@ impl Unavailable {
                     url.as_str(),
                 )
                 .suggest(
-                    "Check that the host is reachable and serves the \
-                     document, then build again",
+                    if NetworkError::is_offline(error) {
+                        "Build once without --offline to keep the document"
+                    } else {
+                        "Check that the host is reachable and serves the \
+                         document, then build again"
+                    },
                 ),
             )
             .await

@@ -463,7 +463,8 @@ it in the documentation graph (`documentation.nq`):
   requests per repository. The answer is recorded per repository and commit in
   `$XDG_CACHE_HOME/grapharch/forge` (else `~/.cache/grapharch/forge`), so a
   rebuild of the same commit reads recorded input rather than live data.
-  `--offline` never asks, and pinned showcase builds never do. An unreachable
+  `--offline` uses a recorded answer and never asks; pinned showcase builds do
+  neither. An unreachable
   forge or a refused request never fails the build: it falls back to Git and
   manifest metadata and records a quality issue.
 - **Package manifests**, parsed and never executed: `Cargo.toml` (with

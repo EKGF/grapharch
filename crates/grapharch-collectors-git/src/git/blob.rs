@@ -741,6 +741,7 @@ mod reference_tests {
         run(&["add", "."])?;
         run(&["commit", "-m", "fixture"])?;
         let scan = super::super::remote_repository(
+            &grapharch_core::network::Network::online(),
             source.path().to_str().unwrap(),
             "develop",
             cache.path(),
@@ -819,6 +820,7 @@ mod reference_tests {
                 .stdout,
         )?;
         let scan = super::super::remote_documentation(
+            &grapharch_core::network::Network::online(),
             source.path().to_str().unwrap(),
             commit.trim(),
             cache.path(),

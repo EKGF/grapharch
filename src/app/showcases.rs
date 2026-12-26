@@ -13,6 +13,7 @@ use {
         dataset::Dataset,
         documentor::Documentor,
         namespace::term,
+        network::Network,
         resolved_plan::ResolvedPlan,
         source_file::{SourceFile, SourceRoot},
         view::RevisionView,
@@ -81,7 +82,12 @@ pub async fn family(
     source: &Path,
     cache: &Path,
 ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
-    family_configured(&ShowcaseConfiguration::read(source).await?, cache).await
+    family_configured(
+        &ShowcaseConfiguration::read(source).await?,
+        cache,
+        &Network::online(),
+    )
+    .await
 }
 
 /// Local definitions overriding a family's own publication hints: a
@@ -147,9 +153,10 @@ fn hinted_selection(
     }
 }
 
-pub async fn family_configured(
+pub(crate) async fn family_configured(
     configuration: &ShowcaseConfiguration,
     cache: &Path,
+    network: &Network,
 ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     use anyhow::ensure;
     configuration.accept_only("ontology-family", FAMILY_SETTINGS)?;
@@ -191,7 +198,7 @@ pub async fn family_configured(
         }
         let documents = collectors;
         let built = super::ontology_family::collect_from(
-            Dataset::memory()?,
+            Dataset::memory()?.with_network(network.clone()),
             super::ontology_family::FamilySource::RdfUrls(&documents),
             &local.path,
             &local.project,
@@ -219,6 +226,7 @@ pub async fn family_configured(
         None => {
             let selection = hinted_selection(configuration)?;
             let repository = grapharch_collectors_git::git::remote_publication(
+                network,
                 &url,
                 &reference,
                 cache,
@@ -228,7 +236,7 @@ pub async fn family_configured(
             .await?;
             (
                 super::ontology_family::collect_prepared(
-                    Dataset::memory()?,
+                    Dataset::memory()?.with_network(network.clone()),
                     repository,
                     4,
                 )
@@ -244,6 +252,7 @@ pub async fn family_configured(
             );
             (
                 super::ontology_family::collect_remote(
+                    network,
                     &url,
                     &reference,
                     cache,
@@ -524,6 +533,7 @@ pub async fn revision_build(
         &super::showcase_configuration::ShowcaseConfiguration::read(source)
             .await?,
         cache,
+        &Network::online(),
         publication_url,
     )
     .await
@@ -531,7 +541,7 @@ pub async fn revision_build(
 
 /// Collect and plan the standalone native SKOS showcase.
 pub async fn skos(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
-    super::showcases_semantic::skos(source).await
+    super::showcases_semantic::skos(source, &Network::online()).await
 }
 /// Collect actual EKGF UseCase instances and generate their documentation.
 pub async fn use_cases(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {

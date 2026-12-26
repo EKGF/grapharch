@@ -59,9 +59,23 @@ impl Umbrella {
             (Some(umbrella), None) => umbrella,
             (None, Some(reference)) => {
                 // The umbrella source collector names the umbrella it read.
-                Self::single(plan, &reference, "umbrella")
-                    .await?
-                    .ok_or(UmbrellaError::SourceNotCollected(reference))?
+                match Self::single(plan, &reference, "umbrella").await? {
+                    Some(umbrella) => umbrella,
+                    // Reported when its document could not be read.
+                    None if plan
+                        .source
+                        .has_type(&reference, "UnavailableUmbrellaSource")
+                        .await? =>
+                    {
+                        return Ok(None);
+                    },
+                    None => {
+                        return Err(UmbrellaError::SourceNotCollected(
+                            reference,
+                        )
+                        .into());
+                    },
+                }
             },
             (None, None) => unreachable!("the subject declares one of both"),
         };

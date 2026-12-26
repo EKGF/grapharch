@@ -26,6 +26,7 @@ use {
         Collector,
         build_policy::BuildPolicy,
         dataset::{Dataset, identity},
+        network::Network,
         publication_url::PublicationUrl,
         resolved_plan::ResolvedPlan,
         source_link::{CommitId, RepositoryPath},
@@ -72,7 +73,8 @@ pub struct BuildOptions {
     #[arg(long, value_name = "COUNT")]
     pub max_prefixes:
         Option<grapharch_documentor_support::prefix_limit::PrefixLimit>,
-    /// Never ask the forge API; use Git and package manifests only.
+    /// Make no network request: use what earlier builds kept, and report
+    /// what is missing.
     #[arg(long)]
     pub offline:         bool,
     /// Whether PDFs are compiled now; only a preview defers them.
@@ -91,21 +93,13 @@ impl BuildOptions {
     /// Git and manifests only: reproducible and network-free.
     pub fn offline() -> Self { Self { offline: true, ..Self::default() } }
 
-    /// An offline build never asks the forge API.
-    pub(crate) fn forge_access(&self) -> ForgeAccess {
+    /// The network access of one build: what it learns about hosts, such as
+    /// a used up rate limit, is forgotten by the next.
+    pub fn network(&self) -> Network {
         if self.offline {
-            ForgeAccess::Offline
+            Network::offline()
         } else {
-            ForgeAccess::Online
-        }
-    }
-
-    /// An offline build reads remote images only from the cache.
-    pub fn image_cache_mode(&self) -> grapharch_core::remote_image::CacheMode {
-        if self.offline {
-            grapharch_core::remote_image::CacheMode::CacheOnly
-        } else {
-            grapharch_core::remote_image::CacheMode::Network
+            Network::online()
         }
     }
 }
@@ -132,6 +126,7 @@ impl BuildRequest {
     pub async fn collect(&self) -> Result<(Dataset, ResolvedPlan)> {
         let source = async_fs_io::canonicalize(&self.source).await?;
         let mut planned = self.planned(&source).await?.into_iter();
+        let network = self.options.network();
         let first = planned.next().context("a build publishes something")?;
         ensure!(
             planned.next().is_none(),
@@ -140,7 +135,7 @@ impl BuildRequest {
         match first {
             PlannedPublication::Inferred(overlay) => {
                 let (dataset, plan, _) =
-                    self.collect_inferred(source, overlay).await?;
+                    self.collect_inferred(source, overlay, &network).await?;
                 Ok((dataset, plan))
             },
             PlannedPublication::Declared { build, definitions, .. } => {
@@ -150,6 +145,7 @@ impl BuildRequest {
                         definitions: &definitions,
                         options:     &self.options,
                         policy:      BuildPolicy::default(),
+                        network:     &network,
                     })
                     .await?
                     .single()
@@ -162,6 +158,7 @@ impl BuildRequest {
         &self,
         source: PathBuf,
         overlay: Option<overlay::SiteOverlay>,
+        network: &Network,
     ) -> Result<(Dataset, ResolvedPlan, Option<DefinedPublication>)> {
         let budget = self
             .options
@@ -194,13 +191,7 @@ impl BuildRequest {
                     project.as_str(),
                     target.as_str(),
                     4,
-                    &|project, request| {
-                        grapharch_collectors_image::cached_http_image(
-                            project,
-                            request,
-                            self.options.image_cache_mode(),
-                        )
-                    },
+                    &grapharch_collectors_image::default_http_image_factory,
                     crate::app::website::SourceConfiguration {
                         collector:        Arc::new(configuration),
                         data_root:
@@ -208,7 +199,8 @@ impl BuildRequest {
                         mkdocs_metadata:  true,
                         repository:       None,
                         extra_collectors: Vec::new(),
-                        forge:            self.options.forge_access(),
+                        network:          network.clone(),
+                        forge:            ForgeAccess::Allowed,
                         site_url:         self.options.site_url.as_ref(),
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
@@ -236,13 +228,7 @@ impl BuildRequest {
                     project.as_str(),
                     target.as_str(),
                     4,
-                    &|project, request| {
-                        grapharch_collectors_image::cached_http_image(
-                            project,
-                            request,
-                            self.options.image_cache_mode(),
-                        )
-                    },
+                    &grapharch_collectors_image::default_http_image_factory,
                     crate::app::website::SourceConfiguration {
                         collector:        Arc::new(configuration),
                         data_root:
@@ -250,7 +236,8 @@ impl BuildRequest {
                         mkdocs_metadata:  false,
                         repository:       None,
                         extra_collectors: Vec::new(),
-                        forge:            self.options.forge_access(),
+                        network:          network.clone(),
+                        forge:            ForgeAccess::Allowed,
                         site_url:         self.options.site_url.as_ref(),
                         max_prefixes:     self.options.max_prefixes,
                         pdfs:             self.options.pdfs,
@@ -265,9 +252,10 @@ impl BuildRequest {
         // build in another directory is the same publication.
         let origin = origin.file(inventory.names.file(source.as_path()).name());
         let project = identity("quick-project", &[origin.as_str()]);
-        let facts = RepositoryDiscoverer::new(self.options.forge_access())
-            .discover(&inventory.root)
-            .await;
+        let facts =
+            RepositoryDiscoverer::new(ForgeAccess::Allowed, network.clone())
+                .discover(&inventory.root)
+                .await;
         let mut extra: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: provenance and repository facts.
         if let Some(repository) =
             grapharch_collectors_git::git::enclosing_repository(
@@ -295,6 +283,7 @@ impl BuildRequest {
                 .as_ref()
                 .map_or(&[][..], overlay::SiteOverlay::versions),
             facts.name().as_deref(),
+            network,
         ))
         .await?;
         inventory.files.retain(|path| !defined.claims(path));
@@ -305,7 +294,7 @@ impl BuildRequest {
             name:     facts.name(),
             package:  facts.has_package(),
             web:      facts.forge.as_ref().map(|forge| forge.web_url()),
-            images:   self.options.image_cache_mode(),
+            network:  network.clone(),
             site_url: self.options.site_url.as_ref(),
             pdfs:     self.options.pdfs,
         };

@@ -11,6 +11,7 @@ use {
     grapharch_core::{
         Collector,
         dataset::{Dataset, identity},
+        network::Network,
         resolved_plan::ResolvedPlan,
     },
     std::{
@@ -55,9 +56,10 @@ pub(crate) async fn collect(
         })
     });
     // A pinned build never reads live forge data: Git and manifests only.
-    let facts = RepositoryDiscoverer::new(ForgeAccess::Offline)
-        .discover(root)
-        .await;
+    let facts =
+        RepositoryDiscoverer::new(ForgeAccess::Never, Network::offline())
+            .discover(root)
+            .await;
     let project = identity("quick-project", &[source]);
     let repository = super::plain::Repository {
         site_url: None,
@@ -65,7 +67,7 @@ pub(crate) async fn collect(
         package:  facts.has_package(),
         web:      facts.forge.as_ref().map(|forge| forge.web_url()),
         // A pinned build reads remote images only from the cache.
-        images:   grapharch_core::remote_image::CacheMode::CacheOnly,
+        network:  Network::offline(),
         pdfs:     grapharch_preview::Pdfs::Compiled,
     };
     let mut extra = extra;

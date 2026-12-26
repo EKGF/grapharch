@@ -34,8 +34,8 @@ pub(super) struct Repository<'a> {
     pub(super) name:     Option<String>,
     pub(super) package:  bool,
     pub(super) web:      Option<url::Url>,
-    /// Whether remote images are fetched or read only from the cache.
-    pub(super) images:   grapharch_core::remote_image::CacheMode,
+    /// The network access of the build.
+    pub(super) network:  grapharch_core::network::Network,
     /// Whether PDFs are compiled now.
     pub(super) pdfs:     grapharch_preview::Pdfs,
 }
@@ -74,7 +74,7 @@ pub(super) async fn plain(
     )
     .await?;
     let target = identity("quick-target", &[project.as_str()]);
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(repository.network.clone());
     let mut clock = grapharch_core::stage_clock::StageClock::start();
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
@@ -281,10 +281,9 @@ pub(super) async fn plain(
             home.bind(&dataset, &writer, &project, &profile).await?;
         }
         clock.lap("document-home");
-        let images = grapharch_collectors_image::http_image_collectors_in(
+        let images = grapharch_collectors_image::http_image_collectors(
             &dataset,
             project.as_str(),
-            repository.images,
         )
         .await?;
         collect_all(images, &writer, 4).await?;

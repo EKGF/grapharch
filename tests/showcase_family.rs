@@ -297,6 +297,7 @@ async fn repository_publication_hints_can_live_inside_an_ontology_without_local_
     // Preparing resolves HEAD once. Advancing the upstream must not change that
     // scan.
     let prepared = grapharch_collectors_git::git::remote_publication(
+        &grapharch_core::network::Network::online(),
         &url,
         "HEAD",
         &root.path().join("cache"),
@@ -448,6 +449,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
     let remote = root.path().join("remote");
     let (url, commit) = family_repository::bare_copy(&source, &remote)?;
     let prepared = remote_publication(
+        &grapharch_core::network::Network::online(),
         &url,
         "HEAD",
         &root.path().join("cache"),
@@ -464,6 +466,7 @@ async fn failed_prepared_collection_keeps_the_observed_repository_and_commit_wit
     )?;
     assert!(
         remote_publication(
+            &grapharch_core::network::Network::online(),
             &url,
             "HEAD",
             &root.path().join("offline-probe"),

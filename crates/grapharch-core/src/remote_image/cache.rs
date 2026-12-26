@@ -18,14 +18,28 @@ const DCT: &str = "http://purl.org/dc/terms/";
 const PROV_DERIVED: &str = "http://www.w3.org/ns/prov#wasDerivedFrom";
 const DIGEST: &str = "https://ekgf.org/ontology/grapharch#contentDigest";
 
-/// Whether collection may contact image hosts.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CacheMode {
-    /// Fetch, and refresh the cache.
-    #[default]
-    Network,
-    /// Use only the cache, as `--offline` and pinned builds do.
-    CacheOnly,
+/// The directory of everything a build keeps for the running user:
+/// `GRAPHARCH_CACHE_DIR`, else `$XDG_CACHE_HOME/grapharch`, else
+/// `~/.cache/grapharch`, else (Windows, which sets no `HOME`)
+/// `%LOCALAPPDATA%\grapharch`.
+pub(crate) fn cache_base(
+    environment: &dyn Fn(&str) -> Option<OsString>,
+) -> Result<PathBuf> {
+    Ok(
+        if let Some(dir) = environment("GRAPHARCH_CACHE_DIR") {
+            PathBuf::from(dir)
+        } else if let Some(dir) = environment("XDG_CACHE_HOME") {
+            PathBuf::from(dir).join("grapharch")
+        } else if let Some(home) = environment("HOME") {
+            PathBuf::from(home).join(".cache").join("grapharch")
+        } else if let Some(dir) = environment("LOCALAPPDATA") {
+            PathBuf::from(dir).join("grapharch")
+        } else {
+            bail!(
+                "neither HOME nor LOCALAPPDATA is set; set GRAPHARCH_CACHE_DIR"
+            )
+        },
+    )
 }
 
 /// One cached image.
@@ -47,26 +61,12 @@ impl RemoteImageCache {
         Self::from_environment(&|name| std::env::var_os(name))
     }
 
-    /// `GRAPHARCH_CACHE_DIR`, else `$XDG_CACHE_HOME/grapharch`, else
-    /// `~/.cache/grapharch`, else (Windows, which sets no `HOME`)
-    /// `%LOCALAPPDATA%\grapharch`, each followed by `remote-images`.
     fn from_environment(
         environment: &dyn Fn(&str) -> Option<OsString>,
     ) -> Result<Self> {
-        let base = if let Some(dir) = environment("GRAPHARCH_CACHE_DIR") {
-            PathBuf::from(dir)
-        } else if let Some(dir) = environment("XDG_CACHE_HOME") {
-            PathBuf::from(dir).join("grapharch")
-        } else if let Some(home) = environment("HOME") {
-            PathBuf::from(home).join(".cache").join("grapharch")
-        } else if let Some(dir) = environment("LOCALAPPDATA") {
-            PathBuf::from(dir).join("grapharch")
-        } else {
-            bail!(
-                "neither HOME nor LOCALAPPDATA is set; set GRAPHARCH_CACHE_DIR"
-            )
-        };
-        Ok(Self::at(base.join("remote-images")))
+        Ok(Self::at(
+            cache_base(environment)?.join("remote-images"),
+        ))
     }
 
     pub fn at(dir: impl Into<PathBuf>) -> Self { Self { dir: dir.into() } }

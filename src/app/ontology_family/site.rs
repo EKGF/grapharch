@@ -31,6 +31,16 @@ pub(super) struct FamilySite {
 }
 
 impl SiteSource {
+    /// The Git repository to read the history from; a directory may be none.
+    pub(super) fn git(&self) -> Option<PathBuf> {
+        match self {
+            Self::Directory(root) => {
+                root.join(".git").exists().then(|| root.clone())
+            },
+            Self::Repository(scan) => Some(scan.root.clone()),
+        }
+    }
+
     /// Take a pinned scan's file collectors and keep the scan for its pages.
     pub(super) fn pinned(
         mut scan: RepositoryScan,

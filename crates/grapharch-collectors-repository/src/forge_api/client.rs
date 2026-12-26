@@ -4,7 +4,10 @@ use {
     anyhow::{Context, Result, ensure},
     async_trait::async_trait,
     futures::StreamExt,
-    grapharch_core::repository::forge::{ForgeKind, ForgeRepository},
+    grapharch_core::{
+        network::Network,
+        repository::forge::{ForgeKind, ForgeRepository},
+    },
     std::time::Duration,
 };
 
@@ -28,28 +31,35 @@ pub(crate) trait ForgeApi: Send + Sync {
 /// Whether a build may ask a forge API for metadata.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ForgeAccess {
-    /// Ask the forge, reusing a cached response for the same commit.
-    Online,
-    /// Use Git and manifests only; pinned and reproducible builds.
-    Offline,
+    /// Ask the forge, reusing a recorded response for the same commit. An
+    /// offline build reads only such a response.
+    Allowed,
+    /// Use Git and manifests only, not even a recorded response; pinned and
+    /// reproducible builds.
+    Never,
 }
 
 /// An HTTP client with an optional bearer token for one API.
 pub(crate) struct Client {
-    http:  reqwest::Client,
-    token: Option<String>,
+    http:    reqwest::Client,
+    token:   Option<String>,
+    network: Network,
 }
 
 impl Client {
-    pub(super) fn new(token: Option<String>) -> Result<Self> {
+    pub(super) fn new(
+        network: &Network,
+        token: Option<String>,
+    ) -> Result<Self> {
         Ok(Self {
-            http:  reqwest::Client::builder()
+            http:    reqwest::Client::builder()
                 .connect_timeout(Duration::from_secs(5))
                 .timeout(Duration::from_secs(15))
                 .redirect(reqwest::redirect::Policy::limited(3))
                 .user_agent(concat!("GraphArch/", env!("CARGO_PKG_VERSION")))
                 .build()?,
-            token: token.filter(|token| !token.trim().is_empty()),
+            token:   token.filter(|token| !token.trim().is_empty()),
+            network: network.clone(),
         })
     }
 
@@ -66,8 +76,11 @@ impl Client {
         if let Some(token) = &self.token {
             request = request.bearer_auth(token);
         }
-        let response =
-            request.send().await.with_context(|| format!("GET {url}"))?;
+        let response = self
+            .network
+            .send(request)
+            .await
+            .with_context(|| format!("GET {url}"))?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
         }
@@ -126,6 +139,7 @@ pub(super) fn api_base(value: &str) -> Result<url::Url> {
 /// The API and token the environment selects for `repository`'s forge:
 /// `GITHUB_API_URL`/`GITHUB_TOKEN`, `CI_API_V4_URL`/`GITLAB_TOKEN`.
 pub(crate) fn resolve(
+    network: &Network,
     repository: &ForgeRepository,
     environment: &dyn Fn(&str) -> Option<String>,
 ) -> Result<(Box<dyn ForgeApi>, Client)> {
@@ -135,7 +149,7 @@ pub(crate) fn resolve(
                 .unwrap_or_else(|| "https://api.github.com/".into());
             Ok((
                 Box::new(GitHub::new(api_base(&base)?)),
-                Client::new(environment("GITHUB_TOKEN"))?,
+                Client::new(network, environment("GITHUB_TOKEN"))?,
             ))
         },
         ForgeKind::GitLab => {
@@ -144,7 +158,7 @@ pub(crate) fn resolve(
             });
             Ok((
                 Box::new(GitLab::new(api_base(&base)?)),
-                Client::new(environment("GITLAB_TOKEN"))?,
+                Client::new(network, environment("GITLAB_TOKEN"))?,
             ))
         },
     }
@@ -152,12 +166,13 @@ pub(crate) fn resolve(
 
 /// Metadata for `repository` at `commit`: cached, else fetched and cached.
 pub(crate) async fn fetch(
+    network: &Network,
     repository: &ForgeRepository,
     commit: &str,
     cache: &ForgeCache,
     environment: &dyn Fn(&str) -> Option<String>,
 ) -> Result<ForgeMetadata> {
-    let (api, client) = resolve(repository, environment)?;
+    let (api, client) = resolve(network, repository, environment)?;
     let key = cache.key(api.base(), repository, commit);
     if let Some(metadata) = cache.load(&key).await? {
         return Ok(metadata);

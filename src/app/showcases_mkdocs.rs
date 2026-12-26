@@ -68,6 +68,7 @@ pub async fn build(
     configured(
         &ShowcaseConfiguration::read(configuration).await?,
         cache,
+        &grapharch_core::network::Network::online(),
     )
     .await
 }
@@ -75,6 +76,7 @@ pub async fn build(
 pub async fn configured(
     configuration: &ShowcaseConfiguration,
     cache: &Path,
+    network: &grapharch_core::network::Network,
 ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     let source = Source::read(configuration)?;
     ensure!(
@@ -88,6 +90,7 @@ pub async fn configured(
     let project = MkDocs::project_for_source(&source_id);
     let repository = Arc::new(
         git::remote_documentation(
+            network,
             &source.repository,
             &source.commit,
             cache,
@@ -139,7 +142,8 @@ pub async fn configured(
             mkdocs_metadata: true,
             repository: Some(repository),
             extra_collectors,
-            forge: grapharch_collectors_repository::ForgeAccess::Offline,
+            network: network.clone(),
+            forge: grapharch_collectors_repository::ForgeAccess::Never,
         },
     )
     .await?;

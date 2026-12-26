@@ -7,11 +7,15 @@
 //! as `ga:source`. These collectors run after the source collectors of a
 //! build, because the references they resolve are source assertions.
 mod api;
+mod failures;
 mod github;
+mod history;
 mod orcid;
 
+pub use failures::PERSON_SERVICE_UNAVAILABLE;
 use {
     anyhow::{Result, ensure},
+    failures::Failures,
     grapharch_core::{
         Collector,
         CollectorUse,
@@ -22,7 +26,7 @@ use {
         writer::GraphWriter,
     },
     oxrdf::{GraphName, NamedNode, Quad, Term},
-    std::sync::Arc,
+    std::{path::PathBuf, sync::Arc},
 };
 
 const DCT: &str = "http://purl.org/dc/terms/";
@@ -31,61 +35,81 @@ const SCHEMA: &str = "https://schema.org/";
 const XSD_INTEGER: &str = "http://www.w3.org/2001/XMLSchema#integer";
 
 /// Collect the public records of every configured person collector use.
+/// `checkouts` are the local Git repositories of the build, which name the
+/// authors when GitHub does not answer.
 pub async fn collect(
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
+    checkouts: &[PathBuf],
     concurrency: usize,
 ) -> Result<()> {
-    collect_all(
-        collectors(dataset, project).await?,
-        writer,
-        concurrency,
-    )
-    .await
+    let people = People::configured(dataset, project, checkouts).await?;
+    collect_all(people.collectors.clone(), writer, concurrency).await?;
+    collect_all(people.issues(), writer, concurrency).await
 }
 
-/// Bind one collector per referenced person (ORCID) or source repository
-/// (GitHub). Callers that track contribution ownership register these before
-/// running them.
-pub async fn collectors(
-    dataset: &Dataset,
-    project: &str,
-) -> Result<Vec<Arc<dyn Collector>>> {
-    let view = RevisionView::new(
-        dataset.clone(),
-        dataset.snapshot_for(project).await?,
-    );
-    let uses =
-        CollectorUse::configured(&view, &NamedNode::new(project)?).await?;
-    let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: COLLECTOR_USES, each capped below.
-    for CollectorUse { processor, kind } in &uses {
-        if !kind.reads_collected_people() {
-            continue;
-        }
-        let endpoint =
-            api::Endpoint::try_new(&view.text(processor, "source").await?)?;
-        match kind {
-            CollectorKind::OrcidPerson => {
-                work.extend(
+/// The configured person collectors of one build.
+pub struct People {
+    /// One collector per referenced person (ORCID) or source repository
+    /// (GitHub). Callers that track contribution ownership register these
+    /// before running them.
+    // bounded: COLLECTOR_USES, each capped by its own limit.
+    pub collectors: Vec<Arc<dyn Collector>>,
+    // bounded: one per use.
+    failures:       Vec<Failures>,
+}
+
+impl People {
+    /// Bind the collectors to what is collected so far.
+    pub async fn configured(
+        dataset: &Dataset,
+        project: &str,
+        checkouts: &[PathBuf],
+    ) -> Result<Self> {
+        let view = RevisionView::new(
+            dataset.clone(),
+            dataset.snapshot_for(project).await?,
+        );
+        let uses =
+            CollectorUse::configured(&view, &NamedNode::new(project)?).await?;
+        let mut people =
+            Self { collectors: Vec::new(), failures: Vec::new() };
+        for CollectorUse { processor, kind } in &uses {
+            if !kind.reads_collected_people() {
+                continue;
+            }
+            let service = view.text(processor, "source").await?;
+            let endpoint = api::Endpoint::try_new(&service)?;
+            let failures = Failures::of(project, processor, &service);
+            people.collectors.extend(match kind {
+                CollectorKind::OrcidPerson => {
                     orcid::collectors(
-                        dataset, &view, project, processor, endpoint,
+                        dataset, &view, project, processor, endpoint, &failures,
                     )
-                    .await?,
-                )
-            },
-            CollectorKind::GitHubContributor => {
-                work.extend(
+                    .await?
+                },
+                CollectorKind::GitHubContributor => {
                     github::collectors(
                         dataset, &view, project, processor, endpoint,
+                        &failures, checkouts,
                     )
-                    .await?,
-                )
-            },
-            _ => unreachable!("person collector kinds are matched above"),
+                    .await?
+                },
+                _ => {
+                    unreachable!("person collector kinds are matched above")
+                },
+            });
+            people.failures.push(failures);
         }
+        Ok(people)
     }
-    Ok(work)
+
+    /// The collectors that report the services which did not answer: at most
+    /// one issue per configured use, once [`Self::collectors`] have run.
+    pub fn issues(&self) -> Vec<Arc<dyn Collector>> {
+        self.failures.iter().filter_map(Failures::report).collect() // bounded: as `failures`.
+    }
 }
 
 fn quad(subject: &NamedNode, predicate: &str, object: impl Into<Term>) -> Quad {

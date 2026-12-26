@@ -7,6 +7,10 @@ use {
 };
 
 impl ContributionStream {
+    /// The network access of the build this contribution belongs to. Every
+    /// request a collector makes goes through it.
+    pub fn network(&self) -> &crate::network::Network { &self.writer.network }
+
     /// Send and acknowledge a bounded chunk; the mutable receiver enforces
     /// producer ordering.
     pub async fn push(&mut self, quads: Vec<Quad>) -> Result<()> {

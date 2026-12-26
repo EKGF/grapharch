@@ -8,6 +8,7 @@ use {
     grapharch_core::{
         Collector,
         SourceIdentity,
+        network::NetworkError,
         sparql::{HttpPolicy, endpoint, http_error, status},
         writer::ContributionStream,
     },
@@ -113,7 +114,7 @@ impl Collector for SparqlEndpointSource {
         for graph in &self.config.named_graphs {
             params.push(("named-graph-uri", graph));
         }
-        let response = client
+        let request = client
             .post(&self.config.endpoint)
             .query(&params)
             .header("Content-Type", "application/sparql-query")
@@ -122,10 +123,13 @@ impl Collector for SparqlEndpointSource {
                 "application/n-quads, application/n-triples;q=0.9, \
                  text/turtle;q=0.8, application/rdf+xml;q=0.7",
             )
-            .body(self.config.query.clone())
-            .send()
-            .await
-            .map_err(http_error)?;
+            .body(self.config.query.clone());
+        let response = match output.network().send(request).await {
+            Err(NetworkError::Transport(error)) => {
+                return Err(http_error(error).into());
+            },
+            answered => answered?,
+        };
         status(response.status())?;
         ensure!(
             response

@@ -273,6 +273,7 @@ pub(super) async fn publish(
                 site,
                 term_targets: &term_targets,
                 group_pdf: pdfs.group_route(index),
+                network: dataset.network(),
             }
             .publish(project.as_str(), writer)
             .await?;
@@ -420,6 +421,7 @@ struct DiscoveredSpecification<'a> {
     term_targets: &'a Arc<NamespaceTargets>,
     /// The grouped PDF that covers the ontology, instead of one of its own.
     group_pdf:    Option<PdfRoute>,
+    network:      &'a grapharch_core::network::Network,
 }
 
 impl DiscoveredSpecification<'_> {
@@ -436,7 +438,7 @@ impl DiscoveredSpecification<'_> {
         let target = identity("discovered-specification-target", &[
             project.as_str()
         ]);
-        let dataset = Dataset::memory()?;
+        let dataset = Dataset::memory()?.with_network(self.network.clone());
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
         let source = NamedNode::new(SOURCE)?;

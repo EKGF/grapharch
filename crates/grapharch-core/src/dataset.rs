@@ -73,12 +73,22 @@ pub struct Dataset {
     point_reads:      lookup::PointReads,
     visibility:       lookup::Visibility,
     settled:          settled::Settled,
+    network:          crate::network::Network,
     /// SELECTs issued, for tests that bound a stage's query count.
     #[cfg(any(test, feature = "select-counter"))]
     pub select_calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Dataset {
+    /// Give the build that this dataset belongs to its network access.
+    pub fn with_network(mut self, network: crate::network::Network) -> Self {
+        self.network = network;
+        self
+    }
+
+    /// The network access of the build that this dataset belongs to.
+    pub fn network(&self) -> &crate::network::Network { &self.network }
+
     /// Create an in-memory dataset.
     pub fn memory() -> Result<Self> {
         Ok(Self {
@@ -90,6 +100,7 @@ impl Dataset {
             point_reads: lookup::PointReads::Memory,
             visibility: lookup::Visibility::default(),
             settled: settled::Settled::default(),
+            network: crate::network::Network::default(),
         })
     }
 
@@ -104,6 +115,7 @@ impl Dataset {
             point_reads: lookup::PointReads::Disk,
             visibility: lookup::Visibility::default(),
             settled: settled::Settled::default(),
+            network: crate::network::Network::default(),
             store: Arc::new(
                 tokio::task::spawn_blocking(move || BackendStore::open(path))
                     .await??,
@@ -126,6 +138,7 @@ impl Dataset {
             point_reads: lookup::PointReads::Query,
             visibility: lookup::Visibility::default(),
             settled: settled::Settled::default(),
+            network: crate::network::Network::default(),
             #[cfg(any(test, feature = "select-counter"))]
             select_calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         })

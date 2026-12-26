@@ -18,6 +18,7 @@ use {
         SourceIdentity,
         dataset::identity,
         diagnostic_graph::Observer,
+        network::{Network, NetworkError},
         writer::ContributionStream,
     },
     grapharch_rdf_io::rdf::{QuadReader, RdfSyntax, ReadBounds},
@@ -55,14 +56,26 @@ pub fn checked_url(value: &str) -> Result<url::Url> {
 /// GET one RDF document of `format` from a checked HTTP(S) URL: the
 /// response body as a byte stream, and the base IRI it resolves against after
 /// redirects. Callers bound the bytes they read from the stream. A host that
-/// does not deliver the document fails with [`Unavailable`].
+/// does not deliver the document fails with [`Unavailable`]. An offline build
+/// reads the answer that [`keep`] recorded.
 pub async fn get(
+    network: &Network,
     url: &url::Url,
     format: RdfSyntax,
 ) -> Result<(
     url::Url,
     futures::stream::BoxStream<'static, Result<Vec<u8>>>,
 )> {
+    if network.is_offline() {
+        let Some(kept) = network.responses()?.lookup(url).await? else {
+            return Err(Unavailable(NetworkError::Offline(url.clone())).into());
+        };
+        let body = kept.body;
+        return Ok((
+            kept.base,
+            futures::stream::once(async move { Ok(body) }).boxed(),
+        ));
+    }
     let client = reqwest::Client::builder()
         .timeout(REMOTE_RDF_FETCH_TIMEOUT)
         .connect_timeout(REMOTE_RDF_CONNECT_TIMEOUT)
@@ -76,12 +89,14 @@ pub async fn get(
             }
         }))
         .build()?;
-    let response = client
-        .get(url.clone())
-        .header(reqwest::header::ACCEPT, format.media_type())
-        .send()
+    let response = network
+        .send(
+            client
+                .get(url.clone())
+                .header(reqwest::header::ACCEPT, format.media_type()),
+        )
         .await
-        .and_then(reqwest::Response::error_for_status)
+        .and_then(|response| Ok(response.error_for_status()?))
         .map_err(Unavailable)?;
     ensure!(
         response
@@ -117,10 +132,27 @@ pub async fn get(
         .map(|chunk| {
             chunk
                 .map(|chunk| chunk.to_vec())
-                .map_err(|error| anyhow::Error::from(Unavailable(error)))
+                .map_err(|error| Unavailable(error.into()).into())
         })
         .boxed();
     Ok((base, body))
+}
+
+/// Keep the complete document `url` delivered, for offline builds. A cache
+/// that cannot be written does not fail the build that has the document.
+pub async fn keep(
+    network: &Network,
+    url: &url::Url,
+    base: &url::Url,
+    body: &[u8],
+) {
+    if network.is_offline() {
+        return;
+    }
+    let kept = async { network.responses()?.store(url, base, body).await };
+    if let Err(error) = kept.await {
+        tracing::warn!("{url} was not kept for offline builds: {error:#}");
+    }
 }
 
 impl RdfUrl {
@@ -153,11 +185,12 @@ impl RdfUrl {
 
     async fn fetch(
         &self,
+        network: &Network,
     ) -> Result<(
         url::Url,
         futures::stream::BoxStream<'static, Result<Vec<u8>>>,
     )> {
-        get(&self.url, self.format).await
+        get(network, &self.url, self.format).await
     }
 
     /// The copy's bytes as a stream; its base IRI is the document URL.
@@ -185,25 +218,26 @@ impl Collector for RdfUrl {
     }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let (base, spool, revision) = match self.download().await {
-            Ok(downloaded) => downloaded,
-            Err(error) if Unavailable::is(&error) => {
-                let observer = Observer {
-                    project:   self.project.as_str(),
-                    processor: self.processor.as_str(),
-                    source:    self.url.as_str(),
-                };
-                Unavailable::report(&observer, &self.url, &error, output)
-                    .await?;
-                // The recorded cause is the content of this contribution, so
-                // a host failing differently is another revision.
-                return Ok(identity("rdf-url-unavailable", &[&format!(
-                    "{error:#}"
-                )])
-                .into_string());
-            },
-            Err(error) => return Err(error),
-        };
+        let (base, spool, revision) =
+            match self.download(output.network()).await {
+                Ok(downloaded) => downloaded,
+                Err(error) if Unavailable::is(&error) => {
+                    let observer = Observer {
+                        project:   self.project.as_str(),
+                        processor: self.processor.as_str(),
+                        source:    self.url.as_str(),
+                    };
+                    Unavailable::report(&observer, &self.url, &error, output)
+                        .await?;
+                    // The recorded cause is the content of this contribution,
+                    // so a host failing differently is another revision.
+                    return Ok(identity("rdf-url-unavailable", &[&format!(
+                        "{error:#}"
+                    )])
+                    .into_string());
+                },
+                Err(error) => return Err(error),
+            };
         let mut blanks = BlankNodes::new(
             self.project.as_str(),
             self.processor.as_str(),
@@ -238,10 +272,11 @@ impl RdfUrl {
     /// IRI, the rewound spool and its revision.
     async fn download(
         &self,
+        network: &Network,
     ) -> Result<(url::Url, async_fs_io::AsyncFile, String)> {
         let (base, mut body) = match &self.copy {
             Some(copy) => self.read_copy(copy).await?,
-            None => self.fetch().await?,
+            None => self.fetch(network).await?,
         };
         let spool =
             async_fs_io::AsyncFile::anonymous(std::env::temp_dir()).await?;
@@ -252,6 +287,7 @@ impl RdfUrl {
             self.url, self.format
         ));
         let mut size = 0u64;
+        let mut fetched = Vec::new(); // bounded: MAX_BYTES.
         while let Some(chunk) = body.next().await {
             let chunk = chunk?;
             size += chunk.len() as u64;
@@ -261,8 +297,14 @@ impl RdfUrl {
             );
             hash.update(&chunk);
             spool.write_all(&chunk).await?;
+            if self.copy.is_none() {
+                fetched.extend_from_slice(&chunk);
+            }
         }
         spool.flush().await?;
+        if self.copy.is_none() {
+            keep(network, &self.url, &base, &fetched).await;
+        }
         let mut spool = spool.into_inner();
         spool.seek(SeekFrom::Start(0)).await?;
         let revision = format!("rdf-url-v1:{}", hex::encode(hash.finalize()));

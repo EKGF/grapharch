@@ -13,6 +13,7 @@ use {
         diagnostics::Diagnostic,
         documentor::Documentor,
         namespace::term,
+        network::Network,
         resolved_plan::ResolvedPlan,
         source_file::{SourceFile, SourceRoot},
         view::RevisionView,
@@ -131,6 +132,7 @@ pub async fn collect_repository(
 }
 #[allow(clippy::too_many_arguments)]
 pub async fn collect_remote(
+    network: &Network,
     url: &str,
     reference: &str,
     cache: &Path,
@@ -140,7 +142,7 @@ pub async fn collect_remote(
     concurrency: usize,
 ) -> Result<CollectedFamily> {
     collect_from(
-        Dataset::memory()?,
+        Dataset::memory()?.with_network(network.clone()),
         FamilySource::RemoteRepository { url, reference, cache },
         definitions,
         project,
@@ -206,7 +208,12 @@ pub async fn collect_discovered_from(
     match source {
         FamilySource::RemoteRepository { url, reference, cache } => {
             let repository = grapharch_collectors_git::git::remote_publication(
-                url, reference, cache, hints_path, selection,
+                dataset.network(),
+                url,
+                reference,
+                cache,
+                hints_path,
+                selection,
             )
             .await?;
             collect_prepared(dataset, repository, concurrency).await
@@ -298,7 +305,11 @@ async fn collect_from_optional(
             },
             FamilySource::RemoteRepository { url, reference, cache } => {
                 let scan = grapharch_collectors_git::git::remote_repository(
-                    url, reference, cache, project,
+                    dataset.network(),
+                    url,
+                    reference,
+                    cache,
+                    project,
                 )
                 .await?;
                 site::SiteSource::pinned(scan, &mut site)
@@ -458,15 +469,30 @@ async fn build(
     managed.persist_inventory(writer, true).await?;
     managed.retire(writer, false).await?;
     collect_all(work, writer, concurrency).await?;
-    let people =
-        grapharch_collectors_people::person::collectors(dataset, project)
-            .await?;
-    for input in &people {
+    // bounded: the one repository of the family.
+    let checkouts = site
+        .and_then(site::SiteSource::git)
+        .into_iter()
+        .collect::<Vec<_>>();
+    let people = grapharch_collectors_people::person::People::configured(
+        dataset, project, &checkouts,
+    )
+    .await?;
+    for input in &people.collectors {
         let id = input.identity()?;
         managed.add(id.processor, id.source, false)?;
     }
     managed.persist_inventory(writer, true).await?;
-    collect_all(people, writer, concurrency).await?;
+    collect_all(people.collectors.clone(), writer, concurrency).await?;
+    let issues = people.issues();
+    if !issues.is_empty() {
+        for input in &issues {
+            let id = input.identity()?;
+            managed.add(id.processor, id.source, false)?;
+        }
+        managed.persist_inventory(writer, true).await?;
+        collect_all(issues, writer, concurrency).await?;
+    }
     managed.retire(writer, false).await?;
     let collected = RevisionView::new(
         dataset.clone(),

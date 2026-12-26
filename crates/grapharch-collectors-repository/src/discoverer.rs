@@ -10,6 +10,7 @@ use {
         readme_summary::ReadmeSummary,
     },
     grapharch_core::{
+        network::{Network, NetworkError},
         repository::forge::ForgeRepository,
         source_file::SourceRoot,
     },
@@ -22,16 +23,18 @@ type Environment = dyn Fn(&str) -> Option<String> + Send + Sync;
 /// Reads Git, manifests and, when allowed, the forge API.
 pub struct RepositoryDiscoverer {
     access:      ForgeAccess,
+    network:     Network,
     cache:       ForgeCache,
     environment: Box<Environment>,
 }
 
 impl RepositoryDiscoverer {
     /// Use the process environment for API locations, tokens and the cache.
-    pub fn new(access: ForgeAccess) -> Self {
+    pub fn new(access: ForgeAccess, network: Network) -> Self {
         let environment = |name: &str| std::env::var(name).ok();
         Self {
             access,
+            network,
             cache: ForgeCache::user(&environment),
             environment: Box::new(environment),
         }
@@ -40,10 +43,16 @@ impl RepositoryDiscoverer {
     #[cfg(test)]
     pub(crate) fn with_environment(
         access: ForgeAccess,
+        network: Network,
         cache: ForgeCache,
         environment: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
     ) -> Self {
-        Self { access, cache, environment: Box::new(environment) }
+        Self {
+            access,
+            network,
+            cache,
+            environment: Box::new(environment),
+        }
     }
 
     /// Facts of the repository at or enclosing `source`. Manifests are read
@@ -124,7 +133,7 @@ impl RepositoryDiscoverer {
         super::profile::collect(
             root,
             &mut facts,
-            self.access,
+            (self.access, &self.network),
             &*self.environment,
         )
         .await;
@@ -136,7 +145,7 @@ impl RepositoryDiscoverer {
         let Some(forge) = facts.forge.clone() else {
             return
         };
-        if self.access == ForgeAccess::Offline {
+        if self.access == ForgeAccess::Never {
             facts.record(
                 DiagnosticCode::ForgeOffline,
                 format!(
@@ -157,6 +166,7 @@ impl RepositoryDiscoverer {
             })
             .unwrap_or_else(|| "unpinned".to_owned());
         match super::forge_api::client::fetch(
+            &self.network,
             &forge,
             &pin,
             &self.cache,
@@ -165,6 +175,15 @@ impl RepositoryDiscoverer {
         .await
         {
             Ok(metadata) => facts.metadata = Some(metadata),
+            Err(error) if NetworkError::is_offline(&error) => {
+                facts.record(
+                    DiagnosticCode::ForgeOffline,
+                    format!(
+                        "forge metadata of {} not requested (offline)",
+                        forge.path()
+                    ),
+                )
+            },
             Err(error) => {
                 facts.record(
                     DiagnosticCode::ForgeUnavailable,

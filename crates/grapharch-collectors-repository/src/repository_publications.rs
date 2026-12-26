@@ -8,7 +8,10 @@ use {
     grapharch_core::{
         Collector,
         SourceIdentity,
+        diagnostic_graph::Observer,
+        diagnostics::{Diagnostic, Severity},
         namespace::term,
+        network::Network,
         rfc3339::Rfc3339,
         view::RevisionView,
         writer::ContributionStream,
@@ -19,6 +22,11 @@ const DCT: &str = "http://purl.org/dc/terms/";
 const DOAP: &str = "http://usefulinc.com/ns/doap#";
 const DCAT: &str = "http://www.w3.org/ns/dcat#";
 
+/// Stable diagnostic code of a service that did not list the published
+/// branches of a repository.
+pub const REPOSITORY_PUBLICATIONS_UNAVAILABLE: &str =
+    "repository-publications-unavailable";
+
 pub struct RepositoryPublications {
     project:    String,
     processor:  NamedNode,
@@ -28,7 +36,6 @@ pub struct RepositoryPublications {
     path:       String,
     hidden:     Vec<String>,
     reserved:   Vec<String>,
-    api:        api::Api,
 }
 impl RepositoryPublications {
     pub async fn configured(
@@ -121,10 +128,89 @@ impl RepositoryPublications {
             path,
             hidden,
             reserved,
-            api: api::Api::environment()?,
         })
     }
+
+    async fn observe(
+        &self,
+        network: &Network,
+    ) -> Result<(
+        Vec<grapharch_core::publication_inventory::model::Version>,
+        String,
+    )> {
+        if network.is_offline() {
+            network.permit(&url::Url::parse(&self.source)?)?;
+        }
+        api::Api::environment()?
+            .observe(
+                network,
+                &self.repository,
+                &self.path,
+                &self.hidden,
+                &self.reserved,
+            )
+            .await
+    }
+
+    /// Record when the inventory was observed.
+    async fn observed_now(
+        &self,
+        output: &mut ContributionStream,
+    ) -> Result<String> {
+        let observed = jiff::Timestamp::now().to_rfc3339();
+        output
+            .write(Quad::new(
+                self.subject.clone(),
+                NamedNode::new(format!("{DCT}modified"))?,
+                Literal::new_typed_literal(
+                    &observed,
+                    NamedNode::new(
+                        "http://www.w3.org/2001/XMLSchema#dateTime",
+                    )?,
+                ),
+                GraphName::DefaultGraph,
+            ))
+            .await?;
+        Ok(observed)
+    }
+
+    /// Report that a service did not list the published branches: only the
+    /// versions that the sources declare are published.
+    async fn unavailable(
+        &self,
+        error: &anyhow::Error,
+        output: &mut ContributionStream,
+    ) -> Result<String> {
+        let observed = self.observed_now(output).await?;
+        let observer = Observer {
+            project:   &self.project,
+            processor: self.processor.as_str(),
+            source:    &self.source,
+        };
+        observer
+            .contribute(
+                output,
+                &self.subject,
+                Diagnostic::new(
+                    Severity::Error,
+                    REPOSITORY_PUBLICATIONS_UNAVAILABLE,
+                    format!(
+                        "the published branches of {} could not be read \
+                         ({error:#}); only the versions that the sources \
+                         declare are listed",
+                        self.source
+                    ),
+                    self.source.as_str(),
+                )
+                .suggest("Build again when the service answers"),
+            )
+            .await?;
+        Ok(format!(
+            "repository-publications-unavailable-v1:{observed}"
+        ))
+    }
 }
+
 #[async_trait]
 impl Collector for RepositoryPublications {
     fn identity(&self) -> Result<SourceIdentity<'_>> {
@@ -140,29 +226,14 @@ impl Collector for RepositoryPublications {
     }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let (versions, revision) = self
-            .api
-            .observe(
-                &self.repository,
-                &self.path,
-                &self.hidden,
-                &self.reserved,
-            )
-            .await?;
-        let observed = jiff::Timestamp::now().to_rfc3339();
-        output
-            .write(Quad::new(
-                self.subject.clone(),
-                NamedNode::new(format!("{DCT}modified"))?,
-                Literal::new_typed_literal(
-                    &observed,
-                    NamedNode::new(
-                        "http://www.w3.org/2001/XMLSchema#dateTime",
-                    )?,
-                ),
-                GraphName::DefaultGraph,
-            ))
-            .await?;
+        let (versions, revision) = match self.observe(output.network()).await {
+            Ok(observed) => observed,
+            Err(error) if api::unanswered(&error) => {
+                return self.unavailable(&error, output).await;
+            },
+            Err(error) => return Err(error),
+        };
+        let observed = self.observed_now(output).await?;
         for version in versions {
             let id =
                 grapharch_core::dataset::identity("repository-publication", &[

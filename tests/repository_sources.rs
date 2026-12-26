@@ -75,9 +75,14 @@ async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
         .unwrap()
         .to_string();
     let cache = tempfile::tempdir()?;
-    let first =
-        remote_repository(&url, "main", cache.path(), "urn:test:project")
-            .await?;
+    let first = remote_repository(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "main",
+        cache.path(),
+        "urn:test:project",
+    )
+    .await?;
     assert!(
         !first.root.join("ontology.ttl").exists(),
         "bare cache must not create a checkout"
@@ -93,9 +98,14 @@ async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
         "-am",
         "Updated ontology",
     ])?;
-    let second =
-        remote_repository(&url, "main", cache.path(), "urn:test:project")
-            .await?;
+    let second = remote_repository(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "main",
+        cache.path(),
+        "urn:test:project",
+    )
+    .await?;
     assert_eq!(
         first.root, second.root,
         "repeat runs must reuse the cache"
@@ -103,6 +113,7 @@ async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
     assert_ne!(first.commit, second.commit);
     assert!(
         remote_repository(
+            &grapharch_core::network::Network::online(),
             &url,
             "refs/heads/does-not-exist",
             cache.path(),
@@ -113,6 +124,7 @@ async fn bare_cache_fetches_updates_but_dispatched_collectors_remain_pinned()
         "missing refs must not silently reuse a stale cached ref"
     );
     let historical = remote_repository(
+        &grapharch_core::network::Network::online(),
         &url,
         &first.commit,
         cache.path(),
@@ -220,6 +232,7 @@ async fn local_working_tree_and_cached_remote_feed_the_same_family_pipeline()
         .unwrap()
         .to_string();
     let remote = ontology_family::collect_remote(
+        &grapharch_core::network::Network::online(),
         &url,
         "main",
         cache.path(),
@@ -308,12 +321,18 @@ async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
         .unwrap()
         .to_string();
     let cache = tempfile::tempdir()?;
-    let first =
-        remote_repository(&url, "develop", cache.path(), "urn:test:project")
-            .await?;
+    let first = remote_repository(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "develop",
+        cache.path(),
+        "urn:test:project",
+    )
+    .await?;
     let blob = first.blob(std::path::Path::new("README.md")).await?;
     assert!(
         remote_repository(
+            &grapharch_core::network::Network::online(),
             &url,
             "missing-branch",
             cache.path(),
@@ -351,9 +370,14 @@ async fn pinned_git_markdown_reads_develop_and_never_falls_back_to_main()
         remote.path().to_str().unwrap(),
         "develop",
     ])?;
-    let second =
-        remote_repository(&url, "develop", cache.path(), "urn:test:project")
-            .await?;
+    let second = remote_repository(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "develop",
+        cache.path(),
+        "urn:test:project",
+    )
+    .await?;
     assert_eq!(first.root, second.root);
     assert_ne!(first.commit, second.commit);
     assert!(
@@ -459,9 +483,14 @@ async fn git_blob_collectors_preserve_and_normalize_native_module_hints()
     let url = url::Url::from_directory_path(repo.path())
         .unwrap()
         .to_string();
-    let scan =
-        remote_repository(&url, "main", cache.path(), "urn:module:project")
-            .await?;
+    let scan = remote_repository(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "main",
+        cache.path(),
+        "urn:module:project",
+    )
+    .await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 2, 1024 * 1024)?;
     collect_all(scan.files, &writer, 2).await?;
@@ -515,9 +544,14 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
     let url = url::Url::from_directory_path(origin.path())
         .unwrap()
         .to_string();
-    let first =
-        remote_repository(&url, "main", cache.path(), "urn:test:project")
-            .await?;
+    let first = remote_repository(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "main",
+        cache.path(),
+        "urn:test:project",
+    )
+    .await?;
     let read = async |collector: &std::sync::Arc<
         dyn grapharch_core::Collector,
     >|
@@ -550,9 +584,14 @@ async fn provenance_keeps_five_recent_commits_and_only_current_exact_tags()
         "HEAD~1",
     ])?;
     git(origin.path(), &["tag", "-d", "preview"])?;
-    let second =
-        remote_repository(&url, "main", cache.path(), "urn:test:project")
-            .await?;
+    let second = remote_repository(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "main",
+        cache.path(),
+        "urn:test:project",
+    )
+    .await?;
     assert_eq!(first.commit, second.commit);
     assert!(
         read(&second.provenance).await?.1.is_empty(),

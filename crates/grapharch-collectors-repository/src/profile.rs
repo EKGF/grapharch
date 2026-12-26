@@ -5,7 +5,10 @@ use {
         forge_api::{ForgeAccess, github_settings},
     },
     anyhow::{Context, Result, ensure},
-    grapharch_core::repository::forge::{ForgeKind, ForgeRepository},
+    grapharch_core::{
+        network::{Network, NetworkError},
+        repository::forge::{ForgeKind, ForgeRepository},
+    },
     jiff::Timestamp,
     serde::Deserialize,
     sha2::{Digest, Sha256},
@@ -107,7 +110,7 @@ async fn read(file: tokio::fs::File) -> Result<String> {
 async fn assess(
     declaration: tokio::fs::File,
     forge: Option<&ForgeRepository>,
-    access: ForgeAccess,
+    (access, network): (ForgeAccess, &Network),
     environment: &(dyn Fn(&str) -> Option<String> + Sync),
 ) -> Result<ProfileAudit> {
     let declaration: Declaration = toml::from_str(&read(declaration).await?)
@@ -119,7 +122,7 @@ async fn assess(
         "Empty repository profile name"
     );
     ensure!(
-        access == ForgeAccess::Online,
+        access == ForgeAccess::Allowed && !network.is_offline(),
         "Repository settings were not checked in offline mode"
     );
     let forge = forge.context("Repository profile requires a GitHub origin")?;
@@ -146,9 +149,23 @@ async fn assess(
         !profile.settings.is_empty(),
         "Selected repository profile specifies no settings"
     );
-    let github = github_settings(forge, environment).await.map_err(|_| {
-        anyhow::anyhow!("GitHub repository settings could not be verified")
-    })?;
+    let github = github_settings(network, forge, environment).await.map_err(
+        |error| {
+            match NetworkError::of(&error) {
+                Some(limit @ NetworkError::RateLimited { .. }) => {
+                    anyhow::anyhow!(
+                        "GitHub repository settings could not be verified: \
+                         {limit}"
+                    )
+                },
+                _ => {
+                    anyhow::anyhow!(
+                        "GitHub repository settings could not be verified"
+                    )
+                },
+            }
+        },
+    )?;
     ensure!(
         github.full_name.eq_ignore_ascii_case(&forge.path()),
         "GitHub returned settings for a different repository"
@@ -183,7 +200,7 @@ async fn assess(
 pub(super) async fn collect(
     root: &Path,
     facts: &mut RepositoryFacts,
-    access: ForgeAccess,
+    access: (ForgeAccess, &Network),
     environment: &(dyn Fn(&str) -> Option<String> + Sync),
 ) {
     let declaration = match tokio::fs::File::open(root.join(DECLARATION)).await

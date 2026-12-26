@@ -17,6 +17,7 @@ pub async fn documentation_source(
 /// Pin a documentation repository without pretending it is an RDF repository.
 /// Selection and materialization remain explicit and never execute source code.
 pub async fn remote_documentation(
+    network: &Network,
     url: &str,
     reference: &str,
     cache: &Path,
@@ -32,11 +33,18 @@ pub async fn remote_documentation(
         cache.to_owned(),
         project.to_owned(),
     );
+    let network = network.clone();
     let cache = cache::CacheLease::acquire(&cache, &url).await?;
     async_fs_io::with_blocking_fs(move |filesystem| {
-        let result =
-            Fetched::fetch(filesystem, &url, &reference, cache.path(), false)
-                .and_then(|fetched| fetched.scan(&project));
+        let result = Fetched::fetch(
+            filesystem,
+            &network,
+            &url,
+            &reference,
+            cache.path(),
+            false,
+        )
+        .and_then(|fetched| fetched.scan(&project));
         cache.finish(filesystem, result)
     })
     .await

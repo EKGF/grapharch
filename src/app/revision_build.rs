@@ -53,6 +53,8 @@ pub struct RevisionInputs {
     /// Edition of this build, naming its PDF editions; required when a
     /// selected target renders a PDF.
     pub edition:         Option<grapharch_core::pdf_name::Edition>,
+    /// The network access of the build.
+    pub network:         grapharch_core::network::Network,
 }
 
 /// Collect content through the configured collectors, generate configured
@@ -66,7 +68,7 @@ pub async fn collect(
         "content and definitions must be pinned for project {}",
         inputs.project
     );
-    let dataset = Dataset::memory()?;
+    let dataset = Dataset::memory()?.with_network(inputs.network.clone());
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
     let result = Build {

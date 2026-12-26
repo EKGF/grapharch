@@ -49,6 +49,7 @@ pub mod measure;
 pub mod mermaid;
 pub mod namespace;
 pub mod native_html;
+pub mod network;
 pub mod ontology;
 pub mod orcid;
 pub mod output;

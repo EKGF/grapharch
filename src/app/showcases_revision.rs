@@ -58,6 +58,7 @@ fn selection(configuration: &ShowcaseConfiguration) -> Result<TargetSelection> {
 pub async fn build(
     configuration: &ShowcaseConfiguration,
     cache: &Path,
+    network: &grapharch_core::network::Network,
     publication_url: PublicationUrl,
 ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
     configuration.accept_only("exact-revision", SETTINGS)?;
@@ -69,11 +70,18 @@ pub async fn build(
         PathBuf::from(configuration.text("definitionsPath")?);
     let project = configuration.node("showcaseProject")?;
     let targets = selection(configuration)?;
-    let controlling =
-        pinned(&repository, &definitions_commit, cache, &project).await?;
+    let controlling = pinned(
+        network,
+        &repository,
+        &definitions_commit,
+        cache,
+        &project,
+    )
+    .await?;
     let definitions =
         CommittedDefinitions::fetched(&controlling, &definitions_path).await?;
-    let content = pinned(&repository, &commit, cache, &project).await?;
+    let content =
+        pinned(network, &repository, &commit, cache, &project).await?;
     revision_build::collect(RevisionInputs {
         content,
         definitions,
@@ -82,19 +90,26 @@ pub async fn build(
         publication_url,
         // The gallery publishes each showcase as its own deployment.
         edition: Some(grapharch_core::pdf_name::Edition::Default),
+        network: network.clone(),
     })
     .await
 }
 
 async fn pinned(
+    network: &grapharch_core::network::Network,
     repository: &str,
     commit: &str,
     cache: &Path,
     project: &NamedNode,
 ) -> Result<git::RepositoryScan> {
-    let scan =
-        git::remote_documentation(repository, commit, cache, project.as_str())
-            .await?;
+    let scan = git::remote_documentation(
+        network,
+        repository,
+        commit,
+        cache,
+        project.as_str(),
+    )
+    .await?;
     ensure!(
         scan.commit == commit,
         "fetched revision {} differs from requested commit {commit}",

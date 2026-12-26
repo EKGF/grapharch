@@ -168,7 +168,7 @@ async fn refusing(
 async fn a_host_failing_differently_replaces_the_recorded_cause() -> Result<()>
 {
     let (url, server) =
-        refusing(&["429 Too Many Requests", "503 Service Unavailable"]).await?;
+        refusing(&["502 Bad Gateway", "503 Service Unavailable"]).await?;
     let dataset = Dataset::memory()?;
     let (writer, worker) = GraphWriter::spawn(dataset.clone(), 4, 1024 * 1024)?;
     let document = RdfUrl::new(

@@ -174,4 +174,5 @@ status against the selected profile. GraphArch records the policy digest,
 observation time, and expected and observed values in the knowledge graph.
 The Repository chapter's quality report lists mismatches and unavailable
 evidence. Offline builds with a declaration report that the profile could
-not be verified.
+not be verified, and so does a build that GitHub refuses because its rate limit
+is used up.

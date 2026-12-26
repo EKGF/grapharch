@@ -1,7 +1,9 @@
 //! A configured person-API base URL and bounded JSON requests against it.
 use {
+    super::failures::Failures,
     anyhow::{Context, Result, ensure},
     futures::StreamExt,
+    grapharch_core::network::Network,
     std::time::Duration,
 };
 
@@ -64,15 +66,75 @@ impl Endpoint {
     }
 }
 
+/// What a service said, now or to an earlier build.
+pub(super) struct Answer<T> {
+    pub(super) value: T,
+    /// The response itself, for the revision of the contribution.
+    pub(super) body:  Vec<u8>,
+}
+
+/// Read one record: the service's answer, else the answer an earlier build
+/// kept. `parse` judges the response, so only a usable one is kept.
+///
+/// A request that brings no answer is recorded in `failures`. The result is
+/// `None` when there is no earlier answer either.
+pub(super) async fn read<T>(
+    network: &Network,
+    failures: &Failures,
+    request: reqwest::RequestBuilder,
+    url: &url::Url,
+    limit: usize,
+    parse: impl Fn(&[u8]) -> Result<T>,
+) -> Result<Option<Answer<T>>> {
+    let asked = async {
+        let body = get(network, request, limit).await?;
+        anyhow::Ok(Answer { value: parse(&body)?, body })
+    };
+    let error = match asked.await {
+        Ok(found) => {
+            let kept = async {
+                network.responses()?.store(url, url, &found.body).await
+            };
+            if let Err(error) = kept.await {
+                tracing::warn!(
+                    "{url} was not kept for later builds: {error:#}"
+                );
+            }
+            return Ok(Some(found));
+        },
+        Err(error) => error,
+    };
+    let kept: Result<_> = async {
+        match network.responses()?.lookup(url).await? {
+            Some(kept) => {
+                Ok(Some(Answer {
+                    value: parse(&kept.body)?,
+                    body:  kept.body,
+                }))
+            },
+            None => Ok(None),
+        }
+    }
+    .await;
+    let kept = kept.unwrap_or_else(|unreadable| {
+        tracing::warn!("the kept answer of {url} is unusable: {unreadable:#}");
+        None
+    });
+    failures.record(url, error, kept.is_some());
+    Ok(kept)
+}
+
 /// Read one successful JSON response, rejecting bodies above `limit` bytes.
-pub(super) async fn get(
+async fn get(
+    network: &Network,
     request: reqwest::RequestBuilder,
     limit: usize,
 ) -> Result<Vec<u8>> {
-    let response = request.send().await?;
+    let response = network.send(request).await?;
     let url = response.url().to_string();
     let response = response
         .error_for_status()
+        .map_err(reqwest::Error::without_url)
         .with_context(|| format!("person API request {url}"))?;
     ensure!(
         response

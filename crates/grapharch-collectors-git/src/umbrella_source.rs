@@ -14,13 +14,15 @@ use {
     async_trait::async_trait,
     futures::StreamExt,
     grapharch_collector_support::blank_nodes::BlankNodes,
-    grapharch_collectors_rdf::http_rdf,
+    grapharch_collectors_rdf::{http_rdf, unavailable::Unavailable},
     grapharch_core::{
         Collector,
         SourceIdentity,
         collect_all,
         dataset::Dataset,
+        diagnostic_graph::Observer,
         namespace::{NAMESPACE, RDF_TYPE, term},
+        network::{Network, NetworkError},
         source_file::{SourceFile, SourceRoot},
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -120,11 +122,11 @@ impl Location {
 
     /// The document bytes and the base IRI its relative IRIs resolve
     /// against.
-    async fn read(&self) -> Result<(String, Vec<u8>)> {
+    async fn read(&self, network: &Network) -> Result<(String, Vec<u8>)> {
         match self {
             Self::Remote(url) => {
                 let (base, mut body) =
-                    http_rdf::get(url, RdfSyntax::Turtle).await?;
+                    http_rdf::get(network, url, RdfSyntax::Turtle).await?;
                 let mut bytes = Vec::new();
                 while let Some(chunk) = body.next().await {
                     let chunk = chunk?;
@@ -134,6 +136,7 @@ impl Location {
                     );
                     bytes.extend_from_slice(&chunk);
                 }
+                http_rdf::keep(network, url, &base, &bytes).await;
                 Ok((base.into(), bytes))
             },
             Self::Local { file, .. } => {
@@ -324,6 +327,34 @@ impl UmbrellaSource {
     }
 }
 
+impl UmbrellaSource {
+    /// Report that this build has no copy of the document, and mark the
+    /// reference so that renderers know it was read.
+    async fn unavailable(
+        &self,
+        error: &anyhow::Error,
+        output: &mut ContributionStream,
+    ) -> Result<String> {
+        if let Location::Remote(url) = &self.location {
+            let observer = Observer {
+                project:   self.project.as_str(),
+                processor: self.reference.as_str(),
+                source:    self.location.identity(),
+            };
+            Unavailable::report(&observer, url, error, output).await?;
+        }
+        output
+            .write(Quad::new(
+                self.reference.clone(),
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("UnavailableUmbrellaSource"),
+                GraphName::DefaultGraph,
+            ))
+            .await?;
+        Ok("umbrella-source-not-kept-v1".into())
+    }
+}
+
 #[async_trait]
 impl Collector for UmbrellaSource {
     fn identity(&self) -> Result<SourceIdentity<'_>> {
@@ -339,7 +370,17 @@ impl Collector for UmbrellaSource {
     }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let (base, bytes) = self.location.read().await?;
+        let (base, bytes) = match self.location.read(output.network()).await {
+            // An offline build without a copy publishes the websites without
+            // the umbrella's header.
+            Err(error)
+                if Unavailable::is(&error) &&
+                    NetworkError::is_offline(&error) =>
+            {
+                return self.unavailable(&error, output).await;
+            },
+            read => read?,
+        };
         let digest = ContentDigest::of(&bytes);
         if let Some(pin) = &self.pin {
             ensure!(

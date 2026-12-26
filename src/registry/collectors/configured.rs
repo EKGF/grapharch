@@ -6,7 +6,7 @@ use {
     grapharch_collectors_git::git,
     grapharch_collectors_markdown as markdown,
     grapharch_collectors_owl::OwlFile,
-    grapharch_collectors_rdf::{RdfFile, RdfUrl},
+    grapharch_collectors_rdf::{RdfFile, RdfUrl, unavailable::Unavailable},
     grapharch_collectors_repository::repository_publications,
     grapharch_core::{
         Collector,
@@ -15,6 +15,8 @@ use {
         collect_all,
         collector_kind::CollectorKind,
         dataset::Dataset,
+        diagnostic_graph::Observer,
+        network::NetworkError,
         source_file::SourceRoot,
         view::RevisionView,
         writer::{ContributionStream, GraphWriter},
@@ -222,13 +224,30 @@ impl Collector for GitRdfDependency {
     }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let repository = git::remote_repository(
+        let scanned = git::remote_repository(
+            output.network(),
             &self.source,
             &self.reference,
             Path::new("output/cache/git"),
             &self.project,
         )
-        .await?;
+        .await;
+        let repository = match scanned {
+            Ok(repository) => repository,
+            Err(error) => {
+                let Some(NetworkError::Offline(url)) = NetworkError::of(&error)
+                else {
+                    return Err(error);
+                };
+                let observer = Observer {
+                    project:   &self.project,
+                    processor: self.processor.as_str(),
+                    source:    &self.source,
+                };
+                Unavailable::report(&observer, url, &error, output).await?;
+                return Ok("git-rdf-unavailable".into());
+            },
+        };
         repository.provenance.produce(output).await?;
         repository
             .blob(&self.path)

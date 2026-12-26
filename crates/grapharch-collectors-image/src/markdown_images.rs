@@ -10,7 +10,7 @@ use {
         diagnostics::SourceLocation,
         namespace::term,
         quality_result::QualityResult,
-        remote_image::{CacheMode, RemoteImageCache, RemoteImagePolicy},
+        remote_image::{RemoteImageCache, RemoteImagePolicy},
         unresolved_image::UnresolvedImage,
         view::RevisionView,
     },
@@ -39,23 +39,15 @@ pub type AssetCollectorFactory<'a> = dyn Fn(&str, &HttpImageRequest) -> Result<A
     + Sync
     + 'a;
 
+/// The bounded HTTPS collector keeping images in the user's remote image
+/// cache, from which an offline build reads them.
 pub fn default_http_image_factory(
     project: &str,
     request: &HttpImageRequest,
 ) -> Result<Arc<dyn Collector>> {
-    cached_http_image(project, request, CacheMode::Network)
-}
-
-/// The bounded HTTPS collector keeping images in the user's remote image
-/// cache; `CacheMode::CacheOnly` never contacts the image host.
-pub fn cached_http_image(
-    project: &str,
-    request: &HttpImageRequest,
-    mode: CacheMode,
-) -> Result<Arc<dyn Collector>> {
     Ok(Arc::new(
         HttpImage::new(project, &request.url)?
-            .with_cache(RemoteImageCache::user()?, mode),
+            .with_cache(RemoteImageCache::user()?),
     ))
 }
 
@@ -363,19 +355,11 @@ pub async fn http_image_collectors(
     dataset: &Dataset,
     project: &str,
 ) -> Result<Vec<Arc<dyn Collector>>> {
-    http_image_collectors_in(dataset, project, CacheMode::Network).await
-}
-
-/// Image collectors that fetch, or with [`CacheMode::CacheOnly`] read only
-/// the remote image cache, as an offline build does.
-pub async fn http_image_collectors_in(
-    dataset: &Dataset,
-    project: &str,
-    mode: CacheMode,
-) -> Result<Vec<Arc<dyn Collector>>> {
-    http_image_collectors_with_factory(dataset, project, &|project, request| {
-        cached_http_image(project, request, mode)
-    })
+    http_image_collectors_with_factory(
+        dataset,
+        project,
+        &default_http_image_factory,
+    )
     .await
 }
 

@@ -6,14 +6,18 @@ use {
     crate::registry::renderers::Publisher,
     anyhow::{Context, Result, ensure},
     grapharch_collectors_asset::published_artifact::PublishedArtifactFile,
-    grapharch_collectors_rdf::RdfFile,
+    grapharch_collectors_people::person::PERSON_SERVICE_UNAVAILABLE,
+    grapharch_collectors_rdf::{RdfFile, unavailable::REMOTE_RDF_UNAVAILABLE},
+    grapharch_collectors_repository::repository_publications::REPOSITORY_PUBLICATIONS_UNAVAILABLE,
     grapharch_core::{
         Collector,
         build_policy::BuildPolicy,
         collect_all,
         dataset::Dataset,
         definitions::{objects, text},
+        diagnostics::{Diagnostic, Severity},
         namespace::{RDF_TYPE, term},
+        network::{Network, NetworkError},
         publication_url::PublicationUrl,
         source_file::SourceRoot,
         view::RevisionView,
@@ -65,6 +69,10 @@ pub struct ShowcaseReport {
     pub source:          String,
     pub succeeded:       bool,
     pub error:           Option<String>,
+    /// An offline build has no copy of a source: the showcase is left out,
+    /// which is no failure of the showcase.
+    #[serde(skip)]
+    pub(crate) offline:  bool,
     /// Its documentation graph, relative to the report.
     pub dataset_archive: Option<std::path::PathBuf>,
 }
@@ -72,7 +80,9 @@ impl GalleryReport {
     fn of(cases: &[ShowcaseReport]) -> Self {
         Self {
             schema_version:  1,
-            succeeded:       cases.iter().all(|case| case.succeeded),
+            succeeded:       cases
+                .iter()
+                .all(|case| case.succeeded || case.offline),
             cases:           cases.to_vec(),
             dataset_archive: None,
         }
@@ -82,6 +92,7 @@ impl GalleryReport {
         let failures = self
             .cases
             .iter()
+            .filter(|case| !case.offline)
             .filter_map(|case| {
                 case.error.as_ref().map(|error| {
                     format!("{} [{}]: {error}", case.id, case.source)
@@ -106,7 +117,7 @@ pub(crate) async fn collect(
 ) -> Result<()> {
     let build = memory.begin(root, project).await?;
     let gallery = Gallery::read(root, dataset, writer, project).await?;
-    let showcases = build.showcases(gallery.cases).await?;
+    let showcases = build.showcases(gallery.cases, dataset.network()).await?;
     showcases
         .contribute(dataset, writer, project, &gallery.observed)
         .await?;
@@ -135,8 +146,14 @@ pub async fn verify(
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let result = async {
         let gallery = Gallery::read(&root, &dataset, &writer, project).await?;
-        let showcases =
-            Showcases::build(gallery.cases, &root, &stage, project).await;
+        let showcases = Showcases::build(
+            gallery.cases,
+            &root,
+            &stage,
+            project,
+            dataset.network(),
+        )
+        .await;
         showcases
             .contribute(&dataset, &writer, project, &gallery.observed)
             .await?;
@@ -209,9 +226,11 @@ impl Showcases {
         cases: Vec<Case>,
         root: &Path,
         project: &str,
+        network: &Network,
     ) -> Result<Self> {
         let stage = tempfile::tempdir()?;
-        let built = Self::build(cases, root, stage.path(), project).await;
+        let built =
+            Self::build(cases, root, stage.path(), project, network).await;
         Ok(Self { _stage: Some(stage), ..built })
     }
 
@@ -222,6 +241,7 @@ impl Showcases {
         root: &Path,
         stage_root: &Path,
         project: &str,
+        network: &Network,
     ) -> Self {
         let names = SourceRoot::enclosing(root).await;
         let mut work: Vec<Arc<dyn Collector>> = Vec::new();
@@ -240,7 +260,8 @@ impl Showcases {
                         id,
                         source,
                         key,
-                        build_case(case, root, stage_root, project).await,
+                        build_case(case, root, stage_root, project, network)
+                            .await,
                     )
                 }
             })
@@ -251,6 +272,7 @@ impl Showcases {
                 source,
                 succeeded: false,
                 error: None,
+                offline: false,
                 dataset_archive: stage_root
                     .join(&key)
                     .join(GRAPH)
@@ -274,6 +296,8 @@ impl Showcases {
                     }
                 },
                 Err(error) => {
+                    report.offline = NetworkError::is_offline(&error) ||
+                        error.is::<SourcesNotKept>();
                     let error = SourceRoot::at(stage_root)
                         .relative(&format!("{error:#}"));
                     report.error = Some(match &names {
@@ -308,6 +332,26 @@ impl Showcases {
         let started = std::time::Instant::now();
         for report in &self.reports {
             if let Some(error) = &report.error {
+                let diagnostic = if report.offline {
+                    Diagnostic::new(
+                        Severity::Error,
+                        "showcase-unavailable",
+                        format!(
+                            "showcase {} is left out: no earlier build kept \
+                             its sources ({error})",
+                            report.source
+                        ),
+                        report.id.clone(),
+                    )
+                    .suggest("Build once without --offline to keep the sources")
+                } else {
+                    Diagnostic::new(
+                        Severity::Error,
+                        "showcase-build-failed",
+                        error.clone(),
+                        report.id.clone(),
+                    )
+                };
                 grapharch_core::diagnostics::record(
                     dataset,
                     &grapharch_core::diagnostics::SourceContext {
@@ -317,12 +361,7 @@ impl Showcases {
                         stage: "showcase-verification",
                         input_revision: Some(observed),
                     },
-                    grapharch_core::diagnostics::Diagnostic::new(
-                        grapharch_core::diagnostics::Severity::Error,
-                        "showcase-build-failed",
-                        error.clone(),
-                        report.id.clone(),
-                    ),
+                    diagnostic,
                 )
                 .await?;
             }
@@ -345,9 +384,31 @@ impl Showcases {
         for quad in &self.metadata {
             stream.write(quad.clone()).await?;
         }
+        for report in self.reports.iter().filter(|report| report.offline) {
+            stream
+                .write(Quad::new(
+                    NamedNode::new(&report.id)?,
+                    NamedNode::new_unchecked(RDF_TYPE),
+                    term("UnavailableShowcase"),
+                    GraphName::DefaultGraph,
+                ))
+                .await?;
+        }
         stream.complete().await
     }
 }
+
+/// An offline build has no copy of something that a showcase reads.
+#[derive(Debug)]
+struct SourcesNotKept(String);
+
+impl std::fmt::Display for SourcesNotKept {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for SourcesNotKept {}
 
 struct BuiltCase {
     work:     Vec<Arc<dyn Collector>>,
@@ -360,6 +421,7 @@ async fn build_case(
     root: &Path,
     stage: &Path,
     project: &str,
+    network: &Network,
 ) -> Result<BuiltCase> {
     let mut work: Vec<Arc<dyn Collector>> = Vec::new();
     let mut metadata = Vec::new();
@@ -382,6 +444,7 @@ async fn build_case(
             super::showcases_revision::build(
                 &configuration(&case, &source).await?,
                 &cache,
+                network,
                 case.publication.clone().ok_or_else(|| {
                     anyhow::anyhow!(
                         "revision-build showcase {} has no publication URL",
@@ -395,6 +458,7 @@ async fn build_case(
             super::showcases_mkdocs::configured(
                 &configuration(&case, &source).await?,
                 &cache,
+                network,
             )
             .await?
         },
@@ -402,6 +466,7 @@ async fn build_case(
             super::showcases_repository::configured(
                 &configuration(&case, &source).await?,
                 &cache,
+                network,
             )
             .await?
         },
@@ -409,10 +474,13 @@ async fn build_case(
             showcases::family_configured(
                 &configuration(&case, &source).await?,
                 &cache,
+                network,
             )
             .await?
         },
-        ShowcaseRunner::Skos => showcases::skos(&source).await?,
+        ShowcaseRunner::Skos => {
+            super::showcases_semantic::skos(&source, network).await?
+        },
         ShowcaseRunner::UseCases => showcases::use_cases(&source).await?,
         ShowcaseRunner::MixedSources => showcases::mixed(&source).await?,
         ShowcaseRunner::Specification => {
@@ -461,15 +529,22 @@ async fn build_case(
                 .manifest
                 .diagnostics
                 .iter()
-                .filter(|d| {
-                    matches!(
-                        d.severity,
-                        grapharch_core::diagnostics::Severity::Error
-                    )
-                })
+                .filter(|d| matches!(d.severity, Severity::Error))
                 .cloned()
         })
         .collect();
+    if network.is_offline() &&
+        let Some(missing) = actual.iter().find(|issue| {
+            [
+                REMOTE_RDF_UNAVAILABLE,
+                PERSON_SERVICE_UNAVAILABLE,
+                REPOSITORY_PUBLICATIONS_UNAVAILABLE,
+            ]
+            .contains(&issue.code.as_str())
+        })
+    {
+        return Err(SourcesNotKept(missing.message.clone()).into());
+    }
     let codes: BTreeSet<_> =
         actual.iter().map(|error| error.code.clone()).collect();
     ensure!(

@@ -19,9 +19,14 @@ use {
     oxrdf::{GraphName, Literal, NamedNode, Quad},
     std::{path::Path, sync::Arc},
 };
-pub async fn skos(source: &Path) -> Result<(Dataset, Vec<ResolvedPlan>)> {
-    let built = super::ontology_family::collect(
-        &source.join("sources"),
+pub async fn skos(
+    source: &Path,
+    network: &grapharch_core::network::Network,
+) -> Result<(Dataset, Vec<ResolvedPlan>)> {
+    let sources = source.join("sources");
+    let built = super::ontology_family::collect_from(
+        Dataset::memory()?.with_network(network.clone()),
+        super::ontology_family::FamilySource::Directory(&sources),
         &source.join("project.ttl"),
         "urn:skos:project",
         "urn:skos:specification",

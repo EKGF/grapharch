@@ -6,7 +6,7 @@ use {
     grapharch_core::{
         Collector,
         dataset::Dataset,
-        remote_image::{CacheMode, RemoteImageCache},
+        remote_image::RemoteImageCache,
         writer::GraphWriter,
     },
     tokio::{io::AsyncWriteExt, net::TcpListener},
@@ -46,7 +46,7 @@ async fn host_fails_differently(cache: Option<RemoteImageCache>) -> Result<()> {
     });
     let image = HttpImage::new(PROJECT, &url)?;
     let image = match cache {
-        Some(cache) => image.with_cache(cache, CacheMode::Network),
+        Some(cache) => image.with_cache(cache),
         None => image,
     };
     let processor = image.identity()?.processor.to_owned();

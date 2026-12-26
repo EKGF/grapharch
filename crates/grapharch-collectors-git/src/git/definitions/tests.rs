@@ -1,6 +1,6 @@
 use {
     super::*,
-    grapharch_core::{dataset::Dataset, writer::GraphWriter},
+    grapharch_core::{dataset::Dataset, network::Network, writer::GraphWriter},
 };
 
 const PROJECT: &str = "urn:test:project";
@@ -128,10 +128,22 @@ async fn content_and_definitions_from_one_origin_keep_separate_provenance()
     let url = url::Url::from_directory_path(root.path())
         .unwrap()
         .to_string();
-    let content =
-        remote_documentation(&url, &second, cache.path(), PROJECT).await?;
-    let controlling =
-        remote_documentation(&url, &first, cache.path(), PROJECT).await?;
+    let content = remote_documentation(
+        &Network::online(),
+        &url,
+        &second,
+        cache.path(),
+        PROJECT,
+    )
+    .await?;
+    let controlling = remote_documentation(
+        &Network::online(),
+        &url,
+        &first,
+        cache.path(),
+        PROJECT,
+    )
+    .await?;
     let definitions = CommittedDefinitions::fetched(
         &controlling,
         Path::new("publication/definitions.ttl"),
