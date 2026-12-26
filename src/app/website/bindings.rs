@@ -49,7 +49,14 @@ pub(crate) async fn place(
     project: &str,
     target: &str,
 ) -> Result<()> {
-    place_within(PageRoom::new(), dataset, writer, project, target).await
+    place_within(PageRoom::new(), dataset, writer, project, target).await?;
+    super::companion_pdf::place(
+        dataset,
+        writer,
+        project,
+        &NamedNode::new(target)?,
+    )
+    .await
 }
 
 /// Bind the pages there is room for, and report the others.

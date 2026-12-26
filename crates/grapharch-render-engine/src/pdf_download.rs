@@ -20,13 +20,15 @@ pub fn link(href: &str, label: &str, class: &str) -> String {
 }
 
 pub async fn website_name(
-    plan: &super::model::Plan,
+    source: &grapharch_core::view::RevisionView,
+    project: &oxrdf::NamedNode,
+    target: &oxrdf::NamedNode,
     project_title: &str,
     software_version: Option<&str>,
 ) -> anyhow::Result<String> {
     use {grapharch_core::repository::forge::ForgeRepository, oxrdf::Term};
 
-    let repository = plan.source.optional(&plan.project, "repository").await?;
+    let repository = source.optional(project, "repository").await?;
     let stem = if let Some(repository) = repository {
         let Term::NamedNode(repository) = repository else {
             anyhow::bail!("project repository must be an IRI");
@@ -51,7 +53,7 @@ pub async fn website_name(
         !stem.is_empty(),
         "website cannot derive a PDF name"
     );
-    let declared = plan.source.optional(&plan.target, "releaseVersion").await?;
+    let declared = source.optional(target, "releaseVersion").await?;
     let version = match declared.as_ref() {
         Some(Term::Literal(version)) => Some(version.value()),
         Some(_) => anyhow::bail!("website releaseVersion must be a literal"),

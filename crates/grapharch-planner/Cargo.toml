@@ -1,6 +1,6 @@
 [package]
 name = "grapharch-planner"
-description = "The GraphArch Assemble and Resolve publication stages: revision validation and each target's scope, placement and plan"
+description = "The GraphArch Assemble and Resolve publication stages: revision validation, each target's scope, placement and plan, and the plan of everything a build publishes"
 readme = "README.md"
 include = ["/src/**", "/README.md"]
 version.workspace = true
@@ -17,8 +17,11 @@ oxigraph.workspace = true
 oxrdf.workspace = true
 anyhow.workspace = true
 futures.workspace = true
+tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+async-fs-io.workspace = true
 grapharch-collectors-rdf.workspace = true
+tempfile.workspace = true
 tokio.workspace = true

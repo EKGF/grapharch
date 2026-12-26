@@ -16,6 +16,7 @@ mod ontology_membership;
 mod ontology_provenance;
 mod ontology_specs;
 mod ontology_summary;
+mod outputs;
 mod overlay;
 mod overview;
 mod page_measure;

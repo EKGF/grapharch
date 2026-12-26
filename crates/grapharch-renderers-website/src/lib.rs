@@ -8,6 +8,7 @@ mod card_links;
 mod catalog;
 mod chapter_issues;
 mod chapters;
+pub mod companion_pdf;
 mod documentation_header;
 mod external_redirects;
 mod footer_additions;
