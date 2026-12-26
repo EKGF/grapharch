@@ -79,6 +79,10 @@ pub struct Catalog {
     owners:                        HashMap<NamedNode, NamedNode>,
     pub(super) fragment_anchors:   HashMap<String, String>,
     pub(super) sources:            HashMap<String, String>,
+    /// The generated pages that moved to another address, by the paths that
+    /// other generated pages link to.
+    // bounded: the website's pages.
+    pub(super) moved: HashMap<String, String>,
     pub(super) subjects:           HashMap<String, (String, String)>,
     pub(super) routes:             HashMap<String, String>,
     pub(super) tab_links: HashMap<String, Vec<super::tab_routes::Link>>,
@@ -168,6 +172,7 @@ impl Catalog {
             owners:             HashMap::new(),
             fragment_anchors:   HashMap::new(),
             sources:            HashMap::new(),
+            moved:              HashMap::new(),
             subjects:           HashMap::new(),
             routes:             HashMap::new(),
             tab_links:          HashMap::new(),
@@ -327,6 +332,7 @@ impl Catalog {
         );
         catalog.rails = super::page_rail::Rails::read(plan).await?;
         claimed_files::read(plan, &mut catalog).await?;
+        source_aliases::copies(plan, &mut catalog).await?;
         references::read(plan, &mut catalog).await?;
         repository_sections::read(plan, &mut catalog).await?;
         catalog.rustdoc = super::rustdoc::Index::read(plan, &catalog).await?;
@@ -363,6 +369,7 @@ impl Catalog {
             catalog.pages.get_mut(id.as_str()).unwrap().parent =
                 Some(matches[0].clone());
         }
+        catalog.adopt(plan).await?;
         for page in catalog.pages.values() {
             catalog.ancestors(&page.id)?;
         }
@@ -389,6 +396,37 @@ impl Catalog {
             );
         }
         Ok(catalog)
+    }
+
+    /// Give each page whose parent is not published the page at the address
+    /// of that parent, if there is one.
+    async fn adopt(&mut self, plan: &Plan) -> Result<()> {
+        let mut orphans = Vec::new(); // bounded: the website's pages.
+        for page in self.pages.values() {
+            let Some(parent) = &page.parent else { continue };
+            if self.pages.contains_key(parent.as_str()) {
+                continue;
+            }
+            ensure!(
+                plan.source.has_type(parent, "Page").await?,
+                "{}: the parent {parent} is not a page",
+                page.source
+            );
+            let route = plan.source.text(parent, "route").await?;
+            let adopted = self
+                .routes
+                .iter()
+                .find(|(own, _)| own.eq_ignore_ascii_case(&route))
+                .map(|(_, id)| self.pages[id].id.clone())
+                .filter(|adopted| *adopted != page.id);
+            orphans.push((page.id.clone(), adopted));
+        }
+        for (id, parent) in orphans {
+            if let Some(page) = self.pages.get_mut(id.as_str()) {
+                page.parent = parent;
+            }
+        }
+        Ok(())
     }
 
     async fn insert(&mut self, plan: &Plan, owner: NamedNode) -> Result<()> {
@@ -424,7 +462,26 @@ impl Catalog {
             "selected website content has no Page or TextAsset owner"
         );
         let source = plan.source.text(&owner, "sourcePath").await?;
-        let route = plan.source.text(&owner, "route").await?;
+        let moved = match plan.source.optional(&owner, "movedRoute").await? {
+            Some(Term::Literal(route)) => Some(route.value().to_owned()),
+            Some(_) => anyhow::bail!("movedRoute must be a literal"),
+            None => None,
+        };
+        let sources = if moved.is_some() {
+            &mut self.moved
+        } else {
+            &mut self.sources
+        };
+        ensure!(
+            sources
+                .insert(source.clone(), owner.as_str().into())
+                .is_none(),
+            "duplicate website source {source}"
+        );
+        let route = match moved {
+            Some(route) => route,
+            None => plan.source.text(&owner, "route").await?,
+        };
         let artifact = if asset {
             route.clone()
         } else {
@@ -443,12 +500,6 @@ impl Catalog {
                 ) &&
                 !(artifact == "robots.txt" && !asset),
             "website route collides with reserved artifact {artifact}"
-        );
-        ensure!(
-            self.sources
-                .insert(source.clone(), owner.as_str().into())
-                .is_none(),
-            "duplicate website source {source}"
         );
         ensure!(
             self.routes

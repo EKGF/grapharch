@@ -1,7 +1,7 @@
 //! One navigation entry: a page, an anchor on it, a URL, or a section.
 use {
     super::super::{
-        catalog::Catalog,
+        catalog::{Catalog, Page},
         site_link::{NAVIGATION_SCHEMES, SiteLink},
     },
     anyhow::{Result, ensure},
@@ -16,12 +16,54 @@ pub(super) struct Entry {
     pub(super) href:   Option<SiteLink>,
     pub(super) page:   Option<String>,
 }
+/// The page that an entry names, on this website.
+enum EntryPage<'a> {
+    Published(&'a Page),
+    /// Its file is a copy of this page.
+    Copy(&'a Page),
+    /// It has no address on this website, which a quality issue reports.
+    LeftOut,
+}
+
+impl<'a> EntryPage<'a> {
+    async fn find(
+        plan: &Plan,
+        catalog: &'a Catalog,
+        id: &NamedNode,
+    ) -> Result<Self> {
+        if let Some(page) = catalog.pages.get(id.as_str()) {
+            return Ok(Self::Published(page));
+        }
+        ensure!(
+            plan.source.has_type(id, "Page").await?,
+            "website owner not selected: {id}"
+        );
+        let path = plan.source.text(id, "sourcePath").await?;
+        Ok(catalog
+            .sources
+            .get(&path)
+            .and_then(|kept| catalog.pages.get(kept))
+            .map_or(Self::LeftOut, Self::Copy))
+    }
+}
+
+/// What an entry of a navigation shows.
+pub(super) enum Shown {
+    /// The entry as it is declared.
+    Declared(Entry),
+    /// An entry for a copy of the page it leads to. That page may have an
+    /// entry of its own.
+    Copy(Entry),
+    /// An entry without its page.
+    LeftOut(Entry),
+}
+
 impl Entry {
     pub(super) async fn read(
         plan: &Plan,
         catalog: &Catalog,
         id: &NamedNode,
-    ) -> Result<Self> {
+    ) -> Result<Shown> {
         let page = plan.source.optional(id, "page").await?;
         let url = plan.source.optional(id, "url").await?;
         ensure!(
@@ -30,8 +72,29 @@ impl Entry {
         );
         let anchor = optional_text(plan, id, "headingAnchor").await?;
         let explicit_label = label(plan, id).await?;
-        let (href, page, label) = if let Some(value) = page {
-            let page = catalog.page(node(&value)?)?;
+        let mut shown: fn(Self) -> Shown = Shown::Declared;
+        let found = match &page {
+            Some(value) => {
+                Some(EntryPage::find(plan, catalog, node(value)?).await?)
+            },
+            None => None,
+        };
+        let (href, page, label) = if let Some(EntryPage::LeftOut) = found {
+            shown = Shown::LeftOut;
+            let title = match (explicit_label, &page) {
+                (Some(title), _) => title,
+                (None, Some(value)) => {
+                    label(plan, node(value)?).await?.unwrap_or_default()
+                },
+                (None, None) => String::new(),
+            };
+            (None, None, title)
+        } else if let Some(EntryPage::Published(page) | EntryPage::Copy(page)) =
+            &found
+        {
+            if matches!(found, Some(EntryPage::Copy(_))) {
+                shown = Shown::Copy;
+            }
             ensure!(
                 !page.asset,
                 "navigation page must not be an asset"
@@ -101,7 +164,7 @@ impl Entry {
             })?,
             "navigation order",
         )?;
-        Ok(Self { label, parent, order, href, page })
+        Ok(shown(Self { label, parent, order, href, page }))
     }
 }
 pub(super) async fn label(

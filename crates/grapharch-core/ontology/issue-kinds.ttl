@@ -340,7 +340,7 @@ ga:MdxShownAsWritten a owl:NamedIndividual , ekg-data-quality:IssueKind ;
 
 ga:PageAddressClaimed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Page address claimed"@en ;
-    rdfs:comment "An MDX page has the same address as another page. The other page is published, the MDX page is not."@en ;
+    rdfs:comment "Two files are pages with the same website address, or with addresses that differ only in upper and lower case. One of them is published, the other is not. Or a file has the address of a page that GraphArch makes, which is then published at another address."@en ;
     skos:notation "page-address-claimed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
@@ -484,7 +484,7 @@ ga:RepositoryReadmeUnreadable a owl:NamedIndividual , ekg-data-quality:IssueKind
 
 ga:RouteAliasInvalid a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Former address not redirected"@en ;
-    rdfs:comment "A page declares a former address that cannot be an address of this website, for example because it is a full URL or leaves the website, or it declares too many. The page is published without that redirect."@en ;
+    rdfs:comment "A page declares a former address that cannot be an address of this website, for example because it is a full URL, leaves the website or belongs to another page, or it declares too many. The page is published without that redirect."@en ;
     skos:notation "route-alias-invalid" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 

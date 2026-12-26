@@ -3,6 +3,7 @@ use {
         discover::Inventory,
         quads::{quad, title_quad},
     },
+    crate::app::website::PageAddresses,
     anyhow::Result,
     grapharch_core::{
         Collector,
@@ -41,24 +42,8 @@ pub(super) async fn title(
     if let Some(name) = repository {
         return Ok(name.to_owned());
     }
-    let mut pages = dataset
-        .select(format!(
-            "SELECT ?title WHERE {{ {} }} LIMIT 1",
-            view.pattern(
-                &format!(
-                    "?page a {} ; {} \"\" ; <http://purl.org/dc/terms/title> \
-                     ?title",
-                    term("Page"),
-                    term("route")
-                ),
-                0
-            )
-        ))
-        .await?;
-    if let Some(row) = pages.next().await? &&
-        let Term::Literal(title) = &row["title"]
-    {
-        return Ok(title.value().to_owned());
+    if let Some(home) = PageAddresses::home(view).await? {
+        return grapharch_render_engine::page_title(view, &home).await;
     }
     Ok(inventory
         .root
@@ -206,10 +191,12 @@ pub(super) async fn home(
             )
         ))
         .await?;
+    let left_out = PageAddresses::left_out(&view).await?;
     let mut body = format!("# {title}\n\n"); // bounded: AUTHORED_MAX_PAGES pages.
     while let Some(row) = rows.next().await? {
         if let (Term::Literal(path), Term::Literal(title)) =
-            (&row["path"], &row["title"])
+            (&row["path"], &row["title"]) &&
+            !left_out.contains(path.value())
         {
             body.push_str(&format!(
                 "- [{}]({})\n",

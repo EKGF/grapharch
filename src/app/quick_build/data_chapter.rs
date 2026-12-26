@@ -82,7 +82,6 @@ impl DataSources {
             mkdocs: None,
             mdbook: None,
             python: false,
-            claimed: Vec::new(),
             left_out: None,
             ontology: None,
         })

@@ -150,12 +150,8 @@ impl SitePages<'_> {
             )
             .await?;
         let home = Self::home(view, &project_id).await?;
-        let mut discovered =
+        let discovered =
             discovery::discover(&content, view, &project_id).await?;
-        let claimed = grapharch_core::page::ClaimedAddress::take(
-            &content,
-            &mut discovered.files,
-        )?;
         // bounded: the discovery source budget, each source with at most one
         // provenance record.
         let files = SourceRoot::enclosing(self.source).await?;
@@ -175,9 +171,6 @@ impl SitePages<'_> {
             Arc::new(SiteNames::read(&content, &discovered.files).await?);
         if let Some(report) = names.report(&project_id) {
             work.push(Arc::new(report));
-        }
-        for claim in claimed {
-            work.push(Arc::new(claim.report(&project_id)));
         }
         for path in discovered.files {
             if self.skip == Some(path.as_path()) ||

@@ -1,14 +1,11 @@
 //! Normalized page hints for one Markdown source, independent of rendering.
-mod claimed;
 mod format;
+pub use format::PageFormat;
 use {
     anyhow::{Result, ensure},
+    oxrdf::NamedNode,
     serde::Deserialize,
     std::path::{Component, Path},
-};
-pub use {
-    claimed::{ClaimedAddress, ClaimedAddressReport},
-    format::PageFormat,
 };
 
 #[derive(Default, Deserialize)]
@@ -22,6 +19,18 @@ pub struct PageHints {
     pub nav_exclude: bool,
     #[serde(default)]
     pub noindex:     bool,
+}
+
+/// Whether GraphArch makes the page `id`, which then has an identity derived
+/// from what it is about. That of an authored page is derived from its file, or
+/// is one that the page states.
+pub fn is_generated(id: &NamedNode) -> bool {
+    id.as_str()
+        .strip_prefix("urn:grapharch:")
+        .is_some_and(|rest| {
+            rest.split_once(':')
+                .is_some_and(|(kind, _)| kind != "fragment")
+        })
 }
 
 pub fn source_path(root: &Path, path: &Path) -> Result<String> {

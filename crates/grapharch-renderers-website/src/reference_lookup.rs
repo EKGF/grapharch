@@ -6,6 +6,7 @@ use {
     },
     anyhow::Result,
     grapharch_core::{
+        page::is_generated,
         reference::{LookupPage, ReferenceLookup, RemoteImageAccess},
         remote_image::Delivery,
     },
@@ -33,15 +34,21 @@ impl PageLookup<'_> {
 
     fn target(&self, path: &str) -> Option<&Page> {
         let catalog = self.catalog;
+        // A generated page means the generated page of that path, and an
+        // authored one means the file.
+        let generated = is_generated(&self.page.id);
         catalog
-            .sources
+            .moved
             .get(path)
+            .filter(|_| generated)
+            .or_else(|| catalog.sources.get(path))
             .or_else(|| catalog.routes.get(path))
             .or_else(|| {
                 catalog
                     .routes
                     .get(&format!("{}/", path.trim_end_matches('/')))
             })
+            .or_else(|| catalog.moved.get(path))
             .and_then(|id| catalog.pages.get(id))
     }
 

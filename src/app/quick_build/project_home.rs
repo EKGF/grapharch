@@ -5,11 +5,12 @@
 //! becomes the Documentation chapter's landing page.
 use {
     super::quads::quad,
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, ensure},
     grapharch_core::{
         chapter::ChapterIri,
         dataset::{Dataset, Stage},
         namespace::term,
+        page::PageFormat,
         view::RevisionView,
         writer::GraphWriter,
     },
@@ -39,8 +40,7 @@ pub(super) struct ProjectHome {
 }
 
 impl ProjectHome {
-    /// Find the one authored page, other than a root README or index page,
-    /// that claims the website root.
+    /// Find the authored page in a folder that claims the website root.
     pub(super) async fn find(
         root: &Path,
         files: &[PathBuf],
@@ -51,23 +51,17 @@ impl ProjectHome {
             .filter(|path| grapharch_core::page::PageFormat::of(path).is_some())
         {
             let relative = grapharch_core::page::source_path(root, path)?;
-            if !relative.contains('/') {
-                continue;
-            }
             if Self::claims_root(path).await? {
-                homes.push(relative);
+                homes.push((PageFormat::of(path), relative));
             }
         }
-        let home = match homes.as_slice() {
-            [] => return Ok(None),
-            [home] => home.clone(),
-            several => {
-                bail!(
-                    "several pages claim the website root with `permalink: \
-                     /`: {}",
-                    several.join(", ")
-                )
-            },
+        // Of several, this one is published: see `PageAddresses`.
+        let Some((_, home)) = homes
+            .into_iter()
+            .min()
+            .filter(|(_, home)| home.contains('/'))
+        else {
+            return Ok(None);
         };
         let folder = home
             .rsplit_once('/')

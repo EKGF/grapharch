@@ -95,6 +95,7 @@ impl Chapters {
                     esc(self
                         .shortcuts
                         .route(&chapter.iri)
+                        .or(self.landings.get(&chapter.iri).map(String::as_str))
                         .unwrap_or(chapter.route.as_str())),
                     if active.as_ref() == Some(&chapter.iri) {
                         " aria-current=\"page\""
