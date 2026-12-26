@@ -146,8 +146,9 @@ pub struct CodePackage {
     pub published:         bool,
     pub rust_targets:      Vec<RustTarget>, /* bounded by the Cargo
                                              * target limit. */
-    /// The crates a Cargo package depends on, as its source names them.
-    pub rust_dependencies: std::collections::BTreeSet<String>, /* bounded: MAX_RUST_DEPENDENCIES. */
+    /// The crates a Cargo package depends on, as its source names them, each
+    /// with the documentation of the version it is built with.
+    pub rust_dependencies: std::collections::BTreeMap<String, Option<Url>>, /* bounded: MAX_RUST_DEPENDENCIES. */
     /// Whether the package gives consumers something to install; false for
     /// an npm manifest that only configures repository tooling.
     pub installable:       bool,

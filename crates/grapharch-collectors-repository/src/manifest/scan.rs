@@ -3,6 +3,7 @@
 use {
     super::{
         cargo::CargoManifest,
+        cargo_lock::CargoLock,
         go_mod,
         package_json::PackageJson,
         pyproject,
@@ -15,6 +16,8 @@ use {
 
 /// Largest manifest read.
 const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
+/// Largest `Cargo.lock` read, which names every crate of a large workspace.
+const MAX_LOCK_BYTES: u64 = 16 * 1024 * 1024;
 /// Most workspace members examined per workspace.
 const MAX_MEMBERS: usize = 1024;
 
@@ -29,7 +32,12 @@ impl Manifests {
         let mut packages = Vec::new(); // bounded: MAX_MEMBERS per ecosystem.
         if let Some(text) = read(root, "Cargo.toml").await? {
             let manifest = CargoManifest::parse(&text, "Cargo.toml")?;
-            packages.extend(manifest.package("Cargo.toml", None)?);
+            let lock = read_up_to(root, "Cargo.lock", MAX_LOCK_BYTES)
+                .await?
+                .map(|text| CargoLock::parse(&text))
+                .transpose()?
+                .unwrap_or_default();
+            packages.extend(manifest.package("Cargo.toml", None, &lock)?);
             if let Some(workspace) = &manifest.workspace {
                 for member in
                     members(root, &workspace.members, &workspace.exclude)
@@ -40,8 +48,11 @@ impl Manifests {
                         continue
                     };
                     packages.extend(
-                        CargoManifest::parse(&text, &path)?
-                            .package(&path, Some(workspace))?,
+                        CargoManifest::parse(&text, &path)?.package(
+                            &path,
+                            Some(workspace),
+                            &lock,
+                        )?,
                     );
                 }
             }
@@ -93,7 +104,11 @@ impl Manifests {
                 pyproject::package(root, &text, relative).await
             },
             Some("Cargo.toml") => {
-                CargoManifest::parse(&text, relative)?.package(relative, None)
+                CargoManifest::parse(&text, relative)?.package(
+                    relative,
+                    None,
+                    &CargoLock::default(),
+                )
             },
             _ => anyhow::bail!("{relative} is not a package manifest"),
         }
@@ -123,6 +138,16 @@ impl Manifests {
 
 /// The manifest at `relative`, or `None` when it does not exist.
 async fn read(root: &Path, relative: &str) -> Result<Option<String>> {
+    read_up_to(root, relative, MAX_MANIFEST_BYTES).await
+}
+
+/// The file at `relative` of at most `limit` bytes, or `None` when it does not
+/// exist.
+async fn read_up_to(
+    root: &Path,
+    relative: &str,
+    limit: u64,
+) -> Result<Option<String>> {
     let path = root.join(relative);
     let metadata = match async_fs_io::symlink_metadata(&path).await {
         Ok(metadata) => metadata,
@@ -135,11 +160,11 @@ async fn read(root: &Path, relative: &str) -> Result<Option<String>> {
         return Ok(None);
     }
     ensure!(
-        metadata.len() <= MAX_MANIFEST_BYTES,
-        "{relative} exceeds {MAX_MANIFEST_BYTES} bytes"
+        metadata.len() <= limit,
+        "{relative} exceeds {limit} bytes"
     );
     Ok(Some(
-        async_fs_io::read_string_bounded(&path, MAX_MANIFEST_BYTES as usize)
+        async_fs_io::read_string_bounded(&path, limit as usize)
             .await
             .with_context(|| format!("read {relative}"))?,
     ))
