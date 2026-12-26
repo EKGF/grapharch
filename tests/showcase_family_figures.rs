@@ -70,12 +70,12 @@ const IMAGE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height
 
 /// A repository with its project hints in `publication/`.
 fn repository(root: &Path) -> Result<()> {
-    repository_with_hints(root, "publication")
+    repository_with_hints(root, "publication", FIGURES)
 }
 
 /// A repository with its project hints in `hints`, and the image of its figure
 /// in another directory.
-fn repository_with_hints(root: &Path, hints: &str) -> Result<()> {
+fn repository_with_hints(root: &Path, hints: &str, figure: &str) -> Result<()> {
     std::fs::create_dir_all(root.join("publication/site/figures"))?;
     let hints = root.join(hints);
     std::fs::create_dir_all(&hints)?;
@@ -86,7 +86,7 @@ fn repository_with_hints(root: &Path, hints: &str) -> Result<()> {
     } else {
         hints
     };
-    std::fs::write(figures.join("figures.ttl"), FIGURES)?;
+    std::fs::write(figures.join("figures.ttl"), figure)?;
     std::fs::write(
         root.join("publication/site/figures/idea.svg"),
         IMAGE,
@@ -199,9 +199,26 @@ impl FigureBuild {
 
     /// As [`Self::run`], with the definitions in the directory `hints`.
     async fn with_hints(hints: &str, image: Option<&str>) -> Result<Self> {
+        Self::with(hints, FIGURES, image).await
+    }
+
+    /// As [`Self::run`], where the definitions name the image with `path`.
+    async fn with_path(path: &str, image: Option<&str>) -> Result<Self> {
+        let figures = FIGURES.replace(
+            "ga:sourcePath \"publication/site/figures/idea.svg\"",
+            &format!("ga:sourcePath \"{path}\""),
+        );
+        Self::with("publication", &figures, image).await
+    }
+
+    async fn with(
+        hints: &str,
+        figures: &str,
+        image: Option<&str>,
+    ) -> Result<Self> {
         let root = tempfile::tempdir()?;
         let source = root.path().join("source");
-        repository_with_hints(&source, hints)?;
+        repository_with_hints(&source, hints, figures)?;
         let file = source.join("publication/site/figures/idea.svg");
         match image {
             Some(image) => std::fs::write(&file, image)?,
@@ -319,5 +336,24 @@ async fn a_figure_without_a_usable_image_keeps_its_caption_and_the_site()
             build.messages
         );
     }
+    Ok(())
+}
+
+/// Before 0.3.38 the paths started at the definitions.
+#[tokio::test]
+async fn a_path_from_the_definitions_names_the_one_from_the_source_root()
+-> Result<()> {
+    let build =
+        FigureBuild::with_path("site/figures/idea.svg", Some(IMAGE)).await?;
+    let expected = "ga:sourcePath \"publication/site/figures/idea.svg\"";
+    assert!(
+        build.messages.lines().any(|issue| {
+            issue.starts_with("error: image-unresolved") &&
+                issue.contains("image site/figures/idea.svg") &&
+                issue.contains(expected)
+        }),
+        "{}",
+        build.messages
+    );
     Ok(())
 }
