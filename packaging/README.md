@@ -220,7 +220,9 @@ annotation "The job was not acquired by Runner of type hosted even after multipl
 attempts". The `Retry release runner acquisition` workflow then re-runs the failed
 jobs of that `Automatic release` attempt, up to attempt 4, only when every
 unsuccessful job is such an unstarted job carrying that annotation. Any job that
-started or failed otherwise stops automatic retries.
+started or failed otherwise stops automatic retries. It does the same for
+`Rust CI` of a push to `main`, because no release follows without it, but only
+while that commit is still the newest on `main`.
 
 Resume a partially published release with GitHub's **re-run failed jobs** action,
 so the successful release build artifacts and original producer identity remain
