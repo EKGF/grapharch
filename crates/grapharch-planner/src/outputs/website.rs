@@ -20,8 +20,8 @@ use {
     std::collections::HashSet,
 };
 
-/// The node whose `ga:route` says where the PDF of the website `target` is
-/// published.
+/// The node that says where the PDF of the website `target` is published: at
+/// its `ga:route`, or at its `ga:movedRoute` when something else is there.
 pub fn companion_pdf(target: &NamedNode) -> NamedNode {
     identity("website-pdf", &[target.as_str()])
 }
@@ -109,12 +109,21 @@ impl WebsiteOutputs<'_> {
         }
         let pdf = companion_pdf(self.target);
         let route = self.view.text(&pdf, "route").await?;
-        Ok(Some(PlannedOutput::new(
+        let output = PlannedOutput::new(
             OutputKind::Pdf,
             self.directory.within(&route)?,
             Some(self.project.clone()),
             OutputOrigin::Inferred { evidence: self.target.clone() },
-        )))
+        );
+        Ok(Some(
+            match self.view.optional(&pdf, "movedRoute").await? {
+                Some(Term::Literal(moved)) => {
+                    output.moved_to(self.directory.within(moved.value())?)
+                },
+                Some(_) => bail!("{pdf} ga:movedRoute must be a literal"),
+                None => output,
+            },
+        ))
     }
 
     async fn groups(&self) -> Result<Groups> {

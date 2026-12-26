@@ -254,6 +254,24 @@ fn definitions_add_declared_specifications() -> Result<()> {
     Ok(())
 }
 
+/// One of two files with an address is published, and a page that GraphArch
+/// makes moves away from a file. Neither moves an output.
+#[test]
+fn pages_with_the_same_address_leave_the_plan_as_it_is() -> Result<()> {
+    let plan = Repository::fixture("ontologies", &[
+        ("index.md", "# Harbour website\n"),
+        ("data/index.md", "# Written data\n"),
+        ("data/ontologies/index.md", "# Written models\n"),
+    ])?
+    .committed()?
+    .build()?;
+    assert!(
+        plan.contains_key("site/spec/harbour/"),
+        "{plan:?}"
+    );
+    Ok(())
+}
+
 #[test]
 fn an_imported_site_is_one_website() -> Result<()> {
     let mkdocs = Repository::new(&[
