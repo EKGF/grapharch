@@ -9,6 +9,7 @@ import re
 
 RULES = {
     'job': 'the random identifiers of build jobs and sessions, and the names made from them',
+    'temporary': 'the name of a temporary directory that a graph gives as the place of an output',
     'attempt': 'the random identifiers of collection attempts and of the named graphs that hold '
                'their data (graphs only)',
     'observed': 'the time at which a remote image was fetched or a repository profile was checked '
@@ -25,9 +26,11 @@ JOB = re.compile(rb'^(?:job|session): (' + UUID.encode() + rb')$', re.M)
 JOB_NAME = re.compile(rb'(urn:grapharch:(?:diagnostic-fragment|diagnostics|publication|quality|'
                       rb'quality-report|quality-result):)' + UUID.encode())
 HASHED = re.compile(rb'(urn:grapharch:[a-z0-9:-]*?:)[0-9a-f]{64}')
+TEMPORARY = re.compile(rb'(#artifactDirectory> <file://[^>]*/)\.tmp[A-Za-z0-9]{6}(?=/)')
 COPIED = re.compile(rb'(<urn:grapharch:published-artifact(?:-chunk)?:[^>]*> '
                     rb'<https://ekgf\.org/ontology/grapharch#'
                     rb'(?:base64|contentDigest|contentSize)>) "[^"]*"')
+COPY = re.compile(rb'("published-artifact-v\d+:[^":]*:)[0-9a-f]{64}(?=")')
 CREDIT = (
     re.compile(rb'(<a href="https://ekgf\.org/grapharch/") title="[^"]*">GraphArch [^<]*</a>'),
     re.compile(rb'<span class="generator-build"[^>]*></span>'),
@@ -85,7 +88,11 @@ class Normaliser:
         content, names = JOB_NAME.subn(rb'\1(job)', content)
         if names:
             used.add('job')
-        if not any(name in content for name, _ in self.generator) and b'generator-build' not in content:
+        content, names = TEMPORARY.subn(rb'\1(temporary)', content)
+        if names:
+            used.add('temporary')
+        if b'generator-build' not in content and \
+                not any(name in content for name, _ in self.generator):
             return content, used
         original = content
         for credit in CREDIT:
@@ -101,4 +108,5 @@ class Normaliser:
 
 
 def without_derived(content):
-    return HASHED.sub(rb'\1(derived)', COPIED.sub(rb'\1 "(copy)"', content))
+    content = COPY.sub(rb'\1(copy)', COPIED.sub(rb'\1 "(copy)"', content))
+    return HASHED.sub(rb'\1(derived)', content)

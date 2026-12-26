@@ -52,7 +52,8 @@ def environment(extra, cache):
     """This process's environment without what makes a build differ: the CI
     run, GraphArch settings and the cache of the user."""
     kept = {name: value for name, value in os.environ.items()
-            if name == 'GITHUB_TOKEN' or not name.startswith(('GITHUB_', 'GRAPHARCH_', 'RUNNER_'))}
+            if name.startswith(('GITHUB_TOKEN', 'GRAPHARCH_TYPST_')) or
+            not name.startswith(('GITHUB_', 'GRAPHARCH_', 'RUNNER_'))}
     kept.pop('CI', None)
     return {**kept, 'NO_COLOR': '1', 'GRAPHARCH_CACHE_DIR': str(cache),
             'RUST_LOG': f'error,{STAGE_CLOCK}=debug', **extra}

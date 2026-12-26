@@ -123,6 +123,16 @@ class Trees(unittest.TestCase):
                          {'http://purl.org/dc/terms/title': (1, 1)})
         self.assertEqual(list((self.root / 'scratch').iterdir()), [])
 
+    def test_a_published_copy_of_a_graph_is_not_a_change_of_its_own(self):
+        def copy(name, digit):
+            artifact = f'<urn:grapharch:published-artifact:{"7" * 64}>'
+            return (f'{artifact} <{GA}contentDigest> "{digit * 64}" <urn:x:g> .\n'
+                    f'<urn:x:a> <{GA}revision> "published-artifact-v2:a/b.nq:{digit * 64}" <urn:x:g> .\n'
+                    f'<urn:x:b> <{GA}artifactDirectory> <file:///tmp/.tmp{name}/x/> <urn:x:g> .\n')
+        result = self.compare({'g.nq': copy('aB3dE6', '1')}, {'g.nq': copy('Zz9yX8', '2')})
+        self.assertEqual((result.changed, result.derived), ([], ['g.nq']))
+        self.assertIn('temporary', result.normalised)
+
     def test_a_statement_that_moves_to_another_contribution_is_seen(self):
         def two(first, second):
             return (graph(ATTEMPTS[0], 'a', title=first) +
