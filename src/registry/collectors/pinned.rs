@@ -1,15 +1,15 @@
 //! Configured collector uses over one pinned Git content tree. Uses are read
 //! from a definitions-only view, so collected content cannot register further
 //! collectors or change their settings.
-pub use grapharch_core::COLLECTOR_USES;
 use {
-    super::{
+    anyhow::{Context, Result, bail, ensure},
+    grapharch_collectors_git::{
         HtmlPreambleFile,
         git::{GitCodeFile, GitMarkdownFile, RepositoryScan},
     },
-    anyhow::{Context, Result, bail, ensure},
     grapharch_core::{
         Collector,
+        CollectorUse,
         collect_all,
         collector_kind::CollectorKind,
         family_limits::AUTHORED_ASSETS,
@@ -30,12 +30,12 @@ pub async fn collect(
     writer: &GraphWriter,
     concurrency: usize,
 ) -> Result<()> {
-    let uses = Uses::read(definitions, project).await?;
+    let uses = CollectorUse::configured(definitions, project).await?;
     let mut work = Vec::<Arc<dyn Collector>>::new(); // bounded: 64 uses and 256 images.
     let mut fragments = HashSet::new(); // bounded: one fragment per use.
     let mut images = HashSet::new(); // bounded: AUTHORED_ASSETS sources.
-    for processor in &uses.0 {
-        let configured = Use { view: definitions, processor };
+    for CollectorUse { processor, kind } in &uses {
+        let configured = Use { view: definitions, processor, kind: *kind };
         work.extend(
             configured
                 .collectors(tree, project, &mut fragments, &mut images)
@@ -48,31 +48,10 @@ pub async fn collect(
     collect_all(work, writer, concurrency).await
 }
 
-/// The project's collector uses in IRI order, independent of source order.
-struct Uses(Vec<NamedNode>);
-
-impl Uses {
-    async fn read(view: &RevisionView, project: &NamedNode) -> Result<Self> {
-        let mut rows = view.objects(project, "collector").await?;
-        let mut uses = Vec::new();
-        while let Some(row) = rows.next().await? {
-            ensure!(
-                uses.len() < COLLECTOR_USES,
-                "{project} exceeds the {COLLECTOR_USES}-collector budget"
-            );
-            let Term::NamedNode(processor) = &row["value"] else {
-                bail!("{project} ga:collector must identify an IRI")
-            };
-            uses.push(processor.clone());
-        }
-        uses.sort();
-        Ok(Self(uses))
-    }
-}
-
 struct Use<'a> {
     view:      &'a RevisionView,
     processor: &'a NamedNode,
+    kind:      CollectorKind,
 }
 
 impl Use<'_> {
@@ -83,20 +62,13 @@ impl Use<'_> {
         fragments: &mut HashSet<NamedNode>,
         images: &mut HashSet<String>,
     ) -> Result<Vec<Arc<dyn Collector>>> {
-        ensure!(
-            self.view.has_type(self.processor, "CollectorUse").await?,
-            "collector must be typed ga:CollectorUse"
-        );
-        let kind = CollectorKind::from_node(
-            &self.view.node(self.processor, "collectorType").await?,
-        )?;
         let blob = tree
             .blob(Path::new(
                 &self.view.text(self.processor, "sourcePath").await?,
             ))
             .await?;
         let processor = self.processor.as_str();
-        Ok(match kind {
+        Ok(match self.kind {
             CollectorKind::Image => {
                 vec![blob.image_collector(
                     processor,
@@ -128,7 +100,7 @@ impl Use<'_> {
                 )?)]
             },
             CollectorKind::MarkdownFile | CollectorKind::MarkdownPage => {
-                let page = kind == CollectorKind::MarkdownPage;
+                let page = self.kind == CollectorKind::MarkdownPage;
                 let mut markdown = GitMarkdownFile::new(
                     blob,
                     processor,
@@ -157,8 +129,9 @@ impl Use<'_> {
             },
             _ => {
                 bail!(
-                    "collectorType {kind:?} is not supported over a pinned \
-                     Git tree"
+                    "collectorType {:?} is not supported over a pinned Git \
+                     tree",
+                    self.kind
                 )
             },
         })

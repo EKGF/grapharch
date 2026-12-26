@@ -11,9 +11,10 @@ mod github;
 mod orcid;
 
 use {
-    anyhow::{Result, bail, ensure},
+    anyhow::{Result, ensure},
     grapharch_core::{
         Collector,
+        CollectorUse,
         collect_all,
         collector_kind::CollectorKind,
         dataset::Dataset,
@@ -55,21 +56,10 @@ pub async fn collectors(
         dataset.clone(),
         dataset.snapshot_for(project).await?,
     );
-    let mut uses = view.objects(&NamedNode::new(project)?, "collector").await?;
-    let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: 32 uses, each capped below.
-    let mut count = 0;
-    while let Some(row) = uses.next().await? {
-        count += 1;
-        ensure!(
-            count <= 32,
-            "configured sources exceed 32-source budget"
-        );
-        let Term::NamedNode(processor) = &row["value"] else {
-            bail!("configured collector must be an IRI")
-        };
-        let kind = CollectorKind::from_node(
-            &view.node(processor, "collectorType").await?,
-        )?;
+    let uses =
+        CollectorUse::configured(&view, &NamedNode::new(project)?).await?;
+    let mut work: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: COLLECTOR_USES, each capped below.
+    for CollectorUse { processor, kind } in &uses {
         if !kind.reads_collected_people() {
             continue;
         }
