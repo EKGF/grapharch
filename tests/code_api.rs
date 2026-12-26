@@ -45,8 +45,8 @@ components:
     Pet: {type: object, properties: {name: {type: string}}}
 "##;
     let content = if filename.ends_with(".json") {
-        serde_json::to_string(&grapharch_core::yaml::from_str::<
-            grapharch_core::yaml::Value,
+        serde_json::to_string(&grapharch_yaml::from_str::<
+            grapharch_yaml::Value,
         >(yaml)?)?
     } else {
         yaml.to_owned()

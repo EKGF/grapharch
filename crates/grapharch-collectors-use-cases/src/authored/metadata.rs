@@ -81,7 +81,7 @@ impl Metadata {
             .split_once("\n---\n")
             .context("unterminated use-case frontmatter")?;
         Ok((
-            Self::checked(grapharch_core::yaml::from_str(frontmatter)?, id)?,
+            Self::checked(grapharch_yaml::from_str(frontmatter)?, id)?,
             revision.to_string(),
         ))
     }

@@ -2674,6 +2674,7 @@ dependencies = [
  "grapharch-renderers-rdf",
  "grapharch-renderers-specification",
  "grapharch-renderers-website",
+ "grapharch-yaml",
  "hayro 0.10.0",
  "hayro-syntax 0.10.0",
  "hex",
@@ -2748,6 +2749,7 @@ dependencies = [
  "flume",
  "grapharch-collector-support",
  "grapharch-core",
+ "grapharch-yaml",
  "hex",
  "oxrdf",
  "quote",
@@ -2838,6 +2840,7 @@ dependencies = [
  "grapharch-collector-support",
  "grapharch-collectors-image",
  "grapharch-core",
+ "grapharch-yaml",
  "hex",
  "oxrdf",
  "pulldown-cmark",
@@ -2914,6 +2917,7 @@ dependencies = [
  "gix",
  "globset",
  "grapharch-core",
+ "grapharch-yaml",
  "hex",
  "ignore",
  "image",
@@ -2946,6 +2950,7 @@ dependencies = [
  "async-trait",
  "grapharch-collector-support",
  "grapharch-core",
+ "grapharch-yaml",
  "hex",
  "oxrdf",
  "serde",
@@ -2987,7 +2992,6 @@ dependencies = [
  "hex",
  "ignore",
  "image",
- "indexmap",
  "inference-engine",
  "iri-namespace",
  "iri-rfc3987",
@@ -3017,7 +3021,6 @@ dependencies = [
  "scraper",
  "semver",
  "serde",
- "serde-saphyr",
  "serde_json",
  "sha2 0.11.3",
  "syn 3.0.10",
@@ -3071,6 +3074,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "grapharch-core",
+ "grapharch-yaml",
  "oxrdf",
  "serde",
 ]
@@ -3110,6 +3114,7 @@ dependencies = [
  "grapharch-collectors-markdown",
  "grapharch-core",
  "grapharch-documentor-support",
+ "grapharch-yaml",
  "hex",
  "oxigraph",
  "oxrdf",
@@ -3197,6 +3202,7 @@ dependencies = [
  "comemo",
  "grapharch-core",
  "grapharch-renderers-class-diagram",
+ "grapharch-yaml",
  "hex",
  "image",
  "jiff",
@@ -3231,6 +3237,7 @@ dependencies = [
  "grapharch-renderers-class-diagram",
  "grapharch-renderers-pdf",
  "grapharch-renderers-specification",
+ "grapharch-yaml",
  "hex",
  "oxrdf",
  "pulldown-cmark",
@@ -3305,6 +3312,7 @@ dependencies = [
  "async-fs-io",
  "grapharch-core",
  "grapharch-render-engine",
+ "grapharch-yaml",
  "uuid",
 ]
 
@@ -3353,6 +3361,15 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "grapharch-yaml"
+version = "0.3.33"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde-saphyr",
 ]
 
 [[package]]

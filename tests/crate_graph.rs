@@ -1,5 +1,6 @@
 //! The stage fence, as documented in the architecture's code layout, is the
-//! dependency graph of the workspace crates: `grapharch-core` depends on no
+//! dependency graph of the workspace crates: a foundation crate depends on no
+//! other crate and every crate may use it; `grapharch-core` depends on no
 //! stage; the preview server depends only on core and no stage depends on
 //! it; the planner, support crates and suites depend only on core, their
 //! kind's support crate and the suites listed here; the `grapharch` app
@@ -103,6 +104,7 @@ struct Dependency {
 /// A workspace crate's place in the stage layout.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
+    Foundation,
     Core,
     Planner,
     Preview,
@@ -114,6 +116,7 @@ enum Place {
 impl Place {
     fn of(name: &str) -> Result<Self> {
         Ok(match name {
+            "grapharch-yaml" => Self::Foundation,
             "grapharch-core" => Self::Core,
             "grapharch-planner" => Self::Planner,
             "grapharch-preview" => Self::Preview,
@@ -143,12 +146,20 @@ impl Place {
     }
 
     fn may_depend(self, from: &str, to: &str) -> bool {
+        if Self::of(to).is_ok_and(|place| place == Self::Foundation) {
+            return self != Self::Foundation;
+        }
+        if self == Self::Foundation {
+            return false;
+        }
         if to == "grapharch-core" || self == Self::App {
             return true;
         }
         let declared = SUITE_EDGES.contains(&(from, to));
         match self {
-            Self::Core | Self::Planner | Self::Preview => false,
+            Self::Foundation | Self::Core | Self::Planner | Self::Preview => {
+                false
+            },
             Self::Support(_) => declared,
             Self::Suite(kind) => {
                 declared ||
@@ -202,7 +213,7 @@ fn crate_dependencies_follow_the_stage_fence() -> Result<()> {
                 ));
             }
         }
-        if place != Place::Core {
+        if !matches!(place, Place::Foundation | Place::Core) {
             ensure!(
                 package
                     .dependencies

@@ -1,7 +1,7 @@
 use {
     super::{extensions, warning::ImportWarning, yaml_tags::Untagged},
     anyhow::{Result, ensure},
-    grapharch_core::yaml::{Mapping, Value},
+    grapharch_yaml::{Mapping, Value},
     std::collections::BTreeSet,
 };
 
@@ -29,8 +29,8 @@ impl Config {
         );
         reject_aliases(body)?;
         let Untagged { body, warnings: tag_warnings } = Untagged::read(body);
-        let value: Value = grapharch_core::yaml::from_str(&body)?;
-        if let Some(tag) = grapharch_core::yaml::first_local_tag(&body) {
+        let value: Value = grapharch_yaml::from_str(&body)?;
+        if let Some(tag) = grapharch_yaml::first_local_tag(&body) {
             anyhow::bail!(
                 "MkDocs YAML tag {tag} remained after tag reading; tags are \
                  not executed"

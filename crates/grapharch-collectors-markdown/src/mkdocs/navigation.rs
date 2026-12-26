@@ -5,8 +5,8 @@ use {
         dataset::identity,
         namespace::term,
         writer::ContributionStream,
-        yaml::Value,
     },
+    grapharch_yaml::Value,
     oxrdf::NamedNode,
     std::path::{Component, Path},
 };

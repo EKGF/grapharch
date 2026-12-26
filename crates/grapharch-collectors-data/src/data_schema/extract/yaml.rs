@@ -3,7 +3,7 @@
 use {
     super::super::model::Schema,
     anyhow::{Context, Result},
-    grapharch_core::yaml::{Mapping, Value},
+    grapharch_yaml::{Mapping, Value},
 };
 
 fn text_keys(mapping: Option<&Value>) -> Vec<String> {
@@ -24,7 +24,7 @@ fn get<'a>(mapping: &'a Mapping, key: &str) -> Option<&'a Value> {
 /// `components.schemas` (OpenAPI 3) or `definitions` (Swagger 2), with
 /// their properties; nothing for a document that is neither.
 pub(crate) fn openapi(text: &str) -> Result<Schema> {
-    let root: Value = grapharch_core::yaml::from_str(text)
+    let root: Value = grapharch_yaml::from_str(text)
         .context("OpenAPI document is not valid YAML or JSON")?;
     let mut schema = Schema::default();
     let Some(root) = root.as_mapping() else {
@@ -51,7 +51,7 @@ pub(crate) fn openapi(text: &str) -> Result<Schema> {
 
 /// The `models` of a dbt properties file, with their documented columns.
 pub(crate) fn dbt(text: &str) -> Result<Schema> {
-    let root: Value = grapharch_core::yaml::from_str(text)
+    let root: Value = grapharch_yaml::from_str(text)
         .context("dbt properties file is not valid YAML")?;
     let mut schema = Schema::default();
     let models = root

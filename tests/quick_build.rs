@@ -474,7 +474,7 @@ async fn offline_repository_retains_typst_images_and_untracked_pdf_downloads()
     assert!(graph.contains("figures/labels.typ"));
     assert!(graph.contains("sources sha256:"));
     let manifest: grapharch_render_engine::PublicationManifest =
-        grapharch_core::yaml::from_str(
+        grapharch_yaml::from_str(
             &tokio::fs::read_to_string(site.join("manifest.yaml")).await?,
         )?;
     async_fs_io::remove_dir_all(&checkout).await?;

@@ -268,7 +268,7 @@ async fn architecture_decisions_have_one_documentation_sidebar_group()
         "ADR 0003: Network"
     ]);
     let manifest: grapharch_render_engine::PublicationManifest =
-        grapharch_core::yaml::from_str(
+        grapharch_yaml::from_str(
             &tokio::fs::read_to_string(site.join("manifest.yaml")).await?,
         )?;
     let restored = grapharch_core::dataset::Dataset::memory()?;

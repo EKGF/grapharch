@@ -85,9 +85,9 @@ impl RdfRoutes {
             )
             .await?;
             let manifest: PublicationManifest =
-                grapharch_core::yaml::from_slice(&bytes).with_context(
-                    || format!("RDF target manifest {}", path.display()),
-                )?;
+                grapharch_yaml::from_slice(&bytes).with_context(|| {
+                    format!("RDF target manifest {}", path.display())
+                })?;
             let rdf = manifest.rdf.with_context(|| {
                 format!("{} records no RDF publication", path.display())
             })?;

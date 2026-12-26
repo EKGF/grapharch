@@ -114,7 +114,7 @@ impl ProjectHome {
             return Ok(false)
         };
         let frontmatter: Frontmatter =
-            grapharch_core::yaml::from_str(&rest[..end]).unwrap_or_default();
+            grapharch_yaml::from_str(&rest[..end]).unwrap_or_default();
         Ok(frontmatter
             .permalink
             .is_some_and(|permalink| permalink.trim_matches('/').is_empty()))
