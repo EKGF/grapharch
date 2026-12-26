@@ -2,6 +2,7 @@
 use {
     crate::model::PublicationManifest,
     anyhow::{Result, ensure},
+    grapharch_core::issue_listing::IssueListing,
     std::path::PathBuf,
 };
 
@@ -65,32 +66,21 @@ impl Publication {
         report.is_file().then_some(report)
     }
 
-    /// Report every issue, print the one-line summary with the report path,
+    /// Print the issues as `listing` says and the total with the report path,
     /// and fail when the build policy says the issues fail the build. Call it
     /// after all output is written.
-    pub fn conclude(&self) -> Result<()> { self.conclude_with(&[]) }
-
-    /// [`Self::conclude`], counting the issues of publications built beside
-    /// this one, such as a website's specifications.
-    pub fn conclude_with(
-        &self,
-        beside: &[grapharch_core::diagnostics::Diagnostic],
-    ) -> Result<()> {
-        for issue in beside {
-            eprintln!("{issue}");
-        }
-        let verdict = self
-            .manifest
-            .policy
-            .verdict(self.manifest.diagnostics.iter().chain(beside));
-        for issue in &self.manifest.diagnostics {
-            eprintln!("{issue}");
-        }
+    pub fn conclude(&self, listing: IssueListing) -> Result<()> {
+        let policy = self.manifest.policy;
+        let issues = &self.manifest.diagnostics;
+        let listed = listing.of(issues, policy.threshold());
+        let verdict = policy.verdict(issues);
+        eprint!("{listed}");
         eprintln!(
-            "{}",
-            verdict.summary(self.quality_report().as_deref())
+            "{}{}",
+            verdict.summary(self.quality_report().as_deref()),
+            listed.hint()
         );
-        verdict.ensure_passed()
+        listed.ensure_passed(verdict)
     }
 }
 

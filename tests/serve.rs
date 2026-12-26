@@ -417,6 +417,87 @@ async fn the_site_of_the_last_run_is_served_at_once() -> Result<()> {
     Ok(())
 }
 
+/// Ctrl-C during a build leaves nothing of it.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_interrupted_build_leaves_no_files() -> Result<()> {
+    let sources = tempfile::tempdir()?;
+    write(sources.path(), "README.md", "# Harbour\n");
+    let mut serving = Serving::building(sources).await?;
+    serving.interrupt().await?;
+    let own = serving.sources.path().join(".grapharch/output/.preview");
+    for entry in std::fs::read_dir(own)? {
+        let name = entry?.file_name().into_string().unwrap();
+        assert!(!name.starts_with("build-"), "{name}");
+    }
+    Ok(())
+}
+
+/// What `grapharch serve` says on standard error, up to a total.
+#[cfg(unix)]
+async fn until_total(
+    said: &mut Lines<BufReader<tokio::process::ChildStderr>>,
+) -> Result<Vec<String>> {
+    let mut lines = Vec::new();
+    timeout(PATIENCE, async {
+        while let Some(line) = said.next_line().await? {
+            let total = line.contains("uality issue");
+            lines.push(line);
+            if total {
+                return Ok(lines);
+            }
+        }
+        anyhow::bail!("no total: {lines:?}")
+    })
+    .await?
+}
+
+/// The total names the report where it is, which is there by then. After a
+/// change only the difference is listed.
+#[cfg(unix)]
+#[tokio::test]
+async fn issues_are_listed_once_and_then_what_changed() -> Result<()> {
+    let sources = tempfile::tempdir()?;
+    let page = |links: &str| {
+        write(
+            sources.path(),
+            "README.md",
+            &format!("# Harbour\n\n{links}\n"),
+        );
+    };
+    page("[Quay](quay.md) and [crane](crane.md)");
+    let mut child = Serving::command(sources.path())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut said =
+        BufReader::new(child.stderr.take().context("piped")?).lines();
+    let first = until_total(&mut said).await?.join("\n");
+    assert!(
+        first.contains("quay.md") && first.contains("crane.md"),
+        "{first}"
+    );
+    let (_, report) = first.split_once("; see ").context("a report")?;
+    assert_eq!(
+        Path::new(report),
+        sources
+            .path()
+            .canonicalize()?
+            .join(".grapharch/output/site/quality-issues.html")
+    );
+    assert!(Path::new(report).is_file(), "{report}");
+
+    page("[Quay](quay.md) and [buoy](buoy.md)");
+    let second = until_total(&mut said).await?.join("\n");
+    let (new, solved) = second.split_once("Solved:").context("solved")?;
+    assert!(
+        new.starts_with("New:") && new.contains("buoy.md"),
+        "{second}"
+    );
+    assert!(solved.contains("crane.md"), "{second}");
+    assert!(!second.contains("quay.md"), "{second}");
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_second_process_is_told_where_the_first_one_serves() -> Result<()> {
     let serving = Serving::start().await?;

@@ -36,16 +36,30 @@ pub enum Pdfs {
     Deferred,
 }
 
+/// A complete build that is not published yet.
+pub struct CompleteBuild<R> {
+    /// The canonical path of the directory of its home page.
+    pub home:   PathBuf,
+    /// What to say about it once it is published.
+    pub report: R,
+}
+
 /// Builds the website that a preview shows.
 pub trait SiteBuilder {
-    /// Build the complete site beneath `output`, a new directory, and return
-    /// the canonical path of the directory of its home page. Builds run one at
-    /// a time, on the task that runs the preview.
+    /// What the builder reports about a build.
+    type Report;
+
+    /// Build the complete site beneath `output`, a new directory. Builds run
+    /// one at a time, on the task that runs the preview.
     fn build(
         &self,
         output: &Path,
         pdfs: Pdfs,
-    ) -> impl Future<Output = Result<PathBuf>>;
+    ) -> impl Future<Output = Result<CompleteBuild<Self::Report>>>;
+
+    /// The files of the build that gave `report` are in the output directory
+    /// now.
+    fn published(&self, report: Self::Report);
 }
 
 /// How a preview is served.
@@ -106,7 +120,7 @@ impl<B: SiteBuilder> Preview<B> {
             compiled: false,
             number: 0,
         };
-        tokio::select! {
+        let result = tokio::select! {
             result = builds.run(&url, pdfs) => {
                 // The builds have ended, which ends the server once the open
                 // pages have heard why. A page that keeps its connection
@@ -119,7 +133,9 @@ impl<B: SiteBuilder> Preview<B> {
             result = tokio::signal::ctrl_c() => {
                 result.context("wait for Ctrl-C")
             },
-        }
+        };
+        self.output.discard_builds().await?;
+        result
     }
 }
 
@@ -232,14 +248,16 @@ impl<B: SiteBuilder> Builds<'_, B> {
     async fn generation(&mut self, pdfs: Pdfs) -> Result<Arc<Generation>> {
         let output = &self.preview.output;
         let stage = output.stage().await?;
-        let home = match self.preview.builder.build(stage.path(), pdfs).await {
-            Ok(home) => home,
+        let builder = &self.preview.builder;
+        let build = match builder.build(stage.path(), pdfs).await {
+            Ok(build) => build,
             Err(error) => {
                 stage.discard().await;
                 return Err(error);
             },
         };
-        let site = output.publish(stage, &home).await?;
+        let site = output.publish(stage, &build.home).await?;
+        builder.published(build.report);
         // The pages of a build with its PDFs are those already shown, so the
         // open ones need no reload.
         if pdfs == Pdfs::Deferred {
@@ -277,10 +295,14 @@ mod tests {
     struct FailsWhenSeen(Arc<Notify>);
 
     impl SiteBuilder for FailsWhenSeen {
-        async fn build(&self, _: &Path, _: Pdfs) -> Result<PathBuf> {
+        type Report = ();
+
+        async fn build(&self, _: &Path, _: Pdfs) -> Result<CompleteBuild<()>> {
             self.0.notified().await;
             anyhow::bail!("no berth is free")
         }
+
+        fn published(&self, _: ()) {}
     }
 
     #[tokio::test]

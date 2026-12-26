@@ -9,7 +9,8 @@
 //! observed in, and the fragment that renders it.
 use {
     crate::{
-        diagnostics::{Diagnostic, Severity, SourceLocation},
+        diagnostics::{Diagnostic, Severity, SourceLocation, UnlistedIssues},
+        issue_budget::NOT_LISTED,
         issue_kind::IssueKind,
         namespace::{RDF_TYPE, dqv, prov, shacl, term},
         view::RevisionView,
@@ -21,6 +22,9 @@ use {
 const POSITIVE_INTEGER: &str =
     "http://www.w3.org/2001/XMLSchema#positiveInteger";
 const BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+
+/// Leads from a summary to the count of the issues of one kind.
+const UNLISTED: &str = "unlistedIssues";
 
 /// One issue as a SHACL validation result.
 pub struct QualityResult<'a> {
@@ -138,6 +142,76 @@ impl<'a> QualityResult<'a> {
         Ok(facts)
     }
 
+    /// How many issues of each kind the result stands for, each count a
+    /// resource of its own.
+    fn unlisted(&self, graph: &GraphName) -> Result<Vec<Quad>> {
+        let mut quads = Vec::new(); // bounded: the kinds a shortlist counts.
+        for (index, kind) in self.issue.unlisted.iter().enumerate() {
+            let count = NamedNode::new(format!(
+                "{}:unlisted:{index}",
+                self.id.as_str()
+            ))?;
+            let mut put = |subject: &NamedNode, predicate, object: Term| {
+                quads.push(Quad::new(
+                    subject.clone(),
+                    predicate,
+                    object,
+                    graph.clone(),
+                ));
+            };
+            put(self.id(), term(UNLISTED), count.clone().into());
+            put(
+                &count,
+                NamedNode::new_unchecked(RDF_TYPE),
+                term("IssueCount").into(),
+            );
+            put(
+                &count,
+                term("issueLevel"),
+                kind.severity.level().into(),
+            );
+            put(
+                &count,
+                term("issueCode"),
+                Literal::new_simple_literal(&kind.code).into(),
+            );
+            put(
+                &count,
+                term("issueCount"),
+                Literal::from(i64::try_from(kind.count)?).into(),
+            );
+        }
+        Ok(quads)
+    }
+
+    /// The counts that [`Self::unlisted`] states for the result `id`, by
+    /// severity and kind.
+    async fn read_unlisted(
+        view: &RevisionView,
+        id: &NamedNode,
+    ) -> Result<Vec<UnlistedIssues>> {
+        let mut unlisted = Vec::new(); // bounded: the kinds a shortlist counts.
+        let mut rows = view.objects(id, UNLISTED).await?;
+        while let Some(row) = rows.next().await? {
+            let Term::NamedNode(count) = &row["value"] else {
+                anyhow::bail!("a count of issues must be an IRI")
+            };
+            unlisted.push(UnlistedIssues {
+                severity: Severity::from_level(
+                    &view.node(count, "issueLevel").await?,
+                )?,
+                code:     view.text(count, "issueCode").await?,
+                count:    view.text(count, "issueCount").await?.parse()?,
+            });
+        }
+        unlisted.sort_by(|a, b| {
+            b.severity
+                .cmp(&a.severity)
+                .then_with(|| a.code.cmp(&b.code))
+        });
+        Ok(unlisted)
+    }
+
     /// The issue a result states with `severity`, `kind`, `message` and
     /// `focus`, the four terms every result has.
     pub fn issue(
@@ -198,6 +272,9 @@ impl<'a> QualityResult<'a> {
         };
         issue.suggestion =
             Self::text(view.optional(id, "suggestedFix").await?, "fix")?;
+        if issue.code == NOT_LISTED {
+            issue.unlisted = Self::read_unlisted(view, id).await?;
+        }
         Ok(issue)
     }
 
@@ -230,13 +307,16 @@ impl<'a> QualityResult<'a> {
 
     /// The result's facts in `graph`.
     pub fn quads(&self, graph: &GraphName) -> Result<Vec<Quad>> {
-        Ok(self
+        // bounded: one result's facts and counts.
+        let mut quads: Vec<_> = self
             .facts()?
             .into_iter()
             .map(|(predicate, object)| {
                 Quad::new(self.id.clone(), predicate, object, graph.clone())
             })
-            .collect())
+            .collect();
+        quads.extend(self.unlisted(graph)?);
+        Ok(quads)
     }
 }
 

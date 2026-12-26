@@ -901,20 +901,34 @@ ga:issueSeverity a owl:ObjectProperty ;
     rdfs:domain [ a owl:Class ; owl:unionOf ( ga:Project ga:Profile ) ] ;
     rdfs:range ga:IssueSeverity .
 
+ga:IssueCount a owl:Class ;
+    rdfs:label "Issue count"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "How many quality issues of one severity and code a report counts without listing them."@en ;
+    dct:description "How many quality issues of one severity and code a report counts without listing them."@en .
+
+ga:unlistedIssues a owl:ObjectProperty ;
+    rdfs:label "Unlisted issues"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "Leads from the summary of a report that lists only some of its quality issues to the count of the others of one severity and code."@en ;
+    dct:description "Leads from the summary of a report that lists only some of its quality issues to the count of the others of one severity and code."@en ;
+    rdfs:domain sh:ValidationResult ;
+    rdfs:range ga:IssueCount .
+
 ga:issueLevel a owl:ObjectProperty ;
     rdfs:label "Issue level"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The severity an issue severity setting gives its code's issues."@en ;
-    dct:description "The severity an issue severity setting gives its code's issues."@en ;
-    rdfs:domain ga:IssueSeverity ;
+    skos:definition "The severity an issue severity setting gives its code's issues, or that of counted issues."@en ;
+    dct:description "The severity an issue severity setting gives its code's issues, or that of counted issues."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:IssueSeverity ga:IssueCount ) ] ;
     rdfs:range ga:Severity .
 
 ga:issueCode a owl:DatatypeProperty ;
     rdfs:label "Issue code"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "The stable diagnostic code an issue severity setting applies to."@en ;
-    dct:description "The stable diagnostic code an issue severity setting applies to."@en ;
-    rdfs:domain ga:IssueSeverity ;
+    skos:definition "The stable diagnostic code an issue severity setting applies to, or that of counted issues."@en ;
+    dct:description "The stable diagnostic code an issue severity setting applies to, or that of counted issues."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ga:IssueSeverity ga:IssueCount ) ] ;
     rdfs:range xsd:string .
 
 ga:sourceLine a owl:DatatypeProperty ;

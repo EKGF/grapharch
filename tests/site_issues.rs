@@ -304,7 +304,7 @@ async fn configured_site_problems_are_quality_issues() -> Result<()> {
             assert!(report.contains(code), "{code}: {report}");
         }
         assert_eq!(
-            publication.conclude().is_ok(),
+            publication.conclude(Default::default()).is_ok(),
             passes,
             "{policy:?}"
         );

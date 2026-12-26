@@ -27,6 +27,7 @@ use {
         Collector,
         build_policy::BuildPolicy,
         dataset::Dataset,
+        issue_listing::IssueListing,
         network::Network,
         publication_url::PublicationUrl,
         repository::project::ProjectIri,
@@ -97,6 +98,9 @@ pub struct BuildOptions {
     /// Which earlier output the build may replace.
     #[arg(skip)]
     pub(crate) claim:    OutputClaim,
+    /// Which quality issues are printed; the global `--verbose` selects it.
+    #[arg(skip)]
+    pub listing:         IssueListing,
     /// The showcases a preview keeps between its builds.
     #[arg(skip)]
     pub(crate) gallery:  crate::app::gallery::GalleryMemory,
@@ -152,7 +156,7 @@ impl BuildRequest {
         let home =
             async_fs_io::canonicalize(site.home().join("index.html")).await?;
         println!("Open {}", ShownPath::of(&home).await);
-        site.conclude()
+        site.conclude(self.options.listing)
     }
 
     /// Where the build writes, which holds no sources. [`Self::build`] gives

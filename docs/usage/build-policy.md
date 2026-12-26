@@ -42,12 +42,20 @@ The documented revision points to the report's graph with
 | Strict | `grapharch build --strict` or `--strict=warning` | Always written | Nonzero when an issue is at or above the threshold |
 | Fail fast | `grapharch build --fail-fast` | Not published | Nonzero at the first warning or error |
 
-**Lenient** reports every issue on standard error and prints a one-line summary
-with the path of the report, for example:
+**Lenient** prints a short summary on standard error: each kind of issue with its
+count and a few examples, errors first, and then the total with the path of the
+report. For example:
 
 ```text
-3 quality issue(s); see /work/.grapharch/output/site/quality-issues.html
+error: unresolved-reference: guide.md:12: no page has the address harbour.md
+warning: missing-source-label: 214 issues, for example
+  berths.ttl:3: ex:Berth has no label
+  berths.ttl:9: ex:Quay has no label
+  berths.ttl:15: ex:Crane has no label
+215 quality issue(s); see /work/.grapharch/output/site/quality-issues.html; --verbose lists every issue
 ```
+
+`--verbose` prints every issue in full, with GraphArch's own log messages.
 
 No RDF file ends a lenient build, however unusual its statements are. A blank
 node that leads back to itself is shown once and marked where it would repeat
@@ -56,12 +64,13 @@ node that leads back to itself is shown once and marked where it would repeat
 cell (`rdf-malformed-list`). A label, title, comment, message or query that is
 a resource instead of text is shown with the other facts of the term
 (`rdf-value-not-text`). A value typed as a date that is not a date is shown as
-it is written (`rdf-unreadable-date`). An ontology's namespace declaration that cannot be used
-is left out (`invalid-namespace-declaration`).
+it is written (`rdf-unreadable-date`). An ontology's namespace declaration that
+cannot be used is left out (`invalid-namespace-declaration`).
 
 **Strict** runs the full build first, so the output and report of a failed strict
 build are still available to inspect. `--strict` fails on errors;
-`--strict=warning` also fails on warnings.
+`--strict=warning` also fails on warnings. It prints up to ten examples of each
+kind that fails the build, and its last line counts those kinds.
 
 **Fail fast** stops at the first issue that is at least a warning, as builds did
 before issues existed. Informational review findings, such as competing source

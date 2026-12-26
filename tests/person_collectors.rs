@@ -437,7 +437,7 @@ async fn credits(
             .chain(people(&html, "Contributor:"))
             .collect(),
         issues,
-        strict_fails: publication.conclude().is_err(),
+        strict_fails: publication.conclude(Default::default()).is_err(),
     })
 }
 

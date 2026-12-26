@@ -137,7 +137,10 @@ impl QualityReview<'_> {
         };
         for quad in diagnostic_graph::quads(&context, job, &[issue])?
             .into_iter()
-            .filter(|q| q.predicate != term("issueCount"))
+            .filter(|quad| {
+                quad.predicate != term("issueCount") ||
+                    quad.subject != self.plan.clone().into()
+            })
         {
             stream.write(quad).await?;
         }

@@ -83,7 +83,6 @@ impl MdBook {
         warning: &MdBookWarning,
     ) -> Result<()> {
         let message = warning.to_string();
-        eprintln!("mdBook import: {message}");
         let diagnostic = identity("mdbook-import-diagnostic", &[
             self.source.as_str(),
             &message,

@@ -26,6 +26,7 @@ impl Harbour {
             command.arg("--strict");
         }
         let output = command
+            .arg("--verbose")
             .arg("--output")
             .arg(root.path().join("output"))
             .arg(root.path().join("source"))

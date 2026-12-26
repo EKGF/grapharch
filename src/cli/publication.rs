@@ -13,6 +13,7 @@ use {
         Collector,
         dataset::Dataset,
         declared_terms::Vocabulary,
+        issue_listing::IssueListing,
         pdf_name::Edition,
         resolved_plan::ResolvedPlan,
         source_file::SourceFile,
@@ -237,6 +238,7 @@ pub enum SourceKind {
 pub async fn run(
     command: &PublicationCommand,
     policy: grapharch_core::build_policy::BuildPolicy,
+    listing: IssueListing,
 ) -> Result<()> {
     match command {
         PublicationCommand::RefreshKnownVocabularies { registry, output } => {
@@ -412,7 +414,7 @@ pub async fn run(
                     built.plan.snapshot
                 );
             }
-            publication.conclude()?;
+            publication.conclude(listing)?;
         },
         PublicationCommand::BuildSite(BuildSiteArgs {
             json,
@@ -467,7 +469,7 @@ pub async fn run(
                     built.plan.id, built.plan.snapshot
                 );
             }
-            publication.conclude()?;
+            publication.conclude(listing)?;
         },
         PublicationCommand::Render {
             store,
@@ -490,7 +492,7 @@ pub async fn run(
             {
                 PublishOutcome::Published(publication) => {
                     println!("{}", publication.directory.display());
-                    publication.conclude()?;
+                    publication.conclude(listing)?;
                 },
                 PublishOutcome::Superseded => println!("superseded"),
             }

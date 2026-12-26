@@ -164,6 +164,13 @@ impl OutputDirectory {
         result.map(|()| published)
     }
 
+    /// Remove a build that was interrupted, once an exchange that already
+    /// runs has ended.
+    pub(crate) async fn discard_builds(&self) -> Result<()> {
+        let _exclusive = self.access.write().await;
+        Stage::remove_abandoned(&self.own()).await
+    }
+
     /// Holds off an exchange of the files while one of them is opened.
     pub(crate) fn access(&self) -> Arc<RwLock<()>> { self.access.clone() }
 

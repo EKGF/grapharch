@@ -4,26 +4,29 @@ use {
 };
 
 async fn run() -> anyhow::Result<()> {
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
 
     cli.start_logging()?;
 
     cli.log_info();
 
-    match &cli.command {
+    let (policy, listing) = (cli.policy(), cli.listing());
+    match &mut cli.command {
         // Keep command execution off the startup dispatch future’s stack.
         Commands::Build { request } => {
-            Box::pin(request.build(cli.policy())).await
+            request.options.listing = listing;
+            Box::pin(request.build(policy)).await
         },
         Commands::Serve { request } => {
-            Box::pin(request.serve(cli.policy())).await
+            request.options.listing = listing;
+            Box::pin(request.serve(policy)).await
         },
         Commands::SiteUrl { request } => Box::pin(request.print()).await,
         Commands::Query { request } => Box::pin(request.run()).await,
         Commands::Mcp { request } => request.serve().await,
         Commands::BookWorker { command } => Box::pin(command.run()).await,
         Commands::Publication { command } => {
-            Box::pin(publication::run(command, cli.policy())).await
+            Box::pin(publication::run(command, policy, listing)).await
         },
     }
 }

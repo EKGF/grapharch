@@ -284,7 +284,15 @@ ga:QualityResultShape a sh:NodeShape ;
     sh:property [ sh:path ga:sourceFragment ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:sourceFile ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
     sh:property [ sh:path ga:sourceLine ; sh:datatype xsd:positiveInteger ; sh:maxCount 1 ] ;
-    sh:property [ sh:path ga:suggestedFix ; sh:datatype xsd:string ; sh:maxCount 1 ] .
+    sh:property [ sh:path ga:suggestedFix ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:unlistedIssues ; sh:class ga:IssueCount ; sh:nodeKind sh:IRI ] .
+
+ga:IssueCountShape a sh:NodeShape ;
+    sh:description "Constrains every count of quality issues that a report does not list."@en ;
+    sh:name "Issue count shape"@en ; sh:targetClass ga:IssueCount ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path ga:issueLevel ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( ga:Info ga:Warning ga:Error ) ] ;
+    sh:property [ sh:path ga:issueCode ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ga:issueCount ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 ga:PageShape a sh:NodeShape ;
     sh:description "Constrains every instance of ga:Page."@en ;

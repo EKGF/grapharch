@@ -48,6 +48,7 @@ pub(crate) use {
     discover::is_configured,
     ontology_specs::HostSite,
     pdf_grouping::PdfPolicy,
+    published::BuiltSite,
 };
 pub use {
     definitions::CompetingDefinitions,
