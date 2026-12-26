@@ -142,12 +142,64 @@ pub enum SiteIssue {
         route: String,
         kept:  Option<String>,
     },
+    /// The page at `path` names `parent` as its parent, which does not lead
+    /// to exactly one page with that title.
+    StatedParent {
+        path:    String,
+        parent:  String,
+        problem: ParentProblem,
+    },
     /// A former address of the page at `path` belongs to another page.
     ClaimedPageAlias { alias: String, path: String },
     /// A grouped PDF was not rendered; its ontologies have their own.
     GroupedPdfFailed { group: String, reason: String },
     /// The public address of the website is not known.
     UnknownSiteAddress { reason: String },
+}
+
+/// Why the title that a page states does not lead to its parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ParentProblem {
+    /// No other page has the title.
+    Missing,
+    /// One page has it apart from upper and lower case, with this title.
+    OtherCase(String),
+    /// These files have it.
+    // bounded: the pages of the website.
+    Several(Vec<String>),
+    /// The page that has it is beneath the page itself.
+    Beneath,
+}
+
+impl ParentProblem {
+    /// Most files to name in a message.
+    const NAMED: usize = 5;
+}
+
+impl std::fmt::Display for ParentProblem {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing => formatter.write_str("no page has that title"),
+            Self::OtherCase(title) => {
+                write!(formatter, "the title of the page is {title:?}")
+            },
+            Self::Several(files) => {
+                let named = files.len().min(Self::NAMED);
+                write!(
+                    formatter,
+                    "several pages have that title: {}",
+                    files[..named].join(", ")
+                )?;
+                match files.len() - named {
+                    0 => Ok(()),
+                    more => write!(formatter, " and {more} more"),
+                }
+            },
+            Self::Beneath => {
+                formatter.write_str("that page is beneath the page itself")
+            },
+        }
+    }
 }
 
 impl SiteIssue {
@@ -184,6 +236,7 @@ impl SiteIssue {
             Self::ReservedPageAddress { .. } |
             Self::ClaimedTabAddress { .. } |
             Self::MovedPage { .. } => "page-address-claimed",
+            Self::StatedParent { .. } => "page-parent-unmatched",
             Self::ClaimedPageAlias { .. } => "route-alias-invalid",
             Self::GroupedPdfFailed { .. } => "pdf-group-failed",
             Self::UnknownSiteAddress { .. } => "site-address-unknown",
@@ -216,6 +269,7 @@ impl SiteIssue {
             Self::ClaimedPageAddress { dropped: file, .. } |
             Self::ClaimedPageAlias { path: file, .. } |
             Self::MovedPage { kept: file, .. } |
+            Self::StatedParent { path: file, .. } |
             Self::ReservedPageAddress { path: file, .. } |
             Self::ClaimedTabAddress { path: file, .. } |
             Self::DuplicateOntologyDeclaration { second: file, .. } |
@@ -306,6 +360,15 @@ impl SiteIssue {
             Self::MovedPage { .. } => {
                 "Rename the file, or give its page a permalink, if the \
                  generated page should have the address"
+            },
+            Self::StatedParent { problem: ParentProblem::Beneath, .. } => {
+                "Remove the parent of one of the pages"
+            },
+            Self::StatedParent {
+                problem: ParentProblem::Several(_), ..
+            } => "Give the parent page a title of its own",
+            Self::StatedParent { .. } => {
+                "Write the title of the parent page as that page has it"
             },
             Self::ReservedPageAddress { .. } => {
                 "Rename the file, or give its page a permalink"
@@ -441,6 +504,12 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "the generated page {title:?} is published at /{moved}, \
                      because {kept} has its address: /{route}"
+                )
+            },
+            Self::StatedParent { path, parent, problem } => {
+                write!(
+                    formatter,
+                    "{path} names the parent {parent:?}, but {problem}"
                 )
             },
             Self::ReservedPageAddress { path, file } => {

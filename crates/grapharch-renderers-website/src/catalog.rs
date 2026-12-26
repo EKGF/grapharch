@@ -6,6 +6,7 @@ mod metadata;
 mod navigation_labels;
 mod order;
 mod page_summary;
+mod parents;
 mod references;
 mod repository_sections;
 pub(super) mod revisions;
@@ -365,32 +366,8 @@ impl Catalog {
             elapsed_ms = started.elapsed().as_millis(),
             references = catalog.references.len()
         );
-        let parents: Vec<_> = catalog
-            .pages
-            .values()
-            .filter_map(|page| {
-                page.parent_title
-                    .as_ref()
-                    .map(|title| (page.id.clone(), title.clone()))
-            })
-            .collect();
-        for (id, parent_title) in parents {
-            let matches: Vec<_> = catalog
-                .pages
-                .values()
-                .filter(|page| !page.asset && page.title == parent_title)
-                .map(|page| page.id.clone())
-                .collect();
-            ensure!(
-                matches.len() == 1,
-                "{}: parent title {parent_title} must identify exactly one \
-                 topic",
-                catalog.page(&id)?.source
-            );
-            catalog.pages.get_mut(id.as_str()).unwrap().parent =
-                Some(matches[0].clone());
-        }
         catalog.adopt(plan).await?;
+        catalog.place_beneath_parents(&plan.target)?;
         for page in catalog.pages.values() {
             catalog.ancestors(&page.id)?;
         }

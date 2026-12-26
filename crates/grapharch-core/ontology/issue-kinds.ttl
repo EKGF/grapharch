@@ -350,6 +350,12 @@ ga:PageAddressClaimed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "page-address-claimed" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:PageParentUnmatched a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Page parent unmatched"@en ;
+    rdfs:comment "The front matter of a page names a parent, and no page has exactly that title, several pages have it, or the parent is beneath the page itself. The page is published. It is beneath the one page whose title differs only in upper and lower case, or else where its folder places it."@en ;
+    skos:notation "page-parent-unmatched" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RawHtmlDropped a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Raw HTML dropped"@en ;
     rdfs:comment "Markdown contains raw HTML that the published Markdown and the PDF cannot represent. The HTML is dropped and its Markdown content remains."@en ;
@@ -899,6 +905,7 @@ ga:MarkdownContent a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:MdxReferenceUnresolved ,
         ga:MdxShownAsWritten ,
         ga:PageAddressClaimed ,
+        ga:PageParentUnmatched ,
         ga:RawHtmlDropped ,
         ga:UnresolvedNativeReference ,
         ga:UndocumentedItemReference ,
