@@ -142,7 +142,8 @@ class RunnerRetry(unittest.TestCase):
         self.assertIn('types: [completed]', workflow)
         self.assertIn(f'github.event.workflow_run.run_attempt < {MAX_ATTEMPTS}', workflow)
         self.assertIn("github.event.workflow_run.conclusion == 'failure'", workflow)
-        self.assertIn("github.event.workflow_run.name == 'Automatic release' || "
+        self.assertNotIn('workflow_run.name', workflow)
+        self.assertIn("startsWith(github.event.workflow_run.path, '.github/workflows/automatic-release.yml') || "
                       "github.event.workflow_run.event == 'push'", workflow)
         self.assertIn('ref: main', workflow)
         self.assertIn('packaging/runner_retry.py --run "$FAILED_RUN" --attempt "$FAILED_ATTEMPT"', workflow)
