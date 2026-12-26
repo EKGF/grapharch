@@ -28,11 +28,10 @@ controls:
     ga:pdfTocDepth 2 .
 ```
 
-All required specification metadata still applies. Run the normal
-`grapharch publication build-family` command. In JSON mode, the result includes
-`books_path` and `book_count`; the collection-level `pdf_path` is null. Individual
-PDF routes, statuses, checksums and reuse flags are in `books.json` and the
-publication manifest.
+All required specification metadata still applies. Build it with
+[`grapharch build`](publication-families.md#build-every-target). The routes,
+statuses, checksums and reuse flags of the individual PDFs are in `books.json`
+and the publication manifest.
 
 ## Choose book boundaries
 

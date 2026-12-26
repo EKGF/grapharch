@@ -35,9 +35,7 @@ complete site remains available if a later generation fails.
 
 ## Choose a named website theme
 
-`grapharch build` and `grapharch publication build-site` use the same theme
-selection and website renderer. The command selects how inputs are collected;
-it does not select a design. Repository metadata supplies content, not a theme.
+Repository metadata supplies content, not a theme.
 
 A profile needs only the theme IRI to choose a bundled design:
 

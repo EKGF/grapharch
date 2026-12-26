@@ -23,11 +23,11 @@ RDF types and explicit membership determine recognition. A folder named
 
 ## Choose local edits or a remote revision
 
-For an existing local checkout with source-owned publication hints:
+For an existing local checkout with its configuration in
+`.grapharch/grapharch.ttl`:
 
 ```sh
-grapharch publication build-family --local-repository ../my-ontologies \
-  --output-root output/local-family
+grapharch build ../my-ontologies
 ```
 
 This reads the working tree, including uncommitted edits. The documentation KG

@@ -21,30 +21,30 @@ PDF, alongside a separately configured companion website.
 
 ## Choose your source
 
-Use `publication build-family` with one source option:
+For a directory or a local Git checkout, use
+[`grapharch build`](publication-families.md#build-every-target). For a remote
+repository, use `publication build-family` with a source option:
 
-| Source | Option | Contents read |
+| Source | Command | Contents read |
 | --- | --- | --- |
-| Directory | `--source ./ontologies` | RDF files in that directory tree |
-| Local Git checkout | `--local-repository /path/to/your-repo` | Working-tree files, including uncommitted edits |
-| Remote Git repository | `--git-repository https://git.example.org/team/ontologies.git --git-ref main` | Files at one resolved commit |
-| GitHub repository | `--github OWNER/REPO --git-ref main` | The same remote Git mode, with a GitHub URL shortcut |
+| Directory | `build ./ontologies` | RDF files in that directory tree |
+| Local Git checkout | `build /path/to/your-repo` | Working-tree files, including uncommitted edits |
+| Remote Git repository | `publication build-family --git-repository https://git.example.org/team/ontologies.git --git-ref main` | Files at one resolved commit |
+| GitHub repository | `publication build-family --github OWNER/REPO --git-ref main` | The same remote Git mode, with a GitHub URL shortcut |
 
-When the source RDF contains one unambiguous `ga:Project` with one `ga:Target`,
-GraphArch discovers the publication hints directly:
+Declare a `ga:Project` with its targets in `.grapharch/grapharch.ttl`, then
+build the checkout:
 
 ```sh
-grapharch publication build-family \
-  --local-repository /path/to/your-repo \
-  --output-root ./output/family
+grapharch build /path/to/your-repo
 ```
 
-Hints can live inside an ontology or in a separate RDF file in the same
-repository. The source owns its title, authority, family membership, and
-publication settings. Multiple projects or targets require an explicit selection;
-GraphArch does not choose one arbitrarily. `build-family` publishes one target, so
-a project registering several needs the override options below.
-[`grapharch build`](publication-families.md#build-every-target) publishes them all.
+This publishes every target of the project. The source owns its title,
+authority, family membership, and publication settings.
+
+`publication build-family` reads the hints from any RDF file of the remote
+repository, an ontology included. It publishes one target, so a repository with
+several projects or targets needs the override options below.
 
 A gallery family showcase publishes every target the hinted project registers, in
 IRI order, each into its own `ga:destination`. A `targets` list in the showcase
@@ -66,11 +66,12 @@ Pages can then link to the graph with a portable relative reference:
 <urn:example:specification> ga:documentationGraphPath "documentation.nq" .
 ```
 
-For external publication definitions, supply all three override options:
+To publish a remote repository with definitions of your own, supply all three
+override options:
 
 ```sh
 grapharch publication build-family \
-  --local-repository /path/to/your-repo \
+  --github OWNER/REPO \
   --definitions ./publication.ttl \
   --project urn:example:project \
   --target urn:example:specification \
@@ -106,12 +107,11 @@ how its file is named and where it is published:
 ```
 
 The target needs the same scope, title, description, status comment and
-publication metadata as the HTML specification target. Build it with its own
-`build-family --target ... --edition default` run; it publishes
+publication metadata as the HTML specification target. `grapharch build`
+publishes it with the project's other targets, as
 `pdf/example-spec-example-ontologies.pdf`.
 
-For a remote source, replace the source option with `--git-repository URL
---git-ref REF`, or the GitHub shortcut. Unqualified refs mean branches; use
+For a remote source, unqualified refs mean branches; use
 `refs/tags/<tag>` for a tag or a full commit ID for an immutable selection.
 If `--git-ref` is omitted, GraphArch follows the remote default branch (`HEAD`).
 Each build resolves that moving ref once and records the concrete commit in the

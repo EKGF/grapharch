@@ -304,8 +304,7 @@ website, which keeps its header, sidebar and footer; see
 [Refine a zero-configuration site](site-overlays.md). If it declares a
 `ga:Project`, its targets are published instead, all of them into one output;
 see [Build every target](publication-families.md#build-every-target). Invalid
-configuration remains an error. For another configuration filename, use the
-explicit publication commands below.
+configuration remains an error.
 
 ## Publish your project
 
@@ -318,24 +317,20 @@ Choose the guide for the publication you want:
 | A documentation website of guides and topics | [Self-hosted documentation](self-hosting.md) |
 | Separate specification, companion website, and PDF | [Publication families](publication-families.md) |
 
-For an ontology family, define your project and target in `grapharch.ttl`, then
-read the existing repository checkout directly:
+For an ontology family, define your project and its targets in
+`.grapharch/grapharch.ttl`, then build the repository checkout:
 
 ```sh
-grapharch publication build-family \
-  --local-repository . \
-  --definitions grapharch.ttl \
-  --project urn:example:project \
-  --target urn:example:specification \
-  --output-root output/docs
+grapharch build
 ```
 
-Replace the example identifiers with those in your configuration. The
+This publishes every target. The
 [ontology-family guide](ontology-families.md) explains membership, namespace
 hints, remote repositories, and the generated files. Source files stay in your
-project; generated files go under the chosen output directory.
+project; generated files go to `.grapharch/output`, or to the directory you give
+with `--output`.
 
-Use the same pinned GraphArch version and publication command in CI. Publish the
+Use the same GraphArch version and command in CI. Publish the
 generated files to GitHub Pages or another static host. Browse the
 [showcase gallery](../showcases.md) for working output before choosing your
 publication style.

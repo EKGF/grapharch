@@ -220,7 +220,7 @@ const SITE: &str = "\
 fn checkout(home: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     let root = tempfile::tempdir()?;
     let source = root.path().join("source");
-    write(&source, "site.ttl", SITE);
+    write(&source, "grapharch.ttl", SITE);
     write(&source, "docs/index.md", home);
     write(&source, "docs/crane.step", "crane\n");
     write(
@@ -294,12 +294,9 @@ h:tides a dcat:Dataset ; rdfs:label \"Tides\" .\n"
 async fn configured(source: &Path) -> Result<(std::process::Output, PathBuf)> {
     let output = source.with_file_name("output");
     let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-        .args(["publication", "build-site", "--strict", "--offline"])
-        .args(["--project", "urn:p", "--target", "urn:t", "--source"])
+        .args(["build", "--strict", "--offline"])
         .arg(source)
-        .arg("--definitions")
-        .arg(source.join("site.ttl"))
-        .arg("--output-root")
+        .arg("--output")
         .arg(&output)
         .output()
         .await?;
@@ -413,7 +410,7 @@ async fn the_ekgf_theme_links_to_the_home_page_of_the_catalog() -> Result<()> {
     let theme = "https://ekgf.org/ontology/grapharch/theme/ekgf#";
     write(
         &source,
-        "site.ttl",
+        "grapharch.ttl",
         &SITE.replace(
             "a ga:Profile .",
             &format!(

@@ -14,8 +14,8 @@ The [RDF File Collector](../collectors/rdf-files.md) and
 assertions with source provenance. [Repository scanners](../collectors/repositories.md)
 discover RDF files in local or remote Git sources. A taxonomy does not
 need an invented OWL ontology declaration. Register its `skos:ConceptScheme` as
-a vocabulary in a publication family and use the normal
-[`publication build-family` workflow](ontology-families.md).
+a vocabulary in a publication family and
+[build that family](ontology-families.md).
 
 A standalone scheme supplies its title and namespace metadata, for example:
 

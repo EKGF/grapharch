@@ -90,7 +90,7 @@ for `collect`, `snapshot`, `assemble`, `resolve-scope`, `plan`, `render`, `query
 selects a fresh temporary in-memory KG. Its ownership manifest retires deleted
 inputs belonging to that family build while preserving other contributors and
 historical pinned revisions. Failed source discovery blocks promotion.
-The all-in-one `build-site` command currently uses its own fresh in-memory KG.
+`grapharch build` uses a fresh in-memory KG.
 
 On opening a remote KG, GraphArch requests serializable transactions and tests
 for a phantom/write-skew conflict using two transactions with disjoint inserts

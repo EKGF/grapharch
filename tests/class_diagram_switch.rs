@@ -59,7 +59,7 @@ async fn build(
     async_fs_io::ensure_dir(&source).await?;
     async_fs_io::write_bytes(source.join("ontology.ttl"), (ONTOLOGY).as_ref())
         .await?;
-    let definitions_path = root.join("grapharch.ttl");
+    let definitions_path = source.join("grapharch.ttl");
     async_fs_io::write_bytes(
         &definitions_path,
         (definitions(profile_extra)).as_ref(),
@@ -70,17 +70,9 @@ async fn build(
         command.env("PATH", tools).env_remove("JAVA_HOME");
     }
     Ok(command
-        .args(["publication", "build-family", "--source"])
+        .arg("build")
         .arg(&source)
-        .arg("--definitions")
-        .arg(&definitions_path)
-        .args([
-            "--project",
-            "urn:example:project",
-            "--target",
-            "urn:example:spec",
-        ])
-        .arg("--output-root")
+        .arg("--output")
         .arg(root.join("output"))
         .output()
         .await?)

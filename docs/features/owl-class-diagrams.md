@@ -56,9 +56,8 @@ A publication profile can turn off the class-diagram fragment renderer:
     ga:disableRenderer ga:OwlClassDiagramRenderer .
 ```
 
-Documentation built with that profile, by `publication build-family` for its
-primary target or by `publication build-site` for a target with
-`ga:ontologySource`, then generates no class diagrams. Classes keep their
+An ontology family published with that profile, and a website whose target has
+`ga:ontologySource`, then have no class diagrams. Classes keep their
 reference text. The switch
 applies to every output, unlike `ga:classDiagrams false`, which omits already
 generated diagrams from a PDF only. `ga:OwlClassDiagramRenderer` is the one

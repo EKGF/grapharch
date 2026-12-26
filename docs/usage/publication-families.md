@@ -126,7 +126,7 @@ files, so they may share a directory. A target that cannot be built is reported,
 the others are published, and the exit status is nonzero; with `--strict` or
 `--fail-fast` the build stops there. A specification, specification-pages,
 bookshelf or Typst target must publish an
-[ontology family](ontology-families.md), as in `publication build-family`.
+[ontology family](ontology-families.md).
 
 ## Pin the family to one revision
 
@@ -172,8 +172,7 @@ documents one exact content commit with definitions from an exact controlling
 commit, then resolves and renders the selected targets from a restored KG; see
 [exact-revision builds](publication-pipeline.md#exact-revision-builds). The
 DPROD showcase builds this way, with `specification/`, `website/`, and `pdf/`
-output directories. The `publication build-site` convenience command builds one
-Markdown website target; `grapharch build` builds [every
+output directories. `grapharch build` builds [every
 target](#build-every-target).
 
 ## PDF edition names
@@ -192,8 +191,8 @@ download: `<authority>-<document-type>-<document-name>[-<edition>].pdf`, such as
 Slugs are lowercase ASCII letters and digits in hyphen-separated words. A missing
 declaration is an error; nothing is derived from titles.
 
-`--edition` is required for every build that renders a PDF, on `build-family`,
-`build-site`, `build-revision` and `render`. Pass `default` only for the build of
+`grapharch build` publishes the unsuffixed name. `--edition` is required for
+every PDF that a `publication` command renders. Pass `default` only for the build of
 the declared default branch, which publishes the unsuffixed name. Every other
 build passes its branch slug, `pr-<number>` for a pull-request preview, or the
 release version, so builds of different branches never overwrite each other's
