@@ -76,6 +76,86 @@ class BuildActionTest(unittest.TestCase):
                 f"publication-path={publication.resolve()}\npdf-path={(output / 'spec.pdf').resolve()}\nkg-path={(output / 'documentation.nq').resolve()}\n",
             )
 
+    def build_environment(self, root, **inputs):
+        environment = {
+            "GRAPHARCH_MODE": "build",
+            "GRAPHARCH_BINARY": "/tools/grapharch",
+            "GRAPHARCH_SOURCE": "my docs",
+            "GRAPHARCH_SOURCE_KIND": "checkout",
+            "GRAPHARCH_OUTPUT": str(root / "out"),
+            "GITHUB_OUTPUT": str(root / "outputs"),
+        }
+        environment.update({f"GRAPHARCH_{name}": value for name, value in inputs.items()})
+        return environment
+
+    def graph(self, path, outputs):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        term = "https://ekgf.org/ontology/grapharch#"
+        path.write_text("".join(
+            f"<urn:grapharch:output:{address}> <{term}outputKind> <{term}{kind}> <urn:g> .\n"
+            f"<urn:grapharch:output:{address}> <{term}outputKind> <{term}InferredOutput> <urn:g> .\n"
+            f'<urn:grapharch:output:{address}> <{term}outputPath> "{address}" <urn:g> .\n'
+            for address, kind in outputs
+        ))
+
+    def run_build(self, root, **inputs):
+        completed = subprocess.CompletedProcess([], 0)
+        with (
+            patch.dict(os.environ, self.build_environment(root, **inputs)),
+            patch.object(build_action.subprocess, "run", return_value=completed) as run,
+        ):
+            self.assertEqual(build_action.main(), 0)
+        return run.call_args.args[0], (root / "outputs").read_text()
+
+    def test_build_mode_reads_the_outputs_from_the_documentation_graph(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            output = root / "out"
+            (output / "site/spec").mkdir(parents=True)
+            for name in ["index.html", "docs.pdf", "spec/spec.pdf"]:
+                (output / "site" / name).write_text("content")
+            self.graph(output / "documentation.nq", [
+                ("site/", "WebsiteOutput"), ("site/docs.pdf", "PdfOutput"),
+                ("site/spec/", "SpecificationOutput"), ("site/spec/spec.pdf", "PdfOutput"),
+            ])
+            command, outputs = self.run_build(root, TARGET="urn:example:site")
+            self.assertEqual(command, [
+                "/tools/grapharch", "build", "my docs", "--target", "urn:example:site",
+                "--output", str(output),
+            ])
+            self.assertEqual(outputs, (
+                f"publication-path={output / 'site'}\npdf-path={output / 'site/docs.pdf'}\n"
+                f"kg-path={output / 'documentation.nq'}\n"
+            ))
+
+    def test_build_mode_names_the_graph_of_the_website_among_several(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            output = root / "out"
+            (output / "site").mkdir(parents=True)
+            (output / "site/index.html").write_text("content")
+            self.graph(output / "documentation.pdf.nq", [("pdf/a.pdf", "PdfOutput")])
+            self.graph(output / "documentation.site.nq", [("site/", "WebsiteOutput")])
+            _, outputs = self.run_build(root)
+            self.assertIn("pdf-path=\n", outputs)
+            self.assertIn(f"kg-path={output / 'documentation.site.nq'}\n", outputs)
+
+    def test_build_mode_needs_one_publication_to_name(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.graph(root / "out/documentation.nq", [
+                ("a/", "SpecificationOutput"), ("b/", "FamilyOutput"),
+            ])
+            with self.assertRaisesRegex(ValueError, "published 2 .*target"):
+                self.run_build(root)
+
+    def test_build_mode_takes_no_input_that_the_build_finds_itself(self):
+        for name in ["DEFINITIONS", "PROJECT", "EDITION"]:
+            with self.subTest(name=name), patch.dict(
+                os.environ, self.build_environment(Path("/w"), **{name: "x"}), clear=True
+            ), self.assertRaisesRegex(ValueError, name.lower()):
+                build_action.configuration()
+
     def test_html_and_bookshelf_reports_do_not_require_a_single_pdf(self):
         for include_pdf_key in [True, False]:
             with self.subTest(include_pdf_key=include_pdf_key), tempfile.TemporaryDirectory() as temporary:

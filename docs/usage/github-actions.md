@@ -57,6 +57,12 @@ The publication path is the website directory containing `index.html`. Use
 these outputs to upload artifacts or integrate your own deployment process.
 The KG archive is exposed separately. `pdf-path` is empty for paginated or bookshelf publications without a single collection PDF; book PDFs remain inside the publication directory. A failed build fails the step.
 
+To run [`grapharch build`](getting-started.md), set `mode: build`. It takes only
+`source`, `output` and, to publish one target, `target`: everything else comes
+from the repository. It exposes the same three paths. `publication-path` is the
+website, or the only specification of a build without a website, and `pdf-path`
+is that publication's own PDF.
+
 For installation alone, set `mode: install`; the `grapharch` command is then
 available to subsequent steps. Give its `build` an `--output` directory without a
 leading dot, because `actions/upload-artifact` skips hidden directories such as
@@ -69,7 +75,7 @@ the default `.grapharch/output/`:
     mode: install
 ```
 
-Both modes expose `version`, `revision` and `binary-path`. `revision` is the
+Every mode exposes `version`, `revision` and `binary-path`. `revision` is the
 verified release source commit. Deployment is a separate choice.
 
 ## Regenerate unchanged repositories
