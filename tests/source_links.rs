@@ -133,6 +133,36 @@ async fn uncollected_repository_files_link_to_the_source_commit() -> Result<()>
 }
 
 #[tokio::test]
+async fn a_missing_file_is_reported_with_the_only_one_it_can_be() -> Result<()>
+{
+    let source = tempfile::tempdir()?;
+    repository(
+        source.path(),
+        SETTING,
+        "# Usage\n\nRead [the settings](../environments.yml), [the \
+         start](old/src/main.rs) and [the plan](plan.yml).\n",
+    )
+    .await?;
+    let site = build(source.path()).await?;
+    let references =
+        tokio::fs::read_to_string(site.join("references.nq")).await?;
+    let missing = "does not exist in the repository at the build commit";
+    for reason in [
+        format!(
+            "../environments.yml {missing}, but .config/environments.yml does"
+        ),
+        format!("old/src/main.rs {missing}, but src/main.rs does"),
+        format!("\"plan.yml {missing}\""),
+    ] {
+        assert!(
+            references.contains(&reason),
+            "{reason}: {references}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn uncollected_links_without_the_setting_name_it() -> Result<()> {
     let source = tempfile::tempdir()?;
     repository(source.path(), "", LINKING_PAGE).await?;

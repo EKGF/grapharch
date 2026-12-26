@@ -464,6 +464,14 @@ ga:repositoryFileExists a owl:DatatypeProperty ;
     rdfs:domain ga:Reference ;
     rdfs:range xsd:boolean .
 
+ga:repositoryFileElsewhere a owl:DatatypeProperty ;
+    rdfs:label "Repository file elsewhere"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The path in the repository of the only file that a reference to a missing file can mean: the one whose path ends with the path as written, or else the one of the same name."@en ;
+    dct:description "The path in the repository of the only file that a reference to a missing file can mean: the one whose path ends with the path as written, or else the one of the same name."@en ;
+    rdfs:domain ga:Reference ;
+    rdfs:range xsd:string .
+
 ga:ReferenceContext a owl:Class ;
     rdfs:label "Reference context"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

@@ -322,13 +322,22 @@ impl ReferenceLookup for PageLookup<'_> {
         page: &str,
         link: &str,
     ) -> Option<Result<String>> {
-        if self
+        if let Some(elsewhere) = self
             .catalog
             .missing_files
-            .contains(&(page.to_owned(), link.to_owned()))
+            .get(&(page.to_owned(), link.to_owned()))
         {
+            if let Some(target) = self.catalog.unbuilt.reached(page, link) {
+                return Some(Err(anyhow::anyhow!(
+                    "{link} leads to the target {target}, which was not built"
+                )));
+            }
+            let hint = elsewhere.as_ref().map(|path| {
+                format!(", but {path} does and may be the file that is meant")
+            });
             return Some(Err(anyhow::anyhow!(
-                "{link} does not exist in the repository at the build commit"
+                "{link} does not exist in the repository at the build commit{}",
+                hint.unwrap_or_default()
             )));
         }
         self.catalog

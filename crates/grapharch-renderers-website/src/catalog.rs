@@ -12,6 +12,7 @@ mod repository_sections;
 pub(super) mod revisions;
 mod sidebar;
 mod source_aliases;
+mod unbuilt_targets;
 pub(super) use sidebar::TOP_PAGES;
 use {
     anyhow::{Result, ensure},
@@ -113,8 +114,12 @@ pub struct Catalog {
     pub(super) issues:             grapharch_core::build_policy::IssueLedger,
     /// Every decided reference, published as RDF.
     pub(super) recorder:           grapharch_core::reference::ReferenceRecorder,
-    /// The recorded references to repository files that do not exist.
-    pub(super) missing_files:      HashSet<(String, String)>,
+    /// The recorded references to repository files that do not exist, with the
+    /// only file each can mean.
+    // bounded: the capacity for references.
+    pub(super) missing_files: HashMap<(String, String), Option<String>>,
+    /// The specifications of this website that could not be built.
+    pub(super) unbuilt:            unbuilt_targets::UnbuiltTargets,
     /// The decision for each recorded reference, made before rendering.
     pub(super) decisions:          decisions::Decisions,
     /// The newest Git change date of each page source, when collected.
@@ -205,7 +210,8 @@ impl Catalog {
                 plan.issue_severities.clone(),
             ),
             recorder:           Default::default(),
-            missing_files:      HashSet::new(),
+            missing_files:      HashMap::new(),
+            unbuilt:            unbuilt_targets::UnbuiltTargets::default(),
             decisions:          HashMap::new(),
             last_updated:       HashMap::new(),
             remote_images:
@@ -358,6 +364,8 @@ impl Catalog {
         references::read(plan, &mut catalog).await?;
         repository_sections::read(plan, &mut catalog).await?;
         catalog.rustdoc = super::rustdoc::Index::read(plan, &catalog).await?;
+        catalog.unbuilt =
+            unbuilt_targets::UnbuiltTargets::read(plan, &catalog).await?;
         decisions::read(plan, &mut catalog).await?;
         revisions::read(plan, &mut catalog).await?;
         // Keep only compact headings and page metadata after indexing.

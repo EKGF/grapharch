@@ -7,7 +7,7 @@
 //! tree of a copy without Git. The renderer's classifier then knows whether
 //! a repository-file link is real or broken without reading sources.
 use {
-    super::source::FileInput,
+    super::{source::FileInput, tracked_files::TrackedFiles},
     anyhow::Result,
     grapharch_core::{
         anchor,
@@ -26,7 +26,7 @@ use {
     std::{
         collections::BTreeSet,
         path::{Component, Path, PathBuf},
-        sync::LazyLock,
+        sync::{LazyLock, OnceLock},
     },
 };
 
@@ -164,7 +164,9 @@ fn find_with_badges(
 /// Whether repository paths exist at the build's commit.
 pub struct RepositoryFiles {
     /// Work-tree root and the paths Git tracks, when the root is a checkout.
-    git: Option<(PathBuf, gix::index::File)>,
+    git:     Option<(PathBuf, gix::index::File)>,
+    /// The same paths by name, once a reference reaches no file.
+    tracked: OnceLock<TrackedFiles>,
 }
 
 impl RepositoryFiles {
@@ -177,7 +179,7 @@ impl RepositoryFiles {
                 let index = repo.index_or_empty().ok()?;
                 Some((directory.to_owned(), index.into_owned_or_cloned()))
             });
-        Self { git }
+        Self { git, tracked: OnceLock::new() }
     }
 
     /// The directory references may not leave: the work tree, else `root`.
@@ -207,9 +209,23 @@ impl RepositoryFiles {
     }
 }
 
-/// Resolve `value`, written in `source`, to an absolute path below `root`;
-/// `None` for anything that is not a local relative path or leaves `root`.
-fn local_path(root: &Path, source: &Path, value: &str) -> Option<PathBuf> {
+impl RepositoryFiles {
+    /// The only file of the repository that `value` can mean, which does not
+    /// lead to one from where it is written.
+    fn elsewhere(&self, value: &str) -> Option<&str> {
+        let (_, index) = self.git.as_ref()?;
+        let written: PathBuf = relative_path(value)?
+            .components()
+            .filter(|part| matches!(part, Component::Normal(_)))
+            .collect();
+        self.tracked
+            .get_or_init(|| TrackedFiles::new(index))
+            .elsewhere(&written)
+    }
+}
+
+/// The path that `value` writes, when it is relative.
+fn relative_path(value: &str) -> Option<PathBuf> {
     let ReferenceForm::Relative { path, .. } = ReferenceForm::parse(value)
     else {
         return None;
@@ -220,8 +236,15 @@ fn local_path(root: &Path, source: &Path, value: &str) -> Option<PathBuf> {
     let decoded = percent_encoding::percent_decode_str(&path)
         .decode_utf8()
         .ok()?;
+    Some(PathBuf::from(decoded.as_ref()))
+}
+
+/// Resolve `value`, written in `source`, to an absolute path below `root`;
+/// `None` for anything that is not a local relative path or leaves `root`.
+fn local_path(root: &Path, source: &Path, value: &str) -> Option<PathBuf> {
+    let written = relative_path(value)?;
     let mut resolved = source.parent()?.to_owned();
-    for part in Path::new(decoded.as_ref()).components() {
+    for part in written.components() {
         match part {
             Component::Normal(part) => resolved.push(part),
             Component::ParentDir => {
@@ -294,11 +317,19 @@ pub fn describe(
         if let Some(path) =
             local_path(files.boundary(root), input.path(), &value)
         {
+            let exists = files.exists(&path);
             quads.push(input.quad(
                 &node,
                 "repositoryFileExists",
-                Literal::from(files.exists(&path)),
+                Literal::from(exists),
             ));
+            if !exists && let Some(path) = files.elsewhere(&value) {
+                quads.push(input.quad(
+                    &node,
+                    "repositoryFileElsewhere",
+                    Literal::new_simple_literal(path),
+                ));
+            }
         }
     }
     Ok(quads)
