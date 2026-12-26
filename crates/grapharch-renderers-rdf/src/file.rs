@@ -108,7 +108,7 @@ impl RdfRenderer {
                     ),
                 }),
             };
-            let yaml = grapharch_core::yaml::to_string(&manifest)?;
+            let yaml = grapharch_yaml::to_string(&manifest)?;
             let (stage, root, to) =
                 (stage.clone(), root.clone(), destination.clone());
             let manifest = async_fs_io::with_blocking_fs(move |filesystem| {
@@ -164,8 +164,7 @@ impl Promotion {
             .read_bounded(&index, files::METADATA_LIMIT as usize)
         {
             Ok(bytes) => {
-                grapharch_core::yaml::from_slice::<PublicationManifest>(&bytes)?
-                    .files
+                grapharch_yaml::from_slice::<PublicationManifest>(&bytes)?.files
             },
             Err(error)
                 if error.kind() == Some(std::io::ErrorKind::NotFound) =>

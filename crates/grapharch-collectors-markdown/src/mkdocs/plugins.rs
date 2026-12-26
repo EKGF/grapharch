@@ -4,7 +4,7 @@
 use {
     super::{extensions::Hints, warning::ImportWarning},
     anyhow::{Result, ensure},
-    grapharch_core::yaml::Value,
+    grapharch_yaml::Value,
 };
 
 /// A recognized MkDocs plugin name.

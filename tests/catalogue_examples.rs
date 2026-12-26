@@ -102,7 +102,7 @@ async fn documentable_guides_have_examples_with_source_and_generated_output()
     }
     let (metadata, _) = frontmatter::parse(&markdown)?;
     assert_eq!(
-        grapharch_core::yaml::from_str::<Guide>(metadata)?.title,
+        grapharch_yaml::from_str::<Guide>(metadata)?.title,
         "Markdown pages and guides"
     );
     Ok(())

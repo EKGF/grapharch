@@ -1,7 +1,7 @@
 use super::Frontmatter;
 
 fn read(text: &str) -> anyhow::Result<Frontmatter> {
-    Ok(grapharch_core::yaml::from_str(text)?)
+    Ok(grapharch_yaml::from_str(text)?)
 }
 
 #[test]

@@ -147,7 +147,7 @@ pub(super) fn observe(
     text: &str,
     forge: Option<&ForgeRepository>,
 ) -> Result<Vec<Observation>> {
-    let workflow: Workflow = grapharch_core::yaml::from_str(text)
+    let workflow: Workflow = grapharch_yaml::from_str(text)
         .with_context(|| format!("parse {}", path.as_str()))?;
     let mut out = Vec::new(); // bounded: steps of one size-capped workflow.
     for (job_id, job) in &workflow.jobs {

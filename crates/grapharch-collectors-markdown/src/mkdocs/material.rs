@@ -5,7 +5,7 @@
 use {
     super::warning::ImportWarning,
     anyhow::{Result, ensure},
-    grapharch_core::yaml::{Mapping, Value},
+    grapharch_yaml::{Mapping, Value},
     std::collections::BTreeSet,
 };
 

@@ -3,7 +3,7 @@
 //! locally with the pinned PlantUML runtime; no server is contacted.
 use {
     anyhow::{Result, ensure},
-    grapharch_core::yaml::Value,
+    grapharch_yaml::Value,
     std::path::{Component, Path, PathBuf},
 };
 
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn destination_mirrors_the_plugin_layout() {
         let hint = PlantUmlHint::read(Some(
-            &grapharch_core::yaml::from_str(
+            &grapharch_yaml::from_str(
                 "diagram_root: docs/diagrams\ninput_folder: \
                  src\noutput_folder: out\n",
             )
@@ -168,14 +168,13 @@ mod tests {
         );
         assert!(
             PlantUmlHint::read(Some(
-                &grapharch_core::yaml::from_str("diagram_root: ../x\n")
-                    .unwrap()
+                &grapharch_yaml::from_str("diagram_root: ../x\n").unwrap()
             ))
             .is_err()
         );
         assert!(hint.theme().is_none());
         let themed = PlantUmlHint::read(Some(
-            &grapharch_core::yaml::from_str(
+            &grapharch_yaml::from_str(
                 "theme_enabled: true\ntheme_folder: \
                  include/themes\ntheme_light: light.puml\ntheme_dark: \
                  dark.puml\n",

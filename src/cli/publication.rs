@@ -49,7 +49,7 @@ impl StoreOptions {
     async fn open(&self) -> Result<Dataset> {
         if let Some(path) = &self.sparql_store {
             let bytes = bounded_file(path, 64 * 1024).await?;
-            Dataset::sparql(grapharch_core::yaml::from_slice(&bytes)?).await
+            Dataset::sparql(grapharch_yaml::from_slice(&bytes)?).await
         } else {
             Dataset::open(
                 self.store
@@ -73,7 +73,7 @@ impl BuildStoreOptions {
         match (&self.store, &self.sparql_store) {
             (Some(path), None) => Dataset::open(path.clone()).await,
             (None, Some(path)) => {
-                Dataset::sparql(grapharch_core::yaml::from_slice(
+                Dataset::sparql(grapharch_yaml::from_slice(
                     &bounded_file(path, 64 * 1024).await?,
                 )?)
                 .await
@@ -411,7 +411,7 @@ pub async fn run(
                     git_ref.is_none() && git_cache.is_none(),
                     "Git options require a Git source"
                 );
-                let configs = grapharch_core::yaml::from_slice::<
+                let configs = grapharch_yaml::from_slice::<
                     Vec<crate::app::ontology_family::SparqlFamilyCollector>,
                 >(
                     &bounded_file(path, 256 * 1024).await?
@@ -746,7 +746,7 @@ pub async fn run(
                         .await
                 },
                 SourceKind::SparqlEndpoint => {
-                    let config = grapharch_core::yaml::from_slice(
+                    let config = grapharch_yaml::from_slice(
                         &bounded_file(source, 128 * 1024).await?,
                     )?;
                     grapharch_collectors_rdf::SparqlEndpointSource::new(

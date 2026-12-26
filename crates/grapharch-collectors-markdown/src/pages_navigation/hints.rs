@@ -87,9 +87,7 @@ impl Directory {
                     let hints =
                         super::super::mkdocs::validate_yaml_syntax(&body)
                             .and_then(|()| {
-                                Ok(grapharch_core::yaml::from_str::<Hints>(
-                                    &body,
-                                )?)
+                                Ok(grapharch_yaml::from_str::<Hints>(&body)?)
                             })
                             .with_context(|| {
                                 format!("navigation hints {source}")

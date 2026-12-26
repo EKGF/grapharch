@@ -3,7 +3,7 @@
 //! executed; an unrecognized tag is dropped with a typed diagnostic.
 use {
     super::warning::{ImportWarning, WarningCode},
-    grapharch_core::yaml::Value,
+    grapharch_yaml::Value,
 };
 
 /// A Python callable that a known configuration names by reference.

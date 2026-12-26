@@ -30,7 +30,7 @@ fn yaml_frontmatter_framing_accepts_lf_and_windows_crlf() -> Result<()> {
             title: String,
         }
         assert_eq!(
-            grapharch_core::yaml::from_str::<Page>(metadata)?.title,
+            grapharch_yaml::from_str::<Page>(metadata)?.title,
             "A guide"
         );
         assert!(body.starts_with("# Guide"));

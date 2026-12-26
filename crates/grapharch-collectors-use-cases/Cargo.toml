@@ -14,6 +14,7 @@ homepage.workspace = true
 [dependencies]
 grapharch-collector-support.workspace = true
 grapharch-core.workspace = true
+grapharch-yaml.workspace = true
 async-fs-io.workspace = true
 oxrdf.workspace = true
 serde.workspace = true

@@ -321,7 +321,7 @@ impl Collector for MarkdownFile {
                     )
                 };
                 (
-                    grapharch_core::yaml::from_str::<Frontmatter>(&rest[..end])
+                    grapharch_yaml::from_str::<Frontmatter>(&rest[..end])
                         .context("invalid Markdown frontmatter")?,
                     &rest[end + 5..],
                 )
