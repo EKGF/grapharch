@@ -36,14 +36,14 @@ impl BuildOutputs {
     ) -> Result<Self> {
         let site = PublishedTarget::of_plan(dataset, plan).await?.inferred();
         let mut outputs = Self::of(&site, policy, edition);
-        outputs.add(&site).await?;
+        outputs.add(&site, edition).await?;
         for placed in specifications
             .iter()
             .flat_map(|specifications| &specifications.builds)
         {
             // One dataset at a time: these targets go before the next build's.
             for target in placed.outputs(&site).await? {
-                outputs.add(&target).await?;
+                outputs.add(&target, &placed.build.edition).await?;
             }
         }
         Ok(outputs)
@@ -63,10 +63,12 @@ impl BuildOutputs {
             let first = outputs.is_none();
             let outputs = outputs
                 .get_or_insert_with(|| Self::of(&target, policy, edition));
-            outputs.add(&target).await?;
+            outputs.add(&target, edition).await?;
             if first {
                 for hosted in &collected.hosted {
-                    outputs.add(&target.hosting(&hosted.iri).await?).await?;
+                    outputs
+                        .add(&target.hosting(&hosted.iri).await?, edition)
+                        .await?;
                 }
             }
         }
@@ -90,9 +92,19 @@ impl BuildOutputs {
     /// Plan the outputs of `target`. A lenient build leaves out a target that
     /// cannot be planned: rendering fails for the same reason, reports it,
     /// and still publishes the other targets.
-    async fn add(&mut self, target: &PublishedTarget) -> Result<()> {
-        match target.outputs(&self.edition).await {
-            Ok(planned) => self.outputs.extend(planned),
+    async fn add(
+        &mut self,
+        target: &PublishedTarget,
+        edition: &Edition,
+    ) -> Result<()> {
+        match target.outputs(edition).await {
+            Ok(planned) => {
+                self.outputs.extend(
+                    planned
+                        .into_iter()
+                        .map(|output| output.of_edition(edition.clone())),
+                );
+            },
             Err(error) if self.policy == BuildPolicy::Lenient => {
                 tracing::warn!(
                     code = "output-not-planned",

@@ -34,6 +34,8 @@ pub(in crate::app::quick_build) struct SpecificationBuild {
     /// The configured version this build renders; `None` for the current
     /// commit.
     pub(in crate::app::quick_build) version: Option<ContentRevision>,
+    /// The edition of the content, which names its PDFs.
+    pub(in crate::app::quick_build) edition: Edition,
     pub(in crate::app::quick_build) dataset: HeldDataset,
     // bounded: the project's capped targets.
     pub(in crate::app::quick_build) plans:   Vec<ResolvedPlan>,
@@ -117,6 +119,7 @@ impl SpecificationBuild {
         Ok(Some(Self {
             project,
             version,
+            edition: edition.clone(),
             dataset: HeldDataset::Memory(dataset),
             plans,
         }))

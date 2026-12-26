@@ -13,7 +13,7 @@ use {
 /// IRI of the first, and a statement that omits the first would omit both.
 #[derive(Clone, Debug)]
 pub struct OutputPlan {
-    /// The edition that the build makes of every output.
+    /// The edition of every output that does not state another.
     edition: Edition,
     // bounded: the declared targets, and for a website two per ontology.
     outputs: Vec<(OutputIri, PlannedOutput)>,
