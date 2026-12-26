@@ -43,7 +43,7 @@ impl Built {
             )?;
         }
         let result = Command::new(env!("CARGO_BIN_EXE_grapharch"))
-            .args(["build", "--offline"])
+            .args(["build", "--offline", "--verbose"])
             .arg(&source)
             .arg("--output")
             .arg(root.path().join("output"))
