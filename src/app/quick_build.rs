@@ -10,7 +10,6 @@ mod discover;
 mod document;
 mod file_placement;
 mod folder_groups;
-mod graph_source;
 mod model_routes;
 mod ontology_home;
 mod ontology_membership;
@@ -55,3 +54,5 @@ pub use {
     request::{BuildOptions, BuildRequest},
     targets::TargetSelector,
 };
+
+use crate::registry::collectors::graph_source;

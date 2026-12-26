@@ -3,4 +3,6 @@
 //! a local directory or over a pinned Git content tree.
 
 pub mod configured;
+pub mod discovered;
+pub(crate) mod graph_source;
 pub mod pinned;
