@@ -1147,6 +1147,14 @@ ga:copySourcePath a owl:DatatypeProperty ;
     rdfs:domain ga:Page ;
     rdfs:range xsd:string .
 
+ga:movedRoute a owl:DatatypeProperty ;
+    rdfs:label "Moved website route"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "The route at which a website publishes a generated page whose own route belongs to an authored page."@en ;
+    dct:description "The route at which a website publishes a generated page whose own route belongs to an authored page."@en ;
+    rdfs:domain ga:Page ;
+    rdfs:range xsd:string .
+
 ga:route a owl:DatatypeProperty ;
     rdfs:label "Website-relative route"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

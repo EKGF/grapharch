@@ -188,8 +188,9 @@ impl PageWriter<'_> {
     ) -> Result<()> {
         let Self { plan, stage, catalog, header, .. } = self;
         let id = &page.id;
-        if page.route == grapharch_core::stable_route::SPECIFICATIONS &&
-            id == &grapharch_core::dataset::identity("section-landing", &[
+        // Its address is another one when an authored page has its own.
+        if id ==
+            &grapharch_core::dataset::identity("section-landing", &[
                 plan.project.as_str(),
                 grapharch_core::chapter::ChapterIri::specs()
                     .as_named_node()

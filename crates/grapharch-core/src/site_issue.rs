@@ -121,6 +121,14 @@ pub enum SiteIssue {
         /// lower case are the same.
         same_case: bool,
     },
+    /// A page that GraphArch makes is published at another address, because
+    /// the authored page `kept` has its own.
+    MovedPage {
+        title: String,
+        route: String,
+        moved: String,
+        kept:  String,
+    },
     /// A former address of the page at `path` belongs to another page.
     ClaimedPageAlias { alias: String, path: String },
     /// A grouped PDF was not rendered; its ontologies have their own.
@@ -157,7 +165,9 @@ impl SiteIssue {
             Self::OmittedSubjects { limit, .. } => limit.code(),
             Self::UnlinkedSubjects { .. } => "rdf-subjects-not-linked",
             Self::OmittedPages { .. } => "website-too-many-pages",
-            Self::ClaimedPageAddress { .. } => "page-address-claimed",
+            Self::ClaimedPageAddress { .. } | Self::MovedPage { .. } => {
+                "page-address-claimed"
+            },
             Self::ClaimedPageAlias { .. } => "route-alias-invalid",
             Self::GroupedPdfFailed { .. } => "pdf-group-failed",
         }
@@ -185,6 +195,7 @@ impl SiteIssue {
             Self::CollidingDataRoute { second: file, .. } |
             Self::ClaimedPageAddress { dropped: file, .. } |
             Self::ClaimedPageAlias { path: file, .. } |
+            Self::MovedPage { kept: file, .. } |
             Self::DuplicateOntologyDeclaration { second: file, .. } |
             Self::DuplicateSpecificationTarget { source: file, .. } |
             Self::TooManyDefiningOntologies { file, .. } |
@@ -268,6 +279,10 @@ impl SiteIssue {
                 "Leave pages out with a .grapharchignore file, \
                  ga:excludeSourcePath or ga:excludeSourcePattern, or publish \
                  parts of the repository as websites of their own"
+            },
+            Self::MovedPage { .. } => {
+                "Rename the file, or give its page a permalink, if the \
+                 generated page should have the address"
             },
             Self::ClaimedPageAlias { .. } => {
                 "Remove the alias, or rename the page that has the address"
@@ -382,6 +397,13 @@ impl fmt::Display for SiteIssue {
                     formatter,
                     "the website has room for {published} pages; {omitted} \
                      pages are not published, the first of them {first}"
+                )
+            },
+            Self::MovedPage { title, route, moved, kept } => {
+                write!(
+                    formatter,
+                    "the generated page {title:?} is published at /{moved}, \
+                     because {kept} has its address: /{route}"
                 )
             },
             Self::ClaimedPageAlias { alias, path } => {

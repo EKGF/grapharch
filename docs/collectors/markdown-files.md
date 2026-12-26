@@ -174,8 +174,13 @@ goes to the first of these:
 4. the first in path order
 
 Addresses that differ only in upper and lower case count as the same, because
-some file systems cannot hold both. A page that GraphArch makes, such as the
-overview of the Code chapter, keeps its address.
+some file systems cannot hold both.
+
+A page that you write goes before one that GraphArch makes. With a `code.md`, the
+overview of the Code chapter is published at `/code-2/`, or at the next free
+number. The menu and the links to it follow, and a `page-address-claimed` issue
+names both pages. The Repository chapter cannot move yet: a file with the address
+`/repository/`, or that of one of its pages, still ends the build.
 
 A link to the other file leads to the published page only when both have the same
 title and text. Otherwise it is a link to a file that is not a page. An alias that

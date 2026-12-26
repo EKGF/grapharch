@@ -144,8 +144,8 @@ async fn place_within(
             &format!("website-bindings-v6:{snapshot}"),
         )
         .await?;
-    for copy in addresses.copies() {
-        stream.write(copy).await?;
+    for quad in addresses.quads() {
+        stream.write(quad).await?;
     }
     let mut chapter_placement = None;
     while let Some(row) = rows.next().await? {

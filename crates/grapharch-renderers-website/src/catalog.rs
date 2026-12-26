@@ -79,6 +79,10 @@ pub struct Catalog {
     owners:                        HashMap<NamedNode, NamedNode>,
     pub(super) fragment_anchors:   HashMap<String, String>,
     pub(super) sources:            HashMap<String, String>,
+    /// The generated pages that moved to another address, by the paths that
+    /// other generated pages link to.
+    // bounded: the website's pages.
+    pub(super) moved: HashMap<String, String>,
     pub(super) subjects:           HashMap<String, (String, String)>,
     pub(super) routes:             HashMap<String, String>,
     pub(super) tab_links: HashMap<String, Vec<super::tab_routes::Link>>,
@@ -168,6 +172,7 @@ impl Catalog {
             owners:             HashMap::new(),
             fragment_anchors:   HashMap::new(),
             sources:            HashMap::new(),
+            moved:              HashMap::new(),
             subjects:           HashMap::new(),
             routes:             HashMap::new(),
             tab_links:          HashMap::new(),
@@ -457,7 +462,26 @@ impl Catalog {
             "selected website content has no Page or TextAsset owner"
         );
         let source = plan.source.text(&owner, "sourcePath").await?;
-        let route = plan.source.text(&owner, "route").await?;
+        let moved = match plan.source.optional(&owner, "movedRoute").await? {
+            Some(Term::Literal(route)) => Some(route.value().to_owned()),
+            Some(_) => anyhow::bail!("movedRoute must be a literal"),
+            None => None,
+        };
+        let sources = if moved.is_some() {
+            &mut self.moved
+        } else {
+            &mut self.sources
+        };
+        ensure!(
+            sources
+                .insert(source.clone(), owner.as_str().into())
+                .is_none(),
+            "duplicate website source {source}"
+        );
+        let route = match moved {
+            Some(route) => route,
+            None => plan.source.text(&owner, "route").await?,
+        };
         let artifact = if asset {
             route.clone()
         } else {
@@ -476,12 +500,6 @@ impl Catalog {
                 ) &&
                 !(artifact == "robots.txt" && !asset),
             "website route collides with reserved artifact {artifact}"
-        );
-        ensure!(
-            self.sources
-                .insert(source.clone(), owner.as_str().into())
-                .is_none(),
-            "duplicate website source {source}"
         );
         ensure!(
             self.routes

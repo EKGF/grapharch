@@ -80,7 +80,6 @@ pub async fn collect(
     )).await?;
     let mut records = Vec::new(); // bounded by MAX_RECORDS.
     let mut authored_index = None;
-    let mut reserved_route = None;
     while let Some(row) = rows.next().await? {
         let (
             Term::NamedNode(id),
@@ -99,7 +98,6 @@ pub async fn collect(
         let path = path.value();
         let route = route.value();
         if route == INDEX_ROUTE {
-            reserved_route = Some(path.to_owned());
             let lower = path.to_ascii_lowercase();
             if lower.rsplit_once('/').is_some_and(|(dir, file)| {
                 folder(dir) &&
@@ -140,11 +138,6 @@ pub async fn collect(
         let index = match authored_index {
             Some(index) => index,
             None => {
-                ensure!(
-                    reserved_route.is_none(),
-                    "ADR index route {INDEX_ROUTE} conflicts with {}",
-                    reserved_route.as_deref().unwrap_or_default()
-                );
                 let index = identity("adr-index", &[project]);
                 let mut body = String::from(
                     "Architecture decision records for this repository.\n\n",

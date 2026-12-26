@@ -1,10 +1,11 @@
 //! The addresses of a website's pages. When two files have the same address,
-//! one of them is published and the other is reported.
+//! one of them is published and the other is reported. A page that GraphArch
+//! makes moves to another address when a file has its own.
 use {
-    anyhow::{Result, bail},
+    anyhow::{Context, Result, bail},
     grapharch_core::{
         namespace::{RDF_TYPE, term},
-        page::{PageFormat, route},
+        page::{PageFormat, is_generated, route},
         site_issue::SiteIssue,
         view::RevisionView,
     },
@@ -16,21 +17,20 @@ use {
 /// A page and its address. The first in order keeps the address.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct AddressedPage {
-    /// Whether the page has a file. The website cannot do without the pages
-    /// that it makes itself, such as the overview of a chapter.
-    authored: bool,
+    /// Whether GraphArch makes the page, such as the overview of a chapter.
+    generated: bool,
     /// Whether another part of the website needs this page.
-    optional: bool,
+    optional:  bool,
     /// Whether the address follows from the file's name, and is not one that
     /// the page or the build states.
-    by_name:  bool,
-    format:   PageFormat,
+    by_name:   bool,
+    format:    PageFormat,
     /// Whether it is the README of a folder, which often has an index page
     /// for its website.
-    readme:   bool,
-    path:     String,
-    route:    String,
-    page:     NamedNode,
+    readme:    bool,
+    path:      String,
+    route:     String,
+    page:      NamedNode,
 }
 
 impl AddressedPage {
@@ -39,13 +39,18 @@ impl AddressedPage {
         path: String,
         address: String,
         needed: Option<&str>,
-        authored: bool,
     ) -> Option<Self> {
+        let generated = is_generated(&page);
+        let format = match PageFormat::of(path.as_ref()) {
+            // The page of a model has the path of its RDF file.
+            None if generated => PageFormat::Markdown,
+            format => format?,
+        };
         Some(Self {
-            authored,
+            generated,
             optional: needed != Some(path.as_str()),
             by_name: route(&path, None).is_ok_and(|own| own == address),
-            format: PageFormat::of(path.as_ref())?,
+            format,
             readme: PageFormat::stem(&path)
                 .is_some_and(|stem| stem.rsplit('/').next() == Some("README")),
             path,
@@ -92,6 +97,65 @@ impl AddressedPage {
     }
 }
 
+/// The pages of a website by address, and those that want an address that
+/// another page has.
+#[derive(Default)]
+struct Assigned {
+    // bounded: the pages of the website.
+    kept:    BTreeMap<String, AddressedPage>,
+    /// Authored pages that are not published.
+    // bounded: the discovery source budget.
+    dropped: Vec<AddressedPage>,
+    /// Generated pages that are published at another address.
+    // bounded: the pages of the website.
+    moved: BTreeMap<AddressedPage, String>,
+}
+
+impl Assigned {
+    /// Most addresses to try for one page.
+    const ALTERNATIVES: usize = 1000;
+
+    fn add(&mut self, mut page: AddressedPage) {
+        match self.kept.entry(page.key()) {
+            Entry::Vacant(free) => {
+                free.insert(page);
+            },
+            Entry::Occupied(mut holder) => {
+                if page < *holder.get() {
+                    std::mem::swap(holder.get_mut(), &mut page);
+                }
+                if page.generated {
+                    self.moved.insert(page, String::new());
+                } else {
+                    self.dropped.push(page);
+                }
+            },
+        }
+    }
+
+    /// Give each generated page without an address the first of its own
+    /// address numbered `-2`, `-3` and so on that is free, once all others
+    /// have theirs.
+    fn move_generated(&mut self) -> Result<()> {
+        for (page, route) in &mut self.moved {
+            let stem = match page.route.trim_end_matches('/') {
+                "" => "index",
+                stem => stem,
+            };
+            *route = (2..=Self::ALTERNATIVES)
+                .map(|number| format!("{stem}-{number}/"))
+                .find(|route| {
+                    !self.kept.contains_key(&route.to_ascii_lowercase())
+                })
+                .with_context(|| {
+                    format!("no free address beside {}", page.route)
+                })?;
+            self.kept.insert(route.to_ascii_lowercase(), page.clone());
+        }
+        Ok(())
+    }
+}
+
 /// A page that is not published, and the one that has its address.
 struct Claim {
     dropped: AddressedPage,
@@ -107,9 +171,18 @@ struct ClaimedAlias {
     path:  String,
 }
 
+/// A page that GraphArch makes and publishes at another address.
+struct MovedPage {
+    page:  NamedNode,
+    issue: SiteIssue,
+    route: String,
+}
+
 /// Which pages of a website have an address, and which lose theirs to another
 /// page.
 pub(crate) struct PageAddresses {
+    // bounded: the pages of the website.
+    moved:   Vec<MovedPage>,
     // bounded: the discovery source budget.
     claims:  BTreeMap<NamedNode, Claim>,
     // bounded: the former addresses of the pages.
@@ -117,24 +190,18 @@ pub(crate) struct PageAddresses {
 }
 
 impl PageAddresses {
-    /// The pages of `view` that have an address, and the authored pages that
-    /// lose theirs. A page that the website makes itself keeps its address,
-    /// then the one at the path `needed`, then one that states its address,
-    /// then a Markdown page before an MDX page, then another page before a
-    /// README, and then the first in path order.
+    /// Give each address of `view` to one page. An authored page goes before
+    /// a page that GraphArch makes; then the page at the path `needed`, one
+    /// that states its address, a Markdown page before an MDX page, another
+    /// page before a README, and the first in path order.
     async fn assign(
         view: &RevisionView,
         needed: Option<&str>,
-    ) -> Result<(
-        BTreeMap<String, AddressedPage>,
-        Vec<AddressedPage>,
-    )> {
+    ) -> Result<Assigned> {
         let mut rows = view
             .dataset()
             .select(format!(
-                "SELECT DISTINCT ?page ?path ?route ?generated WHERE {{ {} \
-                 OPTIONAL {{ {{ {} }} UNION {{ {} }} BIND(true AS ?generated) \
-                 }} }}",
+                "SELECT DISTINCT ?page ?path ?route WHERE {{ {} }}",
                 view.pattern(
                     &format!(
                         "?page <{RDF_TYPE}> {} ; {} ?path ; {} ?route",
@@ -143,20 +210,10 @@ impl PageAddresses {
                         term("route")
                     ),
                     0
-                ),
-                view.pattern(&format!("?page {} ?section", term("section")), 1),
-                view.pattern(
-                    &format!(
-                        "?page <{RDF_TYPE}> {}",
-                        term("ChapterLandingPage")
-                    ),
-                    2
                 )
             ))
             .await?;
-        // bounded: the discovery source budget.
-        let mut kept: BTreeMap<String, AddressedPage> = BTreeMap::new();
-        let mut dropped = Vec::new(); // bounded: the discovery source budget.
+        let mut assigned = Assigned::default();
         while let Some(row) = rows.next().await? {
             let (
                 Term::NamedNode(page),
@@ -166,44 +223,31 @@ impl PageAddresses {
             else {
                 bail!("a page has an IRI, a source path and a route")
             };
-            let Some(mut page) = AddressedPage::new(
+            if let Some(page) = AddressedPage::new(
                 page.clone(),
                 path.value().to_owned(),
                 address.value().to_owned(),
                 needed,
-                row.get("generated").is_none(),
-            ) else {
-                continue;
-            };
-            match kept.entry(page.key()) {
-                Entry::Vacant(free) => {
-                    free.insert(page);
-                },
-                Entry::Occupied(mut holder) => {
-                    if page < *holder.get() {
-                        std::mem::swap(holder.get_mut(), &mut page);
-                    }
-                    if page.authored {
-                        dropped.push(page);
-                    }
-                },
+            ) {
+                assigned.add(page);
             }
         }
-        Ok((kept, dropped))
+        assigned.move_generated()?;
+        Ok(assigned)
     }
 
     /// The page at the root of the website, if there is one.
     pub(crate) async fn home(view: &RevisionView) -> Result<Option<NamedNode>> {
-        let (mut kept, _) = Self::assign(view, None).await?;
-        Ok(kept.remove("").map(|home| home.page))
+        let mut assigned = Self::assign(view, None).await?;
+        Ok(assigned.kept.remove("").map(|home| home.page))
     }
 
     /// The paths of the pages that are not published.
     pub(crate) async fn left_out(
         view: &RevisionView,
     ) -> Result<BTreeSet<String>> {
-        let (_, dropped) = Self::assign(view, None).await?;
-        Ok(dropped.into_iter().map(|page| page.path).collect())
+        let assigned = Self::assign(view, None).await?;
+        Ok(assigned.dropped.into_iter().map(|page| page.path).collect())
     }
 
     /// Give each address to one page.
@@ -211,7 +255,24 @@ impl PageAddresses {
         view: &RevisionView,
         needed: Option<&str>,
     ) -> Result<Self> {
-        let (kept, dropped) = Self::assign(view, needed).await?;
+        let Assigned { kept, dropped, moved: generated } =
+            Self::assign(view, needed).await?;
+        let mut moved = Vec::new(); // bounded: as `generated`.
+        for (page, route) in generated {
+            moved.push(MovedPage {
+                issue: SiteIssue::MovedPage {
+                    title: grapharch_render_engine::page_title(
+                        view, &page.page,
+                    )
+                    .await?,
+                    route: page.route.clone(),
+                    moved: route.clone(),
+                    kept:  kept[&page.key()].path.clone(),
+                },
+                page: page.page,
+                route,
+            });
+        }
         let mut claims = BTreeMap::new(); // bounded: as `dropped`.
         for dropped in dropped {
             let kept = kept[&dropped.key()].clone();
@@ -225,7 +286,7 @@ impl PageAddresses {
         }
         let taken = kept.into_keys().collect();
         let aliases = Self::claimed_aliases(view, taken, &claims).await?;
-        Ok(Self { claims, aliases })
+        Ok(Self { moved, claims, aliases })
     }
 
     /// The former addresses that are in `taken`, or that an earlier page has.
@@ -283,7 +344,7 @@ impl PageAddresses {
 
     /// The files that have the same content as the page at their address. A
     /// link to such a file leads to that page.
-    pub(super) fn copies(&self) -> impl Iterator<Item = Quad> {
+    fn copies(&self) -> impl Iterator<Item = Quad> {
         self.claims
             .values()
             .filter(|claim| claim.same)
@@ -295,6 +356,18 @@ impl PageAddresses {
                     GraphName::DefaultGraph,
                 )
             })
+    }
+
+    /// What the website needs to know of these addresses.
+    pub(super) fn quads(&self) -> impl Iterator<Item = Quad> {
+        self.copies().chain(self.moved.iter().map(|moved| {
+            Quad::new(
+                moved.page.clone(),
+                term("movedRoute"),
+                Literal::new_simple_literal(&moved.route),
+                GraphName::DefaultGraph,
+            )
+        }))
     }
 
     pub(super) fn issues(self) -> impl Iterator<Item = SiteIssue> {
@@ -310,21 +383,56 @@ impl PageAddresses {
                 SiteIssue::ClaimedPageAddress {
                     same_case: dropped.route == kept.route,
                     route:     kept.route,
-                    kept:      if kept.authored {
-                        kept.path
-                    } else {
-                        "a page that GraphArch makes".to_owned()
-                    },
+                    kept:      kept.path,
                     dropped:   dropped.path,
                 }
             })
             .chain(aliases)
+            .chain(self.moved.into_iter().map(|moved| moved.issue))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use {super::AddressedPage, oxrdf::NamedNode};
+    use {
+        super::{AddressedPage, Assigned},
+        grapharch_core::dataset::identity,
+        oxrdf::NamedNode,
+    };
+
+    #[test]
+    fn a_generated_page_moves_to_the_first_free_number() {
+        let mut assigned = Assigned::default();
+        for (page, path, route) in [
+            (
+                identity("section-landing", &[]),
+                "code/index.md",
+                "code/",
+            ),
+            (identity("fragment", &["1"]), "Code.md", "Code/"),
+            (
+                identity("fragment", &["2"]),
+                "code-2.md",
+                "code-2/",
+            ),
+            (
+                NamedNode::new_unchecked("urn:x"),
+                "code/index.md",
+                "code/",
+            ),
+        ] {
+            assigned.add(
+                AddressedPage::new(page, path.into(), route.into(), None)
+                    .unwrap(),
+            );
+        }
+        assigned.move_generated().unwrap();
+        assert_eq!(assigned.kept["code/"].path, "Code.md");
+        assert_eq!(assigned.dropped.len(), 1);
+        assert_eq!(assigned.moved.values().collect::<Vec<_>>(), [
+            "code-3/"
+        ]);
+    }
 
     #[test]
     fn a_stated_address_goes_before_a_name_and_markdown_before_mdx() {
@@ -343,7 +451,6 @@ mod tests {
                     path.into(),
                     route.into(),
                     needed,
-                    true,
                 )
                 .unwrap()
             });

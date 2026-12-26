@@ -169,6 +169,60 @@ async fn several_home_pages_leave_one() -> Result<()> {
 }
 
 #[tokio::test]
+async fn a_generated_page_moves_for_an_authored_one() -> Result<()> {
+    let files = [
+        (
+            "README.md",
+            "# Harbour\n\n[Mine](data/index.md)\n",
+        ),
+        ("data/index.md", "# Written data\n"),
+        ("data-2.md", "# Second\n"),
+        ("data/tides.csv", "hour,level\n1,2\n"),
+        ("adrs.md", "# Written decisions\n"),
+        (
+            "docs/adr/0001-quay.md",
+            "# 1. Build a quay\n\n## Status\n\nAccepted\n",
+        ),
+    ];
+    let site = Harbour::publish(&files).await?;
+    let messages = site.messages();
+    for moved in [
+        "the generated page \"Data\" is published at /data-3/, because \
+         data/index.md has its address: /data/",
+        "the generated page \"ADRs\" is published at /adrs-2/, because \
+         adrs.md has its address: /adrs/",
+    ] {
+        assert!(messages.contains(moved), "{messages}");
+    }
+    assert!(site.page("data").await?.contains("Written data"));
+    assert!(site.page("adrs").await?.contains("Written decisions"));
+    assert!(site.page("adrs-2").await?.contains("Build a quay"));
+    // The menu leads to the generated page, and a link to the file.
+    let home = site.page("").await?;
+    assert!(
+        home.contains("<a href=\"data-3/\">Data</a>"),
+        "{home}"
+    );
+    assert!(
+        home.contains("<a href=\"data/\">Mine</a>"),
+        "{home}"
+    );
+    let datasets = site.page("data/datasets").await?;
+    assert!(
+        datasets.contains("href=\"../../data-3/\""),
+        "{datasets}"
+    );
+    // Nothing is lost, so a strict build passes.
+    let strict = Harbour::build(&files, true).await?;
+    assert!(
+        strict.output.status.success(),
+        "{}",
+        strict.messages()
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_address_that_a_page_has_is_no_former_address() -> Result<()> {
     let site = Harbour::publish(&[
         ("README.md", "---\naliases: [/]\n---\n# Harbour\n"),

@@ -6,13 +6,16 @@ use {
         sidebar::SectionTree,
     },
     anyhow::{Result, ensure},
-    grapharch_core::chapter::{
-        ChapterCatalogue,
-        ChapterInventory,
-        ChapterIri,
-        ChapterSectionIri,
-        Membership,
-        OmittedChapters,
+    grapharch_core::{
+        chapter::{
+            ChapterCatalogue,
+            ChapterInventory,
+            ChapterIri,
+            ChapterSectionIri,
+            Membership,
+            OmittedChapters,
+        },
+        dataset::identity,
     },
     grapharch_render_engine::model::Plan,
     std::collections::{BTreeMap, BTreeSet},
@@ -51,6 +54,9 @@ pub(crate) struct Chapters {
     // bounded: declared chapters.
     pub(super) present:   BTreeSet<ChapterIri>,
     pub(super) shortcuts: super::shortcut::Shortcuts,
+    /// The address of each chapter's own overview page.
+    // bounded: declared chapters.
+    pub(super) landings: BTreeMap<ChapterIri, String>,
     /// Pages of the Project chapter, which a project theme lays out as
     /// project pages.
     // bounded: the selected website page budget.
@@ -124,6 +130,18 @@ impl Chapters {
             });
         }
         let shortcuts = super::shortcut::Shortcuts::read(plan).await?;
+        let landings = catalogue
+            .chapters()
+            .iter()
+            .filter_map(|chapter| {
+                let id = identity("section-landing", &[
+                    plan.project.as_str(),
+                    chapter.iri.as_str(),
+                ]);
+                let page = pages.get(id.as_str())?;
+                Some((chapter.iri.clone(), page.route.clone()))
+            })
+            .collect();
         present.extend(shortcuts.chapters().cloned());
         present.retain(|chapter| omitted.shows(chapter));
         let chapters = Self {
@@ -134,6 +152,7 @@ impl Chapters {
             closed: ClosedItems::default(),
             present,
             shortcuts,
+            landings,
             project,
             omitted,
         };
