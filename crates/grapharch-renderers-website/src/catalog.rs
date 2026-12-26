@@ -13,7 +13,10 @@ mod source_aliases;
 pub(super) use sidebar::TOP_PAGES;
 use {
     anyhow::{Result, ensure},
-    grapharch_core::markdown::heading_ids::{HeadingIds, HeadingRule},
+    grapharch_core::{
+        markdown::heading_ids::{AnchorLetters, HeadingIds, HeadingRule},
+        page::PageFormat,
+    },
     grapharch_render_engine::{
         markup::html_escape as esc,
         model::{Plan, node, title},
@@ -21,6 +24,7 @@ use {
     oxrdf::{NamedNode, Term, vocab::xsd},
     std::{
         collections::{BTreeMap, HashMap, HashSet},
+        path::Path,
         time::Instant,
     },
 };
@@ -43,6 +47,20 @@ pub(super) struct Page {
     pub headings:         HashSet<String>,
     /// The size of the page's own Markdown.
     pub bytes:            usize,
+}
+
+impl Page {
+    /// The anchor of this page that a link names. A link to an MDX page may
+    /// have the form that another tool gives the heading's anchor.
+    pub(super) fn anchor(&self, asked: &str) -> Option<&str> {
+        if let Some(anchor) = self.headings.get(asked) {
+            return Some(anchor);
+        }
+        if PageFormat::of(Path::new(&self.source)) != Some(PageFormat::Mdx) {
+            return None;
+        }
+        AnchorLetters::of(asked).only(&self.headings)
+    }
 }
 pub struct Catalog {
     pub(super) rustdoc:            super::rustdoc::Index,

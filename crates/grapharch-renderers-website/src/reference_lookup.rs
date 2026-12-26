@@ -230,11 +230,12 @@ impl ReferenceLookup for PageLookup<'_> {
     fn page(&self, path: &str, anchor: Option<&str>) -> Option<LookupPage> {
         let target = self.target(path)?;
         Some(LookupPage {
-            route:       target.route.clone(),
-            asset:       target.asset,
-            has_heading: anchor.is_none_or(|anchor| {
-                !target.asset && target.headings.contains(anchor)
-            }),
+            route:  target.route.clone(),
+            asset:  target.asset,
+            anchor: anchor
+                .filter(|_| !target.asset)
+                .and_then(|anchor| target.anchor(anchor))
+                .map(str::to_owned),
         })
     }
 
@@ -259,9 +260,10 @@ impl ReferenceLookup for PageLookup<'_> {
                 } else {
                     catalog.pages.get(catalog.sources.get(&source)?)?
                 };
-                if let Some(anchor) = &anchor {
-                    target.headings.contains(anchor.as_str()).then_some(())?;
-                }
+                let anchor = match &anchor {
+                    Some(anchor) => Some(target.anchor(anchor)?),
+                    None => None,
+                };
                 let route = format!("{}{}", self.prefix(), target.route);
                 let route = if route.is_empty() {
                     "./".to_owned()

@@ -17,9 +17,10 @@ use {
 /// A page of the publication, as the lookup reports it.
 pub struct LookupPage {
     /// Route relative to the site root, such as `guide/`.
-    pub route:       String,
-    pub asset:       bool,
-    pub has_heading: bool,
+    pub route:  String,
+    pub asset:  bool,
+    /// The page's own name for the anchor that was asked for, if it has it.
+    pub anchor: Option<String>,
 }
 
 /// The publication facts the classifier decides against.
@@ -124,16 +125,22 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
     }
 
     fn anchor(&self, anchor: &str, source: &str) -> Classification {
-        if anchor.is_empty() ||
-            self.lookup
-                .page(source, Some(anchor))
-                .is_some_and(|page| page.has_heading)
-        {
-            Classification::new(ReferenceKind::Anchor, format!("#{anchor}"))
-        } else {
-            Classification::broken(format!(
-                "unresolved heading #{anchor} in {source}"
-            ))
+        if anchor.is_empty() {
+            return Classification::new(ReferenceKind::Anchor, "#".to_owned());
+        }
+        let found = self
+            .lookup
+            .page(source, Some(anchor))
+            .and_then(|page| page.anchor);
+        match found {
+            Some(anchor) => {
+                Classification::new(ReferenceKind::Anchor, format!("#{anchor}"))
+            },
+            None => {
+                Classification::broken(format!(
+                    "unresolved heading #{anchor} in {source}"
+                ))
+            },
         }
     }
 
@@ -235,14 +242,16 @@ impl<'a, L: ReferenceLookup> ReferenceClassifier<'a, L> {
             return Ok(self.anchor(fragment.unwrap_or_default(), source));
         }
         if let Some(page) = self.lookup.page(target, fragment) {
-            if fragment.is_some_and(|anchor| !anchor.is_empty()) &&
-                !page.has_heading
-            {
-                return Ok(Classification::broken(format!(
-                    "unresolved heading {value} in {target}"
-                )));
-            }
-            let anchor = fragment.map(|a| format!("#{a}")).unwrap_or_default();
+            let anchor = match (fragment, &page.anchor) {
+                (None, _) => String::new(),
+                (Some(""), _) => "#".to_owned(),
+                (Some(_), Some(anchor)) => format!("#{anchor}"),
+                (Some(_), None) => {
+                    return Ok(Classification::broken(format!(
+                        "unresolved heading {value} in {target}"
+                    )));
+                },
+            };
             let kind = if page.asset {
                 if tables::DIAGRAM_EXTENSIONS
                     .iter()
