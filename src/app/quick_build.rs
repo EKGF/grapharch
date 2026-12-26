@@ -10,6 +10,7 @@ mod document;
 mod edition;
 mod file_placement;
 mod folder_groups;
+mod generated_names;
 mod hints;
 mod model_routes;
 mod ontology_home;
