@@ -1,6 +1,9 @@
 //! One output of a build.
 use {
-    grapharch_core::output::{OutputAddress, OutputKind},
+    grapharch_core::{
+        output::{OutputAddress, OutputKind},
+        pdf_name::Edition,
+    },
     oxrdf::NamedNode,
 };
 
@@ -25,6 +28,8 @@ pub struct PlannedOutput {
     /// What it documents, when the graph says so.
     pub subject:   Option<NamedNode>,
     pub origin:    OutputOrigin,
+    /// The edition of its content, when that is not the one of the build.
+    pub edition:   Option<Edition>,
 }
 
 impl PlannedOutput {
@@ -41,12 +46,19 @@ impl PlannedOutput {
             published: address,
             subject,
             origin,
+            edition: None,
         }
     }
 
     /// The output, published at `address` instead of where it wants to be.
     pub fn moved_to(mut self, address: OutputAddress) -> Self {
         self.published = address;
+        self
+    }
+
+    /// The output, of content that has an edition of its own.
+    pub fn of_edition(mut self, edition: Edition) -> Self {
+        self.edition = Some(edition);
         self
     }
 

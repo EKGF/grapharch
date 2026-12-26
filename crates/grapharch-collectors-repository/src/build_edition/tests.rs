@@ -100,16 +100,29 @@ impl Clone {
         .with(variables)
     }
 
-    /// The suffix of the edition; none for the default one.
-    async fn edition(&self) -> Option<String> {
-        let evidence = EditionEvidence::from_lookup(self.path(), |name| {
+    async fn evidence(&self) -> EditionEvidence {
+        EditionEvidence::from_lookup(self.path(), |name| {
             self.variables.get(name).cloned()
         })
-        .await;
-        match evidence.edition() {
-            Edition::Default => None,
-            Edition::Named(slug) => Some(slug.as_str().to_owned()),
-        }
+        .await
+    }
+
+    /// The suffix of the edition; none for the default one.
+    async fn edition(&self) -> Option<String> {
+        suffix(self.evidence().await.edition())
+    }
+
+    /// The suffix of the edition of the content at `reference`.
+    async fn edition_at(&self, reference: &str) -> Option<String> {
+        let evidence = self.evidence().await;
+        suffix(evidence.edition_at(self.path(), reference).await)
+    }
+}
+
+fn suffix(edition: Edition) -> Option<String> {
+    match edition {
+        Edition::Default => None,
+        Edition::Named(slug) => Some(slug.as_str().to_owned()),
     }
 }
 
@@ -289,4 +302,55 @@ async fn gitlab_has_a_variable_for_each_case() {
         let clone = Clone::new().on_gitlab(variables);
         assert_eq!(clone.edition().await.as_deref(), edition);
     }
+}
+
+#[tokio::test]
+async fn each_revision_has_its_own_edition_whatever_is_built() {
+    let clone = Clone::knowing_the_default_branch();
+    clone.git(&["branch", "main"]);
+    clone.git(&["tag", "v1.2.0"]);
+    let expected = [
+        ("trunk", None),
+        ("origin/trunk", None),
+        ("main", Some("main")),
+        ("refs/heads/main", Some("main")),
+        ("v1.2.0", Some("1-2-0")),
+        ("refs/tags/v1.2.0", Some("1-2-0")),
+        // Only `origin` has it.
+        ("feature/quay", Some("feature-quay")),
+        ("0123456789abcdef0123456789abcdef01234567", None),
+    ];
+    for (reference, edition) in expected {
+        assert_eq!(
+            clone.edition_at(reference).await.as_deref(),
+            edition,
+            "{reference}"
+        );
+    }
+    clone.git(&["checkout", "--quiet", "main"]);
+    assert_eq!(clone.edition_at("trunk").await, None);
+    // A CI checkout does not record the default branch; its run knows it.
+    let clone = Clone::new();
+    clone.git(&["branch", "main"]);
+    assert_eq!(
+        clone.edition_at("main").await,
+        None,
+        "not certain"
+    );
+    let clone = clone.on_github("refs/pull/23/merge", PUSH);
+    assert_eq!(clone.edition_at("trunk").await, None);
+    assert_eq!(
+        clone.edition_at("main").await.as_deref(),
+        Some("main")
+    );
+}
+
+#[tokio::test]
+async fn a_revision_outside_git_has_no_suffix() {
+    let root = tempfile::tempdir().unwrap();
+    let evidence = EditionEvidence::from_lookup(root.path(), |_| None).await;
+    assert_eq!(
+        evidence.edition_at(root.path(), "main").await,
+        Edition::Default
+    );
 }

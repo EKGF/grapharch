@@ -68,7 +68,7 @@ impl PlannedOutput {
             statements.push((term("outputSubject"), subject.clone().into()));
         }
         // The default edition has no name, so it is not stated.
-        if let Edition::Named(name) = edition {
+        if let Edition::Named(name) = self.edition.as_ref().unwrap_or(edition) {
             statements.push((
                 term("edition"),
                 Literal::new_simple_literal(name.as_str()).into(),
