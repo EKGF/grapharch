@@ -49,13 +49,9 @@ def build(output, engine, selected=None):
         for slug, theme in THEMES:
             if selected is not None and slug != selected:
                 continue
-            config = Path(temporary) / f'{slug}.ttl'
-            config.write_text(definitions(slug, theme))
+            (source / 'grapharch.ttl').write_text(definitions(slug, theme))
             destination = output / slug
-            subprocess.run([*engine, 'publication', 'build-site',
-                            '--source', str(source), '--definitions', str(config),
-                            '--project', 'urn:grapharch:theme-guide', '--target', 'urn:theme:site',
-                            '--edition', 'default', '--output-root', str(destination)], check=True)
+            subprocess.run([*engine, 'build', '--output', str(destination), str(source)], check=True)
             site = destination / 'site'
             pdf = 'example-theme-guide.pdf'
             if not (site / 'index.html').is_file() or not (site / 'guide/index.html').is_file():

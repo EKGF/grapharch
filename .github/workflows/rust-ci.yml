@@ -212,8 +212,7 @@ jobs:
         run: >-
           python3 -B packaging/ci_candidate.py run
           --revision "$GRAPHARCH_CI_REVISION" --fingerprint "$GRAPHARCH_CI_FINGERPRINT"
-          -- publication build-site --source docs --definitions docs/grapharch.ttl
-          --project urn:grapharch:docs --target urn:grapharch:docs:website --output-root output/docs
+          -- build docs --output output/docs
       - name: Build the theme HTML and PDF reference gallery
         run: >-
           python3 -B examples/theme-guide/build.py --output output/docs/site/theme-gallery

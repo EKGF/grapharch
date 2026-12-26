@@ -72,8 +72,8 @@ def smoke(output: Path, target: str) -> None:
         command = scripts / binary_name(item)
         if checked(
             [str(command), "-V"]
-        ).strip() != expected or "build-family" not in checked(
-            [str(command), "publication", "--help"]
+        ).strip() != expected or "--site-url" not in checked(
+            [str(command), "build", "--help"]
         ):
             raise ValueError("installed Python wheel does not expose the expected CLI")
         project = root / "npm project"
@@ -107,9 +107,9 @@ def smoke(output: Path, target: str) -> None:
         )
         if response.strip() != expected:
             raise ValueError("installed npm package does not expose the expected CLI")
-        if "build-family" not in checked(
+        if "--site-url" not in checked(
             npm_command()
-            + ["run", "--silent", "grapharch", "--", "publication", "--help"],
+            + ["run", "--silent", "grapharch", "--", "build", "--help"],
             project,
         ):
             raise ValueError("installed npm package loses CLI arguments")
