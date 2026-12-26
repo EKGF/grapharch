@@ -87,6 +87,15 @@ validation are dropped with an issue, never published.
 | `warning` | Content was published with a fallback | A heading that skips a level, raw HTML, an SVG style that references an external resource, a prefix bound to several namespaces (shown in full), an undeclared GraphArch term in content, an unreadable package manifest or CI workflow |
 | `info` | A review finding | Competing source annotations, a missing label or description, a link to a source item that has no page, an unreachable or offline forge |
 
+## Builds without a network
+
+`grapharch build --offline`, `grapharch serve --offline` and
+`grapharch publication build-site --offline` make no network request at all.
+They use what earlier builds kept of remote images, RDF documents, Git
+repositories, umbrellas, people and forges. Whatever is missing is reported as
+an issue, and the rest is published. Run the build once without `--offline` to
+fill the cache.
+
 ## Files that cannot be read
 
 A file that its collector cannot read, because it is damaged, too large or not

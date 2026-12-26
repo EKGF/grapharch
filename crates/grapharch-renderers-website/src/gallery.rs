@@ -48,6 +48,9 @@ pub(super) async fn render(
             plan.source.has_type(id, "Showcase").await?,
             "undefined showcase"
         );
+        if plan.source.has_type(id, "UnavailableShowcase").await? {
+            continue;
+        }
         let order: u32 = plan.source.text(id, "order").await?.parse()?;
         ensure!(
             cards.len() < 16 && !cards.contains_key(&order),

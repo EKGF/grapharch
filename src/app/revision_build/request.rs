@@ -204,7 +204,9 @@ impl BuildRequest {
         selection: TargetSelection,
         definitions: CommittedDefinitions,
     ) -> Result<BuildManifest> {
+        let network = grapharch_core::network::Network::online();
         let content = git::remote_documentation(
+            &network,
             &self.git_repository,
             &self.git_commit,
             &self.git_cache,
@@ -227,6 +229,7 @@ impl BuildRequest {
             targets: selection.clone(),
             publication_url: self.publication_url.clone(),
             edition: self.edition.clone(),
+            network,
         })
         .await?;
         let graph = staging.join("documentation.nq");

@@ -8,8 +8,12 @@ mod policy;
 mod source;
 
 pub use {
-    cache::{CacheMode, RemoteImageCache},
+    cache::RemoteImageCache,
     delivery::Delivery,
     policy::RemoteImagePolicy,
 };
-pub(crate) use {host_pattern::HostPattern, source::RemoteImageSource};
+pub(crate) use {
+    cache::cache_base,
+    host_pattern::HostPattern,
+    source::RemoteImageSource,
+};

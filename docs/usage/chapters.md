@@ -461,7 +461,7 @@ for the Documentation tab, and the Code, Data and Repository tabs follow it.
 Code and Repository are read from the Git repository that encloses the
 content root, so a site whose content is in `docs/` documents the crate
 and the repository around it. `publication build-site --offline` reads
-them from Git and package manifests only, without the forge API.
+them from Git, package manifests and what earlier builds recorded of the forge.
 
 The RDF files beneath its content root, apart from the definitions file,
 are collected as Data pages instead of downloads, each at its one home: an

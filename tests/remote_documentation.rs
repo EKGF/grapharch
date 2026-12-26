@@ -58,8 +58,14 @@ async fn documentation_repository_does_not_require_rdf_sources() -> Result<()> {
     let url = url::Url::from_directory_path(origin.path())
         .unwrap()
         .to_string();
-    let pinned =
-        remote_documentation(&url, &commit, cache.path(), "urn:docs").await?;
+    let pinned = remote_documentation(
+        &grapharch_core::network::Network::online(),
+        &url,
+        &commit,
+        cache.path(),
+        "urn:docs",
+    )
+    .await?;
     assert_eq!(pinned.commit, commit);
     assert!(pinned.files.is_empty());
     assert!(!pinned.root.join("docs/index.md").exists());
@@ -74,8 +80,14 @@ async fn documentation_repository_does_not_require_rdf_sources() -> Result<()> {
         "Changed documentation",
     ])
     .await?;
-    let _newer =
-        remote_documentation(&url, "main", cache.path(), "urn:docs").await?;
+    let _newer = remote_documentation(
+        &grapharch_core::network::Network::online(),
+        &url,
+        "main",
+        cache.path(),
+        "urn:docs",
+    )
+    .await?;
     let output = tempfile::tempdir()?;
     let selected =
         ["docs", "mkdocs.yml", "LICENSE"].map(std::path::PathBuf::from);
@@ -114,9 +126,14 @@ async fn documentation_repository_does_not_require_rdf_sources() -> Result<()> {
             .await?;
         git(origin.path(), &["add", "."]).await?;
         git(origin.path(), &["commit", "-m", "Add symlink"]).await?;
-        let unsafe_tree =
-            remote_documentation(&url, "main", cache.path(), "urn:docs")
-                .await?;
+        let unsafe_tree = remote_documentation(
+            &grapharch_core::network::Network::online(),
+            &url,
+            "main",
+            cache.path(),
+            "urn:docs",
+        )
+        .await?;
         let destination = tempfile::tempdir()?;
         assert!(
             unsafe_tree

@@ -6,6 +6,7 @@ use {
         RepositoryDiscoverer,
         forge_api::ForgeCache,
     },
+    grapharch_core::network::Network,
     std::{path::Path, process::Command},
 };
 
@@ -54,7 +55,8 @@ fn repository() -> tempfile::TempDir {
 
 fn offline() -> RepositoryDiscoverer {
     RepositoryDiscoverer::with_environment(
-        ForgeAccess::Offline,
+        ForgeAccess::Never,
+        Network::offline(),
         ForgeCache::disabled(),
         |_| None,
     )
@@ -121,7 +123,8 @@ async fn an_archive_copy_without_git_uses_the_manifest_repository() {
 async fn an_unreachable_forge_degrades_to_git_metadata_with_a_diagnostic() {
     let root = repository();
     let discoverer = RepositoryDiscoverer::with_environment(
-        ForgeAccess::Online,
+        ForgeAccess::Allowed,
+        Network::online(),
         ForgeCache::disabled(),
         |name| {
             (name == "GITHUB_API_URL").then(|| "http://127.0.0.1:9/".to_owned())

@@ -29,5 +29,8 @@ classes from repository metadata.
 
 See [Publication versions](../usage/publication-versions.md) for the complete
 source-owned canonical-version declarations, generated-page configuration,
-required credentials and snapshot freshness behavior. API errors fail the build;
+required credentials and snapshot freshness behavior. A service
+that fails, refuses or is not asked because of `--offline` is reported as a
+`repository-publications-unavailable` error, and only the versions that the
+sources declare are listed. A missing credential fails an online build;
 rendering a restored KG requires neither credentials nor deployment API access.

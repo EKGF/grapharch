@@ -2,7 +2,10 @@
 use {
     anyhow::{Result, ensure},
     futures::StreamExt,
-    grapharch_core::publication_inventory::model::Version,
+    grapharch_core::{
+        network::{Network, NetworkError},
+        publication_inventory::model::Version,
+    },
     serde::Deserialize,
     sha2::{Digest, Sha256},
     std::collections::{BTreeMap, HashSet},
@@ -67,6 +70,7 @@ impl Api {
 
     pub async fn observe(
         &self,
+        network: &Network,
         repository: &str,
         path: &str,
         hidden: &[String],
@@ -81,6 +85,7 @@ impl Api {
         for page in 1..=10 {
             let url = format!("https://api.github.com/repos/{repository}/pulls?state=open&per_page=100&page={page}");
             let bytes = body(
+                network,
                 client
                     .get(url)
                     .bearer_auth(&self.github_token)
@@ -119,8 +124,11 @@ impl Api {
                 url.query_pairs_mut()
                     .append_pair("until", &format!("{value}"));
             }
-            let bytes =
-                body(client.get(url).bearer_auth(&self.vercel_token)).await?;
+            let bytes = body(
+                network,
+                client.get(url).bearer_auth(&self.vercel_token),
+            )
+            .await?;
             hash.update(&bytes);
             let response: Page = serde_json::from_slice(&bytes)?;
             ensure!(
@@ -157,8 +165,21 @@ impl Api {
     }
 }
 
-async fn body(request: reqwest::RequestBuilder) -> Result<Vec<u8>> {
-    let response = request.send().await?.error_for_status()?;
+/// Whether `error` says that a service did not answer, rather than that its
+/// answer or the configuration is wrong.
+pub(super) fn unanswered(error: &anyhow::Error) -> bool {
+    NetworkError::of(error).is_some()
+}
+
+async fn body(
+    network: &Network,
+    request: reqwest::RequestBuilder,
+) -> Result<Vec<u8>> {
+    let response = network
+        .send(request)
+        .await?
+        .error_for_status()
+        .map_err(NetworkError::from)?;
     ensure!(
         response.status().is_success(),
         "publication API requires successful response"
@@ -172,7 +193,7 @@ async fn body(request: reqwest::RequestBuilder) -> Result<Vec<u8>> {
     let mut bytes = Vec::new(); // bounded: each response capped at 2 MiB.
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk?;
+        let chunk = chunk.map_err(NetworkError::from)?;
         ensure!(
             bytes.len() + chunk.len() <= 2 * 1024 * 1024,
             "publication API page exceeds 2 MiB"
@@ -255,6 +276,7 @@ pub(super) fn discover(
 mod http_tests {
     use {
         super::body,
+        grapharch_core::network::Network,
         tokio::io::{AsyncReadExt, AsyncWriteExt},
     };
 
@@ -319,8 +341,11 @@ mod http_tests {
     async fn unsuccessful_api_responses_never_become_empty_inventories() {
         let request =
             response("403 Forbidden", "{\"message\":\"denied\"}").await;
-        assert!(body(request).await.is_err());
+        assert!(body(&Network::online(), request).await.is_err());
         let request = response("200 OK", "[]").await;
-        assert_eq!(body(request).await.unwrap(), b"[]");
+        assert_eq!(
+            body(&Network::online(), request).await.unwrap(),
+            b"[]"
+        );
     }
 }

@@ -1,7 +1,7 @@
 //! Public ORCID person records for ORCID iDs used as values of configured
 //! person predicates.
 use {
-    super::{DCT, PROV, SCHEMA, api, display_text, quad},
+    super::{DCT, PROV, SCHEMA, api, display_text, failures::Failures, quad},
     anyhow::{Context, Result, bail, ensure},
     async_trait::async_trait,
     grapharch_core::{
@@ -32,6 +32,7 @@ pub(super) async fn collectors(
     project: &str,
     processor: &NamedNode,
     endpoint: api::Endpoint,
+    failures: &Failures,
 ) -> Result<Vec<Arc<dyn Collector>>> {
     let mut predicates = Vec::new(); // bounded: 16 configured predicates.
     let mut rows = view.objects(processor, "personPredicate").await?;
@@ -101,6 +102,8 @@ pub(super) async fn collectors(
             endpoint: endpoint.clone(),
             reference,
             source,
+            failures: failures.clone(),
+            view: view.clone(),
         }));
     }
     Ok(work)
@@ -112,6 +115,9 @@ struct OrcidPerson {
     endpoint:  api::Endpoint,
     reference: String,
     source:    String,
+    failures:  Failures,
+    /// What the sources say, for a person ORCID did not describe.
+    view:      RevisionView,
 }
 
 #[derive(Deserialize)]
@@ -238,6 +244,78 @@ pub(super) fn github_profile(url: &str) -> Option<NamedNode> {
         .map(|login| login.profile())
 }
 
+impl OrcidPerson {
+    /// Describe a person that ORCID did not: by the name the sources give,
+    /// else by the ORCID iD.
+    async fn named_by_sources(
+        &self,
+        id: &OrcidId,
+        output: &mut ContributionStream,
+    ) -> Result<String> {
+        let subject = id.canonical();
+        let mut found = None;
+        for predicate in [
+            format!("{DCT}title"),
+            format!("{SCHEMA}name"),
+            "http://xmlns.com/foaf/0.1/name".to_owned(),
+            "http://www.w3.org/2000/01/rdf-schema#label".to_owned(),
+        ] {
+            // Both spellings of the iD are one person.
+            let pattern = self
+                .view
+                .pattern(&format!("?person <{predicate}> ?name"), 0);
+            let mut rows = self
+                .view
+                .dataset()
+                .select(format!(
+                    "SELECT ?name WHERE {{ VALUES ?person {{ \
+                     <https://{host}/{id}> <http://{host}/{id}> }} {pattern} \
+                     FILTER(isLiteral(?name)) }} ORDER BY ?name LIMIT 1",
+                    host = OrcidId::HOST,
+                ))
+                .await?;
+            if let Some(row) = rows.next().await? &&
+                let Term::Literal(name) = &row["name"] &&
+                let Some(name) = display_text(name.value(), "person name")?
+            {
+                found = Some(name);
+                break;
+            }
+        }
+        // The canonical spelling may have its title from the sources.
+        let titled = self
+            .view
+            .optional_by(&subject, &NamedNode::new(format!("{DCT}title"))?)
+            .await?
+            .is_some();
+        let name = found.unwrap_or_else(|| format!("ORCID {id}"));
+        let mut assertions = vec![
+            quad(
+                &subject,
+                grapharch_core::namespace::RDF_TYPE,
+                NamedNode::new_unchecked(format!("{SCHEMA}Person")),
+            ),
+            quad(&subject, term("orcid").as_str(), subject.clone()),
+            quad(
+                &subject,
+                term("url").as_str(),
+                Literal::new_simple_literal(subject.as_str()),
+            ),
+        ]; // bounded: four statements.
+        if !titled {
+            assertions.push(quad(
+                &subject,
+                &format!("{DCT}title"),
+                Literal::new_simple_literal(&name),
+            ));
+        }
+        for assertion in assertions {
+            output.write(assertion).await?;
+        }
+        Ok(format!("orcid-person-unanswered-v1:{id}:{name}"))
+    }
+}
+
 #[async_trait]
 impl Collector for OrcidPerson {
     fn identity(&self) -> Result<SourceIdentity<'_>> {
@@ -255,14 +333,20 @@ impl Collector for OrcidPerson {
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
         let id = OrcidId::from_iri(&self.reference)?;
         let url = self.endpoint.url(&format!("{id}/person"))?;
-        let body = api::get(
+        let answer = api::read(
+            output.network(),
+            &self.failures,
             api::Endpoint::client()?
                 .get(url.clone())
                 .header("Accept", "application/json"),
+            &url,
             MAX_RESPONSE,
+            |body| PublicPerson::read(&id, body),
         )
         .await?;
-        let person = PublicPerson::read(&id, &body)?;
+        let Some(api::Answer { value: person, body }) = answer else {
+            return self.named_by_sources(&id, output).await;
+        };
         let subject = id.canonical();
         let mut assertions = vec![
             quad(

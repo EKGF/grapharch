@@ -12,6 +12,7 @@ use {
         Collector,
         SourceIdentity,
         dataset::identity,
+        network::Network,
         writer::ContributionStream,
     },
     grapharch_rdf_io::rdf::{Head, QuadReader, ReadBounds, SourceSyntax},
@@ -241,6 +242,7 @@ pub async fn enclosing_repository(
 /// Incrementally fetch one explicit ref into a persistent bare cache. Never
 /// checks out files.
 pub async fn remote_repository(
+    network: &Network,
     url: &str,
     reference: &str,
     cache: &Path,
@@ -256,11 +258,18 @@ pub async fn remote_repository(
         cache.to_owned(),
         project.to_owned(),
     );
+    let network = network.clone();
     let cache = cache::CacheLease::acquire(&cache, &url).await?;
     async_fs_io::with_blocking_fs(move |filesystem| {
-        let result =
-            Fetched::fetch(filesystem, &url, &reference, cache.path(), true)
-                .and_then(|fetched| fetched.scan(&project));
+        let result = Fetched::fetch(
+            filesystem,
+            &network,
+            &url,
+            &reference,
+            cache.path(),
+            true,
+        )
+        .and_then(|fetched| fetched.scan(&project));
         cache.finish(filesystem, result)
     })
     .await
@@ -268,6 +277,7 @@ pub async fn remote_repository(
 /// Fetch once and discover upstream-owned publication hints from that pinned
 /// tree, resolving the selected targets against the targets they register.
 pub async fn remote_publication(
+    network: &Network,
     url: &str,
     reference: &str,
     cache: &Path,
@@ -279,11 +289,19 @@ pub async fn remote_publication(
         "a Git ref or commit is required"
     );
     let (url, reference) = (url.to_owned(), reference.to_owned());
+    let network = network.clone();
     let cache = cache::CacheLease::acquire(cache, &url).await?;
     // The fetch owns the lease, so that a cancelled caller cannot release
     // it while the fetch still writes the cache.
     let (cache, fetched) = async_fs_io::with_blocking_fs(move |filesystem| {
-        match Fetched::fetch(filesystem, &url, &reference, cache.path(), true) {
+        match Fetched::fetch(
+            filesystem,
+            &network,
+            &url,
+            &reference,
+            cache.path(),
+            true,
+        ) {
             Ok(fetched) => Ok((cache, Arc::new(fetched))),
             Err(error) => cache.finish(filesystem, Err(error)),
         }

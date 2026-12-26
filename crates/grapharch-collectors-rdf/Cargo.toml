@@ -20,6 +20,7 @@ oxrdf.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
+tracing.workspace = true
 url.workspace = true
 futures.workspace = true
 async-trait.workspace = true

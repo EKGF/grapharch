@@ -1,7 +1,17 @@
 //! Public GitHub profiles of the commit authors of collected GitHub source
 //! repositories, counted at the collected commit.
 use {
-    super::{DCT, PROV, SCHEMA, api, display_text, integer, quad},
+    super::{
+        DCT,
+        PROV,
+        SCHEMA,
+        api,
+        display_text,
+        failures::Failures,
+        history::GitHistory,
+        integer,
+        quad,
+    },
     anyhow::{Context, Result, bail, ensure},
     async_trait::async_trait,
     grapharch_core::{
@@ -9,6 +19,7 @@ use {
         SourceIdentity,
         dataset::{Dataset, identity},
         namespace::term,
+        network::Network,
         view::RevisionView,
         writer::ContributionStream,
     },
@@ -17,6 +28,7 @@ use {
     sha2::{Digest, Sha256},
     std::{
         collections::{BTreeMap, BTreeSet},
+        path::PathBuf,
         sync::Arc,
     },
 };
@@ -117,6 +129,8 @@ pub(super) async fn collectors(
     project: &str,
     processor: &NamedNode,
     endpoint: api::Endpoint,
+    failures: &Failures,
+    checkouts: &[PathBuf],
 ) -> Result<Vec<Arc<dyn Collector>>> {
     let pattern = view.pattern(
         &format!(
@@ -185,6 +199,8 @@ pub(super) async fn collectors(
             repository,
             commit,
             source,
+            failures: failures.clone(),
+            checkouts: checkouts.to_vec(),
         }));
     }
     Ok(work)
@@ -199,6 +215,9 @@ struct GitHubContributors {
     repository: Repository,
     commit:     String,
     source:     String,
+    failures:   Failures,
+    /// Local Git repositories, one of which may hold the commit.
+    checkouts:  Vec<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -217,6 +236,25 @@ struct User {
     name:  Option<String>,
     #[serde(rename = "type")]
     kind:  String,
+}
+
+/// Someone who wrote commits of a repository.
+struct Contributor {
+    person:  NamedNode,
+    name:    String,
+    login:   Option<Login>,
+    /// The API record of the account, when one was read.
+    record:  Option<url::Url>,
+    commits: usize,
+}
+
+/// The contributors of a repository, however they became known.
+struct Contributors {
+    people:       Vec<Contributor>, // bounded: MAX_PEOPLE.
+    total:        usize,
+    examined:     usize,
+    unattributed: usize,
+    complete:     bool,
 }
 
 /// Commit counts per author account over the examined history.
@@ -283,11 +321,14 @@ impl GitHubContributors {
         }
     }
 
+    /// The commit history that GitHub, now or earlier, attributes to
+    /// accounts; `None` when a page of it is missing.
     async fn history(
         &self,
         client: &reqwest::Client,
+        network: &Network,
         hash: &mut Sha256,
-    ) -> Result<History> {
+    ) -> Result<Option<History>> {
         let mut history = History {
             counts:       BTreeMap::new(),
             examined:     0,
@@ -299,49 +340,189 @@ impl GitHubContributors {
                 "repos/{}/{}/commits?sha={}&per_page={PAGE_SIZE}&page={page}",
                 self.repository.owner, self.repository.name, self.commit
             ))?;
-            let body =
-                api::get(self.request(client, url), MAX_COMMIT_PAGE_BYTES)
-                    .await?;
-            hash.update(&body);
-            let entries: Vec<CommitEntry> =
-                serde_json::from_slice(&body).context("GitHub commit page")?;
-            ensure!(
-                entries.len() <= PAGE_SIZE,
-                "GitHub commit page exceeds the requested size"
-            );
-            let last = entries.len() < PAGE_SIZE;
-            history.record(entries)?;
+            let Some(answer) = api::read(
+                network,
+                &self.failures,
+                self.request(client, url.clone()),
+                &url,
+                MAX_COMMIT_PAGE_BYTES,
+                |body| {
+                    let entries: Vec<CommitEntry> =
+                        serde_json::from_slice(body)
+                            .context("GitHub commit page")?;
+                    ensure!(
+                        entries.len() <= PAGE_SIZE,
+                        "GitHub commit page exceeds the requested size"
+                    );
+                    Ok(entries)
+                },
+            )
+            .await?
+            else {
+                return Ok(None);
+            };
+            hash.update(&answer.body);
+            let last = answer.value.len() < PAGE_SIZE;
+            history.record(answer.value)?;
             if last {
                 history.complete = true;
                 break;
             }
         }
-        Ok(history)
+        Ok(Some(history))
     }
 
+    /// The account's public display name, and the URL of its record; `None`
+    /// when GitHub did not answer.
     async fn profile(
         &self,
         client: &reqwest::Client,
+        network: &Network,
         login: &Login,
         hash: &mut Sha256,
-    ) -> Result<(url::Url, Option<String>)> {
+    ) -> Result<Option<(url::Url, Option<String>)>> {
         let url = self.endpoint.url(&format!("users/{}", login.0))?;
-        let body =
-            api::get(self.request(client, url.clone()), MAX_USER_BYTES).await?;
-        hash.update(&body);
-        let user: User =
-            serde_json::from_slice(&body).context("GitHub user profile")?;
-        ensure!(
-            user.login.eq_ignore_ascii_case(&login.0) && user.kind == "User",
-            "GitHub profile response does not describe user {}",
-            login.0
-        );
-        let name = user
-            .name
-            .map(|name| display_text(&name, "GitHub display name"))
-            .transpose()?
-            .flatten();
-        Ok((url, name))
+        let answer = api::read(
+            network,
+            &self.failures,
+            self.request(client, url.clone()),
+            &url,
+            MAX_USER_BYTES,
+            |body| {
+                let user: User = serde_json::from_slice(body)
+                    .context("GitHub user profile")?;
+                ensure!(
+                    user.login.eq_ignore_ascii_case(&login.0) &&
+                        user.kind == "User",
+                    "GitHub profile response does not describe user {}",
+                    login.0
+                );
+                Ok(user
+                    .name
+                    .map(|name| display_text(&name, "GitHub display name"))
+                    .transpose()?
+                    .flatten())
+            },
+        )
+        .await?;
+        Ok(answer.map(|answer| {
+            hash.update(&answer.body);
+            (url, answer.value)
+        }))
+    }
+
+    /// The contributors as GitHub knows them, and where it did not answer as
+    /// the Git history does.
+    async fn contributors(
+        &self,
+        network: &Network,
+        hash: &mut Sha256,
+    ) -> Result<Contributors> {
+        let client = api::Endpoint::client()?;
+        let Some(history) = self.history(&client, network, hash).await? else {
+            let history = self.git_history().await?;
+            for (name, author) in &history.authors {
+                hash.update(format!("{name}\0{}\0", author.commits));
+            }
+            return Ok(self.named_by_git(history));
+        };
+        let ranked = history.ranked();
+        let total = ranked.len();
+        let mut names = None;
+        let mut people = Vec::new(); // bounded: MAX_PEOPLE.
+        for (login, commits) in ranked.into_iter().take(MAX_PEOPLE) {
+            let (record, name) =
+                match self.profile(&client, network, &login, hash).await? {
+                    Some((url, name)) => (Some(url), name),
+                    None => {
+                        if names.is_none() {
+                            names = Some(self.names_by_login().await?);
+                        }
+                        let name = names
+                            .as_ref()
+                            .and_then(|names| names.get(&login.profile()))
+                            .cloned();
+                        (None, name)
+                    },
+                };
+            people.push(Contributor {
+                person: login.profile(),
+                name: name.unwrap_or_else(|| login.0.clone()),
+                login: Some(login),
+                record,
+                commits,
+            });
+        }
+        Ok(Contributors {
+            people,
+            total,
+            examined: history.examined,
+            unattributed: history.unattributed,
+            complete: history.complete,
+        })
+    }
+
+    async fn git_history(&self) -> Result<GitHistory> {
+        GitHistory::read(
+            &self.checkouts,
+            &self.commit,
+            MAX_COMMIT_PAGES * PAGE_SIZE,
+        )
+        .await
+    }
+
+    /// The names that commits give to the accounts their addresses name.
+    async fn names_by_login(&self) -> Result<BTreeMap<NamedNode, String>> {
+        Ok(self
+            .git_history()
+            .await?
+            .authors
+            .into_iter()
+            .filter_map(|(name, author)| Some((author.login?.profile(), name)))
+            .collect()) // bounded: as the history.
+    }
+
+    /// The authors that the commits themselves name. One without a GitHub
+    /// address has no profile, so the person is known in this repository
+    /// only.
+    fn named_by_git(&self, history: GitHistory) -> Contributors {
+        let repository = self.repository.iri();
+        // One account may have written under several names.
+        let mut people: BTreeMap<NamedNode, Contributor> = BTreeMap::new(); // bounded: as the history.
+        for (name, author) in history.authors {
+            let person = match &author.login {
+                Some(login) => login.profile(),
+                None => {
+                    identity("git-contributor", &[repository.as_str(), &name])
+                },
+            };
+            people
+                .entry(person.clone())
+                .and_modify(|one| one.commits += author.commits)
+                .or_insert(Contributor {
+                    person,
+                    name,
+                    login: author.login,
+                    record: None,
+                    commits: author.commits,
+                });
+        }
+        let total = people.len();
+        let mut people = people.into_values().collect::<Vec<_>>(); // bounded: as above.
+        people.sort_by(|left, right| {
+            right
+                .commits
+                .cmp(&left.commits)
+                .then_with(|| left.name.cmp(&right.name))
+        });
+        people.truncate(MAX_PEOPLE);
+        Contributors {
+            people,
+            total,
+            examined: history.examined,
+            unattributed: history.unattributed,
+            complete: history.complete,
+        }
     }
 }
 
@@ -360,21 +541,19 @@ impl Collector for GitHubContributors {
     }
 
     async fn produce(&self, output: &mut ContributionStream) -> Result<String> {
-        let client = api::Endpoint::client()?;
         let mut hash = Sha256::new();
-        let history = self.history(&client, &mut hash).await?;
-        let ranked = history.ranked();
+        let found = self.contributors(output.network(), &mut hash).await?;
         let repository = self.repository.iri();
         for (predicate, object) in [
-            ("examinedCommitCount", integer(history.examined)),
+            ("examinedCommitCount", integer(found.examined)),
             (
                 "unattributedCommitCount",
-                integer(history.unattributed),
+                integer(found.unattributed),
             ),
-            ("contributorCount", integer(ranked.len())),
+            ("contributorCount", integer(found.total)),
             (
                 "commitHistoryComplete",
-                Literal::from(history.complete),
+                Literal::from(found.complete),
             ),
             (
                 "examinedCommit",
@@ -389,10 +568,14 @@ impl Collector for GitHubContributors {
                 ))
                 .await?;
         }
-        for (login, count) in ranked.into_iter().take(MAX_PEOPLE) {
-            let (url, name) = self.profile(&client, &login, &mut hash).await?;
-            let person = login.profile();
-            let title = name.unwrap_or_else(|| login.0.clone());
+        for Contributor {
+            person,
+            name: title,
+            login,
+            record,
+            commits: count,
+        } in found.people
+        {
             let contribution = identity("github-contribution", &[
                 repository.as_str(),
                 person.as_str(),
@@ -412,24 +595,6 @@ impl Collector for GitHubContributors {
                     &person,
                     &format!("{SCHEMA}name"),
                     Literal::new_simple_literal(&title),
-                ),
-                quad(
-                    &person,
-                    "http://xmlns.com/foaf/0.1/accountName",
-                    Literal::new_simple_literal(&login.0),
-                ),
-                quad(
-                    &person,
-                    term("url").as_str(),
-                    Literal::new_simple_literal(format!(
-                        "https://github.com/{}",
-                        login.0
-                    )),
-                ),
-                quad(
-                    &person,
-                    &format!("{PROV}wasDerivedFrom"),
-                    NamedNode::new(url.as_str())?,
                 ),
                 quad(
                     &repository,
@@ -458,6 +623,34 @@ impl Collector for GitHubContributors {
                 ),
             ] {
                 output.write(assertion).await?;
+            }
+            if let Some(login) = login {
+                output
+                    .write(quad(
+                        &person,
+                        "http://xmlns.com/foaf/0.1/accountName",
+                        Literal::new_simple_literal(&login.0),
+                    ))
+                    .await?;
+                output
+                    .write(quad(
+                        &person,
+                        term("url").as_str(),
+                        Literal::new_simple_literal(format!(
+                            "https://github.com/{}",
+                            login.0
+                        )),
+                    ))
+                    .await?;
+            }
+            if let Some(record) = record {
+                output
+                    .write(quad(
+                        &person,
+                        &format!("{PROV}wasDerivedFrom"),
+                        NamedNode::new(record.as_str())?,
+                    ))
+                    .await?;
             }
         }
         Ok(format!(

@@ -2,7 +2,7 @@ use {
     super::*,
     crate::git::remote_documentation,
     grapharch_collectors_rdf::RdfFile,
-    grapharch_core::dataset::Dataset,
+    grapharch_core::{dataset::Dataset, network::Network},
 };
 
 const PROJECT: &str = "urn:test:project";
@@ -76,8 +76,14 @@ async fn run(definitions: &str) -> Result<Dataset> {
 async fn run_with(definitions: &str, page: &str) -> Result<Dataset> {
     let (_root, url, commit) = content(page)?;
     let cache = tempfile::tempdir()?;
-    let tree =
-        remote_documentation(&url, &commit, cache.path(), PROJECT).await?;
+    let tree = remote_documentation(
+        &Network::online(),
+        &url,
+        &commit,
+        cache.path(),
+        PROJECT,
+    )
+    .await?;
     let file = tempfile::NamedTempFile::with_suffix(".ttl")?;
     std::fs::write(file.path(), format!("{PREFIXES}{definitions}"))?;
     let dataset = Dataset::memory()?;

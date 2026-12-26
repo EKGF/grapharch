@@ -184,6 +184,7 @@ impl RevisionFixture {
         publication_url: &str,
     ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
         let content = git::remote_documentation(
+            &grapharch_core::network::Network::online(),
             &self.repository,
             &self.commit,
             &self.cache(),
@@ -203,6 +204,7 @@ impl RevisionFixture {
             targets,
             publication_url: PublicationUrl::try_new(publication_url)?,
             edition: Some(grapharch_core::pdf_name::Edition::Default),
+            network: grapharch_core::network::Network::online(),
         })
         .await
     }

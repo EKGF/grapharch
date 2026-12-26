@@ -14,7 +14,12 @@ use {
         oversized::Oversized,
         source::MAX_RDF_BYTES,
     },
-    grapharch_core::{Collector, dataset::identity},
+    grapharch_core::{
+        Collector,
+        dataset::identity,
+        network::{Network, NetworkError},
+    },
+    sha2::{Digest, Sha256},
     std::{
         path::{Path, PathBuf},
         sync::{Arc, atomic::AtomicBool},
@@ -45,9 +50,12 @@ pub(super) struct Fetched {
 
 impl Fetched {
     /// Fetch `reference` of `url` into the bare cache at `path`, finding its
-    /// RDF blobs when `discover_rdf`.
+    /// RDF blobs when `discover_rdf`. An offline build reads what an earlier
+    /// fetch of the same reference left in the cache; a repository of this
+    /// machine is fetched all the same.
     pub(super) fn fetch(
         filesystem: &async_fs_io::BlockingFs,
+        network: &Network,
         url: &str,
         reference: &str,
         path: &Path,
@@ -60,6 +68,16 @@ impl Fetched {
             url
         };
         let reused = filesystem.try_exists(path)?;
+        let permitted = match observed.scheme() {
+            "file" => Ok(()),
+            _ => network.permit(&observed),
+        };
+        let permitted = match permitted {
+            Err(NetworkError::Offline(url)) if reused => {
+                Err(NetworkError::Offline(url))
+            },
+            refused_or_permitted => Ok(refused_or_permitted?),
+        };
         let repo = if reused {
             gix::open(path)?
         } else {
@@ -74,19 +92,37 @@ impl Fetched {
         } else {
             format!("refs/heads/{reference}")
         };
-        let spec = format!("+{source}:refs/grapharch/source");
-        let remote = repo
-            .remote_at(fetch_url)?
-            .with_fetch_tags(gix::remote::fetch::Tags::Included)
-            .with_refspecs([spec.as_str()], gix::remote::Direction::Fetch)?;
-        let outcome = remote
-            .connect(gix::remote::Direction::Fetch)?
-            .prepare_fetch(gix::progress::Discard, Default::default())?
-            .receive(gix::progress::Discard, &AtomicBool::new(false))
-            .context("fetch repository revision into bare cache")?;
-        let commit = repo
-            .find_reference("refs/grapharch/source")?
-            .peel_to_commit()?;
+        // bounded: MAX_ENTRIES advertised references, checked below.
+        let mut advertised = Vec::new();
+        let commit = match permitted {
+            Ok(()) => {
+                let spec = format!("+{source}:refs/grapharch/source");
+                let remote = repo
+                    .remote_at(fetch_url)?
+                    .with_fetch_tags(gix::remote::fetch::Tags::Included)
+                    .with_refspecs(
+                        [spec.as_str()],
+                        gix::remote::Direction::Fetch,
+                    )?;
+                let outcome = remote
+                    .connect(gix::remote::Direction::Fetch)?
+                    .prepare_fetch(gix::progress::Discard, Default::default())?
+                    .receive(gix::progress::Discard, &AtomicBool::new(false))
+                    .context("fetch repository revision into bare cache")?;
+                advertised = outcome.ref_map.remote_refs;
+                let commit = repo
+                    .find_reference("refs/grapharch/source")?
+                    .peel_to_commit()?;
+                repo.reference(
+                    Self::kept_reference(&source),
+                    commit.id,
+                    gix::refs::transaction::PreviousValue::Any,
+                    "kept for offline builds",
+                )?;
+                commit
+            },
+            Err(refused) => Self::kept(&repo, &source).ok_or(refused)?,
+        };
         let mut pending = if discover_rdf {
             vec![(String::new(), commit.tree_id()?.detach())]
         } else {
@@ -148,10 +184,10 @@ impl Fetched {
         );
         let mut tags = Vec::new();
         ensure!(
-            outcome.ref_map.remote_refs.len() <= MAX_ENTRIES,
+            advertised.len() <= MAX_ENTRIES,
             "Git reference discovery exceeds limit"
         );
-        for reference in &outcome.ref_map.remote_refs {
+        for reference in &advertised {
             let (name, direct, peeled) = reference.unpack();
             if let Some(name) = name.strip_prefix(b"refs/tags/") &&
                 peeled.or(direct) == Some(commit.id.as_ref())
@@ -174,6 +210,29 @@ impl Fetched {
             tags,
             reused,
         })
+    }
+
+    /// The cache's own name for what `source` was when last fetched.
+    fn kept_reference(source: &str) -> String {
+        format!(
+            "refs/grapharch/kept/{}",
+            hex::encode(Sha256::digest(source.as_bytes()))
+        )
+    }
+
+    /// The commit that an earlier fetch of `source` left in the cache.
+    fn kept<'a>(
+        repo: &'a gix::Repository,
+        source: &str,
+    ) -> Option<gix::Commit<'a>> {
+        if let Ok(mut reference) =
+            repo.find_reference(Self::kept_reference(source).as_str())
+        {
+            return reference.peel_to_commit().ok();
+        }
+        // A commit names itself, whichever reference brought it.
+        let id = gix::hash::ObjectId::from_hex(source.as_bytes()).ok()?;
+        repo.find_commit(id).ok()
     }
 
     pub(super) fn origin(&self) -> &RepositoryOrigin { &self.origin }

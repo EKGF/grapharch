@@ -168,6 +168,18 @@ ga:RemoteImageSource a owl:Class ;
     skos:definition "An allowlist entry naming HTTPS hosts, and optionally a path prefix, from which a publication may use images."@en ;
     dct:description "An allowlist entry naming HTTPS hosts, and optionally a path prefix, from which a publication may use images."@en .
 
+ga:UnavailableShowcase a owl:Class ;
+    rdfs:label "Unavailable showcase"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "A showcase whose sources an offline build could not read, so the gallery leaves it out."@en ;
+    dct:description "A showcase whose sources an offline build could not read, so the gallery leaves it out."@en .
+
+ga:UnavailableUmbrellaSource a owl:Class ;
+    rdfs:label "Unavailable umbrella source"@en ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
+    skos:definition "An umbrella source whose document an offline build could not read, so its websites show no umbrella header."@en ;
+    dct:description "An umbrella source whose document an offline build could not read, so its websites show no umbrella header."@en .
+
 ga:UnavailableRemoteImage a owl:Class ;
     rdfs:label "Unavailable remote image"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

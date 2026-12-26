@@ -42,6 +42,7 @@ impl DefinedPublication {
         named: &[String],
         versions: &[VersionDeclaration],
         repository: Option<&str>,
+        network: &grapharch_core::network::Network,
     ) -> Result<Self> {
         let files = DefinitionFiles::detect(root, files).await?;
         let mut projects = Vec::new();
@@ -117,6 +118,7 @@ impl DefinedPublication {
                     project,
                     None,
                     published.as_ref(),
+                    network,
                 )
                 .await?
                 {
@@ -148,6 +150,7 @@ impl DefinedPublication {
                         })
                         .transpose()?
                         .as_ref(),
+                    network,
                 )
                 .await?
                 {

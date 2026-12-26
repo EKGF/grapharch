@@ -12,7 +12,12 @@ use {
         },
         registry::renderers::{PublishOutcome, Publisher},
     },
-    grapharch_core::dataset::Dataset,
+    grapharch_core::{
+        build_policy::BuildPolicy,
+        dataset::Dataset,
+        diagnostics::Severity,
+        network::{Network, ResponseCache},
+    },
     std::{
         collections::BTreeMap,
         path::Path,
@@ -22,9 +27,24 @@ use {
 };
 
 type Requests = Arc<Mutex<Vec<String>>>;
+type Routes = Arc<Mutex<BTreeMap<String, String>>>;
 
-/// Serve fixed JSON bodies by request target; anything else is a 404.
+/// When the rate limit of the mock resets: 2100-01-01T00:00:00Z.
+const RESET: i64 = 4_102_444_800;
+
+/// Serve fixed JSON bodies by request target; anything else is a 404. A route
+/// that is a prefix ending in `*` answers that the rate limit is used up.
 async fn mock(routes: BTreeMap<String, String>) -> Result<(String, Requests)> {
+    let (base, requests, _) = changeable(routes).await?;
+    Ok((base, requests))
+}
+
+/// [`mock`] whose routes a test changes between builds.
+async fn changeable(
+    routes: BTreeMap<String, String>,
+) -> Result<(String, Requests, Routes)> {
+    let routes: Routes = Arc::new(Mutex::new(routes));
+    let served = routes.clone();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let base = format!("http://{}/", listener.local_addr()?);
     let requests: Requests = Arc::default();
@@ -34,7 +54,7 @@ async fn mock(routes: BTreeMap<String, String>) -> Result<(String, Requests)> {
             let Ok((mut stream, _)) = listener.accept().await else {
                 return
             };
-            let routes = routes.clone();
+            let routes = served.clone();
             let seen = seen.clone();
             tokio::spawn(async move {
                 let mut head = Vec::new();
@@ -52,9 +72,24 @@ async fn mock(routes: BTreeMap<String, String>) -> Result<(String, Requests)> {
                     .unwrap_or_default()
                     .to_owned();
                 seen.lock().unwrap().push(target.clone());
-                let (status, body) = match routes.get(&target) {
-                    Some(body) => ("200 OK", body.clone()),
-                    None => ("404 Not Found", "{}".to_owned()),
+                let limited = routes.lock().unwrap().keys().any(|route| {
+                    route
+                        .strip_suffix('*')
+                        .is_some_and(|prefix| target.starts_with(prefix))
+                });
+                let known = routes.lock().unwrap().get(&target).cloned();
+                let (status, body) = match known {
+                    _ if limited => {
+                        (
+                            format!(
+                                "403 Forbidden\r\nX-RateLimit-Remaining: \
+                                 0\r\nX-RateLimit-Reset: {RESET}"
+                            ),
+                            "{}".to_owned(),
+                        )
+                    },
+                    Some(body) => ("200 OK".to_owned(), body),
+                    None => ("404 Not Found".to_owned(), "{}".to_owned()),
                 };
                 let response = format!(
                     "HTTP/1.1 {status}\r\nContent-Type: \
@@ -66,7 +101,7 @@ async fn mock(routes: BTreeMap<String, String>) -> Result<(String, Requests)> {
             });
         }
     });
-    Ok((base, requests))
+    Ok((base, requests, routes))
 }
 
 const ORCID: &str = "0000-0003-2309-5068";
@@ -209,8 +244,12 @@ async fn orcid_editors_and_github_contributors_render_from_a_restored_kg()
     let (base, requests) = mock(routes(&commit)).await?;
     let project = root.path().join("project.ttl");
     std::fs::write(&project, definitions(&base))?;
-    let built = ontology_family::collect_repository(
-        &repository,
+    let kept = tempfile::tempdir()?;
+    let built = ontology_family::collect_from(
+        Dataset::memory()?.with_network(
+            Network::online().recording(ResponseCache::at(kept.path())),
+        ),
+        FamilySource::LocalRepository(&repository),
         &project,
         "urn:ekgf-family:project",
         "urn:ekgf-family:specification",
@@ -289,7 +328,10 @@ async fn invalid_orcid_checksums_fail_with_a_kg_diagnostic() -> Result<()> {
     let (base, requests) = mock(routes(&commit)).await?;
     let project = root.path().join("project.ttl");
     std::fs::write(&project, definitions(&base))?;
-    let dataset = Dataset::memory()?;
+    let kept = tempfile::tempdir()?;
+    let dataset = Dataset::memory()?.with_network(
+        Network::online().recording(ResponseCache::at(kept.path())),
+    );
     let error = match ontology_family::collect_from(
         dataset.clone(),
         FamilySource::LocalRepository(&repository),
@@ -328,25 +370,268 @@ async fn invalid_orcid_checksums_fail_with_a_kg_diagnostic() -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn failed_person_requests_fail_the_build() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let (repository, _) = checkout(root.path(), None)?;
-    let (base, _) = mock(BTreeMap::new()).await?;
-    let project = root.path().join("project.ttl");
-    std::fs::write(&project, definitions(&base))?;
-    let result = ontology_family::collect_repository(
-        &repository,
+/// What one build shows of its people, and says about their services.
+#[derive(Debug, PartialEq, Eq)]
+struct Credits {
+    editors:      Vec<(String, Option<String>)>,
+    contributors: Vec<(String, Option<String>)>,
+    issues:       Vec<String>,
+    strict_fails: bool,
+}
+
+/// Build and publish the family with the answers of earlier builds in
+/// `kept`.
+async fn credits(
+    root: &Path,
+    base: &str,
+    network: Network,
+    kept: &Path,
+) -> Result<Credits> {
+    let project = root.join("project.ttl");
+    std::fs::write(&project, definitions(base))?;
+    let built = ontology_family::collect_from(
+        Dataset::memory()?
+            .with_network(network.recording(ResponseCache::at(kept))),
+        FamilySource::LocalRepository(&root.join("ekg-ontologies")),
         &project,
         "urn:ekgf-family:project",
         "urn:ekgf-family:specification",
         4,
     )
-    .await;
-    let Err(error) = result else {
-        panic!("a 404 must not become no people")
+    .await?;
+    let output = tempfile::tempdir()?;
+    let PublishOutcome::Published(publication) =
+        Publisher::new(built.dataset.clone())
+            .with_edition(grapharch_core::pdf_name::Edition::Default)
+            .with_policy(BuildPolicy::from_flags(
+                Some(Severity::Error),
+                false,
+            ))
+            .render(&built.plan, output.path())
+            .await?
+    else {
+        panic!("expected family publication")
     };
-    assert!(format!("{error:#}").contains("404"), "{error:#}");
+    let html =
+        std::fs::read_to_string(publication.directory.join("index.html"))?;
+    let issues = publication
+        .manifest
+        .diagnostics
+        .iter()
+        .filter(|issue| issue.code == "person-service-unavailable")
+        .map(|issue| {
+            format!(
+                "{} {}",
+                issue.message,
+                issue.suggestion.as_deref().unwrap_or_default()
+            )
+        })
+        .collect();
+    Ok(Credits {
+        editors: people(&html, "Editor:")
+            .into_iter()
+            .chain(people(&html, "Editors:"))
+            .collect(),
+        contributors: people(&html, "Contributors:")
+            .into_iter()
+            .chain(people(&html, "Contributor:"))
+            .collect(),
+        issues,
+        strict_fails: publication.conclude().is_err(),
+    })
+}
+
+fn linked(name: &str, url: &str) -> (String, Option<String>) {
+    (name.to_owned(), Some(url.to_owned()))
+}
+
+/// GitHub's limit is used up: the contributors come from the Git history,
+/// one issue gives the reason, and GitHub is asked once.
+#[tokio::test]
+async fn a_used_up_rate_limit_shows_the_people_the_repository_names()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let (repository, _) = checkout(root.path(), None)?;
+    family_repository::git(&repository, &[
+        "commit",
+        "--allow-empty",
+        "--author",
+        "Zoe Example <7+zoe-x@users.noreply.github.com>",
+        "-m",
+        "another author",
+    ])?;
+    let commit = family_repository::git(&repository, &["rev-parse", "HEAD"])?;
+    let mut answers = routes(&commit);
+    answers.retain(|route, _| route.starts_with("/orcid/"));
+    answers.insert("/github/*".into(), String::new());
+    let (base, requests) = mock(answers).await?;
+    let kept = tempfile::tempdir()?;
+    let shown =
+        credits(root.path(), &base, Network::online(), kept.path()).await?;
+    assert_eq!(shown.editors, [linked(
+        "Jacobus Geluk",
+        &format!("https://orcid.org/{ORCID}")
+    )]);
+    assert_eq!(
+        shown
+            .contributors
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        ["Zoe Example", "Family fixture"]
+    );
+    assert_eq!(
+        shown.contributors[0].1.as_deref(),
+        Some("https://github.com/zoe-x")
+    );
+    let [issue] = shown.issues.as_slice() else {
+        panic!("one issue, not {:?}", shown.issues)
+    };
+    for text in ["rate limit", "2100-01-01T00:00:00", "GITHUB_TOKEN"] {
+        assert!(issue.contains(text), "{issue} misses {text}");
+    }
+    assert!(!issue.contains("fixture@example.org"));
+    assert!(shown.strict_fails, "--strict fails on the issue");
+    assert_eq!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|target| target.starts_with("/github/"))
+            .count(),
+        1,
+        "no request follows the first refusal"
+    );
+    Ok(())
+}
+
+/// The limit runs out between the history and the profiles: the accounts are
+/// known, and the ones the repository names keep their names.
+#[tokio::test]
+async fn a_rate_limit_reached_later_keeps_the_accounts() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let (_, commit) = checkout(root.path(), None)?;
+    let mut answers = routes(&commit);
+    answers.insert("/github/users/*".into(), String::new());
+    let (base, requests) = mock(answers).await?;
+    let kept = tempfile::tempdir()?;
+    let shown =
+        credits(root.path(), &base, Network::online(), kept.path()).await?;
+    assert_eq!(shown.contributors, [
+        linked("alice", "https://github.com/alice"),
+        linked("zoe-x", "https://github.com/zoe-x"),
+    ]);
+    assert_eq!(shown.issues.len(), 1, "{:?}", shown.issues);
+    assert_eq!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|target| target.starts_with("/github/users/"))
+            .count(),
+        1
+    );
+    Ok(())
+}
+
+/// Services that know nobody do not end the build either.
+#[tokio::test]
+async fn failed_person_requests_are_reported_per_service() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    checkout(root.path(), None)?;
+    let (base, _) = mock(BTreeMap::new()).await?;
+    let kept = tempfile::tempdir()?;
+    let shown =
+        credits(root.path(), &base, Network::online(), kept.path()).await?;
+    // The sources also credit the name, which nothing connects to the iD.
+    assert_eq!(shown.editors, [
+        linked(
+            &format!("ORCID {ORCID}"),
+            &format!("https://orcid.org/{ORCID}")
+        ),
+        ("Jacobus Geluk".to_owned(), None),
+    ]);
+    assert_eq!(shown.contributors.len(), 1);
+    assert_eq!(shown.contributors[0].0, "Family fixture");
+    assert_eq!(shown.issues.len(), 2, "{:?}", shown.issues);
+    assert!(shown.issues.iter().all(|issue| issue.contains("404")));
+    Ok(())
+}
+
+/// The name that the sources give a person is used without ORCID.
+#[tokio::test]
+async fn the_sources_name_a_person_that_orcid_does_not() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    checkout(
+        root.path(),
+        Some(&format!(
+            "<http://orcid.org/{ORCID}> <http://xmlns.com/foaf/0.1/name> \
+             \"Jacobus Geluk\" ."
+        )),
+    )?;
+    let (base, _) = mock(BTreeMap::new()).await?;
+    let kept = tempfile::tempdir()?;
+    let shown =
+        credits(root.path(), &base, Network::online(), kept.path()).await?;
+    assert_eq!(shown.editors, [linked(
+        "Jacobus Geluk",
+        &format!("https://orcid.org/{ORCID}")
+    )]);
+    Ok(())
+}
+
+/// Later builds use the answers of an earlier one: with an issue when the
+/// service refuses, and without one when the build is offline.
+#[tokio::test]
+async fn answers_of_an_earlier_build_are_used() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let (_, commit) = checkout(root.path(), None)?;
+    let (base, requests, answers) = changeable(routes(&commit)).await?;
+    let kept = tempfile::tempdir()?;
+    let first =
+        credits(root.path(), &base, Network::online(), kept.path()).await?;
+    assert_eq!(first.issues, [String::new(); 0]);
+    assert_eq!(first.contributors[0].0, "Alice Example");
+
+    *answers.lock().unwrap() = BTreeMap::from([("/*".into(), String::new())]);
+    let refused =
+        credits(root.path(), &base, Network::online(), kept.path()).await?;
+    assert_eq!(refused.editors, first.editors);
+    assert_eq!(refused.contributors, first.contributors);
+    assert!(
+        !refused.issues.is_empty(),
+        "the refusal is reported"
+    );
+
+    requests.lock().unwrap().clear();
+    let offline = credits(
+        root.path(),
+        &base,
+        Network::offline(),
+        kept.path(),
+    )
+    .await?;
+    assert_eq!(offline, first);
+    let empty = tempfile::tempdir()?;
+    let missing = credits(
+        root.path(),
+        &base,
+        Network::offline(),
+        empty.path(),
+    )
+    .await?;
+    assert_eq!(missing.contributors[0].0, "Family fixture");
+    assert_eq!(missing.issues.len(), 2, "{:?}", missing.issues);
+    assert!(
+        missing
+            .issues
+            .iter()
+            .all(|issue| issue.contains("--offline"))
+    );
+    assert!(
+        requests.lock().unwrap().is_empty(),
+        "an offline build asks nobody"
+    );
     Ok(())
 }
 

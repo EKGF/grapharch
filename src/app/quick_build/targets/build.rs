@@ -82,6 +82,9 @@ pub(in crate::app::quick_build) struct TargetOptions<'a> {
     pub(in crate::app::quick_build) definitions: &'a Path,
     pub(in crate::app::quick_build) options:     &'a BuildOptions,
     pub(in crate::app::quick_build) policy:      BuildPolicy,
+    /// The network access of the build.
+    pub(in crate::app::quick_build) network:
+        &'a grapharch_core::network::Network,
 }
 
 impl TargetBuild {
@@ -192,7 +195,7 @@ impl TargetBuild {
                 FamilySource::Directory(build.root)
             };
         let built = Box::pin(ontology_family::collect_from(
-            Dataset::memory()?,
+            Dataset::memory()?.with_network(build.network.clone()),
             source,
             build.definitions,
             target.project.as_str(),
@@ -213,7 +216,7 @@ impl TargetBuild {
         build: &TargetOptions<'_>,
     ) -> Result<CollectedTargets> {
         let project = self.publishes[0].project.as_str();
-        let dataset = Dataset::memory()?;
+        let dataset = Dataset::memory()?.with_network(build.network.clone());
         let (writer, worker) =
             GraphWriter::spawn(dataset.clone(), 8, 4 * 1024 * 1024)?;
         let names = SourceRoot::enclosing(build.root).await?;
@@ -268,15 +271,11 @@ impl TargetBuild {
                 site.project.as_str(),
                 site.iri.as_str(),
                 4,
-                &|project, request| {
-                    grapharch_collectors_image::cached_http_image(
-                        project,
-                        request,
-                        build.options.image_cache_mode(),
-                    )
-                },
+                &grapharch_collectors_image::default_http_image_factory,
                 website::WebsiteBuildOptions {
-                    forge:        build.options.forge_access(),
+                    network:      build.network.clone(),
+                    forge:
+                        grapharch_collectors_repository::ForgeAccess::Allowed,
                     site_url:     build.options.site_url.as_ref(),
                     max_prefixes: build.options.max_prefixes,
                     pdfs:         build.options.pdfs,

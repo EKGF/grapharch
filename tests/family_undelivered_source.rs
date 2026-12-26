@@ -116,7 +116,7 @@ async fn a_member_its_host_did_not_deliver_is_explained() -> Result<()> {
     .await?;
     assert!(message.contains("/crane.ttl"), "{message}");
     assert!(
-        message.contains("429 Too Many Requests"),
+        message.contains("the rate limit of 127.0.0.1"),
         "{message}"
     );
     Ok(())

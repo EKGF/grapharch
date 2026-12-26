@@ -120,6 +120,7 @@ async fn explicit_git_image_collection_retains_pinned_jpeg_bytes_and_provenance(
         anyhow::ensure!(status.status.success(), "fixture git failed");
     }
     let scan = remote_repository(
+        &grapharch_core::network::Network::online(),
         source.path().to_str().unwrap(),
         "develop",
         cache.path(),

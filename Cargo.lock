@@ -2900,6 +2900,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "futures",
+ "gix",
  "grapharch-core",
  "hex",
  "jiff",
@@ -2908,6 +2909,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "tokio",
+ "tracing",
  "url",
 ]
 
@@ -2929,6 +2932,7 @@ dependencies = [
  "sha2 0.11.3",
  "spargebra",
  "tokio",
+ "tracing",
  "url",
 ]
 

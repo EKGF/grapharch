@@ -17,10 +17,8 @@ pub use {
     markdown_images::{
         AssetCollectorFactory,
         HttpImageRequest,
-        cached_http_image,
         default_http_image_factory,
         http_image_collectors,
-        http_image_collectors_in,
         http_image_collectors_with_factory,
     },
 };

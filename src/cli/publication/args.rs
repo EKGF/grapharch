@@ -38,8 +38,8 @@ pub struct BuildSiteArgs {
     /// Required whenever the target renders a PDF.
     #[arg(long, value_parser = edition)]
     pub(super) edition:     Option<Edition>,
-    /// Never ask the forge API for the Code and Repository chapters; use
-    /// Git and package manifests only.
+    /// Make no network request: use what earlier builds kept, and report
+    /// what is missing.
     #[arg(long)]
     pub(super) offline:     bool,
 }

@@ -133,6 +133,7 @@ impl BuildRequest {
     ) -> Result<BuiltSite> {
         let source = async_fs_io::canonicalize(&self.source).await?;
         let planned = Box::pin(self.planned(&source)).await?;
+        let network = self.options.network();
         let alone = planned.len() == 1;
         // bounded: the planned publications' targets.
         let mut published = Vec::new();
@@ -147,6 +148,7 @@ impl BuildRequest {
                             source.clone(),
                             overlay,
                             policy,
+                            &network,
                         ))
                         .await?,
                     );
@@ -164,6 +166,7 @@ impl BuildRequest {
                             definitions: &definitions,
                             options: &self.options,
                             policy,
+                            network: &network,
                         },
                         &graph,
                         several,
@@ -262,10 +265,11 @@ impl BuildRequest {
         source: PathBuf,
         overlay: Option<SiteOverlay>,
         policy: BuildPolicy,
+        network: &grapharch_core::network::Network,
     ) -> Result<PublishedTarget> {
         let mut clock = StageClock::start();
         let (dataset, plan, specifications) =
-            Box::pin(self.collect_inferred(source, overlay)).await?;
+            Box::pin(self.collect_inferred(source, overlay, network)).await?;
         clock.lap("plan");
         let publisher = self.publisher(&dataset, policy);
         let publication = self.render(&publisher, &plan).await?;

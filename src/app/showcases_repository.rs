@@ -78,12 +78,17 @@ impl Source {
 
     /// Materialize the selected paths and collect them with the
     /// zero-configuration defaults, retaining the license and Git provenance.
-    async fn collect(&self, cache: &Path) -> Result<(Dataset, ResolvedPlan)> {
+    async fn collect(
+        &self,
+        cache: &Path,
+        network: &grapharch_core::network::Network,
+    ) -> Result<(Dataset, ResolvedPlan)> {
         let source =
             git::documentation_source(&self.repository, &self.licenses[0])
                 .await?;
         let project = identity("quick-project", &[source.as_str()]);
         let repository = git::remote_documentation(
+            network,
             &self.repository,
             &self.commit,
             cache,
@@ -130,6 +135,7 @@ pub async fn build(
     configured(
         &ShowcaseConfiguration::read(configuration).await?,
         cache,
+        &grapharch_core::network::Network::online(),
     )
     .await
 }
@@ -137,7 +143,9 @@ pub async fn build(
 pub async fn configured(
     configuration: &ShowcaseConfiguration,
     cache: &Path,
+    network: &grapharch_core::network::Network,
 ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
-    let (dataset, plan) = Source::read(configuration)?.collect(cache).await?;
+    let (dataset, plan) =
+        Source::read(configuration)?.collect(cache, network).await?;
     Ok((dataset, vec![plan]))
 }

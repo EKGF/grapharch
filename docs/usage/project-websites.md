@@ -205,7 +205,9 @@ Each member's profile names a `ga:UmbrellaSource` instead of a `ga:umbrella`:
 
 The rules are:
 
-- `ga:source` is an `http` or `https` URL, fetched at every build, or a path
+- `ga:source` is an `http` or `https` URL, fetched at every build (an
+  `--offline` build uses the copy of an earlier build, or shows no umbrella
+  header and reports it), or a path
   relative to the source root without `..`, such as
   `".grapharch/umbrella.ttl"`, for offline builds and tests. Keep a local copy
   in a hidden directory such as `.grapharch/`, so it is not also collected as

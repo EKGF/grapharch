@@ -5,6 +5,7 @@ mod stream;
 use {
     super::{
         dataset::{Attempt, Dataset, MAX_CHUNK_BYTES, Stage},
+        network::Network,
         source_file::SourceRoot,
     },
     anyhow::{Result, ensure},
@@ -23,6 +24,7 @@ pub struct GraphWriter {
     bytes:      Arc<Semaphore>,
     byte_limit: usize,
     root:       Option<SourceRoot>,
+    network:    Network,
 }
 
 enum Command {
@@ -117,6 +119,7 @@ impl GraphWriter {
             byte_limit > 0 && byte_limit <= u32::MAX as usize,
             "writer byte limit must fit a positive u32"
         );
+        let network = dataset.network().clone();
         let (sender, mut receiver) = mpsc::channel(capacity);
         let bytes = Arc::new(Semaphore::new(byte_limit));
         let handle = tokio::spawn(async move {
@@ -194,7 +197,7 @@ impl GraphWriter {
             Ok(())
         });
         Ok((
-            Self { sender, bytes, byte_limit, root: None },
+            Self { sender, bytes, byte_limit, root: None, network },
             handle,
         ))
     }
@@ -411,6 +414,7 @@ mod tests {
             bytes: Arc::new(Semaphore::new(size)),
             byte_limit: size,
             root: None,
+            network: Network::default(),
         };
         let mut first = ContributionStream {
             writer:         writer.clone(),

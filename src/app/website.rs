@@ -28,6 +28,7 @@ use {
         chapter::{ChapterIri, OmittedChapters},
         collect_all,
         dataset::Dataset,
+        network::Network,
         resolved_plan::ResolvedPlan,
         site_issue::SiteIssue,
         source_file::SourceRoot,
@@ -71,8 +72,9 @@ pub async fn collect(
     .await
 }
 
-/// [`collect`], asking the forge API for repository facts unless
-/// `offline`.
+/// [`collect`], asking the forge API for repository facts. An `offline`
+/// build makes no network request at all: it uses what earlier builds kept
+/// and reports what is missing.
 pub async fn collect_from_forge(
     source: &Path,
     definitions: &Path,
@@ -89,11 +91,12 @@ pub async fn collect_from_forge(
         concurrency,
         &grapharch_collectors_image::default_http_image_factory,
         WebsiteBuildOptions {
-            forge:        if offline {
-                ForgeAccess::Offline
+            network:      if offline {
+                Network::offline()
             } else {
-                ForgeAccess::Online
+                Network::online()
             },
+            forge:        ForgeAccess::Allowed,
             site_url:     None,
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
@@ -123,7 +126,8 @@ pub async fn collect_with_asset_factory(
         concurrency,
         asset_factory,
         WebsiteBuildOptions {
-            forge:        ForgeAccess::Offline,
+            network:      Network::online(),
+            forge:        ForgeAccess::Never,
             site_url:     None,
             max_prefixes: None,
             pdfs:         Pdfs::Compiled,
@@ -135,6 +139,8 @@ pub async fn collect_with_asset_factory(
 }
 
 pub(crate) struct WebsiteBuildOptions<'a> {
+    /// The network access of the build.
+    pub network:      Network,
     pub forge:        ForgeAccess,
     pub site_url: Option<&'a grapharch_core::publication_url::PublicationUrl>,
     /// The command line's limit on distinct source prefix bindings.
@@ -177,6 +183,7 @@ pub(crate) async fn collect_with_access(
             mkdocs_metadata:  false,
             repository:       None,
             extra_collectors: Vec::new(),
+            network:          options.network,
             forge:            options.forge,
             site_url:         options.site_url,
             max_prefixes:     options.max_prefixes,
@@ -215,6 +222,8 @@ pub(crate) struct SourceConfiguration<'a> {
     pub mkdocs_metadata:  bool,
     pub repository: Option<Arc<grapharch_collectors_git::git::RepositoryScan>>,
     pub extra_collectors: Vec<Arc<dyn Collector>>,
+    /// The network access of the build.
+    pub network:          Network,
     /// Whether the Code and Repository chapters may ask the forge API.
     pub forge:            ForgeAccess,
 }
@@ -230,7 +239,8 @@ pub(crate) async fn collect_with_configuration(
 ) -> Result<CollectedWebsite> {
     let source = async_fs_io::canonicalize(source).await?;
     let definitions = async_fs_io::canonicalize(definitions).await?;
-    let dataset = Dataset::memory()?;
+    let dataset =
+        Dataset::memory()?.with_network(configuration.network.clone());
     let (writer, worker) =
         GraphWriter::spawn(dataset.clone(), 16, 4 * 1024 * 1024)?;
     let names = SourceRoot::enclosing(&source).await?;
@@ -341,7 +351,10 @@ pub(crate) async fn collect_with_configuration(
                 &source,
                 &project_id,
                 &omitted,
-                configuration.forge,
+                RepositoryDiscoverer::new(
+                    configuration.forge,
+                    configuration.network.clone(),
+                ),
             )
             .await?,
         );
@@ -486,6 +499,7 @@ pub(crate) async fn collect_with_configuration(
             &dataset,
             &writer,
             project,
+            &repositories,
             concurrency,
         )
         .await?;
@@ -621,7 +635,7 @@ async fn repository_collectors(
     source: &Path,
     project: &NamedNode,
     omitted: &OmittedChapters,
-    forge: ForgeAccess,
+    discoverer: RepositoryDiscoverer,
 ) -> Result<Vec<Arc<dyn Collector>>> {
     let code = omitted.shows(&ChapterIri::code());
     let repository = omitted.shows(&ChapterIri::repository());
@@ -629,7 +643,7 @@ async fn repository_collectors(
     if !code && !repository {
         return Ok(collectors);
     }
-    let facts = RepositoryDiscoverer::new(forge).discover(source).await;
+    let facts = discoverer.discover(source).await;
     // Content outside any Git repository and without a package manifest
     // documents no repository.
     if facts.git.is_none() && !facts.has_package() {

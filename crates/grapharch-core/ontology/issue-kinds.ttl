@@ -296,6 +296,12 @@ ga:PdfTooLarge a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     skos:notation "pdf-too-large" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:PersonServiceUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Person service unavailable"@en ;
+    rdfs:comment "A service such as ORCID or GitHub did not answer a request about a person. The person is shown from an earlier answer or from what the repository itself says."@en ;
+    skos:notation "person-service-unavailable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:PublicationFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Publication failed"@en ;
     rdfs:comment "A publication could not be produced. Its pages and files are not published."@en ;
@@ -476,6 +482,12 @@ ga:RepositoryProfileUnverified a owl:NamedIndividual , ekg-data-quality:IssueKin
     skos:notation "repository-profile-unverified" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
+ga:RepositoryPublicationsUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Publications of a repository unavailable"@en ;
+    rdfs:comment "A service did not answer a request about the published branches of the repository. Only the versions that the sources declare are listed."@en ;
+    skos:notation "repository-publications-unavailable" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
 ga:RepositoryReadmeUnreadable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "README unreadable"@en ;
     rdfs:comment "The README of the repository could not be read, so it gives no summary."@en ;
@@ -516,6 +528,12 @@ ga:ShowcaseBuildFailed a owl:NamedIndividual , ekg-data-quality:IssueKind ;
     rdfs:label "Showcase build failed"@en ;
     rdfs:comment "A project of the showcase could not be built, so it is not shown."@en ;
     skos:notation "showcase-build-failed" ;
+    rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
+
+ga:ShowcaseUnavailable a owl:NamedIndividual , ekg-data-quality:IssueKind ;
+    rdfs:label "Showcase unavailable"@en ;
+    rdfs:comment "An offline build has no copy of the sources of a showcase, so it is not shown."@en ;
+    skos:notation "showcase-unavailable" ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:SkosHierarchyCycle a owl:NamedIndividual , ekg-data-quality:IssueKind ;
@@ -793,6 +811,7 @@ ga:SourceReading a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:InvalidRdfFileSkipped ,
         ga:OwlConstructNotMapped ,
         ga:OwlImportLocationsDropped ,
+        ga:PersonServiceUnavailable ,
         ga:RdfFileTooLarge ,
         ga:ReasoningBudgetExhausted ,
         ga:ReasoningFailed ,
@@ -872,6 +891,7 @@ ga:Repositories a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:RepositoryManifestInvalid ,
         ga:RepositoryProfileMismatch ,
         ga:RepositoryProfileUnverified ,
+        ga:RepositoryPublicationsUnavailable ,
         ga:RepositoryReadmeUnreadable ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
@@ -933,7 +953,8 @@ ga:Publishing a owl:NamedIndividual , ekg-data-quality:IssueGroup ;
         ga:PdfGroupFailed ,
         ga:PdfTooLarge ,
         ga:PublicationFailed ,
-        ga:ShowcaseBuildFailed ;
+        ga:ShowcaseBuildFailed ,
+        ga:ShowcaseUnavailable ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch/issue-kinds> .
 
 ga:PublicationLimits a owl:NamedIndividual , ekg-data-quality:IssueGroup ;

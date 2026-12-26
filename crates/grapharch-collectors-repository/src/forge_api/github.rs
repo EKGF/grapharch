@@ -9,7 +9,10 @@ use {
     },
     anyhow::{Context, Result},
     async_trait::async_trait,
-    grapharch_core::repository::{forge::ForgeRepository, package::text},
+    grapharch_core::{
+        network::Network,
+        repository::{forge::ForgeRepository, package::text},
+    },
     jiff::Timestamp,
     serde::Deserialize,
 };
@@ -127,10 +130,12 @@ impl ForgeApi for GitHub {
 
 /// Collect fresh settings independently of commit-pinned forge metadata.
 pub(crate) async fn github_settings(
+    network: &Network,
     repository: &ForgeRepository,
     environment: &(dyn Fn(&str) -> Option<String> + Sync),
 ) -> Result<crate::profile::GitHubSettings> {
-    let (api, client) = super::client::resolve(repository, environment)?;
+    let (api, client) =
+        super::client::resolve(network, repository, environment)?;
     let path = format!("repos/{}", repository.path());
     let body = client
         .get(below(api.base(), &path)?, HEADERS)

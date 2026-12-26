@@ -88,7 +88,26 @@ A credited value without a retained name, or a literal value, is an error.
 At most 64 people per ORCID use and eight repository revisions per GitHub use;
 responses are limited to 256 KiB (ORCID), 4 MiB per commit page and 64 KiB per
 GitHub profile, with a 10 s connect and 30 s request timeout and no redirects.
-A failed or unsuccessful request fails that record, records a
-`collection-failed` diagnostic against its source in the KG, and fails the
-build; it never becomes an empty list. The source must be HTTPS; plain HTTP is
-accepted only for a loopback mirror.
+The source must be HTTPS; plain HTTP is accepted only for a loopback mirror.
+
+A service that does not answer never ends the build. Each answer is kept in
+`GRAPHARCH_CACHE_DIR`, `$XDG_CACHE_HOME/grapharch` or `~/.cache/grapharch`, and
+a later build uses it when the service fails, refuses or is not asked because
+of `--offline`. Without an earlier answer, the repository itself names the
+people:
+
+- An ORCID person gets the name that the collected sources give (`dct:title`,
+  `schema:name`, `foaf:name` or `rdfs:label`), else the ORCID iD.
+- GitHub contributors are the authors of the same up to 1,000 commits, read
+  from the Git history. An author whose commit address is one of GitHub's
+  `noreply` addresses keeps the account and its profile link; anyone else is
+  shown by the name in the commits, without a link. Email addresses are not
+  retained.
+
+Each service that did not answer gives one `person-service-unavailable` error
+with the reason, so `--strict` builds fail. For a rate limit it says when the
+limit resets; a `GITHUB_TOKEN` raises GitHub's limit. After the first such
+answer the build sends no more requests to that service. An offline build that
+has every answer from an earlier build reports nothing.
+
+An invalid ORCID iD is a mistake in the sources and still fails the build.

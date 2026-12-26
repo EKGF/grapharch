@@ -97,11 +97,12 @@ impl GalleryBuild<'_> {
     pub(super) async fn showcases(
         self,
         cases: Vec<Case>,
+        network: &grapharch_core::network::Network,
     ) -> Result<Arc<Showcases>> {
         let Self { root, project, memory } = self;
         let Some((mut kept, state)) = memory else {
             return Ok(Arc::new(
-                Showcases::staged(cases, root, project).await?,
+                Showcases::staged(cases, root, project, network).await?,
             ));
         };
         if let Some(kept) = kept.as_ref().filter(|kept| kept.state == state) {
@@ -111,7 +112,7 @@ impl GalleryBuild<'_> {
         // Two galleries are never held at once.
         *kept = None;
         let showcases =
-            Arc::new(Showcases::staged(cases, root, project).await?);
+            Arc::new(Showcases::staged(cases, root, project, network).await?);
         if showcases.succeeded() {
             *kept = Some(Kept { state, showcases: showcases.clone() });
         }

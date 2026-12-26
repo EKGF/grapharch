@@ -14,7 +14,8 @@ use {
             {self},
         },
         namespace::{RDF_TYPE, term},
-        remote_image::{CacheMode, RemoteImageCache},
+        network::Network,
+        remote_image::RemoteImageCache,
         rfc3339::Rfc3339,
         writer::ContributionStream,
     },
@@ -48,7 +49,7 @@ pub struct HttpImage {
     url:       String,
     processor: String,
     id:        NamedNode,
-    cache:     Option<(RemoteImageCache, CacheMode)>,
+    cache:     Option<RemoteImageCache>,
 }
 impl HttpImage {
     pub fn new(project: &str, url: &str) -> Result<Self> {
@@ -70,14 +71,10 @@ impl HttpImage {
         })
     }
 
-    /// Keep fetched bytes in `cache`; with [`CacheMode::CacheOnly`] the
-    /// image comes only from the cache.
-    pub fn with_cache(
-        mut self,
-        cache: RemoteImageCache,
-        mode: CacheMode,
-    ) -> Self {
-        self.cache = Some((cache, mode));
+    /// Keep fetched bytes in `cache`, from which an offline build reads the
+    /// image.
+    pub fn with_cache(mut self, cache: RemoteImageCache) -> Self {
+        self.cache = Some(cache);
         self
     }
 
@@ -97,7 +94,7 @@ impl HttpImage {
     /// instead of embedded, like an uncached image of an offline build.
     async fn fetch(&self, stream: &mut ContributionStream) -> Result<Fetched> {
         let client = Self::client()?;
-        match self.fetch_bytes(&client).await {
+        match self.fetch_bytes(&client, stream.network()).await {
             Ok((bytes, mime)) => Ok(Fetched::Image { bytes, mime }),
             Err(error) => {
                 self.asset()
@@ -160,40 +157,17 @@ impl Collector for HttpImage {
 
     async fn produce(&self, stream: &mut ContributionStream) -> Result<String> {
         let cached = match &self.cache {
-            Some((cache, CacheMode::CacheOnly)) => {
-                match cache.lookup(&self.url).await? {
+            cache if stream.network().is_offline() => {
+                let kept = match cache {
+                    Some(cache) => cache.lookup(&self.url).await?,
+                    None => None,
+                };
+                match kept {
                     Some(cached) => cached,
-                    None => {
-                        // Offline: an uncached image is absent, and linked
-                        // where delivery allows.
-                        self.asset()
-                            .observer()
-                            .contribute(
-                                stream,
-                                &self.id,
-                                Diagnostic::new(
-                                    Severity::Warning,
-                                    "remote-image-not-cached",
-                                    format!(
-                                        "remote image {} is not cached and an \
-                                         offline build does not fetch it; it \
-                                         is linked instead of embedded",
-                                        self.url
-                                    ),
-                                    self.url.as_str(),
-                                )
-                                .suggest(
-                                    "Build once without --offline to cache \
-                                     the image",
-                                ),
-                            )
-                            .await?;
-                        self.mark_unavailable(stream).await?;
-                        return Ok("remote-image-not-cached-v1".into());
-                    },
+                    None => return self.not_cached(stream).await,
                 }
             },
-            Some((cache, CacheMode::Network)) => {
+            Some(cache) => {
                 let (bytes, mime) = match self.fetch(stream).await? {
                     Fetched::Image { bytes, mime } => (bytes, mime),
                     Fetched::Unavailable { revision } => return Ok(revision),
@@ -236,6 +210,34 @@ impl Collector for HttpImage {
 }
 
 impl HttpImage {
+    /// Report an image that an offline build does not have: it is absent,
+    /// and linked where delivery allows.
+    async fn not_cached(
+        &self,
+        stream: &mut ContributionStream,
+    ) -> Result<String> {
+        self.asset()
+            .observer()
+            .contribute(
+                stream,
+                &self.id,
+                Diagnostic::new(
+                    Severity::Warning,
+                    "remote-image-not-cached",
+                    format!(
+                        "remote image {} is not cached and an offline build \
+                         does not fetch it; it is linked instead of embedded",
+                        self.url
+                    ),
+                    self.url.as_str(),
+                )
+                .suggest("Build once without --offline to cache the image"),
+            )
+            .await?;
+        self.mark_unavailable(stream).await?;
+        Ok("remote-image-not-cached-v1".into())
+    }
+
     /// The bounded HTTPS client; failing to build it is not a source
     /// problem.
     fn client() -> Result<reqwest::Client> {
@@ -260,14 +262,13 @@ impl HttpImage {
     async fn fetch_bytes(
         &self,
         client: &reqwest::Client,
+        network: &Network,
     ) -> Result<(Vec<u8>, String)> {
-        let mut response = client
-            .get(&self.url)
-            .header(
+        let mut response = network
+            .send(client.get(&self.url).header(
                 reqwest::header::ACCEPT,
                 "image/svg+xml,image/png,image/jpeg",
-            )
-            .send()
+            ))
             .await?
             .error_for_status()?;
         ensure!(

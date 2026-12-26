@@ -1,7 +1,7 @@
 //! Forge clients against a loopback mock API; no network.
 use {
     super::{ForgeCache, Visibility, client::fetch},
-    grapharch_core::repository::forge::ForgeRepository,
+    grapharch_core::{network::Network, repository::forge::ForgeRepository},
     std::{
         collections::HashMap,
         sync::{
@@ -70,9 +70,15 @@ async fn github_metadata_and_latest_release_are_read_and_cached() {
         .unwrap();
     let environment =
         |name: &str| (name == "GITHUB_API_URL").then(|| base.clone());
-    let metadata = fetch(&repository, COMMIT, &cache, &environment)
-        .await
-        .unwrap();
+    let metadata = fetch(
+        &Network::online(),
+        &repository,
+        COMMIT,
+        &cache,
+        &environment,
+    )
+    .await
+    .unwrap();
     assert_eq!(metadata.description.as_deref(), Some("A tool"));
     assert_eq!(metadata.topics, ["rdf", "docs"]);
     assert_eq!(metadata.license().unwrap().as_str(), "MIT");
@@ -82,9 +88,15 @@ async fn github_metadata_and_latest_release_are_read_and_cached() {
     assert_eq!(release.tag, "v1.0.0");
     assert_eq!(count.load(Ordering::SeqCst), 2);
     // The same commit is recorded input: no further requests.
-    let again = fetch(&repository, COMMIT, &cache, &environment)
-        .await
-        .unwrap();
+    let again = fetch(
+        &Network::online(),
+        &repository,
+        COMMIT,
+        &cache,
+        &environment,
+    )
+    .await
+    .unwrap();
     assert_eq!(again, metadata);
     assert_eq!(count.load(Ordering::SeqCst), 2);
 }
@@ -105,6 +117,7 @@ async fn gitlab_maps_license_keys_and_release_links() {
     let environment =
         |name: &str| (name == "CI_API_V4_URL").then(|| base.clone());
     let metadata = fetch(
+        &Network::online(),
         &repository,
         COMMIT,
         &ForgeCache::disabled(),
@@ -131,6 +144,7 @@ async fn an_unreachable_forge_is_an_error_the_discoverer_can_degrade() {
     };
     assert!(
         fetch(
+            &Network::online(),
             &repository,
             COMMIT,
             &ForgeCache::disabled(),
@@ -193,7 +207,7 @@ has_issues = true
     profile::collect(
         checkout.path(),
         &mut facts,
-        ForgeAccess::Online,
+        (ForgeAccess::Allowed, &Network::online()),
         &environment,
     )
     .await;
@@ -223,7 +237,7 @@ has_issues = true
     profile::collect(
         checkout.path(),
         &mut facts,
-        ForgeAccess::Online,
+        (ForgeAccess::Allowed, &Network::online()),
         &environment,
     )
     .await;

@@ -121,6 +121,7 @@ async fn discovered_publications_retain_figure_images_beside_their_hints()
     let (url, _) =
         family_repository::bare_copy(&source, &root.path().join("remote"))?;
     let prepared = remote_publication(
+        &grapharch_core::network::Network::online(),
         &url,
         "HEAD",
         &root.path().join("cache"),
@@ -145,6 +146,7 @@ async fn a_website_and_its_family_figure_publish_one_shared_image_file()
     let (url, _) =
         family_repository::bare_copy(&source, &root.path().join("remote"))?;
     let prepared = remote_publication(
+        &grapharch_core::network::Network::online(),
         &url,
         "HEAD",
         &root.path().join("cache"),

@@ -51,7 +51,7 @@ impl Fixture {
         let gallery = Gallery::read(&root, &dataset, &writer, PROJECT).await?;
         drop(writer);
         worker.await??;
-        build.showcases(gallery.cases).await
+        build.showcases(gallery.cases, dataset.network()).await
     }
 }
 

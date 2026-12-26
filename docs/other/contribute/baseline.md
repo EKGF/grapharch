@@ -113,9 +113,9 @@ same paths, one after the other, from a cleaned checkout.
 
 Copy the command from the workflow that publishes the site, and the depth of
 its checkout: GraphArch reads the history. Prefer `--offline`, because star
-counts and rate limits otherwise differ between two builds. Some builds ask
-GitHub about people even then; set `GITHUB_TOKEN` when a build fails because of
-the rate limit.
+counts and rate limits otherwise differ between two builds. GraphArch
+0.3.34 and earlier ask GitHub about people even then; set `GITHUB_TOKEN`
+when its build fails because of the rate limit.
 
 `ekgf.org` is built with the steps of its Pages workflow. That site must not
 change without a decision to change it.

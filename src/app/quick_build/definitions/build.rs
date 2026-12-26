@@ -48,6 +48,7 @@ impl SpecificationBuild {
         project: DefinedProject,
         version: Option<VersionDeclaration>,
         address: Option<&url::Url>,
+        network: &grapharch_core::network::Network,
     ) -> Result<Option<Self>> {
         let site = project.site().map(|site| site.iri.clone());
         let selected: Vec<&DefinedTarget> = project
@@ -79,6 +80,7 @@ impl SpecificationBuild {
                     version.as_ref(),
                     targets,
                     address,
+                    network,
                 )
                 .await?
             },
@@ -96,7 +98,7 @@ impl SpecificationBuild {
                         FamilySource::Directory(root)
                     };
                 let built = Box::pin(collect_discovered_from(
-                    Dataset::memory()?,
+                    Dataset::memory()?.with_network(network.clone()),
                     source,
                     Some(Path::new(&project.relative)),
                     &git::TargetSelection::targets(targets)?,
@@ -118,6 +120,7 @@ impl SpecificationBuild {
         version: Option<&VersionDeclaration>,
         targets: Vec<oxrdf::NamedNode>,
         address: &url::Url,
+        network: &grapharch_core::network::Network,
     ) -> Result<(Dataset, Vec<ResolvedPlan>)> {
         let content = git::local_commit(
             root,
@@ -158,6 +161,7 @@ impl SpecificationBuild {
             targets: revision_build::TargetSelection::targets(targets)?,
             publication_url: PublicationUrl::try_new(address.as_str())?,
             edition: Some(Edition::Default),
+            network: network.clone(),
         }))
         .await
         .with_context(|| {
