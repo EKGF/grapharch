@@ -157,6 +157,12 @@ for registry publication. crates.io rejects `workflow_run` publishing tokens;
 the handoff uses a supported event rather than changing or bypassing its claims.
 Build and publication have separate serialized concurrency groups.
 
+A retried run keeps the version it reserved, so it could publish after a newer
+one. Each publishing job therefore first runs `packaging/superseded.py` and stops
+with a clear error: the GitHub release once a newer version is reserved, a
+registry once a newer version is released. The newer version contains the same
+changes; nothing needs to be retried.
+
 The handoff reuses the original `release-distribution` artifact: it does not
 compile GraphArch, repack packages, relabel producer identity, or overwrite
 GitHub assets. It requires the same repository/main source, successful source
