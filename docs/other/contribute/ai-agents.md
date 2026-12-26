@@ -92,6 +92,10 @@ hooks and `cog.toml` before a commit; use the normal hooks and do not bypass
 them. The commit hook's default Clippy graph does not replace the all-targets
 release check. Avoid repeating an identical check without a relevant change.
 
+When a change can alter what a build produces,
+[compare builds of real repositories](baseline.md) before and after it, and
+explain every difference in the pull request.
+
 For installer or packaging changes, the existing package workflow runs:
 
 ```sh

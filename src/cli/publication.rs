@@ -17,6 +17,7 @@ use {
         rdf_codec::{RdfDocument, RdfSyntax},
         resolved_plan::ResolvedPlan,
         source_file::SourceFile,
+        stage_clock::StageClock,
         validation::validate,
         view::RevisionView,
         writer::GraphWriter,
@@ -405,6 +406,7 @@ pub async fn run(
             let ExplicitDefinitions { definitions, project, target } =
                 explicit.as_ref();
             ensure!(*concurrency > 0, "concurrency must be positive");
+            let mut clock = StageClock::start();
             let dataset = backend.open().await?;
             let built = if let Some(path) = sparql_sources {
                 ensure!(
@@ -499,6 +501,7 @@ pub async fn run(
                 )
                 .await?
             };
+            clock.lap("plan");
             let outcome = Publisher::new(built.dataset.clone())
                 .with_book_workers(std::env::current_exe()?, 2)?
                 .with_policy(policy)
@@ -508,6 +511,7 @@ pub async fn run(
             let PublishOutcome::Published(publication) = outcome else {
                 anyhow::bail!("family publication was superseded")
             };
+            clock.lap("render");
             built
                 .dataset
                 .export(output_root.join("documentation.nq"))
@@ -518,6 +522,7 @@ pub async fn run(
                 &output_root.join("documentation.nq"),
             )
             .await?;
+            clock.lap("export");
             if *json {
                 print_build_json(
                     &publication,
@@ -549,6 +554,7 @@ pub async fn run(
             edition,
             offline,
         }) => {
+            let mut clock = StageClock::start();
             let built = crate::app::website::collect_from_forge(
                 source,
                 definitions,
@@ -558,6 +564,7 @@ pub async fn run(
                 *offline,
             )
             .await?;
+            clock.lap("plan");
             let outcome = Publisher::new(built.dataset.clone())
                 .with_book_workers(std::env::current_exe()?, 2)?
                 .with_policy(policy)
@@ -567,6 +574,7 @@ pub async fn run(
             let PublishOutcome::Published(publication) = outcome else {
                 anyhow::bail!("website publication superseded")
             };
+            clock.lap("render");
             built
                 .dataset
                 .export(output_root.join("documentation.nq"))
@@ -577,6 +585,7 @@ pub async fn run(
                 &output_root.join("documentation.nq"),
             )
             .await?;
+            clock.lap("export");
             if *json {
                 print_build_json(&publication, output_root, &built.plan, None)
                     .await?;

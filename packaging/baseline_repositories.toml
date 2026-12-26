@@ -1,0 +1,135 @@
+# The public repositories that packaging/baseline.py builds by default. How to
+# change it: docs/other/contribute/baseline.md. Never name a private
+# repository here; keep those in a file of your own.
+#
+# Each repository is built the way its own workflow builds it, except that
+# only ekgf.org may ask the forge: `--offline` keeps star counts and rate
+# limits out of the others.
+
+# https://ekgf.org/, as EKGF/ekgf.github.io's "Pages" workflow makes it. Its
+# output must stay as it is. The workflow also writes apex-build.json, which
+# names the revisions and the GraphArch version.
+[[repository]]
+name = "ekgf.org"
+directory = "website"
+commands = [
+  ["{grapharch}", "publication", "build-site", "--strict=error", "--source", ".",
+   "--definitions", ".grapharch/apex.ttl", "--project", "urn:ekgf:apex",
+   "--target", "urn:ekgf:apex:site", "--output-root", "{output}"],
+  ["cp", "{root}/root/robots.txt", "{output}/site/robots.txt"],
+  ["cp", "-n", "{root}/root/favicon.ico", "{root}/root/google93257b5dd6cf88ca.html",
+   "{output}/site/"],
+  ["python3", "-I", "scripts/test_apex_preview.py", "{output}/site"],
+]
+[[repository.checkout]]
+path = "website"
+url = "https://github.com/EKGF/ekgf-website"
+revision = "08d35082843aea12de6c9dfcbb9c3a416d4d5459"
+depth = 1
+[[repository.checkout]]
+path = "root"
+url = "https://github.com/EKGF/ekgf.github.io"
+revision = "a83c3afae4cba21ecd5662ec4d597804276ce9dc"
+depth = 1
+
+# Hand-made navigation, a definitions file of its own, and many pages.
+[[repository]]
+name = "maturity"
+commands = [["{grapharch}", "publication", "build-site", "--offline", "--source", ".",
+             "--definitions", ".grapharch/project.ttl", "--project", "urn:ekg-maturity",
+             "--target", "urn:ekg-maturity:website", "--output-root", "{output}"]]
+[[repository.checkout]]
+url = "https://github.com/EKGF/maturity"
+revision = "677e0755f71f0a83f1e8ea751d282c767756212c"
+
+[[repository]]
+name = "principles"
+commands = [["{grapharch}", "publication", "build-site", "--offline", "--source", ".",
+             "--definitions", ".grapharch/project.ttl", "--project", "urn:principles",
+             "--target", "urn:principles:site", "--output-root", "{output}"]]
+[[repository.checkout]]
+url = "https://github.com/EKGF/principles"
+revision = "7238d7789a3bcfc5552c351de8f18b59bac4ce16"
+
+# Ontologies: a website, a family specification and a book from one project,
+# built by the script that its workflow runs.
+[[repository]]
+name = "ekg-ontologies"
+commands = [
+  ["python3", "-B", "scripts/build_grapharch_pages.py", "--grapharch", "{grapharch}",
+   "--edition", "default"],
+  ["mv", "_site", "{output}"],
+]
+[[repository.checkout]]
+url = "https://github.com/EKGF/ekg-ontologies"
+revision = "d9c6d2295ddb59282f19597491219e08dfd59362"
+depth = 1
+
+# Content from one exact commit, definitions from another.
+[[repository]]
+name = "dprod"
+commands = [["{grapharch}", "publication", "build-revision",
+             "--git-repository", "https://github.com/EKGF/dprod.git",
+             "--git-commit", "a8478ea0feeaae12d427ac8a16fae55f3586dd5f",
+             "--definitions", "publication/definitions/develop.ttl",
+             "--definitions-commit", "a8478ea0feeaae12d427ac8a16fae55f3586dd5f",
+             "--project", "urn:dprod-showcase:project", "--all-targets",
+             "--edition", "default",
+             "--generator-revision", "0000000000000000000000000000000000000001",
+             "--publication-url", "https://ekgf.org/dprod/spec/develop/",
+             "--git-cache", "{root}/git-cache", "--output-root", "{output}"]]
+[[repository.checkout]]
+url = "https://github.com/EKGF/dprod"
+revision = "a8478ea0feeaae12d427ac8a16fae55f3586dd5f"
+branch = "develop"
+depth = 1
+
+# An ontology without definitions, as the shared workflow
+# publish-repository-pages.yml builds most repositories.
+[[repository]]
+name = "owl-uml-class-diagram"
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}",
+             "--site-url", "https://ekgf.org/owl-uml-class-diagram/", "--", "."]]
+[[repository.checkout]]
+url = "https://github.com/EKGF/owl-uml-class-diagram"
+revision = "bde5a42c7b8dd5d18d5999edba83db342928c95f"
+depth = 1
+
+# Rust code and no RDF.
+[[repository]]
+name = "sparql-http-client"
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."]]
+[[repository.checkout]]
+url = "https://github.com/EKGF/sparql-http-client"
+revision = "430325110e46e39e9a6f3d9704d453ac7dc9f2a6"
+branch = "master"
+depth = 1
+
+# mdBook.
+[[repository]]
+name = "rust-rdftk-book"
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "book"]]
+[[repository.checkout]]
+url = "https://github.com/EKGF/rust-rdftk"
+revision = "d4c97f5caa59d66f6e523945ebf60aee9beb09bf"
+branch = "master"
+depth = 1
+
+# MkDocs.
+[[repository]]
+name = "pipx"
+commands = [["{grapharch}", "build", "--offline", "--output", "{output}", "--", "."]]
+[[repository.checkout]]
+url = "https://github.com/pypa/pipx"
+revision = "0804e40807c333b5fac3a3432747054ae26eed91"
+depth = 1
+
+# GraphArch's own documentation, with its showcases.
+[[repository]]
+name = "grapharch"
+commands = [["{grapharch}", "publication", "build-site", "--offline", "--source", "docs",
+             "--definitions", "docs/grapharch.ttl", "--project", "urn:grapharch:docs",
+             "--target", "urn:grapharch:docs:website", "--output-root", "{output}"]]
+[[repository.checkout]]
+url = "https://github.com/EKGF/grapharch"
+revision = "36a41597ab5a0363b0e07f8693eb73f667720a9e"
