@@ -12,7 +12,7 @@ def select(mode, event, ref, paths):
         raise ValueError('unknown candidate scope')
     # New branches and explicit candidate dispatches deliberately verify all OSes.
     full = mode == 'candidate' and (ref == 'refs/heads/main' or paths is None or any(
-        not p.startswith('docs/') or p.startswith('docs/other/ontology/')
+        not p.startswith('docs/')
         for p in paths))
     relevant = paths is None or any(
         p.startswith(('docs/', 'examples/', 'src/', 'crates/', 'tests/', '.github/'))

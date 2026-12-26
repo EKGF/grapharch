@@ -51,7 +51,7 @@ class ReferenceCheckoutTests(unittest.TestCase):
 
 
     def test_windows_checkout_preserves_publication_ontology_bytes(self):
-        ontology = Path("docs/other/ontology/publication.ttl")
+        ontology = Path("crates/grapharch-core/ontology/publication.ttl")
         expected = (ROOT / ontology).read_bytes().replace(b"\r\n", b"\n")
         with tempfile.TemporaryDirectory() as directory:
             repository = Path(directory) / "repository"

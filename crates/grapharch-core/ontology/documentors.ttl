@@ -3,6 +3,8 @@
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
+<https://ekgf.org/ontology/grapharch/catalogue/documentors> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 # Definitions are shared; project settings belong to ga:DocumentorUse.
 
 ga:MaturityModelDocumentor a ga:Documentor ;

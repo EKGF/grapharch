@@ -30,7 +30,7 @@ The same behavior applies to repository builds and configured website builds.
 
 **Code → Deliverables** lists everything the repository publishes, one page per
 deliverable, grouped by kind. Each is recorded in the documentation knowledge
-graph as a `ga:Deliverable` (see `docs/other/ontology/code.ttl`) with its name,
+graph as a `ga:Deliverable` (see `crates/grapharch-core/ontology/code.ttl`) with its name,
 kind, registry and registry page, version, SPDX licence, the code package and
 source modules it is built from, and the evidence it was found in. Deliverables
 are derived statically; nothing in the repository is built or run.

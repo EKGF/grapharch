@@ -160,7 +160,7 @@ members, a member without a title, description, URL or order, duplicate
 orders, or two members claiming the same repository fail the build. The EKGF
 and EKGF project skins present umbrellas; selecting one with another skin is
 an error. `ga:EkgfTheme` declares the EKGF family this way in the
-[theme catalogue](../other/ontology/themes.ttl).
+[theme catalogue](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/themes.ttl/).
 
 ### A family published by its hub
 

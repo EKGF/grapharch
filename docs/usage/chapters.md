@@ -87,7 +87,7 @@ graph, never by its route or file location:
   `ga:DocumentationChapter`.
 
 The chapters and sections are declared in the engine catalogue
-[`chapters.ttl`](../other/ontology/chapters.ttl), which every build
+[`chapters.ttl`](https://ekgf.org/grapharch/data/datasets/other/ontology/chapters.ttl/), which every build
 retains in its graph. `ga:sectionOrder` orders the tabs, and within a chapter
 the landing rows and sidebar groups; `ga:chapterRoute` places a landing page.
 The pages, their chapter facts and the landing pages are part of the pinned
@@ -142,7 +142,7 @@ are one dataset with one page, `data/datasets/use-cases/`, which lists them.
 
 A preview records at most 256 fields; `ga:previewTruncated` marks one that
 stopped at its budget. The vocabulary is in
-[`data.ttl`](../other/ontology/data.ttl).
+[`data.ttl`](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/data.ttl/).
 
 ## One home per file
 
@@ -381,7 +381,7 @@ build after the site is written. By code:
 
 Repositories often copy well-known vocabularies such as SKOS, DCAT or PROV.
 GraphArch ships a registry of known vocabularies as RDF data
-([known-vocabularies.ttl](../other/ontology/known-vocabularies.ttl)): the W3C,
+([known-vocabularies.ttl](https://ekgf.org/grapharch/data/datasets/other/ontology/known-vocabularies.ttl/)): the W3C,
 DCMI and other common vocabularies, schema.org, EKGF's DPROD and EKG ontologies,
 and the OMG Commons modules. Each entry gives the ontology IRIs, namespaces,
 prefix, specification and term anchor pattern, publisher, licence, the

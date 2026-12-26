@@ -19,31 +19,50 @@ async fn ontology() -> Result<Store> {
     let store = Store::new()?;
     turtle::load(
         &store,
-        include_bytes!("../docs/other/ontology/publication.ttl"),
+        include_bytes!("../crates/grapharch-core/ontology/publication.ttl"),
     )
     .await?;
     for catalogue in [
-        include_bytes!("../docs/other/ontology/reasoning.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/issue-kinds.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/renderers.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/document-types.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/conformance-languages.ttl")
+        include_bytes!("../crates/grapharch-core/ontology/reasoning.ttl")
             .as_slice(),
-        include_bytes!("../docs/other/ontology/collectors.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/documentors.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/showcase-runners.ttl")
+        include_bytes!("../crates/grapharch-core/ontology/issue-kinds.ttl")
             .as_slice(),
-        include_bytes!("../docs/other/ontology/themes.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/rdf-formats.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/repository.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/code.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/mkdocs-import.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/website-presentation.ttl")
+        include_bytes!("../crates/grapharch-core/ontology/renderers.ttl")
             .as_slice(),
-        include_bytes!("../docs/other/ontology/chapters.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/data.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/use-cases.ttl").as_slice(),
-        include_bytes!("../docs/other/ontology/vendoring.ttl").as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/document-types.ttl")
+            .as_slice(),
+        include_bytes!(
+            "../crates/grapharch-core/ontology/conformance-languages.ttl"
+        )
+        .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/collectors.ttl")
+            .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/documentors.ttl")
+            .as_slice(),
+        include_bytes!(
+            "../crates/grapharch-core/ontology/showcase-runners.ttl"
+        )
+        .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/themes.ttl")
+            .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/rdf-formats.ttl")
+            .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/repository.ttl")
+            .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/code.ttl").as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/mkdocs-import.ttl")
+            .as_slice(),
+        include_bytes!(
+            "../crates/grapharch-core/ontology/website-presentation.ttl"
+        )
+        .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/chapters.ttl")
+            .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/data.ttl").as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/use-cases.ttl")
+            .as_slice(),
+        include_bytes!("../crates/grapharch-core/ontology/vendoring.ttl")
+            .as_slice(),
     ] {
         turtle::load(&store, catalogue).await?;
     }
@@ -87,7 +106,9 @@ async fn publishing_authorities_reuse_the_imported_governance_class_directly()
     );
     turtle::load(
         &store,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+        include_bytes!(
+            "../crates/grapharch-core/ontology/publication.shacl.ttl"
+        ),
     )
     .await?;
     assert!(ask(&store, "ga:AuthorityShape <http://www.w3.org/ns/shacl#targetClass> <https://ekgf.org/ontology/artifact-governance#Authority>")?);
@@ -106,7 +127,9 @@ async fn git_revision_hint_has_public_metadata_and_collector_constraints()
     assert!(ask(&store, "ga:gitRef a owl:DatatypeProperty ; rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ; rdfs:domain/owl:unionOf/<http://www.w3.org/1999/02/22-rdf-syntax-ns#rest>*/<http://www.w3.org/1999/02/22-rdf-syntax-ns#first> ga:CollectorUse, ga:Showcase ; rdfs:range <http://www.w3.org/2001/XMLSchema#string> ; rdfs:label ?label ; skos:definition ?definition ; dct:description ?definition ; skos:example ?example . FILTER(lang(?label) = 'en' && lang(?definition) = 'en' && STRLEN(STR(?definition)) > 40 && CONTAINS(STR(?example), 'HEAD'))")?, "the Git revision hint needs a complete source-owned vocabulary definition");
     turtle::load(
         &store,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+        include_bytes!(
+            "../crates/grapharch-core/ontology/publication.shacl.ttl"
+        ),
     )
     .await?;
     assert!(ask(&store, "ga:CollectorUseShape <http://www.w3.org/ns/shacl#property> ?shape . ?shape <http://www.w3.org/ns/shacl#path> ga:gitRef ; <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> ; <http://www.w3.org/ns/shacl#minLength> 1 ; <http://www.w3.org/ns/shacl#maxCount> 1")?, "CollectorShape must constrain optional Git revision hints");
@@ -120,7 +143,9 @@ async fn fragment_contributing_collector_uses_require_a_scope_inclusion()
     let store = ontology().await?;
     turtle::load(
         &store,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+        include_bytes!(
+            "../crates/grapharch-core/ontology/publication.shacl.ttl"
+        ),
     )
     .await?;
     let choice = "ga:IncludedInFragmentShape <http://www.w3.org/ns/shacl#targetClass> ga:CollectorUse ; <http://www.w3.org/ns/shacl#xone> ?choices . ?choices <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest>*/<http://www.w3.org/1999/02/22-rdf-syntax-ns#first> ?choice . ?choice <http://www.w3.org/ns/shacl#property> ?fragment, ?inclusion . ?fragment <http://www.w3.org/ns/shacl#path> ga:fragment ; <http://www.w3.org/ns/shacl#maxCount> ?fragments . ?inclusion <http://www.w3.org/ns/shacl#path> ga:includedIn";
@@ -363,7 +388,9 @@ async fn rdf_formats_declare_media_types_and_extensions_in_the_catalogue()
     )?);
     turtle::load(
         &store,
-        include_bytes!("../docs/other/ontology/publication.shacl.ttl"),
+        include_bytes!(
+            "../crates/grapharch-core/ontology/publication.shacl.ttl"
+        ),
     )
     .await?;
     assert!(ask(

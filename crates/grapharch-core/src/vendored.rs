@@ -26,5 +26,5 @@ pub use {
     overrides::{VendoredOntologies, VendoringOverrides},
     record::ProvenanceRecord,
     refresh::refresh,
-    registry::Registry,
+    registry::{ONTOLOGY_FILES, Registry},
 };

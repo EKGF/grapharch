@@ -203,7 +203,7 @@ A target whose prose uses BCP 14 conformance language declares it:
 ```
 
 The value is an IRI from the
-[conformance language catalogue](../other/ontology/conformance-languages.ttl);
+[conformance language catalogue](https://ekgf.org/grapharch/data/datasets/other/ontology/conformance-languages.ttl/);
 SHACL and the renderer reject any other value. With the declaration, authored
 Markdown presents the standalone uppercase keywords of
 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) as

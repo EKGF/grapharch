@@ -7,6 +7,7 @@ use {
         term_digest::TermDigests,
     },
     crate::{
+        ontology::OntologyFile,
         reference::{
             NamespaceTarget,
             NamespaceTargets,
@@ -24,6 +25,18 @@ pub(super) const DESCRIPTIONS: &str =
     include_str!("../../ontology/known-vocabularies.ttl");
 pub(super) const DIGESTS: &str =
     include_str!("../../ontology/known-vocabulary-digests.ttl");
+
+/// The files of the GraphArch ontology that describe the known vocabularies.
+pub const ONTOLOGY_FILES: [OntologyFile; 2] = [
+    OntologyFile::new(
+        "crates/grapharch-core/ontology/known-vocabularies.ttl",
+        DESCRIPTIONS,
+    ),
+    OntologyFile::new(
+        "crates/grapharch-core/ontology/known-vocabulary-digests.ttl",
+        DIGESTS,
+    ),
+];
 
 /// Every known vocabulary.
 #[derive(Clone, Debug)]

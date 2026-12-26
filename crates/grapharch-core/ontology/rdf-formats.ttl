@@ -2,6 +2,8 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 
+<https://ekgf.org/ontology/grapharch/catalogue/rdf-formats> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 # Official RDF formats an RDF renderer target publishes. The renderer reads
 # each media type and file extension from this graph; it has no format table.
 

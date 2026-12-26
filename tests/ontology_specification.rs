@@ -16,12 +16,6 @@ async fn ontology_spec_is_published_with_the_companion_site_from_a_restored_grap
 -> Result<()> {
     let source = tempfile::tempdir()?;
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let ontology = source.path().join("other/ontology");
-    std::fs::create_dir_all(&ontology)?;
-    std::fs::copy(
-        repo.join("docs/other/ontology/publication.ttl"),
-        ontology.join("publication.ttl"),
-    )?;
     std::fs::write(
         source.path().join("grapharch.ttl"),
         definitions_fixture::edit_definitions(

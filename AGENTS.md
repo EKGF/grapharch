@@ -69,7 +69,7 @@ surface conflicts instead of silently disregarding them.
   stage, support crate or suite); the `grapharch` app crate is the root
   package in `src/`. See the architecture's code layout.
 - The documentation ontology and validation shapes live in
-  `docs/other/ontology/`.
+  `crates/grapharch-core/ontology/`, compiled into the program.
 - Documentation sources live in `docs/`; executable showcases live in
   `examples/`; regression tests live in `tests/`.
 - Showcases also serve as acceptance tests. Verify that rendering works from a

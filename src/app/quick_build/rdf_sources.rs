@@ -74,8 +74,7 @@ impl RdfSource {
             .iter()
             .filter(|path| super::discover::rdf(path))
         {
-            let relative =
-                grapharch_core::page::source_path(&inventory.root, path)?;
+            let relative = inventory.relative(path)?;
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             let view = RevisionView::new(
@@ -88,7 +87,7 @@ impl RdfSource {
                     .await?,
             );
             let mut source = Self {
-                file: inventory.names.file(path),
+                file: inventory.file(path),
                 relative: relative.clone(),
                 view,
                 terms: Vec::new(),

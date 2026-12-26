@@ -5,6 +5,8 @@
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
+<https://ekgf.org/ontology/grapharch/catalogue/themes> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 # Built-in house styles. A profile selects one with ga:theme; a consumer theme
 # refines one with ga:baseTheme and overrides only the tokens it changes.
 

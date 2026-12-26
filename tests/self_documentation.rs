@@ -450,6 +450,8 @@ async fn grapharch_documents_itself_from_an_exported_kg_without_source_files()
     assert!(!guide.contains("href=\"../other/ontology/publication.ttl\""));
     // The ontology's source file is documented by its Data page.
     assert!(site.join("data/ontologies/ga/index.html").exists());
+    assert!(site.join("data/ontologies/ga/publication.ttl").exists());
+    assert!(site.join("spec/develop/index.html").exists());
     assert!(publication.manifest.files.len() > 50);
     assert!(
         publication.manifest.diagnostics.is_empty(),

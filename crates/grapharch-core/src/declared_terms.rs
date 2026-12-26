@@ -9,6 +9,7 @@ use {
     },
     crate::{
         namespace::{NAMESPACE, RDF_TYPE, term},
+        ontology,
         rdf_codec::RdfDocument,
     },
     anyhow::{Context, Result, bail},
@@ -16,35 +17,6 @@ use {
     std::{collections::HashSet, fmt},
     tokio::sync::OnceCell,
 };
-
-/// The base IRI of the shipped sources, which name every term absolutely.
-const NAMESPACE_DOCUMENT: &str = "https://ekgf.org/ontology/grapharch";
-
-/// The vocabulary, shapes and catalogues that declare GraphArch terms.
-const DECLARATIONS: [&str; 22] = [
-    include_str!("../ontology/publication.ttl"),
-    include_str!("../ontology/reasoning.ttl"),
-    include_str!("../ontology/issue-kinds.ttl"),
-    include_str!("../ontology/publication.shacl.ttl"),
-    include_str!("../ontology/collectors.ttl"),
-    include_str!("../ontology/conformance-languages.ttl"),
-    include_str!("../ontology/doc-component-categories.ttl"),
-    include_str!("../ontology/document-types.ttl"),
-    include_str!("../ontology/documentation.ttl"),
-    include_str!("../ontology/documentors.ttl"),
-    include_str!("../ontology/rdf-formats.ttl"),
-    include_str!("../ontology/repository.ttl"),
-    include_str!("../ontology/code.ttl"),
-    include_str!("../ontology/renderers.ttl"),
-    include_str!("../ontology/showcase-runners.ttl"),
-    include_str!("../ontology/themes.ttl"),
-    include_str!("../ontology/mkdocs-import.ttl"),
-    include_str!("../ontology/website-presentation.ttl"),
-    include_str!("../ontology/chapters.ttl"),
-    include_str!("../ontology/data.ttl"),
-    include_str!("../ontology/use-cases.ttl"),
-    include_str!("../ontology/vendoring.ttl"),
-];
 
 /// How a statement uses a GraphArch term.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,9 +111,9 @@ impl Vocabulary {
 
     async fn read() -> Result<Self> {
         let mut declared = HashSet::new();
-        for source in DECLARATIONS {
+        for file in ontology::FILES {
             let mut statements =
-                RdfDocument::turtle(source, NAMESPACE_DOCUMENT).reader()?;
+                RdfDocument::turtle(file.text(), ontology::IRI).reader()?;
             while let Some(quad) = statements
                 .next_quad()
                 .await

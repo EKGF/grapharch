@@ -28,7 +28,7 @@ The main implementation and reference locations are:
 | --- | --- |
 | Collection, documentation, planning and rendering crates | `crates/` |
 | The `grapharch` application: CLI, builds, registries | `src/` |
-| Documentation and publication vocabulary, validation shapes | `docs/other/ontology/` |
+| Documentation and publication vocabulary, validation shapes | `crates/grapharch-core/ontology/` |
 | Authoritative documentation sources | `docs/` |
 | Executable examples and showcases | `examples/` |
 | Regression tests and browser acceptance scripts | `tests/`, `tests/browser/` |

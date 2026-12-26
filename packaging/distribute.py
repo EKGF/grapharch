@@ -51,35 +51,7 @@ def sha256(path: Path) -> str:
     return result.hexdigest()
 
 
-ONTOLOGY = ROOT / "docs/other/ontology"
-# The core crate packages a byte-identical copy of the ontology sources it
-# compiles in; crates.io packages cannot include files outside the crate.
-CORE_ONTOLOGY = ROOT / "crates/grapharch-core/ontology"
-
-
-def ontology_copies() -> list[tuple[Path, Path]]:
-    return [(source, CORE_ONTOLOGY / source.name) for source in sorted(ONTOLOGY.glob("*.ttl"))]
-
-
-def check_ontology_copies() -> None:
-    copies = ontology_copies()
-    stale = [s.name for s, c in copies if not c.is_file() or c.read_bytes() != s.read_bytes()]
-    extra = sorted({p.name for p in CORE_ONTOLOGY.glob("*.ttl")} - {s.name for s, _ in copies})
-    if stale or extra:
-        raise ValueError(
-            "crates/grapharch-core/ontology differs from docs/other/ontology "
-            f"({', '.join(stale + extra)}); run packaging/distribute.py sync-ontology"
-        )
-
-
-def sync_ontology() -> None:
-    CORE_ONTOLOGY.mkdir(parents=True, exist_ok=True)
-    for stale in CORE_ONTOLOGY.glob("*.ttl"):
-        if not (ONTOLOGY / stale.name).is_file():
-            stale.unlink()
-    for source, copy in ontology_copies():
-        copy.write_bytes(source.read_bytes())
-    check_ontology_copies()
+ONTOLOGY = ROOT / "crates/grapharch-core/ontology"
 
 
 def ontology_metadata() -> tuple[Path, str, str, str]:
@@ -119,7 +91,6 @@ def check() -> None:
         raise ValueError(
             "ontology version differs from Cargo.toml; run packaging/distribute.py sync-version"
         )
-    check_ontology_copies()
     if not pins_match((ROOT / "Cargo.toml").read_text(encoding="utf-8"), expected):
         raise ValueError("workspace sibling pins differ from the workspace version")
     manifest = json.loads((ROOT / "npm/package.json").read_text(encoding="utf-8"))
@@ -152,7 +123,6 @@ def sync_version() -> None:
         f"owl:versionIRI <https://ekgf.org/ontology/grapharch/{expected}>",
     ).replace(f'owl:versionInfo "{old_info}"', f'owl:versionInfo "{expected}{suffix}"')
     ontology.write_text(text, encoding="utf-8")
-    sync_ontology()
     path = ROOT / "npm/package.json"
     manifest = json.loads(path.read_text(encoding="utf-8"))
     manifest["version"] = expected
@@ -578,7 +548,6 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check")
     commands.add_parser("sync-version")
-    commands.add_parser("sync-ontology")
     commands.add_parser("matrix")
     command = commands.add_parser("build")
     source = command.add_mutually_exclusive_group(required=True)
@@ -602,8 +571,6 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "check":
         check()
-    elif args.command == "sync-ontology":
-        sync_ontology()
     elif args.command == "sync-version":
         sync_version()
     elif args.command == "matrix":

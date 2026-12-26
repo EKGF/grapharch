@@ -148,10 +148,8 @@ never in a cycle; end-to-end tests that need the registries live in the app's
 A file that a crate embeds belongs to that crate's directory, because a
 published crate contains only its own files. Assets several stages embed
 live in the lowest crate that uses them and are exposed as constants:
-`grapharch-core` embeds the ontology (a byte-identical copy of
-`docs/other/ontology`, refreshed by `packaging/distribute.py sync-ontology`
-and checked by `tests/packaged_ontology.rs`), the PDF and diagram fonts and
-the icon sets; the render engine exposes the shared stylesheets and Typst
+`grapharch-core` embeds the ontology, the PDF and diagram fonts and the icon
+sets; the render engine exposes the shared stylesheets and Typst
 theme.
 
 To add a suite, create `crates/grapharch-<kind>s-<suite>` with its

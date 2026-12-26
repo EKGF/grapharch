@@ -6,6 +6,8 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 
+<https://ekgf.org/ontology/grapharch/catalogue/chapters> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 ga:ProjectChapter a ga:Chapter ;
     rdfs:label "Project"@en ;
     dct:description "The authored project pages of a project home page, listed first in the header, each by its own title."@en ;

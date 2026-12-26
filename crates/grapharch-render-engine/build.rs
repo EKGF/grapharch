@@ -92,7 +92,6 @@ fn identity() {
             "../../crates",
             "../../Cargo.toml",
             "../../Cargo.lock",
-            "../../docs/other/ontology",
         ]
     } else {
         &["src", "Cargo.toml", "build.rs", "build_identity.rs"]

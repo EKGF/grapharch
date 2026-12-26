@@ -105,8 +105,9 @@ metadata. It never opens a Markdown source file.
 ## Ontology specification
 
 The project also declares a specification target with
-`ga:ontologySource "other/ontology/publication.ttl"`. During collection, the build
-reads that Turtle source as RDF, generates reference fragments for its named OWL
+`ga:ontologySource "https://ekgf.org/ontology/grapharch"^^xsd:anyURI`: the
+ontology that is part of the program itself, not a file beside the pages. During
+collection, the build reads it as RDF, generates reference fragments for its named OWL
 classes and properties, and publishes the standards-style reference at
 [spec/develop/](../spec/develop/index.html). The target metadata declares its
 publisher, draft status, version links, and publication date.

@@ -50,7 +50,7 @@ searched, and `.ico` files are not supported. A declared `ga:brandLogo` or
 ![Accent, heading, header and footer colours](../assets/standard-theme/theme-colours.png)
 
 Colours are tokens of a theme that refines `ga:RepositoryTheme`. Every screen
-token of the [theme catalogue](../other/ontology/themes.ttl) applies, among
+token of the [theme catalogue](https://ekgf.org/grapharch/data/ontologies/ga/other/ontology/themes.ttl/) applies, among
 them `ga:accent`, `ga:linkColor`, `ga:headingColor`, `ga:inkColor`,
 `ga:mutedColor`, `ga:ruleColor`, `ga:headerBackground`, `ga:footerBackground`
 and `ga:footerColor` (the footer text).

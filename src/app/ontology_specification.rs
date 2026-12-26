@@ -1,6 +1,7 @@
 //! Generate ontology reference publications and retain their artifacts in the
 //! companion website KG. Sources are read only during collection/documentation.
 use {
+    super::own_ontology::{OntologySource, OwnOntology},
     crate::registry::renderers::{PublishOutcome, Publisher},
     anyhow::{Context, Result, ensure},
     grapharch_collectors_rdf::RdfFile,
@@ -36,20 +37,30 @@ pub(crate) use {
     policy::SourcePolicy,
 };
 
-/// Build every configured specification. `members` gives, for an
-/// `ga:ontologySource` path, the other files whose terms belong to its
-/// ontology; the specification covers them too. `pdfs` says whether their PDF
+/// Where the ontologies of the configured specifications come from.
+pub(crate) struct SpecificationSources<'a> {
+    /// The documentation root.
+    pub(crate) root:     &'a Path,
+    /// For an `ga:ontologySource` path, the other files whose terms belong
+    /// to its ontology; the specification covers them too.
+    // bounded: the discovered ontology files.
+    pub(crate) members: BTreeMap<String, Vec<PathBuf>>,
+    /// The GraphArch ontology, when the project publishes it.
+    pub(crate) ontology: Option<&'a OwnOntology>,
+}
+
+/// Build every configured specification. `pdfs` says whether their PDF
 /// editions are compiled now. Targets in `omitted` are left out. A failure is
 /// a [`SpecificationFailure`] that names its target.
 pub(crate) async fn collect(
-    root: &Path,
+    sources: SpecificationSources<'_>,
     dataset: &Dataset,
     writer: &GraphWriter,
     project: &str,
-    members: &BTreeMap<String, Vec<PathBuf>>,
     pdfs: Pdfs,
     omitted: &[NamedNode],
 ) -> Result<()> {
+    let SpecificationSources { root, members, ontology } = sources;
     let view = RevisionView::new(
         dataset.clone(),
         dataset.snapshot_for(project).await?,
@@ -61,14 +72,12 @@ pub(crate) async fn collect(
             anyhow::bail!("publication target must be an IRI")
         };
         if let Some(source) = view.optional(target, "ontologySource").await? {
-            let Term::Literal(source) = source else {
-                anyhow::bail!("ontologySource must be a path literal")
-            };
+            let source = OntologySource::parse(&source)?;
             ensure!(
                 configured.len() < 4,
                 "website exceeds four ontology specification targets"
             );
-            configured.push((target.clone(), source.value().to_owned()));
+            configured.push((target.clone(), source));
         }
     }
     for (target, source) in configured {
@@ -76,7 +85,7 @@ pub(crate) async fn collect(
             continue;
         }
         let others = members
-            .get(source.trim_start_matches("./"))
+            .get(&source.relative())
             .map(Vec::as_slice)
             .unwrap_or_default();
         build(
@@ -85,9 +94,10 @@ pub(crate) async fn collect(
             writer,
             project,
             ConfiguredSource {
-                target:  &target,
-                path:    &source,
+                target: &target,
+                source: &source,
                 members: others,
+                ontology,
             },
             pdfs,
         )
@@ -110,9 +120,10 @@ impl fmt::Display for SpecificationFailure {
 
 /// One configured specification target and the files of its ontology.
 struct ConfiguredSource<'a> {
-    target:  &'a NamedNode,
-    path:    &'a str,
-    members: &'a [PathBuf],
+    target:   &'a NamedNode,
+    source:   &'a OntologySource,
+    members:  &'a [PathBuf],
+    ontology: Option<&'a OwnOntology>,
 }
 
 async fn build(
@@ -123,16 +134,31 @@ async fn build(
     source: ConfiguredSource<'_>,
     pdfs: Pdfs,
 ) -> Result<()> {
-    let ConfiguredSource { target, path: source, members } = source;
-    let path = async_fs_io::canonicalize(root.join(source)).await?;
-    ensure!(
-        path.starts_with(root),
-        "ontologySource escapes documentation root"
-    );
-    let collector = identity("ontology-source", &[project, target.as_str()]);
+    let ConfiguredSource { target, source, members, ontology } = source;
     let names = SourceRoot::enclosing(root).await?;
-    for path in std::iter::once(&path).chain(members) {
-        RdfFile::new(project, collector.as_str(), names.file(path))?
+    let declaring = match source {
+        OntologySource::File(path) => {
+            let path = async_fs_io::canonicalize(root.join(path)).await?;
+            ensure!(
+                path.starts_with(root),
+                "ontologySource escapes documentation root"
+            );
+            names.file(path)
+        },
+        OntologySource::Own => {
+            ontology
+                .context("the project publishes the GraphArch ontology")?
+                .declaring()?
+        },
+    };
+    let collector = identity("ontology-source", &[project, target.as_str()]);
+    let members = members.iter().map(|path| {
+        ontology
+            .and_then(|ontology| ontology.file(path))
+            .unwrap_or_else(|| names.file(path))
+    });
+    for file in std::iter::once(declaring).chain(members) {
+        RdfFile::new(project, collector.as_str(), file)?
             .collect(writer)
             .await?;
     }

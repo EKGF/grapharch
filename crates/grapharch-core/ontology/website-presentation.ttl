@@ -8,6 +8,8 @@
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
+<https://ekgf.org/ontology/grapharch/website-presentation> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 ga:breadcrumbs a owl:DatatypeProperty ;
     rdfs:label "Breadcrumbs"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

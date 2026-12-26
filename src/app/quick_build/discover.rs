@@ -4,11 +4,12 @@ use {
         definitions::PublicationDefinitions,
         overlay::SiteOverlay,
     },
+    crate::app::own_ontology::OwnOntology,
     anyhow::{Result, ensure},
     grapharch_core::{
         page::{ClaimedAddress, PageFormat},
         repository::resources::Document,
-        source_file::SourceRoot,
+        source_file::{SourceFile, SourceRoot},
         source_walk::{
             LeftOutSources,
             SourceBudget,
@@ -16,7 +17,10 @@ use {
             SourceWalk,
         },
     },
-    std::path::{Path, PathBuf},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
 };
 
 pub(super) struct Inventory {
@@ -33,8 +37,34 @@ pub(super) struct Inventory {
     pub claimed: Vec<ClaimedAddress>,
     /// The files that discovery had no room for.
     pub left_out: Option<LeftOutSources>,
+    /// The GraphArch ontology, whose files are among the files when the
+    /// project publishes it.
+    pub ontology: Option<Arc<OwnOntology>>,
 }
 impl Inventory {
+    /// The path that a publication gives the file at `path`, with `/`
+    /// separators.
+    pub fn relative(&self, path: &Path) -> Result<String> {
+        grapharch_core::page::source_path(self.root_of(path), path)
+    }
+
+    /// The directory that the published path of the file at `path` starts
+    /// from.
+    pub fn root_of(&self, path: &Path) -> &Path {
+        match &self.ontology {
+            Some(ontology) if ontology.file(path).is_some() => ontology.root(),
+            _ => &self.root,
+        }
+    }
+
+    /// The file at `path`, as a source to collect.
+    pub fn file(&self, path: &Path) -> SourceFile {
+        self.ontology
+            .as_ref()
+            .and_then(|ontology| ontology.file(path))
+            .unwrap_or_else(|| self.names.file(path))
+    }
+
     pub async fn read(
         source: &Path,
         output: &Path,
@@ -58,6 +88,7 @@ impl Inventory {
                 mdbook:   None,
                 python:   false,
                 left_out: None,
+                ontology: None,
                 claimed:  Vec::new(),
             });
         }
@@ -97,6 +128,7 @@ impl Inventory {
                 mdbook: None,
                 python: false,
                 left_out: None,
+                ontology: None,
                 claimed: Vec::new(),
             });
         }
@@ -122,6 +154,7 @@ impl Inventory {
                     mdbook:   Some(book),
                     python:   false,
                     left_out: None,
+                    ontology: None,
                     claimed:  Vec::new(),
                 });
             },
@@ -161,6 +194,7 @@ impl Inventory {
                 mdbook: None,
                 python: false,
                 left_out,
+                ontology: None,
             });
         }
         let collect_python =
@@ -217,6 +251,7 @@ impl Inventory {
             mdbook: None,
             python: collect_python,
             left_out,
+            ontology: None,
         })
     }
 }

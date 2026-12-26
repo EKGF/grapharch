@@ -11,7 +11,7 @@ mod navigation;
 mod page_room;
 pub(crate) use bindings::{bind, document, place};
 use {
-    super::gallery::GalleryMemory,
+    super::{gallery::GalleryMemory, own_ontology::OwnOntology},
     crate::registry::documentors::{ProjectDocumentor, ProjectDocumentors},
     anyhow::{Result, ensure},
     custom_chapters::CustomChapters,
@@ -285,6 +285,9 @@ pub(crate) async fn collect_with_configuration(
                 SiteIssue::InvalidOmittedChapter { value: value.0 }
             }),
         );
+        let own_ontology = OwnOntology::published_by(&view, &project_id)
+            .await?
+            .map(Arc::new);
         let shows_data = omitted.shows(&ChapterIri::data());
         let mut left_out = Vec::new(); // bounded: one per discovery.
         let data = if shows_data || omitted.shows(&ChapterIri::use_cases()) {
@@ -296,7 +299,12 @@ pub(crate) async fn collect_with_configuration(
                 data:            None,
                 configured:      None,
             }
-            .data_sources(&view, project, configuration.data_root)
+            .data_sources(
+                &view,
+                project,
+                configuration.data_root,
+                own_ontology.clone(),
+            )
             .await?;
             left_out = reports;
             Some(
@@ -482,14 +490,17 @@ pub(crate) async fn collect_with_configuration(
         )
         .await?;
         super::ontology_specification::collect(
-            &source,
+            super::ontology_specification::SpecificationSources {
+                root:     &source,
+                members:  ontologies
+                    .as_ref()
+                    .map(|ontologies| ontologies.member_paths())
+                    .unwrap_or_default(),
+                ontology: own_ontology.as_deref(),
+            },
             &dataset,
             &writer,
             project,
-            &ontologies
-                .as_ref()
-                .map(|ontologies| ontologies.member_paths())
-                .unwrap_or_default(),
             configuration.pdfs,
             configuration.omitted,
         )

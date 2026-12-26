@@ -18,6 +18,8 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 
+<https://ekgf.org/ontology/grapharch/repository> dct:isPartOf <https://ekgf.org/ontology/grapharch> .
+
 ga:softwareProject a owl:ObjectProperty ;
     rdfs:label "Documented software project"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;

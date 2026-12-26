@@ -2,7 +2,10 @@
 //! root, shared by website builds and family builds that publish a website.
 use {
     super::discovery,
-    crate::app::quick_build::{ConfiguredSpecifications, DataSources},
+    crate::app::{
+        own_ontology::OwnOntology,
+        quick_build::{ConfiguredSpecifications, DataSources},
+    },
     anyhow::{Result, bail, ensure},
     grapharch_collectors_asset::TextAssetFile,
     grapharch_collectors_git::{
@@ -81,6 +84,7 @@ impl SitePages<'_> {
         view: &RevisionView,
         project: &str,
         root: super::DataRoot,
+        ontology: Option<Arc<OwnOntology>>,
     ) -> Result<(DataSources, Vec<LeftOutReport>)> {
         let project = NamedNode::new(project)?;
         let content =
@@ -110,9 +114,14 @@ impl SitePages<'_> {
         let configured =
             ConfiguredSpecifications::from_view(view.dataset(), view, &project)
                 .await?;
-        let sources =
-            DataSources::configured(self.source, paths, self.skip, &configured)
-                .await?;
+        let sources = DataSources::configured(
+            self.source,
+            paths,
+            self.skip,
+            &configured,
+            ontology,
+        )
+        .await?;
         Ok((sources, left_out))
     }
 

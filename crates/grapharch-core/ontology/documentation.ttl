@@ -3,6 +3,8 @@
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
+<https://ekgf.org/ontology/grapharch/documentation> <http://purl.org/dc/terms/isPartOf> <https://ekgf.org/ontology/grapharch> .
+
 doc:DocumentableEntity a owl:Class ;
     rdfs:label "Documentable Entity" ;
     rdfs:comment "Any entity that can be documented" .

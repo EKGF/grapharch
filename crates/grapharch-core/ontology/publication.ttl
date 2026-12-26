@@ -31,7 +31,6 @@
     vann:preferredNamespaceUri "https://ekgf.org/ontology/grapharch#" ;
     adms:status <http://purl.org/adms/status/UnderDevelopment> ;
     rdfs:seeAlso <https://ekgf.org/grapharch/ontology/>,
-        <https://ekgf.org/grapharch/other/ontology/publication.shacl.ttl>,
         <https://github.com/EKGF/grapharch> ;
     skos:scopeNote "This ontology describes GraphArch publication settings and documentation records. Its version tracks the GraphArch application release."@en ;
     rdfs:comment "OWL and RDFS define the vocabulary's classes, properties, and logical relationships. The companion SHACL shapes express constraints on publication definitions, such as required properties and allowed values. Broad rdfs:Resource domains and ranges allow properties to describe resources from other vocabularies. RDF examples illustrate individual relationships. Publishing authorities use artgov:Authority directly from the imported Artifact Governance Ontology."@en .
@@ -1469,10 +1468,10 @@ ga:original a owl:DatatypeProperty ;
 ga:ontologySource a owl:DatatypeProperty ;
     rdfs:label "Ontology specification source"@en ;
     rdfs:isDefinedBy <https://ekgf.org/ontology/grapharch> ;
-    skos:definition "Identifies the source-relative Turtle vocabulary file from which a specification target generates its ontology reference fragments and publication artifacts."@en ;
-    dct:description "Identifies the source-relative Turtle vocabulary file from which a specification target generates its ontology reference fragments and publication artifacts."@en ;
-    rdfs:domain ga:Target ; rdfs:range xsd:string ;
-    skos:scopeNote "The website build reads this declared source, generates named class and property reference fragments using the ontology's English annotations and preferred namespace, and retains the specification outputs as website assets. Source paths must stay inside the documentation root. Unsupported anonymous expressions or missing required annotations fail the build."@en .
+    skos:definition "Names the ontology from which a specification target generates its reference and publication artifacts: the source-relative path of its Turtle file, or the IRI of the GraphArch ontology itself."@en ;
+    dct:description "Names the ontology from which a specification target generates its reference and publication artifacts: the source-relative path of its Turtle file, or the IRI of the GraphArch ontology itself."@en ;
+    rdfs:domain ga:Target ; rdfs:range [ a rdfs:Datatype ; owl:unionOf ( xsd:string xsd:anyURI ) ] ;
+    skos:scopeNote "A path is an xsd:string and must stay inside the documentation root. The IRI is an xsd:anyURI and can only be that of the GraphArch ontology, whose files are part of the program. The website build generates named class and property reference fragments using the ontology's English annotations and preferred namespace, and retains the specification outputs as website assets. Unsupported anonymous expressions or missing required annotations fail the build."@en .
 
 
 ga:ReferenceSection a owl:Class ;

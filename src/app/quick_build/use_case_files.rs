@@ -39,6 +39,7 @@ impl UseCaseFiles {
             python: inventory.python,
             claimed: inventory.claimed.clone(),
             left_out: inventory.left_out.clone(),
+            ontology: inventory.ontology.clone(),
         };
         Ok((Self(sources), rest))
     }
@@ -56,15 +57,14 @@ impl UseCaseFiles {
     ) -> Result<Vec<Arc<dyn Collector>>> {
         let mut work = self.0.collectors(project)?;
         for path in self.0.rdf_files() {
-            let relative =
-                grapharch_core::page::source_path(&inventory.root, path)?;
+            let relative = inventory.relative(path)?;
             let collector =
                 identity("quick-source", &[project.as_str(), &relative]);
             work.push(Arc::new(
                 GraphSource::new(
                     project.as_str(),
                     collector.as_str(),
-                    inventory.names.file(path),
+                    inventory.file(path),
                 )
                 .await?
                 .content(),

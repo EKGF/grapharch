@@ -7,6 +7,7 @@ pub mod hosting;
 pub(crate) mod mcp;
 pub mod ontology_family;
 pub(crate) mod ontology_specification;
+pub(crate) mod own_ontology;
 pub mod quick_build;
 pub mod revision_build;
 pub mod serve;
