@@ -15,7 +15,7 @@ from source_action import validate_checkout
 from build_context import BuildContext, prepared_context
 from distribute import platform as release_platform, verify_machine
 
-DOC_TESTS = ('showcase_gallery', 'taxonomy_use_case_showcases', 'specification_sidebar',
+DOC_TESTS = ('showcase_gallery', 'live_showcases', 'taxonomy_use_case_showcases', 'specification_sidebar',
              'dprod_showcase', 'w3c_specification', 'self_documentation', 'ontology_specification',
              'publication_ontology', 'authority_governance', 'ontology_family', 'repository_sources')
 ENVIRONMENT = ('GRAPHARCH_BUILD_REVISION', 'GRAPHARCH_BUILD_RELEASE_VERSION', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_INCREMENTAL',
@@ -144,6 +144,7 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
     verify(root, revision, manifest, 'engine', fingerprint)
     docs = ' | '.join(f'binary(={name})' for name in DOC_TESTS)
     filters = {'docs': docs, 'remaining': f'not({docs})' if split_docs else 'all()',
+               'showcases': 'binary(=live_showcases)',
                'protocol': 'binary(=sparql_endpoints)',
                'native': 'binary(=persistent_family) & test(=native_rdf4j_family_publishes_from_restored_pinned_kg)'}
     if group not in filters:
@@ -153,11 +154,13 @@ def run_tests(root, revision, manifest, group, split_docs, fingerprint=None, env
                '--cargo-metadata', str(root / 'target/nextest/cargo-metadata.json'),
                '--no-fail-fast', '--no-tests', 'fail', '--test-threads', '2',
                # A test failing on a slow runner is retried and reported flaky.
-               '--retries', '2', '-E', filters[group]]
+               # The live showcases write their report to a new directory, once.
+               '--retries', '0' if group == 'showcases' else '2', '-E', filters[group]]
     if partition is not None:
         command += ['--partition', partition]
     if group == 'native':
         verify(root, revision, manifest, 'native-store', fingerprint)
+    if group in ('native', 'showcases'):
         command += ['--run-ignored', 'only']
     subprocess.run(command, cwd=root, check=True, env=environment)
     verify(root, revision, manifest, 'engine', fingerprint)
@@ -249,7 +252,7 @@ def main():
     parser.add_argument('--manifest', type=Path, default=Path('output/ci-engine.json'))
     parser.add_argument('--revision', required=True)
     parser.add_argument('--fingerprint')
-    parser.add_argument('--group', choices=('docs', 'remaining', 'protocol', 'native'), default='remaining')
+    parser.add_argument('--group', choices=('docs', 'showcases', 'remaining', 'protocol', 'native'), default='remaining')
     parser.add_argument('--partition', help='one nextest hash shard, such as hash:1/3')
     parser.add_argument('--split-docs', choices=('true', 'false'), default='false')
     parser.add_argument('--native', choices=('true', 'false'), default='true')

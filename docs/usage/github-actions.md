@@ -216,18 +216,17 @@ across repositories.
 
 ## Check live showcases in CI
 
-GraphArch’s own gallery is also an integration test suite. Run every declared
-showcase and retain evidence when an upstream repository changes:
+GraphArch’s own gallery is also an integration test suite. In a clone of the
+GraphArch repository, run every declared showcase and retain evidence when an
+upstream repository changes:
 
 ```sh
-grapharch publication verify-gallery \
-  --source examples --project urn:grapharch:docs \
-  --output-root output/showcase-verification --json
+cargo test --test live_showcases -- --ignored
 ```
 
-Use a new or empty output directory. Verification checks every case with bounded
-parallelism, records unexpected failures as KG diagnostics, and exits nonzero if
-any case fails. It retains `report.json`, `verification.nq`, and each available
+The test writes to `output/showcase-verification`, which must be new or empty.
+It checks every case with bounded parallelism, records unexpected failures as KG
+diagnostics, and fails if any case fails. It retains `report.json`, `verification.nq`, and each available
 case’s artifacts and KG. A collection failure may prevent a case KG from being
 available; the report says so explicitly. Repository failures include the observed
 commit and source location. A case also fails when a relative `href` or `src` in

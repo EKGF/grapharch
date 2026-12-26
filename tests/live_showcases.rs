@@ -1,0 +1,98 @@
+//! The live check of GraphArch's own gallery: `packaging/ci_candidate.py test
+//! --group showcases` runs it in the documentation workflow.
+use {
+    anyhow::{Context, Result},
+    grapharch::app::showcases,
+    grapharch_core::dataset::Dataset,
+    std::path::Path,
+};
+
+/// The stack of the thread that builds the showcases: the futures of a build
+/// nest deeply, as in the `grapharch` program.
+const BUILD_STACK_BYTES: usize = 16 * 1024 * 1024;
+
+/// Where the workflow finds the report, the graphs and the artifacts.
+const OUTPUT: &str = "output/showcase-verification";
+
+#[test]
+#[ignore = "live acceptance of every showcase; requires network"]
+fn every_live_showcase_builds() -> Result<()> {
+    std::thread::Builder::new()
+        .stack_size(BUILD_STACK_BYTES)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()?
+                .block_on(async {
+                    let report = showcases::verify_gallery(
+                        Dataset::memory()?,
+                        Path::new("examples"),
+                        "urn:grapharch:docs",
+                        Path::new(OUTPUT),
+                    )
+                    .await?;
+                    for case in &report.cases {
+                        println!(
+                            "{}: {}",
+                            case.id,
+                            if case.succeeded { "passed" } else { "failed" }
+                        );
+                    }
+                    report.ensure_success()
+                })
+        })?
+        .join()
+        .ok()
+        .context("the build of the showcases panicked")?
+}
+
+#[tokio::test]
+async fn a_failed_showcase_keeps_the_report_and_the_other_showcases()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    std::fs::write(
+        root.path().join("showcases.ttl"),
+        r#"
+@prefix ga:<https://ekgf.org/ontology/grapharch#> .
+<urn:gallery:project> ga:showcase <urn:case:first>, <urn:case:second> .
+<urn:case:first> a ga:Showcase; ga:slug "first"; ga:showcaseRunner ga:AuthoredShowcaseRunner; ga:source "missing-first.ttl" .
+<urn:case:second> a ga:Showcase; ga:slug "second"; ga:showcaseRunner ga:AuthoredShowcaseRunner; ga:source "missing-second.ttl" .
+"#,
+    )?;
+    let output = tempfile::tempdir()?;
+    let verified = showcases::verify_gallery(
+        Dataset::memory()?,
+        root.path(),
+        "urn:gallery:project",
+        output.path(),
+    )
+    .await?;
+    assert!(
+        verified.ensure_success().is_err(),
+        "unexpected showcase failures must fail CI"
+    );
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(
+        output.path().join("report.json"),
+    )?)?;
+    assert_eq!(report, serde_json::to_value(&verified)?);
+    assert_eq!(report["schema_version"], 1);
+    assert_eq!(report["succeeded"], false);
+    let cases = report["cases"].as_array().unwrap();
+    assert_eq!(
+        cases.len(),
+        2,
+        "the first failure must not abandon remaining cases"
+    );
+    let evidence =
+        std::fs::read_to_string(output.path().join("verification.nq"))?;
+    for id in ["urn:case:first", "urn:case:second"] {
+        assert!(
+            cases
+                .iter()
+                .any(|case| case["id"] == id && case["succeeded"] == false)
+        );
+        assert!(evidence.contains(id));
+    }
+    assert!(evidence.contains("http://www.w3.org/ns/shacl#ValidationResult"));
+    Ok(())
+}
