@@ -557,6 +557,7 @@ async fn build_case(
         actual.len()
     );
     let prefix = format!("showcases/artifacts/{}/", case.key);
+    let snapshot = child.snapshot().await?;
     let mut artifacts = HashMap::new();
     let mut output_order = 0u32;
     // bounded: one named PDF edition per publication of this case.
@@ -569,10 +570,13 @@ async fn build_case(
         );
         let title = grapharch_render_engine::page_title(&view, &target).await?;
         let mut files = publication.manifest.files.clone();
+        let mut graph = None;
         if let Some(placement) =
             super::graph_placement::GraphPlacement::of(&view, &target).await?
         {
-            files.push(placement.retain(&publication, &archive).await?);
+            let placed = placement.retain(&publication, &archive).await?;
+            files.push(placed.clone());
+            graph = Some(placed);
         }
         let pdf_name = publication.manifest.pdf.clone();
         for name in files {
@@ -582,11 +586,17 @@ async fn build_case(
                 .to_str()
                 .ok_or_else(|| anyhow::anyhow!("non-UTF-8 showcase path"))?
                 .replace('\\', "/");
-            let asset = PublishedArtifactFile::new(
-                project,
-                file.clone(),
-                format!("{prefix}{relative}"),
-            )?;
+            let route = format!("{prefix}{relative}");
+            let asset = if graph.as_ref() == Some(&name) {
+                PublishedArtifactFile::graph(
+                    project,
+                    file.clone(),
+                    route,
+                    snapshot.clone(),
+                )?
+            } else {
+                PublishedArtifactFile::new(project, file.clone(), route)?
+            };
             total_bytes += async_fs_io::metadata(&file).await?.len();
             ensure!(
                 total_bytes <=
@@ -668,10 +678,11 @@ async fn build_case(
         total_bytes <= grapharch_core::family_limits::RETAINED_ASSET_BYTES,
         "showcase artifacts exceed 512 MiB budget"
     );
-    let archive = PublishedArtifactFile::new(
+    let archive = PublishedArtifactFile::graph(
         project,
         archive,
         format!("{prefix}documentation.nq"),
+        snapshot,
     )?;
     metadata.push(quad(&case.id, "datasetArtifact", archive.id()));
     work.push(Arc::new(archive));

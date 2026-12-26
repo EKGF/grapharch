@@ -11,6 +11,11 @@ impl ContributionStream {
     /// request a collector makes goes through it.
     pub fn network(&self) -> &crate::network::Network { &self.writer.network }
 
+    /// State that this contribution also records the run that made it, such as
+    /// a copy of an exported graph. Its revision then identifies the content
+    /// without the run, and the first record of a revision stands.
+    pub fn records_run(&mut self) { self.attempt.records_run(); }
+
     /// Send and acknowledge a bounded chunk; the mutable receiver enforces
     /// producer ordering.
     pub async fn push(&mut self, quads: Vec<Quad>) -> Result<()> {

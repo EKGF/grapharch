@@ -10,10 +10,11 @@ use {
     },
     grapharch_core::{
         Collector,
-        dataset::{Dataset, identity},
+        dataset::Dataset,
         network::Network,
         resolved_plan::ResolvedPlan,
     },
+    oxrdf::NamedNode,
     std::{
         path::{Path, PathBuf},
         sync::Arc,
@@ -22,12 +23,13 @@ use {
 
 /// Collect a materialized tree with the zero-configuration defaults.
 ///
-/// The project identity derives from `source`, the stable identity of the
-/// pinned origin, so it does not depend on where the tree was materialized.
+/// `project` and `source` are the identities of the pinned origin, so they do
+/// not depend on where the tree was materialized.
 /// A tree carrying GraphArch or MkDocs configuration must use the runner that
 /// honours that configuration instead.
 pub(crate) async fn collect(
     root: &Path,
+    project: NamedNode,
     source: &str,
     extra: Vec<Arc<dyn Collector>>,
     license_assets: &[PathBuf],
@@ -60,7 +62,6 @@ pub(crate) async fn collect(
         RepositoryDiscoverer::new(ForgeAccess::Never, Network::offline())
             .discover(root)
             .await;
-    let project = identity("quick-project", &[source]);
     let repository = super::plain::Repository {
         site_url: None,
         name:     facts.name(),

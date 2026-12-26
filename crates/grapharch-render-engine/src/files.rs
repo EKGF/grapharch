@@ -108,7 +108,15 @@ pub async fn register(
             ensure!(
                 previous.project == ticket.project &&
                     previous.target == ticket.target,
-                "another target owns this output destination"
+                "{} holds the output of target {} of project {}, not of \
+                 target {} of project {}; build into another directory with \
+                 --output, or remove it together with {}",
+                destination.display(),
+                previous.target,
+                previous.project,
+                ticket.target,
+                ticket.project,
+                request.display()
             );
             recover(filesystem, &destination, &previous, &nested)?;
             if previous.session == ticket.session &&

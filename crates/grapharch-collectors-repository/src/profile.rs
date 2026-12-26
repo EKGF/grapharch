@@ -9,7 +9,6 @@ use {
         network::{Network, NetworkError},
         repository::forge::{ForgeKind, ForgeRepository},
     },
-    jiff::Timestamp,
     serde::Deserialize,
     sha2::{Digest, Sha256},
     std::{collections::BTreeMap, path::Path},
@@ -90,7 +89,6 @@ pub(crate) struct Observation {
 pub(crate) struct ProfileAudit {
     pub(crate) profile:       String,
     pub(crate) policy_sha256: String,
-    pub(crate) observed_at:   Timestamp,
     pub(crate) settings:      Vec<Observation>, /* bounded: the variants of
                                                  * Setting. */
 }
@@ -182,7 +180,6 @@ async fn assess(
     Ok(ProfileAudit {
         profile:       declaration.profile,
         policy_sha256: hex::encode(Sha256::digest(source.as_bytes())),
-        observed_at:   Timestamp::now(),
         settings:      profile
             .settings
             .iter()

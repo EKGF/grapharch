@@ -417,11 +417,6 @@ fn profile_quads(
         term("policySha256"),
         text(&audit.policy_sha256),
     );
-    put(
-        &report,
-        NamedNode::new_unchecked("http://www.w3.org/ns/prov#generatedAtTime"),
-        typed(audit.observed_at.to_rfc3339(), "dateTime"),
-    );
     for item in &audit.settings {
         let setting = identity("repository-setting-observation", &[
             report.as_str(),

@@ -26,14 +26,16 @@ use {
     grapharch_core::{
         Collector,
         build_policy::BuildPolicy,
-        dataset::{Dataset, identity},
+        dataset::Dataset,
         network::Network,
         publication_url::PublicationUrl,
+        repository::project::ProjectIri,
         resolved_plan::ResolvedPlan,
         source_link::{CommitId, RepositoryPath},
         source_walk::GRAPHARCH_DIRECTORY,
     },
     grapharch_preview::{Pdfs, ShownPath},
+    oxrdf::NamedNode,
     std::{path::PathBuf, sync::Arc},
 };
 
@@ -269,14 +271,19 @@ impl BuildRequest {
                 .await?;
             return Ok((built.dataset, built.plan, None));
         }
-        // Named by the repository, not by where it is checked out, so a
-        // build in another directory is the same publication.
-        let origin = origin.file(inventory.names.file(source.as_path()).name());
-        let project = identity("quick-project", &[origin.as_str()]);
         let facts =
             RepositoryDiscoverer::new(ForgeAccess::Allowed, network.clone())
                 .discover(&inventory.root)
                 .await;
+        // Named by the repository, not by where it is checked out, so a
+        // build in another directory is the same publication. A copy without
+        // Git is named by its package manifests.
+        let project: NamedNode = origin
+            .project()
+            .or_else(|| facts.forge.as_ref().map(ProjectIri::from))
+            .unwrap_or_else(ProjectIri::local)
+            .into();
+        let origin = origin.file(inventory.names.file(source.as_path()).name());
         let mut extra: Vec<Arc<dyn Collector>> = Vec::new(); // bounded: provenance and repository facts.
         if let Some(repository) =
             grapharch_collectors_git::git::enclosing_repository(

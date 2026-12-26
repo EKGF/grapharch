@@ -3,6 +3,7 @@
 
 pub mod forge;
 pub mod package;
+pub mod project;
 pub mod resources;
 pub mod software_project;
 pub mod topic;

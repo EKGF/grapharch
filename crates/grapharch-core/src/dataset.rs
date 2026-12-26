@@ -279,6 +279,7 @@ impl Dataset {
             version,
             id: attempt,
             stage,
+            record: false,
         })
     }
 

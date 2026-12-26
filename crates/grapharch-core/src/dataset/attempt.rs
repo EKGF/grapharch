@@ -25,6 +25,8 @@ pub struct Attempt {
     pub(super) version: NamedNode,
     pub(super) id:      NamedNode,
     pub(super) stage:   super::Stage,
+    /// Whether the assertions also record the run that made them.
+    pub(super) record:  bool,
 }
 
 impl Attempt {
@@ -34,6 +36,10 @@ impl Attempt {
             version: self.version.clone(),
         }
     }
+
+    /// The assertions also record the run that made them, so another run at
+    /// the same revision may assert something else. The first record stands.
+    pub(crate) fn records_run(&mut self) { self.record = true; }
 
     /// Stable source contribution identity.
     pub fn owner(&self) -> &NamedNode { &self.owner }
@@ -202,6 +208,7 @@ impl Attempt {
                     // per triple, quadratic in the contribution.
                     let previous = attempt.previous_data(&transaction)?;
                     if let Some(previous) = &previous &&
+                        !attempt.record &&
                         attempt.differs_from(&transaction, previous)?
                     {
                         return Err(io::Error::other(

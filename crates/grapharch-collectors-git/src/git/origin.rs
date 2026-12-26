@@ -4,6 +4,7 @@
 use {
     super::{identity, public_repository_url},
     anyhow::{Context, Result},
+    grapharch_core::repository::{forge::ForgeRepository, project::ProjectIri},
     oxrdf::NamedNode,
     std::{
         fmt,
@@ -26,11 +27,12 @@ pub enum RepositoryOrigin {
 
 impl RepositoryOrigin {
     /// The identity of the repository at `location`, a Git URL or a local
-    /// path.
+    /// path. A repository on a known forge has one identity, however its
+    /// remote is written.
     pub fn of(location: &str) -> Result<Self> {
         let url = public_repository_url(location)?;
         if url.scheme() != "file" {
-            return Ok(Self::Public(url));
+            return Ok(Self::Public(on_forge(&url).unwrap_or(url)));
         }
         let path = url
             .to_file_path()
@@ -104,6 +106,11 @@ impl RepositoryOrigin {
         }
     }
 
+    /// The project of a repository with a public URL.
+    pub fn project(&self) -> Option<ProjectIri> {
+        self.url().map(ProjectIri::of_remote)
+    }
+
     /// The URL, when the repository has a public one.
     pub(super) fn url(&self) -> Option<&url::Url> {
         match self {
@@ -157,6 +164,22 @@ impl fmt::Display for RepositoryOrigin {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
+}
+
+/// The web address of the repository at `remote`, when its forge is known.
+/// An address with a port of its own is kept: it is not the forge's usual
+/// one.
+fn on_forge(remote: &url::Url) -> Option<url::Url> {
+    if !matches!(remote.scheme(), "ssh" | "git") &&
+        (remote.scheme() != "https" || remote.port().is_some())
+    {
+        return None;
+    }
+    let repository = ForgeRepository::from_remote(remote.as_str());
+    repository
+        .ok()
+        .flatten()
+        .map(|repository| repository.web_url())
 }
 
 /// `path` with `.` and `..` resolved by its components alone, without
@@ -219,6 +242,64 @@ mod tests {
         )?
         .blob_url("abc123", "ontology.ttl")?;
         assert!(!url.contains("secret") && !url.contains("token"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_repository_on_a_forge_has_one_identity_for_every_remote_spelling()
+    -> Result<()> {
+        for location in [
+            "https://github.com/EKGF/ekg-ontologies",
+            "https://github.com/EKGF/ekg-ontologies.git",
+            "https://user:SECRET@github.com/EKGF/ekg-ontologies.git",
+            "git@github.com:EKGF/ekg-ontologies.git",
+            "ssh://git@github.com:22/EKGF/ekg-ontologies",
+        ] {
+            assert_eq!(
+                RepositoryOrigin::of(location)?.as_str(),
+                "https://github.com/EKGF/ekg-ontologies",
+                "{location}"
+            );
+        }
+        // Without knowing the host, its other addresses are not known.
+        for (location, url) in [
+            (
+                "https://git.example.org/o/r.git",
+                "https://git.example.org/o/r.git",
+            ),
+            (
+                "https://gitlab.example.org:8443/o/r.git",
+                "https://gitlab.example.org:8443/o/r.git",
+            ),
+        ] {
+            assert_eq!(RepositoryOrigin::of(location)?.as_str(), url);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn neither_the_origin_nor_the_project_holds_a_token() -> Result<()> {
+        for location in [
+            "https://SECRET@git.example.org/o/r.git",
+            "https://user:SECRET@git.example.org/o/r.git",
+            "https://git.example.org/o/r.git?private_token=SECRET",
+            "https://git.example.org/o/r.git#SECRET",
+        ] {
+            let origin = RepositoryOrigin::of(location)?;
+            assert_eq!(
+                origin.as_str(),
+                "https://git.example.org/o/r.git",
+                "{location}"
+            );
+            assert_eq!(
+                origin.project().unwrap().as_str(),
+                "urn:grapharch:project:o/r"
+            );
+        }
+        assert_eq!(
+            RepositoryOrigin::Local("r".into()).project(),
+            None
+        );
         Ok(())
     }
 }
